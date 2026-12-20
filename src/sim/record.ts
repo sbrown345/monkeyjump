@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { Canvas, encodeAPNG, encodePNG } from "../gfx/canvas.ts";
-import { blit, Raster } from "../gfx/raster.ts";
+import { blit, Raster, sideBySide } from "../gfx/raster.ts";
 import { fontFor } from "../toybox/graphics.ts";
 import type { Simulator } from "./sim.ts";
 import { decodeWav, encodeWav, mixSoundtrack, type Pcm } from "./sound.ts";
@@ -30,23 +30,49 @@ export class Recorder {
   frames: { px: Uint32Array; atUs: number }[] = [];
   capped = false;
   private cappedAtUs = 0;
+  private size: { width: number; height: number };
   private detachFn: (() => void) | null = null;
   constructor(
     private sim: Simulator,
     private maxFrames = 600,
-  ) {}
+  ) {
+    this.size = sim.profile;
+  }
 
   attach() {
-    const prev = this.sim.onFrame;
-    this.sim.onFrame = (start, end) => {
-      prev?.(start, end);
-      if (this.frames.length < this.maxFrames) this.frames.push({ px: this.sim.screenshot().px.slice(), atUs: start });
-      else if (!this.capped) {
-        this.capped = true;
-        this.cappedAtUs = start;
+    const watches = this.sim.group ?? [this.sim];
+    const shots = watches.map((watch) => watch.screenshot());
+    const pending: { atUs: number; index: number; shot: Canvas }[] = [];
+    const flush = (beforeUs: number) => {
+      pending.sort((a, b) => a.atUs - b.atUs);
+      while (pending.length && pending[0]!.atUs < beforeUs) {
+        const { atUs, index, shot } = pending.shift()!;
+        shots[index] = shot;
+        if (pending[0]?.atUs === atUs) continue;
+        if (this.frames.length >= this.maxFrames) {
+          this.capped = true;
+          this.cappedAtUs = atUs;
+          return;
+        }
+        const frame = watches.length === 1 ? shot : sideBySide(shots);
+        this.size = { width: frame.w, height: frame.h };
+        this.frames.push({ px: frame.px, atUs });
       }
     };
-    this.detachFn = () => (this.sim.onFrame = prev);
+    const restore = watches.map((watch, index) => {
+      const prev = watch.onFrame;
+      watch.onFrame = (start, end) => {
+        prev?.(start, end);
+        if (this.capped) return;
+        pending.push({ atUs: start, index, shot: watch.screenshot() });
+        flush(Math.min(...watches.map((w) => w.crash ? Infinity : w.clock)));
+      };
+      return () => (watch.onFrame = prev);
+    });
+    this.detachFn = () => {
+      for (const reset of restore) reset();
+      if (!this.capped) flush(Infinity);
+    };
     return this;
   }
 
@@ -86,7 +112,7 @@ export class Recorder {
         picked.push(this.frames[idx]!);
       }
     }
-    const sw = sim.profile.width, sh = sim.profile.height;
+    const sw = this.size.width, sh = this.size.height;
     const tw = Math.min(sw, 233), th = Math.round((sh * tw) / sw);
     const scale = tw / sw;
     const nCols = Math.max(1, cols ?? Math.min(6, Math.ceil(Math.sqrt(picked.length))));
@@ -114,7 +140,7 @@ export class Recorder {
 
   async write(out: string, { audio = false, fps = 30 } = {}): Promise<Recording> {
     const sim = this.sim;
-    const endUs = this.capped ? this.cappedAtUs : sim.clock;
+    const endUs = this.capped ? this.cappedAtUs : sim.group ? Math.max(...sim.group.map((w) => w.clock)) : sim.clock;
     if (!this.frames.length) throw new Error("no frames were drawn: nothing to record");
     const ext = extname(out).toLowerCase();
     if (ext !== ".png" && ext !== ".mp4") throw new Error(`record writes .png (animated PNG) or .mp4, not ${ext || "no extension"}`);
@@ -126,7 +152,7 @@ export class Recorder {
     const wavPath = `${base}.wav`;
     const writeApng = () => {
       const frames = this.frames.map((f, i) => ({ px: f.px, ms: ((this.frames[i + 1]?.atUs ?? endUs) - f.atUs) / 1000 }));
-      writeFileSync(pngPath, encodeAPNG(sim.profile.width, sim.profile.height, frames));
+      writeFileSync(pngPath, encodeAPNG(this.size.width, this.size.height, frames));
       result.files.push(pngPath);
     };
     if (ext === ".png" && !audio) {
@@ -151,7 +177,7 @@ export class Recorder {
     writeApng();
     writeFileSync(wavPath, wav);
     const htmlPath = `${base}.html`;
-    writeFileSync(htmlPath, playerPage(basename(pngPath), basename(wavPath), sim.profile.round));
+    writeFileSync(htmlPath, playerPage(basename(pngPath), basename(wavPath), !sim.group && sim.profile.round));
     result.files.push(wavPath, htmlPath);
     if (ext === ".mp4") result.note = `${FFMPEG_HINT}. Wrote the animated PNG, the soundtrack and a page that plays them together instead.`;
     return result;
@@ -182,7 +208,7 @@ export class Recorder {
   }
 
   private async encodeMp4(ffmpeg: string, wavPath: string, out: string, fromUs: number, toUs: number, fps: number) {
-    const { width: w, height: h } = this.sim.profile;
+    const { width: w, height: h } = this.size;
     const proc = Bun.spawn(
       [ffmpeg, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", `${w}x${h}`, "-r", String(fps), "-i", "-", "-i", wavPath,
         "-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-c:a", "aac", "-b:a", "128k", "-shortest", out],

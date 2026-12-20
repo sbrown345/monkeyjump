@@ -463,6 +463,12 @@ T=demos/tictactoe/bin/TicTacToe.prg
 mj run $T --peer $T "wait 500ms; press enter; 2: press down; wait 1s; tap 232 243; wait 600ms; 2: tap 163 174; wait 600ms; shot out/ttt.png"
 ```
 
+`mj record` with `--peer` puts the watches side by side in an animated PNG or MP4. A redraw on any watch adds a frame. Redraws at the same watch time share one frame and count once toward `--frames`. Sound comes from the first watch.
+
+```sh
+mj record $T out/ttt.mp4 --peer $T "wait 500ms; press enter; 2: press down; wait 1s; tap 232 243; wait 600ms; 2: tap 163 174; wait 600ms"
+```
+
 The watches take turns running 5 ms of watch time, always in the same order, so a run repeats exactly and a message reaches the other watch at most 5 ms late. The radio follows ANT's rules as Garmin documents them, not measurements:
 
 - A master channel (`CHANNEL_TYPE_TX_NOT_RX`) sends once per `messagePeriod` (in 1/32768 s): an acknowledged message if one is queued, else its last broadcast. It then hears `EVENT_TX`, or `EVENT_TRANSFER_TX_COMPLETED` or `_FAILED` for an acknowledged one.

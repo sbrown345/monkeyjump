@@ -434,6 +434,37 @@ describe("complications fixture", () => {
 describe("ANT between watches", () => {
   const lines = (s: Session) => s.sim.log.map((l) => l.text);
 
+  test("a peer redraw changes the right side of the recording while the first watch is idle", async () => {
+    const prg = prgOf("demos/tictactoe");
+    const s = new Session(prg);
+    s.addPeer(prg);
+    const rec = new Recorder(s.sim).attach();
+    s.start();
+    s.run("wait 500ms");
+    const before = s.groupScreenshot();
+    const idle = s.sim.frameCount;
+    s.run("2: press down; wait 500ms");
+    rec.detach();
+    expect(s.sim.frameCount).toBe(idle);
+    expect(rec.frames).toHaveLength(2);
+    expect(rec.frames[0]!.px).toEqual(before.px);
+    const after = rec.frames[1]!;
+    expect(after.px.some((v, i) => i % before.w > before.w / 2 && v !== before.px[i])).toBe(true);
+    rec.startAt(after.atUs);
+    const dir = mkdtempSync(join(tmpdir(), "mj-peer-"));
+    try {
+      const out = join(dir, "pair.png");
+      await rec.write(out);
+      const sheet = rec.writeSheet(join(dir, "sheet.png"));
+      expect(sheet.frames).toBe(1);
+      const frame = decodePNG(readFileSync(out));
+      expect([frame.w, frame.h]).toEqual([before.w, before.h]);
+      expect(frame.px).toEqual(s.groupScreenshot().px);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   test("two watches play tic-tac-toe over ANT, and the guest notices when the host leaves", () => {
     const prg = prgOf("demos/tictactoe");
     const s = new Session(prg);

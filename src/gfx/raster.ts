@@ -335,6 +335,19 @@ export function roundRect(x: number, y: number, w: number, h: number, r: number)
   return out;
 }
 
+export function sideBySide(shots: Canvas[]): Canvas {
+  const gap = 16;
+  const out = new Canvas(gap + shots.reduce((w, c) => w + c.w + gap, 0), gap * 2 + Math.max(...shots.map((c) => c.h)), false);
+  out.px.fill(0xff202020);
+  const r = new Raster(out);
+  let x = gap;
+  for (const c of shots) {
+    blit(r, c, x, gap);
+    x += c.w + gap;
+  }
+  return out;
+}
+
 // Bitmap blit with an optional 2x3 affine transform (destination = M * src + t),
 // a source sub-rectangle, tint and filtering.
 export interface BlitOpts {

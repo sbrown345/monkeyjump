@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { basename, dirname, join, resolve } from "node:path";
 import { callPath, Debugger, pathCondition, render, resolvePath, setPath, type TimelineEntry } from "./sim/debug.ts";
 import { Canvas } from "./gfx/canvas.ts";
-import { blit, Raster } from "./gfx/raster.ts";
+import { blit, Raster, sideBySide } from "./gfx/raster.ts";
 import { fontFor } from "./toybox/graphics.ts";
 import { NOTIFICATION_TYPES } from "./toybox/background.ts";
 import { readable, runBackground, runGlance, type BackgroundRun } from "./sim/processes.ts";
@@ -325,16 +325,7 @@ export class Session {
 
   groupScreenshot(): Canvas {
     const shots = [this.sim.screenshot(), ...this.peers.map((p) => p.sim.screenshot())];
-    const gap = 16;
-    const out = new Canvas(gap + shots.reduce((w, c) => w + c.w + gap, 0), gap * 2 + Math.max(...shots.map((c) => c.h)), false);
-    out.px.fill(0xff202020);
-    const r = new Raster(out);
-    let x = gap;
-    for (const c of shots) {
-      blit(r, c, x, gap);
-      x += c.w + gap;
-    }
-    return out;
+    return sideBySide(shots);
   }
 
   newLog() {
