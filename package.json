@@ -4,6 +4,12 @@
   "private": true,
   "license": "MIT",
   "description": "Headless, scriptable fenix 9 Pro simulator for Connect IQ apps, with watch-calibrated timing, driven from a CLI.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sbrown345/monkeyjump.git"
+  },
+  "homepage": "https://github.com/sbrown345/monkeyjump#readme",
+  "bugs": "https://github.com/sbrown345/monkeyjump/issues",
   "type": "module",
   "bin": {
     "mj": "./src/cli.ts"
