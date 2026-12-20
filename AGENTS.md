@@ -12,6 +12,14 @@ monkeyjump is a headless fenix 9 Pro simulator for Connect IQ apps. README.md ex
 - Include only changes needed for the task, and keep credentials and local artifacts out of Git.
 - Stay clean-room: never decompile, disassemble or inspect vendor JARs or binaries; work only from public docs, compiled test outputs and black-box simulator or watch runs.
 
+## Landing work
+
+This repo, `sbrown345/monkeyjump`, is the only one: everything is developed here and lands on `main`.
+
+- Commit completed, verified work, then land it: `git fetch origin && git rebase origin/main`, rerun tsc and the tests if the rebase brought in changes, then `git push origin HEAD:main`. If the push is rejected because `main` moved, fetch, rebase and push again. Never force-push `main`.
+- Worktree branches (`t3/…`) are scratch: don't push them or open a pull request unless asked, because a branch left on origin gets forgotten instead of merged.
+- Everything pushed here is public: no local paths, usernames, credentials, Garmin's files or game data.
+
 ## Comments
 
 A comment has to carry something the code can't: a fact forced from outside (Garmin's VM, compiler or PRG format, Garmin's simulator, a measurement on the watch, an OS or file-format limit), or why our own code does something a reader would otherwise "fix". Everything else goes:
