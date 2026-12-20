@@ -23,7 +23,7 @@ Run `mj doctor` (in the app's folder) when a build or run fails for a reason out
 
 **First use on a computer.** Run `mj doctor` before writing any code, and fix what it reports in this order. Run it again after each fix, until it reports no failure: its last check builds and runs a test app.
 
-1. **`mj` not found.** mj needs Bun (bun.sh). Run `bun install` and then `bun link` in the folder two levels above `realpath` of this file.
+1. **`mj` not found.** mj needs Bun (bun.sh). If the folder two levels above `realpath` of this file has `src/cli.ts`, run `bun install && bun link` there. Otherwise (the skill was installed standalone, e.g. with `npx skills add sbrown345/monkeyjump`), run `git clone https://github.com/sbrown345/monkeyjump.git ~/.monkeyjump/repo && cd ~/.monkeyjump/repo && bun install && bun link`.
 2. **SDK, devices, fonts.** Only the user can do this, because it needs their Garmin account. Ask which watch they own. Then ask them to install Garmin's SDK Manager (developer.garmin.com/connect-iq/sdk), sign in, download the latest SDK, and under Devices download their watch and the fenix 9 Pro, whose measured costs every timing uses.
 3. **Java.** monkeyc runs on Java. Install JDK 21.
 4. **Signing key.** The first build makes one. If the user has already pushed apps to this watch from another computer, copy that computer's key here first ([watch.md](watch.md)).
