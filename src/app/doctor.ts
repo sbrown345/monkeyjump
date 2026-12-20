@@ -106,13 +106,18 @@ function checkPath(): Check {
 }
 
 function checkSkill(): Check {
-  const link = join(homedir(), ".claude", "skills", "monkeyjump");
-  const target = realpath(link);
+  const dirs = [join(homedir(), ".claude", "skills"), join(homedir(), ".agents", "skills")];
   const want = join(ROOT, "skills", "monkeyjump");
-  if (target === want) return ok("skill", `${link} -> this checkout`);
-  const fix = `ln -sfn "${want}" "${link}"`;
-  if (!target) return warn("skill", `no ${link}, so Claude Code in other repos doesn't know mj`, fix);
-  return warn("skill", `${link} -> ${target}, not this checkout`, fix);
+  const links = dirs.map((dir) => ({ dir, link: join(dir, "monkeyjump"), target: realpath(join(dir, "monkeyjump")) }));
+  const matched = links.filter((l) => l.target === want);
+  const wrong = links.filter((l) => l.target && l.target !== want);
+  if (matched.length && !wrong.length) return ok("skill", `${matched.map((l) => l.link).join(", ")} -> this checkout`);
+  if (wrong.length) {
+    const fix = wrong.map((l) => `mkdir -p "${l.dir}" && ln -sfn "${want}" "${l.link}"`).join(" && ");
+    return warn("skill", wrong.map((l) => `${l.link} -> ${l.target}, not this checkout`).join("; "), fix);
+  }
+  const fix = `mkdir -p ${dirs.map((d) => `"${d}"`).join(" ")} && ${links.map((l) => `ln -sfn "${want}" "${l.link}"`).join(" && ")}`;
+  return warn("skill", `no monkeyjump skill in ~/.claude/skills or ~/.agents/skills, so agents in other repos don't know mj`, fix);
 }
 
 function checkGarminSimulator(): Check {

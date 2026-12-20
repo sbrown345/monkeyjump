@@ -175,21 +175,27 @@ The fēnix 9 Pro is the watch behind the timing model. Other devices borrow its 
 
 ## Set up the CLI and coding agent
 
-`bun link` puts `mj` on your PATH. The rest of this README writes `mj`. It runs this folder's source, so a change here reaches every app at once.
-
-`skills/monkeyjump/` is the skill that teaches a coding agent to work on a watch app with `mj`: the build, run and look loop, debugging, tests, making it fast on the watch, release builds, pushing to the watch and keeping secrets.
-
-To use the skill in every project, link it into your skills folder once, and `bun link` for `mj`. The only thing to install first is Bun. The skill's first step runs `mj doctor` and walks the user through the rest: the SDK and device files from Garmin's SDK Manager (these need a Garmin account), Java, and libmtp for pushing to the watch.
+Install [Bun](https://bun.sh/), then clone, link `mj`, and link the skill so coding agents in any folder find it:
 
 ```sh
-ln -s "$PWD/skills/monkeyjump" ~/.claude/skills/monkeyjump
+git clone https://github.com/sbrown345/monkeyjump.git
+cd monkeyjump
+bun install && bun link
+mkdir -p ~/.claude/skills ~/.agents/skills
+ln -sfn "$PWD/skills/monkeyjump" ~/.claude/skills/monkeyjump
+ln -sfn "$PWD/skills/monkeyjump" ~/.agents/skills/monkeyjump
+mj doctor
 ```
+
+`bun link` puts `mj` on your PATH (running this folder's source, so updates here reach every app at once). `skills/monkeyjump/` teaches coding agents the build/run/look loop, debugging, tests, watch performance, release builds, USB pushing and keeping secrets; agents using the skills CLI can also install it with `npx skills add sbrown345/monkeyjump`.
+
+The skill's first step runs `mj doctor` and walks the user through the remaining prerequisites: the SDK and device files from Garmin's SDK Manager (which need a Garmin account), Java, and libmtp for pushing to the watch.
 
 ## Using mj with your app
 
 `mj doctor [app dir]` checks the setup first: Bun, the SDK, Java, the device files, the signing key, whether the `mj` on your PATH and the skill point at this checkout, Garmin's simulator, the USB link to the watch, and a build and run of `fixtures/basic`. Given an app (or run in its folder), it also checks the app's watches are installed, says which one mj will use and what mj can't model on it, and whether the app has a release build and a `DIAGNOSTICS` switch. Each problem comes with its fix, and it exits 1 if one stops mj working.
 
-**A new app.** `mj new trail-timer` makes a watch app that builds and runs straight away: a debug manifest and a release manifest with their own app IDs (`monkey.jungle` builds the debug one, `release.jungle` the release), a `DIAGNOSTICS` switch the release build compiles out, an App, View and Delegate that draw and take a button press, a launcher icon at the watch's size, a starter perf suite (`perf.json`), and an `AGENTS.md` that sends coding agents to the skill. `--name "Trail Timer"` sets the class names, and `--device fenix847mm,venu3` the watches it targets (the fenix 9 Pro by default). It prints the commands to run next.
+**A new app.** `mj new trail-timer` makes a watch app that builds and runs straight away: a debug manifest and a release manifest with their own app IDs (`monkey.jungle` builds the debug one, `release.jungle` the release), a `DIAGNOSTICS` switch the release build compiles out, an App, View and Delegate that draw and take a button press, a launcher icon at the watch's size, a starter perf suite (`perf.json`), and an `AGENTS.md` that sends coding agents to the skill. `--name "Trail Timer"` sets the class names, `--type watchapp|watchface|datafield|glance` picks the starter template, and `--device fenix847mm,venu3` the watches it targets (the fenix 9 Pro by default). It prints the watch's hardware and the commands to run next.
 
 **An app you already have.** Run mj in its folder:
 
@@ -209,7 +215,7 @@ When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, 
 **Another watch.** `mj build` reads the app's manifest: it builds for the fenix 9 Pro when the manifest lists it, otherwise the first watch listed, and says so (`[device] venu3, the first watch in manifest.xml`). Each build writes the watch it was for beside the PRG (`<App>.prg.mj.json`), and `run`, `shot`, `record`, `perf`, `prof`, `lint` and `diff` simulate that watch, so a PRG never runs on a screen it wasn't built for. `--device ID` picks any watch whose device files are installed (Garmin's SDK Manager downloads them; `mj doctor` lists them). What carries over to another watch:
 
 - **Works:** its screen size, shape and colours, fonts, memory limits, touch, API level and firmware gaps, so the app looks and fails as it would there.
-- **A guess:** timings. Only the fenix 9 Pro has been measured, so another watch borrows its costs, and every timing says so (`costsFrom`). Read fps and frame ms as relative: faster or slower than before, not what that watch will show.
+- **A guess:** timings. Only the fenix 9 Pro has been measured, so another watch borrows its costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), and every timing says so (`costsFrom`). Read fps and frame ms as relative: faster or slower than before, not what that watch will show.
 - **Not yet:** measured timings for watches other than the fenix 9 Pro. Measuring another watch's own costs needs MJ Probe run on that watch.
 
 ## What it does
@@ -220,7 +226,7 @@ When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, 
 
 **Watch limits.** 466x466 round RGB565 screen. 240,000-bytecode watchdog per callback, the number from the device's `simulator.json`. 768 KiB SDK watch app limit (the [watch profile](profiles/fenix9pro51mm.json) reports 781,976 bytes available), 50 ms fastest timer, 3 timers, one sensor listener with a period of at least 1 s, one sound source, and any sound playing (an effect, music or a silent clip) slowing the app by about 17%. Missing APIs follow `api.mir` `minSdk` at the chosen `--ciq` level, so `has` checks answer the way an older watch would.
 
-**Drawing.** All Dc calls, anti-aliasing, alpha, blend modes, `BufferedBitmap`, `BitmapTexture` anchored to the shape's bounding box, `AffineTransform` and `drawBitmap2` (sub-rects, tint, bilinear), app bitmaps in palette, RGB565, ARGB1555 and PNG packing, and text in the SDK's own TTF fonts at the device sizes. Menu2 menus are drawn and driven like the firmware does it.
+**Drawing.** All Dc calls, anti-aliasing, alpha, blend modes, `BufferedBitmap`, `BitmapTexture` anchored to the shape's bounding box, `AffineTransform` and `drawBitmap2` (sub-rects, tint, bilinear), app bitmaps in palette, RGB565, ARGB1555 and PNG packing, text in the SDK's own TTF and `.cft` bitmap system fonts plus custom `.fnt` font resources, and Garmin-matched `Graphics.fitTextToArea` / `TextArea`. `Menu2`, `CheckboxMenu`, `ActionMenu` (with `View.setActionMenuIndicator`), and `CustomMenu` are drawn and driven like the firmware does it.
 
 **12-25x faster than real time.** Two minutes of Rift Runner's benchmark simulate in under 5 s.
 
@@ -238,6 +244,7 @@ perf                    log                                     storage
 suspend [5s]            type what's the weather         sheet out.png [columns]
 expect view.mScore == 3 expect [no] [log|storage|notification|warning] /regex/
 background              glance [out.png] [1s]           close | open [1s]
+sleep | wake            burnin [10m]                    timer start|pause|resume|stop|lap|reset
 overdraw 5s [heat.png]   state battery 12        state time 2026-03-29T00:59
 ```
 
@@ -509,17 +516,19 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 
 | Command | Use |
 | --- | --- |
-| `mj build [dir] [--release] [--cold] [--jungle F] [--out F.prg]` | compile; errors as `file:line`. `--jungle` picks a jungle file other than `monkey.jungle` and `--out` where the PRG goes, so a release build can have its own `release.jungle`, manifest and app ID. When monkeyc stops with "A critical error has occurred", the build lists any `new X(...) has :member` line, a form that crashes Garmin's compiler when X lacks the member. After the first build the compiler stays loaded (0.2–0.6 s a build against 1.2–3 s cold); `--cold` or `MJ_WARM=0` turns that off |
-| `mj run / shot / perf <prg\|dir> [script]` | run headless; `--timeline t.jsonl` writes the run's timeline, `--trace t.json` a [Chrome trace](#debugging-an-app), `--assume Fn=1ms` a [what-if](#profiling-app-code). A directory runs the newest `.prg` in its `bin/` without building, and mj warns (`[stale]`) when a source file is newer than it; `--build` compiles first. `--storage s.json` keeps `Application.Storage` in a file across runs, and `--seed s.json` only reads one. `--glance` and `--background` run [that process](#background-services-glances-and-notifications) of the app |
+| `mj new <dir> [--name N] [--type T] [--device ID,ID]` | scaffold a `watchapp`, `watchface`, `datafield`, or `glance` with debug/release jungles, `DIAGNOSTICS`, starter `perf.json`, and `AGENTS.md` |
+| `mj build [dir] [--release] [--cold] [--device ID] [--try] [--jungle F] [--out F.prg]` | compile; errors as `file:line`. `--jungle` picks a jungle file other than `monkey.jungle` and `--out` where the PRG goes, so a release build can have its own `release.jungle`, manifest and app ID. `--try` compiles for an installed `--device` not yet listed in `manifest.xml`. When monkeyc stops with "A critical error has occurred", the build lists any `new X(...) has :member` line, a form that crashes Garmin's compiler when X lacks the member. After the first build the compiler stays loaded (0.2–0.6 s a build against 1.2–3 s cold); `--cold` or `MJ_WARM=0` turns that off |
+| `mj run / shot / perf <prg\|dir> [script]` | run headless; `--timeline t.jsonl` writes the run's timeline, `--trace t.json` a [Chrome trace](#debugging-an-app), `--assume Fn=1ms` a [what-if](#profiling-app-code). A directory runs the newest `.prg` in its `bin/` without building, and mj warns (`[stale]`) when a source file is newer than it; `--build` compiles first. `--storage s.json` keeps `Application.Storage` in a file across runs, and `--seed s.json` only reads one. `--state`, `--web`, `--activity` (CSV/GPX), `--ble` (scripted BLE peripheral), `--peer` (ANT peers), `--glance`, and `--background` drive watch state, services, sensors, and other processes. Crashes exit 2; calling a Toybox API that mj doesn't implement prints `Not Implemented in mj` and exits 4 |
 | `mj prof <prg\|dir> [script]` | count and price every executed bytecode and native charge by function, source line or opcode |
-| `mj record <prg\|dir> <out.png\|out.mp4> [script]` | capture up to `--frames N` app frames (default 600). `--from 9s` starts the recording at that watch time. `.png`: an animated PNG (identical frames merged); `--audio` adds the app's sound as a `.wav` and a `.html` page that plays both. `.mp4`: set the video frame rate with `--fps N` (1 to 240, default 30). Use `--fps 60` to capture faster animation. The rate changes only how often the video samples the screen. Watch time and sound stay the same. MP4 with sound requires ffmpeg (`nix shell nixpkgs#ffmpeg -c mj record …` when it isn't installed; without it you get the PNG, WAV and page). The sound is every `Audio.Output` clip (WAV resources, 8 or 16-bit PCM; one source at a time, so a new clip cuts the last off) and every `Attention.playTone`, silent when the profile's `deviceSettings.tones` is false, as on the fenix 9 Pro. The built-in `TONE_*` sounds are stand-ins: Garmin doesn't publish them. AGENTS.md asks agents to attach recordings and screenshots as evidence |
+| `mj record <prg\|dir> <out.png\|out.mp4> [script]` | capture up to `--frames N` app frames (default 600). `--from 9s` starts the recording at that watch time, and `--sheet out/sheet.png` also writes a single contact-sheet PNG. `.png`: an animated PNG (identical frames merged); `--audio` adds the app's sound as a `.wav` and a `.html` page that plays both. `.mp4`: set the video frame rate with `--fps N` (1 to 240, default 30). Use `--fps 60` to capture faster animation. The rate changes only how often the video samples the screen. Watch time and sound stay the same. MP4 with sound requires ffmpeg (`nix shell nixpkgs#ffmpeg -c mj record …` when it isn't installed; without it you get the PNG, WAV and page). The sound is every `Audio.Output` clip (WAV resources, 8 or 16-bit PCM; one source at a time, so a new clip cuts the last off) and every `Attention.playTone`, silent when the profile's `deviceSettings.tones` is false, as on the fenix 9 Pro. The built-in `TONE_*` sounds are stand-ins: Garmin doesn't publish them. AGENTS.md asks agents to attach recordings and screenshots as evidence |
 | `mj lint <prg\|dir> [--ciq X]` | [release prints, slow frame calls, stack and loop checks](#stack-and-loop-checks), API levels and watch hazards |
 | `mj disasm <prg> [--fn name]` | bytecode with source lines |
-| `mj has <Scope.member>` | whether a Toybox member is in the SDK, on the target watch, and in mj: [Is it in the SDK, on the watch, in mj?](#is-it-in-the-sdk-on-the-watch-in-mj-mj-has) |
-| `mj diff <prg>` | same app in Garmin's simulator via `monkeydo` (started as `ConnectIQ.app` on macOS, the SDK's `bin/simulator` on Linux, inside a podman container with no window when the system lacks its old WebKit); compares println output. Checks the VM, not timing. Exit 0 identical, 1 a line differs, 3 one side printed more (`prefix-match`), 4 Garmin printed nothing |
+| `mj has <Scope.member> \| --app <prg\|dir>` | whether a Toybox member (or every Toybox API an app's PRG calls) is in the SDK, on the target watch, and implemented, approximated/stubbed, or missing in mj: [Is it in the SDK, on the watch, in mj?](#is-it-in-the-sdk-on-the-watch-in-mj-mj-has) |
+| `mj diff <prg> [--secs N] [--show] [--garmin-from F] [--json]` | same app in Garmin's simulator via `monkeydo` (started as `ConnectIQ.app` on macOS, the SDK's `bin/simulator` on Linux, inside a podman container with no window when the system lacks its old WebKit); compares println output. `--show` prints compared lines even when identical, and `--garmin-from F` re-checks against a saved `--json` or text transcript without relaunching Garmin's simulator. Checks the VM, not timing. Exit 0 identical, 1 a line differs, 3 one side printed more (`prefix-match`), 4 Garmin printed nothing |
 | `mj test [dir] [--filter re] [--jobs N]` | builds with `--unit-test` and runs every `(:test)` function, each in a fresh simulator, spread over all CPU cores. Verdicts as Garmin's runner (`monkeydo -t`): returning false is FAIL; a failed assert or any crash is ERROR, with the assert message, source line, log lines and watch time. Exit 1 on any failure. monkey-react's 11 MinApp tests run in 0.7 s |
-| `mj profile` | the cost table and where each number came from |
-| `mj device wait\|ls\|push\|put\|pull\|logs` | the watch over USB (MTP); `put <file> <dir> [name]` copies any file, e.g. an MP3 to `Music` |
+| `mj profile [--device ID]` | hardware summary (screen, buttons, touch, display, timing tier) and the cost table with where each number came from |
+| `mj similar <deviceId>` | find the closest installed watch when a target device isn't downloaded in Garmin's SDK Manager yet |
+| `mj device wait\|ls\|push\|put\|pull\|logs\|crashes\|installed` | the watch over USB (MTP); `put <file> <dir> [name]` copies any file, e.g. an MP3 to `Music` |
 | `mj probe build\|push\|read\|compare\|sim\|cards` | measure the real watch and feed the numbers back |
 | `mj probe risky build\|push`, `mj probe read-risky` | crash-on-purpose limit tests, run by hand |
 
@@ -528,13 +537,14 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 ```
 mj has Toybox.ScanCode :createQrCodeImage            # also: ScanCode has :createQrCodeImage, ScanCode.createQrCodeImage
 mj has Graphics :createBufferedBitmap --ciq 3.2.0    # Toybox. is implied; --device ID, --json
+mj has --app path/to/app                             # scan every Toybox API the app's PRG calls
 ```
 
 It reports three facts, each from its own source:
 
 - **SDK**: whether `bin/api.mir` declares the member on that scope or a class it extends (`declared in Toybox.Lang.Object, inherited`), with its kind, API range and signature, and whether that range covers the target's API level (`--ciq`, else the device's).
 - **device**: whether the SDK's `<device>.api.debug.xml` lists it. That file names modules, classes and functions, so a function missing from it is missing on that watch (the fenix 9 Pro's has no `WatchFace.onPartialUpdate`). It doesn't list constants or fields, and it names a function's class by its last segment only. When several classes share that name (`Iterator`), a listing is reported as likely, not proven. The file describes the SDK's current firmware for the device, not an older `--ciq`.
-- **mj**: whether mj registers a native for it, read from a simulator built for the device without an app. Registered means mj has an entry for it, not that the entry matches the watch: some are stubs. A module or class shows how many of its functions have natives, and one with constants but no natives counts as not implemented. Fields are set per object and aren't checked.
+- **mj**: whether mj registers a native for it, read from a simulator built for the device without an app. Known no-op stubs and approximations (`src/api/stubs.ts`) are marked `partial (stub)` or `partial (approx)` with a short note, and warn once at runtime when called. A module or class shows how many of its functions have natives, and one with constants but no natives counts as not implemented. Fields are set per object and aren't checked. `--app <prg|dir>` scans an entire PRG and lists every partial or missing Toybox API it references.
 
 An app's `has` check in mj still answers from the SDK for members mj doesn't implement, as the watch would, so `mj has` doesn't ask it. The exception is a class mj can't construct, such as `WatchUi has :AnimationLayer`: that answers false with an `[api]` warning, so the app takes the fallback it would take on a watch without the class instead of crashing in mj.
 

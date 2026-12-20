@@ -44,11 +44,11 @@ If `mj doctor` reports a missing system font or other gap on the user's watch, t
 4. Read the output: log lines with watch-time stamps, warnings, then a summary. An app crash prints in Garmin's format and exits 2; an API that exists on the watch but isn't implemented in mj prints `Not Implemented in mj` and exits 4. `--json` gives output to assert on.
 5. Change the code and go round again.
 
-For animation or a game loop, call `WatchUi.requestUpdate()` at the end of `onUpdate` and take `dt` from `System.getTimer()`: `Timer` bottoms out at 50 ms on the watch. Check whether an API exists on the target watch and in mj with `mj has <Scope.member>`. Pass `--state 'time=...;heartRate=...;battery=...;location=...;is24Hour=...'` for watch state, `--web routes.json` for offline HTTP routes, `--activity run.gpx` for data fields, and `--ble strap.json` for Bluetooth peripherals.
+For animation or a game loop, call `WatchUi.requestUpdate()` at the end of `onUpdate` and take `dt` from `System.getTimer()`: `Timer` bottoms out at 50 ms on the watch. Check whether an API exists on the target watch and in mj with `mj has <Scope.member>` (or scan a whole app with `mj has --app <app dir>`). Pass `--state 'time=...;heartRate=...;battery=...;location=...;is24Hour=...'` for watch state, `--web routes.json` for offline HTTP routes, `--activity run.gpx` for data fields, and `--ble strap.json` for Bluetooth peripherals.
 
-Script steps go in one string, separated by `;`: `wait 2s`, `press enter|up|down|back|light`, `hold up 1s`, `tap X Y`, `swipe left`, `select LABEL` (in a menu `hold up 1s` opened; `menu` lists its items), `frames N`, `until /regex/ 10s`, `shot out.png`, `perf`, `relaunch`, `storage`, `sleep`, `wake`, `burnin 10m`, `timer start`, `call Module.fn args`, `expect view.mScore == 3`. A script with `expect` steps is a test (exit 1 when one fails).
+Script steps go in one string, separated by `;`: `wait 2s`, `press enter|up|down|back|light`, `hold up 1s`, `tap X Y`, `swipe left`, `select LABEL` (in `Menu2`, `CheckboxMenu`, `CustomMenu`, or `ActionMenu`; `menu` lists its items), `frames N`, `until /regex/ 10s`, `shot out.png`, `perf`, `relaunch`, `storage`, `sleep`, `wake`, `burnin 10m`, `timer start`, `call Module.fn args`, `expect view.mScore == 3`. A script with `expect` steps is a test (exit 1 when one fails).
 
-`mj record <app> out/x.png "<steps>" [--sheet out/sheet.png]` saves every frame as an animated PNG (and `--sheet` saves a contact sheet you can open directly as a single PNG). Use it for anything that moves.
+`mj record <app> out/x.png "<steps>" [--sheet out/sheet.png]` saves every frame as an animated PNG (and `--sheet` saves a contact sheet you can open directly as a single PNG; with `--peer`, watches render side by side). Use it for anything that moves.
 
 ## App types
 
