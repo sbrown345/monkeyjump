@@ -42,21 +42,25 @@ Measured on the fenix 9 Pro 51 mm with firmware 7.22. WATCH-PERF.md has the numb
 
 ## Video and other timed pictures
 
-From Film Lab's eight runs on the fenix 9 Pro 51 mm, firmware 7.22. Starwake's `PursuitFilm.mc` is the whole player. There is no library to install: copy the idea.
+Starwake's [opening film](../../README.md#starwake-grand-prix) uses a queue of pre-rendered bitmaps. [Film Lab](https://github.com/sbrown345/starwake/tree/main/demos/film-lab#seventh-watch-run) tested the player on the fēnix 9 Pro 51 mm with firmware 7.22.
 
-- **Choose a rate the screen can keep.** An update takes at least 22 ms, so 23 fps is one picture every second update, and it looked steadier than 30.
-- **Half size, drawn at double size, keeps up.** A 233x233 palette picture loads and draws in about 23 ms, a full-screen one in 64. Build motion blur into the pictures, and hide banding with a fixed blue-noise grain.
-- **Preload about 45 pictures behind a cover picture**, then load one a frame in the time left, and stay under the pool's 8 MB. Full-screen Monkey Motion files ran at 14 to 16.5 fps.
-- **Load first, then wait, then draw on the deadline.** The watch shows the picture when `onUpdate` returns, so this spaces them evenly:
+- **Pace by elapsed time.** Counting pairs of updates gave uneven gaps when a decode took longer than one update. In Film Lab v7 with music, both 23 fps runs showed all 379 pictures and kept at least seven ready. Both 24 fps runs emptied the queue. At 23 fps you have about 43 ms per picture.
+- **Measure the first draw.** Starwake uses `automaticPalette="true"`, with 17 full-size pictures at the start, then 233 × 233 pictures drawn at double size. A separate title strip stays sharp. A fixed blue-noise pattern softens colour bands. [JPEG saves space](../../README.md#expected-sizes), but a new 233 × 233 JPEG took 54 ms in [MJ Film's silent test](#loading-bitmaps).
+- **Decode ahead behind a cover.** Starwake draws the first 45 pictures and the title strips before it starts the clock. It then loads ahead when time allows, drops old pictures and redraws waiting ones to keep them in the 8 MiB pool. Tune the queue for your images and watch.
+- **Load first, then draw on the deadline.** This simplified loop assumes an initial queue and a measured load time. The [full player](https://github.com/sbrown345/starwake/blob/main/demos/starwake/intro/pictures/PursuitFilm.mc) also handles the sharp opening, title strips and a low queue.
 
 ```monkeyc
 function onUpdate(dc as Graphics.Dc) as Void {
     var now = System.getTimer();
     var due = now < mStart ? 0 : (now - mStart) * FPS / 1000;
-    if (due > mShown + 1) { mShown = due; } else { mShown++; }
-    if (mShown >= mIds.size()) { finish(); return; }
+    var next = mShown + 1;
+    if (due > next) { next = due; }
+    for (var i = mShown < 0 ? 0 : mShown; i < next && i < mLoaded; i++) {
+        mPictures[i] = null;
+    }
+    mShown = next;
+    if (mShown >= mIds.size()) { dc.clear(); finish(); return; }
     var target = mStart + mShown * 1000 / FPS;
-    if (mShown > 0) { mPictures[mShown - 1] = null; }
     if (mLoaded < mShown) { mLoaded = mShown; }
     while (mLoaded < mIds.size() && (mLoaded == mShown || target - System.getTimer() > LOAD_MS)) {
         var picture = WatchUi.loadResource(mIds[mLoaded]) as WatchUi.BitmapResource;
@@ -70,7 +74,8 @@ function onUpdate(dc as Graphics.Dc) as Void {
 }
 ```
 
-- **Don't pile draws into a frame that has time to spare.** The GPU does them after `onUpdate` returns, so the picture comes late.
+- **Check native playback too.** In [MJ Film](../../WATCH-PERF.md#monkey-motion), a 16-frame, 466 × 466 Monkey Motion clip encoded at 30 fps played at 17.9 fps in silence and 16.7 fps with music.
+- **Don't pile draws into a frame that has time to spare.** The GPU can still be busy after `onUpdate` returns, so the picture comes late.
 - **One heavy job a frame.** `Storage.setValue` takes about 20 ms and each new picture 10 or more. Save on one frame and start the next scene on the following one.
 - **Start with sound off and show a muted speaker** that turns it on. Call `Attention.backlight(true)` every few seconds, in a `try`, or the screen goes dark during a film.
 

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="304" height="26" viewBox="0 0 304 26" role="img" aria-label="Pre-rendered art · Composited in real time">
+  <rect width="304" height="26" rx="6" fill="#263447"/>
+  <path d="M126 0H298Q304 0 304 6V20Q304 26 298 26H126Z" fill="#08776e"/>
+  <g font-family="system-ui, sans-serif" font-size="12" font-weight="600" fill="white" text-anchor="middle">
+    <text x="63" y="17">Pre-rendered art</text>
+    <text x="215" y="17">Composited in real time</text>
+  </g>
+</svg>

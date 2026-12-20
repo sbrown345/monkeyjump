@@ -4,9 +4,13 @@
 
 **Replay, test and profile Garmin Connect IQ apps from the command line.** Monkeyjump (`mj`) runs the `.prg` file Garmin's compiler produces and estimates frame time on a watch.
 
+<a href="https://github.com/sbrown345/wristwolf"><img src="assets/wristwolf.png" align="right" width="156" alt="WristWolf in mj. A door slides open on the first floor, revealing a guard on patrol."></a>
+
 The games and watch apps here are experiments. I built them to see how far I could push Connect IQ, and some are rough around the edges.
 
-**[WristWolf](https://github.com/sbrown345/wristwolf)** is my port of Wolfenstein 3-D. Running down a corridor felt smooth on my wrist, even though the game draws every wall with [2D tools](#what-the-watch-can-do). I'm still working out the controls. You hold START to walk and drag a finger across the screen to turn. `mj` can estimate how long that turn takes to draw. I have to play it on the watch to tell whether it feels right.
+**[WristWolf](https://github.com/sbrown345/wristwolf)** is my port of Wolfenstein 3-D. Running down a corridor felt smooth on my wrist, even though the game draws every wall with [2D tools](#what-the-watch-can-do). I'm still working out [the controls](#more-ways-to-control-a-game). You hold START to walk and drag a finger across the screen to turn. `mj` can estimate how long that turn takes to draw. I have to play it on the watch to tell whether it feels right.
+
+<br clear="right">
 
 <p align="center">
   <a href="assets/polarity.mp4"><picture>
@@ -26,16 +30,21 @@ The games and watch apps here are experiments. I built them to see how far I cou
 <p align="center">
   <a href="assets/polarity.mp4"><strong>Polarity · Special attack</strong></a> &nbsp; · &nbsp;
   <a href="assets/rooklight.mp4"><strong>Rooklight · Checkmate orbit</strong></a> &nbsp; · &nbsp;
-  <a href="assets/astra.mp4"><strong>Atelier Astra · Camera orbit</strong></a>
+  <a href="assets/astra.mp4"><strong>Atelier Astra · Camera orbit</strong></a><br>
+  <img src="assets/compositing.svg" width="304" alt="Pre-rendered art · Composited in real time">
 </p>
 
-Open a preview for the full-size MP4. These are simulator recordings of [unreleased projects](#built-with-monkeyjump). For this Polarity recording I locked the zoom and turned off camera shake. In Rooklight the camera swings down to the black king. Open the video to see him fall.
+The games assemble each frame as you play. **Polarity** layers fighter sprites and beam effects over the arena. **Rooklight** places pre-rendered pieces on the board using the actual checkmate position. **Atelier Astra** moves the explorer through pre-rendered views and animates the shadows by changing the colour palette.
 
-[Run the demo](#quick-start) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [More videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Check the accuracy](#how-accurate-is-it)
+Open a preview for the full-size MP4. I recorded these [unreleased projects](#built-with-monkeyjump) in `mj`, with the zoom locked and camera shake off for Polarity.
+
+[Run the demo](#quick-start) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [Starwake and more videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Check the accuracy](#how-accurate-is-it)
 
 ## Why I built it
 
-Rift Runner ran at 40 frames a second in Garmin's simulator. On my wrist it managed 11. To find out whether a change helped, I had to plug in the watch, copy the build, unplug it, play the same stretch of game and plug it back in to collect the log.
+<a href="https://github.com/sbrown345/rift-runner"><img src="assets/rift-runner.png" align="right" width="180" alt="Rift Runner in mj. The ship banks left towards a line of green crystals in a canyon at sunset."></a>
+
+[Rift Runner](https://github.com/sbrown345/rift-runner) ran at 40 frames a second in Garmin's simulator. On my wrist it managed 11. To find out whether a change helped, I had to plug in the watch, copy the build, unplug it, play the same stretch of game and plug it back in to collect the log.
 
 I built `mj` so I could play that stretch again with the same inputs after every change. For Rift Runner on the 51 mm fēnix 9 Pro, it predicted **11.6 fps**.
 
@@ -44,6 +53,13 @@ There's no window, so you can run replays in parallel. On a 10-core M4, a 30-sec
 ## What the watch can do
 
 The 51 mm fēnix 9 Pro has room for a lot of artwork and very little time to work out where to put it. These [measurements on firmware 7.22](WATCH-PERF.md) shaped the games.
+
+<a href="assets/vitrine.mp4"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/vitrine.png">
+  <img src="assets/preview/vitrine.png" align="right" width="214" alt="Vitrine. A rotating chest opens. Green outlines reveal the texture strips, then disappear.">
+</picture></a>
+
+[Watch Vitrine open the chest (MP4)](assets/vitrine.mp4). Each green outline marks one bitmap draw. As the chest turns, the renderer splits a plank into narrower strips where perspective would stretch the wood grain. [Run it yourself](demos/vitrine#build-and-record), press START to open the lid and tap to toggle the outlines.
 
 - **Graphics have their own memory.** A watch app gets about 764 KiB for code, data and the heap. The watch has a separate [8 MiB graphics pool](WATCH-PERF.md#the-graphics-pool) for bitmap pixels. Garmin's desktop simulator allowed 3 MiB for the same device with SDK 9.3.0. If the watch evicts an image to make room, the next draw has to decode it again.
 - **The frame budget runs out long before the watchdog.** The SDK lists 240,000 bytecodes per callback, consistent with [a watchdog test on firmware 6.74](#what-the-probe-runs-found). At 30 fps you have 33 ms for the whole frame. Just 10,000 [simple bytecodes](WATCH-PERF.md#1-calls-have-a-fixed-cost) take about 7 ms. Array access and function calls cost more. [Duat](demos/duat/source/Art.mc) builds its textures a piece at a time during loading and reuses them as you play.
@@ -124,6 +140,25 @@ The fēnix 9 Pro is the watch behind the timing model. Other devices borrow its 
 
 ## Built with monkeyjump
 
+### Starwake Grand Prix
+
+<a href="assets/starwake.mp4"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/starwake.png">
+  <img src="assets/preview/starwake.png" align="right" width="276" alt="Starwake switches from the pre-rendered opening film to gameplay behind the racer and then over its nose.">
+</picture></a>
+
+**[Watch the opening film and race with sound (MP4)](assets/starwake.mp4)**
+
+The purple badge marks *Pursuit*, the [opening film](#video-clips-from-bitmap-resources). Blender rendered those frames ahead of time. At 0:17 the badge turns green and the starting lights count down. Now the game projects the road and places the racers as you drive.
+
+The chase camera shows the pack banking into the first tunnel. At 0:25 the view cuts to the nose camera for a drift, a boost and a jump towards the gravity well.
+
+I recorded the film and both races in `mj` and added the badges to the video. [Starwake's source and controls](https://github.com/sbrown345/starwake/tree/main/demos/starwake#driving) are in a separate repo.
+
+<br clear="right">
+
+### More game clips
+
 <p align="center">
   <a href="assets/queen.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/queen.png">
@@ -155,7 +190,7 @@ The fēnix 9 Pro is the watch behind the timing model. Other devices borrow its 
 | --- | --- |
 | [Starwake Grand Prix](https://github.com/sbrown345/starwake) | Touch-steered 3D hover racer with 12 league courses, an on-watch course builder, Blender Track Lab, Starwake Radio and a 23 fps opening film |
 | [Polarity](https://github.com/sbrown345/polarity) | Six-chapter fighter with swipe attacks, an original score and a narrated intro. [Watch Hana fight Kaiden (MP4)](assets/polarity.mp4) |
-| [Rooklight](https://github.com/sbrown345/rooklight) | Chess against the watch or a friend. Watch a [queen capture](assets/queen.mp4) or see checkmate from both sides as [White wins](assets/rooklight.mp4) and [Black wins](assets/checkmate.mp4). |
+| [Rooklight](https://github.com/sbrown345/rooklight) | Play chess against the watch or [a friend over ANT](#two-watches-over-ant). Watch a [queen capture](assets/queen.mp4) or see checkmate from both sides as [White wins](assets/rooklight.mp4) and [Black wins](assets/checkmate.mp4). |
 | [The Drowned Meridian](https://github.com/sbrown345/drowned-meridian) | 1937 Azores point-and-click adventure across 14 painted depth-mapped scenes, compiled from a TypeScript scene DSL to watch bytecode, with three endings. [Walk to the harbour (MP4)](assets/meridian.mp4) |
 | [Heliopolis](https://github.com/sbrown345/heliopolis) | Golden-city OLED analog watch face with an automated 24-hour pixel lit-time and coverage sweep in `mj` |
 | [Rift Runner](https://github.com/sbrown345/rift-runner) | 3D canyon flyer with fixed-point terrain, compass twist steering and the watch benchmark that started `mj` |
@@ -462,6 +497,10 @@ One recording is measured (8 kHz mono LPCM, `:windowSize` 8000, on a fenix 9 Pro
 
 ## Two watches over ANT
 
+[![White selects a queen move in Rooklight while Black waits on the other simulated watch.](assets/rooklight-ant.png)](assets/rooklight-ant.mp4)
+
+[Watch Scholar’s mate on two watches (42-second MP4)](assets/rooklight-ant.mp4). White hosts a table and Black joins it. Follow the taps and notation as each move reaches the other board. Both watches run the release build of Rooklight in `mj`. The physical ANT connection still needs a test on two watches.
+
 `--peer APP` runs another watch beside the first, and the two share an ANT radio, so apps that talk over `Ant.GenericChannel` can be tested against each other. Repeat it for more watches. A step goes to the first watch unless it starts with the watch's number: `2: press down` presses DOWN on the second. `shot` puts every watch side by side, watch 1 on the left; `2: shot b.png` takes one watch alone. Each watch prints its log lines with its number, and the run fails if any watch crashes.
 
 ```sh
@@ -487,7 +526,11 @@ Without `--peer`, a channel reaches no one, and the simulator warns once. Real s
 
 ## Video clips from bitmap resources
 
-Bundle small frames with `packingFormat="jpg"`. Load the current frame, then enlarge it with `Dc.drawScaledBitmap`. Keep the original aspect ratio and fill the margins with black before drawing. Pick the frame from elapsed time so a late redraw skips ahead. You can play a separate mono Opus resource with `Audio.Output.play`.
+**For smooth full-screen motion, start with palette images.** At 23 fps each picture has about 43 ms. In [MJ Film's silent test](skills/monkeyjump/perf.md#loading-bitmaps) on the 51 mm fēnix 9 Pro with firmware 7.22, loading and drawing a new 233 × 233 photo-like image took 25 ms with `automaticPalette="true"` and 54 ms with `packingFormat="jpg"`. A 466 × 466 palette image took 64 ms.
+
+[Starwake's opening film](#starwake-grand-prix) starts with 17 full-size pictures, then doubles 233 × 233 pictures with `Dc.drawScaledBitmap`. The player draws the first 45 pictures behind a cover to pay the decode cost before playback. It loads ahead as the film plays and draws the title separately at full resolution. See the [playback loop](skills/monkeyjump/perf.md#video-and-other-timed-pictures) and [Film Lab's watch runs](https://github.com/sbrown345/starwake/tree/main/demos/film-lab#seventh-watch-run).
+
+**For a longer clip in a small package, try JPEG.** The [size comparisons below](#expected-sizes) use smaller pictures at 10 fps. Time a busy scene on the watch before picking the rate. Keep the aspect ratio, fill any margins with black and use elapsed time to skip ahead after a late redraw. You can play a separate mono Opus track with `Audio.Output.play`.
 
 Monkeyjump decodes Garmin-packed JPEGs, including full-screen resources and optional alpha masks. To capture a 20-second clip with FFmpeg, run `mj record Clip.prg clip.mp4 "wait 20s" --frames 1200 --fps 60`. The frame limit counts app redraws. The MP4 rate controls how often the recording samples those redraws. Raising it preserves fast updates and leaves slow frames on screen for their original duration.
 
@@ -957,9 +1000,17 @@ From the probe and the compiler's output:
 
 These are the places where I most wanted the SDK to tell me what would happen on the wrist. MJ Probe, MJ Film, MJ Size and MJ Touch ran on the 51 mm fēnix 9 Pro with firmware 7.22. Each wish links to a check or workaround in mj.
 
+### More ways to control a game
+
+My biggest wish is for controls that feel as smooth as the graphics. I can run down a corridor in WristWolf. Turning while I walk still means holding a button and dragging a finger over the part of the screen I need to see.
+
+- **Let an app read the latest touch position once per frame.** Keep presses and releases, but let the app skip intermediate moves. In [MJ Drag](WATCH-PERF.md#settled-by-mj-drag-firmware-722-2026-12-14-and-2026-12-15), a 40 ms frame stretched to 131–163 ms during fast drags, even with almost no work in the handler. [`mj lint`](#stack-and-loop-checks) flags `onDrag`, and [`mj run`](#script-steps) can replay the gesture.
+- **Make the latest accelerometer and gyroscope samples available with timestamps.** In [MJ Finger](WATCH-PERF.md#settled-by-mj-finger-firmware-722-2026-12-18), `Sensor.getInfo()` took 96–102 ms per read, even with no sensor listener. The data listener delivered batches a second apart. A racer needs to know when the wrist started turning and when it stopped. [`tilt` and `heading`](#script-steps) let me replay a turn in mj.
+- **Expose touch-down, release and held-button state together.** I want to steer with one hand and use a button for a second action without triggering a watch shortcut. Today [`Selectable` zones](skills/monkeyjump/SKILL.md#fingers-and-buttons) are the most reliable way I've found to hear a finger land. Starwake moves one lane per press and repeats while the finger stays down.
+
 ### Measuring a frame
 
-- **Label desktop frame rates and offer a frame profiler on the watch.** [Rift Runner](#monkeyjump) ran at 40 fps in Garmin's simulator and 11 on my wrist. Timing just `onUpdate` misses part of the frame. [Eight screen fills](WATCH-PERF.md#the-gpu-draws-behind-the-app) took 19 ms inside the callback and another 25 ms after it. [`mj perf` and frame traces](#profiling-app-code) separate the two.
+- **Label desktop frame rates and offer a frame profiler on the watch.** [Rift Runner](#why-i-built-it) ran at 40 fps in Garmin's simulator and 11 on my wrist. Timing just `onUpdate` misses part of the frame. [Eight screen fills](WATCH-PERF.md#the-gpu-draws-behind-the-app) took 19 ms inside the callback and another 25 ms after it. [`mj perf` and frame traces](#profiling-app-code) separate the two.
 - **Put the graphics pool size in each device profile and expose usage at runtime.** [Garmin's simulator with SDK 9.3.0](WATCH-PERF.md#graphics-memory) allowed 3 MB where the watch had 8 MB. Starwake initially freed 18 chase camera angles to fit. [mj models the pool](WATCH-PERF.md#the-graphics-pool) and warns when an image needs decoding again.
 - **Expose the watchdog budget per callback and a microsecond clock.** [Developers report](WATCH-PERF.md#what-others-have-found) limits of 80,000 bytecodes on the fēnix 3 and 240,000 on the Epix Gen 2. The [probe profile](profiles/fenix9pro51mm.json) records whole-millisecond steps for `System.getTimer()` under `timerResolution`. [`mj perf`](#profiling-app-code) shows the worst frame's bytecode count against the limit. [MJ Probe](#measuring-the-real-watch-mj-probe) times repeated calls to measure shorter operations.
 
