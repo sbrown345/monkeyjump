@@ -1,0 +1,131 @@
+import { describe, expect, test } from "bun:test";
+import { expandGridLines, fitAudioWarmth, fitCosts, parseProbeLog } from "../src/probe/fit.ts";
+import { GRID_CASE_NAMES } from "../src/probe/suites.ts";
+import { holdTimeline } from "../src/lab/lab.ts";
+import { fitPool, readPool } from "../src/lab/pool.ts";
+
+const run = (fw: string, build: string, ms: number) =>
+  [`#I device 006-B4954-00 fw [${fw}] ciq [6, 0, 3]`, `#I start 2 steps, DUR 150, build ${build}`, `#P bc.loop 1000 ${ms}`, "#I done"].join("\n");
+
+describe("probe log", () => {
+  test("merges earlier runs of the same build only on the same firmware", () => {
+    const sameFw = parseProbeLog([run("6, 74", "abc", 100), run("6, 74", "abc", 120)].join("\n"));
+    expect(sameFw.runs).toBe(2);
+    expect(sameFw.loops[0]!.ms).toBe(100);
+    const newFw = parseProbeLog([run("6, 74", "abc", 100), run("6, 80", "abc", 120)].join("\n"));
+    expect(newFw.runs).toBe(1);
+    expect(newFw.loops[0]!.ms).toBe(120);
+    expect(newFw.firmware).toEqual({ firmware: "6.80", ciq: "6.0.3" });
+  });
+
+  test("the room a run started with comes from its own launch", () => {
+    const launch = (alive: number) => `#I launch t=5 total=781976 used=1000 free=780976 pool=${alive}/20x233`;
+    const log = parseProbeLog([launch(9), run("6, 74", "abc", 100), launch(20), run("6, 74", "abc", 120)].join("\n"));
+    expect(log.launch).toEqual({ totalMemory: 781976, freeMemory: 780976, poolAlive: 20, poolTried: 20, poolSide: 233 });
+  });
+
+  test("MJ Hold's timeline interleaves both apps by watch uptime", () => {
+    const hold = ["#S init t=100 launch=1 prev=null", "#S onHide t=200 ticks=1", "#S resumed t=900 id=100 hiddenMs=700 ticks=7 expectTicks=8 heapOk=true bufsAlive=8 updatesWhileHidden=0"].join("\n");
+    const probe = ["#I show at 50", "#I launch t=300 total=1 used=1 free=0 pool=3/20x233", "#I hide at 800", "#I show at 5000"].join("\n");
+    expect(holdTimeline(hold, probe).map((l) => l.split(" ")[0] + " " + l.trim().split(/\s+/)[1])).toEqual(["hold init", "hold onHide", "probe launch", "probe hide", "hold resumed"]);
+  });
+
+  test("a log without its start is not complete", () => {
+    const log = parseProbeLog("#P bc.loop 1000 100\n#I done");
+    expect(log.lostStart).toBe(true);
+    expect(log.complete).toBe(false);
+  });
+
+  test("grid lines expand to one named case each", () => {
+    const text = expandGridLines("#E stripGrid 2 boom\n#G stripGrid 0 486,482/151,E,X");
+    const names = GRID_CASE_NAMES.stripGrid!;
+    expect(text.split("\n").slice(1)).toEqual([
+      `#A stripGrid ${names[0]} n=486 ms=150`,
+      `#A stripGrid ${names[1]} n=482 ms=151`,
+      `#A stripGrid ${names[2]} n=-1 ms=boom`,
+      `#A stripGrid #3 ${names[3]} CRASHED`,
+    ]);
+  });
+});
+
+describe("audio warmth", () => {
+  test("the cold threshold sits between the longest warm silence and the shortest cold one", () => {
+    const facts: Record<string, unknown> = {};
+    const costs = { "Audio.play.first": { us: 230000 }, "Audio.play": { us: 19000 } } as unknown as Parameters<typeof fitAudioWarmth>[1];
+    fitAudioWarmth({ audioCold: ["gaps=10012:231,1003:19,5020:229,2004:20,3011:228,2507:19,1501:18"] }, costs, facts, []);
+    expect(facts.audioColdAfterMs).toBe(Math.round((2507 + 3011) / 2));
+  });
+});
+
+test("MJ Pool's reader answers from the last full run, keeps error messages whole and reports a stop", () => {
+  const log = [
+    "#P start phase=0 used=1 free=1",
+    "#P limitBuf kb=640 again=640 at=none",
+    "#P done",
+    "#P start phase=0 used=1 free=1",
+    "#P limitBuf kb=2944 again=2944 at=err:Out of graphics memory defaultBufs=23 dat=err:Out of graphics memory",
+    "#P share r0=2944 r1=2688 r2=2688 same=false ms1=40 ms2=1 st=ok",
+    "#P release r0=2944 held=896 dropped=2944 cold=40,41 reload=2,2",
+    "#P releaseLater r3=2944 pressured=39,40",
+    "#P fill i=0 tag=L0 ms=40 held=256 st=ok",
+    "#P fill i=11 tag=L11 ms=3 held=3072 st=err:Out of graphics memory",
+    "#P stopped phase=fill",
+    "#P start phase=5 used=1 free=1",
+    "#P evictHeld heldKb=2048 room=896 limit=2944 at=null",
+    "#P evictOrder r0=2944 held=2432 cold=40,41,40,40,41,40,40,41 again=1,1 reload=40,41,1,40,40,1,1,1",
+    "#P holdBand n=4 kb=848 held=4 st=ok loads=20,21,20,22 draw=2,2,2,2,2,2,2,2 gap=40,41,40,40,41,40,40,41",
+    "#P holdBand n=6 kb=1272 held=5 st=err:Out of graphics memory loads=20,21,20,22,20,3 draw=2,2,2,2,2,2,30,2,31,2 gap=40,41,40,40,41,40,90,40,92,41",
+    "#P done",
+  ].join("\n");
+  const r = readPool(log);
+  expect(r).toContain("2944 KB of locked 16-bit 64 KB buffers (again: 2944); the next one gave err:Out of graphics memory");
+  expect(r).toContain("23 buffers of the same size with default options fit (err:Out of graphics memory): 4 bytes a pixel");
+  expect(r).toContain("evicted 0,1,3,4 (least recently used would be 0,1,3,4, first loaded 0,1,2,3)");
+  expect(r).toContain("load 12 (3072 KB held with it) gave err:Out of graphics memory");
+  expect(r).toContain("THE APP STOPPED in fill");
+  expect(r).toContain("the held bitmaps stayed locked");
+  expect(r).toContain("room 2944 -> 2688 -> 2688 KB");
+  expect(r).toContain("held band set of 4 (848 KB as 16-bit): 4 loaded (ok), load ms med/90/max 21/22/22; looped twice, draw ms med/90/max 2/2/2, gap 40/41/41; slow draws in the second loop: none");
+  expect(r).toContain("held band set of 6 (1272 KB as 16-bit): 5 loaded (err:Out of graphics memory)");
+  expect(r).toContain("slow draws in the second loop: frames 1,3 (the pool evicted held frames and reloaded them)");
+  expect(r).not.toContain("640");
+});
+
+test("MJ Pool's counts bound the pool's size, and a stop in the middle of the fill is not read as every load working", () => {
+  const log = (kb: number, defaultBufs: number) => [
+    "#P start phase=0 used=1 free=1",
+    `#P limitBuf kb=${kb} again=${kb} at=err:full defaultBufs=${defaultBufs} dat=err:full`,
+    "#P fill i=0 tag=L0 ms=85 draw=73 held=256 st=ok",
+    "#P fill i=1 tag=L1 ms=96 draw=75 held=512 st=ok",
+    "#P stopped phase=fill",
+    "#P start phase=5 used=1 free=1",
+    "#P evictHeld heldKb=2048 room=8128 limit=0 at=err:full",
+    "#P holdBand n=2 kb=10176 held=2 st=ok loads=8,8 draw=4,81,80,82 gap=1,90,90,90",
+    "#P done",
+  ].join("\n");
+  expect(fitPool(log(8128, 63))).toEqual({ bytes: 8 << 20, atLeast: 127 * (136 + 512 * 128), below: 64 * (136 + 1024 * 128) });
+  const roomCheckHitItsCap = log(64 * 256, 63);
+  expect(fitPool(roomCheckHitItsCap)).toBeNull();
+  const r = readPool(log(8128, 63));
+  expect(r).toContain("the app stopped after load 2 (512 KB held, every load ok): the limit is not known");
+  expect(r).toContain("(8128 KB free with nothing held): the held bitmaps were evicted");
+  expect(r).toContain("slow draws in the second loop: all");
+  const retried = log(8128, 63).replace("#P start phase=5", "#P start phase=4 used=1 free=1\n#P fill i=0 tag=L0 ms=85 draw=73 held=256 st=ok\n#P fill i=1 tag=L1 ms=0 draw=0 held=256 st=skipped\n#P fillEnd held=1 room=8128 at=err:full reload0=80 st=ok\n#P start phase=5")
+    .replace("#P stopped phase=fill", "#P onStop\n#P stopped phase=fill i=1");
+  expect(readPool(retried)).toContain("THE APP STOPPED in fill step 1 (reopened and carried on); it logged onStop, so it closed normally");
+  expect(readPool(retried)).toContain("held resources: all 2 loads (256 KB) worked");
+});
+
+test("sortGrid fits Array.sort's base and per-compare cost from packed rows less their keys rows", () => {
+  // Each row's ms: 4 µs per element of bytecode, plus a sort of 30 µs + 2 µs per n·log2(n) compare.
+  const callUs = (kind: string, n: number) => n * 4 + (kind === "packed" ? 30 + 2 * n * Math.log2(n) : 0);
+  const rows = GRID_CASE_NAMES.sortGrid!.filter((name) => /^(packed|keys)\./.test(name)).map((name) => {
+    const [kind, nn] = name.split(".");
+    const n = Number(nn!.slice(1)), calls = 100;
+    return `#A sortGrid ${name} n=${calls * n} ms=${Math.round((calls * callUs(kind!, n)) / 1000)}`;
+  });
+  const log = parseProbeLog([`#I start 1 steps, DUR 150, build abc`, ...rows, "#I done"].join("\n"));
+  const { costs } = fitCosts(log, new Map());
+  expect(costs["Array.sort"]?.us).toBeCloseTo(30, -1);
+  expect(costs["Array.sort.compare"]?.us).toBeCloseTo(2, 0);
+});

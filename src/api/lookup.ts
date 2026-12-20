@@ -1,0 +1,251 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { apiDeclaration, cmpVersion, loadApi, type ApiIndex, type ApiMember } from "./apimir.ts";
+import { ciqHome } from "../sim/profile.ts";
+import { Simulator } from "../sim/sim.ts";
+import { isFn, MClass } from "../vm/values.ts";
+import type { VM } from "../vm/vm.ts";
+
+export interface HasQuery {
+  scope: string;
+  member: string;
+}
+
+export type ApiLevelFact = { ok: true } | { ok: false; reason: "newer" | "removed"; path: string; version: string };
+
+export type DeviceFact =
+  | { listed: "yes" }
+  | { listed: "shared-name"; classes: string[] }
+  | { listed: "no"; missing: string }
+  | { listed: "not-recorded" }
+  | { listed: "no-data" };
+
+export type RuntimeFact =
+  | { kind: "native"; owner: string }
+  | { kind: "constant"; owner: string }
+  | { kind: "namespace"; natives: number; functions: number }
+  | { kind: "field" }
+  | { kind: "missing" };
+
+export type HasVerdict = "registered" | "unchecked" | "not-in-mj" | "unavailable" | "unknown-member" | "unknown-scope";
+
+export interface HasReport {
+  query: HasQuery;
+  target: { device: string; name: string; ciq: string; deviceCiq: string };
+  sdk: { declaredIn: string; kind: ApiMember["kind"]; minSdk?: string; maxSdk?: string; signature?: string } | null;
+  apiLevel: ApiLevelFact | null;
+  device: DeviceFact | null;
+  runtime: RuntimeFact;
+  verdict: HasVerdict;
+  suggestions: string[];
+}
+
+export const HAS_EXIT: Record<HasVerdict, number> = { registered: 0, unchecked: 0, "unknown-member": 2, "unknown-scope": 2, unavailable: 3, "not-in-mj": 4 };
+
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+export const HAS_USAGE = "usage: mj has <Scope.member> | <Scope> [has] :member [--device ID] [--ciq X.Y.Z] [--json]";
+
+export function parseHasQuery(args: string[]): HasQuery {
+  const words = args.join(" ").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 3 && words[1] === "has") words.splice(1, 1);
+  let scope: string, member: string;
+  if (words.length === 1) {
+    const dot = words[0]!.lastIndexOf(".");
+    scope = dot < 0 ? "Toybox" : words[0]!.slice(0, dot);
+    member = words[0]!.slice(dot + 1);
+  } else if (words.length === 2 && words[0] && words[1]) {
+    scope = words[0];
+    member = words[1];
+  } else throw new Error(HAS_USAGE);
+  member = member.replace(/^:/, "");
+  const segments = scope.split(".");
+  if (!segments.every((s) => IDENT.test(s)) || !IDENT.test(member)) throw new Error(`not a Monkey C name: ${words.join(" ")}\n${HAS_USAGE}`);
+  if (segments[0] !== "Toybox") scope = `Toybox.${scope}`;
+  return { scope, member };
+}
+
+interface DeviceApi {
+  labels: Set<string>;
+  labelsByName: Map<string, string[]>;
+  functionsByParent: Map<string, Set<string>>;
+}
+
+// The device file names a function's parent by its last segment only
+// (parent="Info" for Activity.Info, Position.Info, ...).
+function readDeviceApi(deviceId: string): DeviceApi | null {
+  const file = join(ciqHome(), "Devices", deviceId, `${deviceId}.api.debug.xml`);
+  if (!existsSync(file)) return null;
+  const xml = readFileSync(file, "utf8");
+  const labels = new Set<string>();
+  const labelsByName = new Map<string, string[]>();
+  for (const m of xml.matchAll(/<dataEntry\b[^>]*\blabel="([^"]+)"[^>]*\bsymbolId="([^"]+)"/g)) {
+    labels.add(m[1]!);
+    const same = labelsByName.get(m[2]!) ?? [];
+    same.push(m[1]!.replace(/_/g, "."));
+    labelsByName.set(m[2]!, same);
+  }
+  const functionsByParent = new Map<string, Set<string>>();
+  for (const m of xml.matchAll(/<functionEntry\b[^>]*\bname="([^"]+)"[^>]*\bparent="([^"]+)"/g)) {
+    const names = functionsByParent.get(m[2]!) ?? new Set<string>();
+    names.add(m[1]!);
+    functionsByParent.set(m[2]!, names);
+  }
+  return { labels, labelsByName, functionsByParent };
+}
+
+const label = (path: string) => path.replace(/\./g, "_");
+const lastSegment = (path: string) => path.slice(path.lastIndexOf(".") + 1);
+
+function deviceFact(api: ApiIndex, dev: DeviceApi | null, q: HasQuery, declaredIn: string, kind: ApiMember["kind"]): DeviceFact {
+  if (!dev) return { listed: "no-data" };
+  if (!dev.labels.has(label(q.scope))) return { listed: "no", missing: q.scope };
+  if (!dev.labels.has(label(declaredIn))) return { listed: "no", missing: declaredIn };
+  const member = q.member;
+  if (kind === "module" || kind === "class") return dev.labels.has(label(`${declaredIn}.${member}`)) ? { listed: "yes" } : { listed: "no", missing: `${declaredIn}.${member}` };
+  if (kind !== "function") return { listed: "not-recorded" };
+  const parent = lastSegment(declaredIn);
+  if (!dev.functionsByParent.get(parent)?.has(member)) return { listed: "no", missing: `${declaredIn}.${member}` };
+  const classes = (dev.labelsByName.get(parent) ?? []).filter((c) => api.scopes[c]?.[member]?.kind === "function");
+  return classes.length > 1 ? { listed: "shared-name", classes } : { listed: "yes" };
+}
+
+function apiLevelFact(api: ApiIndex, q: HasQuery, decl: { scope: string; member: ApiMember }, ciq: string): ApiLevelFact {
+  const paths = new Map([[`${decl.scope}.${q.member}`, decl.member]]);
+  for (let path of [q.scope, decl.scope]) {
+    for (let dot = path.lastIndexOf("."); dot >= 0; dot = path.lastIndexOf(".")) {
+      const parent = path.slice(0, dot);
+      const member = api.scopes[parent]?.[path.slice(dot + 1)];
+      if (member) paths.set(path, member);
+      path = parent;
+    }
+  }
+  for (const [path, m] of paths) {
+    if (m.minSdk && cmpVersion(m.minSdk, ciq) > 0) return { ok: false, reason: "newer", path, version: m.minSdk };
+    if (m.maxSdk && cmpVersion(m.maxSdk, ciq) < 0) return { ok: false, reason: "removed", path, version: m.maxSdk };
+  }
+  return { ok: true };
+}
+
+function registered(vm: VM, scope: string, member: string): RuntimeFact {
+  const owner = vm.native.get(scope);
+  const id = vm.idOf(member);
+  const v = owner && id >= 0 ? (owner instanceof MClass ? owner.lookup(id) : owner.members.get(id)) : undefined;
+  if (v === undefined) return { kind: "missing" };
+  if (isFn(v)) return v.native ? { kind: "native", owner: v.owner?.path ?? scope } : { kind: "missing" };
+  return { kind: "constant", owner: scope };
+}
+
+function runtimeFact(api: ApiIndex, vm: VM, q: HasQuery, sdk: HasReport["sdk"]): RuntimeFact {
+  if (sdk?.kind === "module" || sdk?.kind === "class") {
+    const path = `${sdk.declaredIn}.${q.member}`;
+    if (!vm.native.has(path)) return { kind: "missing" };
+    const functions = Object.entries(api.scopes[path] ?? {}).filter(([, m]) => m.kind === "function");
+    return { kind: "namespace", functions: functions.length, natives: functions.filter(([n]) => registered(vm, path, n).kind === "native").length };
+  }
+  if (sdk?.kind === "var") return { kind: "field" };
+  const own = registered(vm, q.scope, q.member);
+  return own.kind === "missing" && sdk ? registered(vm, sdk.declaredIn, q.member) : own;
+}
+
+function suggest(api: ApiIndex, q: HasQuery, scopeKnown: boolean): string[] {
+  const near = (a: string, b: string) => a.toLowerCase().includes(b.toLowerCase()) || b.toLowerCase().includes(a.toLowerCase());
+  if (!scopeKnown) return Object.keys(api.scopes).filter((s) => s.toLowerCase() === q.scope.toLowerCase() || lastSegment(s).toLowerCase() === lastSegment(q.scope).toLowerCase()).slice(0, 5);
+  const names = new Set<string>();
+  for (let s: string | undefined = q.scope; s; s = api.extends[s]) for (const n of Object.keys(api.scopes[s] ?? {})) if (near(n, q.member)) names.add(`${s}.${n}`);
+  return [...names].slice(0, 8);
+}
+
+export function hasReport(q: HasQuery, opts: { device: string; ciq?: string }): HasReport {
+  const compilerJson = join(ciqHome(), "Devices", opts.device, "compiler.json");
+  if (!existsSync(compilerJson)) throw new Error(`no SDK device ${opts.device} (no ${compilerJson})`);
+  const api = loadApi();
+  const sim = new Simulator(new Uint8Array(), { deviceId: opts.device, ciq: opts.ciq });
+  const ciq = sim.ciq;
+  const decl = apiDeclaration(api, q.scope, q.member);
+  const sdk = decl ? { declaredIn: decl.scope, kind: decl.member.kind, minSdk: decl.member.minSdk, maxSdk: decl.member.maxSdk, signature: decl.member.signature } : null;
+  const apiLevel = decl ? apiLevelFact(api, q, decl, ciq) : null;
+  const device = decl ? deviceFact(api, readDeviceApi(opts.device), q, decl.scope, decl.member.kind) : null;
+  const runtime = runtimeFact(api, sim.vm, q, sdk);
+  const scopeKnown = Object.hasOwn(api.scopes, q.scope);
+  const verdict: HasVerdict = !sdk
+    ? scopeKnown ? "unknown-member" : "unknown-scope"
+    : !apiLevel!.ok || device!.listed === "no"
+      ? "unavailable"
+      : runtime.kind === "missing" || (runtime.kind === "namespace" && runtime.functions > 0 && runtime.natives === 0)
+        ? "not-in-mj"
+        : runtime.kind === "field" ? "unchecked" : "registered";
+  return {
+    query: q,
+    target: { device: sim.profile.id, name: sim.profile.name, ciq, deviceCiq: sim.profile.ciqVersion },
+    sdk,
+    apiLevel,
+    device,
+    runtime,
+    verdict,
+    suggestions: sdk ? [] : suggest(api, q, scopeKnown),
+  };
+}
+
+function deviceText(d: DeviceFact, sdk: NonNullable<HasReport["sdk"]>, q: HasQuery, device: string): string {
+  const file = `${device}.api.debug.xml`;
+  switch (d.listed) {
+    case "yes":
+      return `listed in the SDK's ${file}`;
+    case "shared-name":
+      return `listed in ${file} under the short name ${lastSegment(sdk.declaredIn)}, which ${d.classes.join(", ")} share: likely, not proven`;
+    case "no":
+      return `not in the SDK's ${file}${d.missing === `${sdk.declaredIn}.${q.member}` ? "" : ` (it has no ${d.missing})`}: the watch lacks it`;
+    case "not-recorded":
+      return `${file} doesn't list ${sdk.kind}s; ${sdk.declaredIn} is listed`;
+    case "no-data":
+      return `no ${file} in the SDK: API level only`;
+  }
+}
+
+function runtimeText(rt: RuntimeFact, r: HasReport): string {
+  switch (rt.kind) {
+    case "native":
+      return `registered: a native on ${rt.owner} (registration only, not a fidelity check)`;
+    case "constant":
+      return `registered: a value on ${rt.owner}`;
+    case "namespace":
+      return `registered ${r.sdk?.kind ?? "namespace"}: natives for ${rt.natives} of its ${rt.functions} functions${rt.functions > 0 && rt.natives === 0 ? " (constants only)" : ""}`;
+    case "field":
+      return "not checked: mj sets fields per object";
+    case "missing":
+      return "not registered: mj has no native for it";
+  }
+}
+
+const RESULT: Record<HasVerdict, string> = {
+  registered: "registered",
+  unchecked: "in the SDK for this target; mj's side not checked",
+  "not-in-mj": "the SDK has it for this target, mj doesn't implement it",
+  unavailable: "the SDK declares it, but not for this target",
+  "unknown-member": "unknown member",
+  "unknown-scope": "unknown scope",
+};
+
+export function formatHasReport(r: HasReport): string {
+  const { query: q, target: t } = r;
+  const ciqNote = t.ciq === t.deviceCiq ? "" : ` (--ciq; the device's SDK level is ${t.deviceCiq})`;
+  const out = [`${q.scope}.${q.member} on ${t.name} (${t.device}), API level ${t.ciq}${ciqNote}`];
+  const row = (k: string, v: string) => out.push(`  ${k.padEnd(10)} ${v}`);
+  if (!r.sdk) {
+    row("SDK", r.verdict === "unknown-scope" ? `api.mir declares no ${q.scope}` : `${q.scope} declares no ${q.member}, nor does any class it extends`);
+    if (r.suggestions.length) row("", `did you mean ${r.suggestions.join(", ")}?`);
+  } else {
+    const range = [r.sdk.minSdk && `since ${r.sdk.minSdk}`, r.sdk.maxSdk && `until ${r.sdk.maxSdk}`].filter(Boolean).join(", ");
+    const inherited = r.sdk.declaredIn === q.scope ? `in ${q.scope}` : `in ${r.sdk.declaredIn}, inherited`;
+    row("SDK", `${r.sdk.kind} declared ${inherited}${range ? `, ${range}` : ""}`);
+    if (r.sdk.signature) row("", r.sdk.signature);
+    const level = r.apiLevel!;
+    row("API level", level.ok
+      ? `in range at ${t.ciq}`
+      : level.reason === "newer" ? `${level.path} needs ${level.version}, the target has ${t.ciq}` : `${level.path} was removed after ${level.version}`);
+    row("device", deviceText(r.device!, r.sdk, q, t.device));
+  }
+  row("mj", runtimeText(r.runtime, r));
+  out.push(`result: ${RESULT[r.verdict]} (exit ${HAS_EXIT[r.verdict]})`);
+  return out.join("\n");
+}

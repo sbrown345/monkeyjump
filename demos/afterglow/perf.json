@@ -1,0 +1,10 @@
+{
+  "prg": "bin/release/Afterglow.prg",
+  "baselines": "../../out/afterglow/perf",
+  "scenarios": [
+    { "name": "sun-eater", "script": "wait 500ms", "measure": "tap 108 264; wait 1600ms" },
+    { "name": "medusa", "script": "press down; wait 500ms", "measure": "tap 310 190; wait 1800ms" },
+    { "name": "quicksilver", "script": "press down; press down; wait 500ms", "measure": "press enter; wait 950ms" },
+    { "name": "slipstream", "script": "press up; wait 500ms", "measure": "tap 350 230; wait 1700ms" }
+  ]
+}

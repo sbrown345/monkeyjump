@@ -1,0 +1,40 @@
+# Run and capture
+
+`mj run`, `shot`, `record` and `perf` load an app, play a script of input and waits in watch time, and print its log. They also save the screen, the animation or the frame costs. This is how a user sees what their app does on the watch.
+
+## Sub-features
+
+- `run-log` prints the app's println lines with watch-time stamps, then a summary line.
+- `run-input` changes app state through `press`, `hold`, `tap`, `swipe` and `menu`/`select`.
+- `shot` saves the screen as a PNG.
+- `record` saves every frame as an animated PNG, timed in watch time.
+- `perf` prints frame times and the cost of each API, and marks each cost measured or estimate. Its findings, `--trace`, `prof` and `perf-suite` are in [profiling.md](./profiling.md).
+- `json` prints the same run as JSON for assertions.
+
+## How to get to it (user POV)
+
+- CLI: `mj run|shot|record|perf|prof <prg|dir> …` (README, "Commands" and "Script steps").
+- A `shot path` or `perf` step inside any script.
+
+## Driving it with mj
+
+Preconditions: `bun src/cli.ts build fixtures/basic` and `bun src/cli.ts build demos/raycrawl` succeed.
+
+- **Log and input.** Run `bun src/cli.ts run fixtures/basic "wait 1s; press enter; wait 500ms"`. The log ends `DONE`, then `KEY 4` at about 1337 ms. The summary reads `1881 ms watch time, 17 frames` and the exit code is 0.
+- **Screen before input.** Run `bun src/cli.ts shot demos/raycrawl out/visuals/raycrawl-start.png "wait 500ms"`. The image shows a round screen with a brick corridor, `117 cols` at the top and `bench 1/4` at the bottom.
+- **Screen after input.** Run `bun src/cli.ts shot demos/raycrawl out/visuals/raycrawl-after.png "wait 1s; press enter; wait 1s; press down; wait 1s"`. The view has turned and moved, and the bottom label reads `MENU: demo` because input stops the bench.
+- **Recording.** Run `bun src/cli.ts record demos/raycrawl out/visuals/raycrawl-walk.png "wait 1s; press enter; wait 1s; press down; wait 1s"`. It prints `recorded 42 frames (3.5 s watch time)`. The first 14 distinct frames are about 85 ms apart. The turned view lasts 1.25 s and the moved view lasts 1.07 s.
+- **State after input.** Add `inspect view` to the RayCrawl script above. `mDemo=false` and `mBenchDone=true` confirm the press reached the delegate.
+- **Perf.** Run `bun src/cli.ts run fixtures/basic "wait 1s; perf"`. It shows frame ms p50 22, and each cost line ends `measured` or `estimate`, with the share of the frame that rests on estimates.
+- **JSON.** Run `bun src/cli.ts run fixtures/basic --json "wait 1s; press enter; wait 300ms"`. `status.crashed` is null, `status.views` is `["BasicView"]` and `log[]` holds `{ms, text}` entries.
+- **Proof.** Open each PNG yourself, and keep the command and the summary line with it. An image viewer shows an APNG's first frame only, so check a later moment with a `shot` that ends at the same point in the script, as the two shots above do.
+
+## Gotchas
+
+- A directory runs the newest PRG in its `bin/` without building. Build first, or you are testing old code.
+- RayCrawl's own label reads `0.0 fps` in these short runs. Use `perf` for frame times, not the label.
+- `record` captures every drawn frame up to `--frames N` (default 600), so identical frames count against the cap. The APNG merges identical neighbours when written. It also writes `.mp4` and takes `--audio` and `--from`.
+- A step that fails, such as `select` with no menu open, prints `mj: step … failed` and exits 1. A crash exits 2.
+- Without a script, `run` and `shot` add 1 s of watch time (`--for`).
+- Identical scripts give identical output because the simulator is deterministic. If a rerun of the same script on the same PRG gives a different result, that's a bug.
+- A crash prints Garmin's `Error:`/`Details:`/`Stack:` block and exits 2. A crash in a recipe that expects none is a failure, even if the shot looks right.

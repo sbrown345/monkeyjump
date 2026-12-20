@@ -1,0 +1,7 @@
+<resources>
+    <audios>
+        <audio id="Hum" filename="hum.wav"/>
+        <audio id="OpusA" filename="../../../../src/probe/audio/music90.ogg"/>
+        <audio id="OpusB" filename="../../../../src/probe/audio/music90.ogg"/>
+    </audios>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="a7c9e1f3b5d74f6a8c0e2a4c6e8f0b1d" type="watch-app" name="@Strings.AppName" entry="FuzzWatchApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.0.0">
+        <iq:products><iq:product id="fenix9pro51mm"/></iq:products>
+        <iq:permissions/>
+        <iq:languages><iq:language>eng</iq:language></iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

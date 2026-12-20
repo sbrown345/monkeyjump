@@ -1,0 +1,145 @@
+import { MIN_TEMPORAL_S } from "../sim/processes.ts";
+import { RES_TYPE } from "../sim/resources.ts";
+import { valueToJson, jsonToValue, type Simulator } from "../sim/sim.ts";
+import { toNum, type VM } from "../vm/vm.ts";
+import { MDict, MObj, type Value } from "../vm/values.ts";
+import { makeMoment } from "./system.ts";
+
+// Background.exit's docs: "approximately 8 KB".
+const EXIT_DATA_LIMIT = 8 * 1024;
+const NOTIFICATION_MESSAGE_TYPE_DISMISSED = 1;
+const NOTIFICATION_MESSAGE_TYPE_SELECTED = 2;
+
+export function installBackground(vm: VM, sim: Simulator) {
+  const sys = sim.sys;
+  const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
+  const exception = (path: string) => {
+    const c = vm.nativeClass(path, "Toybox.Lang.Exception");
+    vm.defNative(c, "initialize", (vm, self, a) => {
+      (self as MObj).nat = { message: a.length ? vm.str(a[0]!) : null };
+      return null;
+    });
+  };
+  exception("Toybox.Background.InvalidBackgroundTimeException");
+  exception("Toybox.Background.ExitDataSizeLimitException");
+
+  const once = new Set<string>();
+  const notRun = (what: string) => () => {
+    if (!once.has(what)) {
+      once.add(what);
+      sim.warn("api", `Background.${what}: only temporal events run in the simulator (this registration is kept and never fires)`);
+    }
+    return null;
+  };
+  const badTime = (why: string) => vm.throwException("Toybox.Background.InvalidBackgroundTimeException", why);
+
+  const BG = vm.nativeModule("Toybox.Background");
+  vm.defFns(BG, {
+    registerForTemporalEvent: (_vm, _s, a) => {
+      sim.requirePermission("Background", "Background.registerForTemporalEvent");
+      const t = A(a, 0);
+      const path = t instanceof MObj ? t.cls.path : "";
+      const secs = t instanceof MObj ? toNum((t.nat as { v: number }).v) : NaN;
+      const now = sim.timeS();
+      const earliest = sys.lastTemporalS === null ? now : sys.lastTemporalS + MIN_TEMPORAL_S;
+      if (path === "Toybox.Time.Duration") {
+        if (secs < MIN_TEMPORAL_S) badTime(`a temporal event can't repeat more often than every 5 minutes (got ${secs} s)`);
+        sys.temporal = { everyS: secs };
+        // Not in the SDK docs: developers report the first event of an interval comes as soon as the 5 minutes since the last one allow.
+        sys.nextTemporalS = Math.max(now, earliest);
+      } else if (path === "Toybox.Time.Moment") {
+        // registerForTemporalEvent's docs: for watch-apps and widgets the restriction is cleared on application startup if the event was specified using a Moment.
+        const from = sys.momentFreeSinceStart ? now : earliest;
+        if (secs < from && secs > now) badTime(`a temporal event can't come less than 5 minutes after the last one (${Math.round(from - secs)} s too early)`);
+        sys.temporal = { atS: secs };
+        sys.nextTemporalS = Math.max(now, secs, from);
+      } else badTime("registerForTemporalEvent takes a Time.Moment or a Time.Duration");
+      sys.registration++;
+      sim.armTemporal();
+      return null;
+    },
+    deleteTemporalEvent: () => {
+      sys.temporal = null;
+      sys.nextTemporalS = null;
+      sys.registration++;
+      return null;
+    },
+    getTemporalEventRegisteredTime: (vm) => {
+      const t = sys.temporal;
+      if (!t) return null;
+      if ("atS" in t) return makeMoment(vm, t.atS);
+      const d = vm.newObject(vm.nativeClass("Toybox.Time.Duration"));
+      d.nat = { v: t.everyS };
+      return d;
+    },
+    getLastTemporalEventTime: (vm) => (sys.lastTemporalS === null ? null : makeMoment(vm, sys.lastTemporalS)),
+    registerForSleepEvent: notRun("registerForSleepEvent"),
+    registerForWakeEvent: notRun("registerForWakeEvent"),
+    registerForStepsEvent: notRun("registerForStepsEvent"),
+    registerForActivityCompletedEvent: notRun("registerForActivityCompletedEvent"),
+    registerForPhoneAppMessageEvent: notRun("registerForPhoneAppMessageEvent"),
+    deleteSleepEvent: () => null,
+    deleteWakeEvent: () => null,
+    deleteStepsEvent: () => null,
+    deleteActivityCompletedEvent: () => null,
+    deletePhoneAppMessageEvent: () => null,
+    exit: (vm, _s, a) => {
+      if (sim.process !== "background") return null;
+      const data = valueToJson(A(a, 0));
+      if (Buffer.byteLength(JSON.stringify(data)) > EXIT_DATA_LIMIT) vm.throwException("Toybox.Background.ExitDataSizeLimitException", `Background.exit takes about 8 KB of data at most`);
+      return sim.exitBackground(data);
+    },
+    requestApplicationWake: (vm, _s, a) => {
+      if (sim.process !== "background") return null;
+      const text = vm.str(A(a, 0));
+      sys.wakeRequests.push({ ms: Math.round(sim.nowMs() * 10) / 10, text });
+      sim.systemEvent(`wake request "${text}"`);
+      return null;
+    },
+    getBackgroundData: () => (sim.process === "background" && sys.pendingData ? jsonToValue(sys.pendingData.data) : null),
+  });
+
+  const Service = vm.nativeClass("Toybox.System.ServiceDelegate");
+  vm.defFns(Service, { initialize: () => null, onTemporalEvent: () => null });
+
+  const textOf = (v: Value): string => (typeof v === "number" && sim.res.type(v) === RES_TYPE.STRING ? vm.str(sim.res.string(v)) : vm.str(v ?? ""));
+  const opt = (o: Value, name: string): Value | undefined => {
+    const id = vm.idOf(name);
+    return o instanceof MDict && id >= 0 && o.has(vm.sym(id)) ? o.get(vm.sym(id)) : undefined;
+  };
+  const N = vm.nativeModule("Toybox.Notifications");
+  vm.nativeClass("Toybox.Notifications.NotificationMessage");
+  vm.defConst(N, "NOTIFICATION_MESSAGE_TYPE_DISMISSED", NOTIFICATION_MESSAGE_TYPE_DISMISSED);
+  vm.defConst(N, "NOTIFICATION_MESSAGE_TYPE_SELECTED", NOTIFICATION_MESSAGE_TYPE_SELECTED);
+  vm.defFns(N, {
+    showNotification: (vm, _s, a) => {
+      sim.requirePermission("Notifications", "Notifications.showNotification");
+      const o = A(a, 2);
+      const body = opt(o, "body");
+      const actions = opt(o, "actions");
+      const data = opt(o, "data");
+      if (opt(o, "dismissPrevious") !== false) for (const n of sys.notifications) n.open = false;
+      const rec = {
+        ms: Math.round(sim.nowMs() * 10) / 10,
+        from: sim.process,
+        title: textOf(A(a, 0)),
+        subTitle: textOf(A(a, 1)),
+        ...(body !== undefined && body !== null && { body: textOf(body) }),
+        actions: Array.isArray(actions) ? actions.map((x) => ({ label: textOf(opt(x, "label") ?? null), data: valueToJson(opt(x, "data") ?? null) })) : [],
+        data: valueToJson(data ?? null),
+        hasData: data !== undefined,
+        open: true,
+      };
+      sys.notifications.push(rec);
+      sim.systemEvent(`notification "${rec.title}": ${rec.subTitle}${rec.actions.length ? ` [${rec.actions.map((x) => x.label).join(" | ")}]` : ""}`);
+      return null;
+    },
+    registerForNotificationMessages: (_vm, _s, a) => {
+      sim.notificationCallback = A(a, 0);
+      sim.schedule(sim.now(), "notification messages", () => sim.deliverNotificationMessages());
+      return null;
+    },
+  });
+}
+
+export const NOTIFICATION_TYPES = { dismissed: NOTIFICATION_MESSAGE_TYPE_DISMISSED, selected: NOTIFICATION_MESSAGE_TYPE_SELECTED } as const;

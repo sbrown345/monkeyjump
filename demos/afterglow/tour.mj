@@ -1,0 +1,33 @@
+wait 750ms
+expect view.page == 0
+tap 104 318
+expect view.scene.strikes == 1
+wait 1800ms
+swipe left
+expect view.page == 1
+wait 700ms
+tap 316 190
+expect view.scene.strikes == 1
+wait 1500ms
+press down
+expect view.page == 2
+wait 650ms
+press enter
+expect view.scene.strikes == 1
+wait 1100ms
+press enter
+wait 900ms
+press enter
+wait 900ms
+press down
+expect view.page == 3
+wait 600ms
+tap 360 190
+expect view.scene.strikes == 1
+wait 800ms
+tap 102 250
+wait 950ms
+swipe left
+expect view.page == 0
+expect view.scene.strikes == 1
+wait 400ms

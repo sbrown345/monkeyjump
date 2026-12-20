@@ -1,0 +1,19 @@
+# Tic-tac-toe
+
+Noughts and crosses for two watches over ANT. One watch hosts and plays X; the other joins and plays O. Play with a tap on a cell, or move the highlight with UP and DOWN and press START. The host starts a new round with START when one ends.
+
+## What to read
+
+- [`source/GameChannel.mc`](source/GameChannel.mc): the host opens a master `Ant.GenericChannel` with a random device number, and the guest opens a slave channel with device number 0, which pairs with any host on the same device type, frequency and network.
+- [`source/TicTacToeView.mc`](source/TicTacToeView.mc): the host owns the board and broadcasts it (8 bytes, the cells packed two bits each) every 250 ms. The guest sends its join and each move as acknowledged messages, and resends a move whose send failed. Lost packets don't matter, because the next broadcast carries the whole board.
+- [`source/TicTacToeDelegate.mc`](source/TicTacToeDelegate.mc): START comes through `onKey`, since a tap on the watch also sends `onSelect`.
+
+## Run it
+
+```sh
+mj build demos/tictactoe
+T=demos/tictactoe/bin/TicTacToe.prg
+mj run $T --peer $T "wait 500ms; press enter; 2: press down; wait 1s; tap 232 243; wait 600ms; 2: tap 163 174; wait 600ms; tap 301 174; wait 600ms; 2: tap 232 174; wait 600ms; tap 163 312; wait 600ms; shot out/ttt.png"
+```
+
+Watch 1 hosts and watch 2 joins, and X wins down the diagonal. The screenshot shows both watches.

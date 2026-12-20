@@ -1,0 +1,7 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png" automaticPalette="false"/>
+    <bitmap id="North" filename="north.png" automaticPalette="true"/>
+    <bitmap id="East" filename="east.png" automaticPalette="true"/>
+    <bitmap id="South" filename="south.png" automaticPalette="true"/>
+    <bitmap id="West" filename="west.png" automaticPalette="true"/>
+</drawables>

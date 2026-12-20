@@ -1,0 +1,12 @@
+<resources>
+    <audios>
+        <audio id="Sfx" filename="sfx.wav"/>
+        <audio id="Music" filename="music.wav"/>
+        <audio id="MusicB" filename="music.wav"/>
+        <audio id="SfxShort" filename="sfxshort.wav"/>
+        <audio id="SfxLong" filename="sfxlong.wav"/>
+        <audio id="SfxOpus24" filename="sfx24.ogg"/>
+        <audio id="SfxOpus32" filename="sfx32.ogg"/>
+        <audio id="MusicOpus" filename="music90.ogg"/>
+    </audios>
+</resources>

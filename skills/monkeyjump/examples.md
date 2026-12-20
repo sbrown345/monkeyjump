@@ -1,0 +1,20 @@
+# Example apps to start from
+
+monkeyjump's `demos/` folder holds complete apps, each written around what the fēnix 9 Pro measured as cheap and expensive. Before writing a new kind of view, find the closest one below, read the file it names, and copy its approach rather than guessing. Each demo's README says what to read and how to run it.
+
+`mj version` prints mj's source folder, so with a checkout the demos are in its `demos/`. Otherwise read them on GitHub.
+
+| You want | Start from | Read |
+| --- | --- | --- |
+| An analog watch face that scales to the screen, with a dim low-power mode | [Station](https://github.com/sbrown345/monkeyjump/tree/main/demos/station) | `source/StationView.mc` |
+| A first-person view drawn in columns (walls, mazes, corridors) | [RayCrawl](https://github.com/sbrown345/monkeyjump/tree/main/demos/raycrawl) | `source/RayCrawl.mc` |
+| A whole game on that: sprites behind walls, enemies, doors, a HUD, art drawn in code, and a script that plays it to the end | [Duat](https://github.com/sbrown345/monkeyjump/tree/main/demos/duat) | `source/Duat.mc`, `source/Art.mc`, the README's `duat-play.ts` |
+| A 3D scene too slow to draw in one frame, built in slices behind a double buffer | [Lantern Camera](https://github.com/sbrown345/monkeyjump/tree/main/demos/lantern-camera) | `source/Lantern.mc` (`recenter`, `renderSlice`) |
+| Textured 3D models, perspective-correct or affine, on a turntable | [Vitrine](https://github.com/sbrown345/monkeyjump/tree/main/demos/vitrine) | `source/Engine.mc`, and `bake.ts` for turning `.obj` models into Monkey C |
+| Palette animation, sheared strips, depth-sorted spheres, a tunnel | [Afterglow](https://github.com/sbrown345/monkeyjump/tree/main/demos/afterglow) | its README's table names the scene for each |
+| Mode 7 floors, blend-mode lighting, painted backdrops | [MJ Mirage](https://github.com/sbrown345/monkeyjump/tree/main/demos/mirage) | its README |
+| Sprite stacking, Mode 7 floor and ceiling, wave reflections, road hills, a jointed boss, palette-cycled water | [MJ Mirage 2](https://github.com/sbrown345/monkeyjump/tree/main/demos/mirage2) | its README |
+| Two watches playing a game over ANT | [Tic-tac-toe](https://github.com/sbrown345/monkeyjump/tree/main/demos/tictactoe) | `source/GameChannel.mc`, `source/TicTacToeView.mc` and the README’s `--peer` replay |
+| Pairing a watch with a backend and syncing both ways | [convex-sync](https://github.com/sbrown345/monkeyjump/tree/main/demos/convex-sync) | its README, then [watch-security.md](watch-security.md) |
+
+These demos lay out for the 466×466 fēnix 9 Pro. When you copy from one, take sizes and the centre from the `Dc` or the device as Station does, not from the demo's constants.

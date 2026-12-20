@@ -1,0 +1,5 @@
+<resources>
+    <audios>
+        <audio id="Sfx" filename="sfx.wav"/>
+    </audios>
+</resources>

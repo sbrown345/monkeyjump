@@ -1,0 +1,16 @@
+{
+  "name": "convex-sync",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "CONVEX_AGENT_MODE=anonymous convex dev",
+    "e2e": "bun e2e.ts"
+  },
+  "dependencies": {
+    "convex": "1.52.0",
+    "qrcode-generator": "^1.4.4"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0"
+  }
+}

@@ -1,0 +1,33 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="CwMap" filename="cw_map.png" automaticPalette="false"/>
+    <bitmap id="CwPlane" filename="cw_plane.png" automaticPalette="false"/>
+    <bitmap id="CwPlaneBank" filename="cw_plane_bank.png" automaticPalette="false"/>
+    <bitmap id="CwLighthouse" filename="cw_lighthouse.png" automaticPalette="false"/>
+    <bitmap id="NoirRoom" filename="noir_room.png" automaticPalette="false"/>
+    <bitmap id="NoirFgLeft" filename="noir_fg_left.png" automaticPalette="false"/>
+    <bitmap id="NoirFgRight" filename="noir_fg_right.png" automaticPalette="false"/>
+    <bitmap id="NoirDetective" filename="noir_detective.png" automaticPalette="false"/>
+    <bitmap id="NoirPortrait" filename="noir_portrait.png" automaticPalette="false"/>
+    <bitmap id="NoirSign" filename="noir_sign.png" automaticPalette="false"/>
+    <bitmap id="AstroSea" filename="astro_sea.png" automaticPalette="false"/>
+    <bitmap id="AstroAirship" filename="astro_airship.png" automaticPalette="false"/>
+    <bitmap id="AstroShrine" filename="astro_shrine.png" automaticPalette="false"/>
+    <bitmap id="DioFloor" filename="dio_floor.png" automaticPalette="false"/>
+    <bitmap id="DioWall" filename="dio_wall.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="DioHero" filename="dio_hero.png" automaticPalette="false"/>
+    <bitmap id="GlowWarm" filename="glow_warm.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="GlowCyan" filename="glow_cyan.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="GlowSun" filename="glow_sun.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="Sunbeam" filename="sunbeam.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="OrreryRing" filename="orrery_ring.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="RuneBurst" filename="rune_burst.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="CloudShadow" filename="cloud_shadow.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="ContactShadow" filename="contact_shadow.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="LanternMask" filename="lantern_mask.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="SkyRing" filename="sky_ring.png" automaticPalette="false"/>
+    <bitmap id="VignetteArch" filename="vignette_arch.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="SkyCloudwing" filename="sky_cloudwing.png" automaticPalette="false"/>
+    <bitmap id="SkyAstrolabe" filename="sky_astrolabe.png" automaticPalette="false"/>
+    <bitmap id="SkyCandlekeep" filename="sky_candlekeep.png" automaticPalette="false"/>
+</drawables>

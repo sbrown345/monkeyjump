@@ -1,0 +1,25 @@
+{
+  "name": "monkeyjump",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Headless, scriptable fenix 9 Pro simulator for Connect IQ apps, with watch-calibrated timing, driven from a CLI.",
+  "type": "module",
+  "bin": {
+    "mj": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "bun test --timeout 30000"
+  },
+  "devDependencies": {
+    "bun-types": "^1.4.4",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "jpeg-js": "0.4.4",
+    "opentype.js": "^2.0.0",
+    "qrcode-generator": "2.0.4",
+    "tz-lookup": "6.1.25",
+    "zod": "^4.6.7"
+  }
+}

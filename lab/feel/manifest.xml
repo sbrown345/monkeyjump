@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="3f8d2c6b1a7e4950b4c2d8e6f0a19375" type="watch-app" name="@Strings.AppName" entry="FeelApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="6.0.3">
+        <iq:products>
+            <iq:product id="fenix9pro51mm"/>
+        </iq:products>
+        <iq:permissions><iq:uses-permission id="AudioInput"/><iq:uses-permission id="AudioOutput"/><iq:uses-permission id="Positioning"/><iq:uses-permission id="Sensor"/></iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

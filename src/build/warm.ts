@@ -1,0 +1,99 @@
+// Warm monkeyc: a long-lived JVM (MonkeycDaemon.java) that keeps Garmin's
+// compiler loaded between builds. A cold monkeyc spends ~2 s starting Java;
+// a warm build of Rift Runner takes ~0.6 s and writes the same bytes.
+//
+// One daemon per SDK, shared by every mj process (other agents' too) via
+// a Unix socket in .cache/ (in /tmp/mj-<uid>/ when that path is too long for
+// a socket, as in a deeply nested worktree). It builds one project at a time with separate
+// output capture. It is started on demand and exits after 15 idle minutes.
+// If anything goes wrong the caller falls back to a cold monkeyc.
+// MJ_WARM=0 turns it off.
+
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+const CACHE = join(import.meta.dir, "..", "..", ".cache");
+const SOURCE = join(import.meta.dir, "MonkeycDaemon.java");
+const BUILD_TIMEOUT_MS = 5 * 60_000;
+// A socket path must fit sun_path: 104 bytes on macOS, 108 on Linux.
+const MAX_SOCKET_PATH = 100;
+
+export function warmEnabled(): boolean {
+  return process.env.MJ_WARM !== "0";
+}
+
+/** Socket path for this SDK and this daemon source, so an SDK or daemon update gets a fresh JVM. */
+export function socketPath(sdk: string): string {
+  const h = createHash("sha1").update(sdk).update(readFileSync(SOURCE)).digest("hex").slice(0, 10);
+  const name = `mc-${h}.sock`;
+  const inCache = join(CACHE, name);
+  return inCache.length <= MAX_SOCKET_PATH ? inCache : join("/tmp", `mj-${process.getuid?.() ?? "user"}`, name);
+}
+
+/** Ask the daemon to run monkeyc with these (absolute-path) arguments. null = no daemon / failed; build cold instead. */
+export async function monkeycWarm(sdk: string, args: string[]): Promise<{ status: number; out: string } | null> {
+  if (!warmEnabled()) return null;
+  const sock = socketPath(sdk);
+  if (sock.length > MAX_SOCKET_PATH) return null;
+  const r = existsSync(sock) ? await request(sock, args) : null;
+  if (r === null) startDaemon(sdk, sock);
+  return r;
+}
+
+function request(sock: string, args: string[]): Promise<{ status: number; out: string } | null> {
+  const payload = Buffer.from(args.map((a) => `${a}\0`).join("") + "\0", "utf8");
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    let done = false;
+    const finish = (v: { status: number; out: string } | null) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve(v);
+    };
+    const timer = setTimeout(() => finish(null), BUILD_TIMEOUT_MS);
+    Bun.connect({
+      unix: sock,
+      socket: {
+        open(s) { s.write(payload); },
+        data(_s, d) { chunks.push(Buffer.from(d)); },
+        close() {
+          const all = Buffer.concat(chunks).toString("utf8");
+          const m = /\0(-?\d+)\n$/.exec(all);
+          finish(m ? { status: Number(m[1]), out: all.slice(0, m.index) } : null);
+        },
+        error() { finish(null); },
+        connectError() { finish(null); },
+      },
+    }).catch(() => finish(null));
+  });
+}
+
+function startDaemon(sdk: string, sock: string): void {
+  try {
+    mkdirSync(CACHE, { recursive: true });
+    mkdirSync(dirname(sock), { recursive: true, mode: 0o700 });
+    // A dead daemon can leave its socket behind. The new one deletes it once it
+    // holds the lock; if a live daemon has the lock, the new JVM just exits.
+    const log = openSync(join(CACHE, "monkeyc-daemon.log"), "a");
+    const child = spawn(
+      "java",
+      [
+        "-Xms1g",
+        "-Dfile.encoding=UTF-8",
+        "-Dapple.awt.UIElement=true",
+        "-Djava.security.manager=allow",
+        "-cp",
+        join(sdk, "bin", "monkeybrains.jar"),
+        SOURCE,
+        sock,
+      ],
+      // cwd "/" so a build never depends on where the daemon happened to start.
+      { cwd: "/", detached: true, stdio: ["ignore", log, log] },
+    );
+    child.on("error", () => {});
+    child.unref();
+  } catch {}
+}

@@ -1,0 +1,14 @@
+{
+  "src/build/build.ts": 3,
+  "src/cli.ts": 1,
+  "src/device/mtp.ts": 6,
+  "src/gfx/font.ts": 5,
+  "src/lab/lab.ts": 2,
+  "src/sim/profile.ts": 4,
+  "src/sim/sim.ts": 1,
+  "src/tools/probe.ts": 3,
+  "src/tools/test.ts": 1,
+  "src/vm/values.ts": 2,
+  "test/debug.test.ts": 3,
+  "test/sim.test.ts": 7
+}

@@ -1,0 +1,27 @@
+# RayCrawl
+
+A grid raycaster for the fēnix 9 Pro, written around what the watch measured as cheap and expensive. Use it as a starting point for any first-person view drawn in columns. [Duat](../duat) builds a whole game on the same renderer.
+
+## What to read
+
+Everything is in [`source/RayCrawl.mc`](source/RayCrawl.mc), and its header lists the choices:
+
+- **One `drawBitmap2` per screen column.** Each call draws a 1-pixel-wide slice of a 32×32 wall texture, scaled by one reused `AffineTransform` (`setToScale`). The column width (3, 4, 6 or 8 pixels) trades detail for frame time.
+- **Textures are `BufferedBitmap`s made at start.** Drawing from a bitmap resource costs several times more per call than drawing from a buffered bitmap.
+- **Straight to the screen.** Drawing into an off-screen buffer adds a fixed cost to every call, and a raycaster makes over a hundred calls a frame.
+- **One options dictionary for every call.** Only `:bitmapX` (and the slice rows for close walls) changes per column, so nothing is allocated per frame.
+
+## Run it
+
+```sh
+mj build demos/raycrawl
+mj shot demos/raycrawl out/raycrawl.png "wait 500ms"
+mj perf demos/raycrawl "wait 3s"
+mj record demos/raycrawl out/raycrawl-walk.png "wait 1s; press enter; wait 1s; press down; wait 1s"
+```
+
+The app starts in a demo walk that times each column width in turn and prints `#B w=… cols=… frame=… work=…` lines. UP, DOWN or START takes over: UP and DOWN walk, START and BACK turn, and MENU goes back to the demo walk. During the demo walk, MENU cycles the column width and BACK exits.
+
+## How it compares with the watch
+
+MJ Probe runs the same benchmark on the watch (`raycrawl` in [`src/lab/benches.ts`](../../src/lab/benches.ts)). The watch's frame time at each column width, next to mj's prediction, is in [WATCH-PERF.md](../../WATCH-PERF.md) (search for "RayCrawl").

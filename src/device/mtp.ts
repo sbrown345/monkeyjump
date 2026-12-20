@@ -1,0 +1,415 @@
+// `mj device`: talk to the real watch over USB (MTP) through tools/mtp.py.
+//
+// Lessons from the Rift Runner / Sprite Lab sessions baked in here:
+// - folder ids shift between connections, so everything goes by path;
+// - the stock mtp-sendfile failed on this watch, so we send with libmtp
+//   directly and read the file back to verify it;
+// - libmtp comes from Homebrew or nix on macOS (nix's is garbage-collectable: fetched on demand),
+//   from the OS on Linux, or GVFS's mount stands in for it;
+// - println output only reaches GARMIN/Apps/LOGS/<APP>.TXT if that file
+//   already exists on the watch.
+
+import { spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, extname, join, resolve } from "node:path";
+import { z } from "zod";
+import { isReleaseBuild, parsePrg, signerOf } from "../prg/reader.ts";
+import { stringResource } from "../sim/resources.ts";
+import { deviceInstalled, loadProfile, timingsFrom, WATCH_LOG_FILE_KB } from "../sim/profile.ts";
+import { connectedWatch, firmwareNotice, recordFirmware, type ConnectedWatch } from "./firmware.ts";
+import { gvfsStorage, linuxUsbHasGarmin } from "./gvfs.ts";
+import { readInstalledApps, type WatchApp } from "./installed.ts";
+
+const MTP = join(import.meta.dir, "..", "..", "tools", "mtp.py");
+const GVFS = join(import.meta.dir, "gvfs.ts");
+
+function fetchLibmtp(): string | null {
+  const r = spawnSync("nix", ["build", "nixpkgs#libmtp", "--no-link"], { encoding: "utf8" });
+  if (r.error) return "libmtp not found: brew install libmtp, or install nix so mj can fetch it";
+  return r.status === 0 ? null : `could not fetch libmtp with nix: ${r.stderr}`;
+}
+
+const LOGS_DIR = "out/device-logs";
+const MTP_TIMEOUT_MS = 120_000;
+// Copying and reading back a big app (MJ Size goes to 24 MB) outlasts the base timeout.
+const MTP_MS_PER_MB = 30_000;
+
+export function mtp(...args: string[]): any {
+  return mtpFor(MTP_TIMEOUT_MS, ...args);
+}
+
+function mtpFor(timeoutMs: number, ...args: string[]) {
+  if (process.platform === "linux" && gvfsStorage() !== null) return runTool(timeoutMs, "GVFS", [process.execPath, GVFS, ...args]);
+  const cmd = ["/usr/bin/python3", "-I", MTP, ...args];
+  let r = runTool(timeoutMs, "MTP", cmd);
+  if (r.libmtpMissing && process.platform === "darwin") {
+    const err = fetchLibmtp();
+    r = err ? { ok: false, error: err } : runTool(timeoutMs, "MTP", cmd);
+  }
+  return r;
+}
+
+function runTool(timeoutMs: number, via: string, cmd: string[]) {
+  const r = spawnSync(cmd[0]!, cmd.slice(1), { encoding: "utf8", timeout: Math.ceil(timeoutMs) });
+  // libmtp prints its own lines too ("Device 0 (...) is a Garmin Euduro 2."
+  // after the result on a fenix 7X), so take the last line that is JSON.
+  for (const line of (r.stdout ?? "").trim().split("\n").reverse()) {
+    try {
+      return JSON.parse(line);
+    } catch {}
+  }
+  if (r.error) return { ok: false, error: `${via} command timed out or failed: ${r.error.message}` };
+  return { ok: false, error: (r.stderr || r.stdout || "mtp.py failed").trim() };
+}
+
+function usbHasGarmin(): boolean {
+  if (process.platform === "linux") return linuxUsbHasGarmin();
+  const r = spawnSync("ioreg", ["-p", "IOUSB", "-l", "-w0"], { encoding: "utf8" });
+  return /"idVendor" = 2334\b/.test(r.stdout ?? "") || /Garmin/i.test(r.stdout ?? "");
+}
+
+export async function waitForWatch(timeoutS = 60): Promise<any> {
+  const t0 = Date.now();
+  let sawUsb = false;
+  while (Date.now() - t0 < timeoutS * 1000) {
+    const p = mtp("probe");
+    if (p.ok) return p;
+    sawUsb ||= usbHasGarmin();
+    await Bun.sleep(2000);
+  }
+  const mac = process.platform === "darwin";
+  return {
+    ok: false,
+    error: sawUsb
+      ? mac
+        ? "The Mac sees a Garmin USB device but not as MTP. Exit the app on the watch to the watch face, check for a macOS 'Allow accessory to connect' prompt, and reseat the cable."
+        : "Linux sees a Garmin USB device but mj can't open it. If GVFS or KDE handles MTP, mount the watch (open it in the file manager, or `gio mount mtp://<host>/`) and mj uses that mount; otherwise stop the program holding it, exit the app on the watch to the watch face, and reseat the cable."
+      : `No watch on USB. Plug it in (data cable) and unlock it${mac ? ", and approve any macOS 'Allow accessory to connect' prompt" : ""}.`,
+  };
+}
+
+export function buildNote(file: string): { build?: "debug" | "release"; note?: string } {
+  try {
+    if (isReleaseBuild(parsePrg(readFileSync(file)))) return { build: "release" };
+  } catch {
+    return {};
+  }
+  return { build: "debug", note: "Debug build: use it to collect logs, and push a release build to play (skills/monkeyjump/release-build.md in the monkeyjump repo)." };
+}
+
+let connected: ConnectedWatch | null | undefined;
+
+// On stderr, so a command's JSON on stdout stays JSON.
+function noteWatch(): ConnectedWatch | null {
+  if (connected !== undefined) return connected;
+  connected = connectedWatch((path, local) => mtp("get", path, local));
+  if (!connected) {
+    console.error("could not read the watch's firmware (GARMIN/GarminDevice.xml), so mj can't tell whether its timings still fit");
+    return connected;
+  }
+  recordFirmware(connected.device, connected.firmware);
+  const profile = deviceInstalled(connected.device) ? loadProfile(connected.device) : null;
+  console.error(`watch: ${connected.device}, firmware ${connected.firmware}${profile ? `; mj's timings are from ${timingsFrom(profile)}` : ""}`);
+  const notice = profile && firmwareNotice(profile);
+  if (notice) console.error(notice);
+  return connected;
+}
+
+const SAYS_WATCH = new Set(["wait", "push", "installed", "logs", "crashes"]);
+
+export async function deviceRun(args: string[]): Promise<any> {
+  const r = await runCommand(args);
+  const reached = args[0] === "logs" ? Object.values(r).some((v) => typeof v === "object") : r.ok;
+  if (!reached || !SAYS_WATCH.has(args[0] ?? "")) return r;
+  const watch = noteWatch();
+  if (watch && args[0] === "logs") writeFileSync(join(resolve(args[2] ?? LOGS_DIR), "watch.json"), JSON.stringify({ ...watch, logsPulled: new Date().toISOString() }, null, 2) + "\n");
+  return r;
+}
+
+async function runCommand(args: string[]) {
+  const [cmd, ...a] = args;
+  switch (cmd) {
+    case "wait":
+      return waitForWatch(Number(a[0] ?? 60));
+    case "ls":
+      return mtp("ls", a[0] ?? "GARMIN/Apps");
+    case "push": {
+      // Install a .prg: GARMIN/Apps/<NAME>.PRG, verified by read-back. Also
+      // creates LOGS/<NAME>.TXT so System.println output is kept on the watch.
+      const file = resolve(a[0]!);
+      const name = basename(file).toUpperCase();
+      const bytes = statSync(file).size;
+      const app = appIdentity(file);
+      const clash = signerClash(readPushes(), app);
+      if (clash && !a.includes("--new-signer")) return { ok: false, error: clash };
+      const r = mtpFor(MTP_TIMEOUT_MS + (bytes / 2 ** 20) * MTP_MS_PER_MB, "put", file, "GARMIN/Apps", name);
+      if (!r.ok) return r;
+      const log = name.replace(/\.PRG$/, ".TXT");
+      const l = mtp("ls", "GARMIN/Apps/LOGS");
+      const logEntry = entryIn(l, log);
+      if (l.ok && !logEntry) r.logFile = mtp("touch", "GARMIN/Apps/LOGS", log);
+      Object.assign(r, buildNote(file));
+      const label = app.label;
+      try {
+        const logBytes = l.ok ? logEntry?.size ?? 0 : null;
+        recordPush({ prg: name, label, bytes, at: new Date().toISOString(), logBytes, appId: app.appId, signer: app.signer });
+      } catch (error) {
+        r.trackingError = error instanceof Error ? error.message : String(error);
+      }
+      return { ...r, label, bytes, ...installNotes(app, name, bytes, watchApps()) };
+    }
+    case "installed":
+      return installedReport();
+    case "put": {
+      const file = resolve(a[0]!);
+      return mtpFor(MTP_TIMEOUT_MS + (statSync(file).size / 2 ** 20) * MTP_MS_PER_MB, "put", file, a[1]!, a[2] ?? basename(file));
+    }
+    case "get":
+    case "pull":
+      return mtp("get", a[0]!, resolve(a[1] ?? basename(a[0]!)));
+    case "logs": {
+      // Pull the app's println log plus the watch's crash logs.
+      const outDir = resolve(a[1] ?? LOGS_DIR);
+      mkdirSync(outDir, { recursive: true });
+      const app = (a[0] ?? "").toUpperCase().replace(/\.PRG$/, "");
+      const res: Record<string, unknown> = {};
+      const files = [app ? `GARMIN/Apps/LOGS/${app}.TXT` : null, "GARMIN/Apps/LOGS/CIQ_LOG.YML", "GARMIN/Apps/LOGS/CIQ_LOG.TXT", "GARMIN/Apps/LOGS/ERR_LOG.TXT"].filter(Boolean) as string[];
+      for (const f of files) {
+        const local = join(outDir, basename(f));
+        // Never lose an earlier pull: keep a timestamped copy of any
+        // non-empty local file before overwriting it.
+        if (existsSync(local) && statSync(local).size > 0) {
+          const stamp = statSync(local).mtime.toISOString().replace(/[:.]/g, "-");
+          copyFileSync(local, join(outDir, `${basename(f, extname(f))}.${stamp}${extname(f)}`));
+        }
+        const r = mtp("get", f, local);
+        res[f] = r.ok ? { local, size: r.size, tail: readFileSync(local, "utf8").split("\n").slice(-40).join("\n") } : r.error;
+      }
+      // The watch rotates an app's log mid-run: <APP>.TXT becomes
+      // <APP>.BAK and a new .TXT starts. The .BAK holds the
+      // lines just before the .TXT, so put them back in front.
+      if (app && (res[`GARMIN/Apps/LOGS/${app}.TXT`] as any)?.local) {
+        const bak = join(outDir, `${app}.BAK`);
+        const rb = mtp("get", `GARMIN/Apps/LOGS/${app}.BAK`, bak);
+        if (rb.ok && existsSync(bak) && statSync(bak).size > 0) {
+          const local = join(outDir, `${app}.TXT`);
+          const b = readFileSync(bak, "utf8");
+          writeFileSync(local, b + (b.endsWith("\n") ? "" : "\n") + readFileSync(local, "utf8"));
+          res[`GARMIN/Apps/LOGS/${app}.BAK`] = { local: bak, size: rb.size, tail: `joined in front of ${app}.TXT (the watch rotates logs at ~${WATCH_LOG_FILE_KB} KB)` };
+        }
+      }
+      return res;
+    }
+    case "crashes": {
+      // The firmware's own crash records (a crash that takes the watch down
+      // writes nothing to CIQ_LOG): GARMIN/Debug/Uploads/Error/err_log(N).txt,
+      // JSON with the time, cause, RTL error number, registers and backtrace.
+      // (GARMIN/Debug/dump/RAM*.zip are encrypted RAM dumps meant for Garmin.)
+      const outDir = resolve(a[0] ?? "out/device-logs/firmware");
+      mkdirSync(outDir, { recursive: true });
+      // The latest report can also sit in GARMIN/Debug as err_log.txt/.bak
+      // (WristDoom's RTL trap of 2026-11-23 was only there).
+      const dirs = ["GARMIN/Debug/Uploads/Error", "GARMIN/Debug"];
+      const listed = dirs.map((d) => ({ d, l: mtp("ls", d) }));
+      if (!listed.some((x) => x.l.ok)) return listed[0]!.l;
+      const crashes: FirmwareCrash[] = [];
+      const seen = new Set<string>();
+      for (const { d, l } of listed) {
+        if (!l.ok) continue;
+        for (const e of l.entries) {
+          if (e.folder || !/^err_log/i.test(e.name)) continue;
+          const local = join(outDir, `${d === "GARMIN/Debug" ? "debug-" : ""}${e.name.replace(/[()]/g, "_")}`);
+          const r = mtp("get", `${d}/${e.name}`, local);
+          if (!r.ok) continue;
+          for (const c of parseErrLog(readFileSync(local, "utf8"), e.name)) {
+            const key = `${c.ms} ${c.cause}`;
+            if (!seen.has(key)) crashes.push(c);
+            seen.add(key);
+          }
+        }
+      }
+      crashes.sort((x, y) => x.ms - y.ms);
+      return { ok: true, dir: outDir, crashes };
+    }
+    case "touch":
+      return mtp("touch", a[0]!, a[1]!);
+    case "del":
+      return mtp("del", a[0]!);
+    default:
+      return { ok: false, error: "usage: device wait|ls [path]|push app.prg|put <file> <dir> [name]|installed|pull <path> [local]|logs <APP> [dir]|crashes [dir]|touch <dir> <name>|del <path>" };
+  }
+}
+
+// A verified copy is not an install. After unplugging, the fenix 9 Pro checks
+// apps and maps, installs each PRG and deletes it from GARMIN/Apps, success or
+// not; an app it drops leaves no log anywhere (WATCH-PERF.md, "How big a PRG").
+// One record per user, not per checkout: every worktree pushes to the same watch.
+const PUSHES = join(homedir(), ".monkeyjump", "device-pushes.json");
+const BIG_APP_BYTES = 8 * 2 ** 20;
+const LARGEST_OBSERVED_INSTALL_MB = 161;
+
+interface Listing { ok: boolean; entries?: { name: string; size: number }[] }
+const entryIn = (dir: Listing, upperName: string) => dir.ok ? dir.entries?.find((e) => e.name.toUpperCase() === upperName) : undefined;
+
+const pushHistory = z.array(z.object({
+  prg: z.string(), label: z.string().nullable(), bytes: z.number(), at: z.string(), logBytes: z.number().nullable(),
+  appId: z.string().nullable().optional(), signer: z.string().nullable().optional(),
+}));
+type Push = z.infer<typeof pushHistory>[number];
+
+export interface AppIdentity { label: string | null; appId: string | null; signer: string | null }
+
+function appIdentity(file: string): AppIdentity {
+  try {
+    const prg = parsePrg(readFileSync(file));
+    const ep = prg.entryPoints[0];
+    return { label: ep ? stringResource(prg, ep.labelSym) : null, appId: ep?.uuid ?? null, signer: signerOf(prg) };
+  } catch {
+    return { label: null, appId: null, signer: null };
+  }
+}
+
+// The watch keeps an app's Application.Storage only for the key that signed
+// it: an app lost its stored key to an update signed by another (2026-12-06).
+export function signerClash(pushes: Push[], app: AppIdentity): string | null {
+  if (!app.appId || !app.signer) return null;
+  const last = pushes.findLast((p) => p.appId === app.appId && p.signer);
+  if (!last || last.signer === app.signer) return null;
+  return `${app.label ?? last.prg} was pushed on ${last.at} signed by key ${last.signer}, and this build is signed by ${app.signer}. The watch would drop the app's storage (keys, settings, saved data). Build with the key that signed it before (CIQ_KEY, or copy it to ~/.monkeyjump/developer_key.der), or pass --new-signer to start the app over.`;
+}
+
+function readPushes(): Push[] {
+  return existsSync(PUSHES) ? pushHistory.parse(JSON.parse(readFileSync(PUSHES, "utf8"))) : [];
+}
+
+function recordPush(p: Push) {
+  mkdirSync(dirname(PUSHES), { recursive: true });
+  const pushes = [...readPushes().filter((q) => q.prg !== p.prg && (!p.appId || q.appId !== p.appId)), p];
+  const temporary = `${PUSHES}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, JSON.stringify(pushes, null, 2) + "\n");
+    renameSync(temporary, PUSHES);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+export function installNotes(app: AppIdentity, prg: string, bytes: number, installed: WatchApp[] | null) {
+  const { label, appId } = app;
+  const previous = installed?.find((a) => appId ? a.appId === appId : a.prg === prg);
+  const growth = bytes - (previous?.bytes ?? 0);
+  const installedBytes = installed?.reduce((sum, a) => sum + a.bytes, 0);
+  const totalMb = installedBytes === undefined ? undefined : (installedBytes + growth) / 2 ** 20;
+  let size: string | undefined;
+  if (growth > 0 && totalMb !== undefined && totalMb > LARGEST_OBSERVED_INSTALL_MB) {
+    size = `Installed apps plus this build would total ${totalMb.toFixed(1)} MB. The largest total observed on the fenix 9 Pro was ${LARGEST_OBSERVED_INSTALL_MB} MB. The actual limit is unknown.`;
+  } else if (bytes > BIG_APP_BYTES) {
+    size = `This build is ${(bytes / 2 ** 20).toFixed(1)} MB.`;
+  }
+  const look = label ? `look for "${label}" in the apps list` : "look for the app in the apps list";
+  return {
+    next: `Copied, not installed yet. Unplug: the watch checks apps, installs the PRG and removes it from GARMIN/Apps (normal). Then ${look}. Next plug-in, \`mj device installed\` says whether the watch installed it.`,
+    warning: size && `${size} The watch silently drops apps that do not fit. Check \`mj device installed\` after reconnecting.`,
+  };
+}
+
+function watchApps(): WatchApp[] | null {
+  const dir = mkdtempSync(join(tmpdir(), "mj-apps-"));
+  try {
+    const local = join(dir, "OUT.BIN");
+    const apps = mtp("get", "GARMIN/Apps/OUT.BIN", local).ok ? readInstalledApps(readFileSync(local)) : [];
+    return apps.length ? apps : null;
+  } catch (error) {
+    console.error(`could not read the watch's list of installed apps: ${error instanceof Error ? error.message : error}`);
+    return null;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function installState(p: Push, apps: WatchApp[]): string {
+  const app = apps.find((a) => p.appId ? a.appId === p.appId : a.prg === p.prg);
+  if (!app) return "not installed: dropped by the watch, or deleted on it";
+  return app.bytes === p.bytes ? "installed: the build last pushed" : `installed, but another build: ${app.bytes} bytes, and the last push was ${p.bytes}`;
+}
+
+function installedReport() {
+  const apps: Listing = mtp("ls", "GARMIN/Apps");
+  if (!apps.ok) return apps;
+  const logs: Listing = mtp("ls", "GARMIN/Apps/LOGS");
+  const size = (dir: Listing, n: string) => entryIn(dir, n)?.size;
+  const pushes = readPushes();
+  const mb = (bytes: number) => +(bytes / 2 ** 20).toFixed(2);
+  const onWatch = watchApps();
+  const pushed = pushes.map((p) => {
+    const logNow = size(logs, p.prg.replace(/\.PRG$/, ".TXT"));
+    const state = size(apps, p.prg) !== undefined ? "waiting: copied, the watch hasn't installed it yet (unplug)"
+      : onWatch ? installState(p, onWatch)
+      : "unknown: the watch's list of installed apps couldn't be read";
+    const loggedSince = !logs.ok || p.logBytes === null || logNow === undefined ? null : logNow !== p.logBytes;
+    return { label: p.label ?? onWatch?.find((a) => a.appId === p.appId)?.label ?? null, prg: p.prg, mb: mb(p.bytes), pushed: p.at, state, loggedSince };
+  });
+  if (!onWatch) return { ok: true, pushed };
+  return {
+    ok: true,
+    pushed,
+    onWatch: onWatch.map((a) => ({ label: a.label, prg: a.prg, mb: mb(a.bytes) })),
+    onWatchMb: mb(onWatch.reduce((t, a) => t + a.bytes, 0)),
+  };
+}
+
+export interface FirmwareCrash { file: string; ms: number; time: string; cause: string; rtl?: string; reason?: string; pc?: string; firmware: string; text: string[] }
+
+// Words in registers and the backtrace that are really text (memory written
+// with string bytes is a sign of corruption; Connect IQ crash-report words
+// such as "Stac", "glob", "- pc" mean the firmware died writing an app's
+// crash report).
+function asciiWords(s: string): string[] {
+  const out: string[] = [];
+  for (const m of s.matchAll(/0x([0-9a-f]{8})/gi)) {
+    const v = parseInt(m[1]!, 16);
+    const b = [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+    if (b.every((c) => c >= 32 && c < 127)) out.push(String.fromCharCode(...b));
+  }
+  return [...new Set(out)];
+}
+
+export function parseErrLog(text: string, file: string): FirmwareCrash[] {
+  let j: any[];
+  try { j = JSON.parse(text); } catch { return []; }
+  return (Array.isArray(j) ? j : [j]).filter((e) => e && typeof e === "object").map((e) => {
+    const p = e.proprietary_info ?? {};
+    return {
+      file,
+      ms: Number(e.ms_since_epoch ?? 0),
+      time: p.Time ?? p.TIME ?? new Date(Number(e.ms_since_epoch ?? 0)).toISOString(),
+      cause: e.error_cause ?? "?",
+      rtl: p["RTL Error Number"],
+      reason: p.reason,
+      pc: p.programCounter,
+      firmware: e.system_version ?? "?",
+      text: asciiWords(`${e.backtrace ?? ""} ${p.rtl_reg ?? ""}`),
+    };
+  });
+}
+
+export async function deviceCli(pos: string[], flags: Record<string, string | boolean>) {
+  const r = await deviceRun(flags["new-signer"] ? [...pos, "--new-signer"] : pos);
+  if (pos[0] === "crashes" && r?.ok) {
+    for (const c of r.crashes as FirmwareCrash[]) {
+      console.log(`${c.time}  ${c.cause}${c.rtl ? ` ${c.rtl}` : ""}${c.reason ? ` (${c.reason})` : ""}  firmware ${c.firmware}${c.text.length ? `  text in registers: ${c.text.map((t) => JSON.stringify(t)).join(" ")}` : ""}`);
+    }
+    console.log(`(${r.crashes.length} firmware crash records, copies in ${r.dir})`);
+    return;
+  }
+  if (pos[0] === "logs" && r && typeof r === "object") {
+    for (const [k, v] of Object.entries(r)) {
+      console.log(`== ${k}`);
+      console.log(typeof v === "string" ? v : (v as any).tail);
+    }
+    return;
+  }
+  console.log(JSON.stringify(r, null, 2));
+  if (r && r.ok === false) process.exit(1);
+}

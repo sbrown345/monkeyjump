@@ -1,0 +1,1984 @@
+import { randomUUID } from "node:crypto";
+import { Phone, type PhoneOptions, type WebRecord } from "./phone.ts";
+import { installCommunications } from "../toybox/comm.ts";
+import { installCryptography } from "../toybox/crypto.ts";
+import { EPOCH0 } from "../toybox/system.ts";
+import { installScanCode } from "../toybox/scancode.ts";
+import { installPosition } from "../toybox/position.ts";
+import { installBoundingBox } from "../toybox/boundingbox.ts";
+import { installComplications } from "../toybox/complications.ts";
+import { compositeLayers, installLayer } from "../toybox/layer.ts";
+import { installFilters } from "../toybox/filter.ts";
+import { installWatchFaceConfig } from "../toybox/watchfaceconfig.ts";
+import { installPickerAndViewLoop, pickerKey, viewLoopPage } from "../toybox/picker.ts";
+import { installRecording } from "../toybox/recording.ts";
+import { AntAir, installAnt } from "../toybox/ant.ts";
+import { installWeather } from "../toybox/weather.ts";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
+import { Canvas } from "../gfx/canvas.ts";
+import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type Prg } from "../prg/reader.ts";
+import { enrichPrg } from "../prg/debugxml.ts";
+import { installGraphics, DcState } from "../toybox/graphics.ts";
+import { installLang } from "../toybox/lang.ts";
+import { installSystem } from "../toybox/system.ts";
+import type { DynamicClip } from "../toybox/audio.ts";
+import { drawTextPicker, installUi } from "../toybox/ui.ts";
+import { installTest } from "../toybox/test.ts";
+import { installDevice } from "../toybox/device.ts";
+import { installBackground } from "../toybox/background.ts";
+import { McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
+import { isFn, isStr, MClass, MMethod, MObj, MSym, newStr, type Fn, type Value } from "../vm/values.ts";
+import { costMeasured, costOf, loadProfile, OP_WEIGHT_BY_NAME, WATCH_LOG_KB, type Profile } from "./profile.ts";
+import { OP_CLASS_OF } from "../probe/fit.ts";
+import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
+import { DecodedImages } from "./pool.ts";
+import { Resources } from "./resources.ts";
+import { propertyDefaults } from "./settings.ts";
+import type { Debugger } from "./debug.ts";
+import { codeRows } from "./prof.ts";
+import type { SoundEvent } from "./sound.ts";
+import type { FrameTrace } from "./frame-trace.ts";
+import type { Overdraw } from "./overdraw.ts";
+import { frameTimesMs, type PerfTrace, type UpdateCause } from "./perf-trace.ts";
+import { defaultWatch, setWatch } from "./watch.ts";
+import { ASSUMED_PREFIX, resolveAssumptions, type AssumedFn, type Assumption } from "./assume.ts";
+import { fireTemporal, newAppSystem, SERVICE_LIMIT_US, type AppSystem, type NotificationMessage, type Process } from "./processes.ts";
+
+// Advisory threshold for spotting allocation loops, independent of the device profile.
+const RENDER_ARRAY_WARNING_COUNT = 24;
+const ALLOC_CHECK_BYTES = 32 * 1024;
+const LABEL_DEPTH = 4;
+const TAP_US = 100_000;
+const ZONE_SLIP_PX = 12;
+const BUFFERED_REF = "Toybox.Graphics.BufferedBitmapReference";
+
+export type Key = "enter" | "start" | "up" | "down" | "back" | "esc" | "light" | "menu";
+
+// The watches of a --peer group take turns running this long, always in the
+// same order, so a radio message reaches another watch at most this late.
+const LOCKSTEP_US = 5_000;
+
+// The PRG names a permission by its module; the manifest uses another id for some.
+const MANIFEST_ID: Record<string, string> = { ActivityRecording: "Fit" };
+
+export const KEY_CODES: Record<string, number> = {
+  enter: 4, start: 4, up: 13, down: 8, back: 5, esc: 5, light: 1, menu: 7,
+};
+
+export interface FrameRec {
+  n: number;
+  startUs: number;
+  end: number;
+  us: number; // duration including present
+  bytecodeUs: number;
+  nativeUs: Record<string, number>;
+  ops: number;
+}
+
+export interface CrashInfo {
+  kind: string;
+  detail: string;
+  stack: string[];
+  atMs: number;
+  during: string;
+}
+
+export interface LogLine {
+  ms: number;
+  text: string;
+}
+
+interface TimerRec {
+  obj: MObj;
+  cb: Value;
+  periodUs: number;
+  repeat: boolean;
+  due: number;
+  seq: number;
+}
+
+interface PendingEvent {
+  at: number;
+  seq: number;
+  run: () => void;
+  label: string;
+}
+
+export interface SimOptions {
+  // Set by spawn: this simulator is a process an app's simulator started.
+  child?: boolean;
+  prgPath?: string; // used to find <prg>.debug.xml for release builds
+  profile?: Profile;
+  deviceId?: string;
+  ciq?: string; // emulate an older API level (firmware)
+  storageFile?: string; // persist Application.Storage across runs
+  storage?: Record<string, unknown>;
+  watchdog?: number;
+  realtimeOps?: boolean;
+  profileCode?: boolean;
+  frameTrace?: FrameTrace;
+  perfTrace?: PerfTrace;
+  // Whether GARMIN/Apps/LOGS/<APP>.TXT exists. With it (as after mj device
+  // push) println is written and costs ~7.8 ms; without it (a released app)
+  // ~2 ms. Default true.
+  logFile?: boolean;
+  phone?: PhoneOptions;
+  lte?: PhoneOptions;
+  mic?: string;
+  // Hold watch time to the wall clock, for a live server whose own delays
+  // are real. Off, watch time runs as fast as the Mac allows.
+  wallClock?: boolean;
+  watch?: [key: string, value: string][];
+  assume?: readonly Assumption[];
+  process?: Process;
+  system?: AppSystem;
+}
+
+export interface Warning {
+  ms: number;
+  kind: string;
+  text: string;
+}
+
+// The share of the pool MJ Speed had locked on the fenix 9 Pro when drawing bitmaps restarted the watch.
+const LOCKED_POOL_RISK = 0.85;
+
+// A colour apps never draw, marking pixels onUpdate left alone on a screen that keeps nothing.
+const UNDRAWN = 0xff000001;
+
+export class Simulator implements SimHost {
+  prg: Prg;
+  vm: VM;
+  profile: Profile;
+  api: ApiIndex;
+  ciq: string;
+  res: Resources;
+  clock = 0; // µs, committed time
+  private cbActive = false;
+  private cbHist = new Float64Array(80);
+  private cbNative = 0;
+  // Bytecode time is priced from cbPriceHist at the current playback slowdown;
+  // a playback change banks the time so far at the old rate.
+  private cbPriceHist = new Float64Array(80);
+  private cbBank = 0;
+  private cbNativeBy: Record<string, number> = {};
+  private firmwareUs: Record<string, number> = {};
+  private assumed: Map<number, AssumedFn> | null = null;
+  private assumedCalls?: VM["callTrace"];
+  private callDepth = 0;
+  private inAssumed: { fn: AssumedFn; depth: number; bankUs: number; nativeUs: number } | null = null;
+  private cbArrayAllocations = new Map<number, number>();
+  private warnedArraySites = new Set<number>();
+  private cbRepeatedArraySite = false;
+  private opWeight = new Float64Array(80);
+  usPerOp: number;
+  screen: Canvas;
+  screenDc!: DcState;
+  gpu = new Gpu();
+  pendingUpdate = false;
+  frames: FrameRec[] = [];
+  frameCount = 0;
+  app: MObj | null = null;
+  views: { view: MObj; delegate: MObj | null; loop?: MObj; loopDelegate?: MObj | null }[] = [];
+  exited = false;
+  crash: CrashInfo | null = null;
+  log: LogLine[] = [];
+  reportedWarnings: Warning[] = [];
+  get warnings(): Warning[] {
+    const bytes = this.sys.logBytes;
+    if (this.opts.child || bytes <= WATCH_LOG_KB * 1024) return this.reportedWarnings;
+    const text = `This run printed ${bytes} bytes. The fenix 9 Pro keeps only the last ${WATCH_LOG_KB} KB (.TXT and one .BAK), so the start of the log would be lost on the watch.`;
+    return [...this.reportedWarnings, { ms: Math.round(this.nowMs()), kind: "log-budget", text }];
+  }
+  timers: TimerRec[] = [];
+  events: PendingEvent[] = [];
+  private seq = 0;
+  storage = new Map<string, Value>();
+  propertyDefaults = new Map<string, Value>();
+  storageFile?: string;
+  phone: Phone | null = null;
+  private parkedPhone: Phone | null = null;
+  lte: { net: Phone; state: "standby" | "searching" | "connected"; lastUseUs: number; onUpdate: Value } | null = null;
+  micFile?: string;
+  private wallStartMs: number | null = null;
+  // The date at watch time 0: fixed, so runs repeat, unless --wall-clock.
+  epochS = EPOCH0;
+  randomSalt = String(EPOCH0);
+  watch = defaultWatch();
+  air = new AntAir();
+  // The watches of a --peer run, this one included; they run in lockstep.
+  group: Simulator[] | null = null;
+  watchListeners: (() => void)[] = [];
+  editWatchFace?: (field: string, raw: string) => void;
+  webLog: WebRecord[] = [];
+  onWeb?: (r: WebRecord) => void;
+  sensor = {
+    accel: [0, 0, -1000] as [number, number, number],
+    mag: [0, 0, 0] as [number, number, number],
+    heading: 0,
+    replay: null as null | { t: number; ax: number; ay: number; az: number; heading?: number }[],
+    listener: null as null | { cb: Value; period: number; rate: number; next: number },
+    enabled: [] as number[],
+  };
+  audio = { playing: null as null | { id: number; startedAt: number; lenUs: number; fromMs: number; clip?: object; opus?: boolean }, paused: null as null | { id: number; atMs: number }, handler: null as Value, quietSinceUs: null as number | null };
+  sounds: SoundEvent[] = [];
+  // Sources an app built at run time, by negative clip id (resources are positive).
+  dynamicClips = new Map<number, DynamicClip>();
+  backlightOn = true;
+  profNative = new Map<string, { calls: number; us: number }>();
+  heapBytes = 0;
+  peakHeap = 0;
+  graphicsPoolPeak = 0;
+  private bufferedPeak = 0;
+  private frameImages = new Set<Canvas>();
+  private frameImageBytes = 0;
+  private decodedImages = new DecodedImages();
+  private buffersAtMost = 0; // pool bytes of live buffers when last counted: only a new buffer raises it
+  onPrint?: (l: LogLine) => void;
+  // Called after each frame is drawn (mj record captures the screen here).
+  onFrame?: (startUs: number, endUs: number) => void;
+  frameTrace?: FrameTrace;
+  perfTrace?: PerfTrace;
+  overdraw?: Overdraw;
+  traceRun = 0;
+  private traceCalls?: VM["callTrace"];
+  // Timeline, watches and breakpoints, when a session turned them on.
+  debug: Debugger | null = null;
+  // Event-loop turns that did work (an event, a timer, a frame), so a
+  // checkpoint can replay "until break" to the same point.
+  ticks = 0;
+  process: Process;
+  sys: AppSystem;
+  backgroundExit: { data: unknown } | null = null;
+  // AppBase.onStart's state: null, or {:launchedFromNotification => data} for a launch from a notification.
+  launchState: Value = null;
+  // A service run as the session's own process (--background): when it ended, from its start.
+  serviceTimedOut = false;
+  serviceEndedUs: number | null = null;
+  private serviceStartUs = 0;
+  storageWrites = 0;
+  notificationCallback: Value = null;
+  private service: MObj | null = null;
+
+  constructor(
+    private prgBytes: Uint8Array,
+    private opts: SimOptions = {},
+  ) {
+    this.process = opts.process ?? "app";
+    this.sys = opts.system ?? newAppSystem();
+    this.prg = parsePrg(prgBytes);
+    this.profile = opts.profile ?? loadProfile(opts.deviceId);
+    enrichPrg(this.prg, opts.prgPath ?? null, this.profile.id);
+    if (this.profile.memSizes) Object.assign(this.mem, this.profile.memSizes);
+    this.api = loadApi();
+    this.ciq = opts.ciq ?? this.profile.ciqVersion;
+    this.vm = new VM(this.prg);
+    this.vm.host = this;
+    if (this.process !== "app") {
+      const h = this.prg.header;
+      const [data, code] = this.process === "background" ? [h.backgroundData, h.backgroundCode] : [h.glanceData, h.glanceCode];
+      this.vm.scope = { process: this.process, data, code };
+    }
+    if (opts.assume?.length) {
+      this.assumed = resolveAssumptions(this.prg, opts.assume);
+      this.assumedCalls = this.vm.callTrace = this.assumingCalls(undefined);
+    }
+    this.setTrace(opts.frameTrace, opts.frameTrace?.perf ?? opts.perfTrace);
+    this.vm.watchdogOpsPerCallback = opts.watchdog ?? this.profile.watchdogCount;
+    for (const gap of this.profile.gaps) this.warn("device", `${this.profile.name} (${this.profile.id}): ${gap}`);
+    const noLog = this.profile.costs["System.println.noLog"];
+    if (opts.logFile === false && noLog) this.profile = { ...this.profile, costs: { ...this.profile.costs, "System.println": noLog } };
+    this.vm.maxDepth = this.profile.maxCallDepth;
+    if (this.profile.stackSlots) this.vm.stackSlots = this.profile.stackSlots;
+    if (this.profile.frameSlots !== undefined) this.vm.frameSlots = this.profile.frameSlots;
+    this.vm.hooks.println = (s) => this.print(s);
+    // Opcode costs: measured per-class µs (op.simple, op.field, ...) once the
+    // probe has run, else the estimated weights times bytecode.us.
+    const cls = (n: string) => OP_CLASS_OF[n] ?? "simple";
+    if (this.profile.costs["op.simple"]?.source === "watch") {
+      this.usPerOp = 1;
+      for (let i = 0; i < 80; i++) this.opWeight[i] = this.profile.costs["op." + cls(OP_NAMES[i] ?? "")]?.us ?? this.profile.costs["op.simple"]!.us;
+    } else {
+      this.usPerOp = this.profile.costs.bytecode?.us ?? 1;
+      for (let i = 0; i < 80; i++) this.opWeight[i] = OP_WEIGHT_BY_NAME[OP_NAMES[i] ?? ""] ?? 1;
+    }
+    const box = this.process === "glance" ? this.profile.glance : undefined;
+    this.screen = new Canvas(box?.width ?? this.profile.width, box?.height ?? this.profile.height, false);
+    this.res = new Resources(this);
+    this.storageFile = opts.storageFile;
+    this.phone = opts.phone ? new Phone({ ...opts.phone, wallClock: opts.wallClock }) : null;
+    this.lte = opts.lte ? { net: new Phone({ ...opts.lte, wallClock: opts.wallClock }), state: "standby", lastUseUs: 0, onUpdate: null } : null;
+    this.micFile = opts.mic;
+    if (opts.wallClock) {
+      this.randomSalt = randomUUID();
+      this.wallStartMs = performance.now();
+      this.epochS = Math.floor(Date.now() / 1000);
+    }
+    for (const [k, v] of opts.watch ?? []) setWatch(this, k, v);
+    if (opts.storage) for (const [k, v] of Object.entries(opts.storage)) this.storage.set(k, jsonToValue(v));
+    if (this.storageFile && existsSync(this.storageFile)) {
+      const j = JSON.parse(readFileSync(this.storageFile, "utf8"));
+      for (const [k, v] of Object.entries(j)) this.storage.set(k, jsonToValue(v));
+    }
+    installLang(this.vm);
+    installSystem(this.vm, this);
+    installGraphics(this.vm, this);
+    installUi(this.vm, this);
+    installTest(this.vm, this);
+    installDevice(this.vm, this);
+    installBackground(this.vm, this);
+    installCommunications(this.vm, this);
+    installCryptography(this.vm, this);
+    installScanCode(this.vm, this);
+    installPosition(this.vm);
+    installBoundingBox(this.vm);
+    installLayer(this.vm, this);
+    installFilters(this.vm, this);
+    installWatchFaceConfig(this.vm, this);
+    installPickerAndViewLoop(this.vm, this);
+    installRecording(this.vm, this);
+    installAnt(this.vm, this);
+    installWeather(this.vm, this);
+    installComplications(this.vm, this);
+    this.defineApiConstants();
+    this.defineApiArity();
+    this.hideNewerApis();
+    if (this.process === "background") this.keepOutOfBackground();
+    this.propertyDefaults = propertyDefaults(this.prg);
+    this.screenDc = new DcState(this, this.screen, true);
+    if (opts.profileCode) this.startCodeProfile();
+  }
+
+  setTrace(frame: FrameTrace | undefined, perf = frame?.perf ?? this.perfTrace) {
+    if (perf !== this.perfTrace) {
+      this.perfTrace = perf;
+      this.traceRun = perf?.launch() ?? 0;
+    }
+    this.frameTrace = frame;
+    this.traceCalls = this.assumed ? this.assumingCalls(frame) : frame ? { enter: (fn) => frame.enter(fn, this.now()), leave: () => frame.leave(this.now()) } : undefined;
+  }
+
+  assumptions(): AssumedFn[] | undefined {
+    return this.assumed ? [...this.assumed.values()].map((a) => ({ ...a })) : undefined;
+  }
+
+  // Calls inside an assumed function stay off the trace: their spans would
+  // outlast the fixed time that replaces them.
+  private assumingCalls(trace: FrameTrace | undefined): VM["callTrace"] {
+    return {
+      enter: (fn) => {
+        this.callDepth++;
+        const a = this.assumed!.get(fn.pc);
+        if (this.inAssumed) {
+          if (a) a.nested++;
+          return;
+        }
+        trace?.enter(fn, this.now());
+        if (a && this.cbActive) this.enterAssumed(a);
+      },
+      leave: () => {
+        const depth = this.callDepth--;
+        if (this.inAssumed) {
+          if (depth !== this.inAssumed.depth) return;
+          this.leaveAssumed();
+        }
+        trace?.leave(this.now());
+      },
+    };
+  }
+
+  private enterAssumed(fn: AssumedFn) {
+    fn.calls++;
+    const bankUs = this.cbBytecodeUs();
+    this.cbBank = bankUs;
+    this.cbPriceHist.set(this.vm.opHist);
+    this.inAssumed = { fn, depth: this.callDepth, bankUs, nativeUs: this.cbNative };
+    if (this.vm.codeProfile) this.vm.codeProfile.scale = 0;
+    this.frameTrace?.pause();
+  }
+
+  private leaveAssumed() {
+    const { fn, bankUs, nativeUs } = this.inAssumed!;
+    this.inAssumed = null;
+    this.cbBank = bankUs;
+    this.cbPriceHist.set(this.vm.opHist);
+    this.cbNative = nativeUs + fn.us;
+    this.frameTrace?.resume();
+    const key = ASSUMED_PREFIX + fn.fn;
+    this.tally(key, fn.us);
+    const profile = this.vm.codeProfile;
+    if (profile) {
+      profile.scale = this.playbackScale();
+      profile.assumedUs.set(key, (profile.assumedUs.get(key) ?? 0) + fn.us);
+    }
+  }
+
+  startCodeProfile(): CodeProfile {
+    const slots = this.vm.code.length + 1;
+    return this.vm.codeProfile = {
+      bytecodeUs: new Float64Array(slots),
+      nativeUs: new Float64Array(slots),
+      functionPc: new Int32Array(slots),
+      functions: new Map(),
+      opUs: this.opWeight.map((w) => w * this.usPerOp),
+      scale: this.playbackScale(),
+      pc: -1,
+      assumedUs: new Map(),
+    };
+  }
+
+  // --------------------------------------------------------------- time
+  // Current watch time in µs, including work done so far in the running
+  // callback.
+  now(): number {
+    if (!this.cbActive) return this.clock;
+    return this.clock + this.cbBytecodeUs() + this.cbNative;
+  }
+  nowMs(): number {
+    return this.now() / 1000;
+  }
+
+  private cbBytecodeUs(): number {
+    const h = this.vm.opHist;
+    let w = 0;
+    for (let i = 0; i < OP_COUNT; i++) w += (h[i]! - this.cbPriceHist[i]!) * this.opWeight[i]!;
+    return this.cbBank + w * this.usPerOp * this.slowdown();
+  }
+
+  // Start or stop playback without repricing bytecodes that already ran.
+  addDynamicClip(clip: DynamicClip): number {
+    const id = -1 - this.dynamicClips.size;
+    this.dynamicClips.set(id, clip);
+    return id;
+  }
+
+  setPlaying(p: Simulator["audio"]["playing"]) {
+    if (this.cbActive) {
+      this.cbBank = this.cbBytecodeUs();
+      this.cbPriceHist.set(this.vm.opHist);
+    }
+    const was = this.audio.playing;
+    if (!p && was) this.audio.quietSinceUs = Math.min(this.now(), was.startedAt + was.lenUs - was.fromMs * 1000);
+    this.audio.playing = p;
+    if (this.vm.codeProfile && !this.inAssumed) this.vm.codeProfile.scale = this.playbackScale();
+  }
+
+  slowdown(kind: "code" | "native" = "code"): number {
+    const p = this.audio.playing;
+    if (p && this.clock >= p.startedAt + p.lenUs - p.fromMs * 1000) {
+      this.audio.playing = null;
+      this.audio.quietSinceUs = p.startedAt + p.lenUs - p.fromMs * 1000;
+    }
+    return this.playbackScale(kind);
+  }
+
+  private playbackScale(kind: "code" | "native" = "code"): number {
+    const p = this.audio.playing;
+    if (!p || this.clock >= p.startedAt + p.lenUs - p.fromMs * 1000) return 1;
+    const opus = p.opus && this.profile.costs["Audio.opusWorkMs"];
+    if (opus) return 1 + opus.us / 1000;
+    const facts = this.profile.facts;
+    const code = Number(facts?.musicSlowdown ?? 1.2);
+    return kind === "code" ? code : Number(facts?.playSlowdownDraw ?? code);
+  }
+
+  charge(name: string, us: number, measuredWithPlayback = false) {
+    this.nativeCharged = true;
+    if (!(us > 0)) us = 0; // never move the clock backwards (or by NaN)
+    if (!measuredWithPlayback) {
+      const slowdown = this.slowdown(name.startsWith("op.") ? "code" : "native");
+      us *= slowdown === 1 ? 1 : (this.profile.costs[name]?.playingFactor ?? slowdown);
+    }
+    this.cbNative += us;
+    if (this.inAssumed) return;
+    this.tally(name, us);
+    const profile = this.vm.codeProfile;
+    if (profile && this.cbActive) {
+      const costs = name.startsWith("op.") ? profile.bytecodeUs : profile.nativeUs;
+      costs[profile.pc < 0 ? this.vm.code.length : profile.pc]! += us;
+    }
+  }
+
+  queueOnGpu(draw: GpuDraw) {
+    if (this.inAssumed) return;
+    const waitUs = this.gpu.record(this.now(), this.gpuWork(draw));
+    if (waitUs > 0) this.charge("Gpu.wait", waitUs, true);
+  }
+
+  gpuWork(draw: GpuDraw): GpuWork {
+    return gpuWork(draw, this.profile.costs, (key, size) => this.cost(key, size));
+  }
+
+  private tally(name: string, us: number) {
+    this.cbNativeBy[name] = (this.cbNativeBy[name] ?? 0) + us;
+    let p = this.profNative.get(name);
+    if (!p) this.profNative.set(name, (p = { calls: 0, us: 0 }));
+    p.calls++;
+    p.us += us;
+  }
+
+  lineKey(pc: number): string | null {
+    const l = lineFor(this.prg, pc);
+    return l ? `${l.file.split("/").slice(-2).join("/")}:${l.line} ${l.symbol}` : null;
+  }
+
+  cost(name: string, extra: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number } = {}): number {
+    const c = this.profile.costs[name];
+    if (!c) return 0;
+    this.frameTrace?.priced(name);
+    return costOf(c, extra);
+  }
+
+  // Natives that charge their own cost set nativeCharged; the rest pay the
+  // generic per-call cost the probe measured.
+  nativeCharged = false;
+  chargeNative(fn: Fn) {
+    this.nativeCharged = false;
+    if (this.frameTrace?.active) this.frameTrace.nativeEnter(this.now());
+    if (fn.costUs) this.charge(fn.name, fn.costUs);
+  }
+  // Counters used by the probe fit.
+  nativeCalls = new Map<string, number>();
+  strConcats = 0;
+  afterNative(_fn: Fn) {
+    this.nativeCalls.set(_fn.name, (this.nativeCalls.get(_fn.name) ?? 0) + 1);
+    if (!this.nativeCharged) {
+      // A measured entry for this exact call ("Dc.setClip",
+      // "Graphics.createColor"...) wins over the generic native-call cost.
+      const key = _fn.owner ? `${_fn.owner.name.split(".").pop()}.${_fn.name}` : "";
+      const ownerKey = _fn.owner ? `${_fn.owner.name.split(".").pop()}.op` : "";
+      const own = key ? this.profile.costs[key] ?? (ownerKey ? this.profile.costs[ownerKey] : undefined) : undefined;
+      if (own) {
+        this.charge(key, Math.max(0, own.us));
+        this.frameTrace?.priced(this.profile.costs[key] ? key : ownerKey);
+      }
+      else if (isPrimNative(_fn)) {
+        // A method on a Number, Float, Char... (abs, toNumber, equals): its
+        // lookup and call are priced together as op.primMethod.
+      } else {
+        const c = this.profile.costs.nativeCall;
+        if (c && c.us > 0) {
+          this.charge("nativeCall", c.us);
+          this.frameTrace?.priced("nativeCall");
+        }
+      }
+    }
+    if (this.frameTrace?.active) this.frameTrace.nativeLeave(_fn.owner ? `${_fn.owner.name.split(".").pop()}.${_fn.name}` : _fn.name, this.now());
+  }
+  callArgs = 0;
+  wideArith = 0;
+  onCallArgs(n: number) {
+    this.callArgs += n;
+    const c = this.profile.costs["op.callArg"];
+    if (c && c.us > 0) this.charge("op.callArg", c.us * n);
+  }
+  pixelsDrawn = 0; // every draw call's pixels (the probe fit's pixel counts)
+  scopeWalks = 0;
+  appModuleGets = 0;
+  onScopeWalk() {
+    this.scopeWalks++;
+    const c = this.profile.costs["op.scopeWalk"];
+    if (c && c.us > 0) this.charge("op.scopeWalk", c.us);
+  }
+  onAppModuleGet() {
+    this.appModuleGets++;
+    const c = this.profile.costs["op.appModule"];
+    if (c && c.us > 0) this.charge("op.appModule", c.us);
+  }
+  onStringEq(where: string) {
+    this.warn("hazard", `String == String at ${where} was false for two strings with the same text: == compares references in Monkey C (a literal, a concatenation, format and substring each make a new String). Use .equals() to compare text.`);
+  }
+  onWideArith() {
+    this.wideArith++;
+    const c = this.profile.costs["op.wideArith"];
+    if (c && c.us > 0) this.charge("op.wideArith", c.us);
+  }
+  onStrConcat() {
+    this.strConcats++;
+    const c = this.profile.costs["op.strConcat"];
+    if (c && c.us > 0) this.charge("op.strConcat", c.us);
+  }
+
+  // Run app code as one device callback: account its time and catch crashes.
+  callback(label: string, f: () => Value): Value {
+    if (this.crash || this.exited) return null;
+    const nested = this.cbActive;
+    if (!nested) {
+      this.cbActive = true;
+      if (this.vm.codeProfile) this.vm.codeProfile.scale = this.playbackScale();
+      this.cbHist.set(this.vm.opHist);
+      this.cbPriceHist.set(this.vm.opHist);
+      this.cbBank = 0;
+      this.cbNative = 0;
+      this.cbNativeBy = {};
+      this.cbArrayAllocations.clear();
+      this.cbRepeatedArraySite = false;
+      this.vm.watchdogBase = this.vm.ops;
+    }
+    try {
+      return f();
+    } catch (e) {
+      this.recordCrash(e, label);
+      return null;
+    } finally {
+      if (!nested) {
+        this.warnRenderAllocations(label);
+        const dt = this.cbBytecodeUs() + this.cbNative;
+        this.lastCb = { label, us: dt, bytecodeUs: this.cbBytecodeUs(), native: this.cbNativeBy, ops: sumDelta(this.vm.opHist, this.cbHist) };
+        if (this.lastCb.ops > this.maxCb.ops) this.maxCb = { ops: this.lastCb.ops, label, atMs: Math.round(this.clock / 1000) };
+        const t0 = this.clock;
+        this.clock += dt;
+        this.cbActive = false;
+        this.perfTrace?.callback(this.traceRun, label, t0, dt, this.lastCb.ops);
+        this.debug?.callback(label, t0, dt, this.lastCb.ops);
+      }
+    }
+  }
+  mem: typeof MEM_SIZES = { ...MEM_SIZES };
+  // Worst callback so far, in bytecodes (watchdog headroom).
+  maxCb = { ops: 0, label: "", atMs: 0 };
+  lastCb: { label: string; us: number; bytecodeUs: number; native: Record<string, number>; ops: number } | null = null;
+
+  recordCrash(e: unknown, during: string) {
+    if (e instanceof VmError && e.kind === "Exit") {
+      this.vm.frames.length = 0;
+      return;
+    }
+    if (e instanceof VmError) {
+      this.crash = { kind: e.kind, detail: e.detail, stack: e.mcStack.length ? e.mcStack : this.vm.stackTrace(), atMs: this.nowMs(), during };
+    } else if (e instanceof McThrow) {
+      const v = e.value;
+      const name = v instanceof MObj ? v.cls.name : "?";
+      const msg = v instanceof MObj ? v.nat?.message ?? "" : "";
+      this.crash = { kind: "Unhandled Exception", detail: `${name}${msg ? ": " + msg : ""}`, stack: thrownAt(v) ?? this.vm.stackTrace(), atMs: this.nowMs(), during };
+    } else {
+      const err = e as Error;
+      this.crash = { kind: "Simulator Error", detail: `${err.message}`, stack: (err.stack ?? "").split("\n").slice(1, 6), atMs: this.nowMs(), during };
+    }
+    this.vm.frames.length = 0;
+    this.debug?.crash(this.crash);
+    this.logLine(`${this.crash.kind}: ${this.crash.detail}`);
+    for (const s of this.crash.stack) this.logLine(`  at ${s}`);
+  }
+
+  // Simulator notes (sounds, toasts...) kept apart from the app log.
+  notes: LogLine[] = [];
+  note(text: string) {
+    const l = { ms: Math.round(this.nowMs() * 10) / 10, text };
+    this.notes.push(l);
+    this.onNote?.(l);
+  }
+  onNote?: (l: LogLine) => void;
+
+  print(text: string, newline = true) {
+    if (this.opts.logFile !== false) this.sys.logBytes += Buffer.byteLength(text) + Number(newline);
+    if (isReleaseBuild(this.prg)) this.warn("release", "this release PRG still calls println. Put logs and stats behind a (:debug)/(:release) DIAGNOSTICS constant (skills/monkeyjump/release-build.md in the monkeyjump repo)");
+    this.logLine(text);
+  }
+
+  private logLine(text: string) {
+    const l = { ms: Math.round(this.nowMs() * 10) / 10, text };
+    this.log.push(l);
+    this.onPrint?.(l);
+    this.debug?.log(text);
+  }
+
+  onDiffers?: (key: string) => void;
+  differs(key: string, text: string) {
+    this.warn("watch-vs-garmin", text);
+    this.onDiffers?.(key);
+  }
+
+  warn(kind: string, text: string) {
+    if (this.reportedWarnings.some((w) => w.kind === kind && w.text === text)) return;
+    this.reportedWarnings.push({ ms: Math.round(this.nowMs()), kind, text });
+  }
+
+  // Manifest permissions (PERMISSIONS section: "Toybox_Sensor", ...).
+  hasPermission(name: string): boolean {
+    return prgHasPermission(this.prg, name);
+  }
+  requirePermission(name: string, api: string) {
+    if (!this.hasPermission(name)) {
+      throw new VmError("Permission Required Error", `${api} needs <iq:uses-permission id="${MANIFEST_ID[name] ?? name}"/> in manifest.xml`);
+    }
+  }
+
+  // A class mj can't construct answers false, so the app takes its fallback
+  // instead of crashing on construction in mj where the watch would run it.
+  apiHas(scope: string, name: string): boolean {
+    if (!apiHas(this.api, scope, name, this.ciq)) return false;
+    if (apiMember(this.api, scope, name)?.kind !== "class") return true;
+    const c = this.vm.native.get(`${scope}.${name}`);
+    if (c && !(c instanceof MClass && c.standIn)) return true;
+    this.warn("api", `${scope} has :${name} answered false: the watch has it, but mj can't construct it, so the app takes its fallback branch here`);
+    return false;
+  }
+
+  // For APIs this simulator implements: false when --ciq emulates firmware
+  // older (or newer) than the API's declared range, so has-checks take the
+  // fallback branch as on that watch. Undeclared names are allowed.
+  apiAllowed(scope: string, name: string): boolean {
+    return apiMember(this.api, scope, name) ? apiHas(this.api, scope, name, this.ciq) : true;
+  }
+
+  // Heap accounting (approximate bytes, for the memory limit).
+  alloc(bytes: number) {
+    this.heapBytes += bytes;
+    if (this.heapBytes > this.peakHeap) this.peakHeap = this.heapBytes;
+    this.onAlloc(bytes);
+  }
+
+  memoryLimit(): number {
+    if (this.process !== "app") return this.profile.memory[this.process] ?? 32768;
+    return this.profile.memoryTotal ?? this.profile.memory.watchApp ?? 786432;
+  }
+
+  // Toybox enum constants with their values (Gregorian.FORMAT_SHORT,
+  // Lang.NUMBER_FORMAT_UINT16...). The compiler usually inlines them, but
+  // code reached dynamically reads them from the module at run time.
+  private defineApiConstants() {
+    const vm = this.vm;
+    for (const [scope, members] of Object.entries(this.api.scopes)) {
+      const consts = Object.entries(members).filter(([, m]) => m.kind === "const" && m.value !== undefined);
+      if (!consts.length || !scope.startsWith("Toybox")) continue;
+      const dot = scope.lastIndexOf(".");
+      const kind = dot > 0 ? this.api.scopes[scope.slice(0, dot)]?.[scope.slice(dot + 1)]?.kind : "module";
+      const existing = vm.native.get(scope);
+      const owner = existing ?? (kind === "class" ? vm.nativeClass(scope) : vm.nativeModule(scope));
+      for (const [name, m] of consts) {
+        const id = vm.idOf(name);
+        if (id >= 0 && !owner.members.has(id)) owner.members.set(id, m.value!);
+      }
+    }
+  }
+
+  // Method.invoke is declared with no parameters but passes on any number.
+  private defineApiArity() {
+    for (const [path, owner] of this.vm.native) {
+      for (const m of owner.members.values()) {
+        if (!isFn(m) || !m.native || (path === "Toybox.Lang.Method" && m.name === "invoke")) continue;
+        const sig = apiMember(this.api, path, m.name)?.signature;
+        const n = sig === undefined ? undefined : signatureArity(sig);
+        if (n !== undefined) m.arity = n;
+      }
+    }
+  }
+
+  // Unit-test mode (a PRG built with --unit-test): load and construct the
+  // app (so getApp() and globals set in initialize work), no views.
+  startForTests(): boolean {
+    const vm = this.vm;
+    this.callback("load", () => {
+      vm.link();
+      vm.initModules();
+      return null;
+    });
+    if (this.crash) return false;
+    const ep = this.prg.entryPoints[0];
+    const appCls = ep ? vm.lookupScoped(vm.globals, { name: "<start>", owner: vm.globals, pc: -1 }, ep.classSym) : null;
+    if (appCls instanceof MClass)
+      this.callback("AppBase.initialize", () => {
+        const app = vm.newObject(appCls);
+        this.app = app;
+        this.invoke(app, "initialize", []);
+        return null;
+      });
+    return !this.crash;
+  }
+
+  start() {
+    const vm = this.vm;
+    this.callback("load", () => {
+      vm.link();
+      vm.initModules();
+      return null;
+    });
+    if (this.crash) return;
+    const ep = this.prg.entryPoints[0];
+    if (!ep) throw new Error("no entry point in PRG");
+    const appCls = vm.lookupScoped(vm.globals, { name: "<start>", owner: vm.globals, pc: -1 }, ep.classSym);
+    if (!(appCls instanceof MClass)) throw new Error("entry class not found");
+    this.callback("AppBase.initialize", () => {
+      const app = vm.newObject(appCls);
+      this.app = app;
+      this.invoke(app, "initialize", []);
+      return null;
+    });
+    if (!this.app) return;
+    if (this.process === "app") this.sys.momentFreeSinceStart = true;
+    this.callback("onStart", () => this.invoke(this.app!, "onStart", [this.launchState]));
+    if (this.process === "background") {
+      this.serviceStartUs = this.clock;
+      // Under an app, runBackground holds the service to its 30 s; alone, this does.
+      if (!this.opts.child) {
+        this.schedule(this.clock + SERVICE_LIMIT_US, "service limit", () => {
+          if (this.exited || this.crash) return;
+          this.serviceTimedOut = true;
+          this.serviceEndedUs = SERVICE_LIMIT_US;
+          this.warn("background", "the service ran 30 s without calling Background.exit() and was stopped: the watch ends a service that long");
+          this.stopApp();
+        });
+      }
+      const sd = this.callback("getServiceDelegate", () => this.invoke(this.app!, "getServiceDelegate", []));
+      const delegate = Array.isArray(sd) ? sd[0] : null;
+      if (!(delegate instanceof MObj)) return this.badReturn("getServiceDelegate() must return [delegate]", "getServiceDelegate");
+      this.service = delegate;
+      this.callback("onTemporalEvent", () => this.invoke(delegate, "onTemporalEvent", []));
+      return;
+    }
+    // AppBase.onBackgroundData's docs: saved data is passed after onStart completes.
+    if (this.process === "app") this.deliverBackgroundData();
+    const entry = this.process === "glance" ? "getGlanceView" : "getInitialView";
+    const iv = this.callback(entry, () => this.invoke(this.app!, entry, []));
+    if (this.crash) return;
+    // getGlanceView's docs: null gives the default glance, the app's name. mj draws none.
+    if (this.process === "glance" && iv === null) {
+      this.warn("api", "getGlanceView() returned null: the watch shows its default glance (the app's name), which mj doesn't draw");
+      return;
+    }
+    if (!Array.isArray(iv) || !(iv[0] instanceof MObj)) {
+      return this.badReturn(this.process === "glance" ? "getGlanceView() returned no view: the app has no glance" : "getInitialView() must return [view] or [view, delegate]", entry);
+    }
+    this.pushView(iv[0] as MObj, (iv[1] as MObj) ?? null);
+    if (this.process === "app") this.armTemporal();
+  }
+
+  // The SDK's api.mir marks what a background process doesn't get (`disableBackground`): Toybox.Timer,
+  // Attention, Audio, most of WatchUi's classes. The error a watch raises for one isn't measured; mj
+  // gives the one for a member that isn't there.
+  private hideNewerApis() {
+    for (const [scope, members] of Object.entries(this.api.scopes)) {
+      for (const [name, m] of Object.entries(members)) {
+        if (!m.minSdk || apiHas(this.api, scope, name, this.ciq)) continue;
+        const why = `requires Connect IQ ${m.minSdk} (target is ${this.ciq})`;
+        if (m.kind === "module" || m.kind === "class") {
+          const native = this.vm.native.get(`${scope}.${name}`);
+          if (native) native.unavailable = why;
+          continue;
+        }
+        const owner = this.vm.native.get(scope);
+        const id = this.vm.idOf(name);
+        const fn = owner && id >= 0 ? owner.members.get(id) : undefined;
+        if (owner && fn !== undefined && fn !== null && typeof fn === "object" && "native" in fn) {
+          this.vm.defNative(owner, name, () => {
+            throw new VmError("Symbol Not Found Error", `${owner.name}.${name}: ${why}`);
+          });
+        }
+      }
+    }
+  }
+
+  private keepOutOfBackground() {
+    for (const [scope, members] of Object.entries(this.api.scopes)) {
+      for (const [name, m] of Object.entries(members)) {
+        if (!m.noBackground) continue;
+        const why = "the SDK keeps it out of a background process (disableBackground in api.mir)";
+        if (m.kind === "module" || m.kind === "class") {
+          const native = this.vm.native.get(`${scope}.${name}`);
+          if (native) native.unavailable = why;
+          continue;
+        }
+        const owner = this.vm.native.get(scope);
+        const id = this.vm.idOf(name);
+        const fn = owner && id >= 0 ? owner.members.get(id) : undefined;
+        if (owner && fn !== undefined && fn !== null && typeof fn === "object" && "native" in fn) {
+          this.vm.defNative(owner, name, () => {
+            throw new VmError("Symbol Not Found Error", `${owner.name}.${name}: ${why}`);
+          });
+        }
+      }
+    }
+  }
+
+  private badReturn(detail: string, during: string) {
+    if (this.crash) return;
+    this.crash = { kind: "Invalid Value", detail, stack: [], atMs: this.nowMs(), during };
+    this.debug?.crash(this.crash);
+  }
+
+  timeS(): number {
+    return Math.floor(this.epochS + this.clock / 1e6);
+  }
+
+  spawn(process: Exclude<Process, "app">): Simulator {
+    const h = this.prg.header;
+    if (!(process === "background" ? h.backgroundData : h.glanceData)) {
+      throw new Error(`this app has no (:${process}) code: mark its AppBase class and everything the ${process} uses with (:${process})`);
+    }
+    const child = new Simulator(this.prgBytes, { ...this.opts, child: true, process, system: this.sys, profile: this.profile, storage: undefined, storageFile: undefined, phone: undefined, lte: undefined, wallClock: false, frameTrace: undefined, perfTrace: undefined, profileCode: false, assume: undefined });
+    child.storage = this.storage;
+    child.storageFile = this.storageFile;
+    child.phone = this.phone;
+    child.lte = this.lte ? { net: this.lte.net, state: "standby", lastUseUs: 0, onUpdate: null } : null;
+    child.epochS = this.epochS;
+    child.clock = this.clock;
+    child.wallStartMs = this.wallStartMs;
+    child.webLog = this.webLog;
+    child.onWeb = this.onWeb;
+    child.onPrint = (l) => {
+      const line = { ms: l.ms, text: `[${process}] ${l.text}` };
+      this.log.push(line);
+      this.onPrint?.(line);
+      this.debug?.log(line.text);
+    };
+    return child;
+  }
+
+  exitBackground(data: unknown): never {
+    this.backgroundExit = { data };
+    this.serviceEndedUs = this.clock - this.serviceStartUs;
+    this.schedule(this.now(), "exit", () => this.stopApp());
+    throw new VmError("Exit", "Background.exit()");
+  }
+
+  private deliverBackgroundData() {
+    const p = this.sys.pendingData;
+    if (!p || !this.app) return;
+    this.sys.pendingData = null;
+    this.callback("onBackgroundData", () => this.invoke(this.app!, "onBackgroundData", [jsonToValue(p.data)]));
+  }
+
+  afterBackground(storageChanged: boolean) {
+    if (this.exited || !this.app) return;
+    if (storageChanged) this.callback("onStorageChanged", () => this.invoke(this.app!, "onStorageChanged", []));
+    this.deliverBackgroundData();
+  }
+
+  armTemporal() {
+    const at = this.sys.nextTemporalS;
+    if (at === null || this.process !== "app" || this.exited) return;
+    const registration = this.sys.registration;
+    this.schedule(Math.max(this.clock, (at - this.epochS) * 1e6), "temporal event", () => {
+      if (this.sys.registration === registration && this.sys.nextTemporalS === at) fireTemporal(this);
+    });
+  }
+
+  systemEvent(text: string) {
+    this.sys.onEvent?.({ ms: Math.round(this.nowMs() * 10) / 10, text });
+  }
+
+  deliverNotificationMessages() {
+    const cb = this.notificationCallback;
+    if (cb === null || this.exited) return;
+    for (const m of this.sys.messages.splice(0)) this.callback("notification message", () => this.vm.callValue(cb, [this.notificationMessage(m)]));
+  }
+
+  private notificationMessage(m: NotificationMessage): MObj {
+    const o = this.vm.newObject(this.vm.nativeClass("Toybox.Notifications.NotificationMessage"));
+    for (const [k, v] of Object.entries({ type: m.type, action: jsonToValue(m.action), data: jsonToValue(m.data) })) {
+      const id = this.vm.idOf(k);
+      if (id >= 0) o.f.set(id, v);
+    }
+    return o;
+  }
+
+  private runClosed(untilUs: number) {
+    for (;;) {
+      const at = this.sys.nextTemporalS;
+      const atUs = at === null ? Infinity : (at - this.epochS) * 1e6;
+      if (atUs > untilUs) break;
+      this.pace(atUs);
+      this.clock = Math.max(this.clock, atUs);
+      fireTemporal(this);
+    }
+    this.pace(untilUs);
+    this.clock = Math.max(this.clock, untilUs);
+  }
+
+  // Call obj.name(args) if the method exists (bytecode or native).
+  invoke(obj: Value, name: string, args: Value[]): Value {
+    const id = this.vm.idOf(name);
+    if (id < 0) return null;
+    const m = this.vm.member(obj, id);
+    if (m === undefined) return null;
+    if (!(m instanceof MMethod)) return null;
+    return this.vm.call(m.fn, obj, args);
+  }
+
+  hasMethod(obj: Value, name: string): boolean {
+    const id = this.vm.idOf(name);
+    if (id < 0 || !(obj instanceof MObj)) return false;
+    const m = obj.cls.lookup(id);
+    return !!m && isFn(m) && !(m as Fn).native;
+  }
+
+  // ------------------------------------------------------- view stack
+  // The lifecycle as the fenix 9 Pro runs it (MJ Life traces, Nov 2026).
+  // pushView / popView / switchToView queue up during a callback and run
+  // together after it:
+  // - push or switch: the shown view gets onHide now; the new view is marked
+  //   to show.
+  // - pop: the popped view gets onHide if it was shown, and the view below is
+  //   marked to show. Popping a view that was pushed but never shown just
+  //   cancels it: push + pop in one callback hides the old view and shows
+  //   nothing, and that view stays hidden (no onUpdate) until a transition.
+  // - At the end only the marked view is shown: onLayout if it is new to the
+  //   stack, onShow, then two onUpdates. A hidden view never draws.
+  shown: MObj | null = null;
+  private pending: { view: MObj; layout: boolean; fromPush: boolean } | null = null;
+  private queued: ({ kind: "push" | "switch"; view: MObj; delegate: MObj | null; where?: string } | { kind: "pop"; where?: string })[] = [];
+  private extraFrames = 0;
+  private hiddenByPushPop = false; // the view under a cancelled push stays hidden
+
+  queueTransition(t: Simulator["queued"][number]) {
+    if (!this.queued.length) this.schedule(this.now(), "views", () => this.runTransitions());
+    this.queued.push({ ...t, where: this.vm.where() });
+  }
+
+  private hideShown() {
+    const v = this.shown;
+    if (!v) return;
+    this.shown = null;
+    this.debug?.view("hide", v);
+    this.callback("onHide", () => this.invoke(v, "onHide", []));
+  }
+
+  runTransitions(ops = this.queued.splice(0)) {
+    if (this.hiddenByPushPop) {
+      this.differs("pushPop", "a transition after pushView + popView: Garmin's simulator hides the view it had shown again first");
+      this.hiddenByPushPop = false;
+    }
+    for (const op of ops) {
+      if (op.kind === "push" || op.kind === "switch") {
+        this.hideShown();
+        if (op.kind === "switch") this.views.pop();
+        const page = op.view.nat?.viewLoop ? viewLoopPage(this, op.view) : null;
+        if (op.view.nat?.viewLoop && !page) continue;
+        const entry = page ? { ...page, loop: op.view, loopDelegate: op.delegate } : { view: op.view, delegate: op.delegate };
+        this.views.push(entry);
+        this.debug?.view(op.kind, entry.view);
+        this.pending = { view: entry.view, layout: true, fromPush: true };
+      } else {
+        const top = this.views.pop();
+        if (!top) continue;
+        this.debug?.view("pop", top.view);
+        if (top.view === this.shown) this.hideShown();
+        if (this.pending?.view === top.view && this.pending.fromPush) {
+          this.pending = null;
+          this.hiddenByPushPop = true;
+          this.differs("pushPop", `pushView then popView in one callback (${op.where ?? "?"}): on the watch the view underneath stays hidden and gets no onUpdate until the next transition; Garmin's simulator shows it again`);
+        }
+        else {
+          const next = this.views[this.views.length - 1];
+          this.pending = next ? { view: next.view, layout: false, fromPush: false } : null;
+        }
+        if (!this.views.length) {
+          this.stopApp();
+          return;
+        }
+      }
+    }
+    const p = this.pending;
+    this.pending = null;
+    if (!p) return;
+    if (p.layout) this.callback("onLayout", () => this.invoke(p.view, "onLayout", [this.screenDc.obj()]));
+    this.callback("onShow", () => this.invoke(p.view, "onShow", []));
+    this.shown = p.view;
+    this.debug?.view("show", p.view);
+    this.requestUpdate("view shown");
+    this.extraFrames = 1; // the watch draws a newly shown view twice
+  }
+
+  // The first view, and input-driven transitions (BACK pops at once).
+  pushView(view: MObj, delegate: MObj | null) {
+    this.runTransitions([{ kind: "push", view, delegate }]);
+    this.extraFrames = 0;
+  }
+
+  popView() {
+    this.runTransitions([{ kind: "pop" }]);
+  }
+
+  // Leaving with BACK on the fenix 9 Pro: onHide, then onStop (MJ Hold, probe build f51d88cf3d).
+  stopApp() {
+    if (this.exited) return;
+    this.hideShown();
+    if (this.app) this.callback("onStop", () => this.invoke(this.app!, "onStop", [null]));
+    this.exited = true;
+    this.saveStorage();
+  }
+
+  // Opening another app on the fenix 9 Pro keeps this one suspended (MJ Hold,
+  // probe build f51d88cf3d): its view gets onHide and no onStop, its timers
+  // keep firing but onUpdate doesn't run, and coming back the same instance
+  // gets onShow and draws again, with heap and buffers intact.
+  suspendApp() {
+    this.hideShown();
+  }
+
+  resumeApp() {
+    const top = this.views[this.views.length - 1];
+    if (this.exited || this.shown || !top) return;
+    this.pending = { view: top.view, layout: false, fromPush: false };
+    this.runTransitions([]);
+  }
+
+  saveStorage() {
+    if (!this.storageFile) return;
+    const o: Record<string, unknown> = {};
+    for (const [k, v] of this.storage) o[k] = valueToJson(v);
+    writeFileSync(this.storageFile, JSON.stringify(o, null, 2));
+  }
+
+  // The screen keeps nothing between updates on this device (profile screenKept): what onUpdate didn't draw shows black.
+  private blackenUndrawn() {
+    const { w, h, px } = this.screen;
+    const r = Math.min(w, h) / 2;
+    let missed = 0, inside = 0;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const visible = !this.profile.round || (x + 0.5 - w / 2) ** 2 + (y + 0.5 - h / 2) ** 2 <= r * r;
+        if (visible) inside++;
+        if (px[i] === UNDRAWN) {
+          px[i] = 0xff000000;
+          if (visible) missed++;
+        }
+      }
+    if (missed > 0 && !this.warnedUndrawn) {
+      this.warnedUndrawn = true;
+      this.warn("screen", `onUpdate left ${Math.round((missed / inside) * 100)}% of the screen undrawn (frame ${this.frameCount + 1}): the ${this.profile.name} keeps nothing between updates, so those pixels show black. Redraw the whole screen every frame (dc.clear() first).`);
+    }
+  }
+  private warnedUndrawn = false;
+
+  requestUpdate(by: UpdateCause["by"]) {
+    if (this.process === "glance" && by === "requestUpdate" && !this.profile.glance?.liveUpdates) {
+      this.warn("glance", `WatchUi.requestUpdate in a glance: ${this.profile.name} doesn't update glances live, so its glance is drawn once`);
+      return;
+    }
+    if (this.perfTrace) this.perfTrace.request(this.traceRun, this.now(), by === "requestUpdate" ? { by, where: this.vm.where() } : { by }, this.pendingUpdate);
+    this.pendingUpdate = true;
+  }
+
+  renderFrame() {
+    this.pendingUpdate = false;
+    const request = this.perfTrace?.takeRequest() ?? null;
+    const top = this.views[this.views.length - 1];
+    if (!top || top.view !== this.shown) {
+      if (this.hiddenByPushPop) this.differs("pushPop", "requestUpdate while the view stays hidden after pushView + popView: no onUpdate on the watch, one in Garmin's simulator");
+      return;
+    }
+    if (this.extraFrames > 0) {
+      this.extraFrames--;
+      this.requestUpdate("view shown");
+    }
+    const t0 = this.clock;
+    const h0 = this.vm.opHist.slice();
+    this.screenDc.reset();
+    this.gpu.begin(this.cost("Gpu.frameStart"));
+    const wiped = this.profile.screenKept === false;
+    if (wiped) this.screen.px.fill(UNDRAWN);
+    this.overdraw?.begin(this.screen);
+    if (this.frameTrace?.begin(this.traceRun, t0)) this.vm.callTrace = this.traceCalls;
+    // The firmware draws a TextPicker; the SDK gives it no onUpdate.
+    const picker = !!top.view.nat?.textPicker;
+    try {
+      if (picker) drawTextPicker(this, top.view, this.screenDc.obj());
+      else this.callback("onUpdate", () => this.invoke(top.view, "onUpdate", [this.screenDc.obj()]));
+    } finally {
+      this.vm.callTrace = this.assumedCalls;
+      this.frameImages.clear();
+      this.frameImageBytes = 0;
+    }
+    if (!picker) compositeLayers(this, top.view);
+    this.overdraw?.finish(this.screen);
+    if (wiped) this.blackenUndrawn();
+    const cb = picker ? { bytecodeUs: 0, native: {} } : this.lastCb!;
+    const workUs = this.clock - t0;
+    const nativeUs: Record<string, number> = { ...this.firmwareUs, ...cb.native };
+    this.firmwareUs = {};
+    const base = this.cost("framePresent");
+    const gpuUs = this.gpu.finish(this.clock);
+    if (gpuUs > 0) nativeUs["Gpu.afterUpdate"] = gpuUs;
+    const present = presentUs(t0, this.clock, gpuUs, this.profile.costs);
+    nativeUs.framePresent = base + present.floorWaitUs;
+    this.clock += present.us;
+    this.frameCount++;
+    const rec: FrameRec = {
+      n: this.frameCount,
+      startUs: t0,
+      end: this.clock,
+      us: this.clock - t0,
+      bytecodeUs: cb.bytecodeUs,
+      nativeUs,
+      ops: sumDelta(this.vm.opHist, h0),
+    };
+    this.frames.push(rec);
+    this.perfTrace?.frame(this.traceRun, rec, { workUs, presentUs: base + gpuUs, floorWaitUs: present.floorWaitUs }, this.screen.px, request);
+    this.frameTrace?.end(rec, () => this.screenshot());
+    if (this.frames.length > 5000) this.frames.splice(0, 1000);
+    this.debug?.frame(rec);
+    this.onFrame?.(t0, this.clock);
+  }
+
+  schedule(atUs: number, label: string, run: () => void) {
+    this.events.push({ at: atUs, seq: this.seq++, run, label });
+  }
+
+  private pace(atUs: number) {
+    if (this.wallStartMs === null) return;
+    const aheadMs = atUs / 1000 - (performance.now() - this.wallStartMs);
+    if (aheadMs > 1) Bun.sleepSync(aheadMs);
+  }
+
+  // Advance watch time to `untilUs`, running everything due on the way.
+  runUntil(untilUs: number, stop?: () => boolean) {
+    const group = this.group;
+    if (!group) return this.runSolo(untilUs, stop);
+    let t = this.clock;
+    do {
+      t = Math.min(untilUs, t + LOCKSTEP_US);
+      for (const sim of group) sim.runSolo(t, sim === this ? stop : undefined);
+      if (stop?.()) return;
+    } while (t < untilUs);
+  }
+
+  private runSolo(untilUs: number, stop?: () => boolean) {
+    if (this.exited && !this.crash && this.process === "app" && !stop?.()) this.runClosed(untilUs);
+    let guard = 0;
+    while (!this.crash && !this.exited) {
+      if (stop?.()) break;
+      if (++guard > 5_000_000) throw new Error("event loop guard");
+      let next: { at: number; kind: "timer" | "event"; i: number } | null = null;
+      for (let i = 0; i < this.timers.length; i++) {
+        const t = this.timers[i]!;
+        if (!next || t.due < next.at || (t.due === next.at && t.seq < this.timers[next.i]!.seq)) next = { at: t.due, kind: "timer", i };
+      }
+      for (let i = 0; i < this.events.length; i++) {
+        const e = this.events[i]!;
+        if (!next || e.at < next.at) next = { at: e.at, kind: "event", i };
+      }
+      if (this.sensor.listener && (!next || this.sensor.listener.next < next.at)) {
+        next = { at: this.sensor.listener.next, kind: "event", i: -1 };
+      }
+      if (this.clock >= untilUs && (!next || next.at > untilUs)) {
+        this.pace(this.clock);
+        break;
+      }
+      // Work that is already due (input, timers) runs before a pending
+      // screen update, as on the watch; otherwise draw the frame.
+      if (this.pendingUpdate && (!next || next.at > this.clock)) {
+        this.pace(this.clock);
+        this.ticks++;
+        this.renderFrame();
+        this.checkMemory();
+        continue;
+      }
+      if (!next || next.at > untilUs) {
+        this.pace(untilUs);
+        this.clock = Math.max(this.clock, untilUs);
+        break;
+      }
+      this.pace(next.at);
+      this.clock = Math.max(this.clock, next.at);
+      this.ticks++;
+      if (next.kind === "timer") {
+        const t = this.timers[next.i]!;
+        if (t.repeat) {
+          const late = this.clock - t.due;
+          if (this.perfTrace && late >= t.periodUs) this.perfTrace.dropped(this.traceRun, this.clock, this.callbackName(t.cb), Math.floor(late / t.periodUs));
+          // A late repeating timer skips the ticks it missed.
+          t.due += t.periodUs;
+          if (t.due <= this.clock) t.due = this.clock + t.periodUs;
+          t.seq = this.seq++;
+        } else this.timers.splice(next.i, 1);
+        this.callback("timer", () => this.vm.callValue(t.cb, []));
+      } else if (next.i === -1) {
+        this.deliverSensorBatch();
+      } else {
+        const e = this.events.splice(next.i, 1)[0]!;
+        e.run();
+      }
+      this.checkMemory();
+    }
+  }
+
+  private callbackName(cb: Value): string {
+    const m = cb instanceof MObj && cb.nat?.bound instanceof MMethod ? cb.nat.bound : cb;
+    if (!(m instanceof MMethod)) return "timer";
+    return (m.fn.pc >= 0 ? this.lineKey(m.fn.pc) : null) ?? m.fn.name;
+  }
+
+  touchEnabled = true;
+  private timesTouchWentOff = 0;
+
+  switchTouch(on: boolean) {
+    if (on && !this.touchEnabled) this.charge("touch.switchOn", this.cost("touch.switchOn"));
+    if (!on && this.touchEnabled) this.timesTouchWentOff++;
+    this.touchEnabled = on;
+  }
+
+  private scheduleTouch(at: number, label: string, run: () => void) {
+    this.scheduleInput(at, label, () => {
+      if (this.touchEnabled) return run();
+      this.warn("touch", "a touch arrived while configureTouchEvents had touch off, so the app never hears it");
+    });
+  }
+
+  private scheduleInput(at: number, label: string, run: () => void) {
+    this.schedule(at, label, () => {
+      this.perfTrace?.input(this.traceRun, label, at, this.clock);
+      run();
+    });
+  }
+
+  // The watch has no event for this: an app sees it only in phoneConnected.
+  setPhone(on: boolean): boolean {
+    if (!on && this.phone) [this.parkedPhone, this.phone] = [this.phone, null];
+    else if (on && !this.phone) {
+      if (!this.parkedPhone) throw new Error("phone on: this run has no phone; start it with --phone or --web");
+      [this.phone, this.parkedPhone] = [this.parkedPhone, null];
+    }
+    return this.phone !== null;
+  }
+
+  runFor(ms: number) {
+    this.runUntil(this.clock + ms * 1000);
+  }
+
+  onArrayAlloc(pc: number) {
+    if (!this.cbActive || this.warnedArraySites.has(pc)) return;
+    const count = (this.cbArrayAllocations.get(pc) ?? 0) + 1;
+    this.cbArrayAllocations.set(pc, count);
+    if (count >= RENDER_ARRAY_WARNING_COUNT) this.cbRepeatedArraySite = true;
+  }
+
+  private allocSince = 0;
+  onAlloc(bytes: number) {
+    this.allocSince += bytes;
+    if (this.allocSince < ALLOC_CHECK_BYTES) return;
+    this.allocSince = 0;
+    const used = this.memoryUsed() + bytes;
+    if (used > this.memoryLimit()) throw new VmError("Out Of Memory Error", `~${used} bytes of ${this.memoryLimit()} (estimated)`);
+  }
+  private warnRenderAllocations(label: string) {
+    if (!this.cbRepeatedArraySite || !Object.keys(this.cbNativeBy).some((name) => /^Dc\.(fill|draw|clear)/.test(name))) return;
+    for (const [pc, count] of this.cbArrayAllocations) {
+      if (count < RENDER_ARRAY_WARNING_COUNT) continue;
+      this.warnedArraySites.add(pc);
+      const where = this.lineKey(pc) ?? `pc ${pc}`;
+      this.warn("perf", `Array allocation at ${where} ran ${count} times in one drawing callback (${label}). If this is scratch data, reuse an array and its inner coordinate pairs. Pass only active elements to the draw call.`);
+    }
+  }
+
+  private memEvents = 0;
+  private checkMemory() {
+    if (++this.memEvents % 64 !== 0) return;
+    const limit = this.memoryLimit();
+    const used = this.memoryUsed();
+    if (used > limit && !this.crash) {
+      this.crash = { kind: "Out Of Memory Error", detail: `~${used} bytes used, limit ${limit}`, stack: [], atMs: this.nowMs(), during: "" };
+      this.debug?.crash(this.crash);
+    }
+  }
+
+  // App memory: code + data + everything reachable from the roots of the
+  // app, with per-kind sizes from MEM_SIZES.
+  memoryUsed(): number {
+    const loaded = this.vm.scope ? this.vm.scope.code + this.vm.scope.data : (this.prg.extCodeBase ?? this.prg.code.length) + this.prg.data.length;
+    const used = loaded + this.mem.base + this.heapWalk();
+    if (used > this.peakHeap) this.peakHeap = used;
+    return used;
+  }
+
+  heapWalk(bytesByRoot?: Map<string, number>): number {
+    return this.walk(bytesByRoot, []).heap;
+  }
+
+  graphicsPoolLive(): number {
+    return this.walk(undefined, []).pool + this.frameImageBytes;
+  }
+
+  private poolCapacity(): number {
+    return this.profile.graphicsPool || Infinity;
+  }
+
+  // Charges a new bitmap (not yet reachable) to the graphics pool; false if the bitmaps the app holds leave no room.
+  // One it only has a BufferedBitmapReference to doesn't count: MJ Pool made 12 MB of those without an error.
+  chargeGraphicsPool(bitmap: MObj, bytes: number): boolean {
+    const nat = bitmap.nat as { poolBytes?: number };
+    nat.poolBytes = bytes;
+    const { pool, referenceOnly } = this.walk(undefined, [bitmap]);
+    if (pool - referenceOnly > this.poolCapacity()) {
+      nat.poolBytes = 0;
+      return false;
+    }
+    this.buffersAtMost = pool;
+    this.decodedImages.shrinkTo(this.poolCapacity() - pool);
+    this.bufferedPeak = Math.max(this.bufferedPeak, pool);
+    this.checkPool(pool + this.frameImageBytes);
+    return true;
+  }
+
+  drawImage(image: Canvas, bytes: number): ReturnType<DecodedImages["draw"]> {
+    const state = this.decodedImages.draw(image, bytes);
+    if (state !== "cached" && this.decodedImages.bytes + this.buffersAtMost > this.poolCapacity()) {
+      if (this.buffersAtMost) this.buffersAtMost = this.walk(undefined, []).pool;
+      this.decodedImages.shrinkTo(this.poolCapacity() - this.buffersAtMost, image);
+    }
+    const nearlyFull = this.poolCapacity() * LOCKED_POOL_RISK;
+    if (state !== "cached" && this.buffersAtMost >= nearlyFull) {
+      const { pool, referenceOnly } = this.walk(undefined, []);
+      const locked = pool - referenceOnly;
+      if (locked >= nearlyFull) this.warn("hazard", `a ${image.w}x${image.h} bitmap drawn at ${this.vm.where()} decodes into a graphics pool where locked BufferedBitmaps hold ${locked} of ${this.poolCapacity()} bytes: a real fenix 9 Pro (firmware 7.22) restarted, the watch and not only the app, when MJ Speed drew three resource bitmaps with 85% of the pool locked. It happened once and nothing between that and an empty pool was tested. Drop buffers (or keep only their BufferedBitmapReference) before drawing a bitmap that isn't decoded yet.`);
+    }
+    return state;
+  }
+
+  chargeImageDraw(image: Canvas, bytes: number, screen: boolean) {
+    if (this.frameImages.has(image)) return;
+    const workingSet = this.frameImageBytes + bytes;
+    if (screen) {
+      this.frameImages.add(image);
+      this.frameImageBytes = workingSet;
+    }
+    if (this.bufferedPeak + workingSet > this.graphicsPoolPeak) this.checkPool(this.walk(undefined, []).pool + workingSet);
+  }
+
+  private checkPool(live: number) {
+    if (live <= this.graphicsPoolPeak) return;
+    this.graphicsPoolPeak = live;
+    if (this.profile.graphicsPool && live > this.profile.graphicsPool) this.warn("memory", `graphics pool use ~${live} bytes of live bitmaps exceeds ${this.profile.graphicsPool}`);
+  }
+
+  private walk(by: Map<string, number> | undefined, extraRoots: MObj[]): { heap: number; pool: number; referenceOnly: number } {
+    const seen = new Set<object>();
+    const held = new Map<object, number>(), referenced = new Map<object, number>();
+    const charge = (n: { canvas?: object; poolBytes?: number } | undefined, by: Map<object, number>) => {
+      if (n?.poolBytes && n.canvas) by.set(n.canvas, n.poolBytes);
+    };
+    let bytes = 0;
+    const stack: unknown[] = [];
+    const labels: string[] = [];
+    const vm = this.vm;
+    let label = "";
+    const push = (v: unknown, l = label) => {
+      if (v === null || v === undefined) return;
+      stack.push(v);
+      if (by) labels.push(l);
+    };
+    for (const m of vm.moduleByOffset.values()) for (const [k, v] of m.members) if (!isFn(v)) push(v, `${m.path}.${vm.symName(k)}`);
+    for (const c of vm.classByOffset.values()) for (const [k, v] of c.members) if (!isFn(v)) push(v, `${c.name}.${vm.symName(k)}`);
+    push(this.app, "app");
+    push(this.service, "service");
+    push(this.notificationCallback, "notifications");
+    for (const v of this.views) {
+      push(v.view, "view");
+      push(v.delegate, "delegate");
+    }
+    for (const t of this.timers) {
+      push(t.obj, "timers");
+      push(t.cb, "timers");
+    }
+    push(this.sensor.listener?.cb, "sensor");
+    push(this.audio.handler, "audio");
+    for (const fr of vm.frames) {
+      for (const v of fr.locals) push(v, "stack");
+      for (const v of fr.st) push(v, "stack");
+    }
+    for (const v of extraRoots) push(v, "new");
+    let before = 0;
+    while (stack.length) {
+      if (by) {
+        if (label) by.set(label, (by.get(label) ?? 0) + bytes - before);
+        before = bytes;
+        label = labels.pop()!;
+      }
+      const v = stack.pop();
+      if (isStr(v)) {
+        bytes += this.mem.string + v.length;
+        continue;
+      }
+      if (typeof v !== "object" || v === null) continue;
+      if (seen.has(v)) continue;
+      seen.add(v);
+      if (Array.isArray(v)) {
+        bytes += heapBlock(this.mem.array + this.mem.slot * v.length);
+        for (const x of v) push(x);
+      } else if (v instanceof Uint8Array) bytes += this.mem.array + v.length;
+      else if (v instanceof MDict) {
+        bytes += this.mem.dict + this.mem.dictEntry * v.size;
+        for (const [k, x] of v.entries()) {
+          push(k);
+          push(x);
+        }
+      } else if (v instanceof MObj) {
+        bytes += this.mem.object + this.mem.slot * v.f.size;
+        const named = by && label.split(".").length < LABEL_DEPTH;
+        for (const [k, x] of v.f) push(x, named ? `${label}.${vm.symName(k)}` : label);
+        const n = v.nat;
+        charge(n, held);
+        // A BufferedBitmapReference's bitmap: its pixels, not its heap (bufferedBitmapRef covers that).
+        if (n?.ref instanceof MObj) charge(n.ref.nat, referenced);
+        if (n?.canvas && n.kind === "buffered") bytes += this.mem.bufferedBitmap;
+        // Garmin's simulator charges a BufferedBitmapReference and its .get() bitmap separately.
+        if (v.cls.path === BUFFERED_REF) bytes += this.mem.bufferedBitmapRef;
+        // Resource bitmaps' pixels live in the graphics pool, not the heap.
+        if (n?.layout) push(n.layout);
+        if (Array.isArray(n?.items)) for (const it of n.items) push(it);
+      } else if (v instanceof MMethod) {
+        bytes += this.mem.method;
+        push(v.self);
+      } else if (v instanceof MLong || v instanceof MDouble) bytes += this.mem.boxed;
+    }
+    if (by && label) by.set(label, (by.get(label) ?? 0) + bytes - before);
+    const total = (by: Map<object, number>) => [...by.values()].reduce((sum, b) => sum + b, 0);
+    for (const canvas of held.keys()) referenced.delete(canvas);
+    const referenceOnly = total(referenced);
+    return { heap: bytes, pool: total(held) + referenceOnly, referenceOnly };
+  }
+
+  private deliverSensorBatch() {
+    const l = this.sensor.listener!;
+    l.next += l.period;
+    const n = Math.max(1, Math.round((l.rate * l.period) / 1e6));
+    const xs: Value[] = [], ys: Value[] = [], zs: Value[] = [];
+    const t0 = this.clock - l.period;
+    for (let i = 0; i < n; i++) {
+      const a = this.accelAt(t0 + (i * l.period) / n);
+      xs.push(a[0]);
+      ys.push(a[1]);
+      zs.push(a[2]);
+    }
+    const vm = this.vm;
+    this.callback("sensorData", () => {
+      const data = vm.newObject(vm.nativeClass("Toybox.Sensor.SensorData"));
+      const acc = vm.newObject(vm.nativeClass("Toybox.Sensor.AccelerometerData"));
+      vm.setMember(acc, vm.idOf("x"), xs);
+      vm.setMember(acc, vm.idOf("y"), ys);
+      vm.setMember(acc, vm.idOf("z"), zs);
+      for (const name of ["power", "pitch", "roll", "timestamp"]) if (vm.idOf(name) >= 0) vm.setMember(acc, vm.idOf(name), null);
+      for (const name of ["gyroscopeData", "magnetometerData", "heartRateData"]) if (vm.idOf(name) >= 0) vm.setMember(data, vm.idOf(name), null);
+      vm.setMember(data, vm.idOf("accelerometerData"), acc);
+      return vm.callValue(l.cb, [data]);
+    });
+  }
+
+  accelAt(t: number): [number, number, number] {
+    const r = this.sensor.replay;
+    if (!r || r.length === 0) return this.sensor.accel;
+    const ms = t / 1000;
+    let lo = 0, hi = r.length - 1;
+    if (ms <= r[0]!.t) return [r[0]!.ax, r[0]!.ay, r[0]!.az];
+    if (ms >= r[hi]!.t) return [r[hi]!.ax, r[hi]!.ay, r[hi]!.az];
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (r[mid]!.t <= ms) lo = mid;
+      else hi = mid;
+    }
+    const a = r[lo]!, b = r[hi]!, f = (ms - a.t) / (b.t - a.t || 1);
+    return [Math.round(a.ax + (b.ax - a.ax) * f), Math.round(a.ay + (b.ay - a.ay) * f), Math.round(a.az + (b.az - a.az) * f)];
+  }
+
+  topDelegate(): MObj | null {
+    return this.views[this.views.length - 1]?.delegate ?? null;
+  }
+
+  private dispatch(handlers: [string, Value[]][]): boolean {
+    const top = this.views[this.views.length - 1];
+    const d = top?.delegate ?? null;
+    for (const [name, args] of handlers) {
+      if (!d || !this.hasMethod(d, name)) continue;
+      const r = this.callback(name, () => this.invoke(d, name, args));
+      if (r === true) return true;
+    }
+    // A ViewLoop's own delegate turns the pages the page's delegate left.
+    const ld = top?.loopDelegate;
+    if (!ld) return false;
+    for (const [name] of handlers) {
+      const turn = ({ onNextPage: "onNextView", onPreviousPage: "onPreviousView" } as Record<string, string>)[name];
+      if (turn && this.callback(turn, () => this.invoke(ld, turn, [])) === true) return true;
+    }
+    return false;
+  }
+
+  private event(cls: string, fields: Record<string, Value>): MObj {
+    const vm = this.vm;
+    const o = vm.newObject(vm.nativeClass(cls));
+    o.nat = fields;
+    return o;
+  }
+
+  // Press and release a button, as the fenix 9 Pro delivers it (MJ Input
+  // bench): onKeyPressed on press; on release the behaviour (onSelect,
+  // onPreviousPage...) or else onKey, then onKeyReleased. Holding UP ~600 ms
+  // fires onMenu while still held, and its release is KEY_MENU with no
+  // behaviour. Holding DOWN opens the watch's own DOWN shortcut (the user's
+  // setting, e.g. music): the app sees only onKeyPressed.
+  pressKey(key: string, holdMs = 100) {
+    const code = KEY_CODES[key] ?? Number(key);
+    if (Number.isNaN(code)) throw new Error(`unknown key ${key}`);
+    const at = this.clock;
+    const HOLD_MS = 600;
+    this.scheduleInput(at, `press ${key}`, () => {
+      const ev = this.event("Toybox.WatchUi.KeyEvent", { key: code, type: 0 });
+      this.dispatch([["onKeyPressed", [ev]]]);
+    });
+    if (key === "down" && holdMs >= HOLD_MS) {
+      this.schedule(at + HOLD_MS * 1000, "hold down", () => {
+        this.warn("hazard", "holding DOWN opens the watch's DOWN shortcut (the user's setting, e.g. music): the app only gets onKeyPressed and loses the screen. Don't ask for a DOWN hold");
+      });
+      return;
+    }
+    const holdMenu = key === "up" && holdMs >= HOLD_MS;
+    if (holdMenu) {
+      this.scheduleInput(at + HOLD_MS * 1000, "hold up", () => {
+        const top = this.views[this.views.length - 1];
+        if (top?.view.nat?.menu) return;
+        if (!this.dispatch([["onMenu", []]])) this.dispatch([["onKey", [this.event("Toybox.WatchUi.KeyEvent", { key: 7, type: 0 })]]]);
+      });
+    }
+    this.scheduleInput(at + holdMs * 1000, `release ${key}`, () => {
+      const top = this.views[this.views.length - 1];
+      if (holdMenu && top?.view.nat?.menu) return;
+      if (top?.view.nat?.menu) {
+        this.menuKey(top.view, top.delegate, code);
+        return;
+      }
+      if (top?.view.nat?.picker) {
+        pickerKey(this, top, code);
+        return;
+      }
+      if (top?.view.nat?.textPicker) {
+        if (code === 5) {
+          this.popView();
+          if (top.delegate) this.callback("onCancel", () => this.invoke(top.delegate!, "onCancel", []));
+        }
+        return;
+      }
+      if (holdMenu) {
+        this.dispatch([["onKeyReleased", [this.event("Toybox.WatchUi.KeyEvent", { key: 7, type: 1 })]]]);
+        return;
+      }
+      const isMenu = key === "menu";
+      const effCode = isMenu ? 7 : code;
+      const ev = this.event("Toybox.WatchUi.KeyEvent", { key: effCode, type: 1 });
+      const behavior: Record<number, string> = { 4: "onSelect", 5: "onBack", 13: "onPreviousPage", 8: "onNextPage", 7: "onMenu" };
+      const b = behavior[effCode];
+      let handled = false;
+      if (b) handled = this.dispatch([[b, []]]);
+      if (!handled) handled = this.dispatch([["onKey", [ev]]]);
+      this.dispatch([["onKeyReleased", [ev]]]);
+      if (!handled && effCode === 5) {
+        // Unhandled BACK pops the view (exits from the last one).
+        this.popView();
+      }
+    });
+  }
+
+  typeText(text: string) {
+    this.scheduleInput(this.clock, `type ${JSON.stringify(text)}`, () => {
+      const top = this.views[this.views.length - 1];
+      if (!top?.view.nat?.textPicker) {
+        this.warn("input", `type ${JSON.stringify(text)}: no TextPicker is on screen, so the text went nowhere`);
+        return;
+      }
+      this.popView();
+      const changed = text !== top.view.nat.initial;
+      if (top.delegate) this.callback("onTextEntered", () => this.invoke(top.delegate!, "onTextEntered", [newStr(text), changed]));
+    });
+  }
+
+  // Built-in menus (Menu2, CheckboxMenu, legacy Menu) are drawn and driven by
+  // the firmware: UP/DOWN move focus, START selects, BACK leaves.
+  private menuKey(menu: MObj, delegate: MObj | null, code: number) {
+    const n = menu.nat;
+    const items: MObj[] = n.items;
+    if (code === 13 || code === 8) {
+      if (items.length) n.focus = (n.focus + (code === 8 ? 1 : -1) + items.length) % items.length;
+      this.requestUpdate("menu");
+      return;
+    }
+    if (code === 4) {
+      const item = items[n.focus];
+      if (!item) return;
+      if (item.nat?.toggle) item.nat.enabled = !item.nat.enabled;
+      this.requestUpdate("menu");
+      if (n.legacy) {
+        this.popView();
+        if (delegate) this.callback("onMenuItem", () => this.invoke(delegate, "onMenuItem", [item.nat.id]));
+      } else if (delegate) this.callback("onSelect", () => this.invoke(delegate, "onSelect", [item]));
+      return;
+    }
+    if (code === 5) {
+      const handled = delegate && this.hasMethod(delegate, "onBack") ? this.callback("onBack", () => this.invoke(delegate, "onBack", [])) : false;
+      if (handled !== true && !(delegate && this.hasMethod(delegate, "onBack"))) this.popView();
+    }
+  }
+
+  // Text of the focused/visible menu, for agents driving menus.
+  menuState() {
+    const top = this.views[this.views.length - 1];
+    if (!top?.view.nat?.menu) return null;
+    const n = top.view.nat;
+    return {
+      title: n.title == null ? null : this.vm.str(n.title),
+      focus: n.focus,
+      items: (n.items as MObj[]).map((it) => ({
+        label: this.vm.str(it.nat?.label ?? null),
+        sub: it.nat?.sub == null ? null : this.vm.str(it.nat.sub),
+        ...(it.nat?.toggle ? { on: !!it.nat.enabled } : {}),
+      })),
+    };
+  }
+
+  // A tap on a BehaviorDelegate is onSelect on the fenix 9 Pro: onTap
+  // wasn't called, though the delegate had one (MJ Input bench). When
+  // onSelect returns false, onTap follows with the tap's position (an app's
+  // tap: log on the watch, firmware 6.74, 2026-11-30).
+  tap(x: number, y: number) {
+    this.scheduleTouch(this.clock, `tap ${x},${y}`, () => {
+      const zone = this.zoneAt(x, y);
+      if (zone) {
+        this.setZone(zone, "stateHighlighted");
+        this.scheduleTouch(this.clock + TAP_US, `lift ${x},${y}`, () => this.lift(zone, true));
+        return;
+      }
+      if (this.dispatch([["onSelect", []]])) return;
+      const ev = this.event("Toybox.WatchUi.ClickEvent", { coords: [x, y], type: 0 });
+      this.dispatch([["onTap", [ev]]]);
+    });
+  }
+
+  // A Selectable hears the finger land and lift, and the touch then sends no
+  // onSelect, onTap, onHold or onRelease; its drag events still come. MJ Finger
+  // on the fenix 9 Pro and Garmin's simulator agree. On the watch a touch at exactly locX misses
+  // (Starwake's log, firmware 7.22). A disabled one swallows
+  // the touch, and a Button's :behavior replaces the selected event (Garmin's
+  // simulator only).
+  private zoneAt(x: number, y: number): MObj | null {
+    const layout = this.views[this.views.length - 1]?.view.nat?.layout;
+    if (!Array.isArray(layout)) return null;
+    const inside = (zone: MObj) => {
+      const at = (name: string) => toNum(zone.f.get(this.vm.idOf(name)) ?? 0);
+      return x > at("locX") && x < at("locX") + at("width") && y >= at("locY") && y < at("locY") + at("height");
+    };
+    return (layout as Value[]).findLast((d): d is MObj => d instanceof MObj && d.nat?.states !== undefined && inside(d)) ?? null;
+  }
+
+  private setZone(zone: MObj, state: string) {
+    if (zone.nat.state === "stateDisabled") return;
+    const previous = zone.nat.state;
+    zone.nat.state = state;
+    this.dispatch([["onSelectable", [this.event("Toybox.WatchUi.SelectableEvent", { zone, previous })]]]);
+  }
+
+  private lift(zone: MObj, stayed: boolean) {
+    const behavior = zone.nat.behavior;
+    if (stayed && zone.nat.state !== "stateDisabled") {
+      if (behavior instanceof MSym) {
+        zone.nat.state = "stateSelected";
+        this.dispatch([[behavior.name, []]]);
+      } else this.setZone(zone, "stateSelected");
+    }
+    this.setZone(zone, "stateDefault");
+  }
+
+  // A swipe on the fenix 9 Pro (MJ Input bench): onDrag start, a move every
+  // ~12 ms, end; then the page behaviour for up/down (onSwipe only if it
+  // isn't handled), onSwipe for left and right; then onFlick after a
+  // vertical one. An unhandled right swipe neither called onBack nor left
+  // the view.
+  swipe(dir: "up" | "down" | "left" | "right") {
+    const code = { up: 0, right: 1, down: 2, left: 3 }[dir];
+    const [dx, dy] = ({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const)[dir];
+    const vertical = dir === "up" || dir === "down";
+    const moves = vertical ? 8 : 4;
+    const t0 = this.clock;
+    for (let i = 0; i <= moves + 1; i++) {
+      const type = i === 0 ? 0 : i === moves + 1 ? 2 : 1;
+      const x = this.profile.width / 2 - dx * 60 + dx * 15 * i, y = this.profile.height / 2 - dy * 60 + dy * 15 * i;
+      this.scheduleTouch(t0 + i * 12_000, `swipe ${dir} drag`, () => this.dragEvent(x, y, type));
+    }
+    this.scheduleTouch(t0 + (moves + 1) * 12_000 + 1000, `swipe ${dir}`, () => {
+      const ev = this.event("Toybox.WatchUi.SwipeEvent", { direction: code });
+      const b = { up: "onNextPage", down: "onPreviousPage", right: "", left: "" }[dir];
+      const handled = b ? this.dispatch([[b, []]]) : false;
+      if (!handled) this.dispatch([["onSwipe", [ev]]]);
+      if (vertical) this.dispatch([["onFlick", [this.event("Toybox.WatchUi.FlickEvent", { direction: code })]]]);
+    });
+  }
+
+  dragPath(points: [number, number][], ms = 300) {
+    const t0 = this.clock, totalUs = ms * 1000, legs = points.length - 1, legUs = totalUs / legs;
+    const legAt = (t: number) => Math.min(Math.floor(t / legUs + 1e-6), legs - 1);
+    const still = (leg: number) => points[leg]![0] === points[leg + 1]![0] && points[leg]![1] === points[leg + 1]![1];
+    const moveUs = this.cost("drag.moveInterval"), stillUs = this.cost("drag.stillInterval");
+    const times: number[] = [];
+    for (let t = 0; t < totalUs; ) {
+      times.push(t);
+      let leg = legAt(t);
+      if (!still(leg)) {
+        t += moveUs;
+        continue;
+      }
+      while (leg + 1 < legs && still(leg + 1)) leg++;
+      t = Math.min(t + stillUs, (leg + 1) * legUs);
+    }
+    times.push(totalUs);
+    let zone: MObj | null = null;
+    let landedAfterOffs = -1;
+    times.forEach((t, i) => {
+      const leg = legAt(t), f = (t - leg * legUs) / legUs;
+      const [ax, ay] = points[leg]!, [bx, by] = points[leg + 1]!;
+      const x = Math.round(ax + (bx - ax) * f), y = Math.round(ay + (by - ay) * f);
+      const type = i === 0 ? 0 : i === times.length - 1 ? 2 : 1;
+      this.scheduleTouch(t0 + t, `drag ${type}`, () => {
+        if (type === 0) landedAfterOffs = this.timesTouchWentOff;
+        if (landedAfterOffs !== this.timesTouchWentOff) return;
+        if (type === 0 && (zone = this.zoneAt(x, y))) this.setZone(zone, "stateHighlighted");
+        this.dragEvent(x, y, type);
+        if (zone && type === 2) this.lift(zone, Math.hypot(x - points[0]![0], y - points[0]![1]) <= ZONE_SLIP_PX);
+      });
+    });
+  }
+
+  // The firmware's time per drag event is spent whatever the app does with
+  // the event (MJ Drag on the fenix 9 Pro, drag.event); perf shows it with
+  // the next frame.
+  private dragEvent(x: number, y: number, type: number) {
+    const us = this.cost("drag.event");
+    this.clock += us;
+    this.firmwareUs["drag.event"] = (this.firmwareUs["drag.event"] ?? 0) + us;
+    this.dispatch([["onDrag", [this.event("Toybox.WatchUi.DragEvent", { coords: [x, y], type })]]]);
+  }
+
+  addTimer(t: Omit<TimerRec, "seq">): boolean {
+    this.timers.push({ ...t, seq: this.seq++ });
+    return true;
+  }
+
+  screenshot(): Canvas {
+    let c = this.screen.quantised(this.profile.channelBits);
+    if (this.profile.round && this.process !== "glance") c = c.roundMasked();
+    return c;
+  }
+
+  perf(lastFrames = 60) {
+    const fr = this.frames.slice(-lastFrames);
+    const intervals: number[] = [];
+    for (let i = 1; i < fr.length; i++) intervals.push(fr[i]!.startUs - fr[i - 1]!.startUs);
+    const meanInterval = intervals.length ? intervals.reduce((a, b) => a + b, 0) / intervals.length : 0;
+    const native: Record<string, number> = {};
+    let bc = 0, ops = 0;
+    for (const f of fr) {
+      bc += f.bytecodeUs;
+      ops += f.ops;
+      for (const [k, v] of Object.entries(f.nativeUs)) native[k] = (native[k] ?? 0) + v;
+    }
+    const n = fr.length || 1;
+    const breakdown: Record<string, number> = { bytecode: round2(bc / n / 1000) };
+    for (const [k, v] of Object.entries(native).sort((a, b) => b[1] - a[1])) breakdown[k] = round2(v / n / 1000);
+    // Share of predicted frame time that rests on unmeasured (estimated)
+    // costs: all of it when the costs were measured on another watch.
+    let tot = bc / n / 1000, est = costMeasured(this.profile, "bytecode") ? 0 : tot;
+    for (const [k, v] of Object.entries(native)) {
+      const ms = v / n / 1000;
+      tot += ms;
+      if (!costMeasured(this.profile, k) && !k.startsWith(ASSUMED_PREFIX)) est += ms;
+    }
+    return {
+      ...(this.assumed ? { assumed: this.assumptions() } : {}),
+      frames: fr.length,
+      estimatedShare: tot ? Math.round((est / tot) * 100) / 100 : 0,
+      device: this.profile.id,
+      costsFrom: this.profile.costsFrom,
+      measuredOn: this.profile.measuredOn,
+      fps: meanInterval ? round2(1e6 / meanInterval) : 0,
+      frameMs: frameTimesMs(fr.map((f) => f.us)),
+      opsPerFrame: Math.round(ops / n),
+      msPerFrame: breakdown,
+      watchdog: { limit: this.vm.watchdogOpsPerCallback, worstFrameOps: Math.max(0, ...fr.map((f) => f.ops)) },
+      memory: { usedApprox: this.memoryUsed(), limit: this.memoryLimit() },
+    };
+  }
+
+  hotspots(top = 12) {
+    const nat = [...this.profNative.entries()].sort((a, b) => b[1].us - a[1].us).slice(0, top);
+    const lines = this.vm.codeProfile ? codeRows(this.prg, this.vm.codeProfile, "line", 1000).slice(0, top) : [];
+    return {
+      nativeApis: nat.map(([k, v]) => ({ api: k, calls: v.calls, totalMs: round2(v.us / 1000), avgMs: round2(v.us / v.calls / 1000) })),
+      lines: lines.map(({ key, bytecodeMs, nativeMs, totalMs }) => ({
+        at: key, bytecodeMs: round2(bytecodeMs), nativeMs: round2(nativeMs), totalMs: round2(totalMs),
+      })),
+    };
+  }
+}
+
+function round2(x: number) {
+  return Math.round(x * 100) / 100;
+}
+
+const PRIM_OWNERS = new Set(["Number", "Long", "Float", "Double", "Char", "Boolean"]);
+export function isPrimNative(fn: Fn): boolean {
+  return !!fn.owner && PRIM_OWNERS.has(fn.owner.name.split(".").pop()!);
+}
+
+function sumDelta(a: Float64Array, b: Float64Array) {
+  let s = 0;
+  for (let i = 0; i < OP_COUNT; i++) s += a[i]! - b[i]!;
+  return s;
+}
+
+// Storage values <-> JSON (keeps type tags so Floats stay Floats).
+import { MDict, MDouble, MFloat, MLong, MChar } from "../vm/values.ts";
+export function valueToJson(v: Value): unknown {
+  if (v === null || typeof v === "number" || typeof v === "boolean" || typeof v === "string") return v;
+  if (v instanceof String) return v.valueOf();
+  if (v instanceof MFloat) return { $f: v.v };
+  if (v instanceof MDouble) return { $d: v.v };
+  if (v instanceof MLong) return { $l: v.v.toString() };
+  if (v instanceof MChar) return { $c: v.c };
+  if (Array.isArray(v)) return v.map(valueToJson);
+  if (v instanceof MDict) {
+    const entries = v.entries();
+    if (entries.every(([k]) => isPlainKey(k))) return Object.fromEntries(entries.map(([k, x]) => [String(k), valueToJson(x)]));
+    return { $dict: entries.map(([k, x]) => [valueToJson(k), valueToJson(x)]) };
+  }
+  return null;
+}
+function isPlainKey(k: Value): boolean {
+  const s = typeof k === "string" ? k : k instanceof String ? k.valueOf() : null;
+  return s !== null && !s.startsWith("$") && !/^\d+$/.test(s);
+}
+export function jsonToValue(j: unknown): Value {
+  if (j === null || typeof j === "number" || typeof j === "boolean" || typeof j === "string") {
+    if (typeof j === "number" && !Number.isInteger(j)) return new MFloat(j);
+    return j as Value;
+  }
+  if (Array.isArray(j)) return j.map(jsonToValue);
+  const o = j as Record<string, any>;
+  if ("$f" in o) return new MFloat(o.$f);
+  if ("$d" in o) return new MDouble(o.$d);
+  if ("$l" in o) return new MLong(BigInt(o.$l));
+  if ("$c" in o) return new MChar(o.$c);
+  const d = new MDict();
+  if ("$dict" in o) for (const [k, v] of o.$dict) d.put(jsonToValue(k), jsonToValue(v));
+  else for (const [k, v] of Object.entries(o)) d.put(k, jsonToValue(v));
+  return d;
+}
+
+// Approximate object sizes in bytes. Taken from Garmin's simulator running
+// the probe's memory test (200 objects = 22928 B, 200 array slots = 1024 B,
+// 200 short strings = 5824 B, 100 dict entries = 2392 B, 200 Longs =
+// 4800 B); the probe on the watch replaces them (profiles/<device>.json).
+// The fenix 9 Pro's heap hands out 8-byte blocks: arrays measured 24 + 5 B
+// per slot, rounded up to 8 (memArrays).
+const heapBlock = (bytes: number) => Math.ceil(bytes / 8) * 8;
+
+export const MEM_SIZES = {
+  base: 8000, // app object, view stack, runtime bookkeeping
+  object: 110,
+  slot: 5,
+  array: 16,
+  string: 24,
+  dict: 32,
+  dictEntry: 24,
+  method: 24,
+  boxed: 24,
+  bufferedBitmap: 40, // app-heap bytes a BufferedBitmap keeps besides its object (pixels live in the graphics pool)
+  bufferedBitmapRef: 340,
+};

@@ -1,0 +1,131 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { buildCold } from "../src/build/build.ts";
+import { lint } from "../src/lint/lint.ts";
+import { parsePrg } from "../src/prg/reader.ts";
+import { enrichPrg } from "../src/prg/debugxml.ts";
+import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { Session } from "../src/session.ts";
+import type { PhoneOptions } from "../src/sim/phone.ts";
+import { WEB_FIXTURE_PORT } from "./web-server.ts";
+
+const DIR = join(import.meta.dir, "..", "fixtures", "web");
+const PRG = join(DIR, "bin", "Web.prg");
+const BASE = `http://127.0.0.1:${WEB_FIXTURE_PORT}`;
+let server: ReturnType<typeof Bun.spawn> | null = null;
+
+const serving = async () => {
+  try {
+    return (await fetch(`${BASE}/json`)).ok;
+  } catch {
+    return false;
+  }
+};
+
+beforeAll(async () => {
+  const newest = Math.max(...["source", "resources"].flatMap((d) => readdirSync(join(DIR, d), { recursive: true, encoding: "utf8" }).map((p) => statSync(join(DIR, d, p)).mtimeMs)), statSync(join(DIR, "manifest.xml")).mtimeMs);
+  if (!existsSync(PRG) || statSync(PRG).mtimeMs < newest) {
+    const r = buildCold(DIR, { out: PRG });
+    if (!r.ok) throw new Error(r.raw);
+  }
+  // Its own process: a live request blocks this one until the reply is in.
+  if (await serving()) return;
+  server = Bun.spawn([process.execPath, join(import.meta.dir, "web-server.ts")], { stdout: "ignore", stderr: "inherit" });
+  for (let i = 0; i < 50 && !(await serving()); i++) await Bun.sleep(100);
+}, 120_000);
+afterAll(() => server?.kill());
+
+const run = (phone: PhoneOptions | undefined) => {
+  const s = new Session(PRG, { phone });
+  s.start();
+  s.sim.runFor(120_000);
+  return { s, lines: s.sim.log.map((l) => l.text).join("\n").split("\n") };
+};
+const line = (lines: string[], name: string) => lines.find((l) => l.startsWith(name + " "));
+
+describe("web fixture", () => {
+  // Recorded from Garmin's simulator with "Use Device HTTPS Requirements"
+  // off, the server running and nothing else in flight.
+  test("matches Garmin's simulator line for line", () => {
+    const { s, lines } = run({ live: true, allowHttp: true });
+    const expected = readFileSync(join(DIR, "expected-garmin.txt"), "utf8").trim().split("\n");
+    expect(lines).toEqual(expected);
+    expect(s.sim.crash).toBeNull();
+    expect(s.sim.webLog.find((r) => r.url === `${BASE}/json`)?.from).toBe("live");
+  }, 60_000);
+
+  test("image requests, openWebPage, OAuth, connection checks and transmit", () => {
+    const { s } = run({ live: true, allowHttp: true, oauth: { code: "abc123" } });
+    const n = s.sim.log.length;
+    s.run("press enter; wait 30s");
+    expect(s.sim.log.slice(n).map((l) => l.text)).toEqual([
+      "settings = true true 2",
+      "image = 200 bitmap 20x10",
+      "image.small = 200 bitmap 40x20",
+      "image.404 = 404 null",
+      "image.notimage = -1006 null",
+      'oauth = 200 {"myCode":"abc123"}',
+      "check = Bfalsenull 2",
+      "check = nullBfalse 0",
+      "transmit = complete",
+    ]);
+    expect(s.sim.webLog.some((r) => r.op === "openWebPage" && r.url === `${BASE}/page?q=a%20b`)).toBe(true);
+    expect(s.sim.warnings.some((w) => w.text.includes("api.gcs.garmin.com"))).toBe(true);
+  }, 60_000);
+
+  test("phone off fails requests with -104, even ones already on their way; phone on brings it back", () => {
+    const s = new Session(PRG, { phone: { allowHttp: true, routes: [{ url: `${BASE}/json`, json: { i: 1 } }, { url: `${BASE}/text`, text: "routed" }] } });
+    s.start();
+    expect(s.step("phone off")).toEqual({ phone: false });
+    s.sim.runFor(120_000);
+    const lines = s.sim.log.map((l) => l.text).join("\n").split("\n");
+    expect(line(lines, "json.auto")).toStartWith("json.auto = -104");
+    expect(s.step("phone on")).toEqual({ phone: true });
+    expect(() => new Session(PRG, {}).step("phone on")).toThrow("this run has no phone");
+  }, 60_000);
+
+  test("a routes file answers without the network", () => {
+    const { s, lines } = run({ allowHttp: true, routes: [{ url: `${BASE}/json`, json: { i: 1, big: 3000000000, f: 2.0 } }, { url: `${BASE}/text`, text: "routed" }] });
+    expect(line(lines, "json.auto")).toBe('json.auto = 200 {"big":L3000000000,"f":N2,"i":N1}');
+    expect(line(lines, "text.auto")).toBe('text.auto = 200 "routed"');
+    expect(line(lines, "status.404")).toBe("status.404 = 404 null");
+    expect(s.sim.webLog.find((r) => r.url === `${BASE}/json`)?.from).toBe("route");
+    expect(s.sim.warnings.some((w) => w.text.includes("no route for GET"))).toBe(true);
+  }, 60_000);
+
+  test("without a phone requests fail with -104", () => {
+    const { s, lines } = run(undefined);
+    expect(line(lines, "json.auto")).toBe("json.auto = -104 null");
+    s.run("press enter");
+    expect(s.sim.log.some((l) => l.text === "settings = false false 1")).toBe(true);
+  }, 60_000);
+
+  test("plain http fails with -1001 unless allowed, after header and URL checks", () => {
+    const { lines } = run({ live: true });
+    expect(line(lines, "json.auto")).toBe("json.auto = -1001 null");
+    expect(line(lines, "header.number")).toBe("header.number = -200 null");
+    expect(line(lines, "badurl")).toBe("badurl = -300 null");
+  }, 60_000);
+});
+
+describe("web lint rules", () => {
+  test("lint finishes on an app whose class extends a native class at its own offset", () => {
+    const prg = parsePrg(new Uint8Array(readFileSync(PRG)));
+    enrichPrg(prg, PRG, DEFAULT_DEVICE);
+    const delegate = [...prg.classdefs].find(([off, cd]) => (cd.extendsRef & 0xffffff) === off);
+    expect(delegate).toBeDefined();
+    expect(lint(prg, { ciq: "6.0.3" }).some((f) => f.rule.startsWith("web-"))).toBe(true);
+  }, 10_000);
+
+  test("each mistake in fixtures/weblint is caught at its line, and the correct call isn't", () => {
+    const dir = join(import.meta.dir, "..", "fixtures", "weblint");
+    const out = join(dir, "bin", "Lint.prg");
+    const r = buildCold(dir, { out });
+    if (!r.ok) throw new Error(r.raw);
+    const prg = parsePrg(new Uint8Array(readFileSync(out)));
+    enrichPrg(prg, out, DEFAULT_DEVICE);
+    const found = lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule.startsWith("web-")).map((f) => `${f.rule} ${f.at?.split(":")[1]}`);
+    expect(found.sort()).toEqual(["web-callback-context 20", "web-header 17", "web-header 18", "web-http 21", "web-image-service 22", "web-null-options 16", "web-raw-params 19"]);
+  }, 120_000);
+});

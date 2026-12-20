@@ -1,0 +1,296 @@
+export class MFloat {
+  constructor(public v: number) {}
+}
+export class MDouble {
+  constructor(public v: number) {}
+}
+export class MLong {
+  constructor(public v: bigint) {}
+}
+export class MChar {
+  constructor(public c: number) {}
+}
+export class MSym {
+  constructor(
+    public id: number,
+    public name: string,
+  ) {}
+}
+
+export type NativeImpl = (vm: any, self: Value, args: Value[]) => Value;
+
+export interface Fn {
+  name: string;
+  owner: MClass | MModule | null;
+  pc: number; // bytecode entry (code offset), -1 for natives
+  native?: NativeImpl;
+  costUs?: number;
+  arity?: number;
+}
+
+export class MClass {
+  members = new Map<number, Value | Fn>();
+  ownInstanceFields: { sym: number; make: () => Value }[] = [];
+  init: Fn | null = null; // <init> (field initialisers)
+  native: NativeClass | null = null;
+  hidden = new Map<number, MClass>();
+  notLoadedIn?: string;
+  unavailable?: string;
+  standIn?: boolean;
+  constructor(
+    public name: string,
+    public path: string,
+    public parent: MClass | null,
+    public module: MModule | null,
+  ) {}
+  lookup(sym: number): Value | Fn | undefined {
+    for (let c: MClass | null = this; c; c = c.parent) {
+      const v = c.members.get(sym);
+      if (v !== undefined) return v;
+    }
+    return undefined;
+  }
+  isSubclassOf(other: MClass): boolean {
+    for (let c: MClass | null = this; c; c = c.parent) if (c === other) return true;
+    return false;
+  }
+}
+
+export interface NativeClass {
+  // Called on `new`, before any bytecode runs, so subclasses of native classes
+  // (View, BehaviorDelegate...) also get their native state.
+  alloc?: (obj: MObj) => void;
+}
+
+export class MModule {
+  members = new Map<number, Value | Fn>();
+  init: Fn | null = null;
+  initialized = false;
+  notLoadedIn?: string;
+  unavailable?: string;
+  constructor(
+    public name: string,
+    public path: string,
+    public parent: MModule | null,
+  ) {}
+}
+
+// id is per VM (hashCode and "Obj: 12" show it), so a run replays the same
+// in any process.
+export class MObj {
+  f = new Map<number, Value>();
+  nat: any = undefined;
+  constructor(
+    public cls: MClass,
+    public id: number,
+  ) {}
+}
+
+// ByteArrays grow in place (add, addAll), so they sit on a resizable
+// buffer that can reach more than a whole app heap (the watch's is ~780 KB):
+// the memory limit, not the buffer, decides how far one can grow.
+export const BYTES_MAX = 1 << 20;
+export function newBytes(src: number | ArrayLike<number>): Uint8Array {
+  const n = typeof src === "number" ? src : src.length;
+  const b = new Uint8Array(new ArrayBuffer(n, { maxByteLength: Math.max(BYTES_MAX, n * 2) }));
+  if (typeof src !== "number") b.set(src);
+  return b;
+}
+
+// Append to a ByteArray in place; false if it can't grow that far.
+export function growBytes(b: Uint8Array, extra: ArrayLike<number>): boolean {
+  const buf = b.buffer as ArrayBuffer & { resizable?: boolean; maxByteLength?: number; resize?: (n: number) => void };
+  const n = b.length;
+  if (!buf.resizable || n + extra.length > (buf.maxByteLength ?? 0)) return false;
+  // a.addAll(a): the source is a live view of the buffer being resized.
+  const src = extra instanceof Uint8Array && extra.buffer === b.buffer ? extra.slice() : extra;
+  buf.resize!(n + src.length);
+  b.set(src, n);
+  return true;
+}
+
+export class MMethod {
+  constructor(
+    public fn: Fn,
+    public self: Value,
+  ) {}
+}
+
+// Dictionary keyed by Monkey C equality: numbers/strings/symbols/chars by
+// value, objects by identity.
+// Monkey C Strings are heap objects: == compares references. A string the
+// app makes (a literal run, a concatenation, a native's result) is a boxed
+// JS String, so two of them with the same text are still different objects.
+// Plain JS strings still appear (constants inside constant arrays, nested
+// values from natives) and compare by text.
+export const isStr = (v: unknown): v is string | String => typeof v === "string" || v instanceof String;
+export const newStr = (s: string): String => new String(s);
+
+// Garmin's String.hashCode (SDK 9.3 simulator): h = h * 997 + byte in 32
+// bits, then h + (h >>> 5). Matches every ASCII string tried; non-ASCII differs.
+export function strHash(s: string): number {
+  let h = 0;
+  for (const c of new TextEncoder().encode(s)) h = (Math.imul(h, 997) + c) | 0;
+  return (h + (h >>> 5)) | 0;
+}
+
+// The hash a Dictionary files a key under. Numbers, Chars, Booleans, Strings,
+// Symbols and Floats are values; Longs, Doubles and objects hash by heap
+// handle on Garmin, which can't be reproduced, so they get a stand-in.
+export function keyHash(k: Value): number {
+  if (typeof k === "number") return k;
+  if (isStr(k)) return strHash(String(k));
+  if (typeof k === "boolean") return k ? 1 : 0;
+  if (k instanceof MChar) return k.c;
+  if (k instanceof MSym) return k.id;
+  if (k instanceof MFloat) { const d = new DataView(new ArrayBuffer(4)); d.setFloat32(0, k.v); return d.getInt32(0); }
+  if (k instanceof MLong) return Number(BigInt.asIntN(32, k.v));
+  if (k instanceof MDouble) return Math.trunc(k.v) | 0;
+  return 0;
+}
+
+// Table sizes Garmin's Dictionary grows through (measured to 521; the rest
+// are a guess at the same pattern).
+const DICT_SIZES = [5, 11, 19, 37, 67, 131, 283, 521, 1031, 2053, 4099, 8209, 16411, 32771, 65537];
+const EMPTY = Symbol("empty");
+
+// Iteration order is Garmin's: a main table indexed by (hash >>> 0) % size,
+// keys that collide in an overflow area read after it (a removed key's spot
+// is reused), growing to the next size past 90% full. A literal of k entries
+// starts at the first size above k. Found with Garmin's simulator.
+export class MDict {
+  m = new Map<unknown, [Value, Value]>();
+  private cap: number;
+  private main: unknown[];
+  private over: unknown[] = [];
+  constructor(hint = 0) {
+    this.cap = DICT_SIZES.find((s) => s > hint) ?? DICT_SIZES[DICT_SIZES.length - 1]!;
+    this.main = new Array(this.cap).fill(EMPTY);
+  }
+  get size() {
+    return this.m.size;
+  }
+  entries(): [Value, Value][] {
+    const out: [Value, Value][] = [];
+    for (const id of this.main) if (id !== EMPTY) out.push(this.m.get(id)!);
+    for (const id of this.over) if (id !== EMPTY) out.push(this.m.get(id)!);
+    return out;
+  }
+  private place(id: unknown, k: Value) {
+    const i = (keyHash(k) >>> 0) % this.cap;
+    if (this.main[i] === EMPTY) { this.main[i] = id; return; }
+    const f = this.over.indexOf(EMPTY);
+    if (f >= 0) this.over[f] = id;
+    else this.over.push(id);
+  }
+  private grow() {
+    const old = this.entries();
+    this.cap = DICT_SIZES.find((s) => s > this.cap) ?? this.cap * 2 + 1;
+    this.main = new Array(this.cap).fill(EMPTY);
+    this.over = [];
+    for (const [k] of old) this.place(MDict.keyOf(k), k);
+  }
+  static keyOf(k: Value): unknown {
+    if (k === null || typeof k === "number" || typeof k === "boolean") return k;
+    if (isStr(k)) return "s\u0000" + k;
+    if (k instanceof MSym) return "y\u0000" + k.id;
+    if (k instanceof MFloat || k instanceof MDouble) return "f\u0000" + k.v;
+    if (k instanceof MLong) return "l\u0000" + k.v;
+    if (k instanceof MChar) return "c\u0000" + k.c;
+    return k;
+  }
+  get(k: Value): Value {
+    const e = this.m.get(MDict.keyOf(k));
+    return e ? e[1] : null;
+  }
+  has(k: Value) {
+    return this.m.has(MDict.keyOf(k));
+  }
+  put(k: Value, v: Value) {
+    const id = MDict.keyOf(k);
+    if (this.m.has(id)) { this.m.set(id, [this.m.get(id)![0], v]); return; }
+    if (this.m.size + 1 > Math.ceil(0.9 * this.cap)) this.grow();
+    this.m.set(id, [k, v]);
+    this.place(id, k);
+  }
+  remove(k: Value) {
+    const id = MDict.keyOf(k);
+    if (!this.m.delete(id)) return;
+    const i = this.main.indexOf(id);
+    if (i >= 0) this.main[i] = EMPTY;
+    else { const j = this.over.indexOf(id); if (j >= 0) this.over[j] = EMPTY; }
+  }
+}
+
+export type Value =
+  | null
+  | boolean
+  | number
+  | string
+  | String
+  | MFloat
+  | MDouble
+  | MLong
+  | MChar
+  | MSym
+  | Value[]
+  | Uint8Array
+  | MDict
+  | MObj
+  | MClass
+  | MModule
+  | MMethod;
+
+export function isFn(v: unknown): v is Fn {
+  return typeof v === "object" && v !== null && "pc" in v && "owner" in v && !(v instanceof MObj);
+}
+
+export const f32 = Math.fround;
+
+export function typeName(v: Value): string {
+  if (v === null) return "Null";
+  if (typeof v === "number") return "Number";
+  if (typeof v === "boolean") return "Boolean";
+  if (isStr(v)) return "String";
+  if (v instanceof MFloat) return "Float";
+  if (v instanceof MDouble) return "Double";
+  if (v instanceof MLong) return "Long";
+  if (v instanceof MChar) return "Char";
+  if (v instanceof MSym) return "Symbol";
+  if (Array.isArray(v)) return "Array";
+  if (v instanceof Uint8Array) return "ByteArray";
+  if (v instanceof MDict) return "Dictionary";
+  if (v instanceof MMethod) return "Method";
+  if (v instanceof MClass) return "Class";
+  if (v instanceof MModule) return "Module";
+  if (v instanceof MObj) return v.cls.name;
+  return "?";
+}
+
+export function fmtFloat(x: number): string {
+  if (Number.isNaN(x)) return "nan";
+  if (x === Infinity) return "inf";
+  if (x === -Infinity) return "-inf";
+  return toFixedEven(x, 6);
+}
+
+export function toFixedEven(x: number, f: number): string {
+  if (!Number.isFinite(x)) return String(x);
+  const dv = new DataView(new ArrayBuffer(8));
+  dv.setFloat64(0, Math.abs(x));
+  const hi = dv.getUint32(0), lo = dv.getUint32(4);
+  let e = (hi >>> 20) & 0x7ff;
+  let m = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo);
+  if (e === 0) e = 1;
+  else m |= 1n << 52n;
+  e -= 1075; // |x| = m * 2^e
+  let num = m * 10n ** BigInt(f), den = 1n;
+  if (e >= 0) num <<= BigInt(e);
+  else den <<= BigInt(-e);
+  let q = num / den;
+  const r2 = 2n * (num % den);
+  if (r2 > den || (r2 === den && (q & 1n) === 1n)) q += 1n;
+  const s = q.toString().padStart(f + 1, "0");
+  const out = f ? `${s.slice(0, -f)}.${s.slice(-f)}` : s;
+  return x < 0 || Object.is(x, -0) ? "-" + out : out;
+}

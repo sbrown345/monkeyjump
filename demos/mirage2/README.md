@@ -1,0 +1,30 @@
+# MJ Mirage 2
+
+MJ Mirage 2 pushes the Garmin fenix 9 Pro further with six advanced graphics demos combining multi-level stacked Mode 7 terrain, 3D sprite stacking, double-plane Mode 7, real-time rippling water reflections, OutRun elevation curves, articulated multi-part bosses, and hardware palette cycling — built with real-watch-verified 8-bit `packingFormat="png"` alpha and unscaled 1:1 `dc.drawBitmap` `BLEND_MODE_ADDITIVE`.
+
+## Scenes
+
+1. **Island 3D** — Playable five-story 3D stacked island race circuit with terraced cliffs, cottages, pines, a central tower, and a stone-arch overpass bridge that an 8-slice 3D sprite-stacked rally car drives *underneath* (`Layer 0 -> Layer 1 -> Car -> Layer 2 Bridge -> Layers 3-4`). Press **START** to cycle **Chase 3D**, **High Overview**, and **Exploded X-Ray** views.
+2. **Sky Trench** — Double-plane Mode 7 with 10 ocean/cloud floor strips below and 10 inverted neon-grid ceiling strips above, banking starfighter, and 1:1 `BLEND_MODE_ADDITIVE` twin plasma bolts (**START**).
+3. **Kyoto Mirror** — Twilight Japanese Torii shrine, pagoda, full moon, and lantern boat reflected upside-down in real time across 10 wave-sheared horizontal water strips with sakura petals and additive lantern glints (**START** triggers a ripple surge).
+4. **Sunset Drift** — OutRun-style pseudo-3D curved and hilly highway using anti-aliased `fillPolygon` strips, parallax synthwave sun & mountains, passing palms, and a 6-slice 3D sprite-stacked car with additive tail-lights & turbo nitro (**START**).
+5. **Clockwork Wyrm** — Vanillaware-style 9-part articulated brass-and-obsidian dragon with free `drawBitmap2` wing-billow shear, sine-chain tail, snapping jaw, and 1:1 `BLEND_MODE_ADDITIVE` fire breath + screen shake (**START**).
+6. **Loom Cavern** — Hardware `setPalette` color-cycled 32-color waterfall, shimmering lagoon, flickering torches, and pulsing runes overlaid with a sweeping 8-bit ARGB darkness mask and additive torch bloom (**START** cycles Moonlight / Magma / Aurora themes).
+
+## Controls
+
+- **DOWN / UP**, **Swipe Left / Right**, **Hold UP (MENU)**, or **Tap top quarter**: Switch between all 6 scenes (`• ◦ ◦ ◦ ◦ ◦` dots at top).
+- **Tap left / right middle**: Orbit, steer, row boat, lean dragon, or sweep torch.
+- **START** or **Tap center**: Trigger each scene's signature effect.
+- **BACK**: Exit.
+
+## Artwork
+
+`bake.ts` draws almost all of it in code. Three images reuse MJ Mirage's AI-generated art: the Sky Trench floor (Mirage's astrolabe sea), the Sky Trench ship (Mirage's Cloudwing plane) and the Clockwork Wyrm backdrop (Mirage's diorama wall).
+
+## Build
+
+```sh
+bun demos/mirage2/build.ts            # debug + release PRGs
+bun demos/mirage2/build.ts release    # bin/release/Mirage2.prg only
+```

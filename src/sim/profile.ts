@@ -1,0 +1,361 @@
+// Device profile: screen, limits and the cost table that turns work into
+// watch time. Hardware facts come from the SDK's device folder; costs come
+// from profiles/<device>.json, which `mj lab read` / `mj probe read` write
+// from runs on that watch. Only DEFAULT_DEVICE has one so far: other devices
+// borrow its costs and say so (Profile.costsFrom, Profile.gaps).
+
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { applyBoost, parseBoost, type Boost } from "./boost.ts";
+import type { Packing } from "./resources.ts";
+
+// The watch every default points at, and the only one measured so far.
+export const DEFAULT_DEVICE = "fenix9pro51mm";
+
+// The fenix 9 Pro keeps the current .TXT and one rotated .BAK.
+export const WATCH_LOG_FILE_KB = 64;
+export const WATCH_LOG_KB = 2 * WATCH_LOG_FILE_KB;
+
+export interface Cost {
+  us: number;
+  perVertex?: number;
+  perPixel?: number; // per destination pixel touched
+  maxPixels?: number; // perPixel stops growing past this many pixels
+  curve?: [number, number][]; // µs by pixels, piecewise linear from (0, 0), flat past the last point; instead of perPixel
+  perRow?: number;
+  perChar?: number;
+  perByte?: number;
+  perList?: number; // how many of these fill one of the GPU's command lists
+  playingFactor?: number;
+  source: "watch" | "estimate" | "sdk";
+  olderFirmware?: string;
+  note?: string;
+}
+
+export const DECODE_COST: Record<Packing, string> = {
+  raw: "Resource.decode",
+  zip: "Resource.decodeZip",
+  pal: "Resource.decodePalette",
+  png: "Resource.decodePng",
+  jpg: "Resource.decodeJpeg",
+  yuv: "Resource.decodeYuv",
+};
+
+export function curveAt(curve: [number, number][], x: number): number {
+  let px0 = 0, us0 = 0;
+  for (const [px, us] of curve) {
+    if (x <= px) return us0 + ((us - us0) * (x - px0)) / Math.max(1, px - px0);
+    px0 = px;
+    us0 = us;
+  }
+  return us0;
+}
+
+function mergeCost(estimate: Cost | undefined, measured: Cost): Cost {
+  return measured.source === "watch" ? measured : { ...(estimate ?? {}), ...measured };
+}
+
+export function keptFromFirmware(costs: Record<string, Cost>, firmware: string): Record<string, Cost> {
+  return Object.fromEntries(Object.entries(costs).map(([key, c]) => [key, { ...c, olderFirmware: c.olderFirmware ?? firmware }]));
+}
+
+const GPU_TIME = ["Gpu.afterUpdate", "Gpu.wait"];
+
+export const costBehind = <C extends { source: string }>(costs: Record<string, C>, key: string): C | undefined => costs[GPU_TIME.includes(key) ? "Gpu.frameStart" : key];
+
+export function costMeasured(p: Profile, key: string): boolean {
+  return p.costsFrom === p.id && costBehind(p.costs, key)?.source === "watch";
+}
+
+export function costOf(c: Cost, extra: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number } = {}): number {
+  const px = extra.pixels ?? 0;
+  const pixelPart = c.curve ? curveAt(c.curve, px) : (c.perPixel ?? 0) * Math.min(px, c.maxPixels ?? Infinity);
+  return c.us + (c.perVertex ?? 0) * (extra.vertices ?? 0) + pixelPart + (c.perRow ?? 0) * (extra.rows ?? 0) + (c.perChar ?? 0) * (extra.chars ?? 0) + (c.perByte ?? 0) * (extra.bytes ?? 0);
+}
+
+// Every number says where it came from. "watch" = measured on the user's
+// fenix 9 Pro 51mm (Rift Runner and Sprite Lab benchmark logs, Nov 2026).
+// "estimate" = a guess, to be replaced by `mj probe` results.
+export const COSTS: Record<string, Cost> = {
+  bytecode: { us: 1.4, source: "estimate", note: "per simple opcode, weighted by kind (OP_WEIGHT_BY_NAME); cross-checked against Rift Runner projection stage (7.7 ms on the watch)" },
+  "Dc.fillPolygon": { us: 180, perVertex: 60, source: "watch", note: "0.18 ms + 0.06 ms per corner, whatever the size" },
+  "Dc.fillRectangle": { us: 120, source: "watch", note: "small rectangle 0.12 ms" },
+  "Dc.drawRectangle": { us: 150, source: "estimate" },
+  "Dc.fillCircle": { us: 250, source: "estimate" },
+  "Dc.drawCircle": { us: 250, source: "estimate" },
+  "Dc.fillEllipse": { us: 250, source: "estimate" },
+  "Dc.drawEllipse": { us: 250, source: "estimate" },
+  "Dc.fillRoundedRectangle": { us: 250, source: "estimate" },
+  "Dc.drawRoundedRectangle": { us: 250, source: "estimate" },
+  "Dc.drawArc": { us: 300, source: "estimate" },
+  "Dc.drawLine": { us: 150, source: "estimate" },
+  "Dc.drawPoint": { us: 60, source: "estimate" },
+  "Dc.clear": { us: 400, source: "estimate" },
+  "Dc.drawText": { us: 2400, source: "watch", note: "one line of text 2.4 ms" },
+  "Dc.drawBitmap": { us: 150, source: "watch", note: "small bitmap 0.15 ms" },
+  "Dc.drawBitmap2": { us: 200, perPixel: 0.02, source: "estimate" },
+  "Dc.drawBitmap2.resource": { us: 770, source: "estimate", note: "extra when the source is a resource bitmap: assumed like drawBitmap (850 µs resource vs 84 µs buffered on the watch) until the probe times it" },
+  "Dc.drawScaledBitmap": { us: 200, perPixel: 0.02, source: "estimate" },
+  "Dc.setColor": { us: 8, source: "estimate" },
+  "Dc.setFill": { us: 25, source: "estimate", note: "setFill measured ~3x setColor in the simulator" },
+  "Dc.texturedFill": { us: 0, perPixel: 0.05, source: "estimate", note: "BitmapTexture fill, added per pixel" },
+  "Dc.alphaFill": { us: 0, perPixel: 0.01, source: "estimate", note: "partial-alpha fill, added per pixel" },
+  "Dc.getTextWidthInPixels": { us: 300, source: "estimate" },
+  "Cryptography.randomBytes": { us: 300, source: "estimate" },
+  "Cryptography.KeyPair": { us: 150000, source: "estimate" },
+  "Cryptography.KeyAgreement.generateSecret": { us: 150000, source: "estimate" },
+  "Cryptography.Hash.update": { us: 60, perByte: 0.2, source: "estimate" },
+  "Cryptography.HashBasedMessageAuthenticationCode.update": { us: 60, perByte: 0.2, source: "estimate" },
+  "Cryptography.Cipher.encrypt": { us: 80, perByte: 0.5, source: "estimate" },
+  "Cryptography.Cipher.decrypt": { us: 80, perByte: 0.5, source: "estimate" },
+  "Math.Filter.apply": { us: 150, source: "estimate", note: "FirFilter/IirFilter.apply per call; Math.Filter.tap adds per sample per coefficient" },
+  "Array.sort": { us: 20, source: "estimate", note: "per call; Array.sort.compare (no comparator) or Array.sort.callback (a Comparator) adds per n·log2(n) compares" },
+  "Array.sort.compare": { us: 1, source: "estimate", note: "one compare of sort(null)" },
+  "Array.sort.callback": { us: 15, source: "estimate", note: "calling a Comparator's compare, beyond its own bytecode" },
+  "FirFilter.initialize": { us: 100, source: "estimate", note: "new FirFilter with a short coefficient array" },
+  "Math.Filter.tap": { us: 6, source: "estimate", note: "one multiply-add of a filter, about what the same loop costs in Monkey C" },
+  "ScanCode.createQrCodeImage": { us: 15000, perPixel: 0.05, source: "estimate" },
+  "Sensor.getInfo": { us: 78000, source: "watch", note: "accelerometer read stalls 75-110 ms" },
+  "Sensor.getInfo.noAccel": { us: 1400, source: "watch", note: "compass heading 1.4 ms" },
+  "Attention.playTone": { us: 20000, source: "watch", note: "with the watch's tones setting off" },
+  "Attention.playTone.audible": { us: 80000, source: "watch", note: "a built-in tone with tones on" },
+  "Attention.playTone.audibleProfile": { us: 24000, source: "watch", note: "a ToneProfile with tones on" },
+  "Attention.playTone.audibleFirst": { us: 253000, source: "watch", note: "the first audible tone after launch" },
+  "Audio.play": { us: 80000, source: "watch", note: "each sound start ~80 ms; resume mid-file 240 ms" },
+  "Audio.playMidFile": { us: 240000, source: "watch" },
+  "Audio.play.opus": { us: 12000, source: "estimate", note: "added to a play of an Ogg Opus resource" },
+  "Attention.vibrate": { us: 2000, source: "estimate" },
+  "WatchUi.loadResource": { us: 3000, source: "estimate" },
+  "web.roundTrip": { us: 1_000_000, perByte: 100, source: "estimate", note: "watch to phone over Bluetooth, Garmin Connect to the server and back, per request plus per byte sent and received; when the response callback runs, not CPU time" },
+  "web.roundTrip.lte": { us: 700_000, perByte: 20, source: "estimate", note: "watch to the server over its own LTE modem and back, per request plus per byte sent and received; when the response callback runs" },
+  "lte.connect": { us: 4_000_000, source: "estimate", note: "Communications.enableConnection of LTE to the update that says connected" },
+  "Storage.getValue": { us: 1500, source: "estimate" },
+  "Storage.setValue": { us: 8000, source: "estimate" },
+  "System.println": { us: 400, source: "estimate" },
+  "System.getTimer": { us: 5, source: "estimate" },
+  framePresent: { us: 6000, source: "estimate", note: "pushing a finished frame to the AMOLED panel" },
+  musicPlaying: { us: 0, source: "watch", note: "music playback slowed frames by ~20% (Opus); modelled as a multiplier" },
+  "drag.event": { us: 7000, source: "estimate", note: "firmware time per drag event outside the app, whether or not the app handles onDrag" },
+  "drag.moveInterval": { us: 12000, source: "estimate", note: "time between drag events while the finger moves" },
+  "touch.switchOn": { us: 150000, source: "estimate", note: "WatchUi.configureTouchEvents switching touch back on" },
+  "drag.stillInterval": { us: 100000, source: "estimate", note: "time between drag events while the finger rests on the screen" },
+};
+
+// Relative opcode weights (1 = a simple stack op).
+export const OP_WEIGHT_BY_NAME: Record<string, number> = {
+  call: 4,
+  callself0: 4,
+  newobject: 12,
+  newarray: 4,
+  newbytes: 4,
+  newdict: 6,
+  newstring: 2,
+  pusharray: 6,
+  pushdict: 8,
+  pushbytes: 4,
+  getfield: 2,
+  setfield: 2,
+  find: 2,
+  getfieldk: 2,
+  findfield: 2.5,
+  getlocalfield: 2,
+  getmodule: 2,
+  getindex: 1.5,
+  setindex: 1.5,
+  setindexkeep: 1.5,
+  instanceof: 2,
+  has: 2,
+  throw: 10,
+};
+
+export interface FontEntry {
+  file: string;
+  emPx: number;
+}
+
+export interface MeasuredOn { firmware: string; ciq: string; date?: string }
+
+export const timingsFrom = (p: { costsFrom: string; measuredOn?: MeasuredOn }) =>
+  p.measuredOn
+    ? `${p.costsFrom}, firmware ${p.measuredOn.firmware} (Connect IQ ${p.measuredOn.ciq})${p.measuredOn.date ? `, measured ${p.measuredOn.date}` : ""}`
+    : `${p.costsFrom}, firmware not recorded`;
+
+export function olderTimings(costs: Record<string, Cost>): string[] {
+  return Object.entries(costs).flatMap(([key, c]) => (c.olderFirmware ? [`${key} (firmware ${c.olderFirmware})`] : []));
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  round: boolean;
+  touch: boolean;
+  bpp: number;
+  display: string; // compiler.json displayType: "amoled", "mip", ...
+  channelBits: [number, number, number]; // R, G, B bits the panel shows
+
+  ppi: number;
+  memory: Record<string, number>; // app type -> bytes
+  watchdogCount: number;
+  sdkWatchdogCount: number;
+  graphicsPool: number;
+  sdkGraphicsPool: number;
+  storageCapacity: number;
+  ciqVersion: string; // API level the firmware supports
+  firmware: string; // e.g. "6.48"
+  fonts: FontEntry[]; // index = Graphics.FONT_* value
+  costs: Record<string, Cost>;
+  costsFrom: string; // device whose probe runs measured these costs
+  measuredOn?: MeasuredOn;
+  gaps: string[]; // what mj can't model for this device (the sim warns at start)
+  maxTimers: number;
+  minTimerMs: number;
+  maxCallDepth: number;
+  stackSlots?: number; // stack budget: each frame takes 1 + locals + frameSlots
+  frameSlots?: number;
+  memoryTotal?: number; // totalMemory the app sees on the watch
+  sensor: { minListenerPeriodS: number; maxListeners: number; maxAccelRate: number };
+  audio: { sources: number; queuesTones: boolean };
+  memSizes?: Record<string, number>; // per-kind object sizes measured by the probe
+  facts?: Record<string, unknown>; // raw probe findings (timers, sensors, fonts...)
+  screenKept?: boolean; // does the screen keep the last frame between onUpdates? undefined: not measured
+  glance?: { width: number; height: number; liveUpdates: boolean };
+  boost?: Boost;
+}
+
+export function ciqHome(): string {
+  return process.platform === "darwin"
+    ? join(homedir(), "Library", "Application Support", "Garmin", "ConnectIQ")
+    : join(homedir(), ".Garmin", "ConnectIQ");
+}
+
+export function sdkPath(): string {
+  if (process.env.CIQ_SDK) return process.env.CIQ_SDK.replace(/\/$/, "");
+  const cfg = join(ciqHome(), "current-sdk.cfg");
+  if (existsSync(cfg)) return readFileSync(cfg, "utf8").trim().replace(/\/$/, "");
+  throw new Error("Connect IQ SDK not found: set CIQ_SDK");
+}
+
+const FONT_ORDER = [
+  "xtiny", "tiny", "small", "medium", "large",
+  "numberMild", "numberMedium", "numberHot", "numberThaiHot",
+];
+
+// Colour bits per channel: compiler.json's pixelFormat ("ARGB2222" on the
+// fenix 7X), else by bits per pixel (16 = RGB565).
+function channelBits(pixelFormat: string | undefined, bpp: number): [number, number, number] {
+  const m = /^A?RGB(\d)(\d)(\d)(\d)?$/.exec(pixelFormat ?? "");
+  if (m) return m[4] ? [Number(m[2]), Number(m[3]), Number(m[4])] : [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (bpp >= 24) return [8, 8, 8];
+  if (bpp === 16) return [5, 6, 5];
+  return [2, 2, 2];
+}
+
+function readCalibration(deviceId: string): any | null {
+  const f = join(import.meta.dir, "..", "..", "profiles", `${deviceId}.json`);
+  return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null;
+}
+
+export function deviceInstalled(deviceId: string): boolean {
+  return existsSync(join(ciqHome(), "Devices", deviceId, "compiler.json"));
+}
+
+export function requireDevice(deviceId: string): void {
+  if (deviceInstalled(deviceId)) return;
+  throw new Error(`no device files for "${deviceId}" in ${join(ciqHome(), "Devices")}: download that watch in Garmin's SDK Manager, or check the id (mj doctor lists the installed ones)`);
+}
+
+export function loadProfile(deviceId = DEFAULT_DEVICE, overrides: Partial<Profile> = {}): Profile {
+  const p = loadMeasuredProfile(deviceId, overrides);
+  const boost = parseBoost(process.env.MJ_BOOST);
+  return boost ? applyBoost(p, boost) : p;
+}
+
+function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Profile {
+  requireDevice(deviceId);
+  const dir = join(ciqHome(), "Devices", deviceId);
+  const compiler = JSON.parse(readFileSync(join(dir, "compiler.json"), "utf8"));
+  const sim = JSON.parse(readFileSync(join(dir, "simulator.json"), "utf8"));
+  const fontsDir = join(ciqHome(), "Fonts");
+  const ppi = sim.ppi ?? 310;
+  const ww = (sim.fonts as any[]).find((f) => f.fontSet === "ww")?.fonts ?? [];
+  const byName = new Map<string, any>(ww.map((f: any) => [f.name, f]));
+  const gaps: string[] = [];
+  const fontFor = (name: string): FontEntry => {
+    const f = byName.get(name) ?? byName.get("small");
+    const ttf = join(fontsDir, `${f.filename}.ttf`);
+    if (existsSync(ttf) && f.size) return { file: ttf, emPx: (f.size * ppi) / 72 };
+    const cft = join(fontsDir, `${f.filename}.cft`);
+    if (existsSync(cft)) return { file: cft, emPx: 0 };
+    const gap = `missing system font file ${f.filename}`;
+    if (!gaps.includes(gap)) gaps.push(gap);
+    return { file: cft, emPx: 0 };
+  };
+  const fonts: FontEntry[] = FONT_ORDER.map(fontFor);
+  for (const n of FONT_ORDER) {
+    const sys = `system${n[0]!.toUpperCase()}${n.slice(1)}`;
+    fonts.push(fontFor(byName.has(sys) ? sys : n));
+  }
+  fonts.push(fontFor("glanceFont"), fontFor("glanceNumberFont"));
+  for (const n of ["auxiliaryFont1", "auxiliaryFont2"]) fonts.push(fontFor(n));
+  const memory: Record<string, number> = {};
+  for (const t of compiler.appTypes) memory[t.type] = t.memoryLimit;
+  const part = compiler.partNumbers?.[0];
+  const fw = part?.firmwareVersion ?? 0;
+  // Device facts (font heights, limits, heap sizes) come only from this
+  // device's own runs; costs fall back to DEFAULT_DEVICE's, labelled.
+  const cal = readCalibration(deviceId) ?? {};
+  const costsFrom = cal.costs ? deviceId : DEFAULT_DEVICE;
+  if (costsFrom !== deviceId) gaps.push(`it has no measured profile (profiles/${deviceId}.json), so timings use the ${DEFAULT_DEVICE}'s costs: treat fps and frame ms as guesses`);
+  const source = costsFrom === deviceId ? cal : readCalibration(costsFrom);
+  const measured = source?.costs;
+  const costs = { ...COSTS };
+  for (const [k, v] of Object.entries(measured ?? {})) costs[k] = mergeCost(costs[k], v as Cost);
+  if (!costs["Gpu.frameStart"]) {
+    for (const [k, v] of Object.entries(readCalibration(DEFAULT_DEVICE)?.costs ?? {})) if (k.startsWith("Gpu.")) costs[k] = { ...(v as Cost), source: "estimate" };
+    gaps.push(`MJ Speed hasn't run on it, so the GPU's share of a frame uses the ${DEFAULT_DEVICE}'s costs`);
+  }
+  const { raw: plain, ...packed } = DECODE_COST;
+  if (costs[plain]) for (const key of Object.values(packed)) costs[key] ??= { ...costs[plain], source: "estimate", note: "Extrapolated from the default bitmap packing until MJ Film measures this one." };
+  for (const [i, px] of Object.entries(cal.fontPx ?? {})) if (fonts[Number(i)]) fonts[Number(i)]!.emPx = px as number;
+  return {
+    id: deviceId,
+    name: compiler.displayName,
+    width: sim.display.location.width,
+    height: sim.display.location.height,
+    round: sim.display.shape === "round",
+    touch: !!sim.display.isTouch,
+    bpp: compiler.bitsPerPixel,
+    display: compiler.displayType ?? "unknown",
+    channelBits: channelBits(compiler.pixelFormat, compiler.bitsPerPixel),
+    ppi,
+    memory,
+    watchdogCount: cal.limits?.watchdogCount ?? sim.watchdogCount ?? 120000,
+    sdkWatchdogCount: sim.watchdogCount ?? 120000,
+    graphicsPool: cal.limits?.graphicsPool ?? sim.graphicsResourcePoolSize ?? 0,
+    sdkGraphicsPool: sim.graphicsResourcePoolSize ?? 0,
+    storageCapacity: sim.appStorageCapacity ?? 0,
+    ciqVersion: part?.connectIQVersion ?? "6.0.0",
+    firmware: `${Math.floor(fw / 100)}.${String(fw % 100).padStart(2, "0")}`,
+    fonts,
+    costs,
+    costsFrom,
+    measuredOn: source?.measuredOn && { firmware: source.measuredOn.firmware, ciq: source.measuredOn.ciq, date: source.updated?.slice(0, 10) },
+    gaps,
+    maxTimers: cal.limits?.maxTimers ?? 3,
+    minTimerMs: cal.limits?.minTimerMs ?? 50,
+    maxCallDepth: cal.limits?.maxCallDepth ?? 128,
+    stackSlots: cal.limits?.stackSlots,
+    frameSlots: cal.limits?.frameSlots,
+    memoryTotal: cal.limits?.memoryTotal,
+    memSizes: cal.memSizes,
+    facts: cal.facts,
+    screenKept: typeof cal.facts?.screenKeptBetweenUpdates === "boolean" ? cal.facts.screenKeptBetweenUpdates : undefined,
+    sensor: { minListenerPeriodS: 1, maxListeners: 1, maxAccelRate: sim.sensorSampleRate?.maxAccelRate ?? 100 },
+    audio: { sources: 1, queuesTones: false },
+    ...(sim.glance?.contentArea && { glance: { width: sim.glance.contentArea.width, height: sim.glance.contentArea.height, liveUpdates: !!sim.glance.liveUpdates } }),
+    ...overrides,
+  };
+}

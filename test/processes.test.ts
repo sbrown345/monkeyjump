@@ -1,0 +1,171 @@
+import { beforeAll, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readdirSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildCold } from "../src/build/build.ts";
+import { decodePNG } from "../src/gfx/canvas.ts";
+import { Session, StepError } from "../src/session.ts";
+import { processReport, readable } from "../src/sim/processes.ts";
+
+const ROOT = join(import.meta.dir, "..");
+const DIR = join(ROOT, "fixtures", "processes");
+const PRG = join(DIR, "bin", "Proc.prg");
+const BASIC = join(ROOT, "fixtures", "basic", "bin", "Basic.prg");
+const tmp = mkdtempSync(join(tmpdir(), "mj-processes-"));
+
+beforeAll(() => {
+  const newest = Math.max(...readdirSync(join(DIR, "source")).map((p) => statSync(join(DIR, "source", p)).mtimeMs), statSync(join(DIR, "manifest.xml")).mtimeMs);
+  if (!existsSync(PRG) || statSync(PRG).mtimeMs < newest) {
+    const r = buildCold(DIR, { out: PRG });
+    if (!r.ok) throw new Error(r.raw);
+  }
+  if (!existsSync(BASIC)) {
+    const r = buildCold(join(ROOT, "fixtures", "basic"), { out: BASIC });
+    if (!r.ok) throw new Error(r.raw);
+  }
+}, 240_000);
+
+function run(steps: string[], storage: Record<string, unknown> = {}, process: "app" | "glance" | "background" = "app") {
+  const s = new Session(PRG, { storage, process });
+  s.start();
+  for (const step of steps) s.step(step);
+  return { s, lines: s.sim.log.map((l) => l.text) };
+}
+
+test("a registered temporal event runs the service, which hands its data and storage change to the open app", () => {
+  const { s, lines } = run(["wait 2s"]);
+  expect(s.sim.crash).toBeNull();
+  expect(lines).toEqual(["start", "now 1794909600", "[background] start", "[background] service run 1, free true", "[background] stop", "storage changed, runs 1", "data {runs=>1}"]);
+  expect(s.sim.sys.runs.map((r) => [r.ended, readable(r.data)])).toEqual([["exit", { runs: 1 }]]);
+  expect(s.sim.sys.runs[0]!.limitBytes).toBe(s.sim.profile.memory.background!);
+  expect(s.sim.sys.runs[0]!.peakBytes).toBeLessThan(s.sim.sys.runs[0]!.limitBytes);
+  expect(s.sim.sys.wakeRequests.map((w) => w.text)).toEqual(["open me"]);
+  expect(s.sim.sys.notifications.map((n) => [n.from, n.title, n.subTitle, n.body, n.data, n.actions.map((a) => a.label)])).toEqual([["background", "Proc", "run 1", "the body", 1, ["Open", "Later"]]]);
+});
+
+test("the event repeats at its interval, with the app open and with it closed", () => {
+  const { s, lines } = run(["wait 11m", "close", "wait 10m"]);
+  expect(lines.filter((l) => l.startsWith("[background] service run"))).toEqual(["[background] service run 1, free true", "[background] service run 2, free true", "[background] service run 3, free true"]);
+  expect(lines.filter((l) => l.startsWith("data"))).toEqual(["data {runs=>1}", "data {runs=>2}"]);
+  expect(readable(s.sim.sys.pendingData?.data)).toEqual({ runs: 3 });
+});
+
+test("data a service left while the app was closed arrives after onStart, and the watch's clock has gone on", () => {
+  const { lines } = run(["close", "wait 10m", "open 1s"]);
+  expect(lines.slice(0, 3)).toEqual(["start", "data {runs=>2}", "now 1794910200"]);
+});
+
+test("the background step runs the service now, and reports how it ended", () => {
+  const { s } = run(["wait 1s"]);
+  expect(s.step("background")).toMatchObject({ ended: "Background.exit", data: { runs: 2 }, notifications: 1 });
+  const hang = run(["wait 1s"], { mode: "hang" });
+  expect(hang.s.sim.sys.runs[0]!.ended).toBe("timeout");
+  expect(hang.s.sim.warnings.some((w) => w.kind === "background" && /30 s/.test(w.text))).toBe(true);
+});
+
+test("a service or glance that touches code not marked for it stops with Illegal Access, and the app runs on", () => {
+  const { s, lines } = run(["wait 1s", "glance " + join(tmp, "unmarked.png")], { mode: "unmarked" });
+  expect(s.sim.crash).toBeNull();
+  expect(lines).toContain("[background] Illegal Access (Out of Bounds): Failed invoking <symbol>: Unmarked isn't loaded in the background process (mark it (:background))");
+  expect(lines).toContain("[glance] Illegal Access (Out of Bounds): Failed invoking <symbol>: Unmarked isn't loaded in the glance process (mark it (:glance))");
+  expect(s.sim.sys.crashes.map((c) => [c.process, c.crash.stack[0]])).toEqual([["background", "ProcService.onTemporalEvent (source/ProcApp.mc:64)"], ["glance", "ProcGlance.onUpdate (source/ProcApp.mc:96)"]]);
+});
+
+test("a service is held to the background's memory, not the app's", () => {
+  const { s } = run(["wait 1s"], { mode: "big" });
+  expect(s.sim.crash).toBeNull();
+  expect(s.sim.sys.crashes.map((c) => [c.process, c.crash.kind])).toEqual([["background", "Out Of Memory Error"]]);
+});
+
+test("an interval under five minutes is refused", () => {
+  const { s, lines } = run(["wait 1s"], { mode: "short" });
+  expect(lines[1]).toMatch(/^refused: .*every 5 minutes/);
+  expect(s.sim.sys.runs).toEqual([]);
+});
+
+test("the glance step draws the glance in its own box and saves it", () => {
+  const png = join(tmp, "glance.png");
+  const { s, lines } = run(["wait 1s", "glance " + png]);
+  const box = s.sim.profile.glance!;
+  expect(lines.slice(-3)).toEqual(["[glance] start", `[glance] glance ${box.width}x${box.height}`, "[glance] stop"]);
+  const img = decodePNG(new Uint8Array(require("node:fs").readFileSync(png)));
+  expect([img.w, img.h]).toEqual([box.width, box.height]);
+  expect(img.px.some((p) => (p & 0xff) > 0xf0)).toBe(true);
+});
+
+test("selecting a notification's action reaches the app, and so does dismissing it", () => {
+  const { lines } = run(["wait 1s", "notification select later", "background", "wait 100ms", "notification dismiss"]);
+  expect(lines.filter((l) => l.startsWith("message"))).toEqual(["message 2 later 1", "message 1 null 2"]);
+});
+
+test("a session can run the glance or the service as its own process", () => {
+  const glance = run(["wait 500ms"], { runs: 7 }, "glance");
+  expect(glance.s.sim.views.map((v) => v.view.cls.name)).toEqual(["ProcGlance"]);
+  expect(glance.s.sim.screen.w).toBe(glance.s.sim.profile.glance!.width);
+  const service = run(["wait 500ms"], { runs: 7 }, "background");
+  expect(service.lines).toEqual(["start", "service run 8, free true", "stop"]);
+  expect(service.s.sim.exited).toBe(true);
+});
+
+test("storage set and delete change what every process reads", () => {
+  const { s, lines } = run(["wait 1s", 'storage set runs 40', 'storage set mode "hang"', "background", "storage delete mode", "background"]);
+  expect(lines.filter((l) => l.startsWith("[background] service run"))).toEqual(["[background] service run 1, free true", "[background] service run 41, free true", "[background] service run 42, free true"]);
+  expect(s.sim.sys.runs.map((r) => r.ended)).toEqual(["exit", "timeout", "exit"]);
+  expect(s.step("storage runs")).toBe("42");
+  expect(() => s.step("storage set runs {oops")).toThrow(/the value is JSON/);
+});
+
+test("an app with nothing marked for the background has no service to run", () => {
+  const s = new Session(BASIC, {}).start();
+  expect(() => s.step("background")).toThrow(/no \(:background\) code/);
+});
+
+test("expect stops a run that isn't where the script says, and sheet joins its screenshots", () => {
+  const { s } = run(["wait 1s", "shot " + join(tmp, "a.png"), "glance " + join(tmp, "b.png")]);
+  expect(s.step("expect /^data/")).toEqual({ ok: true, line: "data {runs=>1}" });
+  expect(s.step("expect storage /runs=1/")).toMatchObject({ ok: true });
+  expect(s.step("expect notification /Proc: run 1/")).toMatchObject({ ok: true });
+  expect(s.step("expect no /Error/")).toEqual({ ok: true });
+  expect(() => s.step("expect /no such line/")).toThrow(/no log line matches \/no such line\//);
+  expect(() => s.step("expect no /^data/")).toThrow(/a log line matches/);
+  let failed: unknown;
+  try {
+    s.run("expect app.missing == 1; wait 1s");
+  } catch (e) {
+    failed = e;
+  }
+  expect(failed).toBeInstanceOf(StepError);
+  expect((failed as StepError).message).toContain("app.missing == 1 is false");
+  const sheet = s.step("sheet " + join(tmp, "sheet.png") + " 2") as { path: string; shots: number };
+  expect(sheet.shots).toBe(2);
+  const img = decodePNG(new Uint8Array(require("node:fs").readFileSync(sheet.path)));
+  expect(img.w).toBeGreaterThan(2 * s.sim.profile.width);
+});
+
+test("a service gets no Timer: the SDK keeps it out of the background", () => {
+  const { s } = run(["wait 1s"], { mode: "timer" });
+  expect(s.sim.crash).toBeNull();
+  expect(s.sim.sys.crashes.map((c) => [c.process, c.crash.kind, c.crash.detail])).toEqual([["background", "Symbol Not Found Error", "Timer.Timer: the SDK keeps it out of a background process (disableBackground in api.mir)"]]);
+});
+
+test("Storage hands back a copy: changing what was stored, or what was read, changes nothing stored", () => {
+  expect(run(["wait 1s"], { mode: "alias" }).lines).toContain("[background] alias 1");
+});
+
+test("a glance that returns null is the watch's default glance, not a crash", () => {
+  const { s } = run(["wait 1s", "glance " + join(tmp, "none.png")], { mode: "noglance" });
+  expect(s.sim.sys.crashes).toEqual([]);
+  expect(s.sim.warnings.some((w) => /default glance/.test(w.text))).toBe(true);
+});
+
+test("a closed app opened from its notification is started with the action's data, or the notification's own", () => {
+  expect(run(["wait 1s", "close", "notification select later"]).lines).toContain("start from notification later");
+  expect(run(["wait 1s", "close", "notification open"]).lines).toContain("start from notification 1");
+});
+
+test("run alone, a service that never exits is stopped at 30 s and one that exits says how", () => {
+  const alone = (storage: Record<string, unknown>, wait: string) => processReport(run([wait], storage, "background").s.sim)!;
+  expect(alone({}, "wait 1s").ended).toBe("Background.exit");
+  expect(alone({ mode: "hang" }, "wait 5s").ended).toMatch(/^still running/);
+  expect(alone({ mode: "hang" }, "wait 40s")).toMatchObject({ ended: "stopped at the 30 s limit", ranMs: 30000 });
+});

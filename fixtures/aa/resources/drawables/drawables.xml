@@ -1,0 +1,7 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="PackedJpeg" filename="jpeg-alpha.png" packingFormat="jpg" automaticPalette="false"/>
+    <bitmap id="WideJpeg" filename="jpeg-wide.png" packingFormat="jpg" automaticPalette="false"/>
+    <bitmap id="TallJpeg" filename="jpeg-alpha.png" packingFormat="jpg" automaticPalette="false" scaleX="39" scaleY="267"/>
+    <bitmap id="PackedPng" filename="icon.png" packingFormat="png"/>
+</drawables>

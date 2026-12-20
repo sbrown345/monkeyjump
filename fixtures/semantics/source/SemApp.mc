@@ -1,0 +1,603 @@
+import Toybox.Activity;
+import Toybox.Application;
+import Toybox.Cryptography;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.Position;
+import Toybox.ScanCode;
+import Toybox.StringUtil;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
+import Toybox.Weather;
+import Toybox.WatchUi;
+
+// Edge cases from the Connect IQ docs, printed one per line so mj diff can
+// compare this VM with Garmin's simulator. Each test runs inside try/catch
+// and prints the exception class, so a throw is a result, not a crash.
+
+class SemApp extends Application.AppBase {
+    function initialize() { AppBase.initialize(); }
+    function getInitialView() { return [new SemView()]; }
+}
+
+function exName(e) as String {
+    if (e instanceof Lang.InvalidValueException) { return "InvalidValueException"; }
+    if (e instanceof Lang.UnexpectedTypeException) { return "UnexpectedTypeException"; }
+    if (e instanceof Lang.ValueOutOfBoundsException) { return "ValueOutOfBoundsException"; }
+    if (e instanceof Lang.InvalidOptionsException) { return "InvalidOptionsException"; }
+    if (e instanceof Lang.SerializationException) { return "SerializationException"; }
+    if (e instanceof Lang.StorageFullException) { return "StorageFullException"; }
+    if (e instanceof Cryptography.InvalidBlockSizeException) { return "InvalidBlockSizeException"; }
+    return "Exception";
+}
+
+function u(x) { return x; }
+
+function hex(b as ByteArray) as String {
+    return StringUtil.convertEncodedString(b, { :fromRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY, :toRepresentation => StringUtil.REPRESENTATION_STRING_HEX }) as String;
+}
+
+function bytesOf(s as String) as ByteArray {
+    return StringUtil.convertEncodedString(s, { :fromRepresentation => StringUtil.REPRESENTATION_STRING_PLAIN_TEXT, :toRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY }) as ByteArray;
+}
+
+function hexBytes(s as String) as ByteArray {
+    return StringUtil.convertEncodedString(s, { :fromRepresentation => StringUtil.REPRESENTATION_STRING_HEX, :toRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY }) as ByteArray;
+}
+
+function ty(v) as String {
+    if (v instanceof Lang.Number) { return v + "N"; }
+    if (v instanceof Lang.Float) { return v + "F"; }
+    if (v instanceof Lang.Long) { return v + "L"; }
+    if (v instanceof Lang.Double) { return v + "D"; }
+    return "" + v;
+}
+
+// Garmin's simulator makes up new weather values, so only their types are pinned.
+function kind(v) as String {
+    if (v instanceof Lang.Number) { return "N"; }
+    if (v instanceof Lang.Float) { return "F"; }
+    return ty(v);
+}
+
+function deg(loc) as String {
+    var d = loc.toDegrees();
+    return d[0].format("%.9f") + "," + d[1].format("%.9f");
+}
+
+var sx = "global";
+
+module ScopeMod {
+    var sx = "module";
+    class ScopeC {
+        var sx = "class";
+        function initialize() {}
+        function bare() { return sx; }
+        function global() { return $.sx; }
+    }
+}
+
+function box(b as Graphics.BoundingBox) as String {
+    return b.valid() + " " + ty(b.x) + " " + ty(b.y) + " " + ty(b.width) + " " + ty(b.height);
+}
+
+function lmLine(name as String, loc, m) as Void {
+    try {
+        var l = Gregorian.localMoment(loc, m);
+        var i = Gregorian.info(l, Time.FORMAT_SHORT);
+        p(name, ty(l.value()) + " off=" + ty(l.getOffset()) + " tz=" + ty(l.getTimeZoneOffset()) + " dst=" + ty(l.getDaylightSavingsTimeOffset()) + " isDst=" + l.isDaylightSavingsTime() + " toM=" + l.toMoment().value() + " info=" + i.year + "-" + i.month + "-" + i.day + " " + i.hour + ":" + i.min);
+    } catch (e) { p(name, exName(e)); }
+}
+
+function sunDay(name as String, loc, m) as Void {
+    try {
+        var r = Weather.getSunrise(loc, m), s = Weather.getSunset(loc, m);
+        var day0 = m.value() - m.value() % 86400;
+        p(name, (r.value() - day0 >= 0 && r.value() - day0 < 86400) + " " + (s.value() - day0 >= 0 && s.value() - day0 < 86400));
+    } catch (e) { p(name, exName(e)); }
+}
+
+function samples(v) as String {
+    var s = "[";
+    for (var i = 0; i < v.size(); i++) {
+        var x = v[i];
+        s += (i > 0 ? " " : "") + (x instanceof Lang.Float ? x.format("%.6f") + "F" : ty(x));
+    }
+    return s + "]";
+}
+
+function filtered(name as String, f, batches as Array) as Void {
+    var s = "";
+    for (var i = 0; i < batches.size(); i++) { s += (i > 0 ? " | " : "") + samples(f.apply(batches[i])); }
+    p(name, s);
+}
+
+function filterOpts(name as String, fir as Boolean, opts) as Void {
+    try { p(name, (fir ? new Math.FirFilter(opts) : new Math.IirFilter(opts)) != null); } catch (e) { p(name, exName(e) + " " + e.getErrorMessage()); }
+}
+
+function p(name as String, v) as Void {
+    System.println(name + " = " + v);
+}
+
+class SemView extends WatchUi.View {
+    var mDone = false;
+    function initialize() { View.initialize(); }
+
+    function lang() as Void {
+        // && and || operand values
+        p("and.0_5", u(0) && u(5));
+        p("and.3_5", u(3) && u(5));
+        p("or.3_0", u(3) || u(0));
+        p("or.0_7", u(0) || u(7));
+        p("or.false_true", u(false) || u(true));
+        p("not.5", !5);
+        p("tilde.5", ~5);
+        p("not.true", !true);
+        // integers
+        p("int.overflow", 0x7fffffff + 1);
+        p("int.mulOverflow", 65536 * 65536);
+        p("int.div", -7 / 2);
+        p("int.mod", -7 % 2);
+        p("int.shr", -16 >> 2);
+        p("int.prec", 1 + 2 << 3);
+        p("long.big", 0x7fffffffl + 1);
+        p("num.equalsFloat", (1).equals(1.0));
+        p("num.eqFloat", 1 == 1.0);
+        p("float.toNumber", (6.8).toNumber() + "," + (-5.7).toNumber());
+        p("round", Math.round(2.5) + "," + Math.round(-2.5) + "," + Math.round(2.4));
+        p("char.plus", 'a' + 1);
+        p("char.toNumber", 'A'.toNumber());
+        // strings
+        p("sub.neg", "hello".substring(-3, null));
+        p("sub.negEnd", "hello".substring(1, -1));
+        p("sub.null", "hello".substring(null, 2));
+        p("sub.bad", "hello".substring(3, 1));
+        p("sub.past", "hello".substring(2, 9));
+        p("find.none", "hello".find("z"));
+        p("toNumber.lead", "1200 E. 151st".toNumber());
+        p("toNumber.float", "3.14".toNumber());
+        p("toNumber.bad", "abc".toNumber());
+        p("toNumber.over", "99999999999".toNumber());
+        p("toNumber.plus", "+42".toNumber());
+        p("toNumber.space", " 42".toNumber());
+        p("toLong.over", "99999999999".toLong());
+        p("toFloat.ip", "192.168.0.1".toFloat());
+        p("base.0x", "0x1F".toNumberWithBase(0));
+        p("base.36", "z".toNumberWithBase(36));
+        p("base.16", "ff".toNumberWithBase(16));
+        p("base.2", "101".toNumberWithBase(2));
+        p("fmt.plus0", (42).format("%+05d"));
+        p("fmt.x", (255).format("%x") + "," + (255).format("%X") + "," + (-1).format("%x"));
+        p("fmt.o", (8).format("%o"));
+        p("fmt.e", (12345.678).format("%e"));
+        p("fmt.u", (-1).format("%u"));
+        p("fmt.f2", (2.345).format("%.2f"));
+        p("fmt.width", (3).format("%4d") + "|");
+        p("lang.format", Lang.format("$1$-$2$-$1$", ["a", 7]));
+        p("str.concatNull", "x" + null);
+        p("str.concatNum", 1 + "2");
+        p("str.compare", "a".compareTo("b") + "," + "b".compareTo("a") + "," + "a".compareTo("a"));
+        // arrays and dictionaries
+        var a = [1, 2, 3, 4];
+        p("slice.neg", a.slice(-2, null));
+        p("slice.past", a.slice(1, 10));
+        p("slice.negStart", a.slice(-10, 2));
+        p("indexOf.none", a.indexOf(9));
+        var b = [3, 1, 2, 1];
+        b.remove(1);
+        p("remove.first", b);
+        var s = [2, 1, 3.0f, 0.0d];
+        try { s.sort(null); p("sort.mixed", s); } catch (e) { p("sort.mixed", exName(e)); }
+        try { var m = ["1", 1]; m.sort(null); p("sort.bad", m); } catch (e) { p("sort.bad", exName(e)); }
+        var arr = new [3];
+        p("newArray", arr);
+        var d = {"k" => 1};
+        p("dict.missing", d.get("nope"));
+        p("weak.num", (5).weak());
+        p("weak.str", "s".weak());
+        var ba = [1, 2, 3]b;
+        try { ba.add(300); p("ba.add300", ba); } catch (e) { p("ba.add300", exName(e)); }
+        try { ba.add("x"); p("ba.addStr", ba); } catch (e) { p("ba.addStr", exName(e)); }
+        var self2 = [1, 2]b;
+        self2.addAll(self2);
+        p("ba.addAllSelf", self2);
+        var grow = []b;
+        grow.addAll(new [70000]b);
+        p("ba.addAllBig", grow.size());
+        var bc = []b;
+        bc.add('A');
+        p("ba.addChar", bc);
+        try { bc.add('\u00e9'); p("ba.addCharHigh", "ok"); } catch (e) { p("ba.addCharHigh", exName(e)); }
+        var longs = [9007199254740993l, 9007199254740992l];
+        longs.sort(null);
+        p("sort.longs", longs[0] + " " + longs[1]);
+        var bom = StringUtil.convertEncodedString("\ufeffA", {:fromRepresentation => StringUtil.REPRESENTATION_STRING_PLAIN_TEXT, :toRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY});
+        p("utf8.bom", StringUtil.convertEncodedString(bom, {:fromRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY, :toRepresentation => StringUtil.REPRESENTATION_STRING_PLAIN_TEXT}).length());
+        // transforms
+        var t = new Graphics.AffineTransform();
+        t.scale(0.0, 0.0);
+        try { t.invert(); p("xf.invertSingular", "ok"); } catch (e) { p("xf.invertSingular", exName(e)); }
+        try { t.setMatrix([1, 2, 3]); p("xf.setMatrix3", "ok"); } catch (e) { p("xf.setMatrix3", exName(e)); }
+        // storage
+        try { Application.Storage.setValue(:sym, 1); p("storage.symKey", "ok"); } catch (e) { p("storage.symKey", exName(e)); }
+        var big = new [4000];
+        for (var i = 0; i < big.size(); i++) { big[i] = i; }
+        try { Application.Storage.setValue("big", big); p("storage.big", "ok"); } catch (e) { p("storage.big", exName(e)); }
+        Application.Storage.deleteValue("big");
+    }
+
+    function facts() as Void {
+        var sc = new ScopeMod.ScopeC();
+        p("scope.bare", sc.bare());
+        p("scope.global", sc.global());
+        var m = Graphics;
+        p("const.dyn", m.COLOR_RED);
+        p("fmt.dBigFloat", u(1.0e10).format("%d"));
+        p("fmt.oNegFloat", u(-2.0).format("%o"));
+        p("fmt.fLen", u(1.0e300d).format("%f").length());
+        p("fmt.nan", Math.acos(2.0).format("%f"));
+        p("base.0oct", "010".toNumberWithBase(0));
+        p("toNumber.dot", ".5".toNumber());
+        p("weak.bool", u(true).weak() != null);
+        p("dbl.toStrLen", u(1.0e300d).toString().length());
+        p("dbl.toNumberSat", u(1.0e300d).toNumber());
+        var n = Math.acos(2.0);
+        p("nan.equals", n.equals(n) + "," + (n == n));
+        p("nan.lte", Math.sqrt(-1.0) <= 1.0);
+        p("float.hashNegInf", (u(-1.0e38) * u(1.0e38)).hashCode());
+        p("char.upperSz", u('\u00df').toUpper());
+        var s = u("ab");
+        p("str.toStringSame", s.toString() == s);
+        p("str.hashCode", u("hello").hashCode());
+        p("str.eqLiteral", "ab" == "ab");
+        p("str.eqRef", u("a") + u("b") == "ab");
+        var d2 = {};
+        for (var i = 0; i < 6; i++) { d2.put(i * 5, i); }
+        p("dict.growOrder", d2.keys());
+        p("dict.literalOrder", {12 => 0, 1 => 0, 23 => 0, 2 => 0, 34 => 0}.keys());
+        p("float.print", u(1.5));
+        p("double.printTie", u(123456.7890625d));
+        for (var i = 0; i < 2; i++) { var c = [0]; c[0] += 1; p("const.fresh" + i, c[0]); }
+        p("and.longFalse", u(1l) & u(false));
+        p("char.plusChar", u('a') + u('a'));
+        p("long.plusFloat", (u(1l) + u(0.5)) instanceof Lang.Double);
+        p("isa.numObject", u(5) instanceof Lang.Object);
+        p("has.sysPhoneConnected", System has :getPhoneConnected);
+        var xf = new Graphics.AffineTransform();
+        p("has.xfSetToIdentity", xf has :setToIdentity);
+        p("has.xfSetToScale", xf has :setToScale);
+        var menu = new WatchUi.Menu2({ :title => "t" });
+        p("has.menu2GetFocus", menu has :getFocus);
+        var view = u(self);
+        p("has.viewEnterSleep", view has :onEnterSleep);
+        p("has.viewExitSleep", view has :onExitSleep);
+        var bref = Graphics.createBufferedBitmap({ :width => 4, :height => 4 });
+        p("has.bbrefIsCached", bref has :isCached);
+        var bb = bref.get();
+        p("has.bbIsCached", bb has :isCached);
+    }
+
+    function crypto() as Void {
+        var h = new Cryptography.Hash({ :algorithm => Cryptography.HASH_SHA256 });
+        h.update(bytesOf("abc"));
+        p("sha256.abc", hex(h.digest()));
+        p("sha256.afterDigest", hex(h.digest()));
+        h.update(bytesOf("a"));
+        h.update(bytesOf("bc"));
+        p("sha256.twoUpdates", hex(h.digest()));
+        var m = new Cryptography.HashBasedMessageAuthenticationCode({ :algorithm => Cryptography.HASH_SHA256, :key => bytesOf("key") });
+        m.update(bytesOf("The quick brown fox jumps over the lazy dog"));
+        p("hmac.sha256", hex(m.digest()));
+        var key = hexBytes("000102030405060708090a0b0c0d0e0f");
+        var block = hexBytes("00112233445566778899aabbccddeeff");
+        var ecb = new Cryptography.Cipher({ :algorithm => Cryptography.CIPHER_AES128, :mode => Cryptography.MODE_ECB, :key => key });
+        p("aes.ecb128", hex(ecb.encrypt(block)));
+        var iv = hexBytes("0f0e0d0c0b0a09080706050403020100");
+        var cbc = new Cryptography.Cipher({ :algorithm => Cryptography.CIPHER_AES128, :mode => Cryptography.MODE_CBC, :key => key, :iv => iv });
+        var c1 = cbc.encrypt(block);
+        p("aes.cbc1", hex(c1));
+        p("aes.cbc2", hex(cbc.encrypt(block)));
+        var back = new Cryptography.Cipher({ :algorithm => Cryptography.CIPHER_AES128, :mode => Cryptography.MODE_CBC, :key => key, :iv => iv });
+        p("aes.cbcBack", hex(back.decrypt(c1)));
+        try { ecb.encrypt(hexBytes("00112233")); p("aes.shortBlock", "ok"); } catch (e) { p("aes.shortBlock", exName(e)); }
+        try { new Cryptography.Cipher({ :algorithm => Cryptography.CIPHER_AES256, :mode => Cryptography.MODE_ECB, :key => key }); p("aes.shortKey", "ok"); } catch (e) { p("aes.shortKey", exName(e)); }
+        p("random.size", Cryptography.randomBytes(5).size());
+        var d1 = hexBytes("0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20");
+        var d2 = hexBytes("2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40");
+        var k1 = new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1, :privateKey => d1 });
+        var k2 = new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1, :privateKey => d2 });
+        p("ecdh.priv", hex(k1.getPrivateKey().getBytes()));
+        p("ecdh.pub1", hex(k1.getPublicKey().getBytes()));
+        p("ecdh.pub2", hex(k2.getPublicKey().getBytes()));
+        var ag = new Cryptography.KeyAgreement({ :protocol => Cryptography.KEY_AGREEMENT_ECDH, :privateKey => k1.getPrivateKey() });
+        ag.addKey(Cryptography.createPublicKey(Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1, k2.getPublicKey().getBytes()));
+        p("ecdh.secret", hex(ag.generateSecret()));
+        var fresh = new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1 });
+        p("ecdh.freshSizes", fresh.getPrivateKey().getBytes().size() + "," + fresh.getPublicKey().getBytes().size());
+        try { Cryptography.createPublicKey(Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1, hexBytes("0102")); p("ecdh.shortPub", "ok"); } catch (e) { p("ecdh.shortPub", exName(e)); }
+        try { new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1, :privateKey => hexBytes("0102") }); p("ecdh.shortPriv", "ok"); } catch (e) { p("ecdh.shortPriv", exName(e)); }
+        p("qr.width", ScanCode.createQrCodeImage("hi", ScanCode.QR_CODE_ECC_LOW, 100, null).getWidth());
+        try { ScanCode.createQrCodeImage("hi", ScanCode.QR_CODE_ECC_LOW, 10, null); p("qr.tooSmall", "ok"); } catch (e) { p("qr.tooSmall", exName(e)); }
+    }
+
+    function toybox() as Void {
+        try { p("max.3_5", ty(Math.max(3, 5))); } catch (e) { p("max.3_5", exName(e)); }
+        try { p("max.5_3", ty(Math.max(5, 3))); } catch (e) { p("max.5_3", exName(e)); }
+        try { p("max.3_5.5", ty(Math.max(3, 5.5))); } catch (e) { p("max.3_5.5", exName(e)); }
+        try { p("max.6_5.5", ty(Math.max(6, 5.5))); } catch (e) { p("max.6_5.5", exName(e)); }
+        try { p("max.2l_3", ty(Math.max(2l, 3))); } catch (e) { p("max.2l_3", exName(e)); }
+        try { p("max.4l_3", ty(Math.max(4l, 3))); } catch (e) { p("max.4l_3", exName(e)); }
+        try { p("max.2.5d_1", ty(Math.max(2.5d, 1))); } catch (e) { p("max.2.5d_1", exName(e)); }
+        try { p("max.eq", ty(Math.max(3, 3.0))); } catch (e) { p("max.eq", exName(e)); }
+        try { p("min.3_5", ty(Math.min(3, 5))); } catch (e) { p("min.3_5", exName(e)); }
+        try { p("min.3_2.5", ty(Math.min(3, 2.5))); } catch (e) { p("min.3_2.5", exName(e)); }
+        try { p("min.2l_3", ty(Math.min(2l, 3))); } catch (e) { p("min.2l_3", exName(e)); }
+        try { p("min.eq", ty(Math.min(3.0, 3))); } catch (e) { p("min.eq", exName(e)); }
+        try { p("max.str", ty(Math.max("a", 1))); } catch (e) { p("max.str", exName(e)); }
+        try { p("max.null", ty(Math.max(null, 1))); } catch (e) { p("max.null", exName(e)); }
+        try { p("abs.n", ty(Math.abs(-3))); } catch (e) { p("abs.n", exName(e)); }
+        try { p("abs.f", ty(Math.abs(-3.5))); } catch (e) { p("abs.f", exName(e)); }
+        try { p("abs.l", ty(Math.abs(-3l))); } catch (e) { p("abs.l", exName(e)); }
+        try { p("abs.d", ty(Math.abs(-3.5d))); } catch (e) { p("abs.d", exName(e)); }
+        try { p("abs.pos", ty(Math.abs(4))); } catch (e) { p("abs.pos", exName(e)); }
+        try { p("abs.minInt", ty(Math.abs(-2147483648))); } catch (e) { p("abs.minInt", exName(e)); }
+        try { p("abs.str", ty(Math.abs("x"))); } catch (e) { p("abs.str", exName(e)); }
+        try { p("mode.1223", ty(Math.mode([1, 2, 2, 3]))); } catch (e) { p("mode.1223", exName(e)); }
+        try { p("mode.tie", ty(Math.mode([3, 1, 1, 3]))); } catch (e) { p("mode.tie", exName(e)); }
+        try { p("mode.one", ty(Math.mode([7]))); } catch (e) { p("mode.one", exName(e)); }
+        try { p("mode.str", Math.mode(["a", "b", "b"])); } catch (e) { p("mode.str", exName(e)); }
+        try { p("mode.mixed", ty(Math.mode([1, 1.0, 1.0]))); } catch (e) { p("mode.mixed", exName(e)); }
+        try { p("mode.empty", Math.mode([])); } catch (e) { p("mode.empty", exName(e)); }
+        try { p("split.basic", "a,b,c".split(",", null)); } catch (e) { p("split.basic", exName(e)); }
+        try { p("split.empty", "a,,b,".split(",", null)); } catch (e) { p("split.empty", exName(e)); }
+        try { p("split.lead", ",a".split(",", null).size()); } catch (e) { p("split.lead", exName(e)); }
+        try { p("split.none", "abc".split(",", null)); } catch (e) { p("split.none", exName(e)); }
+        try { p("split.blank", "".split(",", null).size()); } catch (e) { p("split.blank", exName(e)); }
+        try { p("split.multi", "a--b--c".split("--", null)); } catch (e) { p("split.multi", exName(e)); }
+        try { p("split.char", "a b c".split(' ', null)); } catch (e) { p("split.char", exName(e)); }
+        try { p("split.max1", "a,b,c".split(",", 1)); } catch (e) { p("split.max1", exName(e)); }
+        try { p("split.max0", "a,b,c".split(",", 0)); } catch (e) { p("split.max0", exName(e)); }
+        try { p("split.maxNeg", "a,b,c".split(",", -1)); } catch (e) { p("split.maxNeg", exName(e)); }
+        try { p("join.basic", ",".join(["a", "b", "c"])); } catch (e) { p("join.basic", exName(e)); }
+        try { p("join.mixed", "-".join([1, 2.5, null, true])); } catch (e) { p("join.mixed", exName(e)); }
+        try { p("join.empty", ",".join([]).length()); } catch (e) { p("join.empty", exName(e)); }
+        try { p("join.one", ",".join(["x"])); } catch (e) { p("join.one", exName(e)); }
+        try { p("join.multi", ", ".join(["a", "b"])); } catch (e) { p("join.multi", exName(e)); }
+        try { p("join.dict", ",".join({ "k" => 1 })); } catch (e) { p("join.dict", exName(e)); }
+        var ba = [1, 2, 3, 2]b;
+        try { p("ba.remove", ba.remove(2) + " " + ba); } catch (e) { p("ba.remove", exName(e)); }
+        try { p("ba.removeMissing", ba.remove(9) + " " + ba); } catch (e) { p("ba.removeMissing", exName(e)); }
+        var loc = new Position.Location({ :latitude => 51.5, :longitude => -0.12, :format => :degrees });
+        try { p("loc.deg", deg(loc)); } catch (e) { p("loc.deg", exName(e)); }
+        var r = loc.toRadians();
+        try { p("loc.rad", r[0].format("%.9f") + "," + r[1].format("%.9f")); } catch (e) { p("loc.rad", exName(e)); }
+        try { p("loc.degType", ty(loc.toDegrees()[0]).substring(-1, null)); } catch (e) { p("loc.degType", exName(e)); }
+        try { p("loc.fromRad", deg(new Position.Location({ :latitude => 0.5, :longitude => -1.0, :format => :radians }))); } catch (e) { p("loc.fromRad", exName(e)); }
+        try { p("loc.fromSemi", deg(new Position.Location({ :latitude => 613566757, :longitude => -1431655765, :format => :semicircles }))); } catch (e) { p("loc.fromSemi", exName(e)); }
+        try { p("loc.lat100", deg(new Position.Location({ :latitude => 100, :longitude => 2, :format => :degrees }))); } catch (e) { p("loc.lat100", exName(e)); }
+        try { p("loc.lon200", deg(new Position.Location({ :latitude => 10, :longitude => 200, :format => :degrees }))); } catch (e) { p("loc.lon200", exName(e)); }
+        try { p("geo.deg", loc.toGeoString(Position.GEO_DEG)); } catch (e) { p("geo.deg", exName(e)); }
+        try { p("geo.dm", loc.toGeoString(Position.GEO_DM)); } catch (e) { p("geo.dm", exName(e)); }
+        try { p("geo.dms", loc.toGeoString(Position.GEO_DMS)); } catch (e) { p("geo.dms", exName(e)); }
+        try { p("geo.mgrs", loc.toGeoString(Position.GEO_MGRS)); } catch (e) { p("geo.mgrs", exName(e)); }
+        var south = new Position.Location({ :latitude => -33.8568, :longitude => 151.2153, :format => :degrees });
+        try { p("geo.south.deg", south.toGeoString(Position.GEO_DEG)); } catch (e) { p("geo.south.deg", exName(e)); }
+        try { p("geo.south.dms", south.toGeoString(Position.GEO_DMS)); } catch (e) { p("geo.south.dms", exName(e)); }
+        try { p("geo.south.mgrs", south.toGeoString(Position.GEO_MGRS)); } catch (e) { p("geo.south.mgrs", exName(e)); }
+        try { p("proj.north1km", deg(loc.getProjectedLocation(0, 1000))); } catch (e) { p("proj.north1km", exName(e)); }
+        try { p("proj.east1km", deg(loc.getProjectedLocation(Math.PI / 2, 1000))); } catch (e) { p("proj.east1km", exName(e)); }
+        try { p("proj.sw100km", deg(loc.getProjectedLocation(-3 * Math.PI / 4, 100000))); } catch (e) { p("proj.sw100km", exName(e)); }
+        try { p("proj.south.n", deg(south.getProjectedLocation(1.0, 5000.5))); } catch (e) { p("proj.south.n", exName(e)); }
+        var m = Gregorian.moment({ :year => 2026, :month => 11, :day => 19, :hour => 12 });
+        var lg = Gregorian.info(m, Time.FORMAT_LONG);
+        var md = Gregorian.info(m, Time.FORMAT_MEDIUM);
+        try { p("date.long", lg.day_of_week + " " + lg.month + " " + lg.day + " " + lg.year); } catch (e) { p("date.long", exName(e)); }
+        try { p("date.medium", md.day_of_week + " " + md.month); } catch (e) { p("date.medium", exName(e)); }
+        var lg2 = Gregorian.info(Gregorian.moment({ :year => 2026, :month => 9, :day => 2, :hour => 12 }), Time.FORMAT_LONG);
+        try { p("date.long2", lg2.day_of_week + " " + lg2.month); } catch (e) { p("date.long2", exName(e)); }
+    }
+
+    function times() as Void {
+        var london = new Position.Location({ :latitude => 51.5, :longitude => -0.12, :format => :degrees });
+        var sydney = new Position.Location({ :latitude => -33.8568, :longitude => 151.2153, :format => :degrees });
+        var ny = new Position.Location({ :latitude => 40.71, :longitude => -74.0, :format => :degrees });
+        var tokyo = new Position.Location({ :latitude => 35.68, :longitude => 139.69, :format => :degrees });
+        var delhi = new Position.Location({ :latitude => 28.61, :longitude => 77.21, :format => :degrees });
+        var ocean = new Position.Location({ :latitude => 0.0, :longitude => -140.0, :format => :degrees });
+        var pole = new Position.Location({ :latitude => 89.9, :longitude => 0.0, :format => :degrees });
+        var jan = Gregorian.moment({ :year => 2026, :month => 1, :day => 15, :hour => 12 });
+        var jul = Gregorian.moment({ :year => 2026, :month => 7, :day => 15, :hour => 12 });
+        lmLine("lm.london.jan", london, jan);
+        lmLine("lm.london.jul", london, jul);
+        lmLine("lm.london.dstStart.before", london, Gregorian.moment({ :year => 2026, :month => 3, :day => 29, :hour => 0, :minute => 59 }));
+        lmLine("lm.london.dstStart.after", london, Gregorian.moment({ :year => 2026, :month => 3, :day => 29, :hour => 1, :minute => 0 }));
+        lmLine("lm.sydney.jan", sydney, jan);
+        lmLine("lm.sydney.jul", sydney, jul);
+        lmLine("lm.ny.jan", ny, jan);
+        lmLine("lm.ny.jul", ny, jul);
+        lmLine("lm.tokyo.jan", tokyo, jan);
+        lmLine("lm.delhi.jan", delhi, jan);
+        lmLine("lm.ocean.jan", ocean, jan);
+        lmLine("lm.pole.jan", pole, jan);
+        try {
+            var a = Gregorian.localMoment(london, jul);
+            var b = Gregorian.localMoment(ny, jul);
+            p("lm.add", ty(a.add(new Time.Duration(3600)).value()));
+            var d = a.subtract(b);
+            p("lm.subLm", (d instanceof Time.Duration) + " " + ty(d.value()));
+            var e = a.subtract(new Time.Duration(60));
+            p("lm.subDur", (e instanceof Time.LocalMoment) + " " + ty(e.value()));
+            p("lm.compare", ty(a.compare(b)) + " " + a.lessThan(b) + " " + a.greaterThan(b));
+            p("lm.isMoment", (a instanceof Time.Moment) + " " + (a instanceof Time.LocalMoment));
+        } catch (e) { p("lm.ops", exName(e)); }
+        sunDay("sun.london.jan", london, jan);
+        sunDay("sun.sydney.jan", sydney, jan);
+        sunDay("sun.tokyo.jul", tokyo, jul);
+        sunDay("sun.ocean.jan", ocean, jan);
+        try { p("sun.pole", ty(Weather.getSunrise(pole, jan)) + " " + ty(Weather.getSunset(pole, jan)) + " " + ty(Weather.getSunrise(pole, jul)) + " " + ty(Weather.getSunset(pole, jul))); } catch (e) { p("sun.pole", exName(e)); }
+        try {
+            var early = Weather.getSunrise(tokyo, Gregorian.moment({ :year => 2026, :month => 4, :day => 10, :hour => 0, :minute => 1 }));
+            var late = Weather.getSunrise(tokyo, Gregorian.moment({ :year => 2026, :month => 4, :day => 10, :hour => 23, :minute => 59 }));
+            p("sun.sameUtcDay", early.value() == late.value());
+        } catch (e) { p("sun.sameUtcDay", exName(e)); }
+        try { p("sun.2040wraps", Weather.getSunrise(london, Gregorian.moment({ :year => 2040, :month => 9, :day => 9, :hour => 12 })).value() < 0); } catch (e) { p("sun.2040wraps", exName(e)); }
+    }
+
+    function weather() as Void {
+        var c = Weather.getCurrentConditions();
+        p("wx.cur", kind(c.temperature) + " " + kind(c.feelsLikeTemperature) + " " + kind(c.highTemperature) + " " + kind(c.lowTemperature) + " " + kind(c.condition) + " " + kind(c.windBearing) + " " + kind(c.windSpeed));
+        p("wx.cur2", kind(c.relativeHumidity) + " " + kind(c.precipitationChance) + " " + kind(c.cloudCover) + " " + kind(c.dewPoint) + " " + kind(c.uvIndex) + " " + kind(c.visibility) + " " + kind(c.pressure));
+        p("wx.cur.obs", (c.observationTime.value() % 900) + " " + c.observationLocationName + " " + (c.observationLocationPosition instanceof Position.Location));
+        p("wx.cur.obsPosWithoutPermission", c.observationLocationPosition == null);
+        var h = Weather.getHourlyForecast();
+        p("wx.hourly.size", h.size());
+        p("wx.hourly.first", (h[0].forecastTime.value() % 3600) + " " + (h[0].forecastTime.value() - c.observationTime.value() > 0) + " " + (h[0].forecastTime.value() - c.observationTime.value() <= 3600) + " " + (h[1].forecastTime.value() - h[0].forecastTime.value()));
+        for (var i = 0; i < h.size(); i++) {
+            var f = h[i];
+            p("wx.hourly." + i, kind(f.temperature) + " " + kind(f.condition) + " " + kind(f.precipitationChance) + " " + kind(f.windSpeed) + " " + kind(f.windBearing) + " " + kind(f.relativeHumidity) + " " + kind(f.cloudCover) + " " + kind(f.uvIndex) + " " + kind(f.dewPoint));
+        }
+        var d = Weather.getDailyForecast();
+        p("wx.daily.size", d.size());
+        p("wx.daily.first", (d[0].forecastTime.value() % 86400) + " " + (d[1].forecastTime.value() - d[0].forecastTime.value()));
+        for (var i = 0; i < d.size(); i++) {
+            var f = d[i];
+            p("wx.daily." + i, kind(f.highTemperature) + " " + kind(f.lowTemperature) + " " + kind(f.condition) + " " + kind(f.precipitationChance));
+        }
+    }
+
+    function boxes() as Void {
+        var b = new Graphics.BoundingBox();
+        p("bb.new", box(b));
+        b.addPoint(10, 20); p("bb.pt", box(b));
+        b.addPoint(5, 30); p("bb.pt2", box(b));
+        p("bb.inc", b.includesPoint(5, 20) + " " + b.includesPoint(10, 30) + " " + b.includesPoint(11, 20) + " " + b.includesPoint(4, 25) + " " + b.includesPoint(7, 31));
+        b.addRectangle(0, 0, 4, 4); p("bb.rect", box(b));
+        b.addCircle(50, 50, 10); p("bb.circle", box(b));
+        b.addEllipse(100, 100, 10, 5); p("bb.ellipse", box(b));
+        b.expand(2, 3); p("bb.expand", box(b));
+        b.expand(-1, -1); p("bb.shrink", box(b));
+        var c = new Graphics.BoundingBox();
+        c.addPoints([[1, 2], [-3, 4], [7, -8]]); p("bb.points", box(c));
+        b.addBoundingBox(c); p("bb.union", box(b));
+        var e = new Graphics.BoundingBox();
+        b.addBoundingBox(e); p("bb.unionEmpty", box(b));
+        e.addBoundingBox(c); p("bb.emptyUnion", box(e));
+        b.reset(); p("bb.reset", box(b));
+        var n = new Graphics.BoundingBox();
+        n.x = 10; n.y = 10; n.width = -5; n.height = -3;
+        p("bb.neg", box(n));
+        n.normalize(); p("bb.norm", box(n));
+        var z = new Graphics.BoundingBox();
+        p("bb.emptyInc", z.includesPoint(0, 0));
+        z.expand(5, 5); p("bb.emptyExpand", box(z));
+        try { new Graphics.BoundingBox().addPoint(1.7, 2.2); p("bb.floatPt", "ok"); } catch (ex) { p("bb.floatPt", exName(ex)); }
+        var g = new Graphics.BoundingBox();
+        g.addRectangle(10, 10, 0, 0); p("bb.zeroRect", box(g));
+        var h = new Graphics.BoundingBox();
+        h.addRectangle(10, 10, -4, -4); p("bb.negRect", box(h));
+        var k = new Graphics.BoundingBox();
+        k.addCircle(0, 0, 0); p("bb.zeroCircle", box(k) + " " + k.includesPoint(0, 0));
+    }
+
+    function filters() as Void {
+        filtered("fir.taps", new Math.FirFilter({ :coefficients => [1.0, 2.0, 3.0], :gain => 1.0 }), [[1, 0, 0, 0, 5]]);
+        filtered("fir.stream", new Math.FirFilter({ :coefficients => [1.0, 2.0, 3.0], :gain => 1.0 }), [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10]]);
+        filtered("fir.firstShort", new Math.FirFilter({ :coefficients => [1.0, 2.0, 3.0], :gain => 1.0 }), [[1, 2], [3], [4]]);
+        filtered("fir.gain", new Math.FirFilter({ :coefficients => [0.5, 0.5], :gain => 2.0 }), [[10, 20, 30], [40]]);
+        filtered("fir.numbers", new Math.FirFilter({ :coefficients => [1, 2], :gain => 1 }), [[1, 2, 3]]);
+        filtered("fir.resource", new Math.FirFilter({ :coefficients => Rez.JsonData.firTaps, :gain => 1.0 }), [[4, 8, 12, 16]]);
+        filtered("fir.f32", new Math.FirFilter({ :coefficients => [0.1, 0.2, 0.3], :gain => 0.7 }), [[1, 2, 3, 4, 5]]);
+        filtered("fir.oneTap", new Math.FirFilter({ :coefficients => [2.0], :gain => 1.0 }), [[16777217, 3]]);
+        filtered("fir.empty", new Math.FirFilter({ :coefficients => [1.0], :gain => 1.0 }), [[]]);
+        var input = [1, 0, 0];
+        var out = new Math.FirFilter({ :coefficients => [1.0, 1.0], :gain => 1.0 }).apply(input);
+        p("fir.newArray", (out == input) + " " + samples(input));
+        try { new Math.FirFilter({ :coefficients => [1.0], :gain => 1.0 }).apply(3); } catch (e) { p("fir.notArray", exName(e)); }
+        filterOpts("fir.badResource", true, { :coefficients => Rez.JsonData.notAnArray, :gain => 1.0 });
+        filterOpts("fir.noGain", true, { :coefficients => [1.0] });
+        filterOpts("fir.noTaps", true, { :gain => 1.0 });
+        filtered("iir.impulse", new Math.IirFilter({ :coefficients_a => [1.0, -0.5], :coefficients_b => [1.0], :gain => 1.0 }), [[1, 0, 0, 0]]);
+        filtered("iir.stream", new Math.IirFilter({ :coefficients_a => [1.0, -0.5], :coefficients_b => [1.0, 0.5], :gain => 1.0 }), [[1, 2, 3], [4, 5]]);
+        filtered("iir.a0", new Math.IirFilter({ :coefficients_a => [2.0, -0.5], :coefficients_b => [1.0, 1.0], :gain => 1.0 }), [[1, 0, 0, 0]]);
+        filtered("iir.gain", new Math.IirFilter({ :coefficients_a => [1.0, -0.5], :coefficients_b => [1.0, 1.0], :gain => 2.0 }), [[1, 0, 0]]);
+        filtered("iir.order2", new Math.IirFilter({ :coefficients_a => [1.0, 0.1, 0.2], :coefficients_b => [0.3, 0.4, 0.5], :gain => 1.0 }), [[1, 2, 3, 4, 5], [6]]);
+        filtered("iir.longA", new Math.IirFilter({ :coefficients_a => [1.0, 0.1, 0.2, 0.3], :coefficients_b => [0.5], :gain => 1.0 }), [[1, 2, 3, 4, 5]]);
+        filtered("iir.firstShort", new Math.IirFilter({ :coefficients_a => [1.0, 0.5], :coefficients_b => [1.0, 0.5], :gain => 1.0 }), [[1], [2, 3]]);
+        filterOpts("iir.noA", false, { :coefficients_b => [1.0], :gain => 1.0 });
+        filterOpts("iir.noB", false, { :coefficients_a => [1.0], :gain => 1.0 });
+        filterOpts("iir.noGain", false, { :coefficients_a => [1.0], :coefficients_b => [1.0] });
+        try { new Math.Filter({}).apply([1]); } catch (e) { p("filter.base", e instanceof Lang.SymbolNotAllowedException); }
+        p("stats.mean", Math.mean([1, 2, 4]).format("%.9f") + " " + (Math.mean([1.5, 2.5f, 3l]) instanceof Lang.Double));
+        p("stats.variance", Math.variance([1, 2, 4], null).format("%.9f") + " " + Math.variance([1, 2, 4], 0).format("%.9f") + " " + Math.variance([1, 2, 4], 2.5).format("%.9f"));
+        p("stats.stdev", Math.stdev([1, 2, 4], null).format("%.9f") + " " + Math.stdev([1, 2, 4], 2.0d).format("%.9f") + " " + (Math.stdev([1, 2], null) instanceof Lang.Double));
+        try { Math.mean([]); } catch (e) { p("stats.meanEmpty", exName(e)); }
+        try { Math.variance([1], null); } catch (e) { p("stats.varianceOne", exName(e)); }
+        try { Math.stdev([1], null); } catch (e) { p("stats.stdevOne", exName(e)); }
+    }
+
+    function layers() as Void {
+        var l = new WatchUi.Layer({ :locX => 10, :locY => 20, :width => 30, :height => 40, :identifier => "L1" });
+        p("ly.pos", ty(l.getX()) + " " + ty(l.getY()) + " " + l.getId() + " " + l.isVisible());
+        p("ly.dc", l.getDc().getWidth() + "x" + l.getDc().getHeight());
+        l.setX(5.5); p("ly.setX", ty(l.getX()));
+        l.setLocation(7, 8); p("ly.setLoc", ty(l.getX()) + " " + ty(l.getY()));
+        l.setVisible(false); p("ly.vis", l.isVisible());
+        l.setVisible(true);
+        p("ly.none", getLayers());
+        addLayer(l);
+        p("ly.add", getLayers().size() + " " + getLayerIndex(l));
+        var l2 = new WatchUi.Layer({ :locX => 0, :locY => 0, :width => 10, :height => 10 });
+        p("ly.id2", l2.getId() + " " + l2.isVisible());
+        p("ly.idx.notAdded", ty(getLayerIndex(l2)));
+        insertLayer(l2, 0);
+        p("ly.insert", getLayerIndex(l2) + " " + getLayerIndex(l) + " " + getLayers().size());
+        p("ly.remove", removeLayer(l2) + " " + removeLayer(l2) + " " + getLayers().size());
+        addLayer(l); p("ly.addTwice", getLayers().size());
+        clearLayers();
+        p("ly.clear", getLayers());
+        var full = new WatchUi.Layer(null);
+        p("ly.null", full.getDc().getWidth() + "x" + full.getDc().getHeight() + " " + ty(full.getX()));
+        p("ly.empty", new WatchUi.Layer({}).getDc().getWidth());
+        p("ly.hidden", new WatchUi.Layer({ :width => 10, :height => 10, :visibility => false }).isVisible());
+        p("ly.neg", ty(new WatchUi.Layer({ :locX => -10, :locY => -10, :width => 20, :height => 20 }).getX()));
+        insertLayer(l, 5); p("ly.insertFar", getLayerIndex(l));
+        clearLayers();
+        p("ly.dcAfterClear", ty(l.getDc().getWidth()));
+    }
+
+    function draw(dc as Dc) as Void {
+        var bmp = Graphics.createBufferedBitmap({ :width => 20, :height => 20 }).get();
+        try { dc.drawBitmap2(10, 10, bmp, { :bitmapX => 15, :bitmapY => 0, :bitmapWidth => 10, :bitmapHeight => 10 }); p("dbm2.sliceOutside", "ok"); } catch (e) { p("dbm2.sliceOutside", exName(e)); }
+        try { dc.drawBitmap2(10, 10, bmp, { :bitmapX => -1, :bitmapY => 0, :bitmapWidth => 5, :bitmapHeight => 5 }); p("dbm2.sliceNeg", "ok"); } catch (e) { p("dbm2.sliceNeg", exName(e)); }
+        var pts = [];
+        for (var i = 0; i < 65; i++) { pts.add([233 + 100 * Math.cos(i * 0.0966), 233 + 100 * Math.sin(i * 0.0966)]); }
+        try { dc.fillPolygon(pts); p("poly.65", "ok"); } catch (e) { p("poly.65", exName(e)); }
+        var dims = dc.getTextDimensions("ab\ncd", Graphics.FONT_SMALL);
+        p("textDims.lines", dims[1] > dc.getFontHeight(Graphics.FONT_SMALL));
+        var sel = new WatchUi.Selectable({ :locX => 0, :locY => 0, :width => 10, :height => 10 });
+        try { sel.setState(:bogus); p("sel.badState", "ok"); } catch (e) { p("sel.badState", exName(e)); }
+        p("done", 1);
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+        if (!mDone) {
+            mDone = true;
+            try { lang(); } catch (e) { p("lang.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { facts(); } catch (e) { p("facts.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { crypto(); } catch (e) { p("crypto.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { toybox(); } catch (e) { p("toybox.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { times(); } catch (e) { p("times.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { weather(); } catch (e) { p("weather.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { boxes(); } catch (e) { p("boxes.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { layers(); } catch (e) { p("layers.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { filters(); } catch (e) { p("filters.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { var pi = Activity.getProfileInfo(); p("profile", ty(pi.sport) + " " + ty(pi.subSport) + " " + pi.name + " " + ty(pi.uniqueIdentifier)); } catch (e) { p("profile", exName(e)); }
+            try { draw(dc); } catch (e) { p("draw.crash", exName(e) + " " + e.getErrorMessage()); }
+        }
+    }
+}

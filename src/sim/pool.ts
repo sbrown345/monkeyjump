@@ -1,0 +1,37 @@
+import type { Canvas } from "../gfx/canvas.ts";
+
+export const POOL_FULL = "The requested memory could not be allocated from the graphics memory pool";
+
+const ROW_ALIGN = 64;
+const SURFACE_HEADER = 136;
+
+export function surfaceBytes(w: number, h: number, bits: number, paletteBytes = 0): number {
+  return SURFACE_HEADER + Math.ceil((w * bits) / 8 / ROW_ALIGN) * ROW_ALIGN * h + paletteBytes;
+}
+
+// Decoded resource bitmaps, least recently drawn first. The fenix 9 Pro keeps one, held or dropped, until something
+// else needs the room (MJ Pool's holdBand, Film Lab's CAP runs). Both runs fit eviction by last draw or by first
+// draw; by last draw is mj's assumption, because the one bitmap that survived MJ Pool's evictOrder had been redrawn.
+export class DecodedImages {
+  bytes = 0;
+  private images = new Map<Canvas, number>();
+  private evicted = new WeakSet<Canvas>();
+
+  draw(image: Canvas, bytes: number): "cached" | "evicted" | "new" {
+    const cached = this.images.delete(image);
+    this.images.set(image, bytes);
+    if (cached) return "cached";
+    this.bytes += bytes;
+    return this.evicted.delete(image) ? "evicted" : "new";
+  }
+
+  shrinkTo(room: number, keep?: Canvas): void {
+    for (const [image, bytes] of this.images) {
+      if (this.bytes <= room) return;
+      if (image === keep) continue;
+      this.images.delete(image);
+      this.bytes -= bytes;
+      this.evicted.add(image);
+    }
+  }
+}

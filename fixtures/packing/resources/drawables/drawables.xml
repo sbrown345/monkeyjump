@@ -1,0 +1,11 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png" automaticPalette="false"/>
+    <bitmap id="YuvPhoto" filename="photo.png" packingFormat="yuv"/>
+    <bitmap id="YuvHalf" filename="half.png" packingFormat="yuv"/>
+    <bitmap id="YuvTiny" filename="tiny.png" packingFormat="yuv"/>
+    <bitmap id="Zipped" filename="photo.png" automaticPalette="false" dithering="none" compress="true"/>
+    <bitmap id="ZippedNoise" filename="noise.png" automaticPalette="false" dithering="none" compress="true"/>
+    <bitmap id="Raw" filename="photo.png" automaticPalette="false" dithering="none"/>
+    <bitmap id="Palette" filename="photo.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Png" filename="photo.png" packingFormat="png"/>
+</drawables>

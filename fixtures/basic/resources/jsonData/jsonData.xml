@@ -1,0 +1,4 @@
+<resources>
+    <jsonData id="List" filename="list.json"/>
+    <jsonData id="Table" filename="table.json"/>
+</resources>

@@ -1,0 +1,30 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="Backdrop" filename="backdrop.png" automaticPalette="false"/>
+    <bitmap id="Shadow" filename="shadow.png" automaticPalette="false"/>
+    <bitmap id="Pedestal" filename="pedestal.png" automaticPalette="false"/>
+    <bitmap id="ChestAtlas0" filename="atlas0.png" automaticPalette="false"/>
+    <bitmap id="ChestAtlas1" filename="atlas1.png" automaticPalette="false"/>
+    <bitmap id="ChestAtlas2" filename="atlas2.png" automaticPalette="false"/>
+    <bitmap id="ChestAtlas3" filename="atlas3.png" automaticPalette="false"/>
+    <bitmap id="ChestAtlas4" filename="atlas4.png" automaticPalette="false"/>
+    <bitmap id="CrystalAtlas0" filename="crystal-atlas0.png" automaticPalette="false"/>
+    <bitmap id="CrystalAtlas1" filename="crystal-atlas1.png" automaticPalette="false"/>
+    <bitmap id="CrystalAtlas2" filename="crystal-atlas2.png" automaticPalette="false"/>
+    <bitmap id="BarrelAtlas0" filename="barrel-atlas0.png" automaticPalette="false"/>
+    <bitmap id="BarrelAtlas1" filename="barrel-atlas1.png" automaticPalette="false"/>
+    <bitmap id="BarrelAtlas2" filename="barrel-atlas2.png" automaticPalette="false"/>
+    <bitmap id="HammerAtlas0" filename="hammer-atlas0.png" automaticPalette="false"/>
+    <bitmap id="HammerAtlas1" filename="hammer-atlas1.png" automaticPalette="false"/>
+    <bitmap id="PotionAtlas0" filename="potion-atlas0.png" automaticPalette="false"/>
+    <bitmap id="PotionAtlas1" filename="potion-atlas1.png" automaticPalette="false"/>
+    <bitmap id="PotionAtlas2" filename="potion-atlas2.png" automaticPalette="false"/>
+    <bitmap id="AxeAtlas0" filename="axe-atlas0.png" automaticPalette="false"/>
+    <bitmap id="AxeAtlas1" filename="axe-atlas1.png" automaticPalette="false"/>
+    <bitmap id="WellAtlas0" filename="well-atlas0.png" automaticPalette="false"/>
+    <bitmap id="WellAtlas1" filename="well-atlas1.png" automaticPalette="false"/>
+    <bitmap id="WellAtlas2" filename="well-atlas2.png" automaticPalette="false"/>
+    <bitmap id="HouseAtlas0" filename="house-atlas0.png" automaticPalette="false"/>
+    <bitmap id="HouseAtlas1" filename="house-atlas1.png" automaticPalette="false"/>
+    <bitmap id="HouseAtlas2" filename="house-atlas2.png" automaticPalette="false"/>
+</drawables>

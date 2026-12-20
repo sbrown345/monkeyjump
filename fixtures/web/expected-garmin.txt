@@ -1,0 +1,69 @@
+esc = a"b\c
+encodeURL = a%20b%26c%3Dd%2F%C3%A9%3Fx~%21%2A%27%28%29-._%2B
+json.auto = 200 {"arr":[N1,"a",F2.250000],"big":L3000000000,"f":F1.500000,"i":N42,"n":null,"neg":N-7,"obj":{"k":"v"},"s":"hi","t":Btrue,"third":F0.100000,"uni":"é✓"}
+json.typed = 200 {"arr":[N1,"a",F2.250000],"big":L3000000000,"f":F1.500000,"i":N42,"n":null,"neg":N-7,"obj":{"k":"v"},"s":"hi","t":Btrue,"third":F0.100000,"uni":"é✓"}
+get.params = 200 {"body":"","ctype":"","method":"GET","query":"?a=1&b=x%20y%26z&c=true&d=2.5","xh":""}
+get.params.json = 200 {"body":"","ctype":"application/json","method":"GET","query":"?a=1","xh":""}
+post.default = 200 {"body":"a=1&b=x%20y%26z&c=true&d=2.5&e=null&f=%5B1%2C%20two%5D&g=%7Bh%3D%3E3%7D","ctype":"application/x-www-form-urlencoded","method":"POST","query":"","xh":""}
+post.json = 200 {"body":"{"a":1, "b":"x y&z", "c":true, "d":2.5, "e":null, "f":[1, "two"], "g":{"h":3}}","ctype":"application/json","method":"POST","query":"","xh":""}
+post.urlenc = 200 {"body":"a=1&b=x%20y%26z","ctype":"application/x-www-form-urlencoded","method":"POST","query":"","xh":""}
+put.json = 200 {"body":"{"a":1}","ctype":"application/json","method":"PUT","query":"","xh":""}
+delete.plain = 200 {"body":"","ctype":"","method":"DELETE","query":"?a=1","xh":""}
+delete.json = 200 {"body":"{"a":1}","ctype":"application/json","method":"DELETE","query":"","xh":""}
+post.body = 200 {"body":"raw body","ctype":"text/plain","method":"POST","query":"?q=1%202","xh":""}
+post.bytes = 200 {"body":"hi","ctype":"application/octet-stream","method":"POST","query":"","xh":""}
+header.custom = 200 {"body":"","ctype":"","method":"GET","query":"","xh":"v1"}
+header.number = -200 null
+post.nested = 200 {"body":"{"list":[1, [2, 3]], "o":{"p":"q"}}","ctype":"application/json","method":"POST","query":"","xh":""}
+text.auto = 200 "hello
+world"
+text.typed = 200 "hello
+world"
+text.as.json = -400 null
+json.as.text = 200 "{"s":"hi","i":42,"big":3000000000,"f":1.5,"third":0.1,"neg":-7,"t":true,"n":null,"arr":[1,"a",2.25],"obj":{"k":"v"},"uni":"é✓"}"
+bytes.typed = 200 size 4
+bytes.auto = -400 null
+json.as.bytes = 200 {"arr":[F1.000000,"a",F2.250000],"big":F3000000000.000000,"f":F1.500000,"i":F42.000000,"n":null,"neg":F-7.000000,"obj":{"k":"v"},"s":"hi","t":Btrue,"third":D0.100000,"uni":"é✓"}
+status.404 = 404 {"error":"nope"}
+status.500 = 500 "boom"
+notjson = 200 null
+html.auto = -400 null
+urlenc.auto = 200 {"a":"1","b":"two+words","c":"&"}
+urlenc.typed = 200 {"a":"1","b":"two+words","c":"&"}
+charset = 200 {"ok":N1}
+array = 200 [N1,N2,N3]
+empty = 200 null
+nocontent = 204 null
+redirect = 200 {"arr":[N1,"a",F2.250000],"big":L3000000000,"f":F1.500000,"i":N42,"n":null,"neg":N-7,"obj":{"k":"v"},"s":"hi","t":Btrue,"third":F0.100000,"uni":"é✓"}
+large.8k = 200 size 8000
+large.20k = -402 null
+large.60k = -402 null
+large.200k = -402 null
+nohost = 404 null
+refused = 404 null
+badurl = -300 null
+context = 200 {"arr":[N1,"a",F2.250000],"big":L3000000000,"f":F1.500000,"i":N42,"n":null,"neg":N-7,"obj":{"k":"v"},"s":"hi","t":Btrue,"third":F0.100000,"uni":"é✓"} ctx [N7,"c"]
+burst = [N-101,N-101,N200,N200,N200,N200]
+large.10k = 200 size 10000
+large.12k = 200 size 12000
+large.14k = 200 size 14000
+large.16k = 200 size 16000
+large.18k = -402 null
+many.1000 = 200 size 1000
+many.2000 = 200 size 2000
+many.3000 = 200 size 3000
+many.3300 = 200 size 3300
+many.3500 = -402 null
+bytes.200k = 200 size 200000
+text.as.bytes = 200 "hello
+world"
+post.floats = 200 {"body":"{"w":1, "d":0.1, "arr":[1.5], "f":0.1, "l":3000000000, "q":"q"é
+/"}","ctype":"application/json","method":"POST","query":"","xh":""}
+get.floats = 200 {"body":"","ctype":"","method":"GET","query":"?w=1&d=0.1&arr=%5B1.5%5D&f=0.1&q=%C3%A9%2F~%21%2A%27%28%29","xh":""}
+post.symbol = 200 {"body":"{"s":}","ctype":"application/json","method":"POST","query":"","xh":""}
+header.string.ctype = -200 null
+cancel = -1003 null
+cancel returned
+bytes.12k threw Parameters keys and values must be strings when using GET method or non-JSON content type
+bytes.post.number threw Parameters keys and values must be strings when using GET method or non-JSON content type
+done

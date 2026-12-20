@@ -1,0 +1,26 @@
+ARITH 10 4 21 2 1 28 3 3 7 4
+FLOAT 3.5 3.00 2.500000
+LONG 2147483648 15
+DOUBLE 0.333333
+CMP true true true false true
+STR 12 Hello 7 HELLO, WORLD hello, world
+CHAR A e 97
+CONV 42 3.500000 A FF
+ARR 5 [1, 3, 4, 5, 6] 2 [3, 4]
+DICT 4 1 2 three true null
+BYTES 4 255 16
+NEWA [null, 9, null]
+SHAPE rect:12.0 true
+SHAPE circle:12.6 false
+MODULE 15 5 3
+SWITCH 125
+TERNARY big
+CATCH bad
+FINALLY
+METHOD 55
+HAS true false true
+MATH 4.000000 2.000000 5
+DEVICE 466x466 1
+STORAGE 42
+JSON [3, -7, 1.500000, ab, true, null, 2147483647] true 1c0.250000 false
+DONE

@@ -1,0 +1,741 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { deviceRun } from "../device/mtp.ts";
+import { buildAsync } from "../build/build.ts";
+import { runInGarmin } from "../tools/diff.ts";
+import { CHUNK, describeCase, readCalibration, readUnsafe, readWatchCases, writeHunt, writeUnsafe, writeWatchBench, writeWatchCases } from "../tools/fuzzwatch.ts";
+import { PROBE_DIR, ROOT } from "../probe/gen.ts";
+import { AUDIO_APP_DIR, writeAudioApp } from "../probe/audioapp.ts";
+import { buildSizeApps, readPrgBytes, readSizeLog, SIZE_APPS, SIZE_DIR, sizeAppName, sizeLogName } from "./size.ts";
+import { BURST_CELL_MS, BURST_CELLS } from "../probe/burst.ts";
+import { mjPagesLines, PAGES_APP_DIR, PAGES_LOG, readPages, writePagesApp } from "./pages.ts";
+import { fitPool, POOL_APP_DIR, POOL_LOG, readPool, writePoolApp } from "./pool.ts";
+import { FILM_APP, FILM_APP_DIR, FILM_LOG, filmReport, fitDecode, parseFilmLog, simFilmLog, storedBitmaps, writeFilmApp } from "./film.ts";
+import { buildSpeedApp, readSpeed, speedIsBuilt, SPEED_LOG, SPEED_PRG } from "./speed.ts";
+import { parsePrg } from "../prg/reader.ts";
+import { fitAudioWarmth, parseProbeLog } from "../probe/fit.ts";
+import { LOOPS } from "../probe/suites.ts";
+import { Session } from "../session.ts";
+import { apiHas, loadApi } from "../api/apimir.ts";
+import { DEFAULT_DEVICE, loadProfile, type Cost } from "../sim/profile.ts";
+import { probeCli } from "../tools/probe.ts";
+import { BENCHES, type Bench } from "./benches.ts";
+import { fitCadence } from "./cadence.ts";
+import { fitFinger } from "./finger.ts";
+import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
+
+interface Experiment {
+  id: string;
+  title: string;
+  crashes?: boolean;
+  /** the probe build or the date of the run that answered it: left out of the default batch */
+  measuredIn?: string;
+  requiresApi?: [string, string];
+  minutes: number;
+  watchInstructions: string | ((device: string) => string);
+  buildWithoutWatch?(device: string, from?: string): Promise<string>;
+  push(device: string, from?: string): Promise<string>;
+  read(device: string, offline: boolean): Promise<string>;
+}
+
+const labDir = (device: string) => join(ROOT, "out", "lab", device);
+const PROBE_PRG = join(PROBE_DIR, "bin", "MJProbe.prg");
+const PROBE_LOG = join(ROOT, "out", "device-logs", "MJPROBE.TXT");
+const FINGER_DIR = join(ROOT, "lab", "finger");
+const FINGER_LOG = "MJFINGER";
+const FEEL_DIR = join(ROOT, "lab", "feel");
+const FEEL_LOG = "MJFEEL";
+const HOLD_DIR = join(ROOT, "lab", "hold");
+const MIX_DIR = join(ROOT, "lab", "mix");
+const FONTSHEET_DIR = join(ROOT, "fixtures", "fontsheet");
+const LOG_DIR = join(ROOT, "out", "device-logs");
+const screenshotHow = (device: string) =>
+  device === DEFAULT_DEVICE
+    ? "BACK + LIGHT"
+    : "your screenshot Hot Key (assign one once in Settings > System > Hot Keys, e.g. START + DOWN; never hold LIGHT)";
+const instructionsFor = (e: Experiment, device: string) =>
+  typeof e.watchInstructions === "function" ? e.watchInstructions(device) : e.watchInstructions;
+
+// MJ Hold's "#S" lines and MJ Probe's launch, show and hide lines in watch
+// uptime order: on the fenix 9 Pro System.getTimer() runs from the watch's start
+// (MJ Probe logged "show at 17073084"), so both apps share one clock.
+export function holdTimeline(hold: string, probe: string): string[] {
+  const at = (l: string) => Number(/\bt=(\d+)/.exec(l)?.[1] ?? /^#I (?:show|hide) at (\d+)/.exec(l)?.[1] ?? NaN);
+  const lines = [
+    ...hold.split("\n").filter((l) => l.startsWith("#S ")).map((l) => ({ t: at(l), l: `hold   ${l.slice(3)}` })),
+    ...probe.split("\n").filter((l) => /^#I (launch|show at|hide at)/.test(l)).map((l) => ({ t: at(l), l: `probe  ${l.slice(3)}` })),
+  ];
+  const holdTimes = lines.filter((x) => x.l.startsWith("hold") && !Number.isNaN(x.t)).map((x) => x.t);
+  const [first, last] = [Math.min(...holdTimes), Math.max(...holdTimes)];
+  return lines.filter((x) => x.t >= first && x.t <= last).sort((a, b) => a.t - b.t).map((x) => x.l);
+}
+
+// "#B k=v k=v" lines: one record per line that has the bench's key.
+function benchLines(text: string, key: string): Record<string, string>[] {
+  const out: Record<string, string>[] = [];
+  for (const raw of text.split("\n")) {
+    const l = raw.trim();
+    if (!l.startsWith("#B ")) continue;
+    const kv: Record<string, string> = {};
+    for (const m of l.slice(3).matchAll(/(\w+)=(\S+)/g)) kv[m[1]!] = m[2]!;
+    if (kv[key] !== undefined) out.push(kv);
+  }
+  return out;
+}
+
+// The lines of a bench's last complete run in a log: from the last
+// "#B begin <id>" that a "#B done" follows, up to that "#B done".
+function benchRun(text: string, id: string): string | null {
+  const lines = text.split("\n").map((l) => l.trim());
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (lines[i] !== `#B begin ${id}`) continue;
+    const end = lines.indexOf("#B done", i);
+    if (end > i) return lines.slice(i + 1, end).join("\n");
+  }
+  return null;
+}
+
+// Compare a bench's watch run with the same probe PRG in the simulator.
+// Traces: the bench's standalone app in Garmin's simulator as a third opinion.
+async function garminLines(device: string, b: Bench): Promise<Record<string, string>[]> {
+  if (!b.project) return [];
+  const prg = join(labDir(device), `${b.id}-garmin.prg`);
+  const r = await buildAsync(join(ROOT, b.project), { device, out: prg });
+  if (!r.ok) return [];
+  const lines = await runInGarmin(prg, device, b.approxWatchSeconds * 3 + 10);
+  return benchLines(lines.join("\n"), b.key);
+}
+
+async function readTextBench(device: string, b: Bench, text: string): Promise<string> {
+  const run = benchRun(text, b.id);
+  const watch = run ? benchLines(run, b.key) : [];
+  if (!watch.length) return `${b.id}: no complete run in ${PROBE_LOG} yet (MJ Probe runs it after the probe; look for "#B done")`;
+  const s = new Session(PROBE_PRG, { deviceId: device });
+  s.start();
+  const done = () => benchRun(s.sim.log.map((l) => l.text).join("\n"), b.id) !== null;
+  if (b.input) {
+    s.sim.runUntil(s.sim.clock + 1800e6, () => s.sim.log.some((l) => l.text === `#B begin ${b.id}`));
+    s.run(b.input);
+  }
+  s.sim.runUntil(s.sim.clock + 1800e6, done);
+  const sim = done() ? benchLines(benchRun(s.sim.log.map((l) => l.text).join("\n"), b.id)!, b.key) : [];
+  const garmin = await garminLines(device, b);
+  const rows = watch.map((w) => {
+    const m = sim.find((x) => x[b.key] === w[b.key]), g = garmin.find((x) => x[b.key] === w[b.key]);
+    return { [b.key]: w[b.key], ...Object.fromEntries(b.metrics.map((k) => [k, { watch: w[k], sim: m?.[k] ?? null, garmin: g?.[k] ?? null }])) };
+  });
+  writeFileSync(join(labDir(device), `${b.id}.json`), JSON.stringify(rows, null, 2));
+  const out = [`${b.title}: watch / simulator / Garmin's simulator`];
+  for (const r of rows) for (const k of b.metrics) {
+    const v = r[k] as any;
+    const mark = v.sim === v.watch ? "same" : "DIFF";
+    out.push(`  ${b.key}=${r[b.key]} ${mark}\n    watch:  ${v.watch}${v.sim !== v.watch ? `\n    mj:     ${v.sim}` : ""}${v.garmin !== null && v.garmin !== v.watch ? `\n    garmin: ${v.garmin}` : ""}`);
+  }
+  return out.join("\n");
+}
+
+const caseLinesById = (run: string) => new Map([...run.matchAll(/^#Z (\d+) (.*)$/gm)].map((m) => [Number(m[1]), `${m[1]} ${m[2]}`]));
+
+// The fuzz stage: chunk checksums against Garmin's (built in at calibration),
+// then the cases of every chunk where the watch or this simulator differs.
+function readDigestBench(device: string, b: Bench, text: string): string {
+  // A run that died part way (the app closed) still has every chunk up
+  // to the one that killed it: read those.
+  let run = benchRun(text, b.id);
+  let partial = "";
+  let firstUnrunId = Infinity;
+  if (!run) {
+    const at = text.lastIndexOf(`#B begin ${b.id}`);
+    if (at >= 0) {
+      run = text.slice(at + `#B begin ${b.id}`.length);
+      const last = [...run.matchAll(/^#B c=(\d+)/gm)].pop();
+      firstUnrunId = last ? (Number(last[1]) + 1) * 64 : 0;
+      partial = ` (partial: the run stopped after chunk ${last?.[1] ?? "?"}; the next one, cases ${firstUnrunId}+, never reported)`;
+    }
+  }
+  const cal = readCalibration();
+  if (!run) return `${b.id}: no complete run in ${PROBE_LOG} yet`;
+  if (!cal) return `${b.id}: no calibration (run mj fuzz watch)`;
+  const watch = benchLines(run, b.key), wz = caseLinesById(run);
+  const s = new Session(PROBE_PRG, { deviceId: device });
+  s.start();
+  const simText = () => s.sim.log.map((l) => l.text).join("\n");
+  s.sim.runUntil(s.sim.clock + 1800e6, () => benchRun(simText(), b.id) !== null);
+  const simRun = benchRun(simText(), b.id) ?? "";
+  const mz = caseLinesById(simRun);
+  const known = readWatchCases();
+  const garmin = (id: number) => cal.garmin[id] ?? null;
+  // Both print a chunk's lines only where it differs from what the bench expects: the watch's last known lines.
+  const expected = (id: number) => known[id] ?? garmin(id);
+  const mine = (id: number) => mz.get(id) ?? expected(id);
+  const changedChunks = new Set([...wz.keys()].map((id) => Math.floor(id / CHUNK)));
+  const ids = new Set([...wz.keys(), ...mz.keys(), ...Object.keys(known).map(Number)]);
+  const rows: { id: number; what: string; watch: string | null; garmin: string | null; mj: string | null }[] = [];
+  for (const id of [...ids].filter((id) => id < firstUnrunId).sort((x, y) => x - y)) {
+    const w = wz.get(id) ?? (changedChunks.has(Math.floor(id / CHUNK)) ? garmin(id) : expected(id)), g = garmin(id), m = mine(id);
+    if (w !== g || m !== w) rows.push({ id, what: describeCase(id), watch: w, garmin: g, mj: m });
+  }
+  writeFileSync(join(labDir(device), `${b.id}.json`), JSON.stringify(rows, null, 2));
+  const nowKnown = { ...known };
+  for (const id of Object.keys(nowKnown)) if (changedChunks.has(Math.floor(Number(id) / CHUNK))) delete nowKnown[id];
+  for (const r of rows) if (r.watch !== null && r.watch !== r.garmin) nowKnown[r.id] = r.watch;
+  writeWatchCases(nowKnown);
+  const badW = new Set(rows.filter((r) => r.watch !== r.garmin).map((r) => Math.floor(r.id / CHUNK))).size;
+  const vsW = rows.filter((r) => r.mj !== r.watch), gvsW = rows.filter((r) => r.garmin !== r.watch);
+  const out = [`${b.title}${partial}: ${watch.length} chunks, ${changedChunks.size} changed since the last read; the watch differs from Garmin's simulator in ${badW}; ${gvsW.length} cases differ watch/Garmin, ${vsW.length} watch/mj`];
+  for (const r of vsW.slice(0, 40)) out.push(`  #${r.id} ${r.what}\n    watch:  ${r.watch}\n    mj:     ${r.mj}${r.garmin !== r.watch ? `\n    garmin: ${r.garmin}` : ""}`);
+  return out.join("\n");
+}
+
+function readBench(device: string, b: Bench, text: string): string {
+  const run = benchRun(text, b.id);
+  const watch = run ? benchLines(run, b.key) : [];
+  if (!watch.length) return `${b.id}: no complete run in ${PROBE_LOG} yet (MJ Probe runs it after the probe; look for "#B done")`;
+  const s = new Session(PROBE_PRG, { deviceId: device });
+  s.start();
+  const done = () => benchRun(s.sim.log.map((l) => l.text).join("\n"), b.id) !== null;
+  s.sim.runUntil(s.sim.clock + 1800e6, done);
+  if (!done()) return `${b.id}: the simulator did not finish the bench (${s.sim.crash ? s.sim.crash.kind + ": " + s.sim.crash.detail : "timed out"})`;
+  const sim = benchLines(benchRun(s.sim.log.map((l) => l.text).join("\n"), b.id)!, b.key);
+  const rows = watch.map((w) => {
+    const m = sim.find((x) => x[b.key] === w[b.key]);
+    return { [b.key]: w[b.key], ...Object.fromEntries(b.metrics.map((k) => [k, { watch: Number(w[k]), sim: m ? Number(m[k]) : null, ratio: m ? Math.round((Number(m[k]) / Number(w[k])) * 100) / 100 : null }])) };
+  });
+  writeFileSync(join(labDir(device), `${b.id}.json`), JSON.stringify(rows, null, 2));
+  const lines = rows.map((r) => `  ${b.key}=${r[b.key]}  ` + b.metrics.map((k) => { const v = r[k] as any; return `${k} watch ${v.watch} sim ${v.sim ?? "-"} (${v.ratio ?? "-"}x)`; }).join("  "));
+  return [`${b.title}: simulator / watch`, ...lines].join("\n");
+}
+
+// MJ Persist's first answer (1 UP: the stripes stayed, 2 DOWN: black) goes into the profile, which the simulator follows.
+function recordScreenKept(device: string, text: string): string | null {
+  const m = [...text.matchAll(/^#B s=stripes a=(\d)/gm)].pop();
+  if (!m || (m[1] !== "1" && m[1] !== "2")) return null;
+  const file = join(ROOT, "profiles", `${device}.json`);
+  if (!existsSync(file)) return null;
+  const p = JSON.parse(readFileSync(file, "utf8"));
+  const kept = m[1] === "1";
+  p.facts = { ...(p.facts ?? {}), screenKeptBetweenUpdates: kept, screenKeptBetweenUpdatesFrom: `MJ Persist, read ${new Date().toISOString().slice(0, 10)}` };
+  writeFileSync(file, JSON.stringify(p, null, 2));
+  return `MJ Persist: the screen ${kept ? "keeps" : "does not keep"} the last frame between updates (profiles/${device}.json facts.screenKeptBetweenUpdates)`;
+}
+
+const firstBenches = BENCHES.filter((b) => b.runsBeforeProbe);
+const laterBenches = BENCHES.filter((b) => !b.runsBeforeProbe);
+const benchMinutes = Math.ceil(BENCHES.reduce((s, b) => s + b.approxWatchSeconds, 0) / 60);
+const SIMULATED_SECONDS_PER_LOOP_TEST = 0.33;
+const PROBE_FIXED_SECONDS = 60;
+const probeMinutes = Math.ceil((LOOPS.length * SIMULATED_SECONDS_PER_LOOP_TEST + PROBE_FIXED_SECONDS) / 60);
+
+async function pullLog(app: string, dir: string, offline: boolean): Promise<void> {
+  if (offline) return;
+  const r = await deviceRun(["logs", app, dir]);
+  const got = r?.[`GARMIN/Apps/LOGS/${app}.TXT`];
+  if (!got || typeof got !== "object") throw new Error(`could not pull ${app}.TXT from the watch (${typeof got === "string" ? got : "no result"}); --offline reads the copy pulled earlier`);
+}
+
+function writeCosts(path: string, fit: Record<string, Cost>): string {
+  const profile = JSON.parse(readFileSync(path, "utf8"));
+  Object.assign(profile.costs, fit);
+  writeFileSync(path, JSON.stringify(profile, null, 2));
+  return `wrote ${Object.entries(fit).map(([k, c]) => `${k} = ${c.us} µs`).join(", ")} to ${path}`;
+}
+
+async function installDemo(device: string, dir: string, name: string): Promise<string> {
+  const prg = join(dir, "bin", `${name}.prg`);
+  const b = await buildAsync(dir, { device, out: prg, release: true });
+  if (!b.ok) throw new Error(`${name} didn't compile: ${b.errors.map((e) => e.message).join("; ") || b.raw}`);
+  const r = await deviceRun(["push", prg]);
+  if (!r.ok) throw new Error(`install failed: ${r.error}`);
+  return `installed ${name}`;
+}
+
+export const EXPERIMENTS: Experiment[] = [
+  {
+    id: "fontsheet",
+    title: "FontSheet: system font metrics and 5-page visual sheet (all fonts, justifications, clipping, transparency)",
+    minutes: 2,
+    watchInstructions: (device) =>
+      `Needs you, about 2 minutes. Open FontSheet: it logs every font's height and width, then shows 5 pages (0-4). Take a screenshot of page 0 with ${screenshotHow(device)}, press DOWN (or START) for the next page, and screenshot pages 1, 2, 3 and 4. Press BACK when done.`,
+    push: (device) => installDemo(device, FONTSHEET_DIR, "FontSheet"),
+    async read(device, offline) {
+      await pullLog("FONTSHEET", LOG_DIR, offline);
+      const file = join(LOG_DIR, "FONTSHEET.TXT");
+      if (!existsSync(file)) return "no FontSheet log yet";
+      const watch = readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l.startsWith("FONT "));
+      if (!watch.length) return "no FONT metric lines in FONTSHEET.TXT yet";
+      const prg = join(FONTSHEET_DIR, "bin", "FontSheet.prg");
+      const r = await buildAsync(FONTSHEET_DIR, { device, out: prg, release: true });
+      if (!r.ok) return `FontSheet watch metrics (${watch.length} lines), could not compile local PRG to compare`;
+      const s = new Session(prg, { deviceId: device }).start();
+      s.sim.runFor(500);
+      const sim = new Map(s.sim.log.map((l) => l.text).filter((l) => l.startsWith("FONT ")).map((l) => [l.split(" ")[1]!, l]));
+      const diffs = watch.filter((w) => sim.get(w.split(" ")[1]!) !== w);
+      const out = [`FontSheet: ${watch.length} font metric lines, ${diffs.length} differ from mj`];
+      for (const w of diffs) out.push(`  watch: ${w}\n  mj:    ${sim.get(w.split(" ")[1]!) ?? "-"}`);
+      out.push("Pull screenshots from GARMIN/SCRNSHOT (or GARMIN/ScreenShot) with `mj device ls GARMIN` and `mj device pull` to compare all 5 pages.");
+      return out.join("\n");
+    },
+  },
+  {
+    id: "size",
+    title: "MJ Size: does a PRG of 4 to 24 MB install and run, with the size in extended code, in resources, or both?",
+    requiresApi: ["Toybox", "Audio"],
+    measuredIn: "2026-11-29",
+    minutes: 10,
+    watchInstructions: `Needs you, about 10 minutes. After unplugging, open the apps list and note which of the ${SIZE_APPS.length} 'MJ Size' apps are there (${SIZE_APPS.map((a) => `${a.kind} ${a.mb}`).join(", ")} MB). Open each one that is, wait until it says 'done' (a few seconds), and press BACK. Tell Claude which were missing, refused to open, or showed an error.`,
+    async push(device) {
+      const apps = buildSizeApps(device);
+      const out: string[] = [];
+      for (const a of apps) {
+        const r = await deviceRun(["push", a.prg]);
+        out.push(`${sizeAppName(a.kind, a.mb)}: ${r.ok ? "installed" : `install failed: ${r.error}`}`);
+      }
+      return out.join("\n");
+    },
+    async read(_device, offline) {
+      const out = ["kind  MB   PRG MB  init->frame  used at start  code first/last/middle ms  resource first/last/middle ms"];
+      for (const { kind, mb } of SIZE_APPS) {
+          const name = sizeLogName(kind, mb);
+          try {
+            await pullLog(name, LOG_DIR, offline);
+          } catch (err) {
+            out.push(`${kind.padEnd(5)} ${String(mb).padStart(2)}  ${(err as Error).message}`);
+            continue;
+          }
+          const file = join(LOG_DIR, `${name}.TXT`);
+          const prgMb = (readPrgBytes(join(SIZE_DIR, sizeAppName(kind, mb), "bin", `${sizeAppName(kind, mb)}.prg`)) / 2 ** 20).toFixed(1);
+          if (!existsSync(file) || !readFileSync(file, "utf8").includes("#Z init")) {
+            out.push(`${kind.padEnd(5)} ${String(mb).padStart(2)}  ${prgMb.padStart(6)}  never ran`);
+            continue;
+          }
+          const z = readSizeLog(readFileSync(file, "utf8"));
+          const ms = (k: string) => /ms=(\d+)/.exec(z[`call ${k}`] ?? "")?.[1] ?? (z[`call ${k}`] ? "err" : "-");
+          out.push(`${kind.padEnd(5)} ${String(mb).padStart(2)}  ${prgMb.padStart(6)}  ${(/sinceInit=(\d+)/.exec(z.firstUpdate ?? "")?.[1] ?? "-").padStart(8)} ms  ${(/used=(\d+)/.exec(z.start ?? "")?.[1] ?? "-").padStart(10)}  ${ms("first")}/${ms("last")}/${ms("middle")}  ${ms("resFirst")}/${ms("resLast")}/${ms("resMiddle")}${z.done ? "" : "  (no done)"}`);
+      }
+      return out.join("\n");
+    },
+  },
+  {
+    id: "audio",
+    title: "MJ Audio: when the audio output goes cold, what a warm play costs after each silence, Opus against WAV, replaying a clip",
+    requiresApi: ["Toybox", "Audio"],
+    measuredIn: "2026-11-23",
+    minutes: 4,
+    watchInstructions: "Needs nobody: open MJ Audio and leave it about 4 minutes, until it says 'done'. It plays short beeps many times and a tune several times.",
+    async push(device) {
+      writeAudioApp(device);
+      return installDemo(device, AUDIO_APP_DIR, "MJAudio");
+    },
+    async read(device, offline) {
+      await pullLog("MJAUDIO", LOG_DIR, offline);
+      const file = join(LOG_DIR, "MJAUDIO.TXT");
+      if (!existsSync(file)) return "no MJ Audio log yet";
+      const log = parseProbeLog(readFileSync(file, "utf8"));
+      const out = Object.entries(log.async).flatMap(([test, lines]) => lines.map((l) => `  ${test} ${l}`));
+      if (!log.complete) return ["MJ Audio didn't finish (no '#I done'): profile not changed", ...out].join("\n");
+      const path = join(ROOT, "profiles", `${device}.json`);
+      const profile = JSON.parse(readFileSync(path, "utf8"));
+      const report: string[] = [];
+      fitAudioWarmth(log.async, profile.costs, (profile.facts ??= {}), report);
+      writeFileSync(path, JSON.stringify(profile, null, 2));
+      return [`MJ Audio: wrote facts.audioColdAfterMs = ${profile.facts.audioColdAfterMs} and the Opus results to ${path}`, ...report, ...out].join("\n");
+    },
+  },
+  {
+    id: "pool",
+    title: "MJ Pool: how big the graphics pool is in 16-bit and default buffers, what a load past it does, when dropped bitmaps come back and which go first, whether one resource loaded twice shares a copy, and how a held set of frames bigger than the pool plays",
+    minutes: 2,
+    watchInstructions: "Needs nobody: open MJ Pool and leave it until it says 'done' (about 2 minutes). If it closes by itself, open it again: it carries on after the step that stopped it.",
+    async push(device) {
+      writePoolApp(device);
+      return installDemo(device, POOL_APP_DIR, "MJPool");
+    },
+    async read(device, offline) {
+      await pullLog(POOL_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${POOL_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Pool log yet";
+      const text = readFileSync(log, "utf8");
+      const fit = fitPool(text);
+      const path = join(ROOT, "profiles", `${device}.json`);
+      if (!fit || !existsSync(path)) return `${readPool(text)}\n(profile not changed: ${fit ? "this watch has none yet" : "the run doesn't bound the pool"})`;
+      const profile = JSON.parse(readFileSync(path, "utf8"));
+      (profile.limits ??= {}).graphicsPool = fit.bytes;
+      (profile.facts ??= {}).graphicsPool = `at least ${fit.atLeast}, less than ${fit.below} bytes (MJ Pool)`;
+      writeFileSync(path, JSON.stringify(profile, null, 2));
+      return `${readPool(text)}\nwrote limits.graphicsPool = ${fit.bytes} to ${path}`;
+    },
+  },
+  {
+    id: "film",
+    title: "MJ Film: what loading and first drawing a film frame costs by packing, size and content, with the pool empty or full and with and without music, and how fast Monkey Motion plays",
+    minutes: 6,
+    watchInstructions: "Needs nobody: open MJ Film, lay the watch face up and leave it until it says 'done' (about 5 minutes; a tune plays twice). If it closes by itself, open it again: it carries on after the step that stopped it.",
+    async push(device) {
+      writeFilmApp(device);
+      return installDemo(device, FILM_APP_DIR, FILM_APP);
+    },
+    async read(device, offline) {
+      await pullLog(FILM_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${FILM_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Film log yet";
+      const watch = parseFilmLog(readFileSync(log, "utf8"));
+      if (!watch) return "no '#F begin' in the MJ Film log yet";
+      const prg = join(FILM_APP_DIR, "bin", `${FILM_APP}.prg`);
+      if (!existsSync(prg)) return "MJ Film log found, but not the build it came from (run mj lab push film first)";
+      const stored = storedBitmaps(prg, device);
+      const path = join(ROOT, "profiles", `${device}.json`);
+      const profile = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+      const firmware: string | undefined = watch.firmware ?? profile?.measuredOn?.firmware;
+      const moved = firmware !== profile?.measuredOn?.firmware;
+      const fit = profile && firmware && !moved ? fitDecode(device, watch, stored, firmware) : null;
+      const head = [profile && moved ? `MJ Film ran on firmware ${firmware}, the profile is from ${profile.measuredOn?.firmware}: profile not changed. Run and read MJ Probe first, then read this again` : "MJ Film has no complete silent pass, or this watch has no profile yet: profile not changed"];
+      if (fit) {
+        Object.assign(profile.costs, fit.costs);
+        (profile.facts ??= {}).decodeFirmware = firmware;
+        writeFileSync(path, JSON.stringify(profile, null, 2));
+        head.splice(0, 1, `decode costs, written to ${path}:`, ...fit.report.map((l) => `  ${l}`));
+      }
+      const r = filmReport(device, watch, simFilmLog(prg, device), stored);
+      writeFileSync(join(labDir(device), "film.json"), JSON.stringify(r.json, null, 2));
+      return [...head, r.text].join("\n");
+    },
+  },
+  {
+    id: "speed",
+    title: "MJ Speed: times several hundred random scenes and sweeps presentation, transparency, small sprites, layers, first draws and the calls mj guesses",
+    minutes: 17,
+    watchInstructions: "Needs nobody: turn on Do Not Disturb, open MJ Speed, lay the watch face up and leave it until it says 'done' (about 17 minutes, or 3 when built with --from music; a tune plays for the last few). The most useful parts run first, so stopping early with BACK still helps. If it closes by itself, open it again: it carries on after the step that stopped it.",
+    buildWithoutWatch: async (device, from) => `${(await buildSpeedApp(device, from)).report}\nbuilt ${SPEED_PRG}`,
+    async push(device, from) {
+      const report = speedIsBuilt(device, from) ? "already built and checked" : (await buildSpeedApp(device, from)).report;
+      const r = await deviceRun(["push", SPEED_PRG]);
+      if (!r.ok) throw new Error(`install failed: ${r.error}`);
+      return `${report}\ninstalled MJSpeed`;
+    },
+    async read(device, offline) {
+      await pullLog(SPEED_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${SPEED_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Speed log yet";
+      const path = join(ROOT, "profiles", `${device}.json`);
+      const saved = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+      const { text, json, refit } = readSpeed(readFileSync(log, "utf8"), device, saved);
+      const file = join(labDir(device), "speed.json");
+      writeFileSync(file, JSON.stringify({ ...json, refit }));
+      const out = [text, "", `Every cell, with its pixels and first draws: ${file}`, ""];
+      if (typeof refit === "string") return [...out, `profile not changed: ${refit}`].join("\n");
+      const { before, after } = refit.heldOut, percent = (x: number) => `${(100 * x).toFixed(2)}%`;
+      const errors = `on the scenes left out of the fit, the refitted costs are off by ${percent(after)} and the profile's by ${percent(before)}`;
+      out.push(...refit.report);
+      const changed = refit.better ? refit.costs : refit.recheckedOlder;
+      if (!Object.keys(changed).length) return [...out, `profile not changed: ${errors}`].join("\n");
+      Object.assign(saved.costs, changed);
+      (saved.facts ??= {}).speedFirmware = saved.measuredOn.firmware;
+      writeFileSync(path, JSON.stringify(saved, null, 2));
+      return [...out, refit.better ? `costs written to ${path}: ${errors}` : `kept the costs from the older firmware and marked them as checked on ${saved.measuredOn.firmware} in ${path}: ${errors}`].join("\n");
+    },
+  },
+  {
+    id: "pages",
+    title: "MJ Pages: is (:extendedCode) charged to app memory, and what does running from its pages cost?",
+    minutes: 1,
+    watchInstructions: "Needs nobody: open MJ Pages and leave it until it says 'done' (under a minute).",
+    async push(device) {
+      writePagesApp(device);
+      return installDemo(device, PAGES_APP_DIR, "MJPages");
+    },
+    async read(device, offline) {
+      await pullLog(PAGES_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${PAGES_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Pages log yet";
+      const prg = join(PAGES_APP_DIR, "bin", "MJPages.prg");
+      if (!existsSync(prg)) return "MJ Pages log found, but not the build it came from (run mj lab push pages first)";
+      const p = parsePrg(new Uint8Array(readFileSync(prg)));
+      return readPages(readFileSync(log, "utf8"), mjPagesLines(prg, device), p.code.length - (p.extCodeBase ?? p.code.length));
+    },
+  },
+  {
+    id: "mix",
+    title: "MJ Mix: does the watch's music player keep playing over an app's sound effects?",
+    requiresApi: ["Toybox", "Audio"],
+    measuredIn: "2026-11-23",
+    minutes: 2,
+    watchInstructions: "Needs you, and a track in the watch's music player (skip it if the watch has no music). Start a track in the music player, then open MJ Mix. It beeps every second; after about 8 s it asks what the music did (UP kept playing, DOWN stopped, START got quieter). It then stops the beeps and asks again. Press BACK to leave MJ Mix and tell Claude whether the music came back by itself.",
+    push: (device) => installDemo(device, MIX_DIR, "MJMix"),
+    async read(_device, offline) {
+      await pullLog("MJMIX", LOG_DIR, offline);
+      const log = join(LOG_DIR, "MJMIX.TXT");
+      if (!existsSync(log)) return "no MJ Mix log yet";
+      const lines = readFileSync(log, "utf8").split("\n").filter((l) => l.startsWith("#M "));
+      const answers = ["none", "UP", "DOWN", "START"];
+      const said = lines.filter((l) => /^#M q=/.test(l)).map((l) => { const m = /q=(\d) a=(\d)/.exec(l)!; return `  ${m[1] === "0" ? "during the beeps" : "after the beeps"}: ${answers[Number(m[2])]}`; });
+      const plays = lines.filter((l) => l.startsWith("#M play")).map((l) => Number(/ms=(\d+)/.exec(l)?.[1]));
+      return [`MJ Mix: ${plays.length} beeps, play() ${Math.min(...plays)}-${Math.max(...plays)} ms`, ...said].join("\n");
+    },
+  },
+  {
+    id: "drag",
+    title: "MJ Drag: what a finger dragging on the screen costs an app's frames, by frame length, draw kind, loop style and finger",
+    measuredIn: "2026-12-15",
+    minutes: 6,
+    watchInstructions: "Needs you, about 5 minutes, with the watch on a table. Open MJ Drag and follow the prompt at the top of the screen, with your finger in the lower half; each one changes with a buzz. HANDS OFF: lift your finger. FAST CIRCLES: big fast circles, about two a second. WIGGLE: short quick left-right wiggles, a few times a second, like steering hard. STEER: slow left-right sweeps across the screen, about one a second, like steering a gentle bend. HOLD STILL: rest a finger on the screen without moving it. Keep a moving finger moving for the whole prompt. It shows 'done' after 65 prompts. Press BACK.",
+    push: (device) => installDemo(device, DRAG_DIR, "MJDrag"),
+    async read(device, offline) {
+      await pullLog(DRAG_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${DRAG_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Drag log yet";
+      const latest = readFileSync(log, "utf8").split("#D begin").at(-1) ?? "";
+      const watch = dragRows(latest);
+      if (!watch.length) return "no #D lines in MJDRAG.TXT yet";
+      const fit = latest.includes("#D done") ? fitDrag(watch) : null;
+      const path = join(ROOT, "profiles", `${device}.json`);
+      const head: string[] = [];
+      if (!fit) head.push("MJ Drag didn't finish, or counted no drag events: profile not changed");
+      else if (existsSync(path)) {
+        head.push(writeCosts(path, fit));
+      }
+      const prg = join(DRAG_DIR, "bin", "MJDrag.prg");
+      const b = await buildAsync(DRAG_DIR, { device, out: prg, release: true });
+      const sim = b.ok ? simDragRows(prg, device, watch) : [];
+      writeFileSync(join(labDir(device), "drag.json"), JSON.stringify({ watch, sim }, null, 2));
+      return [...head, dragReport(watch, sim)].join("\n");
+    },
+  },
+  {
+    id: "finger",
+    title: "MJ Finger: can an app read a moving finger, the wrist or a breath without the cost of drag events?",
+    measuredIn: "2026-12-18",
+    minutes: 4,
+    watchInstructions: "Needs you, about 3.5 minutes. Open MJ Finger and do the one thing written at the top of the screen; it buzzes when that changes. Keep drawing circles until the first buzz. The green ring shows how far it is.",
+    push: (device) => installDemo(device, FINGER_DIR, "MJFinger"),
+    async read(device, offline) {
+      await pullLog(FINGER_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${FINGER_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Finger log yet";
+      const lines = readFileSync(log, "utf8").split("#F begin").at(-1)!.split(/\r?\n/).filter((l) => /^#[FPWMN] /.test(l) && !l.startsWith("#F go "));
+      if (!lines.length) return "MJ Finger was opened, but no finger moved";
+      const fit = fitFinger(lines.join("\n"));
+      const path = join(ROOT, "profiles", `${device}.json`);
+      return [...(fit && existsSync(path) ? [writeCosts(path, fit)] : []), ...lines].join("\n");
+    },
+  },
+  {
+    id: "feel",
+    title: "MJ Feel: steering by touch, by compass and by breath, and whether a busy app or music freezes the compass",
+    minutes: 3,
+    watchInstructions: "Needs you, about 3 minutes. Open MJ Feel. START or DOWN goes to the next screen, UP goes back, BACK leaves. 1. Hold the left or right side of the screen: the view turns while you hold. 2. Keep turning the watch slowly until it says which parts froze, 24 seconds. 3. Turn around slowly: the view follows; tap to make the way you hold the watch the middle. 4. Blow on the watch.",
+    push: (device) => installDemo(device, FEEL_DIR, "MJFeel"),
+    async read(_device, offline) {
+      await pullLog(FEEL_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${FEEL_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Feel log yet";
+      const lines = readFileSync(log, "utf8").split("#V begin").at(-1)!.split(/\r?\n/).filter((l) => /^#[VHBC] /.test(l));
+      return lines.join("\n") || "MJ Feel was opened, but no screen was used";
+    },
+  },
+  {
+    id: "hold",
+    title: "MJ Hold: does the watch keep an app suspended while another runs?",
+    minutes: 3,
+    watchInstructions: "Needs you, before MJ Probe's run. Open every app the same way (hold the apps shortcut key, as you open WristDoom). 1. Open MJ Hold; it says NEW START. 2. Open MJ Probe and press UP within 5 s. 3. Open MJ Hold again: does it say NEW START or CAME BACK? Take a screenshot (BACK + LIGHT). 4. Press BACK in MJ Hold to exit it. 5. Open MJ Probe, press UP within 5 s. 6. Open MJ Hold again (it should say NEW START now) and press BACK.",
+    measuredIn: "f51d88cf3d",
+    push: (device) => installDemo(device, HOLD_DIR, "MJHold"),
+    async read(_device, offline) {
+      await pullLog("MJHOLD", LOG_DIR, offline);
+      await pullLog("MJPROBE", LOG_DIR, offline);
+      const holdLog = join(LOG_DIR, "MJHOLD.TXT");
+      if (!existsSync(holdLog)) return "no MJ Hold log yet";
+      const probe = existsSync(PROBE_LOG) ? readFileSync(PROBE_LOG, "utf8") : "";
+      return ["MJ Hold and MJ Probe, in watch uptime order:", ...holdTimeline(readFileSync(holdLog, "utf8"), probe).map((l) => `  ${l}`)].join("\n");
+    },
+  },
+  {
+    id: "probe",
+    title: `MJ Probe: per-call costs, frames, JPEG playback, sounds, sensors, fonts${BENCHES.length ? `, then ${BENCHES.map((b) => b.id).join(", ")}` : ""}`,
+    minutes: probeMinutes + benchMinutes,
+    watchInstructions: (device) => `First the part that needs you (about 5 minutes; skip the pages a run already covered): open MJ Probe and press UP within 5 s. That opens the look pages without the run; UP and DOWN turn them, and page 1 comes back round to 22. Take a screenshot of each with ${screenshotHow(device)}: 7 colour charts (drawn directly on top, through one buffer format below), stripes drawn once (do they stay?), anti-aliased floor and ceiling (faint lines?), 3 input pages (press DOWN 5 times on each, about a second apart; the page turns by itself after the fifth; no screenshot needed), 2 pages of 4-bit strips at three widths, 4 pages of see-through red over stripes (pages 15-18), white anti-aliased triangles (page 20, three UPs from page 0), blend modes inside buffers and on bitmap draws (page 21, two UPs from page 0), and colour ramps (page 22, one UP from page 0, for bun tools/dither.ts). Page 19 plays every built-in tone for the Mac's microphone: put the watch next to the Mac, start \`bun tools/tones.ts record --write\` there, then press START on the watch (about a minute, in a quiet room). The watch's tones setting has to be on for it; with it off the page shows 'tones OFF', and a run then checks that playTone stays silent. Press BACK to leave. Then the run, which needs nobody: turn on Do Not Disturb (an alert or the hourly chime lands in the middle of a timing) and open MJ Probe again.${firstBenches.length ? ` It starts with ${firstBenches.map((b) => b.title).join(", ")}: answer its questions on the watch (UP, DOWN or START; about a minute). Then take the watch off and lay it face up, so turning your wrist can't dim or pause it. It` : " Take the watch off and lay it face up, so turning your wrist can't dim or pause it. It"} starts by itself after 5 s, beeps and vibrates, shows test cards and says 'done'${laterBenches.length ? `; then it runs ${laterBenches.map((b) => b.id).join(", ")} by itself until it says 'ALL DONE' in green` : ""}. Don't touch it until then.`,
+    async push(device) {
+      await probeCli(["push"], { device }); // throws if the copy failed
+      const build = existsSync(PROBE_PRG + ".build") ? readFileSync(PROBE_PRG + ".build", "utf8").trim() : "?";
+      return `MJ Probe build ${build} is on the watch${BENCHES.length ? `, with ${BENCHES.map((b) => b.id).join(", ")}` : ""}`;
+    },
+    async read(device, offline) {
+      await pullLog("MJPROBE", join(ROOT, "out", "device-logs"), offline);
+      if (!existsSync(PROBE_LOG)) return `no probe log at ${PROBE_LOG}`;
+      const out: string[] = [];
+      let fitError: Error | undefined;
+      try {
+        await probeCli(["read", PROBE_LOG], { device });
+        await probeCli(["compare", PROBE_LOG], { device });
+        out.push(`fitted profiles/${device}.json (see the compare table above)`);
+      } catch (err) {
+        fitError = err as Error;
+        out.push(`probe: ${fitError.message}`);
+      }
+      const text = readFileSync(PROBE_LOG, "utf8");
+      const kept = recordScreenKept(device, text);
+      if (kept) out.push(kept);
+      for (const b of BENCHES) out.push(b.compare === "text" ? await readTextBench(device, b, text) : b.compare === "digest" ? readDigestBench(device, b, text) : readBench(device, b, text));
+      if (fitError) throw new Error(`the probe fit failed, so this run isn't marked read:\n${out.join("\n")}`);
+      return out.join("\n");
+    },
+  },
+  {
+    id: "hunt",
+    title: "MJ Hunt: fuzz cases left out of MJ Probe, one at a time",
+    crashes: true,
+    minutes: 2,
+    watchInstructions: "When a crash is OK: open MJ Hunt and leave it until 'hunt done'. If it stops early, open it again: it carries on with the next case.",
+    async push(device) {
+      const prg = await writeHunt(device);
+      const r = await deviceRun(["push", prg]);
+      if (!r.ok) throw new Error(`install failed: ${r.error}`);
+      return `installed MJ Hunt (${readUnsafe().ids.length} cases)`;
+    },
+    async read(device, offline) {
+      const dir = join(ROOT, "out", "device-logs");
+      await pullLog("MJHUNT", dir, offline);
+      const f = join(dir, "MJHUNT.TXT");
+      if (!existsSync(f)) return "no MJ Hunt log yet";
+      const text = readFileSync(f, "utf8");
+      const cal = readCalibration();
+      const u = readUnsafe();
+      const crashed = [...text.matchAll(/^#H crashed (\d+)/gm)].map((m) => Number(m[1]));
+      const ok = new Map([...text.matchAll(/^#H ok (\d+) (.*)$/gm)].map((m) => [Number(m[1]), `${m[1]} ${m[2]}`]));
+      // a try with no ok and no later restart: the run that's still in that case
+      const tries = [...text.matchAll(/^#H try (\d+)/gm)].map((m) => Number(m[1]));
+      const lastTry = tries[tries.length - 1];
+      const hanging = lastTry !== undefined && !ok.has(lastTry) && !crashed.includes(lastTry) ? [lastTry] : [];
+      const bad = [...new Set([...crashed, ...hanging])];
+      u.crashed = [...new Set([...u.crashed, ...bad])].sort((a, b) => a - b);
+      u.ids = u.ids.filter((id) => !ok.has(id) && !bad.includes(id));
+      writeUnsafe(u);
+      const out = [`MJ Hunt: ${ok.size} cases ran, ${bad.length} did not finish${u.ids.length ? `, ${u.ids.length} still untried` : ""}`];
+      for (const id of bad) out.push(`  CRASH #${id} ${describeCase(id)} (Garmin's simulator: ${cal?.garmin[id] ?? "?"})`);
+      for (const [id, line] of ok) {
+        const g = cal?.garmin[id];
+        if (g && g !== line) out.push(`  #${id} ${describeCase(id)}\n    watch:  ${line}\n    garmin: ${g}`);
+      }
+      await writeWatchBench(device);
+      out.push("rebuilt the fuzz stage without the crashing cases: rebuild MJ Probe (mj probe build) to carry it");
+      return out.join("\n");
+    },
+  },
+  {
+    id: "risky",
+    title: "MJ Risk: watchdog, timers, stack, memory limits, WristDoom's sound bursts (crashes on purpose)",
+    crashes: true,
+    minutes: 5 + Math.round((BURST_CELLS.length * BURST_CELL_MS) / 60000),
+    watchInstructions: `When a crash is OK: open MJ Risk, press START for each test; reopen it after each crash. If the watch freezes, hold LIGHT ~15 s. Its last test, audioBurst, plays WristDoom's sounds in ${BURST_CELLS.length} settings of ${BURST_CELL_MS / 1000} s each (about ${Math.round((BURST_CELLS.length * BURST_CELL_MS) / 60000)} minutes) and needs nobody: lay the watch down and leave it until MJ Risk says "audioBurst survived". If the watch crashes or restarts, open MJ Risk again and press START: it carries on from the setting after the one that crashed.`,
+    async push(device) {
+      await probeCli(["risky", "push"], { device });
+      return "installed MJ Risk";
+    },
+    async read(device) {
+      await probeCli(["read-risky"], { device });
+      return `limits written to profiles/${device}.json`;
+    },
+  },
+];
+
+function pick(ids: string[], crash: boolean, device: string): Experiment[] {
+  if (ids.length && ids[0] !== "all") {
+    const out = ids.map((id) => EXPERIMENTS.find((e) => e.id === id) ?? (() => { throw new Error(`no experiment ${id} (have: ${EXPERIMENTS.map((e) => e.id).join(", ")})`); })());
+    return out;
+  }
+  const prof = loadProfile(device);
+  const api = loadApi();
+  return EXPERIMENTS.filter((e) => (crash || !e.crashes) && !e.measuredIn && (!e.requiresApi || apiHas(api, e.requiresApi[0], e.requiresApi[1], prof.ciqVersion)));
+}
+
+export async function labCli(pos: string[], flags: Record<string, string | boolean>) {
+  const device = (flags.device as string) ?? DEFAULT_DEVICE;
+  const sub = pos[0] ?? "plan";
+  if (sub === "read" && pos[1] === "cadence") {
+    if (pos.length !== 2 || typeof flags.from !== "string") throw new Error("usage: mj lab read cadence --from FILE [--write] [--device ID]");
+    const path = join(ROOT, "profiles", `${device}.json`);
+    const profile = JSON.parse(readFileSync(path, "utf8"));
+    if (profile.device !== device || !profile.measuredOn?.firmware) throw new Error("cadence requires a measured profile for this device");
+    const data: unknown = JSON.parse(readFileSync(flags.from, "utf8"));
+    const costs = fitCadence(data, device, profile.measuredOn.firmware, profile.costs);
+    if (flags.write) {
+      Object.assign(profile.costs, costs);
+      writeFileSync(path, JSON.stringify(profile, null, 2));
+    }
+    console.log(JSON.stringify(costs, null, 2));
+    return;
+  }
+  const list = pick(pos.slice(1), !!flags.crash, device);
+  const from = typeof flags.from === "string" ? flags.from : undefined;
+  if (from !== undefined && list.some((e) => e.id !== "speed")) throw new Error("--from PART is for MJ Speed: mj lab build|push speed --from PART");
+  mkdirSync(labDir(device), { recursive: true });
+  const statePath = join(labDir(device), "state.json");
+  const state: Record<string, { pushed?: string; read?: string }> = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : {};
+  const save = () => writeFileSync(statePath, JSON.stringify(state, null, 2));
+  switch (sub) {
+    case "plan": {
+      const devFlag = device === DEFAULT_DEVICE ? "" : ` --device ${device}`;
+      console.log(`On the ${device}, after \`mj lab push${devFlag}${flags.crash ? " --crash" : ""}\`:`);
+      list.forEach((e, i) => console.log(`${i + 1}. ${e.title} (~${e.minutes} min)${e.crashes ? " [crashes the watch]" : ""}\n   ${instructionsFor(e, device)}${state[e.id]?.pushed ? `\n   installed ${state[e.id]!.pushed}` : ""}`));
+      console.log(`Then plug in and run: mj lab read${pos.length > 1 ? " " + pos.slice(1).join(" ") : ""} --device ${device}`);
+      return;
+    }
+    case "build": {
+      for (const e of list) console.log(`== ${e.id}\n${e.buildWithoutWatch ? await e.buildWithoutWatch(device, from) : "built by mj lab push"}`);
+      return;
+    }
+    case "push": {
+      const failed: string[] = [];
+      for (const e of list) {
+        console.log(`== ${e.id}`);
+        try {
+          console.log(await e.push(device, from));
+          state[e.id] = { ...state[e.id], pushed: new Date().toISOString() };
+          save();
+        } catch (err) {
+          console.log(`FAILED: ${(err as Error).message}`);
+          failed.push(e.id);
+        }
+      }
+      if (failed.length) {
+        console.log(`\nNOT INSTALLED: ${failed.join(", ")}. Don't run ${failed.length > 1 ? "them" : "it"}: the watch has the old build. Plug in (mj device wait) and push again.`);
+        process.exitCode = 1;
+        return;
+      }
+      console.log("\nOn the watch:");
+      list.forEach((e, i) => console.log(`${i + 1}. ${e.title}: ${instructionsFor(e, device)}`));
+      return;
+    }
+    case "read": {
+      // The watch itself going down leaves no CIQ_LOG entry, only a firmware
+      // record: report any since this batch was pushed.
+      {
+        const fc = flags.offline ? null : await deviceRun(["crashes"]);
+        const since = Math.min(...list.map((e) => Date.parse(state[e.id]?.pushed ?? "") || Infinity));
+        const recent = fc?.ok ? (fc.crashes as { ms: number; time: string; cause: string; rtl?: string; text: string[] }[]).filter((c) => c.ms >= since) : [];
+        for (const c of recent) console.log(`THE WATCH CRASHED at ${c.time}: ${c.cause}${c.rtl ? ` ${c.rtl}` : ""}${c.text.length ? `, text in its registers: ${c.text.map((t) => JSON.stringify(t)).join(" ")}` : ""} (mj device crashes)`);
+      }
+      // Without the watch, every read falls back to logs pulled earlier,
+      // which looks like a stale or missing run: say so up front.
+      if (!flags.offline) {
+        const probe = await deviceRun(["ls", "GARMIN/Apps/LOGS"]);
+        if (!probe.ok) {
+          console.log(`no watch connected (${probe.error}): plug it in, or wait with \`mj device wait\`. Pass --offline to process the logs pulled earlier.`);
+          return;
+        }
+      }
+      for (const e of list) {
+        console.log(`== ${e.id}`);
+        try {
+          console.log(await e.read(device, !!flags.offline));
+          state[e.id] = { ...state[e.id], read: new Date().toISOString() };
+          save();
+        } catch (err) {
+          console.log(`failed: ${(err as Error).message}`);
+        }
+      }
+      return;
+    }
+    default:
+      console.log("usage: mj lab plan | build [ids] | push [ids] | read [ids] [--offline]   [--device ID] [--crash]");
+  }
+}

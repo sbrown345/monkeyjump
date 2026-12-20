@@ -1,0 +1,77 @@
+import { expect, test } from "bun:test";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { buildCold } from "../src/build/build.ts";
+import { ensureDevKey, keySigner } from "../src/build/keys.ts";
+import { lint } from "../src/lint/lint.ts";
+import { parsePrg, signerOf } from "../src/prg/reader.ts";
+
+test("when monkeyc crashes on `new X(...) has :m`, the build names the line", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-newhas-"));
+  try {
+    cpSync(join(import.meta.dir, "..", "fixtures", "arity"), dir, { recursive: true, filter: (p) => !p.includes("/bin") });
+    const app = join(dir, "source", "ArityApp.mc");
+    const lines = readFileSync(app, "utf8").split("\n");
+    const at = lines.findIndex((l) => l.includes("System.println(Math.sqrt(4.0));"));
+    lines.splice(at + 1, 0, '        System.println(new WatchUi.Menu2({ :title => "t" }) has :noSuchMember);');
+    writeFileSync(app, lines.join("\n"));
+    const r = buildCold(dir, { out: join(dir, "bin", "A.prg") });
+    expect(r.ok).toBe(false);
+    expect(r.errors).toContainEqual(expect.objectContaining({ file: join("source", "ArityApp.mc"), line: at + 2 }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);
+
+test("a built PRG names the key that signed it, so a push can tell a different signer", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-signer-"));
+  const saved = process.env.CIQ_KEY;
+  try {
+    const pem = join(dir, "key.pem"), der = join(dir, "key.der");
+    execFileSync("openssl", ["genrsa", "-out", pem, "4096"], { stdio: "pipe" });
+    execFileSync("openssl", ["pkcs8", "-topk8", "-inform", "PEM", "-outform", "DER", "-in", pem, "-out", der, "-nocrypt"], { stdio: "pipe" });
+    process.env.CIQ_KEY = der;
+    cpSync(join(import.meta.dir, "..", "fixtures", "arity"), join(dir, "app"), { recursive: true, filter: (p) => !p.includes("/bin") });
+    const r = buildCold(join(dir, "app"), { out: join(dir, "A.prg") });
+    expect(r.ok).toBe(true);
+    expect(signerOf(parsePrg(readFileSync(join(dir, "A.prg"))))).toBe(keySigner(der));
+  } finally {
+    if (saved === undefined) delete process.env.CIQ_KEY;
+    else process.env.CIQ_KEY = saved;
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);
+
+test("CIQ_KEY naming a missing file stops the build instead of signing with another key", () => {
+  const saved = process.env.CIQ_KEY;
+  process.env.CIQ_KEY = join(tmpdir(), "mj-no-such-key.der");
+  try {
+    expect(() => ensureDevKey()).toThrow(/doesn't exist/);
+  } finally {
+    if (saved === undefined) delete process.env.CIQ_KEY;
+    else process.env.CIQ_KEY = saved;
+  }
+});
+
+test("lint lets an app build Position.Location values without Positioning, and wants it to read the position", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-position-"));
+  try {
+    const lintWith = (line: string) => {
+      cpSync(join(import.meta.dir, "..", "fixtures", "arity"), join(dir, "app"), { recursive: true, filter: (p) => !p.includes("/bin") });
+      const app = join(dir, "app", "source", "ArityApp.mc");
+      const lines = readFileSync(app, "utf8").split("\n");
+      lines.splice(lines.findIndex((l) => l.includes("System.println(Math.sqrt(4.0));")) + 1, 0, line);
+      writeFileSync(app, lines.join("\n"));
+      const r = buildCold(join(dir, "app"), { out: join(dir, "A.prg") });
+      expect(r.ok).toBe(true);
+      const prg = parsePrg(readFileSync(join(dir, "A.prg")));
+      return lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule === "permission").map((f) => f.message);
+    };
+    expect(lintWith('        System.println(new Toybox.Position.Location({ :latitude => 51.5, :longitude => -0.1, :format => :degrees }).toDegrees());')).toEqual([]);
+    expect(lintWith("        System.println(Toybox.Position.getInfo());").join()).toContain("Positioning");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);

@@ -1,0 +1,28 @@
+# Finding out why an app misbehaves
+
+Use these script steps before adding `println`s. They work inside any `mj run` script and are described in full in mj's README.md (the folder `mj version` prints), "Debugging an app".
+
+Paths start at `app`, `view` (the top view), `delegate`, `$` (globals) or a module name, then add `.field` and `[index]`: `view.mScore`, `app.mState[2]`, `Util.counter`.
+
+| Step | Does |
+| --- | --- |
+| `inspect PATH [depth]` | prints a value, objects one level deep by default |
+| `watch PATH` | logs each change of a value, with its watch time |
+| `call PATH [args]` | runs a method as a callback: `call view.reset 3` |
+| `set PATH VALUE` | writes a field or element, running no app code |
+| `until PATH OP V [10s]` | runs until a value compares true |
+| `break FILE:LINE [if PATH OP V]` | a log-point: stack and locals each time the line runs |
+| `until break [10s]` | runs until the next breakpoint hit |
+| `timeline on` … `timeline dump out/t.jsonl` | callbacks, frames, view changes, logs and crashes in watch time |
+| `checkpoint NAME out/a.json` / `restore out/a.json` | saves the run so far and replays it to the same state, even in a later `mj run` |
+
+`mj run <app> "<steps>" --timeline out/t.jsonl` records the whole run from launch.
+
+## How to use them
+
+- Reproduce first: a script that shows the bug, ending in `expect` so it exits 1 while the bug is there.
+- Then add `watch`, `break` or `inspect` to the same script and narrow down where the state goes wrong.
+- Get to a slow-to-reach state once, `checkpoint` it to a file, and start each later run with `restore`.
+- `call` and `set` are for poking at state. They don't prove a fix, because a user can't do either. Prove the fix with the input a user would give.
+- Storage across launches: `--storage out/s.json` keeps `Application.Storage` between runs, and the `relaunch` step reopens the app with it. Crashes that only happen on the second launch show up this way.
+- Older firmware: `--ciq 5.2.0` hides newer APIs, as an older watch would.

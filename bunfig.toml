@@ -1,0 +1,3 @@
+[test]
+# Only this repo's tests (out/ holds extracted projects with their own).
+root = "./test"

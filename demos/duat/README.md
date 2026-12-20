@@ -1,0 +1,28 @@
+# Duat
+
+A first-person tomb crawler: a complete game on the [RayCrawl](../raycrawl) renderer. It has doors, keyed seals, sliding secret walls, three kinds of demon with their own attacks, pickups, a HUD, and title, pause, death and stats screens. All art is drawn in code when the game loads, so it needs no image files.
+
+## What to read
+
+| File | What it shows |
+| --- | --- |
+| [`source/Duat.mc`](source/Duat.mc) | The view: walls drawn as column slices (`drawWalls`), sprites clipped against a per-column depth buffer (`drawSprites`), the weapon and HUD, and detail levels that change the column width (`setDetail`). |
+| [`source/Art.mc`](source/Art.mc) | Every texture and sprite drawn into `BufferedBitmap`s, one piece per frame (`step`), so loading never runs long enough to trip the watchdog. |
+| [`source/World.mc`](source/World.mc) | Movement, collision, doors, secret walls, demons and pickups, also loaded a step at a time. |
+| [`source/Level.mc`](source/Level.mc) | The level as rows of characters. |
+| [`source/Controls.mc`](source/Controls.mc) | Control presets saved in app storage. |
+
+The controls are taps only (UP walks and stops, START and BACK turn, DOWN strikes, holding UP pauses), because holding DOWN opens the watch's own shortcut menu.
+
+## Check and play it from the command line
+
+```sh
+mj build demos/duat
+bun tools/duat-level.ts [map.png]
+bun tools/duat-play.ts [prg] [outDir]
+```
+
+- `duat-level.ts` checks the level: equal row widths, a solid border, walls beside every door, an exit reachable without secrets, room for every secret wall to slide, and every item and demon reachable. It prints the level's counts and can draw the map.
+- `duat-play.ts` plays the whole level with button presses only, reading the game's state with `inspect`. It fights, detours for health and ammo, opens the secret vault, fetches both keys and walks into the exit, saving screenshots and `log.txt` to `out/visuals/duat-play`. It exits 0 only on a win. `DUAT_DIFF_PRESSES=2` picks the easiest difficulty, `DUAT_RECORD=1` writes an animated PNG, and `DUAT_TRACE=100-150` saves a frame every 3 s in that window.
+
+Use them as a pattern for testing your own game: a static check of the level data, plus a scripted run that has to reach the end.

@@ -1,0 +1,8 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png" automaticPalette="false" dithering="none"/>
+    <bitmap id="ViewLeft" filename="view0.png" automaticPalette="false" dithering="none"/>
+    <bitmap id="ViewMiddle" filename="view1.png" automaticPalette="false" dithering="none"/>
+    <bitmap id="ViewRight" filename="view2.png" automaticPalette="false" dithering="none"/>
+    <bitmap id="LanternGlow" filename="lantern-glow.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="LanternKeeper" filename="keeper.png" automaticPalette="false" packingFormat="png"/>
+</drawables>

@@ -1,0 +1,66 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dir, "..");
+const CLI = join(ROOT, "src", "cli.ts");
+const tmp = mkdtempSync(join(tmpdir(), "mj-cli-flags-"));
+
+function mj(...args: string[]) {
+  const r = Bun.spawnSync(["bun", CLI, ...args], { cwd: ROOT });
+  return { code: r.exitCode, text: r.stdout.toString() + r.stderr.toString() };
+}
+
+beforeAll(() => {
+  const r = mj("build", "fixtures/processes");
+  if (r.code !== 0) throw new Error(r.text);
+}, 120_000);
+
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+test("--help after any command prints the help and does nothing else", () => {
+  for (const args of [["lab", "push", "--help"], ["device", "push", "-h"], ["build", "fixtures/processes", "--help"]]) {
+    const r = mj(...args);
+    expect(r.code).toBe(0);
+    expect(r.text).toStartWith("mj - headless");
+  }
+});
+
+test("record requires an integer MP4 frame rate of 1 to 240", () => {
+  for (const value of [[], ["0"], ["59.94"], ["241"]]) {
+    const r = mj("record", "fixtures/processes", join(tmp, "bad.mp4"), "--fps", ...value);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain("--fps takes");
+  }
+});
+
+test.skipIf(!Bun.which("ffmpeg") || !Bun.which("ffprobe"))("record passes --fps to the MP4 encoder", () => {
+  const out = join(tmp, "run.mp4");
+  const r = mj("record", "fixtures/processes", out, "wait 250ms", "--fps", "60");
+  expect(r.code).toBe(0);
+  const probe = Bun.spawnSync(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=avg_frame_rate", "-of", "csv=p=0", out]);
+  expect(probe.stdout.toString().trim()).toBe("60/1");
+});
+
+test("build --jungle and --out pick the jungle file and where the PRG goes", () => {
+  const out = join(tmp, "release", "Basic.prg");
+  const r = mj("build", "fixtures/basic", "--release", "--jungle", "fixtures/basic/monkey.jungle", "--out", out);
+  expect(r.code).toBe(0);
+  expect(existsSync(out)).toBe(true);
+}, 120_000);
+
+test("prof runs the app with the same storage flags as run", () => {
+  const storage = join(tmp, "storage.json");
+  const r = mj("prof", "fixtures/processes", "wait 2s; notification select later; close; wait 10m; open", "--storage", storage);
+  expect(r.code).toBe(0);
+  expect(JSON.parse(readFileSync(storage, "utf8"))).toEqual({ runs: 2 });
+}, 120_000);
+
+test("--build --release builds the release before timing it", () => {
+  const app = join(tmp, "basic");
+  cpSync(join(ROOT, "fixtures", "basic"), app, { recursive: true, filter: (src) => !src.includes("/bin") });
+  const r = mj("perf", app, "wait 1s", "--build", "--release");
+  expect(r.code).toBe(0);
+  expect(r.text).toContain("warning [release]");
+}, 120_000);

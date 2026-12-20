@@ -1,0 +1,74 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="StackH0" filename="stack_h0.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="StackH1" filename="stack_h1.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="StackH2" filename="stack_h2.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="StackH3" filename="stack_h3.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="StackH4" filename="stack_h4.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="CarS0" filename="car_s0.png" automaticPalette="false"/>
+    <bitmap id="CarS1" filename="car_s1.png" automaticPalette="false"/>
+    <bitmap id="CarS2" filename="car_s2.png" automaticPalette="false"/>
+    <bitmap id="CarS3" filename="car_s3.png" automaticPalette="false"/>
+    <bitmap id="CarS4" filename="car_s4.png" automaticPalette="false"/>
+    <bitmap id="CarS5" filename="car_s5.png" automaticPalette="false"/>
+    <bitmap id="CarS6" filename="car_s6.png" automaticPalette="false"/>
+    <bitmap id="CarS7" filename="car_s7.png" automaticPalette="false"/>
+    <bitmap id="TrenchFloor" filename="trench_floor.png" automaticPalette="false"/>
+    <bitmap id="TrenchCeil" filename="trench_ceil.png" automaticPalette="false"/>
+    <bitmap id="TrenchShip" filename="trench_ship.png" automaticPalette="false"/>
+    <bitmap id="KyotoTop" filename="kyoto_top.png" automaticPalette="false"/>
+    <bitmap id="KyotoBoat" filename="kyoto_boat.png" automaticPalette="false"/>
+    <bitmap id="OutrunSky" filename="outrun_sky.png" automaticPalette="false"/>
+    <bitmap id="OutrunPalm" filename="outrun_palm.png" automaticPalette="false"/>
+    <bitmap id="DragonBg" filename="dragon_bg.png" automaticPalette="false"/>
+    <bitmap id="DrgTorso" filename="drg_torso.png" automaticPalette="false"/>
+    <bitmap id="DrgWing" filename="drg_wing.png" automaticPalette="false"/>
+    <bitmap id="DrgHead" filename="drg_head.png" automaticPalette="false"/>
+    <bitmap id="DrgJaw" filename="drg_jaw.png" automaticPalette="false"/>
+    <bitmap id="DrgSeg" filename="drg_seg.png" automaticPalette="false"/>
+    <bitmap id="LoomCavern" filename="loom_cavern.png" dithering="none">
+        <palette disableTransparency="true">
+            <color>0C1220</color>
+            <color>141E32</color>
+            <color>1E2A44</color>
+            <color>2A3854</color>
+            <color>3A4A68</color>
+            <color>4E5E7C</color>
+            <color>6A7A96</color>
+            <color>8A98B0</color>
+            <color>16382E</color>
+            <color>225442</color>
+            <color>347458</color>
+            <color>4E9670</color>
+            <color>123C74</color>
+            <color>1A549C</color>
+            <color>2472C4</color>
+            <color>3A98E4</color>
+            <color>66C0FA</color>
+            <color>A8E2FF</color>
+            <color>E6F8FF</color>
+            <color>4EAEE8</color>
+            <color>0E2A56</color>
+            <color>16407C</color>
+            <color>205CA4</color>
+            <color>307EC8</color>
+            <color>4CA2E4</color>
+            <color>2268B2</color>
+            <color>B84214</color>
+            <color>E87822</color>
+            <color>FFB842</color>
+            <color>FFF098</color>
+            <color>785C24</color>
+            <color>D8AA4A</color>
+        </palette>
+    </bitmap>
+    <bitmap id="AddSun96" filename="add_sun96.png" automaticPalette="false"/>
+    <bitmap id="AddWarm80" filename="add_warm80.png" automaticPalette="false"/>
+    <bitmap id="AddCyan80" filename="add_cyan80.png" automaticPalette="false"/>
+    <bitmap id="AddRed64" filename="add_red64.png" automaticPalette="false"/>
+    <bitmap id="AddBolt48" filename="add_bolt48.png" automaticPalette="false"/>
+    <bitmap id="AddFire96" filename="add_fire96.png" automaticPalette="false"/>
+    <bitmap id="AlphaGlow" filename="alpha_glow.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="LanternMask" filename="lantern_mask.png" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="SkyHighland" filename="sky_highland.png" automaticPalette="false"/>
+</drawables>

@@ -1,0 +1,112 @@
+<resources>
+    <strings><string id="AppName">MJ Probe</string></strings>
+    <drawables>
+        <bitmap id="LauncherIcon" filename="icon.png"/>
+        <bitmap id="RampPacked" filename="rampRGB.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="RampRGB" filename="rampRGB.png" packingFormat="png" automaticPalette="false" dithering="none"/>
+        <bitmap id="RampRGBA" filename="rampRGBA.png" packingFormat="png" automaticPalette="false" dithering="none"/>
+        <bitmap id="RampFade" filename="rampFade.png" packingFormat="png" automaticPalette="false" dithering="none"/>
+        <bitmap id="RampOrdered" filename="rampOrdered.png" packingFormat="png" automaticPalette="false" dithering="none"/>
+        <bitmap id="RampPlain" filename="rampRGB.png" dithering="none"><palette><color>000000</color><color>0a1435</color><color>111111</color><color>0d1839</color><color>222222</color><color>101b3d</color><color>333333</color><color>131f41</color><color>444444</color><color>162345</color><color>555555</color><color>192649</color><color>666666</color><color>1c2a4d</color><color>777777</color><color>1f2e51</color><color>888888</color><color>223154</color><color>999999</color><color>253558</color><color>aaaaaa</color><color>28395c</color><color>bbbbbb</color><color>2b3c60</color><color>cccccc</color><color>2e4064</color><color>dddddd</color><color>314468</color><color>eeeeee</color><color>34476c</color><color>ffffff</color><color>374b70</color></palette></bitmap>
+        <bitmap id="RampFloyd" filename="rampRGB.png" dithering="floyd_steinberg"><palette><color>000000</color><color>0a1435</color><color>111111</color><color>0d1839</color><color>222222</color><color>101b3d</color><color>333333</color><color>131f41</color><color>444444</color><color>162345</color><color>555555</color><color>192649</color><color>666666</color><color>1c2a4d</color><color>777777</color><color>1f2e51</color><color>888888</color><color>223154</color><color>999999</color><color>253558</color><color>aaaaaa</color><color>28395c</color><color>bbbbbb</color><color>2b3c60</color><color>cccccc</color><color>2e4064</color><color>dddddd</color><color>314468</color><color>eeeeee</color><color>34476c</color><color>ffffff</color><color>374b70</color></palette></bitmap>
+        <bitmap id="Film4_0plain" filename="Film4_0.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film4_1plain" filename="Film4_1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film4_2plain" filename="Film4_2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film4_3plain" filename="Film4_3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film4_4plain" filename="Film4_4.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film4_0jpg" filename="Film4_0.png" packingFormat="jpg"/>
+        <bitmap id="Film4_1jpg" filename="Film4_1.png" packingFormat="jpg"/>
+        <bitmap id="Film4_2jpg" filename="Film4_2.png" packingFormat="jpg"/>
+        <bitmap id="Film4_3jpg" filename="Film4_3.png" packingFormat="jpg"/>
+        <bitmap id="Film4_4jpg" filename="Film4_4.png" packingFormat="jpg"/>
+        <bitmap id="Film2_0plain" filename="Film2_0.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film2_1plain" filename="Film2_1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film2_2plain" filename="Film2_2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film2_3plain" filename="Film2_3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film2_4plain" filename="Film2_4.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film2_0jpg" filename="Film2_0.png" packingFormat="jpg"/>
+        <bitmap id="Film2_1jpg" filename="Film2_1.png" packingFormat="jpg"/>
+        <bitmap id="Film2_2jpg" filename="Film2_2.png" packingFormat="jpg"/>
+        <bitmap id="Film2_3jpg" filename="Film2_3.png" packingFormat="jpg"/>
+        <bitmap id="Film2_4jpg" filename="Film2_4.png" packingFormat="jpg"/>
+        <bitmap id="Film1_0plain" filename="Film1_0.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film1_1plain" filename="Film1_1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film1_2plain" filename="Film1_2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film1_3plain" filename="Film1_3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film1_4plain" filename="Film1_4.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Film1_0jpg" filename="Film1_0.png" packingFormat="jpg"/>
+        <bitmap id="Film1_1jpg" filename="Film1_1.png" packingFormat="jpg"/>
+        <bitmap id="Film1_2jpg" filename="Film1_2.png" packingFormat="jpg"/>
+        <bitmap id="Film1_3jpg" filename="Film1_3.png" packingFormat="jpg"/>
+        <bitmap id="Film1_4jpg" filename="Film1_4.png" packingFormat="jpg"/>
+        <bitmap id="Film1_5music" filename="Film1_5.png" packingFormat="jpg"/>
+        <bitmap id="Film1_6music" filename="Film1_6.png" packingFormat="jpg"/>
+        <bitmap id="Film1_7music" filename="Film1_7.png" packingFormat="jpg"/>
+        <bitmap id="Film1_8music" filename="Film1_8.png" packingFormat="jpg"/>
+        <bitmap id="Film1_9music" filename="Film1_9.png" packingFormat="jpg"/>
+        <bitmap id="Sprite" filename="sprite.png"/>
+        <bitmap id="SpriteA" filename="sprite_alpha.png" packingFormat="png"/>
+        <bitmap id="Sheet" filename="sheet.png" automaticPalette="false"/>
+        <bitmap id="Wide" filename="wide.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Scene" filename="scene1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Scene2" filename="scene2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Scene3" filename="scene3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Atlas" filename="atlas.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Pal" filename="pal.png"/>
+        <bitmap id="Wall64x64" filename="Wall64x64.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Wall64x32" filename="Wall64x32.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Wall32x32" filename="Wall32x32.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlA0" filename="SlA0.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlA1" filename="SlA1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlA2" filename="SlA2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlA3" filename="SlA3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlA4" filename="SlA4.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlA5" filename="SlA5.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlA6" filename="SlA6.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlA7" filename="SlA7.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlO0" filename="SlO0.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlO1" filename="SlO1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlO2" filename="SlO2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlO3" filename="SlO3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlO4" filename="SlO4.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlO5" filename="SlO5.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlO6" filename="SlO6.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlO7" filename="SlO7.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlS0" filename="SlS0.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlS1" filename="SlS1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlS2" filename="SlS2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlS3" filename="SlS3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlS4" filename="SlS4.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlS5" filename="SlS5.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlS6" filename="SlS6.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlS7" filename="SlS7.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlB0" filename="SlB0.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlB1" filename="SlB1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlB2" filename="SlB2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlB3" filename="SlB3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlP0" filename="SlP0.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlP1" filename="SlP1.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlP2" filename="SlP2.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlP3" filename="SlP3.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlP4" filename="SlP4.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlP5" filename="SlP5.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlP6" filename="SlP6.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="SlP7" filename="SlP7.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="Opaque" filename="opaque.png" automaticPalette="false" dithering="none"/>
+        <bitmap id="AtlasPng" filename="atlas.png" automaticPalette="false" dithering="none" packingFormat="png"/>
+        <bitmap id="ViewLeft" filename="bench_lanterncamera_ViewLeft.png" automaticPalette="false"/>
+        <bitmap id="LanternGlow" filename="bench_lanterncamera_LanternGlow.png" automaticPalette="false"/>
+        <bitmap id="LanternKeeper" filename="bench_lanterncamera_LanternKeeper.png" automaticPalette="false"/>
+        <bitmap id="ViewMiddle" filename="bench_lanterncamera_ViewMiddle.png" automaticPalette="false"/>
+        <bitmap id="ViewRight" filename="bench_lanterncamera_ViewRight.png" automaticPalette="false"/>
+    </drawables>
+    <fonts>
+        <font id="Tiles8" filename="tiles8.fnt" antialias="false" filter="ABCD"/>
+        <font id="Tiles16" filename="tiles16.fnt" antialias="false" filter="ABCD"/>
+    </fonts>
+    <audios>
+        <audio id="Sfx" filename="sfx.wav"/>
+        <audio id="Music" filename="music.wav"/>
+        <audio id="Hush" filename="hush.wav"/>
+    </audios>
+</resources>

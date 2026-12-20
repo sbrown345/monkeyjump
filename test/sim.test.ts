@@ -1,0 +1,1333 @@
+// End-to-end tests. Fixtures are compiled with the installed Connect IQ SDK
+// on first run (needs monkeyc + java).
+
+import { beforeAll, describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { decodePNG, Canvas } from "../src/gfx/canvas.ts";
+import { buildCold } from "../src/build/build.ts";
+import { lint } from "../src/lint/lint.ts";
+import { enrichPrg } from "../src/prg/debugxml.ts";
+import { parsePrg } from "../src/prg/reader.ts";
+import { speedPlan } from "../src/lab/speed.ts";
+import { Session } from "../src/session.ts";
+import { stringResource } from "../src/sim/resources.ts";
+import { Recorder } from "../src/sim/record.ts";
+import { FrameTrace, type DrawDetails } from "../src/sim/frame-trace.ts";
+import { PerfTrace } from "../src/sim/perf-trace.ts";
+import { decodeWav, mixSoundtrack, type Pcm } from "../src/sim/sound.ts";
+import { ciqHome, DEFAULT_DEVICE, loadProfile, timingsFrom, type Cost } from "../src/sim/profile.ts";
+import { sprintf } from "../src/toybox/lang.ts";
+import { opClass } from "../src/probe/fit.ts";
+import { genProbeSource, probeBuildId } from "../src/probe/gen.ts";
+import { probeSuite } from "../src/probe/suites.ts";
+import { codeRows } from "../src/sim/prof.ts";
+import { captureProfile, readProfile } from "../src/tools/prof.ts";
+import { OP, OP_GETFIELDK_PRIM, VM } from "../src/vm/vm.ts";
+import { MMethod } from "../src/vm/values.ts";
+
+const ROOT = join(import.meta.dir, "..");
+const fx = (name: string) => (name.includes("/") ? join(ROOT, name) : join(ROOT, "fixtures", name));
+const prgOf = (name: string) => {
+  const dir = fx(name);
+  const out = join(dir, "bin", `${({ aa: "Aa", basic: "Basic", packing: "Packing", textpicker: "Text", complications: "Cx", "demos/tictactoe": "TicTacToe", "lab/drag": "MJDrag", "lab/finger": "MJFinger", "lab/hold": "Hold", "lab/mix": "Mix", extcode: "Ext", hazards: "Hazard", semantics: "Sem", sound: "Sound", web: "Web", zones: "Zones" } as Record<string, string>)[name]}.prg`);
+  const newest = Math.max(...["source", "resources"].flatMap((d) => readdirSync(join(dir, d), { recursive: true, encoding: "utf8" }).map((p) => statSync(join(dir, d, p)).mtimeMs)), statSync(join(dir, "manifest.xml")).mtimeMs);
+  if (!existsSync(out) || statSync(out).mtimeMs < newest) {
+    const r = buildCold(dir, { out });
+    if (!r.ok) throw new Error(r.raw);
+  }
+  return out;
+};
+
+beforeAll(() => {
+  for (const fixture of ["basic", "hazards", "semantics"]) prgOf(fixture);
+}, 120_000);
+
+test("frame trace times every eligible frame and keeps call and draw spans for the slowest", () => {
+  const folder = mkdtempSync(join(tmpdir(), "mj-frame-trace-"));
+  try {
+    const trace = new FrameTrace(2, 200_000);
+    const recorded = new Session(prgOf("basic"), { frameTrace: trace });
+    const plain = new Session(prgOf("basic"));
+    for (const session of [recorded, plain]) {
+      session.start();
+      session.run("wait 500ms; press enter; wait 500ms");
+    }
+    expect(recorded.sim.frames).toEqual(plain.sim.frames);
+    expect(recorded.sim.clock).toBe(plain.sim.clock);
+    expect(recorded.sim.log).toEqual(plain.sim.log);
+    expect(recorded.sim.screenshot().px).toEqual(plain.sim.screenshot().px);
+
+    const file = join(folder, "trace.json");
+    const written = trace.write(file, recorded.sim.profile);
+    expect(written.kept).toBe(2);
+    const events: { traceEvents: { name: string; ph: string; tid: number; ts: number; dur: number; cat?: string;
+      args?: { draws?: Record<string, number>; pixels?: number; target?: string; costKeys?: string[]; workUs?: number; presentUs?: number; floorWaitUs?: number; bound?: string } }[] } =
+      JSON.parse(readFileSync(file, "utf8"));
+    const spans = events.traceEvents.filter((e) => e.ph === "X");
+    const frames = spans.filter((e) => e.tid === 0 && e.name.startsWith("Frame "));
+    const eligible = recorded.sim.frames.filter((f) => f.startUs >= 200_000);
+    expect(frames.map((f) => [f.name, f.ts, f.dur])).toEqual(eligible.map((f) => [`Frame ${f.n}`, f.startUs, f.us]));
+    for (const f of frames) {
+      expect(f.args!.workUs! + f.args!.presentUs! + f.args!.floorWaitUs!).toBe(f.dur);
+      expect(f.args!.bound).toBe(f.args!.floorWaitUs! > 0 ? "floor" : "work");
+    }
+    const expected = eligible.slice().sort((a, b) => b.us - a.us || a.n - b.n).slice(0, 2).sort((a, b) => a.startUs - b.startUs);
+    const within = (e: { ts: number; dur: number }, frame: { ts: number; dur: number }) => e.ts >= frame.ts && e.ts + e.dur <= frame.ts + frame.dur;
+    const withCalls = frames.filter((frame) => spans.some((e) => e.tid === 1 && within(e, frame)));
+    expect(withCalls.map((f) => f.name)).toEqual(expected.map((f) => `Frame ${f.n}`));
+    for (const frame of withCalls) {
+      const inside = spans.filter((e) => within(e, frame));
+      expect(inside.some((e) => e.tid === 1 && e.name.endsWith(".onUpdate"))).toBe(true);
+      const lines = inside.filter((e) => e.tid === 2 && e.name === "Dc.drawLine");
+      expect(lines.length).toBe(1);
+      expect(lines[0]?.args?.target).toBe("screen");
+      expect(lines[0]?.args?.pixels).toBeGreaterThan(0);
+      expect(lines[0]?.args?.costKeys).toContain("Dc.drawLine");
+      expect(["measured", "estimate"]).toContain(lines[0]!.cat!);
+      expect(frame.args?.draws?.["Dc.drawLine"]).toBe(lines.length);
+    }
+    expect(written.pngs.map((p) => p.split("/").pop())).toEqual(expected.map((f) => `${f.n}.png`));
+    expect(decodePNG(new Uint8Array(readFileSync(written.pngs[0]!))).w).toBe(recorded.sim.profile.width);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("the trace locates scaled images in screen space", () => {
+  const folder = mkdtempSync(join(tmpdir(), "mj-scaled-"));
+  try {
+    const trace = new FrameTrace(4);
+    const game = new Session(prgOf("aa"), { frameTrace: trace }).start();
+    game.run("wait 200ms");
+    const file = join(folder, "trace.json");
+    trace.write(file, game.sim.profile);
+    const events: { name: string; args?: DrawDetails }[] = JSON.parse(readFileSync(file, "utf8")).traceEvents;
+    const draw = events.find(e => e.name === "Dc.drawScaledBitmap" && e.args?.destination?.x === 260)?.args;
+    expect(draw?.destination).toEqual({ x: 260, y: 40 });
+    expect(draw?.transform).toEqual([40 / draw!.source!.width, 0, 0, 0, 40 / draw!.source!.height, 0]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("a trace is Chrome trace JSON: typed events, time order per track, flows, a filmstrip, and the same bytes on a rerun", () => {
+  const folder = mkdtempSync(join(tmpdir(), "mj-frame-trace-"));
+  try {
+    const traceOnce = (name: string) => {
+      const trace = new FrameTrace(4);
+      const s = new Session(prgOf("basic"), { frameTrace: trace });
+      s.start();
+      s.run("wait 300ms; press enter; wait 300ms");
+      trace.write(join(folder, name), s.sim.profile);
+      return readFileSync(join(folder, name), "utf8");
+    };
+    const text = traceOnce("a.json");
+    expect(traceOnce("b.json")).toBe(text);
+    const { traceEvents } = JSON.parse(text) as { traceEvents: { ph: string; name: string; pid: number; tid: number; ts?: number; dur?: number; id?: number | string; args?: { snapshot?: string } }[] };
+    expect(Array.isArray(traceEvents)).toBe(true);
+    const last = new Map<string, number>();
+    for (const e of traceEvents) {
+      expect(["M", "X", "i", "s", "t", "f", "O"]).toContain(e.ph);
+      expect(typeof e.name).toBe("string");
+      if (e.ph === "M") continue;
+      expect(Number.isFinite(e.ts)).toBe(true);
+      if (e.ph === "X") expect(e.dur!).toBeGreaterThanOrEqual(0);
+      const track = `${e.pid}:${e.tid}`;
+      expect(e.ts!).toBeGreaterThanOrEqual(last.get(track) ?? -Infinity);
+      last.set(track, e.ts!);
+    }
+    const names = new Set(traceEvents.map((e) => e.name));
+    for (const n of ["pressed: press enter", "delivered: press enter", "pressed: release enter", "work", "present"]) expect(names).toContain(n);
+    const flows = traceEvents.filter((e) => e.ph === "s" || e.ph === "f");
+    for (const name of ["input", "requestUpdate"]) {
+      const starts = flows.filter((e) => e.ph === "s" && e.name === name).map((e) => e.id);
+      expect(starts.length).toBeGreaterThan(0);
+      expect(flows.filter((e) => e.ph === "f" && e.name === name).map((e) => e.id).every((id) => starts.includes(id))).toBe(true);
+    }
+    const shots = traceEvents.filter((e) => e.name === "Screenshot");
+    expect(shots.length).toBeGreaterThan(0);
+    const shot = decodePNG(new Uint8Array(Buffer.from(shots[0]!.args!.snapshot!, "base64")));
+    expect(shot.w).toBe(loadProfile(DEFAULT_DEVICE).width >> 1);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("a trace attached to a running session starts at the step it was attached before", () => {
+  const folder = mkdtempSync(join(tmpdir(), "mj-frame-trace-"));
+  try {
+    const s = new Session(prgOf("basic"), { perfTrace: new PerfTrace() });
+    s.start();
+    s.run("wait 500ms");
+    const from = s.sim.clock;
+    const trace = new FrameTrace(3, from, s.sim.perfTrace);
+    s.trace(trace);
+    s.run("press enter; wait 300ms");
+    s.trace(undefined);
+    const written = trace.write(join(folder, "t.json"), s.sim.profile);
+    const timed = s.sim.frames.filter((f) => f.startUs >= from);
+    expect(timed.length).toBeLessThan(s.sim.frames.length);
+    expect(written.frames).toBe(timed.length);
+    expect(written.kept).toBe(3);
+    expect(s.sim.frameTrace).toBeUndefined();
+    expect(s.sim.perfTrace!.frames.length).toBe(s.sim.frames.length);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+describe("mj prof", () => {
+  test("prices every loop iteration and attributes reentrant native work to its call instruction", () => {
+    const sim = new Session(prgOf("basic")).sim;
+    const setup = [OP.RESERVE, 1, OP.PUSHINT8, 3, OP.SETLOCAL, 2];
+    const loop = [
+      OP.GETLOCAL, 1, OP.CALLSELF0, OP.POP,
+      OP.GETLOCAL, 2, OP.PUSHINT8, 1, OP.SUB, OP.DUP, 0, OP.SETLOCAL, 2,
+      OP.IFTRUE, 0xff, 0xf0,
+    ];
+    const body = [...setup, ...loop, OP.RETURN];
+    const childPc = body.length;
+    const prg = {
+      ...sim.prg,
+      code: Uint8Array.from([...body, OP.PUSHINT0, OP.RETURN]),
+      lines: [
+        { pc: 0, file: "loop.mc", line: 1, symbol: "loop" },
+        { pc: setup.length + 3, file: "loop.mc", line: 2, symbol: "loop" },
+        { pc: childPc, file: "loop.mc", line: 3, symbol: "child" },
+      ],
+    };
+    sim.prg = prg;
+    sim.vm = new VM(prg);
+    sim.vm.host = sim;
+    const measured = sim.startCodeProfile();
+    let calls = 0;
+    const native = new MMethod({
+      name: "native",
+      owner: null,
+      pc: -1,
+      native: () => {
+        sim.vm.call({ name: "child", owner: null, pc: childPc }, null, []);
+        sim.charge("test.native", 100);
+        if (++calls === 1) sim.setPlaying({ id: 1, startedAt: sim.clock, lenUs: 5e6, fromMs: 0 });
+        return null;
+      },
+    }, null);
+    sim.callback("test", () => sim.vm.call({ name: "loop", owner: null, pc: 0 }, null, [native]));
+    expect(sim.crash).toBeNull();
+    expect(calls).toBe(3);
+    const us = (...ops: number[]) => ops.reduce((sum, op) => sum + sim.cost(`op.${opClass(op)}`), 0);
+    const scale = Number(sim.profile.facts?.musicSlowdown);
+    const childUs = us(OP.PUSHINT0, OP.RETURN);
+    const before = us(OP.RESERVE, OP.PUSHINT8, OP.SETLOCAL, OP.GETLOCAL, OP.CALLSELF0) + childUs;
+    const unscaled = us(OP.RESERVE, OP.PUSHINT8, OP.SETLOCAL, OP.RETURN) + 3 * (
+      us(OP.GETLOCAL, OP.CALLSELF0, OP.POP, OP.GETLOCAL, OP.PUSHINT8, OP.SUB, OP.DUP, OP.SETLOCAL, OP.IFTRUE) + childUs
+    );
+    const expectedBytecode = before + (unscaled - before) * scale + sim.cost("op.callArg");
+    const nativeScale = Number(sim.profile.facts?.playSlowdownDraw ?? scale);
+    const expectedNative = 100 * (1 + 2 * nativeScale);
+    for (const by of ["fn", "line", "op"] as const) {
+      const rows = codeRows(prg, measured, by, 1000);
+      expect(rows.reduce((n, r) => n + r.bytecodeMs, 0)).toBeCloseTo(expectedBytecode / 1000, 10);
+      expect(rows.reduce((n, r) => n + r.nativeMs, 0)).toBeCloseTo(expectedNative / 1000, 10);
+    }
+    expect(sim.clock).toBeCloseTo(expectedBytecode + expectedNative, 10);
+    expect(codeRows(prg, measured, "line", 1000).filter((r) => r.nativeMs > 0).map((r) => r.key)).toEqual(["loop.mc:1 loop"]);
+    expect(codeRows(prg, measured, "op", 1000).filter((r) => r.nativeMs > 0).map((r) => r.key)).toEqual(["callself0"]);
+  });
+
+  test("uses the simulator's primitive lookup prices and splits drawing costs by source line", () => {
+    const s = new Session(prgOf("basic")).start();
+    const h0 = s.sim.vm.opHist.slice();
+    const dynamic = () => [...s.sim.profNative].filter(([key]) => key.startsWith("op.")).reduce((sum, [, cost]) => sum + cost.us, 0);
+    const dynamic0 = dynamic();
+    const summarize = captureProfile(s, { script: "call app.selfTest; frames 1" });
+    const report = summarize("line");
+    const h = s.sim.vm.opHist;
+    expect(h[OP_GETFIELDK_PRIM]!).toBeGreaterThan(h0[OP_GETFIELDK_PRIM]!);
+    const opUs = h.reduce((sum, hits, op) => sum + (hits - h0[op]!) * s.sim.cost(`op.${opClass(op)}`), 0);
+    expect(report.totals.bytecodeMs).toBeCloseTo((opUs + dynamic() - dynamic0) / 1000, 10);
+    const src = readFileSync(join(fx("basic"), "source", "BasicApp.mc"), "utf8");
+    const clearLine = src.split("\n").findIndex((line) => line.includes("dc.clear()")) + 1;
+    const clear = report.rows.find(({ key }) => key.endsWith(`BasicApp.mc:${clearLine} BasicView.onUpdate`));
+    expect(clear?.nativeMs).toBeCloseTo(s.sim.profile.costs["Dc.clear"]!.us / 1000, 5);
+    const frame = s.sim.frames[0]!;
+    const frameCosts = Object.entries(frame.nativeUs).filter(([key]) => key !== "framePresent" && key !== "Gpu.afterUpdate").reduce((sum, [, us]) => sum + us, frame.bytecodeUs);
+    const draw = summarize("fn").rows.find(({ key }) => key === "BasicView.onUpdate")!;
+    expect(draw.totalMs).toBeCloseTo((frameCosts - s.sim.cost("op.callArg")) / 1000, 10);
+  });
+
+  test("perf --budget exits 1 when frame p95 is over it", () => {
+    const perf = (...args: string[]) => Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), "perf", prgOf("basic"), "frames 5", "--json", ...args]);
+    const p95 = (JSON.parse(perf().stdout.toString()) as { perf: { frameMs: { p95: number } } }).perf.frameMs.p95;
+    expect(p95).toBeGreaterThan(0);
+    const within = perf("--budget", String(p95));
+    expect(within.exitCode).toBe(0);
+    expect(JSON.parse(within.stdout.toString()).budget).toEqual({ ms: p95, p95, ok: true });
+    const over = perf("--budget", String(p95 / 2));
+    expect(over.exitCode).toBe(1);
+    expect(JSON.parse(over.stdout.toString()).budget.ok).toBe(false);
+    expect(perf("--budget", "0").exitCode).not.toBe(0);
+  });
+
+  test("writes a complete function baseline, passes identical runs and fails on new or slower functions", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mj-prof-"));
+    const file = join(dir, "baseline.json");
+    const run = (...args: string[]) => Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), "prof", prgOf("basic"), ...args]);
+    try {
+      const written = run("--frames", "1", "--by", "line", "--ratchet", file, "--write-ratchet");
+      expect(written.exitCode).toBe(0);
+      const base = readProfile(file, "fn");
+      expect(base.rows.some(({ key }) => key === "BasicView.onUpdate")).toBe(true);
+
+      const same = run("--frames", "1", "--ratchet", file, "--compare", file, "--json", "--top", "1");
+      expect(same.exitCode).toBe(0);
+      expect(same.stdout.toString()).toContain('"totalMs": 0');
+      expect(run("--frames", "1", "--ratchet", file, "--compare", file, "--json", "--top", "1").stdout.toString()).toBe(same.stdout.toString());
+      const newFunction = run("press enter; frames 1", "--ratchet", file);
+      expect(newFunction.exitCode).toBe(1);
+      expect(newFunction.stdout.toString()).toMatch(/BasicDelegate\.onKey.*new function/);
+
+      expect(run("press enter; frames 1", "--top", "1", "--no-log-file", "--ratchet", file, "--write-ratchet").exitCode).toBe(0);
+      expect(readProfile(file, "fn").rows.length).toBeGreaterThan(1);
+      const slower = run("press enter; frames 1", "--ratchet", file);
+      expect(slower.exitCode).toBe(1);
+      expect(slower.stdout.toString()).toMatch(/BasicDelegate\.onKey.*was /);
+      expect(run("press enter; frames 1", "--ratchet", file, "--tolerance-ms", "10").exitCode).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("mj test (unit tests)", () => {
+  // Verdicts as Garmin's runner (monkeydo -t) gives them for this fixture:
+  // FAILED (passed=2, failed=1, errors=4).
+  test("runs (:test) functions with Garmin's verdicts", async () => {
+    const { runUnitTests } = await import("../src/tools/test.ts");
+    const r = await runUnitTests(fx("unittests"));
+    expect(r.setupError).toBeUndefined();
+    expect(Object.fromEntries(r.results.map((t) => [t.name, t.status]))).toEqual({
+      testPass: "PASS",
+      testAssertEqualFails: "ERROR",
+      testAssertMessageFails: "ERROR",
+      testReturnsFalse: "FAIL",
+      testCrashes: "ERROR",
+      testTypesDiffer: "ERROR",
+      testAppInitRan: "PASS",
+    });
+    expect([r.passed, r.failed, r.errors]).toEqual([2, 1, 4]);
+    expect(r.results.find((t) => t.name === "testAssertMessageFails")!.detail).toBe("ASSERTION FAILED: one is not more than two");
+    // Logger lines carry the watch clock (10:00 at launch), not the Mac's, so reruns print the same.
+    expect(r.results.find((t) => t.name === "testPass")!.log).toContain("DEBUG (10:00): adding");
+  }, 120_000);
+});
+
+describe("semantics fixture", () => {
+  // Edge cases from the Connect IQ docs (substring/slice indices, toNumber
+  // parsing, format, equals, sort, weak, exceptions from ByteArray, Storage,
+  // AffineTransform, drawBitmap2, Selectable), checked against Garmin's
+  // simulator output.
+  test("matches Garmin's simulator line for line", () => {
+    const s = new Session(prgOf("semantics"));
+    s.start();
+    s.sim.runFor(1000);
+    const expected = readFileSync(join(fx("semantics"), "expected-garmin.txt"), "utf8").trim().split("\n");
+    expect(s.sim.log.map((l) => l.text)).toEqual(expected);
+    expect(s.sim.crash).toBeNull();
+  }, 60_000);
+
+  test("a throw from a call that ends its try range is still caught", () => {
+    const s = new Session(prgOf("semantics"));
+    const { code, exceptions } = s.sim.prg;
+    let pushSym = -1;
+    for (let pc = 0; pc < code.length - 9; pc++) if (code[pc] === OP.PUSHSYM && code[pc + 5] === OP.PUSHINT8 && code[pc + 7] === OP.CALL && s.sim.prg.symbols.get(new DataView(code.buffer, code.byteOffset).getUint32(pc + 1)) === "sym") pushSym = pc;
+    const callEnd = pushSym + 9;
+    const range = exceptions.find((e) => pushSym >= e.tryBegin && callEnd < e.tryEnd)!;
+    expect(range).toBeDefined();
+    range.tryEnd = callEnd;
+    s.start();
+    s.sim.runFor(1000);
+    expect(s.sim.crash).toBeNull();
+    expect(s.sim.log.map((l) => l.text)).toContain("storage.symKey = UnexpectedTypeException");
+  }, 60_000);
+});
+
+describe("complications fixture", () => {
+  test("a watch face's complications match Garmin's simulator line for line", () => {
+    const s = new Session(prgOf("complications"));
+    s.start();
+    s.sim.runFor(1000);
+    const expected = readFileSync(join(fx("complications"), "expected-garmin.txt"), "utf8").trim().split("\n");
+    expect(s.sim.log.map((l) => l.text)).toEqual(expected);
+    expect(s.sim.crash).toBeNull();
+  }, 60_000);
+
+  test("--state and the state step set the watch's state, and a subscribed complication hears of a change", () => {
+    const s = new Session(prgOf("complications"), { watch: [["battery", "12.5"]] });
+    s.start();
+    s.sim.runFor(1000);
+    const from = s.sim.log.length;
+    for (const step of ["state location 51.5,-0.12", "state time 2026-03-29T00:59:50Z", "state steps 4321", "state complication.sleepScore 80", "state weather.temperature -3", "state gps on", "state heartRate 150", "state hourly.temperature 5", "state hourly.5.temperature 30", "state daily.1.highTemperature 40", "state daily.2.condition 3", "state profile.weight 82000", "state profile.sleepTime 23:15", "state heartRateZones 90,110,130,150,170,185", "state profile.vo2maxRunning 55", "state history.heartRate 150,140,120,100", "wait 200ms", "call view.report", "state weather off", "state history.heartRate none", "wait 15s", "call view.report"]) s.step(step);
+    expect(s.sim.log.slice(from).map((l) => l.text)).toEqual([
+      "clock = 0:59:50 off 0 dst 0",
+      "info = 2026-3-29 0:59 today 29 0:0",
+      "stats = 12.500000 false",
+      "activity = 150 120.000000 51.50",
+      "monitor = 4321 89",
+      "weather = -3.000000 1",
+      "forecast = 12 5.000000 30.000000 40.000000 3",
+      "history = 140 150 120 24.000000",
+      "profile = 82000 1990 83700 185",
+      "cx = 13 4321 24201 Mar 29 80 -3.000000 1 72/61 55",
+      "callbacks = 5",
+      "clock = 2:0:5 off 3600 dst 3600",
+      "info = 2026-3-29 2:0 today 29 0:0",
+      "stats = 12.500000 false",
+      "activity = 150 120.000000 51.50",
+      "monitor = 4321 89",
+      "weather = none",
+      "forecast = none",
+      "history = none 24.000000",
+      "profile = 82000 1990 83700 185",
+      "cx = 13 4321 24201 Mar 29 80 null null null 55",
+      "callbacks = 5",
+    ]);
+    expect(() => s.step("state shoeSize 9")).toThrow(/unknown key "shoeSize"/);
+    expect(() => s.step("state complication.golfHandicap 3")).toThrow(/no such complication/);
+    expect(() => s.step("state daily.9.condition 3")).toThrow(/N from 0 to 4/);
+    expect(() => s.step("state profile.shoeSize 9")).toThrow(/no field shoeSize/);
+  }, 60_000);
+
+  test("the state step edits a watch face's settings within its config table, and its delegate hears of it", () => {
+    const s = new Session(prgOf("complications"));
+    s.start();
+    s.sim.runFor(1000);
+    const from = s.sim.log.length;
+    for (const step of ["call view.config", "state watchFace.styleId 1", "state watchFace.accentColor 0x00FF00", "state watchFace.complication.2 heartRate", "wait 100ms", "call view.config"]) s.step(step);
+    expect(s.sim.log.slice(from).map((l) => l.text)).toEqual([
+      "config = 0 3 null 16777215 2",
+      "config.bad = Invalid style id.",
+      "edited = 0 true",
+      "edited = 2 true",
+      "edited = 1 true",
+      "config = 1 1 65280 16777215 18",
+      "config.bad = Invalid style id.",
+    ]);
+    expect(() => s.step("state watchFace.styleId 7")).toThrow(/style/);
+    expect(() => s.step("state watchFace.complicationColor 0x123456")).toThrow(/colou?r/);
+  }, 60_000);
+
+  test("a layer draws over the view where the layer has paint, and nowhere else", () => {
+    const s = new Session(prgOf("complications"));
+    s.start();
+    s.sim.runFor(1000);
+    const shot = s.sim.screenshot();
+    expect((shot.get(110, 110) >>> 16) & 255).toBeGreaterThan(200);
+    expect(shot.get(110, 110) & 255).toBeLessThan(50);
+    expect(shot.get(145, 110) & 0xffffff).toBe(0);
+    expect(shot.get(90, 110) & 0xffffff).toBe(0);
+  }, 60_000);
+});
+
+describe("ANT between watches", () => {
+  const lines = (s: Session) => s.sim.log.map((l) => l.text);
+
+  test("two watches play tic-tac-toe over ANT, and the guest notices when the host leaves", () => {
+    const prg = prgOf("demos/tictactoe");
+    const s = new Session(prg);
+    const guest = s.addPeer(prg);
+    s.start();
+    s.run("wait 500ms; press enter; 2: press down; wait 1s; tap 232 243; wait 600ms; 2: tap 163 174; wait 600ms; tap 301 174; wait 600ms; 2: tap 232 174; wait 600ms; tap 163 312; wait 600ms");
+    expect(lines(s)).toEqual(["hosting", "O joined", "X takes 4", "O takes 0", "X takes 2", "O takes 1", "X takes 6, X wins"]);
+    expect(lines(guest)).toEqual(["joining", "joined X", "O asks for 0", "O asks for 1"]);
+    const shot = s.groupScreenshot();
+    expect(shot.w).toBeGreaterThan(2 * s.sim.profile.width);
+    s.run("press back; wait 3s");
+    expect(s.sim.exited).toBe(true);
+    expect(lines(guest).at(-1)).toBe("lost X, looking again");
+    expect(guest.sim.crash).toBeNull();
+  }, 60_000);
+
+  test("a guest with no host gives up when its search times out", () => {
+    const s = new Session(prgOf("demos/tictactoe"));
+    s.start();
+    s.run("wait 500ms; press down; wait 29s");
+    expect(lines(s)).toEqual(["joining"]);
+    s.run("wait 2s");
+    expect(lines(s)).toEqual(["joining", "no game found"]);
+    expect(() => s.step("2: press down")).toThrow(/no watch 2/);
+  }, 60_000);
+});
+
+describe("basic fixture", () => {
+  let s: Session;
+  beforeAll(() => {
+    s = new Session(prgOf("basic"));
+    s.start();
+    s.sim.runFor(1000);
+  }, 60_000);
+
+  test("println output matches Garmin's simulator line for line", () => {
+    const expected = readFileSync(join(fx("basic"), "expected-garmin.txt"), "utf8").trim().split("\n");
+    expect(s.sim.log.map((l) => l.text).slice(0, expected.length)).toEqual(expected);
+    expect(s.sim.crash).toBeNull();
+  });
+
+  test("draws frames and handles input", () => {
+    expect(s.sim.frameCount).toBeGreaterThan(5);
+    s.run("press enter; tap 100 200");
+    expect(s.sim.log.map((l) => l.text)).toContain("KEY 4");
+    expect(s.sim.log.map((l) => l.text)).toContain("TAP 100,200");
+    const shot = s.sim.screenshot();
+    // Red circle at the centre, green bar below it.
+    expect((shot.get(233, 233) >>> 16) & 255).toBeGreaterThan(200);
+    expect((shot.get(233, 320) >>> 8) & 255).toBeGreaterThan(200);
+  });
+
+  test("a drag through several points is one touch passing each of them", () => {
+    const sim = s.sim as unknown as { dispatch(h: [string, unknown[]][]): boolean };
+    const real = sim.dispatch.bind(sim);
+    const drags: { coords: number[]; type: number }[] = [];
+    sim.dispatch = (h) => {
+      const [name, args] = h[0]!;
+      if (name === "onDrag") drags.push((args[0] as { nat: { coords: number[]; type: number } }).nat);
+      return real(h);
+    };
+    try {
+      s.run("drag 300 233 120 233 300 233 600");
+    } finally {
+      sim.dispatch = real;
+    }
+    const moveUs = s.sim.profile.costs["drag.moveInterval"]!.us;
+    expect(drags.map((d) => d.type)).toEqual([0, ...Array<number>(drags.length - 2).fill(1), 2]);
+    expect(drags.length).toBe(Math.ceil(600_000 / moveUs) + 1);
+    expect(drags[0]!.coords).toEqual([300, 233]);
+    expect(Math.min(...drags.map((d) => d.coords[0]!))).toBeLessThanOrEqual(120 + Math.ceil((180 * moveUs) / 300_000));
+    expect(drags.at(-1)!.coords).toEqual([300, 233]);
+    expect(() => s.run("drag 300 233 600")).toThrow(/two x y points/);
+  });
+
+  test("relaunch keeps storage", () => {
+    s.relaunch();
+    s.sim.runFor(100);
+    expect(s.sim.vm.str(s.sim.storage.get("k") ?? null)).toBe("42");
+  });
+});
+
+// The simulator is built for more watches than the one it is measured on:
+// screen, colours and fonts come from each device's SDK folder, and a device
+// without its own probe runs borrows DEFAULT_DEVICE's costs and says so.
+describe("devices", () => {
+  const sdkDisplay = (id: string) => JSON.parse(readFileSync(join(ciqHome(), "Devices", id, "simulator.json"), "utf8")).display.location;
+
+  test("the default device runs on its own measured costs", () => {
+    const s = new Session(prgOf("basic")).start();
+    s.sim.runFor(500);
+    expect(s.sim.perf().costsFrom).toBe(DEFAULT_DEVICE);
+    const { measuredOn } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.json`), "utf8"));
+    expect(timingsFrom(s.sim.perf())).toMatch(new RegExp(`^${DEFAULT_DEVICE}, firmware ${measuredOn.firmware} \\(Connect IQ ${measuredOn.ciq}\\), measured 20\\d\\d-`));
+    expect(s.sim.warnings.filter((w) => w.kind === "device")).toEqual([]);
+  });
+
+  test("a timing kept from an older firmware says so", () => {
+    const { measuredOn, costs } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.json`), "utf8")) as { measuredOn: { firmware: string }; costs: Record<string, Cost> };
+    const before = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.firmware-6.74.json`), "utf8")) as { costs: Record<string, Cost> };
+    for (const [key, cost] of Object.entries(costs)) {
+      const { olderFirmware: firmware, ...now } = cost;
+      const unchanged = JSON.stringify(now) === JSON.stringify(before.costs[key]);
+      expect([key, firmware]).toEqual([key, unchanged ? "6.74" : undefined]);
+      expect(firmware).not.toBe(measuredOn.firmware);
+    }
+  });
+
+  test("another AMOLED watch gets its own screen, Garmin's output, and timings labelled as borrowed", () => {
+    const s = new Session(prgOf("basic"), { deviceId: "fenix843mm" }).start();
+    s.sim.runFor(1000);
+    const shot = s.sim.screenshot();
+    expect([shot.w, shot.h]).toEqual([sdkDisplay("fenix843mm").width, sdkDisplay("fenix843mm").height]);
+    expect(shot.w).not.toBe(loadProfile().width);
+    // Garmin's output recorded on the default device; only the screen line differs.
+    const expected = readFileSync(join(fx("basic"), "expected-garmin.txt"), "utf8").trim().split("\n")
+      .map((l) => l.replace(/^DEVICE \d+x\d+/, `DEVICE ${shot.w}x${shot.h}`));
+    expect(s.sim.log.map((l) => l.text).slice(0, expected.length)).toEqual(expected);
+    expect(s.sim.crash).toBeNull();
+    const p = s.sim.perf();
+    expect(p.costsFrom).toBe(DEFAULT_DEVICE);
+    expect(p.estimatedShare).toBe(1);
+    expect(s.sim.warnings.some((w) => w.kind === "device" && w.text.includes("no measured profile"))).toBe(true);
+  });
+
+  test("a 64-colour MIP watch (fenix 7X) draws 2-bit colours and .cft bitmap system fonts", () => {
+    const s = new Session(prgOf("basic"), { deviceId: "fenix7x" }).start();
+    s.sim.runFor(1000);
+    const shot = s.sim.screenshot();
+    expect([shot.w, shot.h]).toEqual([sdkDisplay("fenix7x").width, sdkDisplay("fenix7x").height]);
+    const levels = new Set<number>();
+    for (const v of shot.px) for (const sh of [16, 8, 0]) levels.add((v >>> sh) & 255);
+    expect([...levels].every((l) => [0, 85, 170, 255].includes(l))).toBe(true);
+    expect(s.sim.crash).toBeNull();
+    expect(s.sim.warnings.some((w) => w.kind === "device" && /bitmap font|missing system font/.test(w.text))).toBe(false);
+    expect(s.sim.warnings.some((w) => w.kind === "device" && w.text.includes("no measured profile"))).toBe(true);
+    const q = new Canvas(4, 1);
+    q.px.set([0xff220000, 0xff330000, 0xffcc0000, 0xffdd0000]);
+    expect([...q.quantised(s.sim.profile.channelBits).px]).toEqual([0xff000000, 0xff550000, 0xffaa0000, 0xffff0000]);
+  });
+
+  test("devices at CIQ 5.2.0 (fenix 7X) hide CIQ 6.0.0 APIs such as ScanCode", () => {
+    const s = new Session(prgOf("semantics"), { deviceId: "fenix7x" }).start();
+    s.sim.runFor(1000);
+    expect(s.sim.crash?.kind).toBe("Symbol Not Found Error");
+    expect(s.sim.crash?.detail).toContain("6.0.0");
+  });
+
+  test("fenix 7X .cft font metrics and multi-page font sheet match Garmin's simulator", () => {
+    const s = new Session(prgOf("fontsheet"), { deviceId: "fenix7x" }).start();
+    s.sim.runFor(500);
+    const metrics = s.sim.log.map((l) => l.text).filter((l) => l.startsWith("FONT "));
+    expect(metrics).toEqual([
+      "FONT XTINY h=19/19 asc=15 desc=4 w=80,136,46 dim=25x41",
+      "FONT TINY h=31/31 asc=25 desc=6 w=130,216,72 dim=39x65",
+      "FONT SMALL h=34/34 asc=27 desc=7 w=140,239,80 dim=43x71",
+      "FONT MEDIUM h=40/40 asc=32 desc=8 w=170,283,96 dim=50x83",
+      "FONT LARGE h=43/43 asc=34 desc=9 w=180,306,103 dim=55x89",
+      "FONT NUM_MILD h=64/64 asc=47 desc=17 w=240,524,154 dim=96x131",
+      "FONT NUM_MED h=78/78 asc=57 desc=21 w=290,637,187 dim=117x159",
+      "FONT NUM_HOT h=107/107 asc=78 desc=29 w=430,879,254 dim=159x217",
+      "FONT NUM_THAI h=122/122 asc=89 desc=33 w=490,1010,290 dim=183x247",
+      "FONT SYS_XTINY h=19/19 asc=15 desc=4 w=80,136,46 dim=25x41",
+      "FONT SYS_TINY h=31/31 asc=25 desc=6 w=130,216,72 dim=39x65",
+      "FONT SYS_SMALL h=34/34 asc=27 desc=7 w=140,239,80 dim=43x71",
+      "FONT SYS_MEDIUM h=40/40 asc=32 desc=8 w=170,283,96 dim=50x83",
+      "FONT SYS_LARGE h=43/43 asc=34 desc=9 w=180,306,103 dim=55x89",
+      "FONT SYS_NUM_MILD h=64/64 asc=47 desc=17 w=240,524,154 dim=96x131",
+      "FONT SYS_NUM_MED h=78/78 asc=57 desc=21 w=290,637,187 dim=117x159",
+      "FONT SYS_NUM_HOT h=107/107 asc=78 desc=29 w=430,879,254 dim=159x217",
+      "FONT SYS_NUM_THAI h=122/122 asc=89 desc=33 w=490,1010,290 dim=183x247",
+      "FONT GLANCE h=22/22 asc=17 desc=5 w=90,146,50 dim=25x47",
+      "FONT GLANCE_NUM h=37/37 asc=27 desc=10 w=140,296,86 dim=54x77",
+    ]);
+    for (let page = 0; page < 5; page++) {
+      if (page > 0) s.run("press down; wait 300ms");
+      const shot = s.sim.screenshot();
+      const nonBlack = shot.px.filter((p) => (p & 0xffffff) !== 0).length;
+      expect(nonBlack).toBeGreaterThan(2000);
+    }
+    expect(s.sim.crash).toBeNull();
+  });
+
+  test("a built-in menu lays out for the screen it is on: rows are a fifth of its height", () => {
+    for (const deviceId of [undefined, "fenix843mm", "venux1"]) {
+      const s = new Session(prgOf("textpicker"), { deviceId }).start();
+      s.run("wait 500ms; hold up 1s; wait 300ms");
+      const shot = s.sim.screenshot();
+      const x = Math.floor(shot.w * 0.9), highlight = shot.px[Math.floor(shot.h / 2) * shot.w + x];
+      expect(highlight).not.toBe(shot.px[x]);
+      const band = Array.from({ length: shot.h }, (_, y) => y).filter((y) => shot.px[y * shot.w + x] === highlight);
+      const rowH = Math.round(shot.h / 5);
+      expect(band.length).toBeGreaterThan(rowH * 0.9);
+      expect(band.length).toBeLessThanOrEqual(rowH);
+    }
+  });
+
+  test("an app whose manifest lists only another watch builds and runs on that watch without --device", () => {
+    const app = mkdtempSync(join(tmpdir(), "mj-other-watch-"));
+    try {
+      const mj = (...args: string[]) => {
+        const r = Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), ...args], { cwd: app });
+        return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+      };
+      expect(mj("new", ".", "--name", "Other", "--device", "fenix843mm").code).toBe(0);
+      const built = mj("build", ".");
+      expect(built.code).toBe(0);
+      expect(built.err).toContain("[device] fenix843mm, the first watch in manifest-debug.xml");
+      const ran = mj("run", ".", "wait 1s; press enter; wait 500ms; expect view.mPresses == 1", "--json");
+      expect(ran.code).toBe(0);
+      expect(JSON.parse(ran.out).warnings.map((w: { text: string }) => w.text).join("\n")).toContain("fenix843mm");
+      expect(mj("build", ".", "--device", DEFAULT_DEVICE).out).toContain("not enabled in the application manifest");
+    } finally {
+      rmSync(app, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  test("a run uses the watch its PRG was built for, not the manifest's first, and says when --device differs", () => {
+    const app = mkdtempSync(join(tmpdir(), "mj-built-watch-"));
+    try {
+      const mj = (...args: string[]) => {
+        const r = Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), ...args], { cwd: app });
+        return { code: r.exitCode, err: r.stderr.toString() };
+      };
+      expect(mj("new", ".", "--name", "Two", "--device", `fenix843mm,${DEFAULT_DEVICE}`).code).toBe(0);
+      expect(mj("build", ".", "--device", DEFAULT_DEVICE).code).toBe(0);
+      expect(mj("shot", ".", "out/built.png", "wait 1s").code).toBe(0);
+      expect(decodePNG(readFileSync(join(app, "out", "built.png"))).w).toBe(loadProfile().width);
+      expect(mj("run", ".", "wait 1s", "--device", "fenix843mm").err).toContain(`[device] fenix843mm, but this PRG was built for ${DEFAULT_DEVICE}`);
+      writeFileSync(join(app, "manifest.xml"), readFileSync(join(app, "manifest.xml"), "utf8").replace(/\s*<iq:product id="fenix843mm"\/>/, ""));
+      const release = mj("build", ".", "--release");
+      expect(release.code).toBe(0);
+      expect(JSON.parse(readFileSync(join(app, "bin", "release", "Two.prg.mj.json"), "utf8")).device).toBe(DEFAULT_DEVICE);
+    } finally {
+      rmSync(app, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  test("probe suite lays out from the device screen size and CIQ level without changing the default device build", () => {
+    const defSrc = genProbeSource(new Map(), DEFAULT_DEVICE);
+    expect(probeBuildId(defSrc)).toBe("a67f9fe755");
+    const s7 = probeSuite("fenix7x");
+    expect([s7.width, s7.height, s7.hasAudio, s7.hasScanCode]).toEqual([280, 280, false, false]);
+    const src7 = genProbeSource(new Map(), "fenix7x");
+    expect(src7).not.toContain("import Toybox.ScanCode;");
+    expect(src7).not.toContain("dc.fillRectangle(0, 0, 466, 466)");
+    expect(src7).toContain("dc.fillRectangle(0, 0, 280, 280)");
+    expect(src7).toContain("dc.drawText(140,");
+    expect(s7.loops.some((l) => l.name.startsWith("scancode."))).toBe(false);
+    expect(s7.async.some((a) => a.name.startsWith("audio"))).toBe(false);
+  });
+
+  test("MJ Speed draws the same scenes at another watch's screen size, and leaves music out where the watch can't play it", () => {
+    const amoled = speedPlan("fenix843mm"), mip = speedPlan("fenix7x"), here = speedPlan();
+    expect(amoled.images[0]).toMatchObject({ id: "Full0", w: sdkDisplay("fenix843mm").width });
+    expect(amoled.cells.map((c) => c.part)).toEqual(here.cells.map((c) => c.part));
+    expect(mip.parts.map((p) => p.id)).toEqual(here.parts.map((p) => p.id).filter((id) => id !== "music"));
+  });
+
+  test("no SDK device id is written into the code: defaults go through DEFAULT_DEVICE", () => {
+    const ids = readdirSync(join(ciqHome(), "Devices"));
+    const files = ["src", "tools", "test"].flatMap((d) =>
+      readdirSync(join(ROOT, d), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".ts")).map((f) => join(d, f)),
+    );
+    const hits: string[] = [];
+    for (const f of files) {
+      if (f === join("src", "sim", "profile.ts")) continue;
+      const text = readFileSync(join(ROOT, f), "utf8");
+      for (const id of ids) if (new RegExp(`["'\`]${id}["'\`]`).test(text)) hits.push(`${f}: "${id}"`);
+    }
+    expect(hits.filter((h) => !h.startsWith(join("test", "sim.test.ts")))).toEqual([]);
+  });
+});
+
+test("only seeking into a different Opus track during Opus playback incurs the switch stall", () => {
+  const s = new Session(prgOf("sound")).start();
+  const seek = (track: number, offset: number) => Number((s.run(`call view.seek ${track} ${offset}`)[0]!.output as { ms: number }).ms);
+  seek(1, 0);
+  const same = seek(1, 2300);
+  const extra = s.sim.cost("Audio.play.switchOpus") / 1000;
+  expect(extra).toBeGreaterThan(0);
+  expect(seek(2, 3000) - same).toBeCloseTo(extra, 0);
+  const zero = seek(1, 0);
+  expect(zero).toBeGreaterThanOrEqual(s.sim.cost("Audio.play.opus") / 1000);
+  expect(zero).toBeLessThan(extra);
+  expect(seek(0, 5)).toBeCloseTo(same, 0);
+  expect(seek(2, 1200)).toBeCloseTo(same, 0);
+  expect(s.sim.profNative.get("Audio.play.switchOpus")?.calls).toBe(1);
+});
+
+test("an immediate stop and seek retains the estimated switch cost until the stop callback", () => {
+  const s = new Session(prgOf("sound")).start();
+  const switches = () => s.sim.profNative.get("Audio.play.switchOpus")?.calls ?? 0;
+  s.run("call view.seek 1 0; call view.stopSeek 2 1200");
+  expect(switches()).toBe(1);
+  s.run("call view.stopSeek 2 3500; call view.stopSeek 1 0; call view.stopSeek 0 5; call view.stopSeek 2 1000");
+  expect(switches()).toBe(1);
+  s.run("call view.silence; wait 10ms; call view.seek 1 3000");
+  expect(switches()).toBe(1);
+});
+
+test("matched frame work prices Opus separately from WAV and stops at the seek-adjusted end", () => {
+  const profile = loadProfile();
+  profile.costs["Audio.opusWorkMs"] = { us: 170, source: "estimate" };
+  const s = new Session(prgOf("sound"), { profile }).start();
+  s.run("call view.seek 1 5000");
+  expect(s.sim.slowdown()).toBeCloseTo(1.17, 6);
+  expect(s.sim.slowdown("native")).toBeCloseTo(1.17, 6);
+  s.run("call view.seek 0 0");
+  expect(s.sim.slowdown()).toBe(Number(profile.facts?.musicSlowdown));
+  expect(s.sim.slowdown("native")).toBe(Number(profile.facts?.playSlowdownDraw));
+  s.run("call view.seek 2 8000");
+  const clip = s.sim.audio.playing!;
+  s.sim.clock = clip.startedAt + clip.lenUs - clip.fromMs * 1000;
+  expect(s.sim.slowdown()).toBe(1);
+});
+
+test("the GPU's time for what a frame drew, clipped, follows onUpdate and shares the frame floor", () => {
+  const pt = new PerfTrace();
+  const s = new Session(prgOf("aa"), { perfTrace: pt }).start();
+  s.run("call view.sample 1; frames 1; call view.sample 2; frames 1");
+  const [draw, empty] = pt.view().frames;
+  const { sim } = s;
+  const clip = { pixels: 100 };
+  const call = sim.cost("Gpu.image"), plain = sim.cost("Gpu.image.buffer", clip), smooth = sim.cost("Gpu.image.bilinear", clip);
+  const turned = Math.hypot(plain + sim.cost("Gpu.image.rotation", clip), smooth), scaled = Math.hypot(plain, smooth);
+  const { width, height } = sim.profile;
+  const blank = sim.cost("framePresent") + sim.cost("Gpu.frameStart") + sim.cost("Gpu.rect", { pixels: width * height, rows: height });
+  expect(empty!.presentUs).toBeCloseTo(blank, 7);
+  expect(draw!.presentUs).toBeCloseTo(blank + 5 * call + turned + scaled + 2 * plain, 7);
+  expect(draw!.workUs + draw!.presentUs + draw!.floorWaitUs).toBeCloseTo(sim.cost("frameMin"), 7);
+  const slow = loadProfile();
+  slow.costs["Gpu.image"] = { ...slow.costs["Gpu.image"]!, us: 10000 };
+  const slowTrace = new PerfTrace();
+  const other = new Session(prgOf("aa"), { profile: slow, perfTrace: slowTrace }).start();
+  other.run("call view.sample 1; frames 1");
+  const frame = slowTrace.view().frames[0]!;
+  expect(frame.workUs).toBe(draw!.workUs);
+  expect(frame.floorWaitUs).toBe(0);
+  expect(frame.presentUs).toBeCloseTo(draw!.presentUs + 5 * (10000 - call), 7);
+  const rec = other.sim.frames[0]!;
+  expect(rec.bytecodeUs + Object.values(rec.nativeUs).reduce((a, b) => a + b, 0)).toBeCloseTo(rec.us, 7);
+});
+
+test("on the fenix 9 Pro, playing the clip that is playing stops it, another load of it plays, and getPosition reads 0", () => {
+  const s = new Session(prgOf("sound")).start();
+  expect(s.sim.profile.facts?.audioReplayStops).toBe(true);
+  const call = (c: string) => Number((s.run(`call ${c}`)[0]?.output as { result?: unknown }).result);
+  call("view.playHum false");
+  s.run("wait 100ms");
+  expect(call("view.position")).toBe(0);
+  expect(call("view.playHum true")).toBe(0);
+  expect(call("view.playHum false")).toBe(1);
+  expect(s.sim.warnings.filter((w) => w.kind === "audio").map((w) => w.text.split(" (")[0])).toEqual([
+    `Audio.Output.getPosition() reads 0 on the ${s.sim.profile.name}, even mid-play`,
+    `Audio.Output.play(clip, 0) of the clip that is playing stops it on the ${s.sim.profile.name} instead of restarting it`,
+  ]);
+});
+
+test("playing the same clip again after it has run out starts it again", () => {
+  const s = new Session(prgOf("sound")).start();
+  const call = (c: string) => Number((s.run(`call ${c}`)[0]?.output as { result?: unknown }).result);
+  s.run("wait 2s");
+  expect(call("view.playHum false")).toBe(1);
+  s.run("wait 1s");
+  expect(call("view.playHum true")).toBe(1);
+  expect(s.sim.warnings.some((w) => w.text.includes("instead of restarting it"))).toBe(false);
+});
+
+test("a warm play costs what the fenix 9 Pro measured for the silence before it: cut-in, soon after a clip, or later", () => {
+  const s = new Session(prgOf("sound")).start();
+  const costMs = (k: string) => s.sim.profile.costs[k]!.us / 1000;
+  const soonMs = Number(s.sim.profile.facts?.audioSoonUpToMs);
+  const playMs = (again: boolean) => Number((s.run(`call view.playHum ${again}`)[0]?.output as { ms?: number }).ms);
+  // After the fixture's own clip (500 ms) and tone (1500 ms).
+  s.run("wait 2s");
+  playMs(false);
+  s.run(`wait ${300 + soonMs / 2}ms`);
+  const soon = playMs(true);
+  s.run(`wait ${300 + soonMs * 4}ms`);
+  const later = playMs(true);
+  const loadMs = costMs("WatchUi.loadResource");
+  const cutIn = playMs(false) - loadMs;
+  expect(soon).toBeCloseTo(costMs("Audio.play.soon"), 0);
+  expect(later).toBeCloseTo(costMs("Audio.play"), 0);
+  expect(cutIn).toBeCloseTo(costMs("Audio.play.cutIn"), 0);
+});
+
+describe("recording with sound", () => {
+  test.skipIf(!Bun.which("ffmpeg"))("MP4 preserves every change at 60 fps and defaults to 30 fps", async () => {
+    const profile = { ...loadProfile(), width: 16, height: 16 };
+    const { sim } = new Session(prgOf("basic"), { profile });
+    const rec = new Recorder(sim);
+    const startUs = 9_000_000;
+    const pixels = [0xff000000, 0xffffffff].map((color) => new Uint32Array(profile.width * profile.height).fill(color));
+    for (let i = 0; i < 120; i++) rec.frames.push({ px: pixels[i % 2]!, atUs: startUs + i * (1e6 / 60) });
+    sim.clock = startUs + 2_000_000;
+    const dir = mkdtempSync(join(tmpdir(), "mj-mp4-"));
+    try {
+      const out = join(dir, "pattern.mp4");
+      const decode = () => {
+        const r = Bun.spawnSync(["ffmpeg", "-loglevel", "error", "-i", out, "-vf", "scale=1:1", "-pix_fmt", "gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-"]);
+        if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+        return Array.from(r.stdout, (value) => Number(value > 127));
+      };
+      await rec.write(out, { fps: 60 });
+      expect(decode()).toEqual(Array.from({ length: 120 }, (_, i) => i % 2));
+      await rec.write(out);
+      expect(decode()).toEqual(Array(60).fill(0));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  const rms = (pcm: Pcm, fromMs: number, toMs: number) => {
+    const a = Math.round((fromMs / 1000) * pcm.rate), b = Math.round((toMs / 1000) * pcm.rate);
+    let sum = 0;
+    for (let i = a; i < b; i++) sum += pcm.samples[i]! ** 2;
+    return Math.sqrt(sum / Math.max(1, b - a));
+  };
+
+  test("the soundtrack carries the app's clip when it played; a tone stays silent while the watch's tones setting is off", async () => {
+    const p = loadProfile();
+    const profile = { ...p, facts: { ...p.facts, deviceSettings: { ...(p.facts?.deviceSettings as object), tones: false } } };
+    const s = new Session(prgOf("sound"), { profile }).start();
+    const rec = new Recorder(s.sim).attach();
+    s.run("wait 2s");
+    rec.detach();
+    const dir = mkdtempSync(join(tmpdir(), "mj-sound-"));
+    try {
+      const r = await rec.write(join(dir, "run.png"), { audio: true });
+      expect(r.sound).toEqual({ clips: 1, tones: 1, mutedTones: 1, undecoded: 0 });
+      const pcm = decodeWav(new Uint8Array(readFileSync(join(dir, "run.wav"))))!;
+      const startMs = rec.frames[0]!.atUs / 1000;
+      const clipMs = s.sim.sounds.find((e) => e.kind === "clip")!.atUs / 1000 - startMs;
+      const toneMs = s.sim.sounds.find((e) => e.kind === "tone")!.atUs / 1000 - startMs;
+      expect(rms(pcm, clipMs + 20, clipMs + 280)).toBeGreaterThan(0.2);
+      expect(rms(pcm, 0, clipMs - 20)).toBe(0);
+      expect(rms(pcm, toneMs, toneMs + 200)).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a recording that reaches --frames ends at its last frame, sound and all", async () => {
+    const s = new Session(prgOf("sound")).start();
+    const rec = new Recorder(s.sim, 5).attach();
+    s.run("wait 2s");
+    rec.detach();
+    const dir = mkdtempSync(join(tmpdir(), "mj-cap-"));
+    try {
+      const r = await rec.write(join(dir, "run.png"), { audio: true });
+      expect(r.capped).toBe(true);
+      expect(r.frames).toBe(5);
+      const ranMs = (s.sim.clock - rec.frames[0]!.atUs) / 1000;
+      expect(r.watchMs).toBeGreaterThan((rec.frames.at(-1)!.atUs - rec.frames[0]!.atUs) / 1000);
+      expect(r.watchMs).toBeLessThan(ranMs - 500);
+      const pcm = decodeWav(new Uint8Array(readFileSync(join(dir, "run.wav"))))!;
+      expect(pcm.samples.length / pcm.rate * 1000).toBeCloseTo(r.watchMs, -2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a new clip cuts off the one playing, and a tone sounds when tones are on", () => {
+    const hum: Pcm = { rate: 1000, samples: new Float32Array(1000).fill(0.5) };
+    const pcm: Pcm = {
+      rate: 1000,
+      samples: mixSoundtrack(
+        [
+          { atUs: 0, kind: "clip", sym: 1, fromMs: 0 },
+          { atUs: 200_000, kind: "clip", sym: 2, fromMs: 0 },
+          { atUs: 500_000, kind: "tone", notes: [{ hz: 100, ms: 100 }], muted: false },
+        ],
+        0, 1_000_000, (sym) => (sym === 1 ? hum : null), 1000,
+      ),
+    };
+    expect(rms(pcm, 0, 190)).toBeCloseTo(0.5, 2);
+    expect(rms(pcm, 210, 490)).toBe(0);
+    expect(rms(pcm, 500, 600)).toBeGreaterThan(0.2);
+    expect(rms(pcm, 610, 1000)).toBe(0);
+  });
+});
+
+test("a Garmin-packed JPEG draws its colours and transparency at the requested scale", () => {
+  const s = new Session(prgOf("aa")).start();
+  s.run("wait 200ms");
+  const shot = s.sim.screen;
+  const pixel = shot.get(205, 60);
+  expect((pixel >>> 16) & 255).toBeLessThan(24);
+  expect((pixel >>> 8) & 255).toBeGreaterThan(132);
+  expect(pixel & 255).toBeGreaterThan(120);
+  const blended = shot.get(220, 60);
+  expect((blended >>> 16) & 255).toBeWithin(110, 140);
+  expect((blended >>> 8) & 255).toBeWithin(175, 210);
+  expect(shot.get(235, 60)).toBe(shot.get(240, 60));
+  expect(shot.get(241, 60)).toBe(0xff000000);
+  expect((shot.get(280, 60) >>> 8) & 255).toBeGreaterThan(132);
+});
+
+test("fresh JPEG draws use their own profile entry", () => {
+  const profile = loadProfile();
+  profile.costs["Resource.decodeJpeg"] = { us: 1234, source: "estimate" };
+  const s = new Session(prgOf("aa"), { profile }).start();
+  s.run("wait 200ms");
+  expect(s.sim.frames[0]?.nativeUs["Resource.decodeJpeg"]).toBe(3 * 1234);
+});
+
+test("packed JPEGs draw at native size for a 321x27 opaque image and a 39x267 image with alpha", () => {
+  const s = new Session(prgOf("aa")).start();
+  s.run("wait 200ms");
+  const shot = s.sim.screen;
+  expect(s.sim.warnings.filter((w) => w.kind === "resource")).toEqual([]);
+
+  expect((shot.get(72, 100) >>> 8) & 255).toBeGreaterThan(132);
+  expect((shot.get(392, 126) >>> 16) & 255).toBeGreaterThan(230);
+  expect(shot.get(393, 126)).toBe(0xff000000);
+  expect(shot.get(392, 127)).toBe(0xff000000);
+
+  expect((shot.get(105, 396) >>> 8) & 255).toBeGreaterThan(132);
+  expect((shot.get(119, 396) >>> 8) & 255).toBeWithin(60, 90);
+  expect(shot.get(134, 396)).toBe(0xff000000);
+  expect(shot.get(105, 397)).toBe(0xff000000);
+});
+
+test("run and perf warn once with the final UTF-8 log size, excluding the simulator's timestamps", () => {
+  const s = new Session(prgOf("packing")).start();
+  s.run("wait 200ms; press down; expect no warning /log-budget/; press down; press down; perf");
+  const bytes = s.sim.log.reduce((n, l) => n + Buffer.byteLength(l.text) + (l.text.startsWith("é") ? 0 : 1), 0);
+  expect(bytes).toBeGreaterThan(192 * 1024);
+  const warnings = s.sim.warnings.filter((w) => w.kind === "log-budget");
+  expect(warnings).toHaveLength(1);
+  expect(warnings[0]?.text).toContain(`${bytes} bytes`);
+  expect(warnings[0]?.text).toContain("128 KB");
+  expect(warnings[0]?.text).toContain("start");
+  const noFile = new Session(prgOf("packing"), { logFile: false }).start();
+  noFile.run("press down; press down; press down; expect no warning /log-budget/");
+});
+
+test("YUV-packed bitmaps draw their colours and transparency; a compressed one draws a warned grey placeholder", () => {
+  const s = new Session(prgOf("packing")).start();
+  s.run("wait 200ms");
+  expect(s.sim.crash).toBeNull();
+  expect(s.sim.log.map((l) => l.text).filter((t) => t.startsWith("bitmap"))).toEqual(["bitmap 0 64x48", "bitmap 1 20x10", "bitmap 2 16x8", "bitmap 3 64x48"]);
+  const shot = s.sim.screen;
+  const photo = decodePNG(new Uint8Array(readFileSync(join(fx("packing"), "resources", "drawables", "photo.png"))));
+  let error = 0;
+  for (let y = 0; y < 48; y++) for (let x = 0; x < 64; x++) {
+    const a = shot.get(100 + x, 100 + y), b = photo.px[y * 64 + x]!;
+    for (const shift of [16, 8, 0]) error += Math.abs(((a >>> shift) & 255) - ((b >>> shift) & 255));
+  }
+  expect(error / (64 * 48 * 3)).toBeLessThan(8);
+  const red = shot.get(105, 165);
+  expect([(red >>> 16) & 255, (red >>> 8) & 255, red & 255].map((c, i) => Math.abs(c - [0xc0, 0x40, 0x20][i]!))).toSatisfy((d) => d.every((x) => x < 16));
+  expect(shot.get(115, 165)).toBe(shot.get(300, 300));
+  const grey = shot.get(130, 290);
+  expect([(grey >>> 16) & 255, (grey >>> 8) & 255, grey & 255]).toSatisfy((c) => c.every((x) => Math.abs(x - 0x80) < 8));
+  const said = s.sim.warnings.filter((w) => w.kind === "resource").map((w) => w.text).join("\n");
+  expect(said).toContain("compressed bitmaps are drawn as grey placeholders");
+  expect(said).toContain("inflates short of its size");
+});
+
+test("a has-check on an API class mj can't construct answers false and warns", () => {
+  const s = new Session(prgOf("packing")).start();
+  s.run("wait 200ms");
+  expect(s.sim.log.map((l) => l.text)).toContain("animation layer false");
+  expect(s.sim.warnings.find((w) => w.kind === "api")?.text).toContain("has :AnimationLayer answered false");
+});
+
+describe("anti-aliased polygons", () => {
+  test("polygons sharing a horizontal edge leave no seam and their top edge is hard, as on the watch; slanted edges still blend", () => {
+    const s = new Session(prgOf("aa")).start();
+    s.run("wait 200ms");
+    const shot = s.sim.screen;
+    const fill = shot.get(225, 175);
+    expect(fill).not.toBe(0xff000000);
+    expect([199, 200].map((y) => shot.get(225, y))).toEqual([fill, fill]);
+    expect([shot.get(225, 149), shot.get(225, 150)]).toEqual([0xff000000, fill]);
+    const slanted = Array.from({ length: 12 }, (_, i) => shot.get(354 + i, 200));
+    expect(slanted.some((c) => c !== fill && c !== 0xff000000)).toBe(true);
+    const eighths = Array.from({ length: 9 }, (_, n) => Math.floor((140 * n) / 8));
+    expect(slanted.every((c) => eighths.includes((c >>> 16) & 255))).toBe(true);
+  });
+
+  test("colour with alpha on the screen: setColor fills solid, setFill's top byte is alpha, fills ignore blend modes", () => {
+    const s = new Session(prgOf("aa")).start();
+    s.run("wait 200ms");
+    const shot = s.sim.screen;
+    expect(shot.get(170, 310)).toBe(0xffff0000);
+    expect(shot.get(220, 310)).toBe(0xff000000);
+    expect(s.sim.warnings.some((w) => w.text.includes("setFill/setStroke(0xff0000)"))).toBe(true);
+    expect(shot.get(270, 310)).not.toBe(0xff000000);
+    expect(shot.get(320, 310)).toBe(shot.get(270, 310));
+  });
+  test("blend modes apply to bitmap draws only, and drawBitmap2 has no :blendMode", () => {
+    const s = new Session(prgOf("aa")).start();
+    s.run("wait 200ms");
+    const shot = s.sim.screen;
+    const plain = shot.get(170, 350);
+    expect(plain & 0xffffff).not.toBe(0xffffff);
+    expect(shot.get(220, 350) & 0xff00).toBeGreaterThan(0xf000);
+    expect(shot.get(270, 350)).toBe(plain);
+    expect(s.sim.warnings.some((w) => w.text.includes(":blendMode"))).toBe(true);
+    expect((shot.get(320, 350) >>> 8) & 255).toBeLessThan(0x70);
+    expect(shot.get(320, 390)).toBe(plain);
+    expect(s.sim.warnings.some((w) => w.text.includes("drawScaledBitmap") && w.text.includes("ignores setBlendMode"))).toBe(true);
+  });
+  test("source and multiply bitmaps on the screen leave premultiplied colour, and a buffer's white stays full white", () => {
+    const s = new Session(prgOf("aa")).start();
+    s.run("wait 200ms");
+    const shot = s.sim.screen;
+    expect(shot.get(170, 390)).toBe(0xff800000);
+    expect(shot.get(220, 390)).toBe(0xff800000);
+    expect(shot.get(270, 390)).toBe(0xffffffff);
+  });
+});
+
+describe("hazards fixture", () => {
+  test("Sensor.getInfo per frame costs what the profile says (78-110 ms on the watch)", () => {
+    const s = new Session(prgOf("hazards")).start();
+    s.sim.runFor(1000);
+    const p = s.sim.perf();
+    const want = s.sim.profile.costs["Sensor.getInfo"]!.us / 1000;
+    expect(want).toBeGreaterThan(70);
+    expect(p.msPerFrame["Sensor.getInfo"]).toBeCloseTo(want, 0);
+    expect(p.fps).toBeLessThan(13);
+    expect(s.sim.warnings.some((w) => w.kind === "timer")).toBe(true);
+  });
+
+  test("a frame that leaves the screen undrawn shows black and warns, on a watch that keeps nothing between updates", () => {
+    const s = new Session(prgOf("web")).start();
+    expect(s.sim.profile.screenKept).toBe(false);
+    s.run("wait 1s");
+    expect(s.sim.warnings.some((w) => w.kind === "screen" && w.text.includes("100% of the screen undrawn"))).toBe(true);
+    expect(s.sim.screen.get(233, 233)).toBe(0xff000000);
+  });
+
+  test("app memory: a kept BufferedBitmap and a BufferedBitmapReference cost what Garmin's simulator charges", () => {
+    const s = new Session(prgOf("basic")).start();
+    const bytes = (keepRef: boolean) => Number((s.run(`call app.bufferedBitmapBytes ${keepRef}`)[0]?.output as { result?: unknown }).result);
+    expect(Math.abs(bytes(false) - 148)).toBeLessThan(15);
+    expect(Math.abs(bytes(true) - 448)).toBeLessThan(15);
+    const byRoot = new Map<string, number>();
+    const total = s.sim.heapWalk(byRoot);
+    expect([...byRoot.values()].reduce((a, b) => a + b, 0)).toBe(total);
+  });
+
+  test("graphics pool capacity agrees with Garmin's simulator for narrow, full-alpha and indexed rows", () => {
+    const s = new Session(prgOf("basic")).start();
+    for (const [options, capacity] of [
+      ["192 192 0 -1 0", 21], ["193 192 0 -1 0", 19], ["192 192 0 1 0", 42],
+      ["193 192 16 -1 0", 36], ["192 192 16 0 0", 21], ["70 44 0 1 0", 366],
+      ["192 192 0 -1 2", 253], ["181 110 0 -1 16", 220], ["181 110 0 -1 64", 145],
+    ] as const) {
+      s.run(`call app.poolDrop; call app.poolSurface ${options}`);
+      expect(Math.floor(s.sim.profile.sdkGraphicsPool / s.sim.graphicsPoolLive()), options).toBe(capacity);
+    }
+    const mip = new Session(prgOf("basic"), { deviceId: "fenix7x" }).start();
+    mip.run("call app.poolSurface 181 110 0 -1 0");
+    expect(Math.floor(mip.sim.profile.sdkGraphicsPool / mip.sim.graphicsPoolLive())).toBe(49);
+  });
+
+  test("two handles share one decoded image for the frame that draws them", () => {
+    const s = new Session(prgOf("basic")).start();
+    s.run("call app.poolIcons");
+    expect(s.sim.graphicsPoolPeak).toBe(0);
+    s.run("frames 1");
+    expect(s.sim.graphicsPoolPeak).toBe(12616);
+    expect(s.sim.graphicsPoolLive()).toBe(0);
+  });
+
+  test("the graphics pool counts buffers while the app can reach them", () => {
+    const s = new Session(prgOf("basic")).start();
+    const poolWarnings = () => s.sim.warnings.filter((w) => w.text.startsWith("graphics pool"));
+    const buffer = 400 * 400 * 4 + 136;
+    s.run("call app.poolChurn 0");
+    expect(poolWarnings()).toEqual([]);
+    expect(s.sim.graphicsPoolLive()).toBe(0);
+    // The loop's local still holds the last buffer while the next one is made.
+    expect(s.sim.graphicsPoolPeak).toBe(2 * buffer);
+    s.run("call app.poolChurn 10");
+    expect(s.sim.graphicsPoolLive()).toBe(10 * buffer);
+    expect(poolWarnings()).toEqual([]);
+    s.run("call app.poolChurn 10");
+    expect(s.sim.graphicsPoolLive()).toBe(20 * buffer);
+    expect(poolWarnings().length).toBeGreaterThan(0);
+    s.run("call app.poolDrop");
+    expect(s.sim.graphicsPoolLive()).toBe(0);
+  });
+
+  test("(:extendedCode) runs from the PRG's extended code pages, which app memory doesn't charge", () => {
+    const s = new Session(prgOf("extcode")).start();
+    s.sim.runFor(1000);
+    const expected = readFileSync(join(fx("extcode"), "expected-garmin.txt"), "utf8").trim().split("\n");
+    expect(s.sim.log.map((l) => l.text)).toEqual(expected);
+    const prg = s.sim.prg;
+    expect(prg.code.length - prg.extCodeBase!).toBeGreaterThan(8000);
+    expect(s.sim.memoryUsed()).toBe(prg.extCodeBase! + prg.data.length + s.sim.mem.base + s.sim.heapWalk());
+    try { s.run("call app.crash"); } catch {}
+    const src = readFileSync(join(fx("extcode"), "source", "ExtApp.mc"), "utf8").split("\n");
+    const top = s.sim.crash?.stack[0] ?? "";
+    expect(top).toContain("crashHere");
+    expect(src[Number(/:(\d+)\)/.exec(top)?.[1]) - 1]?.trim()).toBe("return a[x];");
+  });
+
+  test("setting a field the class doesn't declare stops the app, as on the watch", () => {
+    const s = new Session(prgOf("hazards")).start();
+    try { s.run("call setUndeclaredField"); } catch {}
+    expect(s.sim.crash?.kind).toBe("Symbol Not Found Error");
+    expect(s.sim.crash?.detail).toContain("mUndeclared");
+  });
+
+  test("a hidden member is visible to its class and subclasses; reading, writing or calling it from outside stops the app, as on the watch", () => {
+    const ok = new Session(prgOf("hazards")).start();
+    expect(ok.run("call hiddenAllowed")[0]?.output).toMatchObject({ result: "[17, 7, 17, 1]" });
+    for (const fn of ["readHiddenField", "writeHiddenField", "callHiddenMethod"]) {
+      const s = new Session(prgOf("hazards")).start();
+      try { s.run(`call ${fn}`); } catch {}
+      expect(s.sim.crash?.kind).toBe("Symbol Not Found Error");
+      expect(s.sim.crash?.detail).toContain(fn === "callHiddenMethod" ? "secretFn" : "mSecret");
+    }
+  });
+
+  test("warns once at the array allocation site in a drawing loop", () => {
+    const prg = join(fx("hazards"), "bin", "Hazard.prg");
+    const result = buildCold(fx("hazards"), { out: prg });
+    if (!result.ok) throw new Error(result.raw);
+    const s = new Session(prg).start();
+    const warnings = () => s.sim.warnings.filter((w) => w.kind === "perf" && w.text.includes("Array allocation"));
+    s.run("press down; wait 400ms");
+    expect(warnings()).toHaveLength(0);
+    s.run("press down; wait 500ms");
+    expect(warnings()).toHaveLength(1);
+    expect(warnings()[0]!.text).toMatch(/HazardApp\.mc:\d+.*ran 30 times in one drawing callback \(onUpdate\)/);
+  });
+
+  test("runaway loop trips the watchdog with a source line", () => {
+    const s = new Session(prgOf("hazards")).start();
+    s.run("wait 300ms; press up; wait 1s");
+    expect(s.sim.crash?.kind).toBe("Watchdog Tripped Error");
+    expect(s.sim.crash?.stack[0]).toContain("HazardApp.mc");
+  });
+
+  test("a saved setting that crashes is caught on relaunch, texture hazard flagged", () => {
+    const s = new Session(prgOf("hazards")).start();
+    const r = s.run("wait 500ms; press enter; wait 500ms; relaunch 300ms");
+    const last = r[r.length - 1]!.output as any;
+    expect(last.crashedAgain).toContain("divide by zero");
+    expect(s.sim.warnings.some((w) => w.kind === "hazard")).toBe(true);
+  });
+
+  test("the app's launcher name comes from its PRG, as device push reports it", () => {
+    const prg = parsePrg(new Uint8Array(readFileSync(prgOf("basic"))));
+    expect(stringResource(prg, prg.entryPoints[0]!.labelSym)).toBe("Basic");
+  });
+
+  test("lint warns that dragging costs the watch whatever onDrag does, only for an app that handles it", () => {
+    const rules = (name: string) => {
+      const path = prgOf(name);
+      const prg = parsePrg(new Uint8Array(readFileSync(path)));
+      enrichPrg(prg, path, DEFAULT_DEVICE);
+      return lint(prg, { ciq: "6.0.3" });
+    };
+    const drag = rules("lab/drag").find((f) => f.rule === "drag-cost");
+    expect(drag?.severity).toBe("warn");
+    expect(drag?.at).toContain("Drag.mc");
+    expect(rules("basic").map((f) => f.rule)).not.toContain("drag-cost");
+  });
+
+  test("lint flags the planted problems", () => {
+    const path = prgOf("hazards");
+    const prg = parsePrg(new Uint8Array(readFileSync(path)));
+    enrichPrg(prg, path, DEFAULT_DEVICE);
+    const rules = lint(prg, { ciq: "6.0.3" }).map((f) => f.rule);
+    expect(rules).toContain("slow-sensor-read");
+    expect(rules).toContain("texture-fill");
+    expect(rules).toContain("timer-period");
+  });
+});
+
+describe("a finger on the screen", () => {
+  test("a moving finger stretches a busy app's frames with the firmware's time per event; a still one barely does", () => {
+    const s = new Session(prgOf("lab/drag")).start();
+    const cx = s.sim.profile.width / 2, cy = s.sim.profile.height / 2;
+    s.run("until /#D go off h=inputFull l=heavy lp=ru/ 30s; wait 800ms");
+    const frameMs = (step: string) => {
+      const from = s.sim.clock;
+      s.run(step);
+      const fr = s.sim.frames.filter((f) => f.startUs >= from);
+      return (fr.at(-1)!.startUs - fr[0]!.startUs) / (fr.length - 1) / 1000;
+    };
+    const off = frameMs("wait 1500ms");
+    const circle = Array.from({ length: 31 }, (_, i) => `${Math.round(cx + 80 * Math.sin(i / 5))} ${Math.round(cy + 60 * Math.cos(i / 5))}`).join(" ");
+    const moving = frameMs(`drag ${circle} 1500`);
+    const perf = s.sim.perf(8);
+    const still = frameMs(`drag ${cx} ${cy} ${cx} ${cy} 1500`);
+    expect(off).toBeGreaterThan(30);
+    expect(moving).toBeGreaterThan(off * 2.5);
+    expect(still).toBeLessThan(off * 1.15);
+    expect(perf.msPerFrame["drag.event"]).toBeGreaterThan(off);
+    expect(s.sim.crash).toBeNull();
+  }, 60_000);
+
+  test("a Selectable hears a finger land and lift, and keeps the tap to itself", () => {
+    const s = new Session(prgOf("zones")).start();
+    const heard = (steps: string) => {
+      const from = s.sim.log.length;
+      s.run(`${steps}; wait 300ms`);
+      return s.sim.log.slice(from).map((l) => l.text);
+    };
+    expect(heard("tap 150 200")).toEqual(["left plain>lit", "left lit>chosen", "left chosen>plain"]);
+    expect(heard("tap 250 200")).toEqual(["button plain>lit", "nextPage", "button chosen>plain"]);
+    expect(heard("tap 350 200")).toEqual([]);
+    expect(heard("tap 100 200")).toEqual(["select", "tap"]);
+    expect(heard("tap 101 200")).toEqual(["left plain>lit", "left lit>chosen", "left chosen>plain"]);
+    expect(heard("drag 150 200 150 200 600")).toEqual(["left plain>lit", "drag0", "drag2", "left lit>chosen", "left chosen>plain"]);
+    expect(heard("drag 150 200 350 200 600")).toEqual(["left plain>lit", "drag0", "drag2", "left lit>plain"]);
+    expect(heard("tap 233 50")).toEqual(["select", "tap", "off"]);
+    expect(heard("tap 150 200")).toEqual(["select", "tap"]);
+    expect(s.sim.crash).toBeNull();
+  });
+
+  test("configureTouchEvents stops the events, and a finger still down when it is switched on again stays unheard", () => {
+    const s = new Session(prgOf("lab/finger")).start();
+    const p = s.sim.profile;
+    const circles = Array.from({ length: 720 }, (_, i) => `${Math.round(p.width / 2 + 75 * Math.sin(i * 0.6))} ${Math.round(p.height * 0.67 + 75 * Math.cos(i * 0.6))}`).join(" ");
+    s.run(`wait 500ms; drag ${circles} 72s`);
+    const events = (part: string) => {
+      const line = s.sim.log.find((l) => l.text.startsWith(`#F ${part} `))!.text;
+      return Number(/ ev=\d+\/(\d+)\//.exec(line)![1]);
+    };
+    expect(events("off")).toBe(0);
+    expect(events("on1")).toBeGreaterThan(100);
+    expect(events("event100")).toBeLessThan(10);
+    expect(events("event50")).toBe(0);
+    expect(s.sim.warnings.some((w) => w.kind === "touch")).toBe(true);
+    expect(s.sim.crash).toBeNull();
+  }, 60_000);
+});
+
+describe("units", () => {
+  test("sprintf", () => {
+    const vm: any = { str: (v: unknown) => String(v) };
+    expect(sprintf(vm, "%02X|%.2f|%5d|%+d|", [255, 3.14159, 42, 7] as any)).toBe("FF|3.14|   42|+7|");
+    expect(() => sprintf(vm, "%d%%", [1] as any)).toThrow();
+    // Garmin rejects these (Invalid Value): the "-" flag, %s, a bare "%"
+    expect(() => sprintf(vm, "%-3d", [1] as any)).toThrow();
+    expect(() => sprintf(vm, "%s", [1] as any)).toThrow();
+    expect(() => sprintf(vm, "%", [1] as any)).toThrow();
+  });
+  test("PNG round trip", () => {
+    const c = new Canvas(5, 4, true);
+    c.px[7] = 0x80ff8000;
+    const d = decodePNG(c.toPNG());
+    expect(d.px[7]).toBe(0x80ff8000);
+    expect(d.w).toBe(5);
+  });
+});
+
+const rift = join(ROOT, "..", "fenix3d", "bin", "RiftRunner.prg");
+describe.skipIf(!existsSync(rift))("Rift Runner (external)", () => {
+  test("title screen renders and the options menu opens", () => {
+    const s = new Session(rift).start();
+    s.run("wait 2s; hold up 1s; wait 300ms");
+    expect(s.sim.crash).toBeNull();
+    expect(s.sim.menuState()?.title).toBe("Options");
+  });
+});
+
+describe("another app opened over this one", () => {
+  test("suspends it as the fenix 9 Pro does: onHide only, timers run, no onUpdate, the same instance comes back", () => {
+    const s = new Session(prgOf("lab/hold")).start();
+    s.run("wait 2s; suspend 6s; wait 1s");
+    const lines = s.newLog().map((l) => l.text.split(" ").slice(0, 2).join(" "));
+    expect(lines.slice(lines.indexOf("#S onHide"))).toEqual(["#S onHide", "#S onShow", "#S resumed", "#S back", "#S update"]);
+    const resumed = s.sim.log.find((l) => l.text.startsWith("#S resumed"))!.text;
+    expect(resumed).toMatch(/ticks=(\d+) expectTicks=\1 heapOk=true bufsAlive=8 updatesWhileHidden=0/);
+    s.run("press back");
+    expect(s.newLog().map((l) => l.text.split(" ").slice(0, 2).join(" "))).toEqual(["#S exit", "#S onHide", "#S onStop"]);
+  });
+});
+
+describe("audio output warmth", () => {
+  test("a play after more than audioColdAfterMs of silence pays the first-play cost again", () => {
+    const playMs = (coldAfterMs: number) => {
+      const p = loadProfile();
+      const s = new Session(prgOf("lab/mix"), { profile: { ...p, facts: { ...p.facts, audioColdAfterMs: coldAfterMs } } }).start();
+      s.run("wait 3.5s");
+      return s.sim.log.filter((l) => l.text.startsWith("#M play")).map((l) => Number(/ms=(\d+)/.exec(l.text)![1]));
+    };
+    const warm = playMs(2500), cold = playMs(100);
+    expect(warm.length).toBe(3);
+    expect(warm[0]).toBeGreaterThan(warm[1]! * 3);
+    expect(warm[2]).toBe(warm[1]!);
+    expect(cold).toEqual([warm[0]!, warm[0]!, warm[0]!]);
+  });
+});
