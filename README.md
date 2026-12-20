@@ -157,6 +157,27 @@ I recorded the film and both races in `mj` and added the badges to the video. [S
 
 <br clear="right">
 
+### Two islands in 3D
+
+<p align="center">
+  <a href="assets/oddyssey.mp4"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/oddyssey.png">
+    <img src="assets/preview/oddyssey.png" width="39%" alt="Oddyssey. Walk along the river, pan all the way around Twin Harbours and open the island map.">
+  </picture></a>
+  <a href="assets/sunreef.mp4"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/sunreef.png">
+    <img src="assets/preview/sunreef.png" width="39%" alt="Sunreef. A sheep earns a flower crown. The player digs into a cavern and builds a way back up.">
+  </picture></a>
+</p>
+
+**[Oddyssey · Walk to Twin Harbours (MP4, 49 seconds)](assets/oddyssey.mp4)**
+
+Tap the ground to walk. The camera stays put until you recenter it. At the harbour, the app draws four views and joins them into a panorama you can drag through 360°. The walk ends on the island map.
+
+**[Sunreef · From the meadow to the cavern (MP4, 55 seconds)](assets/sunreef.mp4)**
+
+Dig beneath the sheep, mine a window and try to walk through it. The block below the opening still stops you. Mine that too and you can step inside. I’m still figuring out how to fit walking, aiming and building comfortably on a watch.
+
 ### More game clips
 
 <p align="center">
@@ -194,17 +215,17 @@ I recorded the film and both races in `mj` and added the badges to the video. [S
 | [The Drowned Meridian](https://github.com/sbrown345/drowned-meridian) | 1937 Azores point-and-click adventure across 14 painted depth-mapped scenes, compiled from a TypeScript scene DSL to watch bytecode, with three endings. [Walk to the harbour (MP4)](assets/meridian.mp4) |
 | [Heliopolis](https://github.com/sbrown345/heliopolis) | Golden-city OLED analog watch face with an automated 24-hour pixel lit-time and coverage sweep in `mj` |
 | [Rift Runner](https://github.com/sbrown345/rift-runner) | 3D canyon flyer with fixed-point terrain, compass twist steering and the watch benchmark that started `mj` |
-| [Sunreef](https://github.com/sbrown345/sunreef) | First-person editable 17×17×10 voxel island prototype with meadow animals |
-| [Oddyssey](https://github.com/sbrown345/oddyssey) | 3D walking explorer of Scheria with double-buffered timer-sliced scenery and projected sun shadows |
+| [Sunreef](https://github.com/sbrown345/sunreef) | First-person editable 17×17×10 voxel island prototype with meadow animals. [Dig into the cavern](assets/sunreef.mp4) |
+| [Oddyssey](https://github.com/sbrown345/oddyssey) | 3D walking explorer of Scheria with double-buffered timer-sliced scenery and projected sun shadows. [Walk to Twin Harbours](assets/oddyssey.mp4) |
 
 ### Classic 90s PC engine ports *(bring your own game data)*
 
 | Project | What it is |
 | --- | --- |
-| [WristDoom](https://github.com/sbrown345/wristdoom) | Playable Doom shareware Episode 1 (E1M1–E1M9), custom BSP + baked PVS renderer, verified frame-by-frame against Chocolate Doom |
+| [WristDoom](https://github.com/sbrown345/wristdoom) | Playable Doom shareware Episode 1 (E1M1–E1M9), custom BSP + baked PVS renderer, verified frame-by-frame against Chocolate Doom. **It can run slowly, and aiming while walking still feels awkward.** |
 | [WristQuake](https://github.com/sbrown345/wristquake) | Quake shareware demos 1–3 with a build-time QuakeC (`progs.dat`) to Monkey C transpiler |
-| [WristWolf](https://github.com/sbrown345/wristwolf) | Wolfenstein 3-D shareware (all 10 floors), integer port of the original game logic with a [column renderer](https://github.com/sbrown345/wristwolf/blob/main/source/Render.mc) |
-| [WristDuke](https://github.com/sbrown345/wristduke) | Duke Nukem 3D opening and E1L1 Build-engine geometry attract-mode demo *(simulator demo)* |
+| [WristWolf](https://github.com/sbrown345/wristwolf) | Wolfenstein 3-D shareware (all 10 floors), integer port of the original game logic with a [column renderer](https://github.com/sbrown345/wristwolf/blob/main/source/Render.mc). **I’m still working out the [controls](https://github.com/sbrown345/wristwolf#controls).** |
+| [WristDuke](https://github.com/sbrown345/wristduke) | Duke Nukem 3D opening and E1L1 Build-engine geometry. **The simulator replay can stutter.** You can skip the intro, pause and restart. The demo controls movement and aim. |
 | [WristROTT](https://github.com/sbrown345/wristrott) | Rise of the Triad shareware E1A1: 4-story walls, floating platforms, jump pads, see-through grates and four weapons |
 | [WristDark](https://github.com/sbrown345/wristdark) | Alone in the Dark 1992 attic demo: pre-rendered fixed cameras with walk-behind masks, 3D skeletal actors, puzzles and combat |
 
