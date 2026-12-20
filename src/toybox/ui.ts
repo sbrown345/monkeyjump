@@ -8,7 +8,7 @@ import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, type Value } from "../vm/values.ts";
 import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, wrapTextToArea, argb } from "./graphics.ts";
 import { Canvas } from "../gfx/canvas.ts";
-import { blit, roundRect } from "../gfx/raster.ts";
+import { blit, roundRect, thickLine } from "../gfx/raster.ts";
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
 
@@ -1059,10 +1059,16 @@ function drawMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
   const items: MObj[] = n.items;
   const focus: number = n.focus ?? 0;
   const rowH = Math.round(H / 5);
-  const edge = Math.round(W / 60), textX = Math.round(W * 0.129), titleY = Math.round(H * 0.065);
-  const toggleX = Math.round(W * 0.764), toggleXEnd = Math.round(W * 0.893), labelXEnd = Math.round(W * 0.742);
-  const toggleY = Math.round(rowH * 0.32), toggleYEnd = Math.round(rowH * 0.65), rowGap = Math.round(edge / 2);
-  const cy = H / 2;
+  const edge = Math.round(W / 60), textX = Math.round(W * 0.135), titleY = Math.round(H * 0.085);
+  const toggleW = Math.round(W * 0.125), togglePad = Math.round(W * 0.03);
+  const toggleY = Math.round(rowH * 0.32), toggleYEnd = Math.round(rowH * 0.65), rowGap = Math.max(4, Math.round(edge / 2));
+  const cy = H / 2, r = W / 2;
+  const insetAt = (yy: number) => {
+    if (!sim.profile.round) return 0;
+    const dy = Math.abs(yy - cy);
+    if (dy >= r) return r;
+    return Math.round(r - Math.sqrt(r * r - dy * dy));
+  };
   if (n.title !== null && n.title !== undefined) {
     if (n.title instanceof MObj) {
       sim.invoke(n.title, "draw", [dcObj]);
@@ -1073,43 +1079,61 @@ function drawMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
   }
   for (let i = 0; i < items.length; i++) {
     const y = cy + (i - focus) * rowH - rowH / 2;
-    if (y < -rowH || y > H) continue;
+    if (y + rowH < 0 || y > H) continue;
     const it = items[i]!.nat;
-    if (i === focus) st.r.fillRect(edge, y, W - 2 * edge, rowH - rowGap, { color: 0xff1e3a5a });
+    const rowMid = y + (rowH - rowGap) / 2;
+    const edgeInset = Math.max(insetAt(rowMid), insetAt(rowMid + (rowMid >= cy ? rowH * 0.25 : -rowH * 0.25)));
+    const rowLeft = Math.max(textX, edgeInset + Math.round(W * 0.04));
+    const rowRight = Math.min(W - Math.round(W * 0.105), W - edgeInset - Math.round(W * 0.04));
+    if (rowRight - rowLeft < Math.round(W * 0.45)) continue;
+    if (i === focus) st.r.fill([roundRect(edge, Math.round(y), W - 2 * edge, rowH - rowGap, 12)], { color: 0xff1e3a5a });
     const label = sim.vm.str(it.label ?? null);
+    const hasCtrl = !!(it.toggle || it.checkbox);
+    const ctrlRight = rowRight;
+    const ctrlLeft = ctrlRight - toggleW;
     const whole = st.r.clip;
-    st.r.clip = { ...whole, xEnd: Math.min(whole.xEnd, it.toggle || it.checkbox ? labelXEnd : W - 2 * edge) };
+    st.r.clip = { ...whole, xEnd: Math.min(whole.xEnd, hasCtrl ? ctrlLeft - togglePad : rowRight) };
     // ToggleMenuItem's docs: its sub-label may be {:enabled => text, :disabled => text}.
     const sub = it.sub instanceof MDict ? it.sub.get(sim.vm.sym(sim.vm.idOf(it.enabled ? "enabled" : "disabled"))) : it.sub;
     const hasSub = sub !== null && sub !== undefined;
+    const dim = Math.abs(i - focus) >= 2;
+    const fgCol = dim ? 0xff888888 : 0xffffffff;
+    const subCol = dim ? 0xff666666 : 0xffaaaaaa;
     const top = Math.round(y + (rowH - rowGap - f.height - (hasSub ? fs.height : 0)) / 2);
-    f.draw(st.r, textX, top, label, 0xffffffff);
-    if (hasSub) fs.draw(st.r, textX, top + f.height, sim.vm.str(sub), 0xffaaaaaa);
+    f.draw(st.r, rowLeft, top, label, fgCol);
+    if (hasSub && top + f.height + fs.height <= H - Math.round(H * 0.04)) fs.draw(st.r, rowLeft, top + f.height, sim.vm.str(sub), subCol);
     st.r.clip = whole;
     if (it.toggle) {
       const on = it.enabled;
-      st.r.fill([[toggleX, y + toggleY, toggleXEnd, y + toggleY, toggleXEnd, y + toggleYEnd, toggleX, y + toggleYEnd]], { color: on ? 0xff2e9e44 : 0xff555555 });
+      st.r.fill([roundRect(ctrlLeft, Math.round(y + toggleY), toggleW, Math.round(toggleYEnd - toggleY), 10)], { color: on ? 0xff2e9e44 : 0xff555555 });
     } else if (it.checkbox) {
       const box = Math.round(rowH * 0.36);
-      const bx = toggleX + Math.round((toggleXEnd - toggleX - box) / 2);
+      const bx = ctrlLeft + Math.round((toggleW - box) / 2);
       const by = Math.round(y + (rowH - rowGap - box) / 2);
       if (it.checked) {
-        st.r.fill([roundRect(bx, by, box, box, 4)], { color: 0xff2e9e44 });
-        const m = Math.max(4, Math.round(box * 0.24));
-        st.r.fillRect(bx + m, by + m, box - 2 * m, box - 2 * m, { color: 0xffffffff });
+        st.r.fill([roundRect(bx, by, box, box, 7)], { color: dim ? 0xff1f6e2f : 0xff2e9e44 });
+        const sw = Math.max(3, Math.round(box * 0.14));
+        const x0 = bx + box * 0.22, y0 = by + box * 0.54;
+        const x1 = bx + box * 0.43, y1 = by + box * 0.74;
+        const x2 = bx + box * 0.80, y2 = by + box * 0.28;
+        st.r.fill([thickLine(x0, y0, x1, y1, sw)], { color: fgCol });
+        st.r.fill([thickLine(x1, y1, x2, y2, sw)], { color: fgCol });
+        st.r.fill([roundRect(x1 - sw / 2, y1 - sw / 2, sw, sw, sw / 2)], { color: fgCol });
       } else {
-        st.r.fill([roundRect(bx, by, box, box, 4)], { color: 0xff777777 });
-        st.r.fillRect(bx + 3, by + 3, box - 6, box - 6, { color: i === focus ? 0xff1e3a5a : 0xff000000 });
+        st.r.fill([roundRect(bx, by, box, box, 7)], { color: 0xff7a8490 });
+        st.r.fill([roundRect(bx + 3, by + 3, box - 6, box - 6, 4)], { color: i === focus ? 0xff1e3a5a : 0xff000000 });
       }
     }
   }
   if (n.footer !== null && n.footer !== undefined) {
-    const fy = cy + (items.length - focus) * rowH - rowH / 2 + Math.round(rowH * 0.2);
-    if (fy >= -rowH && fy <= H) {
+    const fFoot = fontFor(sim, 0);
+    const fy = cy + (items.length - focus) * rowH - rowH / 2 + Math.round(rowH * 0.16);
+    if (fy >= -rowH && fy + fFoot.height <= H) {
       if (n.footer instanceof MObj) sim.invoke(n.footer, "draw", [dcObj]);
       else {
         const ft = sim.vm.str(n.footer);
-        fs.draw(st.r, Math.round(W / 2 - fs.width(ft) / 2), fy, ft, 0xff888888);
+        const avail = W - 2 * Math.max(insetAt(fy), insetAt(fy + fFoot.height)) - 12;
+        if (fFoot.width(ft) <= avail) fFoot.draw(st.r, Math.round(W / 2 - fFoot.width(ft) / 2), fy, ft, 0xff888888);
       }
     }
   }
