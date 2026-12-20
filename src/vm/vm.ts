@@ -604,11 +604,23 @@ export class VM {
     throw new VmError("Symbol Not Found Error", `Could not find symbol '${this.symName(sym)}'`);
   }
 
+  private missingMemberError(v: Value, name: string): VmError {
+    const scope =
+      v instanceof MModule ? v.path
+      : v instanceof MClass ? v.path
+      : v instanceof MObj && v.cls.native ? v.cls.path
+      : null;
+    if (scope && (scope === "Toybox" || scope.startsWith("Toybox.")) && this.host?.apiHas(scope, name) && this.host.apiAllowed(scope, name)) {
+      return new VmError("Not Implemented in mj", `mj doesn't implement ${scope}.${name} (check with \`mj has ${scope}.${name}\`)`);
+    }
+    return new VmError("Symbol Not Found Error", `:${name} on ${describe(v)}`);
+  }
+
   getMember(v: Value, sym: number): Value {
     const r = this.member(v, sym);
     if (r === undefined) {
       if (v === null) throw new VmError("Null Reference Error", `cannot read :${this.symName(sym)} of null`);
-      throw new VmError("Symbol Not Found Error", `:${this.symName(sym)} on ${describe(v)}`);
+      throw this.missingMemberError(v, this.symName(sym));
     }
     return r;
   }
@@ -720,8 +732,13 @@ export class VM {
       if (m) return m;
     }
     if (name.startsWith("Toybox_")) {
-      const m = this.native.get(name.replace(/_/g, "."));
+      const path = name.replace(/_/g, ".");
+      const m = this.native.get(path);
       if (m) return m;
+      const dot = path.lastIndexOf(".");
+      if (dot > 0 && this.host?.apiHas(path.slice(0, dot), path.slice(dot + 1)) && this.host.apiAllowed(path.slice(0, dot), path.slice(dot + 1))) {
+        throw new VmError("Not Implemented in mj", `mj doesn't implement ${path} (check with \`mj has ${path}\`)`);
+      }
     }
     throw new VmError("Symbol Not Found Error", `:${this.symName(sym)}`);
   }
@@ -1423,7 +1440,7 @@ export class VM {
   aget(a: Value, i: Value): Value {
     if ((a instanceof MModule || a instanceof MClass) && i instanceof MSym) {
       const v = this.member(a, i.id);
-      if (v === undefined) throw new VmError("Symbol Not Found Error", `:${i.name} on ${describe(a)}`);
+      if (v === undefined) throw this.missingMemberError(a, i.name);
       return v;
     }
     if (Array.isArray(a)) {

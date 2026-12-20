@@ -99,16 +99,19 @@ export function installSystem(vm: VM, sim: Simulator) {
       set("screenShape", sim.profile.round ? 1 : 3);
       const ds = deviceSettings(sim);
       set("isTouchScreen", ds.touch ?? sim.profile.touch);
-      // fenix 9 Pro: enter (SELECT 1), up 2, down 4, menu 8, back (ESC 128).
-      set("inputButtons", 1 | 2 | 4 | 8 | 128);
-      set("is24Hour", true);
+      const btnIds = new Set(sim.profile.buttons.map((b) => b.id));
+      const inputButtons = btnIds.size
+        ? (btnIds.has("enter") ? 1 : 0) | (btnIds.has("up") ? 2 : 0) | (btnIds.has("down") ? 4 : 0) | (btnIds.has("menu") ? 8 : 0) | (btnIds.has("esc") ? 128 : 0)
+        : 1 | 2 | 4 | 8 | 128;
+      set("inputButtons", inputButtons);
+      set("is24Hour", sim.watch.is24Hour);
       set("tonesOn", ds.tones ?? true);
       set("vibrateOn", true);
       set("partNumber", "006-B4954-00");
       set("monkeyVersion", sim.ciq.split(".").map(Number));
       set("firmwareVersion", sim.profile.firmware.split(".").map(Number));
       set("fontScale", F(ds.fontScale ?? 1));
-      set("requiresBurnInProtection", true);
+      set("requiresBurnInProtection", sim.profile.display === "amoled");
       set("isNightModeEnabled", false);
       set("systemLanguage", 0);
       set("distanceUnits", 0);
@@ -483,8 +486,10 @@ export function installSystem(vm: VM, sim: Simulator) {
         const asked = get(name);
         if (asked instanceof MDict && asked.get(vm.sym(vm.idOf("enabled"))) === true) sim.warn("sensor", `registerSensorDataListener :${name}: mj has no ${name}, so its data is null`);
       }
+      const hbi = get("heartBeatIntervals");
+      const heartBeatIntervals = hbi instanceof MDict && hbi.get(vm.sym(vm.idOf("enabled"))) === true;
       const p = Math.max(1, period);
-      sim.sensor.listener = { cb: A(a, 0), period: p * 1e6, rate, next: sim.now() + p * 1e6 };
+      sim.sensor.listener = { cb: A(a, 0), period: p * 1e6, rate, next: sim.now() + p * 1e6, heartBeatIntervals };
       return null;
     },
     unregisterSensorDataListener: () => {
@@ -496,6 +501,7 @@ export function installSystem(vm: VM, sim: Simulator) {
   vm.nativeClass("Toybox.Sensor.Info");
   vm.nativeClass("Toybox.Sensor.SensorData");
   vm.nativeClass("Toybox.Sensor.AccelerometerData");
+  vm.nativeClass("Toybox.Sensor.HeartRateData");
 
   const Act = vm.nativeModule("Toybox.Activity");
   vm.defFns(Act, {
@@ -506,15 +512,22 @@ export function installSystem(vm: VM, sim: Simulator) {
         const id = vm.idOf(k);
         if (id >= 0) vm.setMember(o, id, v);
       };
+      const act = sim.activity;
+      const timerState = act.state === "running" ? 3 : act.state === "paused" ? 2 : act.timerMs > 0 ? 1 : 0;
+      const avgSpeed = act.timerMs > 0 ? act.distanceM / (act.timerMs / 1000) : 0;
       set("currentHeading", F(sim.sensor.heading));
       set("track", F(sim.sensor.heading));
       set("currentHeartRate", sim.watch.heartRate);
-      set("elapsedTime", Math.floor(sim.nowMs()));
-      set("timerTime", 0);
-      set("elapsedDistance", F(0));
+      set("elapsedTime", Math.floor(act.elapsedMs || sim.nowMs()));
+      set("timerTime", Math.floor(act.timerMs));
+      set("timerState", timerState);
+      set("elapsedDistance", F(act.distanceM));
       set("currentSpeed", F(sim.watch.speed));
+      set("averageSpeed", F(avgSpeed));
       set("altitude", F(sim.watch.altitude));
       set("ambientPressure", F(sim.watch.pressure));
+      set("currentCadence", act.cadence);
+      set("currentPower", act.power);
       set("currentLocation", sim.watch.gps ? makeLocation(vm, ...sim.watch.location) : null);
       return o;
     },

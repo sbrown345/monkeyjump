@@ -58,8 +58,12 @@ test("CIQ_KEY naming a missing file stops the build instead of signing with anot
 test("lint lets an app build Position.Location values without Positioning, and wants it to read the position", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-position-"));
   try {
-    const lintWith = (line: string) => {
+    const lintWith = (line: string, addPosPerm = false) => {
       cpSync(join(import.meta.dir, "..", "fixtures", "arity"), join(dir, "app"), { recursive: true, filter: (p) => !p.includes("/bin") });
+      if (addPosPerm) {
+        const mf = join(dir, "app", "manifest.xml");
+        writeFileSync(mf, readFileSync(mf, "utf8").replace("</iq:permissions>", '<iq:uses-permission id="Positioning"/></iq:permissions>'));
+      }
       const app = join(dir, "app", "source", "ArityApp.mc");
       const lines = readFileSync(app, "utf8").split("\n");
       lines.splice(lines.findIndex((l) => l.includes("System.println(Math.sqrt(4.0));")) + 1, 0, line);
@@ -71,6 +75,7 @@ test("lint lets an app build Position.Location values without Positioning, and w
     };
     expect(lintWith('        System.println(new Toybox.Position.Location({ :latitude => 51.5, :longitude => -0.1, :format => :degrees }).toDegrees());')).toEqual([]);
     expect(lintWith("        System.println(Toybox.Position.getInfo());").join()).toContain("Positioning");
+    expect(lintWith("        System.println(Toybox.Position.getInfo());", true)).toEqual([]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

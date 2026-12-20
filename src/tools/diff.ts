@@ -111,11 +111,25 @@ export async function restartGarminSim() {
   await ensureGarminSim();
 }
 
-export async function diffWithGarmin(prg: string, o: { device: string; secs: number }) {
-  let garmin = await runInGarmin(prg, o.device, o.secs);
-  if (garmin.length === 0) {
-    await restartGarminSim();
+function readSavedGarmin(path: string): string[] {
+  const text = readFileSync(path, "utf8");
+  try {
+    const j = JSON.parse(text) as { garmin?: unknown };
+    if (Array.isArray(j?.garmin) && j.garmin.every((x) => typeof x === "string")) return j.garmin as string[];
+  } catch {}
+  return text.split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l.trim() !== "");
+}
+
+export async function diffWithGarmin(prg: string, o: { device: string; secs: number; garminFrom?: string; script?: string }) {
+  let garmin: string[];
+  if (o.garminFrom) {
+    garmin = readSavedGarmin(o.garminFrom);
+  } else {
     garmin = await runInGarmin(prg, o.device, o.secs);
+    if (garmin.length === 0) {
+      await restartGarminSim();
+      garmin = await runInGarmin(prg, o.device, o.secs);
+    }
   }
   const s = new Session(prg, { deviceId: o.device });
   // which printed lines followed a known watch-vs-Garmin difference
@@ -127,7 +141,8 @@ export async function diffWithGarmin(prg: string, o: { device: string; secs: num
     pending = [];
   };
   s.start();
-  s.sim.runFor(o.secs * 1000);
+  if (o.script) s.run(o.script);
+  else s.sim.runFor(o.secs * 1000);
   const ours = s.sim.log.map((l) => l.text);
   if (s.sim.crash) ours.push(`Error: ${s.sim.crash.kind}`);
   const gLines = garmin.filter((l) => !/^(Stack:|  - |Details:|Encountered an app crash)/.test(l));

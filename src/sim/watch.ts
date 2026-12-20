@@ -13,6 +13,7 @@ export function defaultWatch() {
     location: [38.85542, -94.79938] as [latDeg: number, lonDeg: number],
     timezone: "UTC",
     gps: false,
+    is24Hour: true,
     battery: 87,
     batteryInDays: 12,
     charging: false,
@@ -42,7 +43,7 @@ export function defaultWatch() {
 export type WatchState = ReturnType<typeof defaultWatch>;
 
 const NUMBER_KEYS = ["battery", "batteryInDays", "heartRate", "altitude", "pressure", "temperature", "speed", "steps", "calories", "floorsClimbed", "stress", "respirationRate", "notifications", "bodyBattery"] as const;
-const BOOLEAN_KEYS = ["gps", "charging"] as const;
+const BOOLEAN_KEYS = ["gps", "charging", "is24Hour"] as const;
 export const WATCH_KEYS = ["time", "timezone", "location", ...BOOLEAN_KEYS, ...NUMBER_KEYS, "weather", "weather.<field>", "hourly.[<hour>.]<field>", "daily.[<day>.]<field>", "profile.<field>", "heartRateZones", "history.<sensor>", "complication.<name>", "watchFace.<setting>"];
 
 const offsetFormats = new Map<string, Intl.DateTimeFormat>();

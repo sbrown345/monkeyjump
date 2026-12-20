@@ -164,11 +164,14 @@ export function lintReport(prg: Prg, opts: LintOptions): { findings: Finding[]; 
       out.push({ severity: "error", rule: "permission", message: `The app calls Toybox.${mod} but manifest.xml lacks <iq:uses-permission id="${perm}"/>; the call fails at run time.` });
     }
   }
-  if (cmpVersion(opts.ciq, "6.0.3") < 0) {
-    out.push({ severity: "info", rule: "firmware", message: `Target API ${opts.ciq}: the Audio module (sound files) needs firmware 6.48 / API 6.0.3 on the fenix 9 Pro.` });
+  const profile = opts.profile ?? loadProfile(opts.device);
+  if (usesModule("Audio") && cmpVersion(opts.ciq, "6.0.3") < 0) {
+    out.push({ severity: "info", rule: "firmware", message: `Target API ${opts.ciq}: the Audio module (sound files) needs API 6.0.3 on ${profile.name}.` });
+  }
+  if (usesModule("BluetoothLowEnergy")) {
+    out.push({ severity: "info", rule: "simulator", message: "The app uses Toybox.BluetoothLowEnergy: pass --ble <spec.json> to simulate a peripheral in mj, or test radio behaviour on the watch." });
   }
   out.push(...lintHidden(prg, where));
-  const profile = opts.profile ?? loadProfile(opts.device);
   const functions = analyzeBytecode(prg);
   out.push(...lintArity(functions, api, where), ...lintUpdateCalls(functions, profile, where));
   if (isReleaseBuild(prg)) out.push(...lintReleasePrintln(functions, where));

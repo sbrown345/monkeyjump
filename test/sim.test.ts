@@ -620,7 +620,7 @@ describe("devices", () => {
   test("a built-in menu lays out for the screen it is on: rows are a fifth of its height", () => {
     for (const deviceId of [undefined, "fenix843mm", "venux1"]) {
       const s = new Session(prgOf("textpicker"), { deviceId }).start();
-      s.run("wait 500ms; hold up 1s; wait 300ms");
+      s.run(`wait 500ms; ${deviceId === "venux1" ? "press menu" : "hold up 1s"}; wait 300ms`);
       const shot = s.sim.screenshot();
       const x = Math.floor(shot.w * 0.9), highlight = shot.px[Math.floor(shot.h / 2) * shot.w + x];
       expect(highlight).not.toBe(shot.px[x]);
@@ -692,6 +692,48 @@ describe("devices", () => {
     expect(amoled.cells.map((c) => c.part)).toEqual(here.cells.map((c) => c.part));
     expect(mip.parts.map((p) => p.id)).toEqual(here.parts.map((p) => p.id).filter((id) => id !== "music"));
   });
+
+  test("two-button watches refuse missing buttons, profile shows buttons and WristBench scaling, similar finds proxies, and build --try overrides the manifest", () => {
+    const pVenu = loadProfile("venu3");
+    expect(pVenu.timingTier).toBe("same-generation");
+    expect(pVenu.buttons.map((b) => b.id)).toEqual(["enter", "menu", "esc"]);
+    const p8 = loadProfile("fenix843mm");
+    expect(p8.costsScale).toMatchObject({ source: "WristBench", logic: 1.18 });
+    expect(timingsFrom(p8)).toContain("WristBench");
+    expect(loadProfile(DEFAULT_DEVICE).costsScale).toBeUndefined();
+
+    const app = mkdtempSync(join(tmpdir(), "mj-venu-"));
+    try {
+      const cli = join(ROOT, "src", "cli.ts");
+      const mj = (...args: string[]) => {
+        const r = Bun.spawnSync(["bun", cli, ...args], { cwd: app });
+        return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+      };
+      expect(mj("new", ".", "--name", "TwoBtn", "--device", "venu3").code).toBe(0);
+      expect(mj("build", ".").code).toBe(0);
+      const badPress = mj("run", ".", "press up");
+      expect(badPress.code).toBe(1);
+      expect(badPress.err).toContain('venu3 has no "up" button');
+      expect(mj("run", ".", "press enter; expect view.mPresses == 1").code).toBe(0);
+
+      const tried = mj("build", ".", "--device", "fenix843mm", "--try", "--out", join(app, "bin", "proxy.prg"));
+      expect(tried.code).toBe(0);
+      expect(existsSync(join(app, "bin", "proxy.prg"))).toBe(true);
+
+      const sim = mj("similar", "fr265", "--json");
+      expect(sim.code).toBe(0);
+      const simJson = JSON.parse(sim.out) as { target: { id: string; width: number }; matches: { id: string }[] };
+      expect(simJson.target).toMatchObject({ id: "fr265", width: 416 });
+      expect(simJson.matches.length).toBeGreaterThan(0);
+
+      const profOut = mj("profile", "--device", "venu3");
+      expect(profOut.code).toBe(0);
+      expect(profOut.out).toContain("AMOLED, touch");
+      expect(profOut.out).toContain("buttons: enter, back (hold back: menu)");
+    } finally {
+      rmSync(app, { recursive: true, force: true });
+    }
+  }, 120_000);
 
   test("no SDK device id is written into the code: defaults go through DEFAULT_DEVICE", () => {
     const ids = readdirSync(join(ciqHome(), "Devices"));

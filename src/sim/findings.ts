@@ -105,7 +105,7 @@ export const FINDINGS: Record<FindingKind, Detector> = {
     ratchet: false,
     detect: (t) => {
       const frames = new Map(t.frames.map((f) => [frameKey(f.run, f.n), f]));
-      return groups(t.texts, (x) => x.key).flatMap(([, draws]) => {
+      const perKey = groups(t.texts, (x) => x.key).flatMap(([, draws]) => {
         const streaks: (typeof draws)[] = [];
         for (const d of draws) {
           const s = streaks[streaks.length - 1];
@@ -117,12 +117,18 @@ export const FINDINGS: Record<FindingKind, Detector> = {
           .flatMap((s) => s.filter((d) => d.frame !== s[0]!.frame && frames.get(frameKey(d.run, d.frame))?.bound === "work"));
         const savedUs = repeats.reduce((s, d) => s + d.us - d.blitUs, 0);
         if (!repeats.length || savedUs <= 0) return [];
-        const d = repeats[0]!;
-        return [{
-          kind: "repeatedText", count: repeats.length, msPerFrame: ms(savedUs / repeats.length), totalMs: ms(savedUs), where: d.where,
-          detail: `"${d.text}" drawn unchanged in ${repeats.length} work-bound frames: drawText ${ms(d.us)} ms, a cached copy drawn from a buffer about ${ms(d.blitUs)} ms`,
+        return [{ d: repeats[0]!, count: repeats.length, savedUs }];
+      });
+      return groups(perKey, (x) => x.d.where ?? x.d.key).map(([, items]) => {
+        const count = items.reduce((s, x) => s + x.count, 0);
+        const savedUs = items.reduce((s, x) => s + x.savedUs, 0);
+        const top = items.reduce((a, b) => (b.savedUs > a.savedUs ? b : a)).d;
+        const more = items.length > 1 ? ` (and ${items.length - 1} other value${items.length === 2 ? "" : "s"} at this line)` : "";
+        return {
+          kind: "repeatedText" as const, count, msPerFrame: ms(savedUs / count), totalMs: ms(savedUs), where: top.where,
+          detail: `"${top.text}"${more} drawn unchanged in ${count} work-bound frames: drawText ${ms(top.us)} ms, a cached copy drawn from a buffer about ${ms(top.blitUs)} ms`,
           fix: "drawText pays per glyph and drawing from a buffer is cheap: draw this text into a BufferedBitmap when it changes and drawBitmap that each frame. Only work-bound frames get shorter; work under the frame floor is free.",
-        }];
+        };
       });
     },
   },

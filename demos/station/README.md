@@ -13,7 +13,7 @@ Everything is in [`source/StationView.mc`](source/StationView.mc):
 ## Run it
 
 ```sh
-mj run demos/station --build "wait 578s; suspend 1s; wait 200ms; shot out/station.png"
+mj run demos/station --build --state 'time=2026-03-29T10:09' "wait 1s; shot out/station.png; sleep; shot out/sleep.png; burnin 5m"
 ```
 
-That shows the face at 10:09. Coming back from `suspend` redraws the hands. mj doesn't yet schedule watch-face updates or sleep transitions by itself, so to see the dim dial, add `; call view.onEnterSleep; wait 200ms; shot out/sleep.png` inside the quotes.
+That shows the face at 10:09, enters sleep mode for the dim dial, and checks AMOLED burn-in over 5 minutes of minute ticks.

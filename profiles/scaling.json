@@ -1,0 +1,20 @@
+{
+  "source": "WristBench",
+  "url": "https://benchmark.wristtale.com/",
+  "baseline": "fenix9pro51mm",
+  "recorded": "2026-12-20",
+  "note": "Only ratios outside the ~10% benchmark noise band are applied. Render scores are too coarse to scale drawing costs, so drawing costs remain borrowed unscaled until mj lab measures the watch. A measured profiles/<device>.json always replaces scaling.",
+  "devices": {
+    "fenix7": { "logic": 1.21 },
+    "fenix7s": { "logic": 1.21 },
+    "fenix7x": { "logic": 1.21 },
+    "fenix7pro": { "logic": 1.21 },
+    "fenix7spro": { "logic": 1.21 },
+    "fenix7xpro": { "logic": 1.21 },
+    "fenix843mm": { "logic": 1.18 },
+    "fenix847mm": { "logic": 1.18 },
+    "fenix8solar47mm": { "logic": 1.18 },
+    "fenix8solar51mm": { "logic": 1.18 },
+    "vivoactive6": { "logic": 0.75 }
+  }
+}

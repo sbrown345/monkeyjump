@@ -48,6 +48,8 @@ function runSettings(o: SimOptions): RunSettings {
     ...(phone && { phone }),
     ...(lte && { lte }),
     ...(o.mic && { mic: resolve(o.mic) }),
+    ...(o.activityFile && { activity: resolve(o.activityFile) }),
+    ...(o.bleFile && { ble: resolve(o.bleFile) }),
     ...(o.assume?.length && { assume: o.assume.map((a) => `${a.fn}=${a.us}us`).join(",") }),
     ...(boost && { boost }),
   };
@@ -55,7 +57,7 @@ function runSettings(o: SimOptions): RunSettings {
 
 // Steps that change the simulation and so go in the journal. The rest only
 // look (shot, perf, inspect...) or set up debugging.
-const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification"]);
+const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer"]);
 const RESTORABLE = new Set([...JOURNALED, "storage"]);
 const AFTER_CRASH = new Set(["relaunch", "open", "restore", "checkpoint", "inspect", "timeline", "expect", "sheet", "notifications"]);
 
@@ -113,10 +115,10 @@ export function splitSteps(script: string): string[] {
 }
 
 export function parseDuration(s: string): number {
-  const m = /^(-?(?:\d+\.?\d*|\.\d+))\s*(ms|s|m)?$/.exec(s.trim());
+  const m = /^(-?(?:\d+\.?\d*|\.\d+))\s*(ms|s|m|h)?$/.exec(s.trim());
   if (!m) throw new Error(`bad duration "${s}"`);
   const v = Number(m[1]);
-  return m[2] === "s" ? v * 1000 : m[2] === "m" ? v * 60000 : v;
+  return m[2] === "h" ? v * 3_600_000 : m[2] === "m" ? v * 60_000 : m[2] === "s" ? v * 1000 : v;
 }
 
 function stepDuration(s: string): number {
@@ -156,6 +158,7 @@ export class Session {
   shots: string[] = [];
   private shotImages: { name: string; image: Canvas }[] = [];
   private launchEpochS?: number;
+  private priorWatchMs = 0;
   launches = 1;
   debug: Debugger | null = null;
   onEntry?: (e: TimelineEntry) => void; // passed to the debugger when it is made
@@ -200,11 +203,16 @@ export class Session {
     this.sim.setTrace(frame);
   }
 
+  totalWatchMs(): number {
+    return this.priorWatchMs + this.sim.clock / 1000;
+  }
+
   // Quit (or after a crash) and open the app again, keeping
   // Application.Storage, like reopening it on the watch.
   relaunch(fromNotification?: { data: unknown }) {
     const old = this.sim;
     if (!old.crash && !old.exited) old.stopApp();
+    this.priorWatchMs += old.clock / 1000;
     this.sim = this.newSim();
     // The watch's clock goes on while the app is closed; under --wall-clock the new launch reads the real time itself.
     if (!this.opts.wallClock) this.sim.epochS = this.launchEpochS = old.epochS + old.clock / 1e6;
@@ -569,6 +577,71 @@ export class Session {
         }
         const { report, heat } = tracker.stop();
         return { targets: report, ...(a[1] && heat ? { heat: this.shot(a[1], heat) } : {}) };
+      }
+      case "sleep":
+        sim.enterSleep();
+        sim.runFor(50);
+        return { sleeping: true };
+      case "wake":
+        sim.exitSleep();
+        sim.runFor(50);
+        return { sleeping: false };
+      case "timer": {
+        const act = a[0] as "start" | "pause" | "resume" | "stop" | "lap" | "reset" | undefined;
+        if (!act || !["start", "pause", "resume", "stop", "lap", "reset"].includes(act)) {
+          throw new Error(`timer: expected start, pause, resume, stop, lap or reset (got ${a[0] ?? "nothing"})`);
+        }
+        sim.activityTimer(act);
+        sim.runFor(50);
+        return { state: sim.activity.state, timerMs: Math.round(sim.activity.timerMs), distanceM: Math.round(sim.activity.distanceM * 10) / 10 };
+      }
+      case "burnin": {
+        const ms = stepDuration(a[0] ?? "10m");
+        const minutes = Math.max(1, Math.round(ms / 60_000));
+        const { width: w, height: h, round } = sim.profile;
+        const cx = (w - 1) / 2, cy = (h - 1) / 2, r2 = (Math.min(w, h) / 2) ** 2;
+        const mask = new Uint8Array(w * h);
+        let visible = 0;
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            if (!round || (x - cx) ** 2 + (y - cy) ** 2 <= r2) {
+              mask[y * w + x] = 1;
+              visible++;
+            }
+          }
+        }
+        const streak = new Uint16Array(w * h);
+        let maxStreak = 0, maxLit = 0, sumLit = 0;
+        const sampleScreen = () => {
+          const px = sim.screenshot().px;
+          let lit = 0;
+          for (let i = 0; i < px.length; i++) {
+            if (!mask[i]) continue;
+            if ((px[i]! & 0x00ffffff) !== 0) {
+              lit++;
+              const s = ++streak[i]!;
+              if (s > maxStreak) maxStreak = s;
+            } else {
+              streak[i] = 0;
+            }
+          }
+          const pct = (lit / Math.max(1, visible)) * 100;
+          if (pct > maxLit) maxLit = pct;
+          sumLit += pct;
+        };
+        sampleScreen();
+        for (let m = 1; m < minutes && !sim.crash && !sim.exited; m++) {
+          sim.runFor(60_000);
+          sampleScreen();
+        }
+        const samples = Math.max(1, minutes);
+        return {
+          minutes: samples,
+          maxLitPct: Math.round(maxLit * 100) / 100,
+          avgLitPct: Math.round((sumLit / samples) * 100) / 100,
+          maxConsecutiveMinutes: maxStreak,
+          ok: maxLit <= 10 && maxStreak <= 3,
+        };
       }
       case "expect":
         return this.expect(rest);

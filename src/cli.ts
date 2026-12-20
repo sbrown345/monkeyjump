@@ -15,7 +15,7 @@ import { processReport, readable } from "./sim/processes.ts";
 import { detectFindings, findingCounts, type Finding } from "./sim/findings.ts";
 import { Recorder, videoFps } from "./sim/record.ts";
 import { formatCrash, parseAssumptions, parseDuration, Session, splitSteps, StepError, type StepResult, writeTimeline } from "./session.ts";
-import { costBehind, COSTS, DEFAULT_DEVICE, loadProfile, olderTimings, timingsFrom, type Cost } from "./sim/profile.ts";
+import { costBehind, COSTS, DEFAULT_DEVICE, formatButtons, formatTier, loadProfile, olderTimings, similarDevices, timingsFrom, type Cost } from "./sim/profile.ts";
 import { firmwareNotice, type Timings } from "./device/firmware.ts";
 import { PROFILE_GROUPS, type ProfileCost, type ProfileRow } from "./sim/prof.ts";
 import { boostText, parseBoost } from "./sim/boost.ts";
@@ -26,11 +26,13 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
 
   mj version                                     version, commit and source folder (README.md, WATCH-PERF.md)
   mj doctor [app dir]                            check the SDK, Java, devices, key, PATH, skill and an app; each problem with its fix
-  mj new <dir> [--name Name] [--device ID[,ID…]]  a new watch app: debug and release builds, a perf suite,
+  mj new <dir> [--name Name] [--type watchapp|watchface|datafield|glance] [--device ID[,ID…]]
+                                                 a new Connect IQ app: debug and release builds, a perf suite,
                                                  AGENTS.md for coding agents
-  mj build [dir] [--release] [--device ID] [--cold] [--typecheck 0-3]  compile with monkeyc; warm JVM after the first build
+  mj build [dir] [--release] [--device ID] [--try] [--cold] [--typecheck 0-3]  compile with monkeyc; warm JVM after the first build
         [--jungle F.jungle] [--out F.prg]       pick the jungle file and where the PRG goes
-                                                 (--typecheck 0 for older projects that fail strict type checks)
+                                                 (--try builds for an installed device missing from manifest.xml;
+                                                 --typecheck 0 for older projects that fail strict type checks)
   mj run <app.prg|dir> [script] [options]        run headless; script steps below
   mj shot <app.prg|dir> <out.png> [script]       run the script, save a screenshot
   mj record <app.prg|dir> <out.png|out.mp4> [script]
@@ -40,6 +42,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  .png --audio adds a .wav and a .html page that
                                                  plays the animation and sound together.
                                                  --from 9s starts the recording at that watch time
+                                                 --sheet out.png also writes a contact sheet of frames
   mj perf <app.prg|dir> [script]                 run, then print frame-time breakdown
     --budget MS                                  exit 1 if frame p95 is over MS watch ms
   mj prof <app.prg|dir> [script] [--by fn|line|op] [--top N] [--frames N | --measure STEPS] [--json]
@@ -57,13 +60,16 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
   mj has <Scope.member> | <Scope> [has] :member [--device ID] [--ciq X.Y.Z] [--json]
                                                  is it in the SDK, on this watch, and in mj? exit 0 yes,
                                                  2 unknown, 3 not on this target, 4 not in mj
-  mj diff <app.prg|dir> [--secs 8]               compare println output with Garmin's simulator
+  mj diff <app.prg|dir> [script] [--secs 8] [--show] [--garmin-from FILE] [--json]
+                                                 compare println output with Garmin's simulator (--garmin-from
+                                                 re-checks a saved Garmin output without launching it; --show prints lines)
   mj fuzz [--seed N] [--rounds 5] [--cases 250]  random Monkey C cases, compared with Garmin's simulator
   mj fuzz watch                                  build MJ Probe's fuzz stage (every operator, method and
                                                  format on edge values), calibrated on both simulators
   mj test [dir] [--filter re] [--jobs N]         build with --unit-test and run every (:test) function,
                                                  each in a fresh simulator, in parallel; exit 1 on failure
-  mj profile                                     show the device cost table and where each number came from
+  mj profile                                     show the device hardware, buttons, cost table and where each number came from
+  mj similar <deviceId> [--json]                 nearest installed watches to an uninstalled Garmin device id
   mj device <wait|ls|pull|logs|crashes|push|installed>  USB/MTP access to the watch (see README)
   mj probe <build|push|read>                     measure real per-call costs on the watch
   mj lab plan|build|push|read [ids] [--crash]    every watch experiment in one batch (probe, RayCrawl,
@@ -81,6 +87,9 @@ script steps (';' or newline separated):
                                   read or change one Application.Storage value: storage set mode "dark"
   sheet out.png [columns]         every screenshot so far in one picture, named
   overdraw 5s [heat.png]          run that long and report draw calls nobody sees (README, "Overdraw")
+  sleep | wake | burnin 10m       watch-face sleep/wake transitions and AMOLED burn-in check (<=10% lit, <=3 min streak)
+  timer start|pause|resume|stop|lap|reset
+                                  drive a data field's activity timer and callbacks
   expect PATH OP V | expect [no] [log|storage|notification|warning] /regex/
                                   stop the run (exit 1) unless it holds: expect view.mScore == 3
 
@@ -125,6 +134,8 @@ run options:
                       web requests reach the network over it (with --web, the file first)
   --allow-http        let plain http:// through (Garmin's simulator and the phone want https)
   --mic voice.wav     Audio.Capture records this file (any rate, mono or stereo); silence without it
+  --activity run.gpx  feed a CSV or GPX run into Activity.Info and a data field's 1 Hz compute()
+  --ble strap.json    simulate a BluetoothLowEnergy peripheral (and optional Sensor heartBeatIntervals)
   --wall-clock        hold watch time to the wall clock, for a live server with real delays
   --state 'time=2026-03-29T00:59;location=51.5,-0.12;battery=12'
                       start the watch in this state (repeatable); the state step changes it
@@ -163,6 +174,8 @@ function appFlags(flags: Record<string, string | boolean>) {
     logFile: !flags["no-log-file"],
     ...linkFlags(flags),
     mic: flags.mic ? resolve(String(flags.mic)) : undefined,
+    activityFile: flags.activity ? resolve(String(flags.activity)) : undefined,
+    bleFile: flags.ble ? resolve(String(flags.ble)) : undefined,
     wallClock: !!flags["wall-clock"],
     watch: stateFlag(flags.state),
   };
@@ -187,8 +200,8 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
   process.exit(1);
 }
 
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer"]);
-const VALUE_FLAGS = new Set(["assume", "boost", "budget", "by", "cases", "ciq", "compare", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "typecheck", "web"]);
+const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show"]);
+const VALUE_FLAGS = new Set(["activity", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -427,15 +440,24 @@ async function main() {
       return;
     }
     case "new": {
-      if (!pos[0]) throw new Error("usage: mj new <dir> [--name Name] [--device ID[,ID…]]");
-      const { newApp } = await import("./app/new.ts");
-      const app = newApp(pos[0], { name: flags.name as string | undefined, devices: typeof flags.device === "string" ? flags.device.split(",").map((d) => d.trim()).filter(Boolean) : undefined });
+      if (!pos[0]) throw new Error("usage: mj new <dir> [--name Name] [--type watchapp|watchface|datafield|glance] [--device ID[,ID…]]");
+      const { newApp, nextRunCommand } = await import("./app/new.ts");
+      const app = newApp(pos[0], {
+        name: flags.name as string | undefined,
+        type: flags.type as "watchapp" | "watchface" | "datafield" | "glance" | undefined,
+        devices: typeof flags.device === "string" ? flags.device.split(",").map((d) => d.trim()).filter(Boolean) : undefined,
+      });
       if (json) console.log(JSON.stringify(app, null, 2));
       else {
         const at = relative(process.cwd(), app.dir) || ".";
-        console.log(`made ${app.name} for ${app.devices.join(", ")} in ${at}:`);
+        const cmds = nextRunCommand(app.name, app.type);
+        console.log(`made ${app.name}${app.type === "watchapp" ? "" : ` (${app.type})`} for ${app.devices.join(", ")} in ${at}:`);
+        for (const d of app.devices) {
+          const p = loadProfile(d);
+          console.log(`  watch ${p.name} (${p.id}): ${p.width}x${p.height} ${p.round ? "round" : "rect"} ${p.display.toUpperCase()}, ${p.touch ? "touch" : "no touch"}, buttons: ${formatButtons(p.buttons)}`);
+        }
         for (const f of app.files) console.log(`  ${f}`);
-        console.log(`\nnext:\n  cd ${at}\n  mj build .\n  mj run . "wait 1s; press enter; wait 500ms; shot out/after.png; expect view.mPresses == 1"\n  mj build . --release && mj perf bin/release/${app.name}.prg "wait 1s; press enter; wait 1s" --budget 33.3`);
+        console.log(`\nnext:\n  cd ${at}\n  mj build .\n  ${cmds.run}\n  ${cmds.perf}`);
       }
       return;
     }
@@ -445,6 +467,7 @@ async function main() {
         device,
         release: !!flags.release,
         cold: !!flags.cold,
+        tryDevice: !!flags.try,
         typecheck: tc,
         jungle: typeof flags.jungle === "string" ? resolve(flags.jungle) : undefined,
         out: typeof flags.out === "string" ? resolve(flags.out) : undefined,
@@ -533,7 +556,7 @@ async function main() {
         if (!s.sim.crash) throw e;
         if (json) console.log(JSON.stringify({ crash: s.sim.crash }));
         else console.error(formatCrash(s.sim.crash));
-        process.exitCode = 2;
+        process.exitCode = s.sim.crash.kind === "Not Implemented in mj" ? 4 : 2;
       }
       return;
     }
@@ -572,13 +595,14 @@ async function main() {
       const peerArgs = typeof flags.peer === "string" ? flags.peer.split(",").filter(Boolean) : [];
       const peers = peerArgs.map((p) => s.addPeer(resolve(p) === resolve(pos[0]!) ? prgPath : Session.resolvePrg(p)));
       if (!json && !flags.quiet) {
+        const ts = (ms: number) => ((s.totalWatchMs() - s.sim.nowMs()) + ms).toFixed(1).padStart(8);
         peers.forEach((p, i) => (p.sim.onPrint = (l) => console.log(`[${l.ms.toFixed(1).padStart(8)} ms] ${i + 2}: ${l.text}`)));
-        s.sim.sys.onEvent = (e) => console.log(`[${e.ms.toFixed(1).padStart(8)} ms] ${e.text}`);
-        s.sim.onPrint = (l) => console.log(`[${l.ms.toFixed(1).padStart(8)} ms] ${l.text}`);
-        s.sim.onWeb = (r) => console.log(`[${r.ms.toFixed(1).padStart(8)} ms] web ${r.op} ${r.url} -> ${r.code}${r.bytes ? ` (${r.bytes} B)` : ""} [${r.from}]`);
+        s.sim.sys.onEvent = (e) => console.log(`[${ts(e.ms)} ms] ${e.text}`);
+        s.sim.onPrint = (l) => console.log(`[${ts(l.ms)} ms] ${l.text}`);
+        s.sim.onWeb = (r) => console.log(`[${ts(r.ms)} ms] web ${r.op} ${r.url} -> ${r.code}${r.bytes ? ` (${r.bytes} B)` : ""} [${r.from}]`);
         s.onEntry = (e) => {
-          if (e.kind === "watch") console.log(`[${e.t.toFixed(1).padStart(8)} ms] watch ${e.path} = ${e.value}`);
-          if (e.kind === "break") console.log(`[${e.t.toFixed(1).padStart(8)} ms] break ${e.at} #${e.hit} in ${e.stack[0]?.split(" ")[1] ?? "?"}: ${Object.entries(e.locals).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+          if (e.kind === "watch") console.log(`[${ts(e.t)} ms] watch ${e.path} = ${e.value}`);
+          if (e.kind === "break") console.log(`[${ts(e.t)} ms] break ${e.at} #${e.hit} in ${e.stack[0]?.split(" ")[1] ?? "?"}: ${Object.entries(e.locals).map(([k, v]) => `${k}=${v}`).join(" ")}`);
         };
       }
       const timelinePath = flags.timeline ? resolve(String(flags.timeline)) : undefined;
@@ -613,9 +637,11 @@ async function main() {
         recorder.detach();
         if (flags.from !== undefined) recorder.startAt(parseDuration(String(flags.from)) * 1000);
         const r = await recorder.write(recordPath, { audio: !!flags.audio, fps });
+        const sheetInfo = typeof flags.sheet === "string" ? recorder.writeSheet(resolve(flags.sheet)) : null;
         if (!json) {
           const sound = r.sound ? `; sound: ${r.sound.clips} clip${r.sound.clips === 1 ? "" : "s"}, ${r.sound.tones} tone${r.sound.tones === 1 ? "" : "s"}${r.sound.mutedTones ? ` (${r.sound.mutedTones} silent: the watch's tones setting is off)` : ""}${r.sound.undecoded ? `, ${r.sound.undecoded} clips not WAV PCM and left silent` : ""}` : "";
           console.log(`recorded ${r.frames} frames (${(r.watchMs / 1000).toFixed(1)} s watch time${r.capped ? `, stopped at --frames ${maxFrames}: raise --frames to record the rest` : ""}${sound}) to ${r.files.join(", ")}`);
+          if (sheetInfo) console.log(`contact sheet (${sheetInfo.frames} frames, ${sheetInfo.cols}x${sheetInfo.rows}) to ${sheetInfo.path}`);
           if (r.note) console.log(r.note);
         }
       }
@@ -673,8 +699,14 @@ async function main() {
         if (cmd === "perf") {
           printPerf(perf, s.sim.profile.costs);
           const h = s.sim.hotspots(10);
+          const relAt = (at: string) => {
+            const m = /^(.*):(\d+)$/.exec(at);
+            if (!m) return at;
+            const r = relative(process.cwd(), m[1]!);
+            return r && !r.startsWith("..") ? `${r}:${m[2]}` : at;
+          };
           console.log("  slowest source lines (watch ms, whole run):");
-          for (const l of h.lines) console.log(`    ${l.totalMs.toFixed(2)} (${l.bytecodeMs.toFixed(2)} bytecode, ${l.nativeMs.toFixed(2)} native)  ${l.at}`);
+          for (const l of h.lines) console.log(`    ${l.totalMs.toFixed(2)} (${l.bytecodeMs.toFixed(2)} bytecode, ${l.nativeMs.toFixed(2)} native)  ${relAt(l.at)}`);
         }
         for (const p of s.shots) console.log(`screenshot ${p}`);
         if (trace) {
@@ -682,13 +714,17 @@ async function main() {
           printFindings(traceFindings, "in the trace");
         }
         if (timelinePath) console.log(`timeline ${s.debug!.entries.length} entries to ${timelinePath}`);
-        console.log(`\n${(s.sim.clock / 1000).toFixed(0)} ms watch time, ${s.sim.frameCount} frames, simulated in ${hostMs.toFixed(0)} ms`);
+        const totalMs = s.totalWatchMs();
+        const launchNote = s.launches > 1 ? ` across ${s.launches} launches` : "";
+        console.log(`\n${totalMs.toFixed(0)} ms watch time${launchNote}, ${s.sim.frameCount} frames, simulated in ${hostMs.toFixed(0)} ms`);
         if (cmd !== "perf") console.log(`timings from ${timingsFrom(s.sim.profile)}`);
         printFirmwareNotice(s.sim.profile);
         if (budget) console.log(perf.frames ? `budget ${budget.ms} ms: frame p95 ${budget.p95} ms, ${budget.ok ? "within" : "over"}` : `budget ${budget.ms} ms: no frames drawn, so nothing to check`);
         printAssumed(s.sim.assumptions());
       }
-      process.exit(s.sim.crash || s.sim.sys.crashes.length || peers.some((p) => p.sim.crash) ? 2 : budget && !budget.ok ? 1 : 0);
+      const crashes = [s.sim.crash, ...s.sim.sys.crashes.map((c) => c.crash), ...peers.map((p) => p.sim.crash)].filter((c): c is NonNullable<typeof c> => !!c);
+      const exitCode = crashes.some((c) => c.kind === "Not Implemented in mj") ? 4 : crashes.length ? 2 : budget && !budget.ok ? 1 : 0;
+      process.exit(exitCode);
     }
     case "lint": {
       if (!pos[0]) throw new Error("usage: mj lint <app.prg|dir> [--ciq X.Y.Z]");
@@ -778,21 +814,53 @@ async function main() {
     }
     case "diff": {
       const { diffWithGarmin } = await import("./tools/diff.ts");
-      const r = await diffWithGarmin(Session.resolvePrg(pos[0] ?? "."), { device, secs: Number(flags.secs ?? 8) });
+      const script = pos.slice(1).join(" ") || undefined;
+      if (script && !flags["garmin-from"] && !json && !flags.quiet) {
+        console.error("warning [diff] Garmin's simulator runs no script: the script ran in mj only; pass --garmin-from FILE to compare against a saved transcript");
+      }
+      const r = await diffWithGarmin(Session.resolvePrg(pos[0] ?? "."), {
+        device,
+        secs: Number(flags.secs ?? 8),
+        garminFrom: typeof flags["garmin-from"] === "string" ? resolve(flags["garmin-from"]) : undefined,
+        script,
+      });
       if (json) console.log(JSON.stringify(r, null, 2));
       else {
         console.log(r.summary);
         for (const d of r.diffs.slice(0, 40)) console.log(d);
+        if (flags.show) {
+          console.log("\ncompared lines:");
+          for (const l of r.mj) console.log(`  ${l}`);
+        }
       }
       process.exit({ identical: 0, differ: 1, "prefix-match": 3, "no-garmin-output": 4 }[r.outcome]);
+    }
+    case "similar": {
+      if (!pos[0]) throw new Error("usage: mj similar <deviceId> [--json]");
+      const res = similarDevices(pos[0]);
+      if (json) console.log(JSON.stringify(res, null, 2));
+      else {
+        const t = res.target;
+        console.log(`${t.name ?? t.id} (${t.id}): ${t.width}x${t.height} ${t.round ? "round" : "rect"}, ${t.touch ? "touch" : "no touch"}, buttons: ${t.buttons.join(", ") || "none"}`);
+        if (!res.matches.length) console.log("no installed watches to compare");
+        else {
+          console.log("nearest installed watches:");
+          for (const m of res.matches) {
+            const diff = m.differences.length ? `  [${m.differences.join("; ")}]` : "  [exact hardware match]";
+            console.log(`  ${m.id.padEnd(20)} ${`${m.width}x${m.height}`.padEnd(9)} ${(m.round ? "round" : "rect").padEnd(6)} ${m.display.toUpperCase().padEnd(6)} ${m.touch ? "touch   " : "no touch"}  ${m.buttons.join(", ")}${diff}`);
+          }
+        }
+      }
+      return;
     }
     case "profile": {
       const p = loadProfile(device);
       const { costs, fonts, ...rest } = p;
       if (json) console.log(JSON.stringify(p, null, 2));
       else {
-        console.log(`${p.name} (${p.id})  ${p.width}x${p.height} ${p.round ? "round" : ""} ${p.bpp}bpp`);
-        console.log(`timings from ${timingsFrom(p)}`);
+        console.log(`${p.name} (${p.id})  ${p.width}x${p.height} ${p.round ? "round" : "rect"} ${p.bpp}bpp ${p.display.toUpperCase()}, ${p.touch ? "touch" : "no touch"}`);
+        console.log(`buttons: ${formatButtons(p.buttons)}`);
+        console.log(`timings from ${timingsFrom(p)} (${formatTier(p.timingTier)})`);
         printFirmwareNotice(p);
         const older = olderTimings(costs);
         if (older.length) console.log(`  except ${older.join(", ")}, not measured again since`);

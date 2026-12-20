@@ -821,10 +821,11 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 - **A Long with a Float gives a Double.** Dividing anything by any zero, `0.0` included, is a fatal Invalid Value.
 - **NaN:** `NaN == NaN` is false, but `NaN <= x` and `NaN >= x` are true, and `NaN.equals(NaN)` is true.
 - **Dictionary order** is Garmin's hash table:
-  - a main table indexed by `(hash >>> 0) % size`, with colliding keys in an overflow area read after it (a removed key's spot is reused)
-  - sizes 5, 11, 19, 37, 67, 131, 283 and 521, growing past 90% full
+  - a main table indexed by `(hash >>> 0) % size`, with colliding keys in an overflow area read after it, each in the lowest free spot and chained to its slot in arrival order
+  - removing a slot's key moves the first key of its chain into the slot
+  - sizes 5, 11, 19, 37, 67, 131, 283 and 521: `put` grows to the next size when one more key would pass 90% full, and `remove` shrinks to the one before when the table is at most 40% full, both before looking the key up (so `put` of a key already there, or `remove` of a missing one, can reorder)
   - a literal of k entries starts at the first size above k
-- **Hashes:** a String hashes as `h = h * 997 + byte`, then `h + (h >>> 5)` (ASCII; non-ASCII differs). A Float's hash is its bits. Longs, Doubles, Arrays and Dictionaries hash by heap handle, so their order in a Dictionary isn't reproducible.
+- **Hashes:** a String hashes as `h = h * 997 + byte` over its UTF-8 bytes read as signed chars, then `h + (h >>> 5)`. A Float's hash is its bits. Longs, Doubles, Arrays and Dictionaries hash by heap handle, so their order in a Dictionary isn't reproducible.
 - **Number printing:**
   - `%f` rounds ties to even from the exact binary value (123456.789 as a Float prints `123456.789062`)
   - `-0.0` keeps its sign; `nan` and `inf` print in lowercase, or in capitals under `%G`/`%E`
@@ -861,7 +862,7 @@ When `==` is false for two Strings with the same text, the simulator warns that 
   - `Drawable.isVisible`, `Bitmap.getDimensions`, `DeviceSettings.inputButtons`
   - stand-in classes for unsimulated APIs, so subclasses can call `Super.initialize()`
   - ActivityMonitor, UserProfile and SensorHistory with made-up data (warned) that a run can set ([watch state](#watch-state))
-  - Background, which accepts registrations but never runs a background service (warned)
+- **Background** runs its temporal background service when scheduled.
   - Communications, with no phone unless `--phone` or `--web` connects one, and LTE with `--lte` (see "Web requests and the phone")
   - Audio.Capture from a WAV file, StreamingAudioSource and DynamicAudioSource (see "Microphone and streamed audio")
   - Cryptography's `Hash`, `HashBasedMessageAuthenticationCode`, AES `Cipher` (ECB and CBC) and `randomBytes`, matched line for line against Garmin's simulator in `fixtures/semantics`. A CBC `Cipher` starts from its IV on every `encrypt` and `decrypt` call. `randomBytes` is deterministic, so replays and checkpoints see the same bytes, except that each `--wall-clock` run gets its own random seed, so two such runs never repeat nonces. `KeyPair`, `createPublicKey` and `KeyAgreement` do ECDH on secp256r1 and secp224r1 with Garmin's byte order: every key and secret is little-endian, and a public key is X then Y. Their costs are estimates until MJ Probe's `crypto.*` tests run on the watch.
@@ -974,7 +975,7 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 
 [Tic-tac-toe](demos/tictactoe) pairs [two watches over ANT](#two-watches-over-ant). The host broadcasts the board and the guest sends moves. Use `--peer` to play both sides in one script and capture both screens together.
 
-[Station](demos/station) is a Swiss railway watch face with a red disc on the seconds hand, weekday, date and battery percentage. Run `mj run demos/station --build "wait 578s; suspend 1s; wait 200ms; shot out/station.png"` to see it at 10:09. Returning from suspension redraws the hands. mj doesn't yet schedule watch face updates or sleep transitions automatically. To preview the dim dial, append `; call view.onEnterSleep; wait 200ms; shot out/sleep.png` inside the quotes.
+[Station](demos/station) is a Swiss railway watch face with a red disc on the seconds hand, weekday, date and battery percentage. Run `mj run demos/station --build --state 'time=2026-03-29T10:09' "wait 1s; shot out/station.png; sleep; shot out/sleep.png; burnin 5m"` to preview both awake and dim low-power dials and check AMOLED burn-in across minute ticks.
 
 [MJ Mirage](demos/mirage) is a four-scene image-generated graphics showcase for the fenix 9 Pro combining Mode 7 perspective strips (*Cloudwing*), a Broken Sword-style painted noir scene with sweeping `BLEND_MODE_MULTIPLY` lantern darkness and `BLEND_MODE_ADDITIVE` light shafts (*Lantern & Glass*), a Mode 7-to-interior hybrid (*Astrolabe*), and an orbiting HD-2D diorama (*Candlekeep*).
 
@@ -982,11 +983,15 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 
 ## Not done yet
 
-- Bluetooth Low Energy peripherals, background events other than temporal ones, a glance's own input delegate and theme, and automatic watch face sleep transitions. You can already script [GPS, weather and complications](#watch-state). Activity recording sessions run, but they don't write FIT files.
-- Measured costs for any watch other than the fenix 9 Pro.
-- Custom font resources (drawn with FONT_SMALL).
+- Background events other than temporal ones, a glance's own input delegate and theme, and watch-face 1 Hz `onPartialUpdate` / power-budget enforcement. You can already script [GPS, weather and complications](#watch-state), watch-face minute ticks / `sleep` / `wake` / `burnin`, data-field 1 Hz `compute()` with `--activity` CSV/GPX replay and `timer` steps, and BLE peripherals with `--ble`. Activity recording sessions run, but they don't write FIT files.
+- Measured costs for any watch other than the fenix 9 Pro. Other watches borrow its costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), labelled as estimates until measured with `mj lab push --device ID`.
+- Custom font glyph rendering (layout metrics come from the PRG font resource; glyphs draw with `FONT_SMALL` and warn).
 - Values left on the operand stack during a call don't count toward the stack limit (fitted from two recursions that pass only their arguments).
 - Communications pieces: messages from a companion phone app, FIT, GPX, audio and HLS downloads, Wi-Fi sync mode, and web requests from `mj test` unit tests. How long a request takes on the watch hasn't been measured.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the clean-room rule, local SDK setup, and how to submit bug reports, VM/API fixes, or measured device profiles (`profiles/<device>.json` from `mj lab push --device ID` / `mj lab read --device ID`).
 
 ## Future: environment builder
 

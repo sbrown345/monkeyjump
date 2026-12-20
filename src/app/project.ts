@@ -80,7 +80,7 @@ export function chooseDevice(target: string | undefined, flag: string | undefine
 }
 
 export function deviceNote(c: DeviceChoice): string | undefined {
-  if (c.from === "flag" && c.builtFor && c.builtFor !== c.device) return `[device] ${c.device}, but this PRG was built for ${c.builtFor}: the app may look and run differently from either watch`;
+  if (c.from === "flag" && c.builtFor && c.builtFor !== c.device) return `[device] ${c.device}, but this PRG was built for ${c.builtFor}: the real ${c.device} would refuse it, and the app may look and run differently from either watch`;
   if (c.from === "build" && c.device !== DEFAULT_DEVICE) return `[device] ${c.device}, the watch this PRG was built for: --device ID picks another`;
   if (c.from !== "manifest" || !c.manifest) return undefined;
   const others = c.manifest.products.length - 1;

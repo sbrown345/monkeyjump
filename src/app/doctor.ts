@@ -6,7 +6,7 @@ import { buildAsync } from "../build/build.ts";
 import { USER_KEY } from "../build/keys.ts";
 import { Session } from "../session.ts";
 import { firmwareNotice } from "../device/firmware.ts";
-import { ciqHome, DEFAULT_DEVICE, deviceInstalled, loadProfile, sdkPath, timingsFrom } from "../sim/profile.ts";
+import { ciqHome, DEFAULT_DEVICE, deviceInstalled, formatButtons, formatTier, loadProfile, sdkPath, timingsFrom } from "../sim/profile.ts";
 import { hasPodman, linuxSimulator, missingLibraries } from "../tools/garmin-sim.ts";
 import { newApp } from "./new.ts";
 import { appDir, chooseDevice } from "./project.ts";
@@ -87,11 +87,21 @@ function checkKey(): Check {
   return warn("signing key", `no ${USER_KEY} yet: the first build makes one`, "if a watch already has apps you pushed from another computer, copy that computer's key here first, or their stored data is lost on the next push");
 }
 
+function checkDeps(): Check {
+  if (existsSync(join(ROOT, "node_modules", "tz-lookup"))) return ok("dependencies", "node_modules installed");
+  return fail("dependencies", `no node_modules in ${ROOT} (mj test workers fail without it)`, `run \`bun install\` in ${ROOT}`);
+}
+
 function checkPath(): Check {
   const found = Bun.which("mj");
   if (!found) return warn("mj on PATH", "not found", `run \`bun link\` in ${ROOT}`);
+  const want = join(ROOT, "src", "cli.ts");
   const target = realpath(found);
-  if (target === join(ROOT, "src", "cli.ts")) return ok("mj on PATH", `${found} -> this checkout`);
+  if (target === want) return ok("mj on PATH", `${found} -> this checkout`);
+  try {
+    const head = readFileSync(found, "utf8").slice(0, 512);
+    if (head.startsWith("#!") && head.includes(want)) return ok("mj on PATH", `${found} -> this checkout (wrapper)`);
+  } catch {}
   return warn("mj on PATH", `${found} -> ${target ?? "?"}, not this checkout (${ROOT})`, `run \`bun link\` in the checkout you want every app to use`);
 }
 
@@ -175,19 +185,29 @@ function checkApp(target: string): Check[] {
   const missing = m.products.filter((p) => !deviceInstalled(p));
   checks.push(missing.length ? fail("app watches", `not installed: ${missing.join(", ")}`, "download them in Garmin's SDK Manager") : ok("app watches", `${m.products.join(", ")}; mj uses ${choice.device}`));
   if (deviceInstalled(choice.device)) {
-    const gaps = loadProfile(choice.device).gaps;
-    for (const gap of gaps) checks.push(warn("app watch", `${choice.device}: ${gap}`, /measured profile/.test(gap) ? "compare timings before and after a change; don't quote them as this watch's speed" : "mj can't model this yet: check that part on Garmin's simulator or the watch"));
+    const p = loadProfile(choice.device);
+    checks.push(ok("app watch", `${p.name} (${p.id}) ${p.width}x${p.height} ${p.round ? "round" : "rect"} ${p.display.toUpperCase()}, ${p.touch ? "touch" : "no touch"}, buttons: ${formatButtons(p.buttons)}; timings: ${formatTier(p.timingTier)}`));
+    for (const gap of p.gaps) checks.push(warn("app watch", `${choice.device}: ${gap}`, /measured profile/.test(gap) ? "compare timings before and after a change; don't quote them as this watch's speed" : "mj can't model this yet: check that part on Garmin's simulator or the watch"));
   }
   if (!existsSync(join(dir, "release.jungle"))) checks.push(warn("release build", "no release.jungle: one build carries the diagnostics everywhere", "split it: skills/monkeyjump/release-build.md"));
   const source = join(dir, "source");
-  const usesSwitch = existsSync(source) && readdirSync(source, { recursive: true, encoding: "utf8" }).some((f) => f.endsWith(".mc") && /\bDIAGNOSTICS\b/.test(readFileSync(join(source, f), "utf8")));
+  const mcTexts = existsSync(source) ? readdirSync(source, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".mc")).map((f) => readFileSync(join(source, f), "utf8")) : [];
+  const usesSwitch = mcTexts.some((t) => /\bDIAGNOSTICS\b/.test(t));
   if (!usesSwitch) checks.push(warn("diagnostics", "no DIAGNOSTICS switch in source/", "put logs and stats behind it: skills/monkeyjump/release-build.md"));
+  if (mcTexts.some((t) => /\bBluetoothLowEnergy\b/.test(t))) {
+    checks.push(warn("app gaps", "uses Toybox.BluetoothLowEnergy: real BLE radio isn't simulated", "pass --ble <spec.json> to simulate a peripheral in mj, and check pairing/radio on the watch"));
+  }
+  const resources = join(dir, "resources");
+  const hasCustomFont = existsSync(resources) && readdirSync(resources, { recursive: true, encoding: "utf8" }).some((f) => f.endsWith(".fnt"));
+  if (hasCustomFont) {
+    checks.push(warn("app gaps", "uses custom .fnt font resources: glyphs draw with FONT_SMALL (metrics from .fnt when readable)", "check the real glyph look and burn-in on Garmin's simulator or the watch"));
+  }
   return checks;
 }
 
 export async function doctor(app?: string): Promise<Check[]> {
   const installed = installedWatches();
-  const checks = [ok("bun", Bun.version), checkSdk(), checkJava(), ...checkDevices(installed), checkKey(), checkPath(), checkSkill(), checkGarminSimulator(), checkWatchLink()];
+  const checks = [ok("bun", Bun.version), checkDeps(), checkSdk(), checkJava(), ...checkDevices(installed), checkKey(), checkPath(), checkSkill(), checkGarminSimulator(), checkWatchLink()];
   if (!checks.some((c) => c.status === "fail")) checks.push(await checkSmoke(installed));
   return [...checks, ...checkApp(app ?? ".")];
 }

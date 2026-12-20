@@ -127,10 +127,10 @@ export const isStr = (v: unknown): v is string | String => typeof v === "string"
 export const newStr = (s: string): String => new String(s);
 
 // Garmin's String.hashCode (SDK 9.3 simulator): h = h * 997 + byte in 32
-// bits, then h + (h >>> 5). Matches every ASCII string tried; non-ASCII differs.
+// bits over the UTF-8 bytes read as signed chars, then h + (h >>> 5).
 export function strHash(s: string): number {
   let h = 0;
-  for (const c of new TextEncoder().encode(s)) h = (Math.imul(h, 997) + c) | 0;
+  for (const c of new TextEncoder().encode(s)) h = (Math.imul(h, 997) + ((c << 24) >> 24)) | 0;
   return (h + (h >>> 5)) | 0;
 }
 
@@ -155,14 +155,19 @@ const DICT_SIZES = [5, 11, 19, 37, 67, 131, 283, 521, 1031, 2053, 4099, 8209, 16
 const EMPTY = Symbol("empty");
 
 // Iteration order is Garmin's: a main table indexed by (hash >>> 0) % size,
-// keys that collide in an overflow area read after it (a removed key's spot
-// is reused), growing to the next size past 90% full. A literal of k entries
-// starts at the first size above k. Found with Garmin's simulator.
+// keys that collide in an overflow area read after it, each in the lowest
+// free spot and chained to its slot in arrival order. Removing a slot's key
+// moves the first key of its chain into the slot. A put that could pass 90%
+// full grows the table to the next size, and a remove from a table at most 40%
+// full shrinks it to the one before, both before looking for the key. A
+// literal of k entries starts at the first size above k. Found with Garmin's
+// simulator.
 export class MDict {
   m = new Map<unknown, [Value, Value]>();
   private cap: number;
   private main: unknown[];
   private over: unknown[] = [];
+  private chains = new Map<number, unknown[]>();
   constructor(hint = 0) {
     this.cap = DICT_SIZES.find((s) => s > hint) ?? DICT_SIZES[DICT_SIZES.length - 1]!;
     this.main = new Array(this.cap).fill(EMPTY);
@@ -176,18 +181,25 @@ export class MDict {
     for (const id of this.over) if (id !== EMPTY) out.push(this.m.get(id)!);
     return out;
   }
+  private slotOf(k: Value) {
+    return (keyHash(k) >>> 0) % this.cap;
+  }
   private place(id: unknown, k: Value) {
-    const i = (keyHash(k) >>> 0) % this.cap;
+    const i = this.slotOf(k);
     if (this.main[i] === EMPTY) { this.main[i] = id; return; }
     const f = this.over.indexOf(EMPTY);
     if (f >= 0) this.over[f] = id;
     else this.over.push(id);
+    const chain = this.chains.get(i);
+    if (chain) chain.push(id);
+    else this.chains.set(i, [id]);
   }
-  private grow() {
+  private rehash(cap: number) {
     const old = this.entries();
-    this.cap = DICT_SIZES.find((s) => s > this.cap) ?? this.cap * 2 + 1;
+    this.cap = cap;
     this.main = new Array(this.cap).fill(EMPTY);
     this.over = [];
+    this.chains.clear();
     for (const [k] of old) this.place(MDict.keyOf(k), k);
   }
   static keyOf(k: Value): unknown {
@@ -208,17 +220,23 @@ export class MDict {
   }
   put(k: Value, v: Value) {
     const id = MDict.keyOf(k);
+    if (this.m.size + 1 > Math.ceil(0.9 * this.cap)) this.rehash(DICT_SIZES.find((s) => s > this.cap) ?? this.cap * 2 + 1);
     if (this.m.has(id)) { this.m.set(id, [this.m.get(id)![0], v]); return; }
-    if (this.m.size + 1 > Math.ceil(0.9 * this.cap)) this.grow();
     this.m.set(id, [k, v]);
     this.place(id, k);
   }
   remove(k: Value) {
+    const smaller = DICT_SIZES.findLast((s) => s < this.cap);
+    if (smaller && this.m.size <= Math.floor(0.4 * this.cap)) this.rehash(smaller);
     const id = MDict.keyOf(k);
-    if (!this.m.delete(id)) return;
-    const i = this.main.indexOf(id);
-    if (i >= 0) this.main[i] = EMPTY;
-    else { const j = this.over.indexOf(id); if (j >= 0) this.over[j] = EMPTY; }
+    const e = this.m.get(id);
+    if (!e) return;
+    this.m.delete(id);
+    const i = this.slotOf(e[0]);
+    const chain = this.chains.get(i) ?? [];
+    const moved = this.main[i] === id ? chain.shift() : chain.splice(chain.indexOf(id), 1)[0];
+    if (this.main[i] === id) this.main[i] = moved ?? EMPTY;
+    if (moved !== undefined) this.over[this.over.indexOf(moved)] = EMPTY;
   }
 }
 

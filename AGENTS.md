@@ -41,7 +41,7 @@ The simulator runs one measured watch, the fenix 9 Pro (`DEFAULT_DEVICE` in `src
 - Name the default device only through `DEFAULT_DEVICE`. A test fails if an SDK device id appears as a string anywhere in `src/`, `tools/` or `test/` outside `profile.ts`.
 - Measured numbers belong in `profiles/<device>.json`, written by `mj lab read` / `mj probe read` from that watch. A device without one borrows the fenix 9 Pro's costs, and the sim warns (`[device]`) and labels `perf` with `costsFrom`. Don't present those timings as predictions for that watch.
 - A behaviour measured on the fenix 9 Pro (input timings, lifecycle, hazards) stays in code with a comment that names the watch and the profile key it comes from, not the number (numbers in comments go stale when the probe refits). Move it into the profile once a second watch measures something different.
-- When a device needs something mj can't do yet, add it to `Profile.gaps` and fail with a clear error. Don't fall back quietly. Bitmap fonts (`.cft`, fenix 7 and older) are the known gap.
+- When a device needs something mj can't do yet, add it to `Profile.gaps` and fail with a clear error. Don't fall back quietly.
 - A change to screen, colour, fonts or input runs the "devices" tests in `test/sim.test.ts` (fenix 8 43mm, an AMOLED watch at another size, and fenix 7X, a 64-colour MIP watch). Check language behaviour on another device with `mj diff <prg> --device ID`.
 - The generated watch apps (MJ Probe, MJ FuzzWatch, the benches) lay out for 466x466. Port them when a second watch gets measured.
 

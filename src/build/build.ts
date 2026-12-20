@@ -2,8 +2,9 @@
 // and return compact, parseable diagnostics.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { builtForFile } from "../app/project.ts";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { builtForFile, manifestPath } from "../app/project.ts";
 import { basename, join, resolve } from "node:path";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
 import { ensureDevKey } from "./keys.ts";
@@ -35,6 +36,7 @@ export interface BuildOptions {
   extraArgs?: string[];
   /** JVM heap for a cold build, e.g. "16g": monkeyc runs out of its default on very large apps. */
   javaHeap?: string;
+  tryDevice?: boolean;
 }
 
 export function findJungle(dir: string): string {
@@ -67,22 +69,50 @@ interface Prepared {
   device: string;
   out: string;
   args: string[];
+  cleanup?: () => void;
+}
+
+function tryOverlay(dir: string, jungle: string, device: string): { jungle: string; cleanup: () => void } | null {
+  const mf = manifestPath(dir, jungle);
+  if (!existsSync(mf)) return null;
+  const xml = readFileSync(mf, "utf8");
+  if (new RegExp(`<iq:product\\b[^>]*\\bid=["']${device}["']`).test(xml)) return null;
+  const tmp = mkdtempSync(join(tmpdir(), "mj-try-"));
+  const patchedXml = xml.replace(/<\/iq:products>/, `            <iq:product id="${device}"/>\n        </iq:products>`);
+  const tmpMf = join(tmp, "manifest.xml");
+  writeFileSync(tmpMf, patchedXml);
+  const baseJungle = existsSync(jungle) ? readFileSync(jungle, "utf8") : "";
+  const tmpJungle = join(tmp, "try.jungle");
+  const replaced = /^\s*project\.manifest\s*=/m.test(baseJungle)
+    ? baseJungle.replace(/^\s*project\.manifest\s*=\s*\S+/m, `project.manifest = ${tmpMf}`)
+    : `project.manifest = ${tmpMf}\n${baseJungle}`;
+  const withAbsPaths = replaced.replace(/^(\s*[\w.]+\.(?:sourcePath|resourcePath|barrelPath)\s*=\s*)(.+)$/gm, (_, pre: string, rhs: string) =>
+    pre + rhs.split(";").map((p) => {
+      const t = p.trim();
+      return !t || t.startsWith("$(") || t.startsWith("/") ? t : resolve(dir, t);
+    }).join(";"),
+  );
+  const defaults = !/^\s*base\.sourcePath\s*=/m.test(withAbsPaths) ? `\nbase.sourcePath = ${join(dir, "source")}\nbase.resourcePath = ${join(dir, "resources")}\n` : "";
+  writeFileSync(tmpJungle, `${withAbsPaths}${defaults}`);
+  return { jungle: tmpJungle, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
 }
 
 function prepare(dir: string, o: BuildOptions): Prepared {
   dir = resolve(dir);
   const releaseJungle = join(dir, "release.jungle");
   const splitRelease = o.release && !o.jungle && existsSync(releaseJungle);
-  const jungle = resolve(o.jungle ?? (splitRelease ? releaseJungle : findJungle(dir)));
+  let jungle = resolve(o.jungle ?? (splitRelease ? releaseJungle : findJungle(dir)));
   const device = o.device ?? DEFAULT_DEVICE;
   requireDevice(device);
+  const overlay = o.tryDevice ? tryOverlay(dir, jungle, device) : null;
+  if (overlay) jungle = overlay.jungle;
   const out = resolve(o.out ?? join(dir, "bin", ...(splitRelease ? ["release"] : []), `${appName(dir)}.prg`));
   const args = ["-f", jungle, "-d", device, "-o", out, "-y", resolve(ensureDevKey()), "-w"];
   if (o.release) args.push("-r");
   if (o.optimize) args.push("-O", o.optimize);
   if (o.typecheck !== undefined) args.push("-l", String(o.typecheck));
   if (o.extraArgs) args.push(...o.extraArgs);
-  return { dir, device, out, args };
+  return { dir, device, out, args, cleanup: overlay?.cleanup };
 }
 
 function result(p: Prepared, status: number | null, raw: string, t0: number, warm: boolean): BuildResult {
@@ -126,8 +156,12 @@ function cold(p: Prepared, javaHeap?: string): { status: number | null; raw: str
 export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
   const t0 = performance.now();
   const p = prepare(dir, o);
-  const r = cold(p, o.javaHeap);
-  return result(p, r.status, r.raw, t0, false);
+  try {
+    const r = cold(p, o.javaHeap);
+    return result(p, r.status, r.raw, t0, false);
+  } finally {
+    p.cleanup?.();
+  }
 }
 
 /**
@@ -139,10 +173,14 @@ export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
 export async function buildAsync(dir: string, o: BuildOptions & { cold?: boolean } = {}): Promise<BuildResult> {
   const t0 = performance.now();
   const p = prepare(dir, o);
-  if (!o.cold) {
-    const w = await monkeycWarm(sdkPath(), p.args);
-    if (w) return result(p, w.status, w.out, t0, true);
+  try {
+    if (!o.cold) {
+      const w = await monkeycWarm(sdkPath(), p.args);
+      if (w) return result(p, w.status, w.out, t0, true);
+    }
+    const r = cold(p, o.javaHeap);
+    return result(p, r.status, r.raw, t0, false);
+  } finally {
+    p.cleanup?.();
   }
-  const r = cold(p, o.javaHeap);
-  return result(p, r.status, r.raw, t0, false);
 }

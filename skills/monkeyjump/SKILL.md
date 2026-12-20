@@ -31,9 +31,9 @@ Run `mj doctor` (in the app's folder) when a build or run fails for a reason out
 
 If `mj doctor` reports a missing system font or other gap on the user's watch, tell the user before starting.
 
-- **A new app:** `mj new <dir> [--name "Trail Timer"] [--device ID,ID]` makes one with debug and release builds, a perf suite and an `AGENTS.md`, and prints the commands to run next.
-- **An existing app:** run mj in its folder. It builds and runs for the manifest's watch (the fenix 9 Pro if listed, else the first) and prints which. `--device ID` picks another installed watch. If it has one build only, split it first ([release-build.md](release-build.md)).
-- **Another watch:** its screen, fonts, memory and APIs are its own, but its timings are the fenix 9 Pro's, labelled as borrowed. Compare them, don't quote them as that watch's speed.
+- **A new app:** `mj new <dir> [--name "Trail Timer"] [--type watchapp|watchface|datafield|glance] [--device ID,ID]` makes one with debug and release builds, a perf suite and an `AGENTS.md`, and prints the watch's hardware (screen, display, touch, buttons) and next commands.
+- **An existing app:** run mj in its folder. It builds and runs for the manifest's watch (the fenix 9 Pro if listed, else the first) and prints which. `--device ID` picks another installed watch; add `--try` on `mj build` to test an installed watch that isn't in `manifest.xml` yet. If a watch isn't downloaded, `mj similar ID` names the nearest installed one. If an app has one build only, split it first ([release-build.md](release-build.md)).
+- **Another watch:** its screen, buttons, fonts (TTF or `.cft`), memory and APIs are its own (`mj profile --device ID` prints them and its timing tier). Timings without a measured profile borrow the fenix 9 Pro's costs (scaled by WristBench on CPU/memory/I/O where outside benchmark noise), labelled as borrowed: compare them, don't quote them as that watch's speed.
 - **Onto the user's watch:** build the release (`mj build . --release`), plug the watch in, and `mj device push bin/release/<App>.prg` ([watch.md](watch.md)). The app appears in the watch's app list after the user unplugs it.
 
 ## The loop
@@ -41,12 +41,25 @@ If `mj doctor` reports a missing system font or other gap on the user's watch, t
 1. `mj build <app dir>` (add `--release` for a release build). Errors come back as `file:line`.
 2. Drive it as a user would: `mj run <app dir> "wait 1s; press enter; wait 2s; shot out/after.png"`. `run`, `shot`, `perf` and `record` on a directory load the newest PRG in `bin/` and don't build, so build first or pass `--build`.
 3. Open every screenshot before you cite it. A blank frame, or the start screen after input, is a finding.
-4. Read the output: log lines with watch-time stamps, warnings, then a summary. A crash prints in Garmin's format and exits 2. `--json` gives output to assert on.
+4. Read the output: log lines with watch-time stamps, warnings, then a summary. An app crash prints in Garmin's format and exits 2; an API that exists on the watch but isn't implemented in mj prints `Not Implemented in mj` and exits 4. `--json` gives output to assert on.
 5. Change the code and go round again.
 
-Script steps go in one string, separated by `;`: `wait 2s`, `press enter|up|down|back|light`, `hold up 1s`, `tap X Y`, `swipe left`, `select LABEL` (in a menu `hold up 1s` opened; `menu` lists its items), `frames N`, `until /regex/ 10s`, `shot out.png`, `perf`, `relaunch`, `storage`, `expect view.mScore == 3`. A script with `expect` steps is a test (exit 1 when one fails).
+For animation or a game loop, call `WatchUi.requestUpdate()` at the end of `onUpdate` and take `dt` from `System.getTimer()`: `Timer` bottoms out at 50 ms on the watch. Check whether an API exists on the target watch and in mj with `mj has <Scope.member>`. Pass `--state 'time=...;heartRate=...;battery=...;location=...;is24Hour=...'` for watch state, `--web routes.json` for offline HTTP routes, `--activity run.gpx` for data fields, and `--ble strap.json` for Bluetooth peripherals.
 
-`mj record <app> out/x.png "<steps>"` saves every frame as an animated PNG. Use it for anything that moves.
+Script steps go in one string, separated by `;`: `wait 2s`, `press enter|up|down|back|light`, `hold up 1s`, `tap X Y`, `swipe left`, `select LABEL` (in a menu `hold up 1s` opened; `menu` lists its items), `frames N`, `until /regex/ 10s`, `shot out.png`, `perf`, `relaunch`, `storage`, `sleep`, `wake`, `burnin 10m`, `timer start`, `call Module.fn args`, `expect view.mScore == 3`. A script with `expect` steps is a test (exit 1 when one fails).
+
+`mj record <app> out/x.png "<steps>" [--sheet out/sheet.png]` saves every frame as an animated PNG (and `--sheet` saves a contact sheet you can open directly as a single PNG). Use it for anything that moves.
+
+## App types
+
+| App type | What mj simulates | How to drive it | Still needs the watch |
+| --- | --- | --- | --- |
+| Watch app / game | Full lifecycle, buttons (only those the target watch has), touch, timers, audio, storage, ANT `--peer` | `press`, `tap`, `drag`, `frames`, `record --sheet`, `perf` | Real hand feel, display timeout, unmeasured watch timings |
+| Watch face | Minute-boundary ticks, `sleep` / `wake` (`onEnterSleep` / `onExitSleep`), AMOLED `burnin`, complications, `state is24Hour` | `--state 'time=2026-12-20T10:09'`, `wait 2m`, `sleep`, `burnin 10m` | `onPartialUpdate` (MIP 1 Hz), power-budget enforcement, real panel burn-in protector |
+| Data field | 1 Hz `compute(info)` + `onUpdate`, `Activity.Info` timer/distance accumulation, `onTimer*` callbacks, CSV/GPX replay | `--activity run.gpx`, `timer start`, `state speed 3.5`, `timer lap`, `wait 10s` | Multi-field slot sizes, real GPS noise, activity background colour setting |
+| Glance & background | `getGlanceView` in the glance's box and memory limit, temporal background events, `--web` / `--phone` HTTP, notifications | `glance out/g.png`, `background`, `close`, `wait 61m`, `open 1s`, `--web routes.json` | Glance theme colour, non-temporal background triggers, real phone link latency |
+| Bluetooth (BLE) | Scripted peripheral scan, pair, services/characteristics, CCCD subscribe, notifications, and `Sensor` `heartBeatIntervals` | `--ble strap.json`, `wait 5s`, `expect` | Real radio scan/pairing, connection slot limits, MTU and RSSI behaviour |
+| Custom `.fnt` fonts | Exact layout metrics (`getFontHeight`, `getTextWidthInPixels`, `fitTextToArea`) from the PRG font resource | `shot`, `expect` | Real glyph artwork (mj draws `FONT_SMALL` glyphs as a stand-in, warned) |
 
 ## Fingers and buttons
 
@@ -66,7 +79,8 @@ mj's screenshots have no hand in them. Check these for every screen the user tou
 - **Give the touchscreen one job while playing, over the whole screen.** Nobody can feel where an invisible zone starts, and a thumb lands low. In one Starwake race 15 of 97 presses hit a strip at the bottom that attacked instead of steering. Put other actions on buttons.
 - **The finger hides the spot it touches and everything below it**, because it comes up from the bottom of the watch. Put what the user must read while touching (prompts, values, feedback) above the touch point, and the touch target in the lower half. In each screenshot, cover the target and everything under it: what's left has to be enough.
 - **Keep text small enough to sit clear of the target.** Use one short line per prompt, and look at the screenshot at the watch's real size.
-- **Don't make holding a button a control.** Many users have set shortcuts on held buttons and button pairs, and those take over the screen. On the fenix 9 Pro holding DOWN opens the user's shortcut, holding UP is the menu (`onMenu`), and holding LIGHT starts an SOS. Use presses and touches for controls, and the UP hold only to open a menu.
+- **Check which buttons the target watch actually has** with `mj profile --device ID`. Venu-class watches have only two buttons (`enter` and `back`, with hold-`back` as `menu`), and mj fails `press` on a button the watch lacks.
+- **Don't make holding a button a control.** Many users have set shortcuts on held buttons and button pairs, and those take over the screen. On the fenix 9 Pro (5-button watches) holding DOWN opens the user's shortcut, holding UP is the menu (`onMenu`), and holding LIGHT starts an SOS. Use presses and touches for controls, and the watch's menu hold only to open a menu.
 - **`onTap` alone misses ordinary presses.** On the fenix 9 Pro (firmware 7.22) only a touch of about 0.1 s is a tap. A longer one can send just `onRelease`, and one held longer sends `onHold` first. Treat an `onRelease` that no hold or drag has already used as a press.
 - **Put `Selectable`s under a control that must answer at once.** They are the only thing that hears a finger land: `onSelectable` says `:stateHighlighted` on landing and `:stateDefault` on lifting. A row of them, never drawn, is a slider you press and hold, and a finger at rest costs nothing. Three traps: a touch exactly on the edge between two of them reaches neither and arrives as `onTap`, `onHold`, `onRelease` or `onDrag`, so use a few wide ones and make those events do the same thing; a touch that does land sends no `onTap`, `onHold` or `onRelease`, so call `setLayout([])` when a menu opens; and sliding onto another one doesn't light it, so read `onDrag` for slides. `fixtures/zones` in mj is a small example.
 - **Without one, no event says a finger has landed.** A finger that doesn't move sends no `onDrag`, though mj's `drag` step does, so try still presses on the watch. When a drag event does come, answer the first one instead of waiting for the hold or the release.
@@ -90,4 +104,4 @@ mj's screenshots have no hand in them. Check these for every screen the user tou
 - Say which build (debug or release) and which script every timing came from, in watch ms.
 - Never tell the user to hold LIGHT on the watch. On the fenix 9 Pro a long hold starts an SOS.
 - Never delete a file on the watch you haven't listed with `mj device ls`.
-- When mj gets something wrong or can't do what the app needs, say so and note it for monkeyjump (what the app did, what mj did, what the watch or Garmin's simulator did). Don't work around it in the app.
+- When mj gets something wrong or can't do what the app needs, say so and note it for monkeyjump (what the app did, what mj did, what the watch or Garmin's simulator did). Don't work around it in the app. [testing.md](testing.md#when-mj-may-be-wrong) says how to check mj against Garmin's simulator and how to fix mj.

@@ -118,6 +118,12 @@ function filterOpts(name as String, fir as Boolean, opts) as Void {
     try { p(name, (fir ? new Math.FirFilter(opts) : new Math.IirFilter(opts)) != null); } catch (e) { p(name, exName(e) + " " + e.getErrorMessage()); }
 }
 
+function mkDict(keys as Array) as Dictionary {
+    var d = {};
+    for (var i = 0; i < keys.size(); i++) { d.put(keys[i], i); }
+    return d;
+}
+
 function p(name as String, v) as Void {
     System.println(name + " = " + v);
 }
@@ -258,6 +264,29 @@ class SemView extends WatchUi.View {
         for (var i = 0; i < 6; i++) { d2.put(i * 5, i); }
         p("dict.growOrder", d2.keys());
         p("dict.literalOrder", {12 => 0, 1 => 0, 23 => 0, 2 => 0, 34 => 0}.keys());
+        p("str.hashNonAscii", u("Jos\u00e9").hashCode() + "," + u("\u674e\u534e").hashCode());
+        var d3 = {};
+        var k3 = [0, 1, 5, 6, 7, 8];
+        for (var i = 0; i < k3.size(); i++) { d3.put(k3[i], i); }
+        d3.remove(7);
+        d3.remove(8);
+        d3.remove(0);
+        d3.put(10, 0);
+        p("dict.shrinkThenRemove", d3.keys());
+        var d4 = mkDict([1, 0, 11, 22, 33, 2, 13]);
+        d4.remove(0);
+        d4.put(44, 0);
+        d4.remove(22);
+        p("dict.removeMovesChain", d4.keys());
+        var d5 = mkDict([0, 16, 32, 8, 24]);
+        d5.put(24, 1);
+        p("dict.putExistingGrows", d5.keys());
+        var d6 = mkDict([0, 16, 32, 8, 24, 40]);
+        d6.remove(40);
+        d6.remove(24);
+        p("dict.beforeMissing", d6.keys());
+        d6.remove(-1);
+        p("dict.removeMissingShrinks", d6.keys());
         p("float.print", u(1.5));
         p("double.printTie", u(123456.7890625d));
         for (var i = 0; i < 2; i++) { var c = [0]; c[0] += 1; p("const.fresh" + i, c[0]); }

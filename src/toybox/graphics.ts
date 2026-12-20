@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { clippedArea, type GpuDraw } from "../sim/gpu.ts";
 import { POOL_FULL, surfaceBytes } from "../sim/pool.ts";
 import { ciqHome, costOf, DECODE_COST } from "../sim/profile.ts";
-import type { BitmapFormat } from "../sim/resources.ts";
+import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, type Argb } from "../gfx/canvas.ts";
 import { Font } from "../gfx/font.ts";
@@ -49,6 +49,63 @@ export function fontFor(sim: Simulator, f: Value): Font {
   return font;
 }
 
+function fontMetricsFor(sim: Simulator, f: Value): { height: number; ascent: number; descent: number; isBitmap: boolean; width(s: string): number } {
+  if (f instanceof MObj && f.nat?.metrics) {
+    const m = f.nat.metrics as FontMetrics;
+    return { height: m.height, ascent: m.ascent, descent: m.descent, isBitmap: true, width: (s) => m.width(s) };
+  }
+  const font = fontFor(sim, f);
+  return { height: font.height, ascent: font.ascent, descent: font.descent, isBitmap: font.isBitmap, width: (s) => font.width(s) };
+}
+
+function wrapTextToArea(text: string, metrics: { height: number; width(s: string): number }, width: number, height: number, truncate: boolean): string | null {
+  if (width <= 0 || height <= 0) return truncate ? "" : null;
+  const maxLines = Math.floor(height / Math.max(1, metrics.height));
+  if (maxLines <= 0) return truncate ? "" : null;
+  const lines: string[] = [];
+  for (const para of text.split("\n")) {
+    if (!para) {
+      lines.push("");
+      continue;
+    }
+    const words = para.split(" ");
+    let cur = "";
+    const pushWord = (word: string) => {
+      if (metrics.width(word) <= width) {
+        cur = word;
+        return;
+      }
+      let chunk = "";
+      for (const ch of word) {
+        if (chunk && metrics.width(chunk + ch) > width) {
+          lines.push(chunk);
+          chunk = ch;
+        } else chunk += ch;
+      }
+      cur = chunk;
+    };
+    for (const w of words) {
+      if (!cur) {
+        pushWord(w);
+      } else if (metrics.width(`${cur} ${w}`) <= width) {
+        cur = `${cur} ${w}`;
+      } else {
+        lines.push(cur);
+        cur = "";
+        pushWord(w);
+      }
+    }
+    lines.push(cur);
+  }
+  if (lines.length <= maxLines) return lines.join("\n");
+  if (!truncate) return null;
+  const kept = lines.slice(0, maxLines);
+  const ellipsis = "...";
+  let last = kept[kept.length - 1] ?? "";
+  while (last.length > 0 && metrics.width(last + ellipsis) > width) last = last.slice(0, -1).trimEnd();
+  kept[kept.length - 1] = metrics.width(last + ellipsis) <= width ? last + ellipsis : "";
+  return kept.join("\n");
+}
 // Dc.setColor ignores a colour's alpha on the fenix 9 Pro (look page 15).
 function opaque(c: Value): Argb | null {
   const v = toNum(c) | 0;
@@ -437,15 +494,15 @@ export function installGraphics(vm: VM, sim: Simulator) {
     },
     getTextWidthInPixels: (_vm, _self, a) => {
       sim.charge("Dc.getTextWidthInPixels", sim.cost("Dc.getTextWidthInPixels"));
-      return fontFor(sim, A(a, 1)).width(sim.vm.str(A(a, 0)));
+      return fontMetricsFor(sim, A(a, 1)).width(sim.vm.str(A(a, 0)));
     },
     getTextDimensions: (_vm, _self, a) => {
-      const f = fontFor(sim, A(a, 1));
+      const f = fontMetricsFor(sim, A(a, 1));
       const lines = sim.vm.str(A(a, 0)).split("\n");
       const gap = f.isBitmap ? 3 : 0;
       return [Math.max(...lines.map((l) => f.width(l))), f.height * lines.length + gap * (lines.length - 1)];
     },
-    getFontHeight: (_vm, _self, a) => fontFor(sim, A(a, 0)).height,
+    getFontHeight: (_vm, _self, a) => fontMetricsFor(sim, A(a, 0)).height,
     drawLine: (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
@@ -650,10 +707,14 @@ export function installGraphics(vm: VM, sim: Simulator) {
       f.nat = { spec: { file, emPx: size } };
       return f;
     },
-    getFontHeight: (_vm, _self, a) => fontFor(sim, A(a, 0)).height,
-    getFontAscent: (_vm, _self, a) => fontFor(sim, A(a, 0)).ascent,
-    getFontDescent: (_vm, _self, a) => fontFor(sim, A(a, 0)).descent,
-    fitTextToArea: (vm, _self, a) => vm.str(A(a, 0)),
+    getFontHeight: (_vm, _self, a) => fontMetricsFor(sim, A(a, 0)).height,
+    getFontAscent: (_vm, _self, a) => fontMetricsFor(sim, A(a, 0)).ascent,
+    getFontDescent: (_vm, _self, a) => fontMetricsFor(sim, A(a, 0)).descent,
+    fitTextToArea: (vm, _self, a) => {
+      const text = vm.str(A(a, 0));
+      const m = fontMetricsFor(sim, A(a, 1));
+      return wrapTextToArea(text, m, N(a, 2), N(a, 3), !!A(a, 4));
+    },
   });
 
   const BBRef = vm.nativeClass("Toybox.Graphics.BufferedBitmapReference");

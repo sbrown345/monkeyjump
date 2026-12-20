@@ -1,7 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, extname, join } from "node:path";
-import { encodeAPNG } from "../gfx/canvas.ts";
+import { basename, dirname, extname, join } from "node:path";
+import { Canvas, encodeAPNG, encodePNG } from "../gfx/canvas.ts";
+import { blit, Raster } from "../gfx/raster.ts";
+import { fontFor } from "../toybox/graphics.ts";
 import type { Simulator } from "./sim.ts";
 import { decodeWav, encodeWav, mixSoundtrack, type Pcm } from "./sound.ts";
 import { dynamicClipPcm } from "../toybox/audio.ts";
@@ -57,6 +59,57 @@ export class Recorder {
     const first = this.frames.findLastIndex((f) => f.atUs <= us);
     if (first < 0) return;
     this.frames = [{ px: this.frames[first]!.px, atUs: us }, ...this.frames.slice(first + 1)];
+  }
+
+  writeSheet(out: string, { everyMs, cols }: { everyMs?: number; cols?: number } = {}): { path: string; frames: number; cols: number; rows: number } {
+    if (!this.frames.length) throw new Error("no frames were drawn: nothing to put on a sheet");
+    const sim = this.sim;
+    const fromUs = this.frames[0]!.atUs;
+    const lastUs = this.frames[this.frames.length - 1]!.atUs;
+    const picked: { px: Uint32Array; atUs: number }[] = [];
+    if (everyMs && everyMs > 0) {
+      const stepUs = everyMs * 1000;
+      let next = fromUs;
+      for (const f of this.frames) {
+        if (f.atUs >= next) {
+          picked.push(f);
+          while (next <= f.atUs) next += stepUs;
+        }
+      }
+      if (picked[picked.length - 1] !== this.frames[this.frames.length - 1] && lastUs - (picked[picked.length - 1]?.atUs ?? fromUs) >= stepUs / 2) {
+        picked.push(this.frames[this.frames.length - 1]!);
+      }
+    } else {
+      const maxTiles = Math.min(24, this.frames.length);
+      for (let i = 0; i < maxTiles; i++) {
+        const idx = maxTiles === 1 ? 0 : Math.round((i * (this.frames.length - 1)) / (maxTiles - 1));
+        picked.push(this.frames[idx]!);
+      }
+    }
+    const sw = sim.profile.width, sh = sim.profile.height;
+    const tw = Math.min(sw, 233), th = Math.round((sh * tw) / sw);
+    const scale = tw / sw;
+    const nCols = Math.max(1, cols ?? Math.min(6, Math.ceil(Math.sqrt(picked.length))));
+    const nRows = Math.ceil(picked.length / nCols);
+    const font = fontFor(sim, 0);
+    const pad = 10, labelH = Math.max(24, font.height + 6);
+    const outW = nCols * (tw + pad) + pad;
+    const outH = nRows * (th + labelH + pad) + pad;
+    const cv = new Canvas(outW, outH, true);
+    const r = new Raster(cv);
+    r.fillRect(0, 0, outW, outH, { color: 0xff14161a });
+    picked.forEach((f, i) => {
+      const cx = pad + (i % nCols) * (tw + pad);
+      const cy = pad + Math.floor(i / nCols) * (th + labelH + pad);
+      const src = new Canvas(sw, sh, true);
+      src.px.set(f.px);
+      blit(r, src, cx, cy, { m: [scale, 0, 0, scale, 0, 0] });
+      const label = `${((f.atUs - fromUs) / 1e6).toFixed(1)}s`;
+      font.draw(r, cx + Math.max(0, (tw - font.width(label)) >> 1), cy + th + 2, label, 0xffd0d4dc);
+    });
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, encodePNG(outW, outH, cv.px, true));
+    return { path: out, frames: picked.length, cols: nCols, rows: nRows };
   }
 
   async write(out: string, { audio = false, fps = 30 } = {}): Promise<Recording> {

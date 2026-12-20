@@ -4,9 +4,10 @@
 // from runs on that watch. Only DEFAULT_DEVICE has one so far: other devices
 // borrow its costs and say so (Profile.costsFrom, Profile.gaps).
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { cmpVersion } from "../api/apimir.ts";
 import { applyBoost, parseBoost, type Boost } from "./boost.ts";
 import type { Packing } from "./resources.ts";
 
@@ -176,14 +177,25 @@ export interface FontEntry {
 
 export interface MeasuredOn { firmware: string; ciq: string; date?: string }
 
-export const timingsFrom = (p: { costsFrom: string; measuredOn?: MeasuredOn }) =>
-  p.measuredOn
-    ? `${p.costsFrom}, firmware ${p.measuredOn.firmware} (Connect IQ ${p.measuredOn.ciq})${p.measuredOn.date ? `, measured ${p.measuredOn.date}` : ""}`
-    : `${p.costsFrom}, firmware not recorded`;
+export const timingsFrom = (p: { costsFrom: string; costsScale?: { source: string }; measuredOn?: MeasuredOn }) => {
+  const from = p.costsScale ? `${p.costsFrom} × ${p.costsScale.source}` : p.costsFrom;
+  return p.measuredOn
+    ? `${from}, firmware ${p.measuredOn.firmware} (Connect IQ ${p.measuredOn.ciq})${p.measuredOn.date ? `, measured ${p.measuredOn.date}` : ""}`
+    : `${from}, firmware not recorded`;
+};
 
 export function olderTimings(costs: Record<string, Cost>): string[] {
   return Object.entries(costs).flatMap(([key, c]) => (c.olderFirmware ? [`${key} (firmware ${c.olderFirmware})`] : []));
 }
+
+export interface DeviceButton {
+  id: string;
+  behavior?: string;
+  hold?: boolean;
+  holdOn?: string;
+}
+
+export type TimingTier = "measured" | "same-generation" | "older-generation";
 
 export interface Profile {
   id: string;
@@ -195,6 +207,9 @@ export interface Profile {
   bpp: number;
   display: string; // compiler.json displayType: "amoled", "mip", ...
   channelBits: [number, number, number]; // R, G, B bits the panel shows
+  buttons: DeviceButton[];
+  timingTier: TimingTier;
+  costsScale?: { source: string; logic?: number; memory?: number; io?: number };
 
   ppi: number;
   memory: Record<string, number>; // app type -> bytes
@@ -258,13 +273,228 @@ function readCalibration(deviceId: string): any | null {
   return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null;
 }
 
+interface ScalingTable {
+  source: string;
+  devices: Record<string, { logic?: number; memory?: number; io?: number }>;
+}
+
+let cachedScaling: ScalingTable | null | undefined;
+function readScaling(deviceId: string): { source: string; logic?: number; memory?: number; io?: number } | undefined {
+  if (cachedScaling === undefined) {
+    const f = join(import.meta.dir, "..", "..", "profiles", "scaling.json");
+    cachedScaling = existsSync(f) ? (JSON.parse(readFileSync(f, "utf8")) as ScalingTable) : null;
+  }
+  const entry = cachedScaling?.devices?.[deviceId];
+  return entry ? { source: cachedScaling!.source, ...entry } : undefined;
+}
+
+function scaleCost(c: Cost, factor: number, source: string): Cost {
+  const r = (n?: number) => (n === undefined ? undefined : Math.round(n * factor * 1000) / 1000);
+  return {
+    ...c,
+    us: Math.round(c.us * factor * 1000) / 1000,
+    ...(c.perVertex !== undefined ? { perVertex: r(c.perVertex) } : {}),
+    ...(c.perByte !== undefined ? { perByte: r(c.perByte) } : {}),
+    source: "estimate",
+    note: `${c.note ? `${c.note}; ` : ""}scaled ×${factor} from ${source}`,
+  };
+}
+
 export function deviceInstalled(deviceId: string): boolean {
   return existsSync(join(ciqHome(), "Devices", deviceId, "compiler.json"));
 }
 
+export function installedDevices(): string[] {
+  const dir = join(ciqHome(), "Devices");
+  return existsSync(dir) ? readdirSync(dir).filter(deviceInstalled).sort() : [];
+}
+
+function sdkDeviceRefDir(): string | null {
+  try {
+    const dir = join(sdkPath(), "doc", "docs", "Device_Reference");
+    return existsSync(dir) ? dir : null;
+  } catch {
+    return null;
+  }
+}
+
+export function knownSdkDevices(): string[] {
+  const dir = sdkDeviceRefDir();
+  if (dir) return readdirSync(dir).filter((f) => f.endsWith(".html")).map((f) => f.slice(0, -5)).sort();
+  try {
+    const res = join(sdkPath(), "resources", "device-reference");
+    if (existsSync(res)) return readdirSync(res).sort();
+  } catch {}
+  return installedDevices();
+}
+
+export interface DeviceSpec {
+  id: string;
+  name?: string;
+  width: number;
+  height: number;
+  round: boolean;
+  touch: boolean;
+  colors: number;
+  buttons: string[];
+  display?: string;
+}
+
+export function sdkDeviceSpec(deviceId: string): DeviceSpec | null {
+  if (deviceInstalled(deviceId)) {
+    const dir = join(ciqHome(), "Devices", deviceId);
+    const compiler = JSON.parse(readFileSync(join(dir, "compiler.json"), "utf8"));
+    const sim = JSON.parse(readFileSync(join(dir, "simulator.json"), "utf8"));
+    const keys: { id?: string }[] = Array.isArray(sim.keys) ? sim.keys : [];
+    return {
+      id: deviceId,
+      name: compiler.displayName,
+      width: sim.display.location.width,
+      height: sim.display.location.height,
+      round: sim.display.shape === "round",
+      touch: !!sim.display.isTouch,
+      colors: 1 << (compiler.bitsPerPixel ?? 16),
+      buttons: keys.map((k) => k.id ?? "").filter(Boolean),
+      display: compiler.displayType,
+    };
+  }
+  const refDir = sdkDeviceRefDir();
+  const htmlFile = refDir ? join(refDir, `${deviceId}.html`) : "";
+  if (!htmlFile || !existsSync(htmlFile)) return null;
+  const html = readFileSync(htmlFile, "utf8");
+  const field = (label: string): string => {
+    const re = new RegExp(`>${label}<\\/td>\\s*<td[^>]*>([^<]*)<\\/td>`, "i");
+    return re.exec(html)?.[1]?.trim() ?? "";
+  };
+  const size = /(\d+)\s*x\s*(\d+)/i.exec(field("Screen Size"));
+  if (!size) return null;
+  const title = /<title>([^<]+)<\/title>/i.exec(html)?.[1]?.trim();
+  return {
+    id: deviceId,
+    name: title || deviceId,
+    width: Number(size[1]),
+    height: Number(size[2]),
+    round: field("Screen Shape").toLowerCase() === "round",
+    touch: field("Touch").toLowerCase() === "true",
+    colors: Number(field("Display Colors")) || 65536,
+    buttons: field("Buttons").split(",").map((s) => s.trim()).filter(Boolean),
+  };
+}
+
+export interface SimilarDevice {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  round: boolean;
+  touch: boolean;
+  display: string;
+  buttons: string[];
+  score: number;
+  differences: string[];
+}
+
+export function similarDevices(deviceId: string, limit = 5): { target: DeviceSpec; matches: SimilarDevice[] } {
+  const target = sdkDeviceSpec(deviceId);
+  if (!target) throw new Error(`"${deviceId}" is not a known Garmin device id`);
+  const tBtns = new Set(target.buttons);
+  const matches: SimilarDevice[] = [];
+  for (const id of installedDevices()) {
+    if (id === deviceId) continue;
+    const spec = sdkDeviceSpec(id);
+    if (!spec) continue;
+    const cBtns = new Set(spec.buttons);
+    const missingBtns = [...tBtns].filter((b) => !cBtns.has(b));
+    const extraBtns = [...cBtns].filter((b) => !tBtns.has(b));
+    const sizeDiff = Math.abs(spec.width - target.width) + Math.abs(spec.height - target.height);
+    const colorDiff = Math.abs(Math.log2(Math.max(2, spec.colors)) - Math.log2(Math.max(2, target.colors)));
+    const score =
+      (spec.round === target.round ? 0 : 1000) +
+      (spec.touch === target.touch ? 0 : 400) +
+      (missingBtns.length + extraBtns.length) * 120 +
+      colorDiff * 40 +
+      sizeDiff;
+    const differences: string[] = [];
+    if (spec.round !== target.round) differences.push(spec.round ? "round" : "rectangular");
+    if (spec.width !== target.width || spec.height !== target.height) differences.push(`${spec.width}x${spec.height} vs ${target.width}x${target.height}`);
+    if (spec.touch !== target.touch) differences.push(spec.touch ? "has touch" : "no touch");
+    if (missingBtns.length) differences.push(`lacks ${missingBtns.join("/")}`);
+    if (extraBtns.length) differences.push(`extra ${extraBtns.join("/")}`);
+    matches.push({
+      id,
+      name: spec.name ?? id,
+      width: spec.width,
+      height: spec.height,
+      round: spec.round,
+      touch: spec.touch,
+      display: spec.display ?? "unknown",
+      buttons: spec.buttons,
+      score,
+      differences,
+    });
+  }
+  matches.sort((a, b) => a.score - b.score || a.id.localeCompare(b.id));
+  return { target, matches: matches.slice(0, limit) };
+}
+
+function editDist(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    row = next;
+  }
+  return row[b.length]!;
+}
+
 export function requireDevice(deviceId: string): void {
   if (deviceInstalled(deviceId)) return;
-  throw new Error(`no device files for "${deviceId}" in ${join(ciqHome(), "Devices")}: download that watch in Garmin's SDK Manager, or check the id (mj doctor lists the installed ones)`);
+  const known = knownSdkDevices();
+  if (known.includes(deviceId)) {
+    throw new Error(`"${deviceId}" is a Garmin watch, but its device files aren't downloaded in ${join(ciqHome(), "Devices")}: download it in Garmin's SDK Manager (or run \`mj similar ${deviceId}\` for the nearest installed watch)`);
+  }
+  const near = known.map((id) => ({ id, d: editDist(id, deviceId) })).filter((x) => x.d <= 3).sort((a, b) => a.d - b.d).slice(0, 4).map((x) => x.id);
+  const hint = near.length ? ` (did you mean ${near.join(", ")}?)` : "";
+  throw new Error(`no device files for "${deviceId}" in ${join(ciqHome(), "Devices")}: unknown Garmin device id${hint}; download watches in Garmin's SDK Manager (mj doctor lists the installed ones)`);
+}
+
+function parseButtons(keys: unknown): DeviceButton[] {
+  if (!Array.isArray(keys)) return [];
+  const raw = keys as { id?: string; behavior?: string; isHold?: boolean; location?: { x: number; y: number } }[];
+  const pressKeys = raw.filter((k) => k.id && !k.isHold);
+  return raw
+    .filter((k) => typeof k.id === "string" && k.id.length > 0)
+    .map((k) => {
+      let holdOn: string | undefined;
+      if (k.isHold && k.location) {
+        holdOn = pressKeys.find((p) => p.location && Math.abs(p.location.x - k.location!.x) <= 8 && Math.abs(p.location.y - k.location!.y) <= 8)?.id;
+      }
+      return { id: k.id!, behavior: k.behavior, ...(k.isHold ? { hold: true, ...(holdOn ? { holdOn } : {}) } : {}) };
+    });
+}
+
+const DISPLAY_KEY: Record<string, string> = { esc: "back" };
+
+export function formatButtons(buttons: readonly DeviceButton[]): string {
+  const press = buttons.filter((b) => !b.hold).map((b) => DISPLAY_KEY[b.id] ?? b.id);
+  const holds = buttons.filter((b) => b.hold).map((b) => `hold ${DISPLAY_KEY[b.holdOn ?? ""] ?? b.holdOn ?? "?"}: ${b.id}`);
+  return [...press, ...(holds.length ? [`(${holds.join(", ")})`] : [])].join(", ").replace(", (", " (") || "none";
+}
+
+export function formatTier(tier: TimingTier): string {
+  return tier === "measured" ? "measured" : tier === "same-generation" ? "same generation (borrowed timings, rough estimate)" : "older generation (borrowed timings, rough guess)";
+}
+
+export function hasButton(p: Pick<Profile, "buttons">, key: string): boolean {
+  if (!p.buttons.length) return true;
+  const ids = new Set(p.buttons.map((b) => b.id));
+  if (key === "enter" || key === "start") return ids.has("enter");
+  if (key === "back" || key === "esc") return ids.has("esc");
+  if (key === "up") return ids.has("up");
+  if (key === "down") return ids.has("down");
+  if (key === "menu") return true;
+  if (key === "light") return ids.has("up") && ids.has("down");
+  return true;
 }
 
 export function loadProfile(deviceId = DEFAULT_DEVICE, overrides: Partial<Profile> = {}): Profile {
@@ -313,6 +543,20 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   const measured = source?.costs;
   const costs = { ...COSTS };
   for (const [k, v] of Object.entries(measured ?? {})) costs[k] = mergeCost(costs[k], v as Cost);
+  let costsScale: Profile["costsScale"];
+  if (costsFrom !== deviceId) {
+    const scale = readScaling(deviceId);
+    if (scale) {
+      costsScale = scale;
+      for (const [k, c] of Object.entries(costs)) {
+        const isLogic = k === "bytecode" || k.startsWith("op.") || k.startsWith("Math.") || k.startsWith("Array.sort") || k.startsWith("Cryptography.") || k.startsWith("FirFilter.") || k.startsWith("ScanCode.");
+        const isMem = k.startsWith("op.alloc");
+        const isIo = k.startsWith("Storage.");
+        const factor = isMem && scale.memory !== undefined ? scale.memory : isIo && scale.io !== undefined ? scale.io : isLogic && scale.logic !== undefined ? scale.logic : undefined;
+        if (factor !== undefined && factor !== 1) costs[k] = scaleCost(c, factor, scale.source);
+      }
+    }
+  }
   if (!costs["Gpu.frameStart"]) {
     for (const [k, v] of Object.entries(readCalibration(DEFAULT_DEVICE)?.costs ?? {})) if (k.startsWith("Gpu.")) costs[k] = { ...(v as Cost), source: "estimate" };
     gaps.push(`MJ Speed hasn't run on it, so the GPU's share of a frame uses the ${DEFAULT_DEVICE}'s costs`);
@@ -320,6 +564,10 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   const { raw: plain, ...packed } = DECODE_COST;
   if (costs[plain]) for (const key of Object.values(packed)) costs[key] ??= { ...costs[plain], source: "estimate", note: "Extrapolated from the default bitmap packing until MJ Film measures this one." };
   for (const [i, px] of Object.entries(cal.fontPx ?? {})) if (fonts[Number(i)]) fonts[Number(i)]!.emPx = px as number;
+  const buttons = parseButtons(sim.keys);
+  const ciqVersion: string = part?.connectIQVersion ?? "6.0.0";
+  const hasTtf = fonts.some((f) => f.file.endsWith(".ttf"));
+  const timingTier: TimingTier = costsFrom === deviceId ? "measured" : cmpVersion(ciqVersion, "6.0.0") >= 0 || hasTtf ? "same-generation" : "older-generation";
   return {
     id: deviceId,
     name: compiler.displayName,
@@ -330,6 +578,9 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     bpp: compiler.bitsPerPixel,
     display: compiler.displayType ?? "unknown",
     channelBits: channelBits(compiler.pixelFormat, compiler.bitsPerPixel),
+    buttons,
+    timingTier,
+    ...(costsScale ? { costsScale } : {}),
     ppi,
     memory,
     watchdogCount: cal.limits?.watchdogCount ?? sim.watchdogCount ?? 120000,
@@ -337,7 +588,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     graphicsPool: cal.limits?.graphicsPool ?? sim.graphicsResourcePoolSize ?? 0,
     sdkGraphicsPool: sim.graphicsResourcePoolSize ?? 0,
     storageCapacity: sim.appStorageCapacity ?? 0,
-    ciqVersion: part?.connectIQVersion ?? "6.0.0",
+    ciqVersion,
     firmware: `${Math.floor(fw / 100)}.${String(fw % 100).padStart(2, "0")}`,
     fonts,
     costs,

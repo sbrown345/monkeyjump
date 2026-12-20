@@ -29,6 +29,13 @@ export interface ResEntry {
   offset: number;
 }
 
+export interface FontMetrics {
+  height: number;
+  ascent: number;
+  descent: number;
+  width(text: string): number;
+}
+
 // Each kind of resource (Drawables, Strings, ...) and its resources by symbol and offset.
 export function resourceTables(prg: Prg): Map<string, ResEntry[]> {
   const out = new Map<string, ResEntry[]>();
@@ -86,6 +93,52 @@ export class Resources {
   type(sym: number): number {
     const e = this.bySymbol.get(sym);
     return e && this.buf ? (this.buf[e.offset] ?? -1) : -1;
+  }
+
+  fontMetrics(sym: number): FontMetrics | null {
+    const e = this.bySymbol.get(sym);
+    if (!e || !this.buf || !this.dv || this.buf[e.offset] !== RES_TYPE.FONT) return null;
+    try {
+      const o = e.offset;
+      const len = this.dv.getUint32(o + 1);
+      if (len < 44 || o + 5 + len > this.buf.length) return null;
+      const height = this.dv.getUint32(o + 5);
+      const ascent = this.dv.getUint32(o + 9);
+      const glyphCount = this.dv.getUint32(o + 19);
+      const rangeCount = this.dv.getUint32(o + 39);
+      const gOff = o + 43 + rangeCount * 12;
+      if (height === 0 || height > 512 || rangeCount > 4096 || glyphCount > 65536 || gOff + glyphCount * 4 > o + 5 + len) return null;
+      const ranges: { first: number; last: number; glyph: number }[] = [];
+      for (let i = 0; i < rangeCount; i++) {
+        const p = o + 43 + i * 12;
+        ranges.push({ first: this.dv.getUint32(p), last: this.dv.getUint32(p + 4), glyph: this.dv.getUint32(p + 8) });
+      }
+      const widths = new Uint8Array(glyphCount);
+      for (let i = 0; i < glyphCount; i++) widths[i] = this.buf[gOff + i * 4 + 3]!;
+      const glyphWidth = (cp: number) => {
+        let lo = 0, hi = ranges.length - 1;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1;
+          const r = ranges[mid]!;
+          if (cp < r.first) hi = mid - 1;
+          else if (cp > r.last) lo = mid + 1;
+          else return widths[r.glyph + (cp - r.first)] ?? widths[0] ?? 0;
+        }
+        return widths[0] ?? 0;
+      };
+      return {
+        height,
+        ascent,
+        descent: Math.max(0, height - ascent),
+        width(text: string) {
+          let w = 0;
+          for (const ch of text) w += glyphWidth(ch.codePointAt(0)!);
+          return w;
+        },
+      };
+    } catch {
+      return null;
+    }
   }
 
   string(sym: number): string | null {

@@ -401,7 +401,12 @@ export function signerOf(prg: Prg): string | null {
   return signerId(prg.bytes.subarray(body + SIGNATURE_BYTES, body + 2 * SIGNATURE_BYTES));
 }
 
+const PERMISSION_SYMBOL: Record<string, string> = {
+  AudioInput: "AudioCapture",
+  Positioning: "Position",
+};
+
 export function prgHasPermission(prg: Prg, manifestId: string): boolean {
-  const name = `Toybox_${manifestId === "AudioInput" ? "AudioCapture" : manifestId}`;
+  const name = `Toybox_${PERMISSION_SYMBOL[manifestId] ?? manifestId}`;
   return prg.permissions.some((id) => prg.symbols.get(id) === name);
 }

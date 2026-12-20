@@ -24,6 +24,7 @@ export type RuntimeFact =
   | { kind: "native"; owner: string }
   | { kind: "constant"; owner: string }
   | { kind: "namespace"; natives: number; functions: number }
+  | { kind: "callback"; called: boolean; note: string }
   | { kind: "field" }
   | { kind: "missing" };
 
@@ -32,7 +33,7 @@ export type HasVerdict = "registered" | "unchecked" | "not-in-mj" | "unavailable
 export interface HasReport {
   query: HasQuery;
   target: { device: string; name: string; ciq: string; deviceCiq: string };
-  sdk: { declaredIn: string; kind: ApiMember["kind"]; minSdk?: string; maxSdk?: string; signature?: string } | null;
+  sdk: { declaredIn: string; kind: ApiMember["kind"]; minSdk?: string; maxSdk?: string; signature?: string; permission?: string } | null;
   apiLevel: ApiLevelFact | null;
   device: DeviceFact | null;
   runtime: RuntimeFact;
@@ -135,6 +136,74 @@ function registered(vm: VM, scope: string, member: string): RuntimeFact {
   return { kind: "constant", owner: scope };
 }
 
+const MODULE_PERMISSION: Record<string, string> = {
+  "Toybox.Sensor": "Sensor",
+  "Toybox.SensorHistory": "SensorHistory",
+  "Toybox.Position": "Positioning",
+  "Toybox.Communications": "Communications",
+  "Toybox.UserProfile": "UserProfile",
+  "Toybox.Background": "Background",
+  "Toybox.Notifications": "Notifications",
+  "Toybox.Complications": "ComplicationSubscriber (or ComplicationPublisher)",
+  "Toybox.BluetoothLowEnergy": "BluetoothLowEnergy",
+  "Toybox.Ant": "Ant",
+  "Toybox.Audio": "AudioOutput",
+  "Toybox.Audio.Output": "AudioOutput",
+  "Toybox.Audio.Capture": "AudioInput",
+  "Toybox.ActivityRecording": "Fit",
+  "Toybox.FitContributor": "FitContributor",
+};
+
+function permissionFor(scope: string): string | undefined {
+  for (let s = scope; s; s = s.includes(".") ? s.slice(0, s.lastIndexOf(".")) : "") {
+    if (MODULE_PERMISSION[s]) return MODULE_PERMISSION[s];
+  }
+  return undefined;
+}
+
+const APP_CALLBACKS: Record<string, { called: boolean; note: string }> = {
+  "Toybox.WatchUi.View.onLayout": { called: true, note: "called when the view is shown" },
+  "Toybox.WatchUi.View.onShow": { called: true, note: "called when the view is shown" },
+  "Toybox.WatchUi.View.onUpdate": { called: true, note: "called on each frame or tick" },
+  "Toybox.WatchUi.View.onHide": { called: true, note: "called when the view is hidden or closed" },
+  "Toybox.WatchUi.WatchFace.onEnterSleep": { called: true, note: "called by the `sleep` script step" },
+  "Toybox.WatchUi.WatchFace.onExitSleep": { called: true, note: "called by the `wake` script step" },
+  "Toybox.WatchUi.WatchFace.onPartialUpdate": { called: false, note: "not called by mj (1 Hz MIP partial updates aren't scheduled)" },
+  "Toybox.WatchUi.WatchFaceDelegate.onPowerBudgetExceeded": { called: false, note: "not called by mj (watch-face power budget isn't modelled)" },
+  "Toybox.WatchUi.DataField.compute": { called: true, note: "called at 1 Hz during a run (drive with --activity or --state)" },
+  "Toybox.WatchUi.DataField.onTimerStart": { called: true, note: "called by `timer start` or --activity" },
+  "Toybox.WatchUi.DataField.onTimerStop": { called: true, note: "called by `timer stop`" },
+  "Toybox.WatchUi.DataField.onTimerPause": { called: true, note: "called by `timer pause`" },
+  "Toybox.WatchUi.DataField.onTimerResume": { called: true, note: "called by `timer resume`" },
+  "Toybox.WatchUi.DataField.onTimerLap": { called: true, note: "called by `timer lap`" },
+  "Toybox.WatchUi.DataField.onTimerReset": { called: true, note: "called by `timer reset`" },
+  "Toybox.WatchUi.SimpleDataField.compute": { called: true, note: "called at 1 Hz during a run (drive with --activity or --state)" },
+  "Toybox.WatchUi.BehaviorDelegate.onSelect": { called: true, note: "called on `press enter` or tap" },
+  "Toybox.WatchUi.BehaviorDelegate.onBack": { called: true, note: "called on `press back`" },
+  "Toybox.WatchUi.BehaviorDelegate.onMenu": { called: true, note: "called on `press menu` or holding the device's menu button" },
+  "Toybox.WatchUi.BehaviorDelegate.onNextPage": { called: true, note: "called on `press down` or swipe up" },
+  "Toybox.WatchUi.BehaviorDelegate.onPreviousPage": { called: true, note: "called on `press up` or swipe down" },
+  "Toybox.WatchUi.InputDelegate.onKey": { called: true, note: "called on unhandled button presses" },
+  "Toybox.WatchUi.InputDelegate.onKeyPressed": { called: true, note: "called when a button goes down" },
+  "Toybox.WatchUi.InputDelegate.onKeyReleased": { called: true, note: "called when a button comes up" },
+  "Toybox.WatchUi.InputDelegate.onTap": { called: true, note: "called on `tap X Y`" },
+  "Toybox.WatchUi.InputDelegate.onSwipe": { called: true, note: "called on `swipe`" },
+  "Toybox.WatchUi.InputDelegate.onDrag": { called: true, note: "called on `drag`" },
+  "Toybox.Application.AppBase.getInitialView": { called: true, note: "called at app start" },
+  "Toybox.Application.AppBase.getGlanceView": { called: true, note: "called on `glance` or `--glance`" },
+  "Toybox.Application.AppBase.getServiceDelegate": { called: true, note: "called on `background` or temporal events" },
+  "Toybox.Application.AppBase.onBackgroundData": { called: true, note: "called when background data arrives" },
+  "Toybox.Application.AppBase.onStart": { called: true, note: "called at app start" },
+  "Toybox.Application.AppBase.onStop": { called: true, note: "called at app stop" },
+  "Toybox.System.ServiceDelegate.onTemporalEvent": { called: true, note: "called on `background` or when a registered temporal event fires" },
+  "Toybox.BluetoothLowEnergy.BleDelegate.onScanResults": { called: true, note: "called when scanning with --ble <spec.json>" },
+  "Toybox.BluetoothLowEnergy.BleDelegate.onConnectedStateChanged": { called: true, note: "called on pair/unpair with --ble <spec.json>" },
+  "Toybox.BluetoothLowEnergy.BleDelegate.onCharacteristicChanged": { called: true, note: "called on notifications with --ble <spec.json>" },
+  "Toybox.BluetoothLowEnergy.BleDelegate.onDescriptorWrite": { called: true, note: "called on descriptor writes with --ble <spec.json>" },
+  "Toybox.BluetoothLowEnergy.BleDelegate.onCharacteristicRead": { called: true, note: "called on characteristic reads with --ble <spec.json>" },
+  "Toybox.BluetoothLowEnergy.BleDelegate.onCharacteristicWrite": { called: true, note: "called on characteristic writes with --ble <spec.json>" },
+};
+
 function runtimeFact(api: ApiIndex, vm: VM, q: HasQuery, sdk: HasReport["sdk"]): RuntimeFact {
   if (sdk?.kind === "module" || sdk?.kind === "class") {
     const path = `${sdk.declaredIn}.${q.member}`;
@@ -143,6 +212,8 @@ function runtimeFact(api: ApiIndex, vm: VM, q: HasQuery, sdk: HasReport["sdk"]):
     return { kind: "namespace", functions: functions.length, natives: functions.filter(([n]) => registered(vm, path, n).kind === "native").length };
   }
   if (sdk?.kind === "var") return { kind: "field" };
+  const cb = APP_CALLBACKS[`${q.scope}.${q.member}`] ?? (sdk ? APP_CALLBACKS[`${sdk.declaredIn}.${q.member}`] : undefined);
+  if (cb) return { kind: "callback", called: cb.called, note: cb.note };
   const own = registered(vm, q.scope, q.member);
   return own.kind === "missing" && sdk ? registered(vm, sdk.declaredIn, q.member) : own;
 }
@@ -162,7 +233,8 @@ export function hasReport(q: HasQuery, opts: { device: string; ciq?: string }): 
   const sim = new Simulator(new Uint8Array(), { deviceId: opts.device, ciq: opts.ciq });
   const ciq = sim.ciq;
   const decl = apiDeclaration(api, q.scope, q.member);
-  const sdk = decl ? { declaredIn: decl.scope, kind: decl.member.kind, minSdk: decl.member.minSdk, maxSdk: decl.member.maxSdk, signature: decl.member.signature } : null;
+  const perm = decl ? permissionFor(decl.member.kind === "module" || decl.member.kind === "class" ? `${decl.scope}.${q.member}` : decl.scope) : undefined;
+  const sdk = decl ? { declaredIn: decl.scope, kind: decl.member.kind, minSdk: decl.member.minSdk, maxSdk: decl.member.maxSdk, signature: decl.member.signature, ...(perm ? { permission: perm } : {}) } : null;
   const apiLevel = decl ? apiLevelFact(api, q, decl, ciq) : null;
   const device = decl ? deviceFact(api, readDeviceApi(opts.device), q, decl.scope, decl.member.kind) : null;
   const runtime = runtimeFact(api, sim.vm, q, sdk);
@@ -171,7 +243,7 @@ export function hasReport(q: HasQuery, opts: { device: string; ciq?: string }): 
     ? scopeKnown ? "unknown-member" : "unknown-scope"
     : !apiLevel!.ok || device!.listed === "no"
       ? "unavailable"
-      : runtime.kind === "missing" || (runtime.kind === "namespace" && runtime.functions > 0 && runtime.natives === 0)
+      : runtime.kind === "missing" || (runtime.kind === "namespace" && runtime.functions > 0 && runtime.natives === 0) || (runtime.kind === "callback" && !runtime.called)
         ? "not-in-mj"
         : runtime.kind === "field" ? "unchecked" : "registered";
   return {
@@ -210,6 +282,8 @@ function runtimeText(rt: RuntimeFact, r: HasReport): string {
       return `registered: a value on ${rt.owner}`;
     case "namespace":
       return `registered ${r.sdk?.kind ?? "namespace"}: natives for ${rt.natives} of its ${rt.functions} functions${rt.functions > 0 && rt.natives === 0 ? " (constants only)" : ""}`;
+    case "callback":
+      return `app callback (firmware calls it): ${rt.note}`;
     case "field":
       return "not checked: mj sets fields per object";
     case "missing":
@@ -239,6 +313,7 @@ export function formatHasReport(r: HasReport): string {
     const inherited = r.sdk.declaredIn === q.scope ? `in ${q.scope}` : `in ${r.sdk.declaredIn}, inherited`;
     row("SDK", `${r.sdk.kind} declared ${inherited}${range ? `, ${range}` : ""}`);
     if (r.sdk.signature) row("", r.sdk.signature);
+    if (r.sdk.permission) row("permission", `<iq:uses-permission id="${r.sdk.permission}"/>`);
     const level = r.apiLevel!;
     row("API level", level.ok
       ? `in range at ${t.ciq}`

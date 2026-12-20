@@ -43,9 +43,39 @@ export function installUi(vm: VM, sim: Simulator) {
       return null;
     },
   });
-  for (const n of ["WatchFace", "DataField", "SimpleDataField", "GlanceView"]) vm.nativeClass(W + n, W + "View");
+  for (const n of ["WatchFace", "DataField", "GlanceView"]) vm.nativeClass(W + n, W + "View");
+  vm.nativeClass(W + "SimpleDataField", W + "DataField");
   vm.defFns(vm.nativeClass(W + "WatchFace"), { onEnterSleep: () => null, onExitSleep: () => null });
-  for (const n of ["DataField", "SimpleDataField"]) vm.defFns(vm.nativeClass(W + n), { getBackgroundColor: () => 0x000000 });
+  vm.defFns(vm.nativeClass(W + "DataField"), {
+    getBackgroundColor: () => 0x000000,
+    getObscurityFlags: () => 15,
+    compute: () => null,
+    onTimerStart: () => null,
+    onTimerStop: () => null,
+    onTimerPause: () => null,
+    onTimerResume: () => null,
+    onTimerLap: () => null,
+    onTimerReset: () => null,
+  });
+  vm.defFns(vm.nativeClass(W + "SimpleDataField"), {
+    onUpdate: (vm, self, a) => {
+      const dc = A(a, 0);
+      const o = self as MObj;
+      const labelId = vm.idOf("label");
+      const label = labelId >= 0 ? o.f.get(labelId) : null;
+      const val = o.nat?.computed;
+      const bg = vm.callMethod(o, "getBackgroundColor", []);
+      const fg = bg === 0xffffff ? 0x000000 : 0xffffff;
+      vm.callMethod(dc, "setColor", [fg, bg ?? 0]);
+      vm.callMethod(dc, "clear", []);
+      const w = toNum(vm.callMethod(dc, "getWidth", []));
+      const h = toNum(vm.callMethod(dc, "getHeight", []));
+      if (label !== null && label !== undefined) vm.callMethod(dc, "drawText", [w >> 1, Math.round(h * 0.22), 2, vm.str(label), 1]);
+      const text = val === null || val === undefined ? "--" : vm.str(val);
+      vm.callMethod(dc, "drawText", [w >> 1, Math.round(h * 0.48), 6, text, 1]);
+      return null;
+    },
+  });
 
   const Input = vm.nativeClass(W + "InputDelegate");
   const no = () => false;
@@ -669,9 +699,10 @@ export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
     return o;
   }
   if (t === RES_TYPE.FONT) {
-    sim.warn("font", "custom font resources are drawn with FONT_SMALL");
+    const metrics = sim.res.fontMetrics(id);
+    sim.warn("font", metrics ? "custom font resources draw glyphs with FONT_SMALL (layout metrics come from the font resource)" : "custom font resources are drawn with FONT_SMALL");
     const o = vm.newObject(vm.nativeClass("Toybox.WatchUi.FontResource"));
-    o.nat = { fontIndex: 2 };
+    o.nat = { fontIndex: 2, ...(metrics ? { metrics } : {}) };
     return o;
   }
   sim.warn("resource", `resource type ${t} not supported yet`);

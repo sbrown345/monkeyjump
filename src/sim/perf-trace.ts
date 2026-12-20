@@ -3,7 +3,15 @@ import type { FrameRec } from "./sim.ts";
 
 export type FrameBound = "floor" | "work";
 
-export type UpdateCause = { by: "requestUpdate"; where: string } | { by: "view shown" } | { by: "menu" };
+export type UpdateCause =
+  | { by: "requestUpdate"; where: string }
+  | { by: "view shown" }
+  | { by: "menu" }
+  | { by: "minute tick" }
+  | { by: "sleep" }
+  | { by: "wake" }
+  | { by: "datafield tick" }
+  | { by: "timer" };
 
 export interface FrameSplit {
   workUs: number;

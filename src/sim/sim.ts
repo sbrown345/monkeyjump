@@ -13,6 +13,7 @@ import { installWatchFaceConfig } from "../toybox/watchfaceconfig.ts";
 import { installPickerAndViewLoop, pickerKey, viewLoopPage } from "../toybox/picker.ts";
 import { installRecording } from "../toybox/recording.ts";
 import { AntAir, installAnt } from "../toybox/ant.ts";
+import { installBle } from "../toybox/ble.ts";
 import { installWeather } from "../toybox/weather.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
@@ -29,7 +30,7 @@ import { installDevice } from "../toybox/device.ts";
 import { installBackground } from "../toybox/background.ts";
 import { McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
 import { isFn, isStr, MClass, MMethod, MObj, MSym, newStr, type Fn, type Value } from "../vm/values.ts";
-import { costMeasured, costOf, loadProfile, OP_WEIGHT_BY_NAME, WATCH_LOG_KB, type Profile } from "./profile.ts";
+import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, WATCH_LOG_KB, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "../probe/fit.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
 import { DecodedImages } from "./pool.ts";
@@ -41,6 +42,7 @@ import type { SoundEvent } from "./sound.ts";
 import type { FrameTrace } from "./frame-trace.ts";
 import type { Overdraw } from "./overdraw.ts";
 import { frameTimesMs, type PerfTrace, type UpdateCause } from "./perf-trace.ts";
+import { defaultActivity, loadActivityFile, sampleAt, type ActivityState } from "./activity.ts";
 import { defaultWatch, setWatch } from "./watch.ts";
 import { ASSUMED_PREFIX, resolveAssumptions, type AssumedFn, type Assumption } from "./assume.ts";
 import { fireTemporal, newAppSystem, SERVICE_LIMIT_US, type AppSystem, type NotificationMessage, type Process } from "./processes.ts";
@@ -130,6 +132,8 @@ export interface SimOptions {
   // are real. Off, watch time runs as fast as the Mac allows.
   wallClock?: boolean;
   watch?: [key: string, value: string][];
+  activityFile?: string;
+  bleFile?: string;
   assume?: readonly Assumption[];
   process?: Process;
   system?: AppSystem;
@@ -206,6 +210,11 @@ export class Simulator implements SimHost {
   epochS = EPOCH0;
   randomSalt = String(EPOCH0);
   watch = defaultWatch();
+  activity: ActivityState = defaultActivity();
+  sleeping = false;
+  bleHeartBeatIntervals: number[] | null = null;
+  private wfTickArmed = false;
+  private dfTickArmed = false;
   air = new AntAir();
   // The watches of a --peer run, this one included; they run in lockstep.
   group: Simulator[] | null = null;
@@ -218,7 +227,7 @@ export class Simulator implements SimHost {
     mag: [0, 0, 0] as [number, number, number],
     heading: 0,
     replay: null as null | { t: number; ax: number; ay: number; az: number; heading?: number }[],
-    listener: null as null | { cb: Value; period: number; rate: number; next: number },
+    listener: null as null | { cb: Value; period: number; rate: number; next: number; heartBeatIntervals?: boolean },
     enabled: [] as number[],
   };
   audio = { playing: null as null | { id: number; startedAt: number; lenUs: number; fromMs: number; clip?: object; opus?: boolean }, paused: null as null | { id: number; atMs: number }, handler: null as Value, quietSinceUs: null as number | null };
@@ -315,6 +324,7 @@ export class Simulator implements SimHost {
       this.wallStartMs = performance.now();
       this.epochS = Math.floor(Date.now() / 1000);
     }
+    if (opts.activityFile) this.activity = defaultActivity(loadActivityFile(opts.activityFile));
     for (const [k, v] of opts.watch ?? []) setWatch(this, k, v);
     if (opts.storage) for (const [k, v] of Object.entries(opts.storage)) this.storage.set(k, jsonToValue(v));
     if (this.storageFile && existsSync(this.storageFile)) {
@@ -339,6 +349,7 @@ export class Simulator implements SimHost {
     installPickerAndViewLoop(this.vm, this);
     installRecording(this.vm, this);
     installAnt(this.vm, this);
+    installBle(this.vm, this, opts.bleFile);
     installWeather(this.vm, this);
     installComplications(this.vm, this);
     this.defineApiConstants();
@@ -842,7 +853,146 @@ export class Simulator implements SimHost {
       return this.badReturn(this.process === "glance" ? "getGlanceView() returned no view: the app has no glance" : "getInitialView() must return [view] or [view, delegate]", entry);
     }
     this.pushView(iv[0] as MObj, (iv[1] as MObj) ?? null);
-    if (this.process === "app") this.armTemporal();
+    if (this.process === "app") {
+      this.armTemporal();
+      const top = this.views[this.views.length - 1]?.view;
+      if (top && this.isWatchFace(top)) this.armWatchFaceTick();
+      if (top && this.isDataField(top)) {
+        if (this.activity.samples?.length) {
+          this.applyActivityAt(0);
+          this.callback("onTimerStart", () => this.invoke(top, "onTimerStart", []));
+        }
+        this.runDataFieldCompute(top);
+        this.armDataFieldTick();
+      }
+    }
+  }
+
+  isWatchFace(v: MObj): boolean {
+    return v.cls.isSubclassOf(this.vm.nativeClass("Toybox.WatchUi.WatchFace"));
+  }
+
+  isDataField(v: MObj): boolean {
+    return v.cls.isSubclassOf(this.vm.nativeClass("Toybox.WatchUi.DataField"));
+  }
+
+  private armWatchFaceTick() {
+    if (this.wfTickArmed || this.exited || this.crash) return;
+    const nowS = this.epochS + this.clock / 1e6;
+    const nextMinS = (Math.floor(nowS / 60) + 1) * 60;
+    const atUs = Math.max(this.clock + 1_000_000, Math.round((nextMinS - this.epochS) * 1e6));
+    this.wfTickArmed = true;
+    this.schedule(atUs, "watchface minute", () => {
+      this.wfTickArmed = false;
+      if (this.exited || this.crash || !this.shown || !this.isWatchFace(this.shown)) return;
+      this.requestUpdate("minute tick");
+      this.armWatchFaceTick();
+    });
+  }
+
+  enterSleep() {
+    const top = this.shown ?? this.views[this.views.length - 1]?.view;
+    this.sleeping = true;
+    if (top) {
+      this.callback("onEnterSleep", () => this.invoke(top, "onEnterSleep", []));
+      this.requestUpdate("sleep");
+    }
+  }
+
+  exitSleep() {
+    const top = this.shown ?? this.views[this.views.length - 1]?.view;
+    this.sleeping = false;
+    if (top) {
+      this.callback("onExitSleep", () => this.invoke(top, "onExitSleep", []));
+      this.requestUpdate("wake");
+    }
+  }
+
+  private applyActivityAt(tSec: number) {
+    const samples = this.activity.samples;
+    if (!samples?.length) return;
+    while (this.activity.sampleIdx + 1 < samples.length && samples[this.activity.sampleIdx + 1]!.t <= tSec) {
+      this.activity.sampleIdx++;
+      if (samples[this.activity.sampleIdx]!.lap && this.shown && this.isDataField(this.shown)) {
+        this.callback("onTimerLap", () => this.invoke(this.shown!, "onTimerLap", []));
+      }
+    }
+    const s = sampleAt(samples, tSec);
+    if (s.speed !== undefined) this.watch.speed = s.speed;
+    if (s.distance !== undefined) this.activity.distanceM = s.distance;
+    if (s.heartRate !== undefined) this.watch.heartRate = Math.round(s.heartRate);
+    if (s.altitude !== undefined) this.watch.altitude = s.altitude;
+    if (s.cadence !== undefined) this.activity.cadence = Math.round(s.cadence);
+    if (s.power !== undefined) this.activity.power = Math.round(s.power);
+    if (s.lat !== undefined && s.lon !== undefined) {
+      this.watch.location = [s.lat, s.lon];
+      this.watch.gps = true;
+    }
+  }
+
+  private runDataFieldCompute(view: MObj) {
+    const actMod = this.vm.native.get("Toybox.Activity");
+    if (!actMod) return;
+    const info = this.callback("compute", () => {
+      const getInfo = this.vm.member(actMod, this.vm.idOf("getActivityInfo"));
+      const ai = getInfo ? this.vm.callValue(getInfo, []) : null;
+      return this.invoke(view, "compute", [ai]);
+    });
+    if (view.cls.isSubclassOf(this.vm.nativeClass("Toybox.WatchUi.SimpleDataField"))) {
+      view.nat = { ...(view.nat ?? {}), computed: info };
+    }
+  }
+
+  private armDataFieldTick() {
+    if (this.dfTickArmed || this.exited || this.crash) return;
+    this.dfTickArmed = true;
+    const nextUs = Math.floor(this.clock / 1e6 + 1) * 1e6;
+    this.schedule(nextUs, "datafield tick", () => {
+      this.dfTickArmed = false;
+      if (this.exited || this.crash || !this.shown || !this.isDataField(this.shown)) return;
+      const dtUs = Math.max(0, this.clock - this.activity.lastTickUs);
+      this.activity.lastTickUs = this.clock;
+      const dtMs = dtUs / 1000;
+      if (this.activity.state === "running") {
+        this.activity.timerMs += dtMs;
+        this.activity.elapsedMs += dtMs;
+        if (this.activity.samples?.length) this.applyActivityAt(this.activity.timerMs / 1000);
+        else this.activity.distanceM += this.watch.speed * (dtMs / 1000);
+      } else if (this.activity.state === "paused") {
+        this.activity.elapsedMs += dtMs;
+      }
+      this.runDataFieldCompute(this.shown);
+      this.requestUpdate("datafield tick");
+      this.armDataFieldTick();
+    });
+  }
+
+  activityTimer(action: "start" | "pause" | "resume" | "stop" | "lap" | "reset") {
+    const top = this.shown ?? this.views[this.views.length - 1]?.view;
+    this.activity.lastTickUs = this.clock;
+    const cbMap: Record<typeof action, string> = {
+      start: "onTimerStart",
+      pause: "onTimerPause",
+      resume: "onTimerResume",
+      stop: "onTimerStop",
+      lap: "onTimerLap",
+      reset: "onTimerReset",
+    };
+    if (action === "start" || action === "resume") this.activity.state = "running";
+    else if (action === "pause") this.activity.state = "paused";
+    else if (action === "stop") this.activity.state = "stopped";
+    else if (action === "reset") {
+      this.activity.state = "stopped";
+      this.activity.timerMs = 0;
+      this.activity.elapsedMs = 0;
+      this.activity.distanceM = 0;
+      this.activity.sampleIdx = 0;
+    }
+    if (top) {
+      this.callback(cbMap[action], () => this.invoke(top, cbMap[action], []));
+      if (this.isDataField(top)) this.runDataFieldCompute(top);
+      this.requestUpdate("timer");
+    }
   }
 
   // The SDK's api.mir marks what a background process doesn't get (`disableBackground`): Toybox.Timer,
@@ -1551,7 +1701,25 @@ export class Simulator implements SimHost {
       vm.setMember(acc, vm.idOf("y"), ys);
       vm.setMember(acc, vm.idOf("z"), zs);
       for (const name of ["power", "pitch", "roll", "timestamp"]) if (vm.idOf(name) >= 0) vm.setMember(acc, vm.idOf(name), null);
-      for (const name of ["gyroscopeData", "magnetometerData", "heartRateData"]) if (vm.idOf(name) >= 0) vm.setMember(data, vm.idOf(name), null);
+      for (const name of ["gyroscopeData", "magnetometerData"]) if (vm.idOf(name) >= 0) vm.setMember(data, vm.idOf(name), null);
+      if (vm.idOf("heartRateData") >= 0) {
+        if (l.heartBeatIntervals) {
+          const hrd = vm.newObject(vm.nativeClass("Toybox.Sensor.HeartRateData"));
+          let intervals: number[];
+          if (this.bleHeartBeatIntervals?.length) {
+            intervals = this.bleHeartBeatIntervals.splice(0);
+          } else {
+            const bpm = Math.max(30, this.watch.heartRate || 70);
+            const rr = Math.round(60000 / bpm);
+            const count = Math.max(1, Math.round(l.period / 1000 / rr));
+            intervals = Array.from({ length: count }, () => rr);
+          }
+          if (vm.idOf("heartBeatIntervals") >= 0) vm.setMember(hrd, vm.idOf("heartBeatIntervals"), intervals);
+          vm.setMember(data, vm.idOf("heartRateData"), hrd);
+        } else {
+          vm.setMember(data, vm.idOf("heartRateData"), null);
+        }
+      }
       vm.setMember(data, vm.idOf("accelerometerData"), acc);
       return vm.callValue(l.cb, [data]);
     });
@@ -1611,6 +1779,9 @@ export class Simulator implements SimHost {
   pressKey(key: string, holdMs = 100) {
     const code = KEY_CODES[key] ?? Number(key);
     if (Number.isNaN(code)) throw new Error(`unknown key ${key}`);
+    if (key in KEY_CODES && !hasButton(this.profile, key)) {
+      throw new Error(`${this.profile.id} has no "${key}" button (buttons: ${formatButtons(this.profile.buttons)})`);
+    }
     const at = this.clock;
     const HOLD_MS = 600;
     this.scheduleInput(at, `press ${key}`, () => {
@@ -1623,7 +1794,9 @@ export class Simulator implements SimHost {
       });
       return;
     }
-    const holdMenu = key === "up" && holdMs >= HOLD_MS;
+    const menuHoldOn = this.profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn ?? "up";
+    const keyId = key === "back" ? "esc" : key === "start" ? "enter" : key;
+    const holdMenu = keyId === menuHoldOn && holdMs >= HOLD_MS;
     if (holdMenu) {
       this.scheduleInput(at + HOLD_MS * 1000, "hold up", () => {
         const top = this.views[this.views.length - 1];
