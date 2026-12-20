@@ -1,10 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { apiDeclaration, cmpVersion, loadApi, type ApiIndex, type ApiMember } from "./apimir.ts";
+import { STUBBED_APIS } from "./stubs.ts";
+import { instructionSize } from "../prg/disasm.ts";
+import { parsePrg, type Prg } from "../prg/reader.ts";
 import { ciqHome } from "../sim/profile.ts";
 import { Simulator } from "../sim/sim.ts";
 import { isFn, MClass } from "../vm/values.ts";
-import type { VM } from "../vm/vm.ts";
+import { OP, type VM } from "../vm/vm.ts";
 
 export interface HasQuery {
   scope: string;
@@ -22,13 +25,14 @@ export type DeviceFact =
 
 export type RuntimeFact =
   | { kind: "native"; owner: string }
+  | { kind: "partial"; mode: "stub" | "approx"; owner: string; note: string }
   | { kind: "constant"; owner: string }
   | { kind: "namespace"; natives: number; functions: number }
   | { kind: "callback"; called: boolean; note: string }
   | { kind: "field" }
   | { kind: "missing" };
 
-export type HasVerdict = "registered" | "unchecked" | "not-in-mj" | "unavailable" | "unknown-member" | "unknown-scope";
+export type HasVerdict = "registered" | "partial" | "unchecked" | "not-in-mj" | "unavailable" | "unknown-member" | "unknown-scope";
 
 export interface HasReport {
   query: HasQuery;
@@ -41,10 +45,10 @@ export interface HasReport {
   suggestions: string[];
 }
 
-export const HAS_EXIT: Record<HasVerdict, number> = { registered: 0, unchecked: 0, "unknown-member": 2, "unknown-scope": 2, unavailable: 3, "not-in-mj": 4 };
+export const HAS_EXIT: Record<HasVerdict, number> = { registered: 0, partial: 0, unchecked: 0, "unknown-member": 2, "unknown-scope": 2, unavailable: 3, "not-in-mj": 4 };
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
-export const HAS_USAGE = "usage: mj has <Scope.member> | <Scope> [has] :member [--device ID] [--ciq X.Y.Z] [--json]";
+export const HAS_USAGE = "usage: mj has <Scope.member> | <Scope> [has] :member | --app <prg|dir> [--device ID] [--ciq X.Y.Z] [--json]";
 
 export function parseHasQuery(args: string[]): HasQuery {
   const words = args.join(" ").trim().split(/\s+/).filter(Boolean);
@@ -132,7 +136,13 @@ function registered(vm: VM, scope: string, member: string): RuntimeFact {
   const id = vm.idOf(member);
   const v = owner && id >= 0 ? (owner instanceof MClass ? owner.lookup(id) : owner.members.get(id)) : undefined;
   if (v === undefined) return { kind: "missing" };
-  if (isFn(v)) return v.native ? { kind: "native", owner: v.owner?.path ?? scope } : { kind: "missing" };
+  if (isFn(v)) {
+    if (!v.native) return { kind: "missing" };
+    const ownPath = v.owner?.path ?? scope;
+    const stub = STUBBED_APIS[`${scope}.${member}`] ?? STUBBED_APIS[`${ownPath}.${member}`];
+    if (stub) return { kind: "partial", mode: stub.mode, owner: ownPath, note: stub.note };
+    return { kind: "native", owner: ownPath };
+  }
   return { kind: "constant", owner: scope };
 }
 
@@ -226,17 +236,13 @@ function suggest(api: ApiIndex, q: HasQuery, scopeKnown: boolean): string[] {
   return [...names].slice(0, 8);
 }
 
-export function hasReport(q: HasQuery, opts: { device: string; ciq?: string }): HasReport {
-  const compilerJson = join(ciqHome(), "Devices", opts.device, "compiler.json");
-  if (!existsSync(compilerJson)) throw new Error(`no SDK device ${opts.device} (no ${compilerJson})`);
-  const api = loadApi();
-  const sim = new Simulator(new Uint8Array(), { deviceId: opts.device, ciq: opts.ciq });
+function evaluateHas(api: ApiIndex, sim: Simulator, devApi: DeviceApi | null, q: HasQuery): HasReport {
   const ciq = sim.ciq;
   const decl = apiDeclaration(api, q.scope, q.member);
   const perm = decl ? permissionFor(decl.member.kind === "module" || decl.member.kind === "class" ? `${decl.scope}.${q.member}` : decl.scope) : undefined;
   const sdk = decl ? { declaredIn: decl.scope, kind: decl.member.kind, minSdk: decl.member.minSdk, maxSdk: decl.member.maxSdk, signature: decl.member.signature, ...(perm ? { permission: perm } : {}) } : null;
   const apiLevel = decl ? apiLevelFact(api, q, decl, ciq) : null;
-  const device = decl ? deviceFact(api, readDeviceApi(opts.device), q, decl.scope, decl.member.kind) : null;
+  const device = decl ? deviceFact(api, devApi, q, decl.scope, decl.member.kind) : null;
   const runtime = runtimeFact(api, sim.vm, q, sdk);
   const scopeKnown = Object.hasOwn(api.scopes, q.scope);
   const verdict: HasVerdict = !sdk
@@ -245,7 +251,9 @@ export function hasReport(q: HasQuery, opts: { device: string; ciq?: string }): 
       ? "unavailable"
       : runtime.kind === "missing" || (runtime.kind === "namespace" && runtime.functions > 0 && runtime.natives === 0) || (runtime.kind === "callback" && !runtime.called)
         ? "not-in-mj"
-        : runtime.kind === "field" ? "unchecked" : "registered";
+        : runtime.kind === "partial"
+          ? "partial"
+          : runtime.kind === "field" ? "unchecked" : "registered";
   return {
     query: q,
     target: { device: sim.profile.id, name: sim.profile.name, ciq, deviceCiq: sim.profile.ciqVersion },
@@ -256,6 +264,140 @@ export function hasReport(q: HasQuery, opts: { device: string; ciq?: string }): 
     verdict,
     suggestions: sdk ? [] : suggest(api, q, scopeKnown),
   };
+}
+
+export function hasReport(q: HasQuery, opts: { device: string; ciq?: string }): HasReport {
+  const compilerJson = join(ciqHome(), "Devices", opts.device, "compiler.json");
+  if (!existsSync(compilerJson)) throw new Error(`no SDK device ${opts.device} (no ${compilerJson})`);
+  const api = loadApi();
+  const sim = new Simulator(new Uint8Array(), { deviceId: opts.device, ciq: opts.ciq });
+  return evaluateHas(api, sim, readDeviceApi(opts.device), q);
+}
+
+export interface AppHasItem {
+  api: string;
+  verdict: HasVerdict;
+  detail: string;
+  permission?: string;
+}
+
+export interface AppHasReport {
+  target: { device: string; name: string; ciq: string; deviceCiq: string };
+  total: number;
+  supported: number;
+  partial: AppHasItem[];
+  missingInMj: AppHasItem[];
+  unavailable: AppHasItem[];
+  permissions: string[];
+}
+
+function scanPrgApis(prg: Prg, api: ApiIndex): HasQuery[] {
+  const code = prg.code;
+  const dv = new DataView(code.buffer, code.byteOffset, code.byteLength);
+  const sym = (id: number) => prg.symbols.get(id) ?? "";
+  const seen = new Map<string, HasQuery>();
+  const add = (scope: string, member: string) => {
+    const key = `${scope}.${member}`;
+    if (!seen.has(key)) seen.set(key, { scope, member });
+  };
+  const modPath = (name: string): string | null => {
+    if (!name.startsWith("Toybox_")) return null;
+    const p = name.replace(/_/g, ".");
+    return api.scopes[p] ? p : null;
+  };
+  const usedScopes = new Set<string>();
+  const fieldNames = new Set<string>();
+  for (let pc = 0; pc < code.length; ) {
+    const op = code[pc]!;
+    if (op === OP.FINDFIELD) {
+      const mod = modPath(sym(dv.getUint32(pc + 1)));
+      const member = sym(dv.getUint32(pc + 5));
+      if (mod && member) {
+        usedScopes.add(mod);
+        add(mod, member);
+      }
+    } else if (op === OP.GETMODULE) {
+      const name = sym(dv.getUint32(pc + 1));
+      if (name.startsWith("Toybox_")) {
+        const p = name.replace(/_/g, ".");
+        const dot = p.lastIndexOf(".");
+        if (dot > 0 && api.scopes[p]) {
+          usedScopes.add(p);
+          add(p.slice(0, dot), p.slice(dot + 1));
+        }
+      }
+    } else if (op === OP.GETFIELDK || op === OP.GETLOCALFIELD) {
+      const member = sym(dv.getUint32(pc + (op === OP.GETLOCALFIELD ? 2 : 1)));
+      if (member) fieldNames.add(member);
+    }
+    pc += instructionSize(op);
+  }
+  for (const path of Object.keys(STUBBED_APIS)) {
+    const dot = path.lastIndexOf(".");
+    const scope = path.slice(0, dot);
+    const member = path.slice(dot + 1);
+    const topMod = scope.split(".").slice(0, 2).join(".");
+    if (fieldNames.has(member) && (usedScopes.has(scope) || usedScopes.has(topMod))) add(scope, member);
+  }
+  return [...seen.values()].sort((a, b) => `${a.scope}.${a.member}`.localeCompare(`${b.scope}.${b.member}`));
+}
+
+export function hasAppReport(prgPath: string, opts: { device: string; ciq?: string }): AppHasReport {
+  const compilerJson = join(ciqHome(), "Devices", opts.device, "compiler.json");
+  if (!existsSync(compilerJson)) throw new Error(`no SDK device ${opts.device} (no ${compilerJson})`);
+  const prg = parsePrg(new Uint8Array(readFileSync(prgPath)));
+  const api = loadApi();
+  const sim = new Simulator(new Uint8Array(), { deviceId: opts.device, ciq: opts.ciq });
+  const devApi = readDeviceApi(opts.device);
+  const queries = scanPrgApis(prg, api);
+  const partial: AppHasItem[] = [];
+  const missingInMj: AppHasItem[] = [];
+  const unavailable: AppHasItem[] = [];
+  const perms = new Set<string>();
+  let supported = 0;
+  for (const q of queries) {
+    const r = evaluateHas(api, sim, devApi, q);
+    if (r.sdk?.permission) perms.add(r.sdk.permission);
+    const apiName = `${q.scope}.${q.member}`;
+    if (r.verdict === "not-in-mj") {
+      missingInMj.push({ api: apiName, verdict: r.verdict, detail: runtimeText(r.runtime, r), permission: r.sdk?.permission });
+    } else if (r.verdict === "unavailable") {
+      const why = r.apiLevel && !r.apiLevel.ok ? `needs Connect IQ ${r.apiLevel.version}` : r.device ? deviceText(r.device, r.sdk!, q, sim.profile.id) : "unavailable";
+      unavailable.push({ api: apiName, verdict: r.verdict, detail: why, permission: r.sdk?.permission });
+    } else if (r.verdict === "partial") {
+      partial.push({ api: apiName, verdict: r.verdict, detail: runtimeText(r.runtime, r), permission: r.sdk?.permission });
+    } else if (r.verdict === "registered" || r.verdict === "unchecked") {
+      supported++;
+    }
+  }
+  return {
+    target: { device: sim.profile.id, name: sim.profile.name, ciq: sim.ciq, deviceCiq: sim.profile.ciqVersion },
+    total: queries.length,
+    supported,
+    partial,
+    missingInMj,
+    unavailable,
+    permissions: [...perms].sort(),
+  };
+}
+
+export function formatAppHasReport(r: AppHasReport): string {
+  const t = r.target;
+  const out = [`${r.total} Toybox APIs referenced on ${t.name} (${t.device}), API level ${t.ciq}: ${r.supported} supported, ${r.partial.length} stubbed/approx, ${r.missingInMj.length} missing in mj, ${r.unavailable.length} unavailable on target`];
+  if (r.missingInMj.length) {
+    out.push("\nmissing in mj (exit 4 at runtime):");
+    for (const x of r.missingInMj) out.push(`  ${x.api}  — ${x.detail}`);
+  }
+  if (r.unavailable.length) {
+    out.push("\nunavailable on target watch:");
+    for (const x of r.unavailable) out.push(`  ${x.api}  — ${x.detail}`);
+  }
+  if (r.partial.length) {
+    out.push("\nstubbed or approximated in mj:");
+    for (const x of r.partial) out.push(`  ${x.api}  — ${x.detail}`);
+  }
+  if (r.permissions.length) out.push(`\npermissions used: ${r.permissions.join(", ")}`);
+  return out.join("\n");
 }
 
 function deviceText(d: DeviceFact, sdk: NonNullable<HasReport["sdk"]>, q: HasQuery, device: string): string {
@@ -278,6 +420,8 @@ function runtimeText(rt: RuntimeFact, r: HasReport): string {
   switch (rt.kind) {
     case "native":
       return `registered: a native on ${rt.owner} (registration only, not a fidelity check)`;
+    case "partial":
+      return `${rt.mode === "approx" ? "approximated" : "stubbed"} on ${rt.owner}: ${rt.note}`;
     case "constant":
       return `registered: a value on ${rt.owner}`;
     case "namespace":
@@ -293,6 +437,7 @@ function runtimeText(rt: RuntimeFact, r: HasReport): string {
 
 const RESULT: Record<HasVerdict, string> = {
   registered: "registered",
+  partial: "registered in mj, but stubbed or approximated (see mj line above)",
   unchecked: "in the SDK for this target; mj's side not checked",
   "not-in-mj": "the SDK has it for this target, mj doesn't implement it",
   unavailable: "the SDK declares it, but not for this target",

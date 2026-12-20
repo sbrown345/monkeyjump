@@ -57,9 +57,10 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
     --perf-baseline FILE                       fail if loop findings grow or cost more
     --write-perf-baseline                      write FILE (default perf-lint.json)
   mj disasm <app.prg|dir> [--fn name]            bytecode with source lines
-  mj has <Scope.member> | <Scope> [has] :member [--device ID] [--ciq X.Y.Z] [--json]
-                                                 is it in the SDK, on this watch, and in mj? exit 0 yes,
-                                                 2 unknown, 3 not on this target, 4 not in mj
+  mj has <Scope.member> | <Scope> [has] :member | --app <prg|dir> [--device ID] [--ciq X.Y.Z] [--json]
+                                                 is it in the SDK, on this watch, and in mj? (--app scans every
+                                                 Toybox API a PRG calls). exit 0 yes/partial, 2 unknown,
+                                                 3 not on this target, 4 not in mj
   mj diff <app.prg|dir> [script] [--secs 8] [--show] [--garmin-from FILE] [--json]
                                                  compare println output with Garmin's simulator (--garmin-from
                                                  re-checks a saved Garmin output without launching it; --show prints lines)
@@ -201,7 +202,7 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show"]);
-const VALUE_FLAGS = new Set(["activity", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "web"]);
+const VALUE_FLAGS = new Set(["activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -753,12 +754,20 @@ async function main() {
       return;
     }
     case "has": {
-      const { formatHasReport, HAS_EXIT, HAS_USAGE, hasReport, parseHasQuery } = await import("./api/lookup.ts");
+      const { formatAppHasReport, formatHasReport, HAS_EXIT, HAS_USAGE, hasAppReport, hasReport, parseHasQuery } = await import("./api/lookup.ts");
       for (const [k, v] of Object.entries(flags)) {
-        if (!["device", "ciq", "json"].includes(k)) throw new Error(`mj has takes no --${k}\n${HAS_USAGE}`);
+        if (!["app", "device", "ciq", "json"].includes(k)) throw new Error(`mj has takes no --${k}\n${HAS_USAGE}`);
         if (k !== "json" && typeof v !== "string") throw new Error(`--${k} takes a value\n${HAS_USAGE}`);
       }
       if (flags.ciq !== undefined && !/^\d+\.\d+\.\d+$/.test(String(flags.ciq))) throw new Error(`--ciq takes an API level such as 5.2.0 (got ${flags.ciq})`);
+      if (typeof flags.app === "string") {
+        const prgPath = Session.resolvePrg(flags.app);
+        const appDevice = flags.device ? String(flags.device) : chooseDevice(flags.app, undefined, { prg: prgPath }).device;
+        const r = hasAppReport(prgPath, { device: appDevice, ciq: flags.ciq as string | undefined });
+        console.log(json ? JSON.stringify(r, null, 2) : formatAppHasReport(r));
+        process.exitCode = r.missingInMj.length ? 4 : r.unavailable.length ? 3 : 0;
+        return;
+      }
       const r = hasReport(parseHasQuery(pos), { device, ciq: flags.ciq as string | undefined });
       console.log(json ? JSON.stringify(r, null, 2) : formatHasReport(r));
       process.exitCode = HAS_EXIT[r.verdict];

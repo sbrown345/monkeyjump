@@ -34,6 +34,7 @@ export function vectorFontFile(faces: string[]): string | null {
 }
 
 export function fontFor(sim: Simulator, f: Value): Font {
+  if (f instanceof MObj && f.nat?.font instanceof Font) return f.nat.font;
   let idx = typeof f === "number" ? f : 2;
   let spec = null as null | { file: string; emPx: number };
   if (f instanceof MObj && f.nat?.spec) spec = f.nat.spec;
@@ -49,7 +50,7 @@ export function fontFor(sim: Simulator, f: Value): Font {
   return font;
 }
 
-function fontMetricsFor(sim: Simulator, f: Value): { height: number; ascent: number; descent: number; isBitmap: boolean; width(s: string): number } {
+export function fontMetricsFor(sim: Simulator, f: Value): { height: number; ascent: number; descent: number; isBitmap: boolean; width(s: string): number } {
   if (f instanceof MObj && f.nat?.metrics) {
     const m = f.nat.metrics as FontMetrics;
     return { height: m.height, ascent: m.ascent, descent: m.descent, isBitmap: true, width: (s) => m.width(s) };
@@ -58,53 +59,94 @@ function fontMetricsFor(sim: Simulator, f: Value): { height: number; ascent: num
   return { height: font.height, ascent: font.ascent, descent: font.descent, isBitmap: font.isBitmap, width: (s) => font.width(s) };
 }
 
-function wrapTextToArea(text: string, metrics: { height: number; width(s: string): number }, width: number, height: number, truncate: boolean): string | null {
+const FIT_LINE_GAP = 3;
+const ELLIPSIS = "\u2026";
+
+export function wrapTextToArea(text: string, metrics: { height: number; width(s: string): number }, width: number, height: number, truncate: boolean): string | null {
+  const cleaned = text.replace(/[ \n]+$/, "");
+  if (cleaned === "") return "";
   if (width <= 0 || height <= 0) return truncate ? "" : null;
-  const maxLines = Math.floor(height / Math.max(1, metrics.height));
+  const maxLines = Math.floor((height + FIT_LINE_GAP) / (Math.max(1, metrics.height) + FIT_LINE_GAP));
   if (maxLines <= 0) return truncate ? "" : null;
-  const lines: string[] = [];
-  for (const para of text.split("\n")) {
-    if (!para) {
-      lines.push("");
+
+  const truncateLine = (s: string): string => {
+    if (metrics.width(ELLIPSIS) > width) return "";
+    let cut = s.replace(/ +$/, "");
+    while (cut.length > 0 && metrics.width(cut + ELLIPSIS) > width) {
+      cut = cut.slice(0, -1).replace(/ +$/, "");
+    }
+    return cut + ELLIPSIS;
+  };
+
+  const lines: { text: string; softHyphen: boolean }[] = [];
+  let pos = 0;
+  let overflow = false;
+  while (pos <= cleaned.length) {
+    if (lines.length >= maxLines) {
+      overflow = true;
+      break;
+    }
+    const nl = cleaned.indexOf("\n", pos);
+    const paraEnd = nl < 0 ? cleaned.length : nl;
+    const slice = cleaned.slice(pos, paraEnd);
+
+    if (metrics.width(slice) <= width) {
+      lines.push({ text: slice, softHyphen: false });
+      if (nl < 0) break;
+      pos = nl + 1;
       continue;
     }
-    const words = para.split(" ");
-    let cur = "";
-    const pushWord = (word: string) => {
-      if (metrics.width(word) <= width) {
-        cur = word;
-        return;
+
+    let end = pos;
+    while (end < paraEnd && metrics.width(cleaned.slice(pos, end + 1)) <= width) end++;
+
+    if (end < paraEnd && cleaned[end] === " ") {
+      lines.push({ text: cleaned.slice(pos, end), softHyphen: false });
+      pos = end + 1;
+      continue;
+    }
+
+    let brk = -1;
+    let keepChar = false;
+    for (let k = end - 1; k > pos; k--) {
+      const ch = cleaned[k]!;
+      if (ch === " ") {
+        brk = k;
+        keepChar = false;
+        break;
       }
-      let chunk = "";
-      for (const ch of word) {
-        if (chunk && metrics.width(chunk + ch) > width) {
-          lines.push(chunk);
-          chunk = ch;
-        } else chunk += ch;
-      }
-      cur = chunk;
-    };
-    for (const w of words) {
-      if (!cur) {
-        pushWord(w);
-      } else if (metrics.width(`${cur} ${w}`) <= width) {
-        cur = `${cur} ${w}`;
-      } else {
-        lines.push(cur);
-        cur = "";
-        pushWord(w);
+      if (ch === "-" || ch === "/") {
+        brk = k;
+        keepChar = true;
+        break;
       }
     }
-    lines.push(cur);
+
+    if (brk > pos) {
+      lines.push({ text: cleaned.slice(pos, keepChar ? brk + 1 : brk), softHyphen: false });
+      pos = brk + 1;
+      continue;
+    }
+
+    let split = end;
+    while (split > pos && metrics.width(cleaned.slice(pos, split) + "-") > width) split--;
+    if (split > pos) {
+      lines.push({ text: cleaned.slice(pos, split) + "-", softHyphen: true });
+      pos = split;
+    } else if (end > pos) {
+      lines.push({ text: cleaned.slice(pos, end), softHyphen: false });
+      pos = end;
+    } else {
+      return truncate ? "" : null;
+    }
   }
-  if (lines.length <= maxLines) return lines.join("\n");
+
+  if (!overflow) return lines.map((l) => l.text).join("\n");
   if (!truncate) return null;
-  const kept = lines.slice(0, maxLines);
-  const ellipsis = "...";
-  let last = kept[kept.length - 1] ?? "";
-  while (last.length > 0 && metrics.width(last + ellipsis) > width) last = last.slice(0, -1).trimEnd();
-  kept[kept.length - 1] = metrics.width(last + ellipsis) <= width ? last + ellipsis : "";
-  return kept.join("\n");
+  const last = lines[lines.length - 1]!;
+  const rawLast = last.softHyphen ? last.text.slice(0, -1) : last.text;
+  lines[lines.length - 1] = { text: truncateLine(rawLast), softHyphen: false };
+  return lines.map((l) => l.text).join("\n");
 }
 // Dc.setColor ignores a colour's alpha on the fenix 9 Pro (look page 15).
 function opaque(c: Value): Argb | null {

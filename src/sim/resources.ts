@@ -4,6 +4,7 @@
 import { constants as zlibConstants, inflateSync } from "node:zlib";
 import { decode as decodeJPEG } from "jpeg-js";
 import { Canvas, decodePNG } from "../gfx/canvas.ts";
+import { Font, type BitmapFontLike, type BitmapGlyph } from "../gfx/font.ts";
 import { utf8KeepBom, type Prg } from "../prg/reader.ts";
 import type { Simulator } from "./sim.ts";
 import { oggOpusDurationUs } from "./sound.ts";
@@ -95,50 +96,94 @@ export class Resources {
     return e && this.buf ? (this.buf[e.offset] ?? -1) : -1;
   }
 
-  fontMetrics(sym: number): FontMetrics | null {
+  private fontCache = new Map<number, Font | null>();
+
+  font(sym: number): Font | null {
+    if (this.fontCache.has(sym)) return this.fontCache.get(sym)!;
     const e = this.bySymbol.get(sym);
     if (!e || !this.buf || !this.dv || this.buf[e.offset] !== RES_TYPE.FONT) return null;
     try {
       const o = e.offset;
-      const len = this.dv.getUint32(o + 1);
-      if (len < 44 || o + 5 + len > this.buf.length) return null;
+      if (o + 43 > this.buf.length) return null;
       const height = this.dv.getUint32(o + 5);
       const ascent = this.dv.getUint32(o + 9);
+      const rawBpp = this.buf[o + 17]!;
+      const bpp: 1 | 2 | 4 = rawBpp === 4 ? 4 : rawBpp === 2 ? 2 : 1;
       const glyphCount = this.dv.getUint32(o + 19);
       const rangeCount = this.dv.getUint32(o + 39);
       const gOff = o + 43 + rangeCount * 12;
-      if (height === 0 || height > 512 || rangeCount > 4096 || glyphCount > 65536 || gOff + glyphCount * 4 > o + 5 + len) return null;
+      const dataStart = gOff + glyphCount * 4;
+      if (height === 0 || height > 512 || rangeCount > 4096 || glyphCount === 0 || glyphCount > 65536 || dataStart > this.buf.length) {
+        this.fontCache.set(sym, null);
+        return null;
+      }
       const ranges: { first: number; last: number; glyph: number }[] = [];
       for (let i = 0; i < rangeCount; i++) {
         const p = o + 43 + i * 12;
         ranges.push({ first: this.dv.getUint32(p), last: this.dv.getUint32(p + 4), glyph: this.dv.getUint32(p + 8) });
       }
+      const offsets = new Uint32Array(glyphCount);
       const widths = new Uint8Array(glyphCount);
-      for (let i = 0; i < glyphCount; i++) widths[i] = this.buf[gOff + i * 4 + 3]!;
-      const glyphWidth = (cp: number) => {
+      for (let i = 0; i < glyphCount; i++) {
+        const p = gOff + i * 4;
+        offsets[i] = ((this.buf[p + 2]! & 0x7f) << 16) | this.dv.getUint16(p);
+        widths[i] = this.buf[p + 3]!;
+      }
+      let rawData: Uint8Array;
+      if (dataStart + 8 <= this.buf.length && this.dv.getUint32(dataStart) === 0xcd00000d) {
+        const zlen = this.dv.getUint32(dataStart + 4);
+        rawData = inflateSync(this.buf.subarray(dataStart + 8, dataStart + 8 + zlen));
+      } else if (dataStart + 2 <= this.buf.length && this.buf[dataStart] === 0x78) {
+        rawData = inflateSync(this.buf.subarray(dataStart));
+      } else {
+        rawData = this.buf.subarray(dataStart);
+      }
+      const glyphIndex = (cp: number) => {
         let lo = 0, hi = ranges.length - 1;
         while (lo <= hi) {
           const mid = (lo + hi) >> 1;
           const r = ranges[mid]!;
           if (cp < r.first) hi = mid - 1;
           else if (cp > r.last) lo = mid + 1;
-          else return widths[r.glyph + (cp - r.first)] ?? widths[0] ?? 0;
+          else return r.glyph + (cp - r.first);
         }
-        return widths[0] ?? 0;
+        return 0;
       };
-      return {
+      const glyphCache = new Map<number, BitmapGlyph>();
+      const bitmap: BitmapFontLike = {
         height,
         ascent,
         descent: Math.max(0, height - ascent),
-        width(text: string) {
-          let w = 0;
-          for (const ch of text) w += glyphWidth(ch.codePointAt(0)!);
-          return w;
+        glyphWidth(cp: number) {
+          const idx = glyphIndex(cp);
+          return widths[idx < glyphCount ? idx : 0] ?? 0;
+        },
+        glyph(cp: number): BitmapGlyph {
+          const idx = glyphIndex(cp);
+          const safe = idx < glyphCount ? idx : 0;
+          let g = glyphCache.get(safe);
+          if (g) return g;
+          const w = widths[safe] ?? 0;
+          const off = offsets[safe] ?? 0;
+          const stride = Math.ceil((w * bpp) / 64) * 8;
+          g = { w, h: height, bpp, stride, pixels: rawData.subarray(off, off + stride * height) };
+          glyphCache.set(safe, g);
+          return g;
         },
       };
+      const font = new Font({ file: `prg-font:${sym}`, emPx: 0 }, bitmap);
+      this.fontCache.set(sym, font);
+      return font;
     } catch {
+      this.fontCache.set(sym, null);
       return null;
     }
+  }
+
+  fontMetrics(sym: number): FontMetrics | null {
+    const f = this.font(sym);
+    if (!f) return null;
+    return { height: f.height, ascent: f.ascent, descent: f.descent, width: (text: string) => f.width(text) };
   }
 
   string(sym: number): string | null {

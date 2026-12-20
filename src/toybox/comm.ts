@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { Canvas, decodePNG } from "../gfx/canvas.ts";
 import type { HttpMethod, HttpRequest, HttpResult, Phone } from "../sim/phone.ts";
+import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { VmError, type VM } from "../vm/vm.ts";
 import { isStr, MChar, MDict, MDouble, MFloat, MLong, MObj, MSym, newBytes, newStr, type Value } from "../vm/values.ts";
@@ -566,9 +567,18 @@ export function installCommunications(vm: VM, sim: Simulator) {
       if ((a[0] ?? null) !== null) warnOnce("phone-app", "registerForPhoneAppMessages: no companion phone app runs in the simulator, so no messages arrive");
       return null;
     },
-    registerForPhoneAppMessageErrors: () => null,
-    setMailboxListener: () => null,
-    getMailbox: () => null,
+    registerForPhoneAppMessageErrors: (_vm, _s, a) => {
+      if ((a[0] ?? null) !== null) stubWarning(sim, "Toybox.Communications.registerForPhoneAppMessageErrors");
+      return null;
+    },
+    setMailboxListener: (_vm, _s, a) => {
+      if ((a[0] ?? null) !== null) stubWarning(sim, "Toybox.Communications.setMailboxListener");
+      return null;
+    },
+    getMailbox: () => {
+      stubWarning(sim, "Toybox.Communications.getMailbox");
+      return null;
+    },
     emptyMailbox: () => null,
     transmit: (_vm, _s, a) => {
       const listener = a[2] ?? null;
@@ -624,8 +634,14 @@ export function installCommunications(vm: VM, sim: Simulator) {
     },
     notifySyncProgress: () => null,
     notifySyncComplete: () => null,
-    startSync: () => null,
-    startSync2: () => null,
+    startSync: () => {
+      stubWarning(sim, "Toybox.Communications.startSync");
+      return null;
+    },
+    startSync2: () => {
+      stubWarning(sim, "Toybox.Communications.startSync2");
+      return null;
+    },
   });
   function lteCode(): number {
     if (!sim.lte) return LTE.OFF;

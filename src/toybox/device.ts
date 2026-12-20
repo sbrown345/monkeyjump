@@ -2,6 +2,7 @@
 // widgets that read them run: ActivityMonitor, UserProfile, SensorHistory.
 // Each warns once so an agent knows the data is made up.
 
+import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { type VM } from "../vm/vm.ts";
 import { MDict, MDouble, MFloat, MObj, type Value } from "../vm/values.ts";
@@ -128,7 +129,10 @@ export function installDevice(vm: VM, sim: Simulator) {
     },
     getHeartRateZones: () => [...sim.watch.heartRateZones],
     getCurrentSport: () => sim.watch.profile.currentSport!,
-    getUserActivityHistory: () => null,
+    getUserActivityHistory: () => {
+      stubWarning(sim, "Toybox.UserProfile.getUserActivityHistory");
+      return null;
+    },
   });
 
   const SH = vm.nativeModule("Toybox.SensorHistory");

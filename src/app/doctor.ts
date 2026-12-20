@@ -197,11 +197,6 @@ function checkApp(target: string): Check[] {
   if (mcTexts.some((t) => /\bBluetoothLowEnergy\b/.test(t))) {
     checks.push(warn("app gaps", "uses Toybox.BluetoothLowEnergy: real BLE radio isn't simulated", "pass --ble <spec.json> to simulate a peripheral in mj, and check pairing/radio on the watch"));
   }
-  const resources = join(dir, "resources");
-  const hasCustomFont = existsSync(resources) && readdirSync(resources, { recursive: true, encoding: "utf8" }).some((f) => f.endsWith(".fnt"));
-  if (hasCustomFont) {
-    checks.push(warn("app gaps", "uses custom .fnt font resources: glyphs draw with FONT_SMALL (metrics from .fnt when readable)", "check the real glyph look and burn-in on Garmin's simulator or the watch"));
-  }
   return checks;
 }
 

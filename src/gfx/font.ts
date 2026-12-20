@@ -40,16 +40,37 @@ function loadCft(file: string): CftFont {
   return f;
 }
 
+export interface BitmapGlyph {
+  w: number;
+  h: number;
+  bpp: 1 | 2 | 4;
+  stride: number;
+  pixels: Uint8Array;
+}
+
+export interface BitmapFontLike {
+  readonly height: number;
+  readonly ascent: number;
+  readonly descent: number;
+  glyphWidth(cp: number): number;
+  glyph(cp: number): BitmapGlyph;
+}
+
 export class Font {
   font: any = null;
-  cft: CftFont | null = null;
+  cft: BitmapFontLike | null = null;
   scale = 1;
   ascent: number;
   descent: number;
   height: number;
   private glyphs = new Map<number, Glyph>();
-  constructor(public spec: FontSpec) {
-    if (spec.file.endsWith(".cft")) {
+  constructor(public spec: FontSpec, bitmap?: BitmapFontLike) {
+    if (bitmap) {
+      this.cft = bitmap;
+      this.ascent = bitmap.ascent;
+      this.descent = bitmap.descent;
+      this.height = bitmap.height;
+    } else if (spec.file.endsWith(".cft")) {
       this.cft = loadCft(spec.file);
       this.ascent = this.cft.ascent;
       this.descent = this.cft.descent;
@@ -165,7 +186,17 @@ export class Font {
           const j1 = Math.min(g.h, cl.yEnd - gy);
           const i0 = Math.max(0, cl.x0 - gx);
           const i1 = Math.min(g.w, cl.xEnd - gx);
-          if (g.bpp === 2) {
+          if (g.bpp === 4) {
+            for (let j = j0; j < j1; j++) {
+              const yy = gy + j;
+              const rowOff = j * g.stride;
+              for (let i = i0; i < i1; i++) {
+                const v = (g.pixels[rowOff + (i >> 1)]! >> ((i & 1) * 4)) & 15;
+                if (v === 15) r.plot(gx + i, yy, color, 1);
+                else if (v) r.plotLevel(gx + i, yy, color, v, 15);
+              }
+            }
+          } else if (g.bpp === 2) {
             for (let j = j0; j < j1; j++) {
               const yy = gy + j;
               const rowOff = j * g.stride;

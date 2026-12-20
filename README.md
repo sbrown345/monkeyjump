@@ -985,7 +985,6 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 
 - Background events other than temporal ones, a glance's own input delegate and theme, and watch-face 1 Hz `onPartialUpdate` / power-budget enforcement. You can already script [GPS, weather and complications](#watch-state), watch-face minute ticks / `sleep` / `wake` / `burnin`, data-field 1 Hz `compute()` with `--activity` CSV/GPX replay and `timer` steps, and BLE peripherals with `--ble`. Activity recording sessions run, but they don't write FIT files.
 - Measured costs for any watch other than the fenix 9 Pro. Other watches borrow its costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), labelled as estimates until measured with `mj lab push --device ID`.
-- Custom font glyph rendering (layout metrics come from the PRG font resource; glyphs draw with `FONT_SMALL` and warn).
 - Values left on the operand stack during a call don't count toward the stack limit (fitted from two recursions that pass only their arguments).
 - Communications pieces: messages from a companion phone app, FIT, GPX, audio and HLS downloads, Wi-Fi sync mode, and web requests from `mj test` unit tests. How long a request takes on the watch hasn't been measured.
 

@@ -59,7 +59,7 @@ Script steps go in one string, separated by `;`: `wait 2s`, `press enter|up|down
 | Data field | 1 Hz `compute(info)` + `onUpdate`, `Activity.Info` timer/distance accumulation, `onTimer*` callbacks, CSV/GPX replay | `--activity run.gpx`, `timer start`, `state speed 3.5`, `timer lap`, `wait 10s` | Multi-field slot sizes, real GPS noise, activity background colour setting |
 | Glance & background | `getGlanceView` in the glance's box and memory limit, temporal background events, `--web` / `--phone` HTTP, notifications | `glance out/g.png`, `background`, `close`, `wait 61m`, `open 1s`, `--web routes.json` | Glance theme colour, non-temporal background triggers, real phone link latency |
 | Bluetooth (BLE) | Scripted peripheral scan, pair, services/characteristics, CCCD subscribe, notifications, and `Sensor` `heartBeatIntervals` | `--ble strap.json`, `wait 5s`, `expect` | Real radio scan/pairing, connection slot limits, MTU and RSSI behaviour |
-| Custom `.fnt` fonts | Exact layout metrics (`getFontHeight`, `getTextWidthInPixels`, `fitTextToArea`) from the PRG font resource | `shot`, `expect` | Real glyph artwork (mj draws `FONT_SMALL` glyphs as a stand-in, warned) |
+| Custom `.fnt` fonts | Full bitmap glyph rendering (1-, 2- and 4-bpp) and layout metrics (`getFontHeight`, `getTextWidthInPixels`, `fitTextToArea`) from the PRG font resource | `shot`, `burnin`, `expect` | Final panel appearance on hardware |
 
 ## Fingers and buttons
 

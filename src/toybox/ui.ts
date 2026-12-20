@@ -1,13 +1,13 @@
 // Toybox.WatchUi and Toybox.Application: views, delegates, input events,
 // menus, the view stack, resources and the app object.
 
+import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { RES_TYPE } from "../sim/resources.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, type Value } from "../vm/values.ts";
-import { clearDc, DcState, drawResource, drawTextAt, fontFor, argb } from "./graphics.ts";
+import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, wrapTextToArea, argb } from "./graphics.ts";
 import { blit } from "../gfx/raster.ts";
-import type { Font } from "../gfx/font.ts";
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
 
@@ -135,7 +135,10 @@ export function installUi(vm: VM, sim: Simulator) {
       return null;
     },
     getId: (_vm: VM, self: Value) => (self as MObj).nat.id,
-    setIcon: () => null,
+    setIcon: () => {
+      stubWarning(sim, "Toybox.WatchUi.Menu2.setIcon");
+      return null;
+    },
   };
   vm.defFns(MenuItem, itemFns);
   const Toggle = vm.nativeClass(W + "ToggleMenuItem", W + "MenuItem");
@@ -354,21 +357,6 @@ export function installUi(vm: VM, sim: Simulator) {
   // TextArea: Text wrapped to :width/:height. :font may be a list (largest
   // first); the first that fits is used, as on the device.
   const TextArea = vm.nativeClass(W + "TextArea", W + "Text");
-  const wrap = (font: Font, text: string, width: number): string[] => {
-    const out: string[] = [];
-    for (const para of text.split("\n")) {
-      let line = "";
-      for (const word of para.split(/ +/)) {
-        const t = line ? line + " " + word : word;
-        if (line && font.width(t) > width) {
-          out.push(line);
-          line = word;
-        } else line = t;
-      }
-      out.push(line);
-    }
-    return out;
-  };
   vm.defFns(TextArea, {
     initialize: (vm, self, a) => {
       const o = A(a, 0);
@@ -384,25 +372,30 @@ export function installUi(vm: VM, sim: Simulator) {
       const w = toNum(getField(o, "width") ?? sim.profile.width), h = toNum(getField(o, "height") ?? sim.profile.height);
       const text = textOf(n.text);
       const fonts: Value[] = Array.isArray(n.font) ? n.font : [n.font ?? 2];
-      let font = fontFor(sim, fonts[fonts.length - 1]!), fv: Value = fonts[fonts.length - 1]!, lines = wrap(font, text, w);
+      let fv: Value = fonts[fonts.length - 1]!;
+      let metrics = fontMetricsFor(sim, fv);
+      let fitted: string | null = null;
       for (const f of fonts) {
-        const ff = fontFor(sim, f), ls = wrap(ff, text, w);
-        if (ls.length * ff.height <= h) {
-          font = ff;
+        const m = fontMetricsFor(sim, f);
+        const fit = wrapTextToArea(text, m, w, h, false);
+        if (fit !== null) {
           fv = f;
-          lines = ls;
+          metrics = m;
+          fitted = fit;
           break;
         }
       }
+      const lines = (fitted ?? wrapTextToArea(text, metrics, w, h, true) ?? "").split("\n");
       const bg = n.bg === null || n.bg === undefined ? null : argb(n.bg);
       if (bg !== null && bg >>> 24) st.r.fillRect(x, y, w, h, { color: bg });
       const just = toNum(n.just ?? 2);
       const lx = (just & 3) === 1 ? x + w / 2 : (just & 3) === 0 ? x + w : x;
-      const total = lines.length * font.height;
+      const step = metrics.height + 3;
+      const total = lines.length * metrics.height + Math.max(0, lines.length - 1) * 3;
       const top = just & 4 ? y + (h - total) / 2 : y;
       const col = argb(n.color ?? 0xffffff) ?? 0xffffffff;
       lines.forEach((l, i) => {
-        if ((i + 1) * font.height <= h + 0.5) drawTextAt(sim, st, lx, top + i * font.height, fv, l, just & 3, col, null);
+        if ((i + 1) * metrics.height + i * 3 <= h + 0.5) drawTextAt(sim, st, lx, top + i * step, fv, l, just & 3, col, null);
       });
       return null;
     },
@@ -535,7 +528,10 @@ export function installUi(vm: VM, sim: Simulator) {
       d.put(vm.sym(vm.idOf("enabled")), sim.touchEnabled);
       return d;
     },
-    animate: () => null,
+    animate: () => {
+      stubWarning(sim, "Toybox.WatchUi.animate");
+      return null;
+    },
     cancelAllAnimations: () => null,
   });
 
@@ -699,10 +695,10 @@ export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
     return o;
   }
   if (t === RES_TYPE.FONT) {
-    const metrics = sim.res.fontMetrics(id);
-    sim.warn("font", metrics ? "custom font resources draw glyphs with FONT_SMALL (layout metrics come from the font resource)" : "custom font resources are drawn with FONT_SMALL");
+    const font = sim.res.font(id);
+    if (!font) sim.warn("font", "custom font resource could not be decoded: drawn with FONT_SMALL");
     const o = vm.newObject(vm.nativeClass("Toybox.WatchUi.FontResource"));
-    o.nat = { fontIndex: 2, ...(metrics ? { metrics } : {}) };
+    o.nat = font ? { font } : { fontIndex: 2 };
     return o;
   }
   sim.warn("resource", `resource type ${t} not supported yet`);

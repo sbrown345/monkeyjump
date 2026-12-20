@@ -1,3 +1,4 @@
+import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, type VM } from "../vm/vm.ts";
 import { MDict, MObj, type Value } from "../vm/values.ts";
@@ -381,7 +382,10 @@ export function installAnt(vm: VM, sim: Simulator) {
       c.burstOut = a[0] instanceof MObj ? ((a[0].nat?.packets as number[][]) ?? []).map((p) => [...p]) : [];
       return null;
     },
-    enableEncryption: () => false,
+    enableEncryption: () => {
+      stubWarning(sim, "Toybox.Ant.GenericChannel.enableEncryption");
+      return false;
+    },
     disableEncryption: () => true,
   });
 

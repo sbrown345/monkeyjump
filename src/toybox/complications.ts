@@ -1,3 +1,4 @@
+import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, type VM } from "../vm/vm.ts";
 import { f32, MFloat, MObj, type Value } from "../vm/values.ts";
@@ -143,7 +144,10 @@ export function installComplications(vm: VM, sim: Simulator) {
   });
   vm.defFns(Complication, {
     getType: (_vm, self) => typeOf(self),
-    getIcon: () => null,
+    getIcon: () => {
+      stubWarning(sim, "Toybox.Complications.Complication.getIcon");
+      return null;
+    },
   });
   vm.defFns(Iterator, {
     next: (_vm, self) => {
@@ -182,7 +186,13 @@ export function installComplications(vm: VM, sim: Simulator) {
       return null;
     },
     unsubscribeFromAllUpdates: () => ((subscribed = []), null),
-    exitTo: () => null,
-    updateComplication: () => null,
+    exitTo: () => {
+      stubWarning(sim, "Toybox.Complications.exitTo");
+      return null;
+    },
+    updateComplication: () => {
+      stubWarning(sim, "Toybox.Complications.updateComplication");
+      return null;
+    },
   });
 }

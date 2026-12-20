@@ -118,6 +118,17 @@ function filterOpts(name as String, fir as Boolean, opts) as Void {
     try { p(name, (fir ? new Math.FirFilter(opts) : new Math.IirFilter(opts)) != null); } catch (e) { p(name, exName(e) + " " + e.getErrorMessage()); }
 }
 
+function escFit(s as String or Null) as String {
+    if (s == null) { return "null"; }
+    var out = "";
+    var chars = s.toCharArray();
+    for (var i = 0; i < chars.size(); i++) {
+        var code = chars[i].toNumber();
+        out += code == 10 ? "|" : code == 8230 ? "..." : chars[i].toString();
+    }
+    return out;
+}
+
 function mkDict(keys as Array) as Dictionary {
     var d = {};
     for (var i = 0; i < keys.size(); i++) { d.put(keys[i], i); }
@@ -307,6 +318,12 @@ class SemView extends WatchUi.View {
         p("has.bbrefIsCached", bref has :isCached);
         var bb = bref.get();
         p("has.bbIsCached", bb has :isCached);
+        var fh = Graphics.getFontHeight(Graphics.FONT_SMALL);
+        p("fit.gap", (Graphics.fitTextToArea("a\nb", Graphics.FONT_SMALL, 300, fh * 2 + 2, false) == null) + "," + (Graphics.fitTextToArea("a\nb", Graphics.FONT_SMALL, 300, fh * 2 + 3, false) != null));
+        p("fit.wrap", escFit(Graphics.fitTextToArea("alpha beta gamma", Graphics.FONT_SMALL, 210, fh * 4, false)));
+        p("fit.trunc", escFit(Graphics.fitTextToArea("alpha beta gamma delta", Graphics.FONT_SMALL, 216, fh * 2 + 3, true)));
+        p("fit.hyphen", escFit(Graphics.fitTextToArea("supercalifragilistic", Graphics.FONT_SMALL, 115, fh * 5, false)));
+        p("fit.nofit", escFit(Graphics.fitTextToArea("alpha beta gamma", Graphics.FONT_SMALL, 120, fh, false)));
     }
 
     function crypto() as Void {

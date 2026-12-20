@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { encodePNG } from "../src/gfx/canvas.ts";
 import { buildCold } from "../src/build/build.ts";
 import { newApp } from "../src/app/new.ts";
 import { Session } from "../src/session.ts";
@@ -115,8 +116,103 @@ class FitTestView extends WatchUi.View {
   const t = s.run("inspect view.mTrunc")[0]!.output as string;
   const n = s.run("inspect view.mNoFit")[0]!.output as string;
   expect(w).toContain("\\n");
-  expect(t).toContain("...");
+  expect(t).toContain("\u2026");
   expect(n).toBe("null");
+}, 60_000);
+
+test("custom .fnt bitmap font resources decode metrics and render real glyphs with no FONT_SMALL warning", () => {
+  const dir = join(tmp, "customfont");
+  newApp(dir, { name: "CustomFont", devices: [DEFAULT_DEVICE] });
+  const fontDir = join(dir, "resources", "fonts");
+  mkdirSync(fontDir, { recursive: true });
+  const w = 32, h = 40;
+  const px = new Uint32Array(w * h).fill(0xff000000);
+  for (let y = 4; y < 36; y++) for (let x = 4; x < 28; x++) px[y * w + x] = 0xffffffff;
+  writeFileSync(join(fontDir, "block.png"), encodePNG(w, h, px, false));
+  writeFileSync(
+    join(fontDir, "block.fnt"),
+    `info face="block" size=40 bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=0,0\ncommon lineHeight=40 base=36 scaleW=32 scaleH=40 pages=1 packed=0\npage id=0 file="block.png"\nchars count=1\nchar id=65 x=0 y=0 width=32 height=40 xoffset=0 yoffset=0 xadvance=36 page=0 chnl=15\n`,
+  );
+  writeFileSync(join(fontDir, "fonts.xml"), `<fonts><font id="BlockFont" filename="block.fnt"/></fonts>\n`);
+  writeFileSync(
+    join(dir, "source", "CustomFontView.mc"),
+    `import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+class CustomFontView extends WatchUi.View {
+    var mFont as Graphics.FontType or Null = null;
+    var mHeight as Number = 0;
+    var mWidth as Number = 0;
+
+    function initialize() {
+        View.initialize();
+        mFont = WatchUi.loadResource(Rez.Fonts.BlockFont);
+        mHeight = Graphics.getFontHeight(mFont);
+    }
+    function press() as Void {}
+    function onUpdate(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        mWidth = dc.getTextWidthInPixels("AA", mFont);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(100, 100, mFont, "A", Graphics.TEXT_JUSTIFY_LEFT);
+    }
+}
+`,
+  );
+  const b = buildCold(dir);
+  expect(b.ok).toBe(true);
+  const s = new Session(b.prg!).start();
+  s.run("wait 200ms; expect view.mHeight == 40; expect view.mWidth == 72");
+  expect(s.sim.warnings.some((x) => x.kind === "font")).toBe(false);
+  const shot = s.sim.screenshot();
+  let lit = 0;
+  for (let y = 100; y < 142; y++) for (let x = 100; x < 136; x++) if ((shot.px[y * shot.w + x]! & 0xffffff) !== 0) lit++;
+  expect(lit).toBe(24 * 32);
+}, 60_000);
+
+test("stubbed Toybox APIs warn once at runtime, and mj has flags partials and scans --app PRGs", () => {
+  const dir = join(tmp, "stubs");
+  newApp(dir, { name: "StubTest", devices: [DEFAULT_DEVICE] });
+  writeFileSync(
+    join(dir, "source", "StubTestView.mc"),
+    `import Toybox.Graphics;
+import Toybox.System;
+import Toybox.WatchUi;
+
+class StubTestView extends WatchUi.View {
+    function initialize() {
+        View.initialize();
+        System.isAppInstalled("app");
+        WatchUi.animate(self, :locX, WatchUi.ANIM_TYPE_LINEAR, 0, 10, 1.0, null);
+    }
+    function press() as Void {}
+    function onUpdate(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+    }
+}
+`,
+  );
+  const b = buildCold(dir);
+  expect(b.ok).toBe(true);
+  const s = new Session(b.prg!).start();
+  s.run("wait 200ms");
+  const stubWarns = s.sim.warnings.filter((w) => w.kind === "stub").map((w) => w.text);
+  expect(stubWarns.some((t) => t.includes("System.isAppInstalled"))).toBe(true);
+  expect(stubWarns.some((t) => t.includes("WatchUi.animate"))).toBe(true);
+
+  const hasApprox = mj("has", "Graphics.Dc.drawAngledText", "--json");
+  expect(hasApprox.code).toBe(0);
+  expect(JSON.parse(hasApprox.out)).toMatchObject({ verdict: "partial", runtime: { kind: "partial", mode: "approx" } });
+
+  const hasApp = mj("has", "--app", b.prg!, "--json");
+  expect(hasApp.code).toBe(0);
+  const report = JSON.parse(hasApp.out) as { partial: { api: string }[]; missingInMj: { api: string }[] };
+  expect(report.partial.map((x) => x.api)).toContain("Toybox.System.isAppInstalled");
+  expect(report.partial.map((x) => x.api)).toContain("Toybox.WatchUi.animate");
+  expect(report.missingInMj).toEqual([]);
 }, 60_000);
 
 test("unimplemented Toybox API reports Not Implemented in mj and exits 4", () => {

@@ -1,3 +1,4 @@
+import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import type { VM } from "../vm/vm.ts";
 import { MDict, MObj, type Value } from "../vm/values.ts";
@@ -50,8 +51,14 @@ export function installRecording(vm: VM, sim: Simulator) {
     isRecording: (_vm, self) => st(self).recording,
     save: (_vm, self) => ((st(self).recording = false), true),
     discard: (_vm, self) => ((st(self).recording = false), true),
-    addLap: () => null,
-    setTimerEventListener: () => null,
+    addLap: () => {
+      stubWarning(sim, "Toybox.ActivityRecording.Session.addLap");
+      return null;
+    },
+    setTimerEventListener: () => {
+      stubWarning(sim, "Toybox.ActivityRecording.Session.setTimerEventListener");
+      return null;
+    },
     createField: () => vm.newObject(Field),
   });
   vm.defFns(Field, { setData: () => null });

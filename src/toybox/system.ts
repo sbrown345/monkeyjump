@@ -1,5 +1,6 @@
 // Toybox.System, Math, Timer, Time, Attention, Sensor, Activity, Audio.
 
+import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { TONE_NOTES, type Note } from "../sim/sound.ts";
 import tzLookup from "tz-lookup";
@@ -162,7 +163,10 @@ export function installSystem(vm: VM, sim: Simulator) {
       sim.schedule(sim.now(), "exit", () => sim.stopApp());
       return null;
     },
-    isAppInstalled: () => false,
+    isAppInstalled: () => {
+      stubWarning(sim, "Toybox.System.isAppInstalled");
+      return false;
+    },
     error: (vm, _self, a) => {
       throw new VmError("System Error", vm.str(A(a, 0)));
     },
@@ -449,7 +453,10 @@ export function installSystem(vm: VM, sim: Simulator) {
       sim.sensor.enabled = ((A(a, 0) as Value[]) ?? []).map((v) => toNum(v));
       return null;
     },
-    enableSensorEvents: () => null,
+    enableSensorEvents: (_vm, _s, a) => {
+      if ((A(a, 0) ?? null) !== null) stubWarning(sim, "Toybox.Sensor.enableSensorEvents");
+      return null;
+    },
     enableSensorType: () => true,
     disableSensorType: () => null,
     registerSensorDataListener: (vm, _s, a) => {
