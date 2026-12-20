@@ -24,7 +24,7 @@ import { installGraphics, DcState } from "../toybox/graphics.ts";
 import { installLang } from "../toybox/lang.ts";
 import { installSystem } from "../toybox/system.ts";
 import type { DynamicClip } from "../toybox/audio.ts";
-import { drawTextPicker, installUi } from "../toybox/ui.ts";
+import { drawActionMenu, drawTextPicker, installUi } from "../toybox/ui.ts";
 import { installTest } from "../toybox/test.ts";
 import { installDevice } from "../toybox/device.ts";
 import { installBackground } from "../toybox/background.ts";
@@ -1323,20 +1323,23 @@ export class Simulator implements SimHost {
     if (wiped) this.screen.px.fill(UNDRAWN);
     this.overdraw?.begin(this.screen);
     if (this.frameTrace?.begin(this.traceRun, t0)) this.vm.callTrace = this.traceCalls;
-    // The firmware draws a TextPicker; the SDK gives it no onUpdate.
+    // The firmware draws a TextPicker or ActionMenu; the SDK gives them no onUpdate.
     const picker = !!top.view.nat?.textPicker;
+    const actionMenu = !!top.view.nat?.actionMenu;
+    const firmwareView = picker || actionMenu;
     try {
       if (picker) drawTextPicker(this, top.view, this.screenDc.obj());
+      else if (actionMenu) drawActionMenu(this, top.view, this.screenDc.obj());
       else this.callback("onUpdate", () => this.invoke(top.view, "onUpdate", [this.screenDc.obj()]));
     } finally {
       this.vm.callTrace = this.assumedCalls;
       this.frameImages.clear();
       this.frameImageBytes = 0;
     }
-    if (!picker) compositeLayers(this, top.view);
+    if (!firmwareView) compositeLayers(this, top.view);
     this.overdraw?.finish(this.screen);
     if (wiped) this.blackenUndrawn();
-    const cb = picker ? { bytecodeUs: 0, native: {} } : this.lastCb!;
+    const cb = firmwareView ? { bytecodeUs: 0, native: {} } : this.lastCb!;
     const workUs = this.clock - t0;
     const nativeUs: Record<string, number> = { ...this.firmwareUs, ...cb.native };
     this.firmwareUs = {};
@@ -1832,7 +1835,8 @@ export class Simulator implements SimHost {
       const behavior: Record<number, string> = { 4: "onSelect", 5: "onBack", 13: "onPreviousPage", 8: "onNextPage", 7: "onMenu" };
       const b = behavior[effCode];
       let handled = false;
-      if (b) handled = this.dispatch([[b, []]]);
+      if (effCode === 4 && this.hasActionMenuIndicator(top?.view)) handled = this.dispatch([["onActionMenu", []]]);
+      if (!handled && b) handled = this.dispatch([[b, []]]);
       if (!handled) handled = this.dispatch([["onKey", [ev]]]);
       this.dispatch([["onKeyReleased", [ev]]]);
       if (!handled && effCode === 5) {
@@ -1855,6 +1859,13 @@ export class Simulator implements SimHost {
     });
   }
 
+  private hasActionMenuIndicator(view: MObj | undefined): boolean {
+    const ind = view?.nat?.actionMenuIndicator;
+    if (ind === null || ind === undefined) return false;
+    if (ind instanceof MDict) return ind.get(this.vm.sym(this.vm.idOf("enabled"))) !== false;
+    return true;
+  }
+
   // Built-in menus (Menu2, CheckboxMenu, legacy Menu) are drawn and driven by
   // the firmware: UP/DOWN move focus, START selects, BACK leaves.
   private menuKey(menu: MObj, delegate: MObj | null, code: number) {
@@ -1869,14 +1880,34 @@ export class Simulator implements SimHost {
       const item = items[n.focus];
       if (!item) return;
       if (item.nat?.toggle) item.nat.enabled = !item.nat.enabled;
+      if (item.nat?.checkbox) {
+        item.nat.checked = !item.nat.checked;
+        item.nat.enabled = item.nat.checked;
+      }
+      if (item.nat?.custom) item.nat.selected = true;
       this.requestUpdate("menu");
       if (n.legacy) {
         this.popView();
         if (delegate) this.callback("onMenuItem", () => this.invoke(delegate, "onMenuItem", [item.nat.id]));
-      } else if (delegate) this.callback("onSelect", () => this.invoke(delegate, "onSelect", [item]));
+      } else if (n.actionMenu) {
+        this.popView();
+        if (delegate) this.callback("onSelect", () => this.invoke(delegate, "onSelect", [item]));
+      } else if (delegate) {
+        this.callback("onSelect", () => this.invoke(delegate, "onSelect", [item]));
+      }
+      if (item.nat?.custom) item.nat.selected = false;
       return;
     }
     if (code === 5) {
+      if (n.actionMenu) {
+        this.popView();
+        if (delegate && this.hasMethod(delegate, "onBack")) this.callback("onBack", () => this.invoke(delegate, "onBack", []));
+        return;
+      }
+      if (n.checkboxMenu && delegate && this.hasMethod(delegate, "onDone")) {
+        this.callback("onDone", () => this.invoke(delegate, "onDone", []));
+        return;
+      }
       const handled = delegate && this.hasMethod(delegate, "onBack") ? this.callback("onBack", () => this.invoke(delegate, "onBack", [])) : false;
       if (handled !== true && !(delegate && this.hasMethod(delegate, "onBack"))) this.popView();
     }
@@ -1891,9 +1922,10 @@ export class Simulator implements SimHost {
       title: n.title == null ? null : this.vm.str(n.title),
       focus: n.focus,
       items: (n.items as MObj[]).map((it) => ({
-        label: this.vm.str(it.nat?.label ?? null),
+        label: this.vm.str(it.nat?.label ?? it.nat?.id ?? null),
         sub: it.nat?.sub == null ? null : this.vm.str(it.nat.sub),
         ...(it.nat?.toggle ? { on: !!it.nat.enabled } : {}),
+        ...(it.nat?.checkbox ? { checked: !!it.nat.checked } : {}),
       })),
     };
   }
@@ -1969,7 +2001,8 @@ export class Simulator implements SimHost {
     this.scheduleTouch(t0 + (moves + 1) * 12_000 + 1000, `swipe ${dir}`, () => {
       const ev = this.event("Toybox.WatchUi.SwipeEvent", { direction: code });
       const b = { up: "onNextPage", down: "onPreviousPage", right: "", left: "" }[dir];
-      const handled = b ? this.dispatch([[b, []]]) : false;
+      let handled = dir === "left" && this.hasActionMenuIndicator(this.views[this.views.length - 1]?.view) ? this.dispatch([["onActionMenu", []]]) : false;
+      if (!handled && b) handled = this.dispatch([[b, []]]);
       if (!handled) this.dispatch([["onSwipe", [ev]]]);
       if (vertical) this.dispatch([["onFlick", [this.event("Toybox.WatchUi.FlickEvent", { direction: code })]]]);
     });

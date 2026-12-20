@@ -367,3 +367,258 @@ test("mj diff --garmin-from --show and mj record --sheet work offline", () => {
   expect(existsSync(sheetOut)).toBe(true);
   expect(rec.out).toContain("contact sheet");
 }, 60_000);
+
+test("CheckboxMenu, ActionMenu, and CustomMenu render and handle input", () => {
+  const dir = join(tmp, "menus-app");
+  expect(mj("new", dir, "--name", "MenusTest").code).toBe(0);
+  writeFileSync(
+    join(dir, "source", "MenusTestView.mc"),
+    `import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+class MenusTestView extends WatchUi.View {
+    var mEvents as Array<String> = [];
+    var mCount as Number = 0;
+    var mLast as String = "";
+
+    function initialize() {
+        View.initialize();
+        setActionMenuIndicator({ :enabled => true });
+    }
+
+    function onLayout(dc as Dc) as Void {
+        setLayout([
+            new WatchUi.Text({
+                :text => "Menu Host",
+                :color => Graphics.COLOR_WHITE,
+                :font => Graphics.FONT_MEDIUM,
+                :locX => dc.getWidth() / 2,
+                :locY => dc.getHeight() / 2 - 20,
+                :justification => Graphics.TEXT_JUSTIFY_CENTER,
+            }),
+        ]);
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        dc.clear();
+        drawLayout(dc);
+    }
+
+    function openCheckbox() as Void {
+        var menu = new WatchUi.CheckboxMenu({ :title => "Gear" });
+        menu.setFooter("Press BACK when done");
+        menu.addItem(new WatchUi.CheckboxMenuItem("GPS", "Multi-band", :gps, true, null));
+        menu.addItem(new WatchUi.CheckboxMenuItem("Headlamp", "Red mode", :lamp, false, null));
+        WatchUi.pushView(menu, new CbDelegate(self), WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    function openAction() as Void {
+        var menu = new WatchUi.ActionMenu(null);
+        menu.addItem(new WatchUi.ActionMenuItem({ :label => "Save Lap" }, :lap));
+        menu.addItem(new WatchUi.ActionMenuItem({ :label => "Discard" }, :discard));
+        WatchUi.showActionMenu(menu, new ActDelegate(self));
+    }
+
+    function openCustom() as Void {
+        var menu = new SampleCustomMenu(self);
+        menu.addItem(new SampleCustomItem(:pace, "Pace", "4:35 /km"));
+        menu.addItem(new SampleCustomItem(:hr, "Heart Rate", "152 bpm"));
+        menu.addItem(new SampleCustomItem(:elev, "Elevation", "+240 m"));
+        WatchUi.pushView(menu, new CustomDelegate(self), WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    function logEvent(msg as String) as Void {
+        mEvents.add(msg);
+        mCount = mEvents.size();
+        mLast = msg;
+    }
+}
+
+class CbDelegate extends WatchUi.Menu2InputDelegate {
+    var mHost as MenusTestView;
+
+    function initialize(host as MenusTestView) {
+        Menu2InputDelegate.initialize();
+        mHost = host;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        if (item instanceof WatchUi.CheckboxMenuItem) {
+            mHost.logEvent("cb:" + item.getLabel() + "=" + item.isChecked());
+        }
+    }
+
+    function onDone() as Void {
+        mHost.logEvent("cb:done");
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+    }
+}
+
+class ActDelegate extends WatchUi.ActionMenuDelegate {
+    var mHost as MenusTestView;
+
+    function initialize(host as MenusTestView) {
+        ActionMenuDelegate.initialize();
+        mHost = host;
+    }
+
+    function onSelect(item as WatchUi.ActionMenuItem) as Void {
+        var id = item.getId();
+        var tag = id == :lap ? "lap" : id == :discard ? "discard" : "other";
+        mHost.logEvent("act:" + item.getLabel() + ":" + tag);
+    }
+
+    function onBack() as Void {
+        mHost.logEvent("act:back");
+    }
+}
+
+class SampleCustomMenu extends WatchUi.CustomMenu {
+    function initialize(host as MenusTestView) {
+        CustomMenu.initialize(96, Graphics.COLOR_BLACK, {
+            :focusItemHeight => 116,
+            :titleItemHeight => 80,
+            :footerItemHeight => 70,
+        });
+    }
+
+    function drawTitle(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() / 2, Graphics.FONT_SMALL, "METRICS", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    function drawFooter(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_DK_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() / 2, Graphics.FONT_XTINY, "End of list", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+}
+
+class SampleCustomItem extends WatchUi.CustomMenuItem {
+    var mTitle as String;
+    var mVal as String;
+
+    function initialize(id as Symbol, title as String, val as String) {
+        CustomMenuItem.initialize(id, {});
+        mTitle = title;
+        mVal = val;
+    }
+
+    function draw(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var focused = isFocused();
+        dc.setColor(focused ? 0x1e3a5a : 0x101418, Graphics.COLOR_TRANSPARENT);
+        dc.fillRoundedRectangle(24, 6, w - 48, h - 12, 14);
+        dc.setColor(focused ? Graphics.COLOR_WHITE : Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h / 2 - 18, Graphics.FONT_XTINY, mTitle, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(focused ? 0x3b9eff : Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h / 2 + 16, Graphics.FONT_MEDIUM, mVal, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+}
+
+class CustomDelegate extends WatchUi.Menu2InputDelegate {
+    var mHost as MenusTestView;
+
+    function initialize(host as MenusTestView) {
+        Menu2InputDelegate.initialize();
+        mHost = host;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var id = item.getId();
+        var tag = id == :pace ? "pace" : id == :hr ? "hr" : id == :elev ? "elev" : "other";
+        mHost.logEvent("custom:" + tag);
+        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+    }
+}
+`,
+  );
+  writeFileSync(
+    join(dir, "source", "MenusTestDelegate.mc"),
+    `import Toybox.Lang;
+import Toybox.WatchUi;
+
+class MenusTestDelegate extends WatchUi.BehaviorDelegate {
+    var mView as MenusTestView;
+
+    function initialize(view as MenusTestView) {
+        BehaviorDelegate.initialize();
+        mView = view;
+    }
+
+    function onActionMenu() as Boolean {
+        mView.openAction();
+        return true;
+    }
+
+    function onNextPage() as Boolean {
+        mView.openCheckbox();
+        return true;
+    }
+
+    function onPreviousPage() as Boolean {
+        mView.openCustom();
+        return true;
+    }
+}
+`,
+  );
+  writeFileSync(
+    join(dir, "source", "MenusTestApp.mc"),
+    `import Toybox.Application;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+class MenusTestApp extends Application.AppBase {
+    function initialize() {
+        AppBase.initialize();
+    }
+    function getInitialView() as [Views] or [Views, InputDelegates] {
+        var v = new MenusTestView();
+        return [v, new MenusTestDelegate(v)];
+    }
+}
+`,
+  );
+  const b = buildCold(dir);
+  expect(b.ok).toBe(true);
+  const s = new Session(b.prg!).start();
+  s.run("wait 200ms");
+
+  s.run("press down; wait 150ms");
+  const cbState = s.sim.menuState();
+  expect(cbState?.title).toBe("Gear");
+  expect(cbState?.items[0]).toMatchObject({ label: "GPS", checked: true });
+  expect(cbState?.items[1]).toMatchObject({ label: "Headlamp", checked: false });
+  s.run("select Headlamp");
+  expect(s.sim.menuState()?.items[1]).toMatchObject({ label: "Headlamp", checked: true });
+  s.run("press back; wait 150ms");
+  expect(s.sim.menuState()).toBeNull();
+  expect(s.sim.views.length).toBe(1);
+
+  s.run("press enter; wait 150ms");
+  const actState = s.sim.menuState();
+  expect(actState?.items.map((it) => it.label)).toEqual(["Save Lap", "Discard"]);
+  s.run("press down; press enter; wait 150ms");
+  expect(s.sim.menuState()).toBeNull();
+
+  s.run("swipe left; wait 200ms");
+  expect(s.sim.menuState()?.items.length).toBe(2);
+  s.run("press back; wait 150ms");
+  expect(s.sim.menuState()).toBeNull();
+
+  s.run("press up; wait 150ms");
+  const customState = s.sim.menuState();
+  expect(customState?.items.length).toBe(3);
+  const customShot = s.sim.screenshot();
+  let lit = 0;
+  for (let i = 0; i < customShot.px.length; i++) if ((customShot.px[i]! & 0xffffff) !== 0) lit++;
+  expect(lit).toBeGreaterThan(5000);
+  s.run("press down; press enter; wait 150ms");
+  expect(s.sim.menuState()).toBeNull();
+  s.run(
+    'expect view.mCount == 5; expect view.mEvents[0] == "cb:Headlamp=true"; expect view.mEvents[1] == "cb:done"; expect view.mEvents[2] == "act:Discard:discard"; expect view.mEvents[3] == "act:back"; expect view.mEvents[4] == "custom:hr"',
+  );
+}, 60_000);

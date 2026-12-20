@@ -7,7 +7,8 @@ import { RES_TYPE } from "../sim/resources.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, type Value } from "../vm/values.ts";
 import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, wrapTextToArea, argb } from "./graphics.ts";
-import { blit } from "../gfx/raster.ts";
+import { Canvas } from "../gfx/canvas.ts";
+import { blit, roundRect } from "../gfx/raster.ts";
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
 
@@ -27,8 +28,16 @@ export function installUi(vm: VM, sim: Simulator) {
       // call View.onUpdate(dc) rely on the clear.
       const d = A(a, 0);
       if (d instanceof MObj && d.nat instanceof DcState) clearDc(sim, d.nat);
-      const layout = (self as MObj).nat?.layout as Value[] | undefined;
-      if (layout) for (const x of layout) sim.invoke(x, "draw", [d]);
+      drawViewLayout(sim, self as MObj, d);
+      return null;
+    },
+    drawLayout: (_vm, self, a) => {
+      drawViewLayout(sim, self as MObj, A(a, 0));
+      return null;
+    },
+    setActionMenuIndicator: (_vm, self, a) => {
+      const o = self as MObj;
+      o.nat = { ...(o.nat ?? {}), actionMenuIndicator: A(a, 0) };
       return null;
     },
     setLayout: (_vm, self, a) => {
@@ -118,25 +127,29 @@ export function installUi(vm: VM, sim: Simulator) {
 
   // ---- Menus (Menu2). Drawn as a simple list; selection goes to the
   // Menu2InputDelegate.
+  const resText = (v: Value): Value => (typeof v === "number" && sim.res.type(v) === RES_TYPE.STRING ? sim.res.string(v) : v);
+  const dictOpt = (o: Value, k: string): Value => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
   const MenuItem = vm.nativeClass(W + "MenuItem");
   const itemFns = {
-    initialize: (vm: VM, self: Value, a: Value[]) => {
-      (self as MObj).nat = { label: A(a, 0), sub: A(a, 1), id: A(a, 2), opts: A(a, 3), enabled: false };
+    initialize: (_vm: VM, self: Value, a: Value[]) => {
+      const opts = A(a, 3);
+      (self as MObj).nat = { label: resText(A(a, 0)), sub: resText(A(a, 1)), id: A(a, 2), opts, icon: dictOpt(opts, "icon"), enabled: false };
       return null;
     },
     getLabel: (_vm: VM, self: Value) => (self as MObj).nat.label,
     setLabel: (_vm: VM, self: Value, a: Value[]) => {
-      (self as MObj).nat.label = A(a, 0);
+      (self as MObj).nat.label = resText(A(a, 0));
       return null;
     },
     getSubLabel: (_vm: VM, self: Value) => (self as MObj).nat.sub,
     setSubLabel: (_vm: VM, self: Value, a: Value[]) => {
-      (self as MObj).nat.sub = A(a, 0);
+      (self as MObj).nat.sub = resText(A(a, 0));
       return null;
     },
     getId: (_vm: VM, self: Value) => (self as MObj).nat.id,
-    setIcon: () => {
-      stubWarning(sim, "Toybox.WatchUi.Menu2.setIcon");
+    getIcon: (_vm: VM, self: Value) => (self as MObj).nat.icon ?? null,
+    setIcon: (_vm: VM, self: Value, a: Value[]) => {
+      (self as MObj).nat.icon = A(a, 0);
       return null;
     },
   };
@@ -144,8 +157,9 @@ export function installUi(vm: VM, sim: Simulator) {
   const Toggle = vm.nativeClass(W + "ToggleMenuItem", W + "MenuItem");
   vm.defFns(Toggle, {
     ...itemFns,
-    initialize: (vm, self, a) => {
-      (self as MObj).nat = { label: A(a, 0), sub: A(a, 1), id: A(a, 2), enabled: A(a, 3) === true, opts: A(a, 4), toggle: true };
+    initialize: (_vm, self, a) => {
+      const opts = A(a, 4);
+      (self as MObj).nat = { label: resText(A(a, 0)), sub: resText(A(a, 1)), id: A(a, 2), enabled: A(a, 3) === true, opts, icon: dictOpt(opts, "icon"), toggle: true };
       return null;
     },
     isEnabled: (_vm, self) => (self as MObj).nat.enabled,
@@ -154,14 +168,85 @@ export function installUi(vm: VM, sim: Simulator) {
       return null;
     },
   });
-  vm.nativeClass(W + "IconMenuItem", W + "MenuItem");
-  vm.defFns(vm.nativeClass(W + "IconMenuItem", W + "MenuItem"), itemFns);
+  const CheckboxItem = vm.nativeClass(W + "CheckboxMenuItem", W + "MenuItem");
+  vm.defFns(CheckboxItem, {
+    ...itemFns,
+    initialize: (_vm, self, a) => {
+      const opts = A(a, 4);
+      const checked = A(a, 3) === true;
+      (self as MObj).nat = { label: resText(A(a, 0)), sub: resText(A(a, 1)), id: A(a, 2), checked, enabled: checked, opts, icon: dictOpt(opts, "icon"), checkbox: true };
+      return null;
+    },
+    isChecked: (_vm, self) => !!(self as MObj).nat.checked,
+    setChecked: (_vm, self, a) => {
+      const checked = A(a, 0) === true;
+      (self as MObj).nat.checked = checked;
+      (self as MObj).nat.enabled = checked;
+      return null;
+    },
+  });
+  const IconItem = vm.nativeClass(W + "IconMenuItem", W + "MenuItem");
+  vm.defFns(IconItem, {
+    ...itemFns,
+    initialize: (_vm, self, a) => {
+      (self as MObj).nat = { label: resText(A(a, 0)), sub: resText(A(a, 1)), id: A(a, 2), icon: A(a, 3), opts: A(a, 4), enabled: false };
+      return null;
+    },
+  });
+  const CustomItem = vm.nativeClass(W + "CustomMenuItem", W + "MenuItem");
+  vm.defFns(CustomItem, {
+    initialize: (_vm, self, a) => {
+      const opts = A(a, 1);
+      (self as MObj).nat = {
+        label: null,
+        sub: null,
+        id: A(a, 0),
+        opts,
+        drawable: dictOpt(opts, "drawable"),
+        icon: dictOpt(opts, "icon"),
+        dividerIcon: dictOpt(opts, "dividerIcon"),
+        custom: true,
+        focused: false,
+        selected: false,
+      };
+      return null;
+    },
+    isFocused: (_vm, self) => !!(self as MObj).nat.focused,
+    isSelected: (_vm, self) => !!(self as MObj).nat.selected,
+    setDrawable: (_vm, self, a) => {
+      (self as MObj).nat.drawable = A(a, 0);
+      return null;
+    },
+    setDividerIcon: (_vm, self, a) => {
+      (self as MObj).nat.dividerIcon = A(a, 0);
+      return null;
+    },
+    getDividerIcon: (_vm, self) => (self as MObj).nat.dividerIcon ?? null,
+    draw: (_vm, self, a) => {
+      const d = (self as MObj).nat.drawable;
+      if (d instanceof MObj) sim.invoke(d, "draw", [A(a, 0)]);
+      return null;
+    },
+  });
+  const initMenu2 = (self: MObj, o: Value, extra: Record<string, unknown> = {}) => {
+    const f = dictOpt(o, "focus");
+    self.nat = {
+      menu: true,
+      items: [] as MObj[],
+      title: resText(dictOpt(o, "title")),
+      footer: resText(dictOpt(o, "footer")),
+      focus: typeof f === "number" ? f : 0,
+      icon: dictOpt(o, "icon"),
+      theme: dictOpt(o, "theme"),
+      dividerType: dictOpt(o, "dividerType"),
+      dirty: false,
+      ...extra,
+    };
+  };
   const Menu2 = vm.nativeClass(W + "Menu2", W + "View");
   vm.defFns(Menu2, {
     initialize: (_vm, self, a) => {
-      const o = A(a, 0);
-      const title = o instanceof MDict ? o.get(vm.sym(vm.idOf("title"))) : null;
-      (self as MObj).nat = { menu: true, items: [] as MObj[], title, focus: 0 };
+      initMenu2(self as MObj, A(a, 0));
       return null;
     },
     addItem: (_vm, self, a) => {
@@ -174,24 +259,182 @@ export function installUi(vm: VM, sim: Simulator) {
       return null;
     },
     deleteItem: (_vm, self, a) => {
-      (self as MObj).nat.items.splice(toNum(A(a, 0)), 1);
-      return null;
+      const idx = toNum(A(a, 0));
+      const items = (self as MObj).nat.items as MObj[];
+      if (idx < 0 || idx >= items.length) return false;
+      items.splice(idx, 1);
+      return true;
     },
     findItemById: (vm, self, a) => (self as MObj).nat.items.findIndex((it: MObj) => vm.str(it.nat.id) === vm.str(A(a, 0))),
     setFocus: (_vm, self, a) => {
-      (self as MObj).nat.focus = toNum(A(a, 0));
+      const f = A(a, 0);
+      (self as MObj).nat.focus = f === null ? 0 : toNum(f);
+      return null;
+    },
+    setTitle: (_vm, self, a) => {
+      (self as MObj).nat.title = resText(A(a, 0));
+      return null;
+    },
+    setFooter: (_vm, self, a) => {
+      (self as MObj).nat.footer = resText(A(a, 0));
+      return null;
+    },
+    setIcon: (_vm, self, a) => {
+      (self as MObj).nat.icon = A(a, 0);
+      stubWarning(sim, "Toybox.WatchUi.Menu2.setIcon");
+      return null;
+    },
+    getIcon: (_vm, self) => (self as MObj).nat.icon ?? null,
+    setTheme: (_vm, self, a) => {
+      (self as MObj).nat.theme = A(a, 0);
+      return null;
+    },
+    setDivider: (_vm, self, a) => {
+      (self as MObj).nat.dividerType = A(a, 0);
+      return null;
+    },
+    setDividerType: (_vm, self, a) => {
+      (self as MObj).nat.dividerType = A(a, 0);
+      return null;
+    },
+    setDirty: (_vm, self, a) => {
+      (self as MObj).nat.dirty = A(a, 0) === true;
+      return null;
+    },
+    didSetFocus: () => null,
+    onUpdate: (_vm, self, a) => {
+      drawMenu(sim, self as MObj, A(a, 0) as MObj);
+      return null;
+    },
+  });
+  const CheckboxMenu = vm.nativeClass(W + "CheckboxMenu", W + "Menu2");
+  vm.defFns(CheckboxMenu, {
+    initialize: (_vm, self, a) => {
+      initMenu2(self as MObj, A(a, 0), { checkboxMenu: true });
+      return null;
+    },
+    addItem: (_vm, self, a) => {
+      (self as MObj).nat.items.push(A(a, 0));
+      return null;
+    },
+  });
+  const CustomMenu = vm.nativeClass(W + "CustomMenu", W + "Menu2");
+  vm.defFns(CustomMenu, {
+    initialize: (_vm, self, a) => {
+      const opts = A(a, 2);
+      const numOpt = (k: string) => {
+        const v = dictOpt(opts, k);
+        return typeof v === "number" ? v : null;
+      };
+      initMenu2(self as MObj, opts, {
+        customMenu: true,
+        itemHeight: Math.max(1, toNum(A(a, 0))),
+        backgroundColor: A(a, 1),
+        focusItemHeight: numOpt("focusItemHeight"),
+        titleItemHeight: numOpt("titleItemHeight"),
+        footerItemHeight: numOpt("footerItemHeight"),
+        foreground: dictOpt(opts, "foreground"),
+        titleSelected: false,
+        footerSelected: false,
+      });
+      return null;
+    },
+    addItem: (_vm, self, a) => {
+      (self as MObj).nat.items.push(A(a, 0));
+      return null;
+    },
+    setItemHeight: (_vm, self, a) => {
+      (self as MObj).nat.itemHeight = Math.max(1, toNum(A(a, 0)));
+      return null;
+    },
+    setFocusItemHeight: (_vm, self, a) => {
+      const v = A(a, 0);
+      (self as MObj).nat.focusItemHeight = v === null ? null : Math.max(1, toNum(v));
+      return null;
+    },
+    setTitleItemHeight: (_vm, self, a) => {
+      const v = A(a, 0);
+      (self as MObj).nat.titleItemHeight = v === null ? null : Math.max(1, toNum(v));
+      return null;
+    },
+    setFooterItemHeight: (_vm, self, a) => {
+      const v = A(a, 0);
+      (self as MObj).nat.footerItemHeight = v === null ? null : Math.max(1, toNum(v));
+      return null;
+    },
+    setBackgroundColor: (_vm, self, a) => {
+      (self as MObj).nat.backgroundColor = A(a, 0);
       return null;
     },
     setTitle: (_vm, self, a) => {
       (self as MObj).nat.title = A(a, 0);
       return null;
     },
-    onUpdate: (vm, self, a) => {
-      drawMenu(sim, self as MObj, A(a, 0) as MObj);
+    setFooter: (_vm, self, a) => {
+      (self as MObj).nat.footer = A(a, 0);
+      return null;
+    },
+    setForeground: (_vm, self, a) => {
+      (self as MObj).nat.foreground = A(a, 0);
+      return null;
+    },
+    setDividerType: (_vm, self, a) => {
+      (self as MObj).nat.dividerType = A(a, 0);
+      return null;
+    },
+    validateDrawable: (_vm, _self, a) => (A(a, 0) instanceof MObj ? A(a, 0) : null),
+    draw: (_vm, _self, a) => {
+      const d = A(a, 0);
+      if (d instanceof MObj) sim.invoke(d, "draw", [A(a, 1)]);
+      return null;
+    },
+    drawTitle: (_vm, self, a) => {
+      const t = (self as MObj).nat.title;
+      if (t instanceof MObj) sim.invoke(t, "draw", [A(a, 0)]);
+      return null;
+    },
+    drawFooter: (_vm, self, a) => {
+      const f = (self as MObj).nat.footer;
+      if (f instanceof MObj) sim.invoke(f, "draw", [A(a, 0)]);
+      return null;
+    },
+    drawForeground: (_vm, self, a) => {
+      const f = (self as MObj).nat.foreground;
+      if (f instanceof MObj) sim.invoke(f, "draw", [A(a, 0)]);
+      return null;
+    },
+    isTitleSelected: (_vm, self) => !!(self as MObj).nat.titleSelected,
+    isFooterSelected: (_vm, self) => !!(self as MObj).nat.footerSelected,
+    getScreenHeight: () => sim.profile.height,
+    onUpdate: (_vm, self, a) => {
+      drawCustomMenu(sim, self as MObj, A(a, 0) as MObj);
       return null;
     },
   });
-  vm.nativeClass(W + "CheckboxMenu", W + "Menu2");
+  const ActionMenuItem = vm.nativeClass(W + "ActionMenuItem");
+  vm.defFns(ActionMenuItem, {
+    initialize: (_vm, self, a) => {
+      const opts = A(a, 0);
+      (self as MObj).nat = { label: resText(dictOpt(opts, "label")), id: A(a, 1), opts };
+      return null;
+    },
+    getLabel: (vm, self) => vm.str((self as MObj).nat.label ?? ""),
+    getId: (_vm, self) => (self as MObj).nat.id,
+  });
+  const ActionMenu = vm.nativeClass(W + "ActionMenu");
+  vm.defFns(ActionMenu, {
+    initialize: (_vm, self, a) => {
+      const opts = A(a, 0);
+      (self as MObj).nat = { menu: true, actionMenu: true, items: [] as MObj[], focus: 0, theme: dictOpt(opts, "theme"), opts };
+      return null;
+    },
+    addItem: (_vm, self, a) => {
+      (self as MObj).nat.items.push(A(a, 0));
+      return null;
+    },
+  });
+  const ActionMenuDelegate = vm.nativeClass(W + "ActionMenuDelegate");
+  vm.defFns(ActionMenuDelegate, { initialize: () => null, onSelect: no, onBack: no });
   const M2D = vm.nativeClass(W + "Menu2InputDelegate", W + "BehaviorDelegate");
   vm.defFns(M2D, { initialize: () => null, onSelect: no, onBack: no, onDone: no, onFooter: no, onTitle: no, onWrap: no });
   // Legacy Menu: modelled as a Menu2.
@@ -516,6 +759,11 @@ export function installUi(vm: VM, sim: Simulator) {
       sim.note(`[toast] ${vm.str(A(a, 0))}`);
       return null;
     },
+    showActionMenu: (_vm, _self, a) => {
+      const menu = A(a, 0) as MObj, delegate = A(a, 1) as MObj | null;
+      sim.queueTransition({ kind: "push", view: menu, delegate });
+      return null;
+    },
     configureTouchEvents: (vm, _self, a) => {
       const o = A(a, 0);
       const on = o instanceof MDict ? o.get(vm.sym(vm.idOf("enabled"))) : undefined;
@@ -705,6 +953,22 @@ export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
   return null;
 }
 
+function drawViewLayout(sim: Simulator, view: MObj, d: Value) {
+  const layout = view.nat?.layout as Value[] | undefined;
+  if (layout) for (const x of layout) sim.invoke(x, "draw", [d]);
+  const ind = view.nat?.actionMenuIndicator;
+  if (ind !== null && ind !== undefined && d instanceof MObj && d.nat instanceof DcState) {
+    const st = d.nat;
+    const W = st.cv.w, H = st.cv.h;
+    const enabled = ind instanceof MDict ? ind.get(sim.vm.sym(sim.vm.idOf("enabled"))) : true;
+    if (enabled !== false) {
+      const pw = Math.max(6, Math.round(W * 0.022));
+      const ph = Math.max(28, Math.round(H * 0.14));
+      st.r.fill([roundRect(W - pw - Math.round(W * 0.02), Math.round((H - ph) / 2), pw, ph, Math.floor(pw / 2))], { color: 0xff3b9eff });
+    }
+  }
+}
+
 export function drawTextPicker(sim: Simulator, picker: MObj, dcObj: MObj) {
   const st = dcObj.nat as DcState;
   const W = st.cv.w, H = st.cv.h;
@@ -714,6 +978,76 @@ export function drawTextPicker(sim: Simulator, picker: MObj, dcObj: MObj) {
   f.draw(st.r, Math.round(W / 2 - f.width(label) / 2), Math.round(H / 2 - f.height), label, 0xffffffff);
   const text: string = picker.nat.initial;
   if (text) fs.draw(st.r, Math.round(W / 2 - fs.width(text) / 2), Math.round(H / 2 + 8), text, 0xffaaaaaa);
+}
+
+export function drawActionMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
+  const st = dcObj.nat as DcState;
+  const n = menu.nat;
+  const W = st.cv.w, H = st.cv.h;
+  st.r.fillRect(0, 0, W, H, { color: 0xff0b0e13 });
+  const panelX = Math.round(W * 0.22);
+  st.r.fillRect(panelX, 0, W - panelX, H, { color: 0xff161c24 });
+  st.r.fillRect(panelX, 0, Math.max(2, Math.round(W * 0.008)), H, { color: 0xff2d7ff9 });
+  const f = fontFor(sim, 2);
+  const items: MObj[] = n.items;
+  const focus = Math.max(0, Math.min(items.length - 1, n.focus ?? 0));
+  const rowH = Math.round(H / 5);
+  const padX = Math.round(W * 0.06);
+  const textX = panelX + padX;
+  const rowGap = Math.max(3, Math.round(H * 0.01));
+  const cy = H / 2;
+  for (let i = 0; i < items.length; i++) {
+    const y = cy + (i - focus) * rowH - rowH / 2;
+    if (y < -rowH || y > H) continue;
+    const it = items[i]!.nat;
+    if (i === focus) st.r.fill([roundRect(panelX + Math.round(padX / 2), Math.round(y), W - panelX - padX, rowH - rowGap, 10)], { color: 0xff1e4b7a });
+    const label = sim.vm.str(it.label ?? null);
+    const whole = st.r.clip;
+    st.r.clip = { ...whole, xEnd: Math.min(whole.xEnd, W - Math.round(W * 0.06)) };
+    const top = Math.round(y + (rowH - rowGap - f.height) / 2);
+    f.draw(st.r, textX, top, label, i === focus ? 0xffffffff : 0xffcccccc);
+    st.r.clip = whole;
+  }
+}
+
+function drawCustomMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
+  const st = dcObj.nat as DcState;
+  const n = menu.nat;
+  const W = st.cv.w, H = st.cv.h;
+  const bg = argb(n.backgroundColor ?? 0) ?? 0xff000000;
+  st.r.fillRect(0, 0, W, H, { color: bg });
+  const items: MObj[] = n.items;
+  const focus = Math.max(0, Math.min(items.length - 1, n.focus ?? 0));
+  const itemH = (i: number) => (i === focus && n.focusItemHeight ? (n.focusItemHeight as number) : (n.itemHeight as number));
+  const ys: number[] = new Array(items.length);
+  if (items.length > 0) {
+    const fh = itemH(focus);
+    ys[focus] = Math.round((H - fh) / 2);
+    for (let i = focus - 1; i >= 0; i--) ys[i] = ys[i + 1]! - itemH(i);
+    for (let i = focus + 1; i < items.length; i++) ys[i] = ys[i - 1]! + itemH(i - 1);
+  }
+  const paintSub = (y: number, h: number, fn: (subDc: MObj) => void) => {
+    if (h <= 0 || y + h <= 0 || y >= H) return;
+    const cv = new Canvas(W, h, true);
+    const sub = new DcState(sim, cv, false);
+    sub.bg = bg;
+    fn(sub.obj());
+    blit(st.r, cv, 0, Math.round(y));
+  };
+  const titleH = (n.titleItemHeight as number | null) ?? Math.round(H * 0.22);
+  const titleY = (items.length > 0 ? ys[0]! : Math.round(H * 0.35)) - titleH;
+  paintSub(titleY, titleH, (subDc) => sim.invoke(menu, "drawTitle", [subDc]));
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    it.nat.focused = i === focus;
+    const h = itemH(i);
+    const y = ys[i]!;
+    paintSub(y, h, (subDc) => sim.invoke(it, "draw", [subDc]));
+  }
+  const footerH = (n.footerItemHeight as number | null) ?? Math.round(H * 0.22);
+  const footerY = items.length > 0 ? ys[items.length - 1]! + itemH(items.length - 1) : Math.round(H * 0.65);
+  paintSub(footerY, footerH, (subDc) => sim.invoke(menu, "drawFooter", [subDc]));
+  sim.invoke(menu, "drawForeground", [dcObj]);
 }
 
 function drawMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
@@ -730,8 +1064,12 @@ function drawMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
   const toggleY = Math.round(rowH * 0.32), toggleYEnd = Math.round(rowH * 0.65), rowGap = Math.round(edge / 2);
   const cy = H / 2;
   if (n.title !== null && n.title !== undefined) {
-    const t = sim.vm.str(n.title);
-    fTitle.draw(st.r, Math.round(W / 2 - fTitle.width(t) / 2), titleY - focus * rowH, t, 0xffffffff);
+    if (n.title instanceof MObj) {
+      sim.invoke(n.title, "draw", [dcObj]);
+    } else {
+      const t = sim.vm.str(n.title);
+      fTitle.draw(st.r, Math.round(W / 2 - fTitle.width(t) / 2), titleY - focus * rowH, t, 0xffffffff);
+    }
   }
   for (let i = 0; i < items.length; i++) {
     const y = cy + (i - focus) * rowH - rowH / 2;
@@ -740,7 +1078,7 @@ function drawMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
     if (i === focus) st.r.fillRect(edge, y, W - 2 * edge, rowH - rowGap, { color: 0xff1e3a5a });
     const label = sim.vm.str(it.label ?? null);
     const whole = st.r.clip;
-    st.r.clip = { ...whole, xEnd: Math.min(whole.xEnd, it.toggle ? labelXEnd : W - 2 * edge) };
+    st.r.clip = { ...whole, xEnd: Math.min(whole.xEnd, it.toggle || it.checkbox ? labelXEnd : W - 2 * edge) };
     // ToggleMenuItem's docs: its sub-label may be {:enabled => text, :disabled => text}.
     const sub = it.sub instanceof MDict ? it.sub.get(sim.vm.sym(sim.vm.idOf(it.enabled ? "enabled" : "disabled"))) : it.sub;
     const hasSub = sub !== null && sub !== undefined;
@@ -751,6 +1089,28 @@ function drawMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
     if (it.toggle) {
       const on = it.enabled;
       st.r.fill([[toggleX, y + toggleY, toggleXEnd, y + toggleY, toggleXEnd, y + toggleYEnd, toggleX, y + toggleYEnd]], { color: on ? 0xff2e9e44 : 0xff555555 });
+    } else if (it.checkbox) {
+      const box = Math.round(rowH * 0.36);
+      const bx = toggleX + Math.round((toggleXEnd - toggleX - box) / 2);
+      const by = Math.round(y + (rowH - rowGap - box) / 2);
+      if (it.checked) {
+        st.r.fill([roundRect(bx, by, box, box, 4)], { color: 0xff2e9e44 });
+        const m = Math.max(4, Math.round(box * 0.24));
+        st.r.fillRect(bx + m, by + m, box - 2 * m, box - 2 * m, { color: 0xffffffff });
+      } else {
+        st.r.fill([roundRect(bx, by, box, box, 4)], { color: 0xff777777 });
+        st.r.fillRect(bx + 3, by + 3, box - 6, box - 6, { color: i === focus ? 0xff1e3a5a : 0xff000000 });
+      }
+    }
+  }
+  if (n.footer !== null && n.footer !== undefined) {
+    const fy = cy + (items.length - focus) * rowH - rowH / 2 + Math.round(rowH * 0.2);
+    if (fy >= -rowH && fy <= H) {
+      if (n.footer instanceof MObj) sim.invoke(n.footer, "draw", [dcObj]);
+      else {
+        const ft = sim.vm.str(n.footer);
+        fs.draw(st.r, Math.round(W / 2 - fs.width(ft) / 2), fy, ft, 0xff888888);
+      }
     }
   }
 }
