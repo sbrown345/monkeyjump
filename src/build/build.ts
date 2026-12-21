@@ -133,14 +133,14 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
 }
 
 // monkeyc 9.x stops with "A critical error has occurred" on
-// `new X(...) has :m` when X doesn't declare m; through a local it compiles.
+// `new X({ :k => v }) has :m`, whether or not X declares m; through a local it compiles.
 function newHasSites(dir: string): Diag[] {
   const found: Diag[] = [];
   for (const rel of readdirSync(dir, { recursive: true, encoding: "utf8" })) {
     if (!rel.endsWith(".mc") || rel.split("/")[0] === "bin") continue;
     readFileSync(join(dir, rel), "utf8").split("\n").forEach((text, i) => {
-      if (/\bnew\s+[\w.]+\s*\([^;]*\)\s*has\s+:\w+/.test(text)) {
-        found.push({ file: rel, line: i + 1, message: "Garmin's compiler crashes on `new X(...) has :member` when X doesn't declare member. Put the object in a local first." });
+      if (/\bnew\s+[\w.]+\s*\([^;]*=>[^;]*\)\s*has\s+:\w+/.test(text)) {
+        found.push({ file: rel, line: i + 1, message: "Garmin's compiler crashes on `new X({ :key => value }) has :member` (a dictionary literal passed to the constructor). Put the object in a local first." });
       }
     });
   }

@@ -615,13 +615,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const o = A(a, 3);
       const opt = (k: string): Value => (o instanceof MDict ? o.get(sym(vm, k)) : null);
       const tf = opt("transform");
-      // drawBitmap2 refuses a paletted BufferedBitmap on the watch, even with
-      // no options: a catchable InvalidValueException (probe paletteOps).
-      // Garmin's simulator draws it when there are no options. drawBitmap
-      // and drawScaledBitmap draw it on both.
+      // The watch refuses a paletted BufferedBitmap here (probe paletteOps).
       if (b.paletted && b.kind === "buffered") {
-        const opts = tf || opt("tintColor") !== null || opt("bitmapX") !== null || opt("bitmapY") !== null || opt("bitmapWidth") !== null || opt("bitmapHeight") !== null;
-        if (!opts) sim.differs("pal-drawBitmap2", "drawBitmap2 of a paletted BufferedBitmap with no options: the watch throws, Garmin's simulator draws it");
         sim.warn("hazard", `drawBitmap2 of a paletted BufferedBitmap (${sim.vm.where()}) throws "Source must not use a color palette" on the watch. Use drawBitmap, or drawScaledBitmap to scale it`);
         vm.throwException("Toybox.Lang.InvalidValueException", "Source must not use a color palette");
       }

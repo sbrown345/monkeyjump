@@ -618,6 +618,9 @@ class SemView extends WatchUi.View {
         var bmp = Graphics.createBufferedBitmap({ :width => 20, :height => 20 }).get();
         try { dc.drawBitmap2(10, 10, bmp, { :bitmapX => 15, :bitmapY => 0, :bitmapWidth => 10, :bitmapHeight => 10 }); p("dbm2.sliceOutside", "ok"); } catch (e) { p("dbm2.sliceOutside", exName(e)); }
         try { dc.drawBitmap2(10, 10, bmp, { :bitmapX => -1, :bitmapY => 0, :bitmapWidth => 5, :bitmapHeight => 5 }); p("dbm2.sliceNeg", "ok"); } catch (e) { p("dbm2.sliceNeg", exName(e)); }
+        var pal = Graphics.createBufferedBitmap({ :width => 20, :height => 20, :palette => [Graphics.COLOR_BLACK, Graphics.COLOR_RED] }).get();
+        try { dc.drawBitmap2(10, 10, pal, null); p("dbm2.palNull", "ok"); } catch (e) { p("dbm2.palNull", exName(e)); }
+        try { dc.drawBitmap2(10, 10, pal, {}); p("dbm2.palEmpty", "ok"); } catch (e) { p("dbm2.palEmpty", exName(e)); }
         var pts = [];
         for (var i = 0; i < 65; i++) { pts.add([233 + 100 * Math.cos(i * 0.0966), 233 + 100 * Math.sin(i * 0.0966)]); }
         try { dc.fillPolygon(pts); p("poly.65", "ok"); } catch (e) { p("poly.65", exName(e)); }

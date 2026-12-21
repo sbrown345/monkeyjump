@@ -8,7 +8,7 @@ import { ensureDevKey, keySigner } from "../src/build/keys.ts";
 import { lint } from "../src/lint/lint.ts";
 import { parsePrg, signerOf } from "../src/prg/reader.ts";
 
-test("when monkeyc crashes on `new X(...) has :m`, the build names the line", () => {
+test("when monkeyc crashes on `new X({ :k => v }) has :m`, the build names the line", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-newhas-"));
   try {
     cpSync(join(import.meta.dir, "..", "fixtures", "arity"), dir, { recursive: true, filter: (p) => !p.includes("/bin") });
