@@ -149,7 +149,7 @@ export interface Warning {
 const LOCKED_POOL_RISK = 0.85;
 
 // A colour apps never draw, marking pixels onUpdate left alone on a screen that keeps nothing.
-const UNDRAWN = 0xff000001;
+const UNDRAWN = 0xfe000000;
 
 export class Simulator implements SimHost {
   prg: Prg;

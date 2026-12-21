@@ -25,18 +25,18 @@ The games and watch apps here are experiments. I built them to see how far I cou
   </picture></a>
   <a href="assets/astra.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/astra.png">
-    <img src="assets/preview/astra.png" width="32%" alt="Atelier Astra. The camera sweeps from the cathedral floor to a bird's-eye view and back.">
+    <img src="assets/preview/astra.png" width="32%" alt="Atelier Astra. The explorer walks across the cathedral court behind pillars as sunlight, shadows, light shafts and water ripples move in real time.">
   </picture></a>
 </p>
 
 <p align="center">
   <a href="assets/polarity.mp4"><strong>Polarity · Special attack</strong></a> &nbsp; · &nbsp;
   <a href="assets/rooklight.mp4"><strong>Rooklight · Checkmate orbit</strong></a> &nbsp; · &nbsp;
-  <a href="assets/astra.mp4"><strong>Atelier Astra · Camera orbit</strong></a><br>
+  <a href="assets/astra.mp4"><strong>Atelier Astra · Tap-to-walk &amp; relighting</strong></a><br>
   <img src="assets/compositing.svg" width="304" alt="Pre-rendered art · Composited in real time">
 </p>
 
-The games assemble each frame as you play. **Polarity** layers fighter sprites and beam effects over the arena. **Rooklight** places pre-rendered pieces on the board using the actual checkmate position. **Atelier Astra** moves the explorer through pre-rendered views and animates the shadows by changing the colour palette.
+The games assemble each frame as you play. **Polarity** layers fighter sprites and beam effects over the arena. **Rooklight** places pre-rendered pieces on the board using the actual checkmate position. **Atelier Astra** walks the explorer to tapped ground behind pillars, relights both scene and character with palette swaps, and adds coloured light shafts, rippling water reflections and wrist-tilted prism sheen.
 
 Open a preview for the full-size MP4. I recorded these [unreleased projects](#built-with-monkeyjump) in `mj`, with the zoom locked and camera shake off for Polarity.
 
@@ -136,6 +136,7 @@ Here, **exit code 2 is the expected result**. START saves the setting. On the se
 | --- | --- |
 | Starting a sound blocked the app for 20 to 240 ms. | Check the audio cost in `perf`. The simulator models one sound source at a time. |
 | Filling the screen with a repeating 6 × 3 texture hung the watch. | Replay the scene and check the runtime warning for the source line. |
+| Clearing a paletted buffer with `COLOR_TRANSPARENT` painted solid boxes on the watch. | `mj` reproduces the quirk (`-1` maps to `0xFFFFFF`) and warns with the source line ([MJ PalTest](WATCH-PERF.md#settled-by-mj-paltest-firmware-722-2026-12-21)). |
 | An audio API needed newer firmware than the watch had. | Run `lint` and replay with `--ciq 5.2.0` to hide newer APIs. |
 
 The fēnix 9 Pro is the watch behind the timing model. Other devices borrow its costs. Use those runs to compare changes, and [check the result on the target watch](#measuring-the-real-watch-mj-probe).
@@ -180,6 +181,27 @@ Tap the ground to walk. The camera stays put until you recenter it. At the harbo
 
 Dig beneath the sheep, mine a window and try to walk through it. The block below the opening still stops you. Mine that too and you can step inside. I’m still figuring out how to fit walking, aiming and building comfortably on a watch.
 
+### Sprite capacity & watch graphics experiments
+
+<p align="center">
+  <a href="assets/firebridge.mp4"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/firebridge.png">
+    <img src="assets/preview/firebridge.png" width="39%" alt="Firebridge. An auto-running commando taps to blast fuel barrels, an attack helicopter and a multi-part boss tank on a desert bridge.">
+  </picture></a>
+  <a href="assets/atelier-lab.mp4"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/atelier-lab.png">
+    <img src="assets/preview/atelier-lab.png" width="39%" alt="Atelier Lab. A moonlit pagoda sways across four depth layers, followed by an astrolabe painted from 6,400 custom-font brush strokes with sweeping light.">
+  </picture></a>
+</p>
+
+**[Firebridge · Tap-to-shoot boss run with sound (MP4)](assets/firebridge.mp4)**
+
+Auto-running run-and-gun sprite-capacity demo you can [build and play here](demos/firebridge). Tap anywhere to lock on and fire 3-round tracer bursts at barrels, crates, helicopters and a 4-part boss tank. Every dynamic sprite stays ≤ 64 × 64 in 16-bit partial-alpha buffers with point-filtered scaling and A/B ping-pong 16 kHz WAV SFX — running at **28.2 fps** (p50 33.8 ms) in `mj` on the fēnix 9 Pro firmware 7.22 profile with 37 KB of app heap.
+
+**[Atelier Lab · Depth parallax &amp; 6,400-stroke painted lighting (MP4)](assets/atelier-lab.mp4)**
+
+Two focused graphics studies from the Atelier Astra branch: four depth-separated pagoda layers swaying smoothly with fractional pixel steps, and an astrolabe painted from 6,400 angled brush marks stored in an embedded `.fnt` bitmap font whose lighting sweeps across the canvas by swapping eight palette entries.
+
 ### More game clips
 
 <p align="center">
@@ -203,9 +225,9 @@ Dig beneath the sheep, mine a window and try to walk through it. The block below
 
 [Queen capture](assets/queen.mp4) · [The Drowned Meridian](assets/meridian.mp4) · [Mirage 2](assets/mirage2.mp4) · [Duat](assets/duat.mp4) (MP4)
 
-**Try it here.** Change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All four include source and build instructions.
+**Try it here.** Blast through [Firebridge](demos/firebridge), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All five include source and build instructions.
 
-**Unreleased work.** The [Atelier Astra tour](assets/astra.mp4) shows three scenes from a separate development branch. Some project links below require repository access. All the clips live here.
+**Unreleased work.** The [Atelier Astra](assets/astra.mp4) and [Atelier Lab](assets/atelier-lab.mp4) clips come from a separate development branch. Some project links below require repository access. All the clips live here.
 
 ### Original games & watch faces
 

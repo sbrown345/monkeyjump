@@ -1,0 +1,24 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="HeroRun0" filename="hero_run0.png" automaticPalette="false"/>
+    <bitmap id="HeroFire" filename="hero_fire.png" automaticPalette="false"/>
+    <bitmap id="HeroAimUp" filename="hero_aimup.png" automaticPalette="false"/>
+    <bitmap id="HeroJump" filename="hero_jump.png" automaticPalette="false"/>
+    <bitmap id="SoldierStand" filename="soldier_stand.png" automaticPalette="false"/>
+    <bitmap id="SoldierRun" filename="soldier_run.png" automaticPalette="false"/>
+    <bitmap id="Barrel" filename="barrel.png" automaticPalette="false"/>
+    <bitmap id="Crate" filename="crate.png" automaticPalette="false"/>
+    <bitmap id="BossHull" filename="boss_hull.png" automaticPalette="false"/>
+    <bitmap id="BossTurret" filename="boss_turret.png" automaticPalette="false"/>
+    <bitmap id="BossBarrel" filename="boss_barrel.png" automaticPalette="false"/>
+    <bitmap id="BossTread" filename="boss_tread.png" automaticPalette="false"/>
+    <bitmap id="Heli" filename="heli.png" automaticPalette="false"/>
+    <bitmap id="Plume0" filename="plume_0.png" automaticPalette="false"/>
+    <bitmap id="Plume1" filename="plume_1.png" automaticPalette="false"/>
+    <bitmap id="Plume2" filename="plume_2.png" automaticPalette="false"/>
+    <bitmap id="Plume3" filename="plume_3.png" automaticPalette="false"/>
+    <bitmap id="BgDesert" filename="bg_desert.png" automaticPalette="false"/>
+    <bitmap id="AddFire64" filename="add_fire64.png" automaticPalette="false"/>
+    <bitmap id="AddFlare64" filename="add_flare64.png" automaticPalette="false"/>
+    <bitmap id="BridgeTile" filename="bridge_tile.png" automaticPalette="false"/>
+</drawables>

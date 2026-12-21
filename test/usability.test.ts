@@ -622,3 +622,87 @@ class MenusTestApp extends Application.AppBase {
     'expect view.mCount == 5; expect view.mEvents[0] == "cb:Headlamp=true"; expect view.mEvents[1] == "cb:done"; expect view.mEvents[2] == "act:Discard:discard"; expect view.mEvents[3] == "act:back"; expect view.mEvents[4] == "custom:hr"',
   );
 }, 60_000);
+
+test("paletted BufferedBitmap matches watch COLOR_TRANSPARENT quirk, warns, and 0x000001 does not trigger undrawn warning", () => {
+  const dir = join(tmp, "paltrans");
+  newApp(dir, { name: "PalAlpha", type: "watchapp", devices: [DEFAULT_DEVICE] });
+  writeFileSync(
+    join(dir, "source", "PalAlphaView.mc"),
+    `import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+class PalAlphaView extends WatchUi.View {
+    private var mClr as BufferedBitmap;
+    private var mFil as BufferedBitmap;
+    private var mNew as BufferedBitmap;
+    private var mZero as BufferedBitmap;
+
+    function initialize() {
+        View.initialize();
+        var T = Graphics.COLOR_TRANSPARENT;
+        var pT = [T, 0xFF0000, 0x0000FF, 0xFFFFFF] as Array<Number>;
+        var pZ = [0x000000, 0xFF0000, 0x0000FF, 0xFFFFFF] as Array<Number>;
+        var pG = [T, 0x00FF00, 0xFFFF00, 0xFFFFFF] as Array<Number>;
+
+        mClr = Graphics.createBufferedBitmap({:width => 32, :height => 32, :palette => pT}).get() as BufferedBitmap;
+        var d = mClr.getDc();
+        d.setColor(0x0000FF, 0x0000FF); d.clear();
+        d.setColor(T, T); d.clear();
+        d.setColor(0xFF0000, T); d.fillCircle(16, 16, 8);
+
+        mFil = Graphics.createBufferedBitmap({:width => 32, :height => 32, :palette => pT}).get() as BufferedBitmap;
+        d = mFil.getDc();
+        d.setColor(0x0000FF, 0x0000FF); d.clear();
+        d.setColor(T, T); d.fillRectangle(0, 0, 32, 32);
+        d.setColor(0xFF0000, T); d.fillCircle(16, 16, 8);
+
+        mNew = Graphics.createBufferedBitmap({:width => 32, :height => 32, :palette => pT}).get() as BufferedBitmap;
+        d = mNew.getDc();
+        d.setColor(0xFF0000, T); d.fillCircle(16, 16, 8);
+
+        mZero = Graphics.createBufferedBitmap({:width => 32, :height => 32, :palette => pZ}).get() as BufferedBitmap;
+        d = mZero.getDc();
+        d.setColor(0x0000FF, 0x0000FF); d.clear();
+        d.setColor(0x000000, 0x000000); d.clear();
+        d.setColor(0xFF0000, T); d.fillCircle(16, 16, 8);
+        mZero.setPalette(pG);
+    }
+
+    function onUpdate(dc as Dc) as Void {
+        dc.setColor(0x000001, 0x000001);
+        dc.clear();
+        dc.setColor(0xFF00FF, 0xFF00FF);
+        dc.fillRectangle(60, 120, 340, 220);
+        dc.drawScaledBitmap(80, 140, 48, 48, mClr);
+        dc.drawScaledBitmap(150, 140, 48, 48, mFil);
+        dc.drawScaledBitmap(220, 140, 48, 48, mNew);
+        dc.drawScaledBitmap(290, 140, 48, 48, mZero);
+    }
+}
+`,
+  );
+  writeFileSync(
+    join(dir, "source", "PalAlphaDelegate.mc"),
+    `import Toybox.WatchUi;
+class PalAlphaDelegate extends WatchUi.BehaviorDelegate {
+    function initialize(view as PalAlphaView) { BehaviorDelegate.initialize(); }
+}
+`,
+  );
+  const b = buildCold(dir);
+  expect(b.ok).toBe(true);
+  const s = new Session(b.prg!).start();
+  s.run("frames 1");
+  const shot = s.sim.screenshot();
+  const rgb = (x: number, y: number) => shot.get(x, y) & 0xffffff;
+  expect(rgb(82, 142)).toBe(0xffffff);
+  expect(rgb(152, 142)).toBe(0xffffff);
+  expect(rgb(222, 142)).toBe(0xff00ff);
+  expect(rgb(292, 142)).toBe(0xff00ff);
+  expect(rgb(314, 164)).toBe(0x00ff00);
+  const hazards = s.sim.warnings.filter((w) => w.kind === "hazard").map((w) => w.text);
+  expect(hazards.some((t) => t.startsWith("clear with COLOR_TRANSPARENT on a paletted BufferedBitmap"))).toBe(true);
+  expect(hazards.some((t) => t.startsWith("fillRectangle with COLOR_TRANSPARENT on a paletted BufferedBitmap"))).toBe(true);
+  expect(s.sim.warnings.some((w) => w.text.includes("never drew"))).toBe(false);
+}, 60_000);

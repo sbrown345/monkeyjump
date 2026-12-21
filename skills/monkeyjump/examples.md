@@ -14,6 +14,7 @@ monkeyjump's `demos/` folder holds complete apps, each written around what the f
 | Palette animation, sheared strips, depth-sorted spheres, a tunnel | [Afterglow](https://github.com/sbrown345/monkeyjump/tree/main/demos/afterglow) | its README's table names the scene for each |
 | Mode 7 floors, blend-mode lighting, painted backdrops | [MJ Mirage](https://github.com/sbrown345/monkeyjump/tree/main/demos/mirage) | its README |
 | Sprite stacking, Mode 7 floor and ceiling, wave reflections, road hills, a jointed boss, palette-cycled water | [MJ Mirage 2](https://github.com/sbrown345/monkeyjump/tree/main/demos/mirage2) | its README |
+| Side-scrolling run-and-gun with ≤64×64 partial-alpha sprites, tap-to-shoot, layered explosions and A/B ping-pong WAV SFX | [MJ Firebridge](https://github.com/sbrown345/monkeyjump/tree/main/demos/firebridge) | `source/FirebridgeScene.mc`, `bake.ts` |
 | Two watches playing a game over ANT | [Tic-tac-toe](https://github.com/sbrown345/monkeyjump/tree/main/demos/tictactoe) | `source/GameChannel.mc`, `source/TicTacToeView.mc` and the README’s `--peer` replay |
 | Pairing a watch with a backend and syncing both ways | [convex-sync](https://github.com/sbrown345/monkeyjump/tree/main/demos/convex-sync) | its README, then [watch-security.md](watch-security.md) |
 

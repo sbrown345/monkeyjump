@@ -260,7 +260,7 @@ From a web search of the Garmin forums, Garmin's docs and GitHub (November 2026)
   - turning on anti-aliasing for a paletted buffer
   - drawing a buffer onto another whose palette doesn't match
 - **Reported to crash:** a 1×1 two-colour buffer (FR255, fenix 7).
-- **Paletted buffers:** `clear()` with a transparent colour gave black (fenix 8 Pro, SDK 9.2.0).
+- **Paletted buffers:** `clear()` with a transparent colour gave black (fenix 8 Pro, SDK 9.2.0). Confirmed and measured on the fenix 9 Pro in [Settled by MJ PalTest](#settled-by-mj-paltest-firmware-722-2026-12-21): `COLOR_TRANSPARENT` (`-1`) maps to `0xFFFFFF` in both `clear()` and `fillRectangle()`.
 - **Tile fonts:** a full screen of 6×6 custom-font tiles drew in about 275 ms on a vívoactive 4S. ([forum](https://forums.garmin.com/developer/connect-iq/f/discussion/339514/techniques-for-faster-pixel-level-drawing/1645945))
 - **Watchdog limits by device:** 80,000 bytecodes on the fenix 3, 120,000 on the fenix 5, 240,000 on the Epix Gen 2. The usual workaround is to split the work into batches and continue on a one-shot 50 ms timer.
 - **Not every device keeps the screen between updates.** Some newer devices (Venu, FR55) clear the screen on every `onUpdate`, unlike older ones and the simulator. The fenix 9 Pro clears it too ("Settled by build 75bafac48c"). ([bug report](https://forums.garmin.com/developer/connect-iq/i/bug-reports/bug-some-newer-devices-clear-the-screen-on-every-view-update-simulator-behaves-differently))
@@ -765,3 +765,14 @@ Anti-aliasing halves the cost everywhere. Clipping the polygon to the screen in 
 - **Anti-aliased seams:** the watch draws faint seams along slanted shared edges and none along horizontal ones. Its pixels show why: anti-aliased, a polygon's corners sit on pixel corners, so an edge at a whole-number y lies between two rows and a top edge is hard. mj now does the same, and draws the whole page as the watch does (see build f51d88cf3d).
 - **Input under load.** No press was lost. Input runs only between frames: a press arrives about 3 ms after the frame it came during. Everything queued runs in that gap (one gap between 250 ms frames delivered pressed, released, pressed), so a fast tapper's presses are late but not spread out. mj does the same.
 - **The watch's own screenshots** (BACK + LIGHT) save the whole 466×466 square, corners included, at 16 bits per pixel, in `GARMIN/ScreenShot`.
+
+## Settled by MJ PalTest (firmware 7.22, 2026-12-21)
+
+Atelier Astra drew a solid 107×107 black square behind its palette-relit explorer on the watch (`2026-12-21-10-25-26.BMP`) where mj showed transparency. Two 12-cell watch screenshots (`2026-12-21-10-45-17.BMP` and `2026-12-21-10-54-17.BMP`) tested paletted `BufferedBitmap` transparency across palette sizes (4, 16, 64, 196, 255 and 256 entries), clear/fill paths and both `drawBitmap` and `drawScaledBitmap`:
+
+- **`clear()` and `fillRectangle()` with `COLOR_TRANSPARENT` (`-1` = `0xFFFFFFFF`) on a paletted buffer write `0xFFFFFF` (white), not transparent.** Even with `BLEND_MODE_NO_BLEND`, `setColor(COLOR_TRANSPARENT, COLOR_TRANSPARENT)` followed by `clear()` or `fillRectangle()` matched the palette's white entry (`0xFFFFFF`). In Atelier Astra, `CANONICAL[255]` is `0xFFFFFF` and `livePalette()[255]` is `0x070307`, which truncates to pure black in RGB565.
+- **A fresh paletted buffer starts at palette index 0.** With `COLOR_TRANSPARENT` at index 0 and no `clear()`, both `drawBitmap` and `drawScaledBitmap` draw the untouched pixels transparently at 4, 196, 255 and 256 colours.
+- **Clearing to an opaque index-0 colour and swapping index 0 to `COLOR_TRANSPARENT` with `setPalette()` works.** Clearing a dirty buffer with `0x000000` (index 0), drawing opaque pixels, and calling `setPalette([COLOR_TRANSPARENT, ...])` rendered transparently with both `drawBitmap` and `drawScaledBitmap` across 4, 16, 64, 196, 255 and 256-entry palettes.
+- **Drawing a transparent paletted resource onto an opaque-palette buffer** (256-entry palette with `0x000000` at index 0, `drawBitmap` of a `disableTransparency="false"` resource, then `setPalette([COLOR_TRANSPARENT, ...])`) still produced opaque background pixels. Bake the source with opaque `0x000000` (`disableTransparency="true"`) when using the index-0 swap.
+
+mj now initializes paletted buffers to `palette[0]`, snaps `COLOR_TRANSPARENT` clears and `fillRectangle` calls on paletted buffers to `0xFFFFFF`, and emits a `hazard` warning naming the source line and workaround.

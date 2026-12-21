@@ -325,6 +325,7 @@ export class DcState {
     public sim: Simulator,
     public cv: Canvas,
     public isScreen: boolean,
+    public bitmap?: BitmapNat,
   ) {
     this.r = new Raster(cv);
     if (isScreen) this.r.quant = sim.profile.channelBits;
@@ -517,10 +518,15 @@ export function installGraphics(vm: VM, sim: Simulator) {
     fillRectangle: (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      if (st.fill.tex) st.r.fill([[N(a, 0), N(a, 1), N(a, 0) + N(a, 2), N(a, 1), N(a, 0) + N(a, 2), N(a, 1) + N(a, 3), N(a, 0), N(a, 1) + N(a, 3)]], st.fill, false);
-      else st.r.fillRect(N(a, 0), N(a, 1), N(a, 2), N(a, 3), st.fill);
+      let paint = st.fill;
+      if (st.bitmap?.paletted && !paint.tex && paint.color === 0) {
+        sim.warn("hazard", palettedTransparentHazard(sim.vm.where(), "fillRectangle"));
+        paint = { color: 0xffffffff };
+      }
+      if (paint.tex) st.r.fill([[N(a, 0), N(a, 1), N(a, 0) + N(a, 2), N(a, 1), N(a, 0) + N(a, 2), N(a, 1) + N(a, 3), N(a, 0), N(a, 1) + N(a, 3)]], paint, false);
+      else st.r.fillRect(N(a, 0), N(a, 1), N(a, 2), N(a, 3), paint);
       const box = { x0: N(a, 0), y0: N(a, 1), xEnd: N(a, 0) + N(a, 2), yEnd: N(a, 1) + N(a, 3) };
-      charge(sim, st, "Dc.fillRectangle", px0, st.fill, { area: boxArea(box), gpu: shapeWork(st, "Dc.fillRectangle", box, st.fill) });
+      charge(sim, st, "Dc.fillRectangle", px0, paint, { area: boxArea(box), gpu: shapeWork(st, "Dc.fillRectangle", box, paint) });
       return null;
     },
     drawPoint: (_vm, self, a) => {
@@ -574,6 +580,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const px0 = st.r.pixels;
       const b = bitmapOf(A(a, 4));
       drawResource(st, b);
+      snapPalette(b);
       const sx = N(a, 2) / b.canvas.w, sy = N(a, 3) / b.canvas.h;
       if (st.r.bitmapBlend !== 0) {
         sim.warn("hazard", `drawScaledBitmap at ${sim.vm.where()}: ignores setBlendMode on the watch and draws source-over; use drawBitmap or ARGB alpha instead`);
@@ -593,6 +600,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const px0 = st.r.pixels;
       const b = bitmapOf(A(a, 6));
       drawResource(st, b);
+      snapPalette(b);
       blit(st.r, b.canvas, N(a, 0) - N(a, 2), N(a, 1) - N(a, 3), { sx: N(a, 2), sy: N(a, 3), sw: N(a, 4), sh: N(a, 5) });
       charge(sim, st, "Dc.drawBitmap", px0, null, { price: onScreenPrice(st, b), gpu: onGpu(st, b, N(a, 0), N(a, 1), N(a, 4), N(a, 5)) });
       chargeSource(st, A(a, 6), b);
@@ -775,7 +783,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     },
     getDc: (vm, self) => {
       const nat = (self as MObj).nat as BitmapNat;
-      if (!nat.dc) nat.dc = new DcState(sim, nat.canvas, false).obj();
+      if (!nat.dc) nat.dc = new DcState(sim, nat.canvas, false, nat).obj();
       return nat.dc;
     },
     getWidth: (_vm, self) => (self as MObj).nat.canvas.w,
@@ -897,13 +905,22 @@ function paintOf(sim: Simulator, v: Value): Paint {
   return { color: c >>> 0 };
 }
 
+function palettedTransparentHazard(where: string, op: string): string {
+  return `${op} with COLOR_TRANSPARENT on a paletted BufferedBitmap (${where}): the watch treats COLOR_TRANSPARENT (-1) as 0xFFFFFF instead of transparent (MJ PalTest, firmware 7.22). Keep a fresh buffer, or clear to an opaque index-0 colour and swap index 0 to COLOR_TRANSPARENT with setPalette()`;
+}
+
 export function clearDc(sim: Simulator, st: DcState) {
   const c = st.r.clip;
   if (!st.isScreen && c.x0 === 0 && c.y0 === 0 && c.xEnd === st.cv.w && c.yEnd === st.cv.h) sim.overdraw?.begin(st.cv);
   const px0 = st.r.pixels;
   const blend = st.r.blend;
   st.r.blend = 1;
-  st.r.fillRect(0, 0, st.cv.w, st.cv.h, { color: st.bg ?? (st.cv.hasAlpha ? 0 : 0xff000000) });
+  let color = st.bg ?? (st.cv.hasAlpha ? 0 : 0xff000000);
+  if (st.bitmap?.paletted && st.bg === null) {
+    sim.warn("hazard", palettedTransparentHazard(sim.vm.where(), "clear"));
+    color = 0xffffffff;
+  }
+  st.r.fillRect(0, 0, st.cv.w, st.cv.h, { color });
   st.r.blend = blend;
   charge(sim, st, "Dc.clear", px0, null, { gpu: shapeWork(st, "Dc.clear", { x0: 0, y0: 0, xEnd: st.cv.w, yEnd: st.cv.h }) });
 }
@@ -978,7 +995,10 @@ function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
     sim.warn("device", `a ${depth}-bit BufferedBitmap (${vm.where()}) doesn't draw correctly on the ${sim.profile.name}: ${String(sim.profile.facts?.brokenColorDepthsFrom ?? "")}. This simulator draws it as if it worked.`);
   }
   const bmp = vm.newObject(vm.nativeClass("Toybox.Graphics.BufferedBitmap", "Toybox.Graphics.BitmapReference"));
-  const nat: BitmapNat = { canvas: new Canvas(w, h, true), kind: "buffered", paletted: !!pal, palette: paletteColours(pal) ?? undefined, paletteValue: pal ?? undefined };
+  const canvas = new Canvas(w, h, true);
+  const palette = paletteColours(pal) ?? undefined;
+  if (palette && palette[0] !== undefined) canvas.px.fill(palette[0]);
+  const nat: BitmapNat = { canvas, kind: "buffered", paletted: !!pal, palette, paletteValue: pal ?? undefined };
   bmp.nat = nat;
   const colors = nat.palette?.length ?? 0;
   const alpha = get("alphaBlending");
