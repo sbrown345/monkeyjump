@@ -107,6 +107,27 @@ function runWholeProbe(prg: string, device: string) {
   return s;
 }
 
+export function printProbeCompare(watchText: string, simText: string, device: string) {
+  const suite = probeSuite(device);
+  const log = parseProbeLog(watchText, suite.gridCaseNames);
+  const sim = parseProbeLog(simText, suite.gridCaseNames);
+  const pred = new Map(sim.loops.map((r) => [r.name, r.usPerUnit]));
+  console.log(`${"test".padEnd(34)} ${"watch µs".padStart(10)} ${"mj µs".padStart(10)}  mj/watch`);
+  for (const r of log.loops) {
+    const p = pred.get(r.name);
+    const ratio = p ? p / r.usPerUnit : NaN;
+    const flag = Math.abs(Math.log(ratio)) > Math.log(1.5) ? "  <-- off" : "";
+    console.log(`${r.name.padEnd(34)} ${r.usPerUnit.toFixed(1).padStart(10)} ${(p ?? NaN).toFixed(1).padStart(10)}  ${ratio.toFixed(2)}${flag}`);
+  }
+  console.log("\nasync / one-off (watch | mj):");
+  const keys = new Set([...Object.keys(log.async), ...Object.keys(log.once)]);
+  for (const k of keys) {
+    const w = [...(log.async[k] ?? []), ...(log.once[k] ?? [])];
+    const m = [...(sim.async[k] ?? []), ...(sim.once[k] ?? [])];
+    for (let i = 0; i < Math.max(w.length, m.length); i++) console.log(`${k.padEnd(20)} ${w[i] ?? "-"}\n${"".padEnd(20)} ${m[i] ?? "-"}`);
+  }
+}
+
 async function buildProbe(device: string) {
   setProbeDevice(device);
   const suite = probeSuite(device);
@@ -319,23 +340,8 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         throw new Error(`the last probe run in ${logPath} did not reach "#I done" (interrupted or crashed). Run MJ Probe to the end, or pass --partial to fit what is there.`);
       }
       if (sub === "compare") {
-        const s = runWholeProbe(prg, device);
-        const sim = parseProbeLog(s.sim.log.map((l) => l.text).join("\n"), suite.gridCaseNames);
-        const pred = new Map(sim.loops.map((r) => [r.name, r.usPerUnit]));
-        console.log(`${"test".padEnd(34)} ${"watch µs".padStart(10)} ${"mj µs".padStart(10)}  mj/watch`);
-        for (const r of log.loops) {
-          const p = pred.get(r.name);
-          const ratio = p ? p / r.usPerUnit : NaN;
-          const flag = Math.abs(Math.log(ratio)) > Math.log(1.5) ? "  <-- off" : "";
-          console.log(`${r.name.padEnd(34)} ${r.usPerUnit.toFixed(1).padStart(10)} ${(p ?? NaN).toFixed(1).padStart(10)}  ${ratio.toFixed(2)}${flag}`);
-        }
-        console.log("\nasync / one-off (watch | mj):");
-        const keys = new Set([...Object.keys(log.async), ...Object.keys(log.once)]);
-        for (const k of keys) {
-          const w = [...(log.async[k] ?? []), ...(log.once[k] ?? [])];
-          const m = [...(sim.async[k] ?? []), ...(sim.once[k] ?? [])];
-          for (let i = 0; i < Math.max(w.length, m.length); i++) console.log(`${k.padEnd(20)} ${w[i] ?? "-"}\n${"".padEnd(20)} ${m[i] ?? "-"}`);
-        }
+        console.log("# simulating MJ Probe for the compare table");
+        printProbeCompare(readFileSync(logPath, "utf8"), runWholeProbe(prg, device).sim.log.map((l) => l.text).join("\n"), device);
         return;
       }
       // Older builds have no saved loop list: their log prints every loop in order.
@@ -423,6 +429,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       // the difference, so chained frames match the watch exactly.
       const watchCh = Number(log.async.chainedFrames?.[0] ? kv(log.async.chainedFrames[0]).mean : NaN);
       if (Number.isFinite(watchCh) && merged.costs.framePresent) {
+        console.log("# simulating MJ Probe with the new costs, to calibrate the frame push");
         const simLog = parseProbeLog(runWholeProbe(prg, device).sim.log.map((l) => l.text).join("\n"), suite.gridCaseNames);
         const simCh = Number(simLog.async.chainedFrames?.[0] ? kv(simLog.async.chainedFrames[0]).mean : NaN);
         const mean = (l: { async: Record<string, string[]> }, k: string) => Number(l.async[k]?.[0] ? kv(l.async[k]![0]!).mean : NaN);

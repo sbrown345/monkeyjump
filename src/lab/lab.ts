@@ -18,7 +18,7 @@ import { LOOPS } from "../probe/suites.ts";
 import { Session } from "../session.ts";
 import { apiHas, loadApi } from "../api/apimir.ts";
 import { DEFAULT_DEVICE, loadProfile, type Cost } from "../sim/profile.ts";
-import { probeCli } from "../tools/probe.ts";
+import { printProbeCompare, probeBuild, probeCli } from "../tools/probe.ts";
 import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
 import { fitFinger } from "./finger.ts";
@@ -95,6 +95,38 @@ function benchRun(text: string, id: string): string | null {
   return null;
 }
 
+interface ProbeSim {
+  text: string;
+  stopped: string | null;
+}
+
+function simulateProbeRun(prg: string, device: string): ProbeSim {
+  const s = new Session(prg, { deviceId: device });
+  s.start();
+  const t0 = performance.now();
+  let at = 0;
+  const waitFor = (line: string) => {
+    s.sim.runUntil(s.sim.clock + 1800e6, () => {
+      for (; at < s.sim.log.length; at++) if (s.sim.log[at]!.text === line) return true;
+      return false;
+    });
+    at++;
+  };
+  const progress = (what: string) => console.log(`# simulated ${what} (${Math.round((performance.now() - t0) / 1000)} s)`);
+  const runBench = (b: Bench) => {
+    waitFor(`#B begin ${b.id}`);
+    if (b.input) s.run(b.input);
+    waitFor("#B done");
+    progress(b.id);
+  };
+  console.log(`# simulating MJ Probe and its benches once, for the compare table and every bench`);
+  for (const b of firstBenches) runBench(b);
+  waitFor("#I done");
+  progress("the probe");
+  for (const b of laterBenches) runBench(b);
+  return { text: s.sim.log.map((l) => l.text).join("\n"), stopped: s.sim.crash ? `${s.sim.crash.kind}: ${s.sim.crash.detail}` : null };
+}
+
 // Compare a bench's watch run with the same probe PRG in the simulator.
 // Traces: the bench's standalone app in Garmin's simulator as a third opinion.
 async function garminLines(device: string, b: Bench): Promise<Record<string, string>[]> {
@@ -106,22 +138,16 @@ async function garminLines(device: string, b: Bench): Promise<Record<string, str
   return benchLines(lines.join("\n"), b.key);
 }
 
-async function readTextBench(device: string, b: Bench, text: string): Promise<string> {
+async function readTextBench(device: string, b: Bench, text: string, sim: ProbeSim): Promise<string> {
   const run = benchRun(text, b.id);
   const watch = run ? benchLines(run, b.key) : [];
   if (!watch.length) return `${b.id}: no complete run in ${PROBE_LOG} yet (MJ Probe runs it after the probe; look for "#B done")`;
-  const s = new Session(PROBE_PRG, { deviceId: device });
-  s.start();
-  const done = () => benchRun(s.sim.log.map((l) => l.text).join("\n"), b.id) !== null;
-  if (b.input) {
-    s.sim.runUntil(s.sim.clock + 1800e6, () => s.sim.log.some((l) => l.text === `#B begin ${b.id}`));
-    s.run(b.input);
-  }
-  s.sim.runUntil(s.sim.clock + 1800e6, done);
-  const sim = done() ? benchLines(benchRun(s.sim.log.map((l) => l.text).join("\n"), b.id)!, b.key) : [];
+  const simRun = benchRun(sim.text, b.id);
+  const simRows = simRun ? benchLines(simRun, b.key) : [];
+  console.log(`# ${b.id}: running its app in Garmin's simulator`);
   const garmin = await garminLines(device, b);
   const rows = watch.map((w) => {
-    const m = sim.find((x) => x[b.key] === w[b.key]), g = garmin.find((x) => x[b.key] === w[b.key]);
+    const m = simRows.find((x) => x[b.key] === w[b.key]), g = garmin.find((x) => x[b.key] === w[b.key]);
     return { [b.key]: w[b.key], ...Object.fromEntries(b.metrics.map((k) => [k, { watch: w[k], sim: m?.[k] ?? null, garmin: g?.[k] ?? null }])) };
   });
   writeFileSync(join(labDir(device), `${b.id}.json`), JSON.stringify(rows, null, 2));
@@ -138,7 +164,7 @@ const caseLinesById = (run: string) => new Map([...run.matchAll(/^#Z (\d+) (.*)$
 
 // The fuzz stage: chunk checksums against Garmin's (built in at calibration),
 // then the cases of every chunk where the watch or this simulator differs.
-function readDigestBench(device: string, b: Bench, text: string): string {
+function readDigestBench(device: string, b: Bench, text: string, sim: ProbeSim): string {
   // A run that died part way (the app closed) still has every chunk up
   // to the one that killed it: read those.
   let run = benchRun(text, b.id);
@@ -157,11 +183,7 @@ function readDigestBench(device: string, b: Bench, text: string): string {
   if (!run) return `${b.id}: no complete run in ${PROBE_LOG} yet`;
   if (!cal) return `${b.id}: no calibration (run mj fuzz watch)`;
   const watch = benchLines(run, b.key), wz = caseLinesById(run);
-  const s = new Session(PROBE_PRG, { deviceId: device });
-  s.start();
-  const simText = () => s.sim.log.map((l) => l.text).join("\n");
-  s.sim.runUntil(s.sim.clock + 1800e6, () => benchRun(simText(), b.id) !== null);
-  const simRun = benchRun(simText(), b.id) ?? "";
+  const simRun = benchRun(sim.text, b.id) ?? "";
   const mz = caseLinesById(simRun);
   const known = readWatchCases();
   const garmin = (id: number) => cal.garmin[id] ?? null;
@@ -187,16 +209,13 @@ function readDigestBench(device: string, b: Bench, text: string): string {
   return out.join("\n");
 }
 
-function readBench(device: string, b: Bench, text: string): string {
+function readBench(device: string, b: Bench, text: string, probeSim: ProbeSim): string {
   const run = benchRun(text, b.id);
   const watch = run ? benchLines(run, b.key) : [];
   if (!watch.length) return `${b.id}: no complete run in ${PROBE_LOG} yet (MJ Probe runs it after the probe; look for "#B done")`;
-  const s = new Session(PROBE_PRG, { deviceId: device });
-  s.start();
-  const done = () => benchRun(s.sim.log.map((l) => l.text).join("\n"), b.id) !== null;
-  s.sim.runUntil(s.sim.clock + 1800e6, done);
-  if (!done()) return `${b.id}: the simulator did not finish the bench (${s.sim.crash ? s.sim.crash.kind + ": " + s.sim.crash.detail : "timed out"})`;
-  const sim = benchLines(benchRun(s.sim.log.map((l) => l.text).join("\n"), b.id)!, b.key);
+  const simRun = benchRun(probeSim.text, b.id);
+  if (!simRun) return `${b.id}: the simulator did not finish the bench (${probeSim.stopped ?? "timed out"})`;
+  const sim = benchLines(simRun, b.key);
   const rows = watch.map((w) => {
     const m = sim.find((x) => x[b.key] === w[b.key]);
     return { [b.key]: w[b.key], ...Object.fromEntries(b.metrics.map((k) => [k, { watch: Number(w[k]), sim: m ? Number(m[k]) : null, ratio: m ? Math.round((Number(m[k]) / Number(w[k])) * 100) / 100 : null }])) };
@@ -565,16 +584,20 @@ export const EXPERIMENTS: Experiment[] = [
       let fitError: Error | undefined;
       try {
         await probeCli(["read", PROBE_LOG], { device });
-        await probeCli(["compare", PROBE_LOG], { device });
-        out.push(`fitted profiles/${device}.json (see the compare table above)`);
       } catch (err) {
         fitError = err as Error;
         out.push(`probe: ${fitError.message}`);
       }
       const text = readFileSync(PROBE_LOG, "utf8");
+      const ran = [...text.matchAll(/^#I start .*build ([0-9a-f]+)/gm)].pop()?.[1];
+      const sim = simulateProbeRun((ran && probeBuild(ran)?.prg) || PROBE_PRG, device);
+      if (!fitError) {
+        printProbeCompare(text, sim.text, device);
+        out.push(`fitted profiles/${device}.json (see the compare table above)`);
+      }
       const kept = recordScreenKept(device, text);
       if (kept) out.push(kept);
-      for (const b of BENCHES) out.push(b.compare === "text" ? await readTextBench(device, b, text) : b.compare === "digest" ? readDigestBench(device, b, text) : readBench(device, b, text));
+      for (const b of BENCHES) out.push(b.compare === "text" ? await readTextBench(device, b, text, sim) : b.compare === "digest" ? readDigestBench(device, b, text, sim) : readBench(device, b, text, sim));
       if (fitError) throw new Error(`the probe fit failed, so this run isn't marked read:\n${out.join("\n")}`);
       return out.join("\n");
     },
