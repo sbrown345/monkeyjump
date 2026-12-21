@@ -1136,7 +1136,7 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the clean-room rule, local SDK setup, and how to submit bug reports, VM/API fixes, or measured device profiles (`profiles/<device>.json` from `mj lab push --device ID` / `mj lab read --device ID`).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the clean-room rule, and [AGENTS.md](AGENTS.md) for setup, checks and measuring a device profile (`profiles/<device>.json` from `mj lab push --device ID` / `mj lab read --device ID`).
 
 ## Future: environment builder
 
