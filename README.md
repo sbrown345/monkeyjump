@@ -4,6 +4,8 @@
 
 **Replay, test and profile Garmin Connect IQ apps from the command line.** Monkeyjump (`mj`) runs the `.prg` file Garmin's compiler produces and estimates frame time on a watch.
 
+monkeyjump is an independent project, not affiliated with or endorsed by Garmin ([details](#license)).
+
 <a href="https://github.com/sbrown345/wristwolf"><img src="assets/wristwolf.png" align="right" width="156" alt="WristWolf in mj. A door slides open on the first floor, revealing a guard on patrol."></a>
 
 The games and watch apps here are experiments. I built them to see how far I could push Connect IQ, and some are rough around the edges.
