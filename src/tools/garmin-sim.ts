@@ -27,11 +27,19 @@ function buildImage() {
   if (r.status !== 0) throw new Error(`podman couldn't build the container for Garmin's simulator:\n${r.stderr.trim().split("\n").slice(-5).join("\n")}`);
 }
 
+const XVFB_RUN = ["xvfb-run", "-a", "-s", "-screen 0 900x1100x24"];
+const hasDisplay = () => Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
+const hasXvfbRun = () => spawnSync("sh", ["-c", "command -v xvfb-run"]).status === 0;
+
 function startOnLinux(stderr: number): ChildProcess {
   const simulator = linuxSimulator();
   const missing = missingLibraries(simulator);
   const own = { detached: true, stdio: ["ignore", "ignore", stderr] as ["ignore", "ignore", number] };
-  if (!missing.length) return spawn(simulator, [], own);
+  if (!missing.length) {
+    if (hasDisplay()) return spawn(simulator, [], own);
+    if (!hasXvfbRun()) throw new Error("Garmin's simulator needs a display: set DISPLAY, or install xvfb (apt install xvfb) and mj runs it on a virtual one");
+    return spawn(XVFB_RUN[0]!, [...XVFB_RUN.slice(1), simulator], own);
+  }
   if (!hasPodman()) throw new Error(`Garmin's simulator needs ${missing.join(", ")}, which this system lacks. Install podman and mj runs it in a container`);
   buildImage();
   const ciq = join(homedir(), ".Garmin");
@@ -39,7 +47,7 @@ function startOnLinux(stderr: number): ChildProcess {
   return spawn("podman", [
     "run", "--rm", "--init", "--net=host", "-e", `HOME=${homedir()}`, "-v", `${ciq}:${ciq}:O`,
     ...(sdk.startsWith(ciq) ? [] : ["-v", `${sdk}:${sdk}:ro`]),
-    IMAGE, "xvfb-run", "-a", "-s", "-screen 0 900x1100x24", simulator,
+    IMAGE, ...XVFB_RUN, simulator,
   ], own);
 }
 

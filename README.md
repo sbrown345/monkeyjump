@@ -254,6 +254,35 @@ mj doctor
 
 The skill's first step runs `mj doctor` and walks the user through the remaining prerequisites: the SDK and device files from Garmin's SDK Manager (which need a Garmin account), Java, and libmtp for pushing to the watch.
 
+### In Docker or CI
+
+[matco/connectiq-tester](https://github.com/matco/connectiq-tester) is a Linux image with Connect IQ SDK 9.3.0, Garmin's device and font files (the fenix 9 Pro included), Java, Xvfb and Garmin's simulator. Add Bun and mj on top:
+
+```dockerfile
+FROM ghcr.io/matco/connectiq-tester:latest
+RUN apt-get update && apt-get -y install curl unzip git && apt-get clean
+RUN curl -fsSL https://bun.sh/install | bash
+ENV PATH=/root/.bun/bin:$PATH CIQ_SDK=/connectiq LANG=C.UTF-8
+RUN git clone https://github.com/sbrown345/monkeyjump.git /opt/monkeyjump \
+ && cd /opt/monkeyjump && bun install && bun link
+ENTRYPOINT []
+```
+
+Then run mj from your app's folder:
+
+```sh
+docker build -t mj-ciq .
+docker run --rm -v "$PWD":/app -w /app mj-ciq mj test .
+docker run --rm -v "$PWD":/app -w /app mj-ciq sh -c 'mj build . && mj diff bin/App.prg'
+```
+
+- **No display needed.** With no `DISPLAY`, mj starts Garmin's simulator under `xvfb-run`.
+- **Keep `LANG=C.UTF-8`.** Without a UTF-8 locale, Garmin's simulator prints `°` as `???`, and `mj diff` reports those lines as different.
+- **Signing key.** Each fresh container makes its own key. That's fine for tests. Set `CIQ_KEY` to your key's path to sign a build you will push to a watch.
+- **amd64 only.** On Apple Silicon, run it under Rosetta (with Colima: `colima start --vm-type vz --vz-rosetta`). A build takes 6–9 s there, against under 1 s on the Mac with the compiler warm. Garmin's simulator under Rosetta also prints three lines of `fixtures/semantics` differently from Garmin's simulator on macOS (`fmt.dBigFloat`, `dbl.toNumberSat` and `loc.lon200`); mj prints the same lines on both.
+
+The image includes Garmin's device and font files, which come from a separate image that republishes them; monkeyjump itself ships none.
+
 ## Using mj with your app
 
 `mj doctor [app dir]` checks the setup first: Bun, the SDK, Java, the device files, the signing key, whether the `mj` on your PATH and the skill point at this checkout, Garmin's simulator, the USB link to the watch, and a build and run of `fixtures/basic`. Given an app (or run in its folder), it also checks the app's watches are installed, says which one mj will use and what mj can't model on it, and whether the app has a release build and a `DIAGNOSTICS` switch. Each problem comes with its fix, and it exits 1 if one stops mj working.
