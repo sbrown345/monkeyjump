@@ -1164,3 +1164,5 @@ tools/mtp.py   libmtp front end
 MIT, see [LICENSE](LICENSE).
 
 Garmin, Connect IQ, fēnix and Monkey C are trademarks of Garmin Ltd. or its subsidiaries. monkeyjump is an independent project, not affiliated with or endorsed by Garmin. It needs Garmin's Connect IQ SDK, installed separately under Garmin's own licence, and includes none of it.
+
+Doom, Quake, Wolfenstein 3-D, Duke Nukem 3D, Rise of the Triad and Alone in the Dark, and the game art in their screenshots, belong to their respective owners. The MIT licence doesn't cover that art. The ports are unofficial fan projects, not affiliated with or endorsed by those owners, and this repo includes no game data.
