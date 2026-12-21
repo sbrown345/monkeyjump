@@ -1,0 +1,13 @@
+<resources>
+    <jsonData id="BoomBook" filename="boom.json"/>
+    <jsonData id="BossBook" filename="boss.json"/>
+    <jsonData id="DroneBook" filename="drone.json"/>
+    <jsonData id="HeroBook" filename="hero.json"/>
+    <jsonData id="Level0Book" filename="level0.json"/>
+    <jsonData id="Level1Book" filename="level1.json"/>
+    <jsonData id="PropsBook" filename="props.json"/>
+    <jsonData id="SkylineBook" filename="skyline.json"/>
+    <jsonData id="SmokeBook" filename="smoke.json"/>
+    <jsonData id="SoldierBook" filename="soldier.json"/>
+    <jsonData id="TrooperBook" filename="trooper.json"/>
+</resources>
