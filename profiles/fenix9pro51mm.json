@@ -6321,6 +6321,17 @@
       "source": "watch",
       "note": "per glyph, spaces free: 1 glyphs 540 µs, 2 glyphs 783 µs, 5 glyphs 1410 µs, 9 glyphs 1980 µs, 21 glyphs 4193 µs; fenix9pro51mm probe 2026-12-21"
     },
+    "Dc.drawText.custom": {
+      "us": 992.22,
+      "perChar": 54.54,
+      "source": "watch",
+      "note": "a font from resources, whatever its glyph size: 10 rows, columns and grids of 8 and 16 px tiles, off by 10% at most; fenix9pro51mm probe 2026-12-21"
+    },
+    "Dc.drawText.custom.line": {
+      "us": 178.57,
+      "source": "watch",
+      "note": "each further line in one call; fenix9pro51mm probe 2026-12-21"
+    },
     "Dc.getTextWidthInPixels": {
       "us": 307.07,
       "source": "watch",

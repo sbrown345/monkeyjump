@@ -4,7 +4,7 @@
 import { constants as zlibConstants, inflateSync } from "node:zlib";
 import { decode as decodeJPEG } from "jpeg-js";
 import { Canvas, decodePNG } from "../gfx/canvas.ts";
-import { Font, type BitmapFontLike, type BitmapGlyph } from "../gfx/font.ts";
+import { Font, type BitmapFontLike, type BitmapGlyph, RESOURCE_FONT } from "../gfx/font.ts";
 import { utf8KeepBom, type Prg } from "../prg/reader.ts";
 import type { Simulator } from "./sim.ts";
 import { oggOpusDurationUs } from "./sound.ts";
@@ -24,6 +24,8 @@ export interface BitmapFormat {
 }
 
 export const RES_TYPE = { BITMAP: 0, STRING: 1, FONT: 2, JSON: 3, ANIMATION: 4, AUDIO: 6 } as const;
+
+const SYMBOLS = 2 ** 32;
 
 export interface ResEntry {
   sym: number;
@@ -78,6 +80,7 @@ export function stringResource(prg: Prg, sym: number): string | null {
 export class Resources {
   bySymbol = new Map<number, ResEntry>();
   byTable = new Map<string, ResEntry[]>();
+  private idsByTable = new Map<string, Map<number, number>>();
   private bitmapCache = new Map<number, Canvas>();
   private dv: DataView | null = null;
   private buf: Uint8Array | null = null;
@@ -88,7 +91,18 @@ export class Resources {
     this.buf = r;
     this.dv = new DataView(r.buffer, r.byteOffset, r.byteLength);
     this.byTable = resourceTables(sim.prg);
-    for (const list of this.byTable.values()) for (const e of list) this.bySymbol.set(e.sym, e);
+    let tableNumber = 0;
+    for (const [name, list] of this.byTable) {
+      tableNumber++;
+      const ids = new Map<number, number>();
+      for (const e of list) {
+        const id = this.bySymbol.has(e.sym) ? tableNumber * SYMBOLS + e.sym : e.sym;
+        this.bySymbol.set(id, e);
+        ids.set(e.sym, id);
+      }
+      this.idsByTable.set(name, ids);
+    }
+    sim.vm.resourceId = (table, symbol) => this.idsByTable.get(table)?.get(symbol) ?? symbol;
   }
 
   type(sym: number): number {
@@ -171,7 +185,8 @@ export class Resources {
           return g;
         },
       };
-      const font = new Font({ file: `prg-font:${sym}`, emPx: 0 }, bitmap);
+      const font = new Font({ file: `${RESOURCE_FONT}${sym}`, emPx: 0 }, bitmap);
+      font.antiAliased = bpp > 1;
       this.fontCache.set(sym, font);
       return font;
     } catch {

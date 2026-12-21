@@ -548,6 +548,8 @@ export class VM {
     return () => cloneConst(root);
   }
 
+  resourceId: (table: string, symbol: number) => number = (_table, symbol) => symbol;
+
   initModules() {
     const visit = (m: MModule) => {
       if (m.initialized) return;
@@ -555,7 +557,11 @@ export class VM {
       if (m.init && m.init.pc >= 0) this.call(m.init, m, []);
     };
     const mods = [...this.moduleByOffset.values()];
-    for (const m of mods) if (m.path === "globals/Rez" || m.path.startsWith("globals/Rez/")) visit(m);
+    for (const m of mods) {
+      if (m.path !== "globals/Rez" && !m.path.startsWith("globals/Rez/")) continue;
+      visit(m);
+      for (const [name, v] of m.members) if (typeof v === "number") m.members.set(name, this.resourceId(m.name, v));
+    }
     for (const m of mods) visit(m);
     // Static variable initialisers (`static var x = new Foo()`) are the
     // <init> of each class's statics classdef; run them with the class as

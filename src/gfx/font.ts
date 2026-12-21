@@ -62,10 +62,13 @@ export interface BitmapFontLike {
   glyph(cp: number): BitmapGlyph;
 }
 
+export const RESOURCE_FONT = "prg-font:";
+
 export class Font {
   font: any = null;
   cft: BitmapFontLike | null = null;
   scale = 1;
+  antiAliased = false;
   ascent: number;
   descent: number;
   height: number;
@@ -92,6 +95,10 @@ export class Font {
       this.descent = spec.descent ?? Math.round(desc * this.scale);
       this.height = this.ascent + this.descent;
     }
+  }
+
+  get isResource(): boolean {
+    return this.spec.file.startsWith(RESOURCE_FONT);
   }
 
   get isBitmap(): boolean {

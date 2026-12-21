@@ -611,6 +611,19 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
       set("Dc.drawText", base, { perChar: round(perGlyph) }, `per glyph, spaces free: ${pts.map(([g, y]) => `${g} glyphs ${y.toFixed(0)} µs`).join(", ")}`);
     }
   }
+  {
+    const pts = ([[16, [1, 8, 29], 29], [8, [1, 8, 58], 58]] as const).flatMap(([px, rows, full]) => [
+      ...rows.map((n) => ({ test: `Dc.font.Tiles${px}.row${n}`, glyphs: n, lines: 1 })),
+      { test: `Dc.font.Tiles${px}.col${full}`, glyphs: full, lines: full },
+      { test: `Dc.font.Tiles${px}.grid${full}`, glyphs: full * full, lines: full },
+    ]).flatMap((p) => { const us = nat(p.test); return us === undefined ? [] : [{ ...p, us }]; });
+    if (pts.length >= 4) {
+      const [base, perGlyph, perLine] = nnls(pts.map((p) => [1 / p.us, p.glyphs / p.us, (p.lines - 1) / p.us]), pts.map(() => 1)) as [number, number, number];
+      const off = pts.map((p) => Math.abs((base + perGlyph * p.glyphs + perLine * (p.lines - 1)) / p.us - 1));
+      set("Dc.drawText.custom", base, { perChar: round(perGlyph) }, `a font from resources, whatever its glyph size: ${pts.length} rows, columns and grids of 8 and 16 px tiles, off by ${(100 * Math.max(...off)).toFixed(0)}% at most`);
+      set("Dc.drawText.custom.line", perLine, {}, "each further line in one call");
+    }
+  }
   const fills = [
     { key: "Dc.fillRectangle", small: "Dc.fillRectangle.small", big: "Dc.fillRectangle.half", smallPx: px("Dc.fillRectangle.small", 100), bigPx: px("Dc.fillRectangle.half", 108578) },
     { key: "Dc.fillCircle", small: "Dc.fillCircle.small", big: "Dc.fillCircle.big", smallPx: px("Dc.fillCircle.small", 314), bigPx: px("Dc.fillCircle.big", 125600) },

@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expandGridLines, fitAudioWarmth, fitCosts, parseProbeLog } from "../src/probe/fit.ts";
 import { GRID_CASE_NAMES } from "../src/probe/suites.ts";
 import { holdTimeline } from "../src/lab/lab.ts";
 import { fitPool, readPool } from "../src/lab/pool.ts";
+import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
 
 const run = (fw: string, build: string, ms: number) =>
   [`#I device 006-B4954-00 fw [${fw}] ciq [6, 0, 3]`, `#I start 2 steps, DUR 150, build ${build}`, `#P bc.loop 1000 ${ms}`, "#I done"].join("\n");
@@ -128,4 +131,14 @@ test("sortGrid fits Array.sort's base and per-compare cost from packed rows less
   const { costs } = fitCosts(log, new Map());
   expect(costs["Array.sort"]?.us).toBeCloseTo(30, -1);
   expect(costs["Array.sort.compare"]?.us).toBeCloseTo(2, 0);
+});
+
+test("the price of custom-font text agrees with the watch's own loops", () => {
+  const { costs } = loadProfile(DEFAULT_DEVICE);
+  const { raw } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.json`), "utf8")) as { raw: { loops: { name: string; usPerUnit: number }[] } };
+  const { us, perChar } = costs["Dc.drawText.custom"]!, line = costs["Dc.drawText.custom.line"]!.us;
+  for (const [name, glyphs, lines] of [["Tiles16.row1", 1, 1], ["Tiles16.row29", 29, 1], ["Tiles16.col29", 29, 29], ["Tiles16.grid29", 841, 29], ["Tiles8.row58", 58, 1]] as const) {
+    const watch = raw.loops.find((l) => l.name === `Dc.font.${name}`)!.usPerUnit;
+    expect(Math.abs((us + perChar! * glyphs + line * (lines - 1)) / watch - 1)).toBeLessThan(0.12);
+  }
 });

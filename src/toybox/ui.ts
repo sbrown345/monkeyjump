@@ -948,7 +948,9 @@ export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
     if (!font) sim.warn("font", "custom font resource could not be decoded: drawn with FONT_SMALL");
     const o = vm.newObject(vm.nativeClass("Toybox.WatchUi.FontResource"));
     o.nat = font ? { font } : { fontIndex: 2 };
-    return o;
+    const reference = vm.newObject(vm.nativeClass("Toybox.Graphics.FontReference"));
+    reference.nat = { ...o.nat, resource: o };
+    return reference;
   }
   sim.warn("resource", `resource type ${t} not supported yet`);
   return null;

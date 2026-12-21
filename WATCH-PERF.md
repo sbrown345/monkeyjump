@@ -135,6 +135,8 @@ The live numbers are the `Gpu.*` costs in `bun src/cli.ts profile`. `mj perf` sh
 - System FONT_SMALL costs about 170 µs per character on top of 350 per call. The font size barely matters: "Score 99" costs 1.7–1.8 ms in every system text font.
 - Number fonts cost per digit: MILD about 180, HOT about 330 and THAI_HOT about 420.
 - `drawText` takes a whole multi-line string in one call. A custom font whose glyphs are 16 px tiles costs about 60 µs a tile, so a full screen of 841 tiles in one call takes 50 ms.
+- With a custom font, a call costs about 1 ms before its first glyph, each further line in it 0.18 ms and each glyph 0.055 ms, whether the glyphs are 8 or 16 px (firmware 8.26; the fit is within 10% on ten probe loops). Put many short lines in one call. A font held with `.get()` hasn't been timed.
+- In Garmin's simulator a font takes room in the graphics pool. A four-level glyph up to 32 px wide takes 8 bytes a row, rounded up to 64, so 8 rows cost half of what 12 do.
 
 ## 8. Limits around a frame
 

@@ -631,6 +631,13 @@ class SemView extends WatchUi.View {
         p("textDims.lines", dims[1] > dc.getFontHeight(Graphics.FONT_SMALL));
         var sel = new WatchUi.Selectable({ :locX => 0, :locY => 0, :width => 10, :height => 10 });
         try { sel.setState(:bogus); p("sel.badState", "ok"); } catch (e) { p("sel.badState", exName(e)); }
+        p("res.sameName", (WatchUi.loadResource(Rez.JsonData.LauncherIcon) instanceof Dictionary) + " " + (WatchUi.loadResource(Rez.Drawables.LauncherIcon) instanceof Dictionary));
+        var shades = WatchUi.loadResource(Rez.Fonts.Shades);
+        p("font.get", shades has :get);
+        shades = shades.get();
+        var few = Graphics.createBufferedBitmap({ :width => 16, :height => 16, :palette => [0x000000, 0xFFFFFF] }).get().getDc();
+        try { few.drawText(0, 0, shades, "A", Graphics.TEXT_JUSTIFY_LEFT); p("font.aaPaletted", "ok"); } catch (e) { p("font.aaPaletted", exName(e) + " " + e.getErrorMessage()); }
+        p("font.lines", dc.getTextDimensions("A\nA", shades)[1]);
         p("done", 1);
     }
 

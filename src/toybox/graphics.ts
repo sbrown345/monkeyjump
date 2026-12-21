@@ -899,6 +899,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
     getHeight: (_vm, self) => (self as MObj).nat.canvas.h,
   });
 
+  vm.defFns(vm.nativeClass("Toybox.Graphics.FontReference", "Toybox.Graphics.ResourceReference"), { get: (_vm, self) => (self as MObj).nat.resource });
+
   const Tex = vm.nativeClass("Toybox.Graphics.BitmapTexture");
   vm.defFns(Tex, {
     initialize: (vm, self, a) => {
@@ -1012,6 +1014,7 @@ export function clearDc(sim: Simulator, st: DcState) {
 export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, fontV: Value, text: string, just: number, fg: number | null = st.fg, bg: number | null = st.bg) {
   const px0 = st.r.pixels;
   const font = fontFor(sim, fontV);
+  if (font.antiAliased && st.bitmap?.paletted) sim.vm.throwException("Toybox.Lang.Exception", "Anti-aliased font cannot be drawn to a paletted buffer");
   const lines = text.split("\n");
   const w = Math.max(...lines.map((l) => font.width(l)));
   const gap = font.isBitmap ? 3 : 0;
@@ -1053,9 +1056,10 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
     }
   }
   // Priced per glyph: spaces cost next to nothing on the watch.
-  let us = charge(sim, st, "Dc.drawText", px0, null, textWork(st, text, st.r.pixels - px0 - bgPixels));
+  const custom = font.isResource && !!sim.profile.costs["Dc.drawText.custom"];
+  let us = charge(sim, st, "Dc.drawText", px0, null, { ...textWork(st, text, st.r.pixels - px0 - bgPixels), price: custom ? "Dc.drawText.custom" : undefined });
   if (lines.length > 1) {
-    const more = sim.cost("Dc.drawText") * (lines.length - 1);
+    const more = sim.cost(custom ? "Dc.drawText.custom.line" : "Dc.drawText") * (lines.length - 1);
     sim.charge("Dc.drawText", more);
     us += more;
   }
