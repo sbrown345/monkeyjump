@@ -7,7 +7,8 @@ const resources: string[] = [];
 function save(name: string, w: number, h: number, body: string, size = w) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
   writeFileSync(`${root}/${name}.png`, new Resvg(svg, { fitTo: { mode: "width", value: size } }).render().asPng());
-  resources.push(`    <bitmap id="${name}" filename="${name}.png" automaticPalette="${name.startsWith("Bay")}"/>`);
+  const palette = name.startsWith("Bay") || name.startsWith("Turn");
+  resources.push(`    <bitmap id="${name}" filename="${name}.png" automaticPalette="${palette}"/>`);
 }
 
 const { sin, cos, PI, hypot, abs } = Math;
@@ -393,5 +394,25 @@ function village(angle: number) {
       .join("")
   );
 }
-for (let i = 0; i < 24; i++) save("Bay" + i, 400, 320, village((i * tau) / 24));
+const stops = 24;
+const steps = 6;
+const turns = Array.from({ length: stops * steps }, (_, i) => "Turn" + i);
+for (let i = 0; i < stops; i++) save("Bay" + i, 400, 320, village((i * tau) / stops));
+for (const [i, name] of turns.entries()) save(name, 400, 320, village((i * tau) / turns.length), 190);
+const rows = [];
+for (let i = 0; i < turns.length; i += 4) {
+  rows.push(turns.slice(i, i + 4).map((name) => "Rez.Drawables." + name).join(", "));
+}
+writeFileSync(
+  import.meta.dir + "/source/TurnArt.mc",
+  `import Toybox.Lang;
+
+module TurnArt {
+    const STEPS = ${steps};
+    var ids as Array<ResourceId> = [
+        ${rows.join(",\n        ")}
+    ] as Array<ResourceId>;
+}
+`,
+);
 writeFileSync(root + "/drawables.xml", `<drawables>\n${resources.join("\n")}\n</drawables>\n`);
