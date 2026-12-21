@@ -22,6 +22,7 @@ import { printProbeCompare, probeBuild, probeCli } from "../tools/probe.ts";
 import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
 import { fitFinger } from "./finger.ts";
+import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
 import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
 
 interface Experiment {
@@ -261,7 +262,7 @@ function writeCosts(path: string, fit: Record<string, Cost>): string {
 
 async function installDemo(device: string, dir: string, name: string): Promise<string> {
   const prg = join(dir, "bin", `${name}.prg`);
-  const b = await buildAsync(dir, { device, out: prg, release: true });
+  const b = await buildAsync(dir, { device, out: prg, release: true, tryDevice: true });
   if (!b.ok) throw new Error(`${name} didn't compile: ${b.errors.map((e) => e.message).join("; ") || b.raw}`);
   const r = await deviceRun(["push", prg]);
   if (!r.ok) throw new Error(`install failed: ${r.error}`);
@@ -549,6 +550,21 @@ export const EXPERIMENTS: Experiment[] = [
       if (!existsSync(log)) return "no MJ Feel log yet";
       const lines = readFileSync(log, "utf8").split("#V begin").at(-1)!.split(/\r?\n/).filter((l) => /^#[VHBC] /.test(l));
       return lines.join("\n") || "MJ Feel was opened, but no screen was used";
+    },
+  },
+  {
+    id: "glow",
+    title: "MJ Glow: does the screen drive a small bright shape harder than a full bright screen?",
+    minutes: 3,
+    watchInstructions: "Needs you, a phone and a dark room, about 3 minutes. On the watch, turn auto brightness off and set a middle brightness. Prop the phone so it can't move, with the watch filling most of the picture. Turn HDR video off, open MJ Glow, press DOWN once for the white circle, and lock focus and exposure on it with the exposure turned down until the white isn't blown out. Start filming, press START, keep still until it says 'done' (37 seconds), then stop filming. UP and DOWN turn the pages to look at by eye: small and full white, pure and softer green, colours, circles without and with a painted glow, greys. Copy the film to the Mac and run `bun tools/glow.ts FILM`.",
+    push: (device) => installDemo(device, GLOW_DIR, "MJGlow"),
+    async read(device, offline) {
+      await pullLog(GLOW_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${GLOW_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Glow log yet";
+      const run = parseGlowLog(readFileSync(log, "utf8"));
+      if (!run) return "MJ Glow has no finished film run in its log";
+      return `MJ Glow finished a film run of ${run.steps.length} steps. The result is in the film: bun tools/glow.ts FILM --log ${log} --device ${device}`;
     },
   },
   {
