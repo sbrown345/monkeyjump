@@ -625,7 +625,7 @@ export const EXPERIMENTS: Experiment[] = [
     title: "MJ Risk: watchdog, timers, stack, memory limits, WristDoom's sound bursts (crashes on purpose)",
     crashes: true,
     minutes: 5 + Math.round((BURST_CELLS.length * BURST_CELL_MS) / 60000),
-    watchInstructions: `When a crash is OK: open MJ Risk, press START for each test; reopen it after each crash. If the watch freezes, hold LIGHT ~15 s. Its last test, audioBurst, plays WristDoom's sounds in ${BURST_CELLS.length} settings of ${BURST_CELL_MS / 1000} s each (about ${Math.round((BURST_CELLS.length * BURST_CELL_MS) / 60000)} minutes) and needs nobody: lay the watch down and leave it until MJ Risk says "audioBurst survived". If the watch crashes or restarts, open MJ Risk again and press START: it carries on from the setting after the one that crashed.`,
+    watchInstructions: `When a crash is OK: open MJ Risk, press START for each test; reopen it after each crash. If the watch freezes, restart it from the controls menu's power button (never hold LIGHT: it starts an SOS). Its last test, audioBurst, plays WristDoom's sounds in ${BURST_CELLS.length} settings of ${BURST_CELL_MS / 1000} s each (about ${Math.round((BURST_CELLS.length * BURST_CELL_MS) / 60000)} minutes) and needs nobody: lay the watch down and leave it until MJ Risk says "audioBurst survived". If the watch crashes or restarts, open MJ Risk again and press START: it carries on from the setting after the one that crashed.`,
     async push(device) {
       await probeCli(["risky", "push"], { device });
       return "installed MJ Risk";

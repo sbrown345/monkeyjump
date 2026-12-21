@@ -469,7 +469,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       if (what === "push") {
         const r = await deviceRun(["push", RISKY_PRG]);
         console.log(JSON.stringify(r, null, 2));
-        console.log(`On the watch, when you can afford a crash: open MJ Risk, press START for each test (${RISKY.length} of them). Each is meant to crash; reopen MJ Risk after each one. If the watch freezes, hold LIGHT ~15 s. Then plug in: mj probe read-risky`);
+        console.log(`On the watch, when you can afford a crash: open MJ Risk, press START for each test (${RISKY.length} of them). Each is meant to crash; reopen MJ Risk after each one. If the watch freezes, restart it from the controls menu's power button (never hold LIGHT: it starts an SOS). Then plug in: mj probe read-risky`);
       }
       return;
     }

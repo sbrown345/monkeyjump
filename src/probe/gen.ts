@@ -1376,7 +1376,7 @@ class RiskView extends WatchUi.View {
         dc.drawText(${CX}, ${sc(175)}, Graphics.FONT_MEDIUM, mTests[mNext], Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(${CX}, ${sc(240)}, Graphics.FONT_XTINY, "START = run it. It is meant to crash.", Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(${CX}, ${sc(270)}, Graphics.FONT_XTINY, "Then reopen MJ Risk for the next one.", Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(${CX}, ${sc(300)}, Graphics.FONT_XTINY, "Frozen? hold LIGHT ~15 s to restart.", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(${CX}, ${sc(300)}, Graphics.FONT_XTINY, "Frozen? Controls menu, power button.", Graphics.TEXT_JUSTIFY_CENTER);
         dc.drawText(${CX}, ${sc(340)}, Graphics.FONT_XTINY, mMsg, Graphics.TEXT_JUSTIFY_CENTER);
     }
     function runNext() as Void {
