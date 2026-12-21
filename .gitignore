@@ -11,3 +11,4 @@ bin/
 *.ITD
 probe-risky/resources/audio/
 lab/hunt/
+__pycache__/
