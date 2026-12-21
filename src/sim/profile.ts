@@ -197,6 +197,8 @@ export interface DeviceButton {
 
 export type TimingTier = "measured" | "same-generation" | "older-generation";
 
+export type LongShiftRule = "halves" | "signedCount";
+
 export interface Profile {
   id: string;
   name: string;
@@ -236,6 +238,7 @@ export interface Profile {
   memSizes?: Record<string, number>; // per-kind object sizes measured by the probe
   facts?: Record<string, unknown>; // raw probe findings (timers, sensors, fonts...)
   screenKept?: boolean; // does the screen keep the last frame between onUpdates? undefined: not measured
+  longShift: LongShiftRule;
   glance?: { width: number; height: number; liveUpdates: boolean };
   boost?: Boost;
 }
@@ -604,6 +607,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     memSizes: cal.memSizes,
     facts: cal.facts,
     screenKept: typeof cal.facts?.screenKeptBetweenUpdates === "boolean" ? cal.facts.screenKeptBetweenUpdates : undefined,
+    longShift: cal.facts?.longShift === "signedCount" ? "signedCount" : "halves",
     sensor: { minListenerPeriodS: 1, maxListeners: 1, maxAccelRate: sim.sensorSampleRate?.maxAccelRate ?? 100 },
     audio: { sources: 1, queuesTones: false },
     ...(sim.glance?.contentArea && { glance: { width: sim.glance.contentArea.width, height: sim.glance.contentArea.height, liveUpdates: !!sim.glance.liveUpdates } }),

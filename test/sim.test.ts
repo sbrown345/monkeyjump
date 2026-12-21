@@ -564,12 +564,16 @@ describe("devices", () => {
 
   test("a timing kept from an older firmware says so", () => {
     const { measuredOn, costs } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.json`), "utf8")) as { measuredOn: { firmware: string }; costs: Record<string, Cost> };
-    const before = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.firmware-6.74.json`), "utf8")) as { costs: Record<string, Cost> };
-    for (const [key, cost] of Object.entries(costs)) {
-      const { olderFirmware: firmware, ...now } = cost;
-      const unchanged = JSON.stringify(now) === JSON.stringify(before.costs[key]);
-      expect([key, firmware]).toEqual([key, unchanged ? "6.74" : undefined]);
-      expect(firmware).not.toBe(measuredOn.firmware);
+    const costsOn = (firmware: string) => (JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.firmware-${firmware}.json`), "utf8")) as { costs: Record<string, Cost> }).costs;
+    const bare = (cost: Cost | undefined) => {
+      const { olderFirmware: _, ...rest } = cost ?? ({} as Cost);
+      return JSON.stringify(rest);
+    };
+    const kept = Object.entries(costs).filter(([, cost]) => cost.olderFirmware);
+    expect(kept.length).toBeGreaterThan(0);
+    for (const [key, cost] of kept) {
+      expect(cost.olderFirmware).not.toBe(measuredOn.firmware);
+      expect([key, bare(cost)]).toEqual([key, bare(costsOn(cost.olderFirmware!)[key])]);
     }
   });
 

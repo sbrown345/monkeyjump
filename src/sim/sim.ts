@@ -284,6 +284,7 @@ export class Simulator implements SimHost {
     this.ciq = opts.ciq ?? this.profile.ciqVersion;
     this.vm = new VM(this.prg);
     this.vm.host = this;
+    this.vm.longShift = this.profile.longShift;
     if (this.process !== "app") {
       const h = this.prg.header;
       const [data, code] = this.process === "background" ? [h.backgroundData, h.backgroundCode] : [h.glanceData, h.glanceCode];

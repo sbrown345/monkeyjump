@@ -4,6 +4,7 @@
 // The semantics are checked against Garmin's simulator output (fixtures/basic,
 // fixtures/semantics).
 
+import type { LongShiftRule } from "../sim/profile.ts";
 import { codePc, FIELD_STATIC, FIELD_HIDDEN, lineFor, SPACE, space, utf8KeepBom, VT, type ClassDef, type Prg } from "../prg/reader.ts";
 import {
   f32,
@@ -147,6 +148,7 @@ export class VM {
   frameSlots = DEFAULT_FRAME_SLOTS;
   hooks: VmHooks = {};
   host: SimHost | null = null;
+  longShift: LongShiftRule = "halves";
   lastObjectId = 0;
   // Breakpoints: hit(pc) runs before the instruction at any of these pcs.
   // null when none are set, so the loop pays one null check per opcode.
@@ -1387,8 +1389,8 @@ export class VM {
         case OP.XOR: v = x ^ y; break;
         case OP.SHL:
         case OP.SHR:
-          if (y < 0n || y > 63n) this.host?.differs?.("shift", `Long shifted by ${y} at ${this.where()}: Garmin's simulator masks the count to 0..63, the watch shifts in two 32-bit halves`);
-          v = op === OP.SHL ? longShl(x, Number(BigInt.asIntN(32, y))) : longShr(x, Number(BigInt.asIntN(32, y)));
+          if (y < 0n || y > 63n) this.host?.differs?.("shift", `Long shifted by ${y} at ${this.where()}: Garmin's simulator masks the count to 0..63, the watch ${this.longShift === "halves" ? "shifts in two 32-bit halves" : "reads the count's low byte as signed and shifts the other way when it is negative"}`);
+          v = this.longShift === "signedCount" ? longShiftSigned(x, Number(BigInt.asIntN(32, y)), op === OP.SHL) : op === OP.SHL ? longShl(x, Number(BigInt.asIntN(32, y))) : longShr(x, Number(BigInt.asIntN(32, y)));
           break;
         default: throw new VmError("Unexpected Type Error", `op ${op} on Long`);
       }
@@ -1576,14 +1578,23 @@ function armAsr(x: number, n: number): number {
   const c = n & 255;
   return c >= 32 ? (x < 0 ? -1 : 0) : x >> c;
 }
-// Long shifts, fitted to 288 results from the watch's fuzz stage (Nov 2026):
-// << is a 64-bit shift by the count's low byte (64..255 give 0, 256 shifts
-// by 0); >> runs on two 32-bit halves: a shortcut when the top half is 0,
-// else a signed n < 32 test (so Long.MIN >> -7 is -4294967296 and
-// Long.MIN >> 256 is 0x80000000FFFFFFFF).
+// Long shifts on the fenix 9 Pro, from its fuzz stage (profile facts.longShift).
+// "halves", 288 results on firmware 6.74 and 7.22: << is a 64-bit shift by the
+// count's low byte (64..255 give 0, 256 shifts by 0); >> runs on two 32-bit
+// halves: a shortcut when the top half is 0, else a signed n < 32 test (so
+// Long.MIN >> -7 is -4294967296 and Long.MIN >> 256 is 0x80000000FFFFFFFF).
+// "signedCount", 58 changed results on firmware 8.26: the count's low byte is
+// signed, and a negative one shifts the other way, << turning into >>> (so
+// -5l << -1 is 0x7FFFFFFFFFFFFFFD). Counts of 64 and more weren't tested.
 function longShl(x: bigint, n: number): bigint {
   const c = n & 255;
   return c >= 64 ? 0n : BigInt.asIntN(64, x << BigInt(c));
+}
+function longShiftSigned(x: bigint, n: number, left: boolean): bigint {
+  const c = (n << 24) >> 24;
+  if (c < 0) return -c >= 64 ? 0n : left ? BigInt.asIntN(64, BigInt.asUintN(64, x) >> BigInt(-c)) : BigInt.asIntN(64, x << BigInt(-c));
+  if (left) return c >= 64 ? 0n : BigInt.asIntN(64, x << BigInt(c));
+  return x >> BigInt(Math.min(c, 63));
 }
 function longShr(x: bigint, n: number): bigint {
   const lo = Number(BigInt.asIntN(32, x)), hi = Number(BigInt.asIntN(32, x >> 32n));

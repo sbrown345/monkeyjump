@@ -24,7 +24,7 @@ mj's frame times are predictions for the fenix 9 Pro, built from costs measured 
 
 ## What the fenix 9 Pro rewards
 
-Measured on the fenix 9 Pro 51 mm with firmware 7.22. WATCH-PERF.md has the numbers and the test behind each. The patterns:
+Measured on the fenix 9 Pro 51 mm with firmware 8.26. WATCH-PERF.md has the numbers and the test behind each. The patterns:
 
 - **A draw costs twice: the call, and the GPU's pixels.** A call takes at least 100 µs. The GPU draws behind the app, and what it hasn't finished when `onUpdate` returns is added to the frame: `Gpu.afterUpdate` in `mj perf`. `Gpu.wait` is the app waiting because the GPU is too far behind. If either is large, draw fewer pixels: clip layers hidden by the foreground, and drop full-screen layers. If both are small, draw with fewer calls.
 - **Every pixel of the bounding box counts**, transparent ones and the empty inside of an outline too. Crop the margins off a sprite.

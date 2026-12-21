@@ -30,18 +30,18 @@
 Preconditions: build `fixtures/findings`, `fixtures/basic` and `demos/raycrawl`. `fixtures/findings` sets which waste to show through `set view.…` knobs. Its test, `test/findings.test.ts`, lists each kind with a script that triggers it and one that doesn't.
 
 - **No findings.** Run `bun src/cli.ts run fixtures/basic "wait 1s; perf"`. It prints `findings: none over 10 frames since launch`.
-- **Identical frames.** Run `bun src/cli.ts run fixtures/findings "wait 1s; perf"`. It prints `unchangedFrames 19, 22 ms each` at `requestUpdate at source/Findings.mc:30`.
+- **Identical frames.** Run `bun src/cli.ts run fixtures/findings "wait 1s; perf"`. It prints `unchangedFrames 19, 21.7 ms each` at `requestUpdate at source/Findings.mc:30`.
 - **Buffers redrawn to the same pixels.** Run `bun src/cli.ts run fixtures/findings "set view.animate true; set view.buffer 1; wait 1s; perf"`. It prints `redrawnBuffers 19` at `source/Findings.mc:59`.
-- **Long frames.** Run `bun src/cli.ts run fixtures/findings "set view.spin 10000; wait 500ms; press enter; wait 500ms; perf"`. It prints `unchangedFrames 15`, `droppedTicks 5` and `inputLatency 1`.
+- **Long frames.** Run `bun src/cli.ts run fixtures/findings "set view.spin 10000; wait 500ms; press enter; wait 500ms; perf"`. It prints `unchangedFrames 14`, `droppedTicks 8` and `inputLatency 1`.
 - **A real app.**
   - Run `bun src/cli.ts run demos/raycrawl "wait 1s; press enter; wait 1s; press down; wait 1s" --trace out/visuals/raycrawl-trace.json`.
-  - The summary reads `42 frames timed, the slowest 24 with call and draw spans`, with 42 frames bound by work.
-  - It lists `unchangedFrames 26` at `RayCrawl.mc:347`, `inputLatency 2`, and `repeatedText` for `"117 cols  0.0 fps"`.
+  - The summary reads `40 frames timed, the slowest 24 with call and draw spans`, with 40 frames bound by work.
+  - It lists `unchangedFrames 24` at `RayCrawl.mc:347`, `inputLatency 2`, and `repeatedText` for `"117 cols  0.0 fps"`.
   - Open `out/visuals/raycrawl-trace.json.frames/10.png`. It shows the brick corridor with `bench 1/4`.
   - Check the JSON with `bun -e`: it parses, and its `traceEvents` include `X`, `s`/`t`/`f` flows, `i` instants and `O` screenshots.
 - **What-if.**
   - Run `bun src/cli.ts perf demos/raycrawl "wait 3s"`. Frame ms p50 is about 87, and every frame is bound by work.
-  - Add `--assume 'RayView.onUpdate=0'`. Frame ms p50 is 22, the floor, and the cost table has an `assumed RayView.onUpdate … assumed` row.
+  - Add `--assume 'RayView.onUpdate=0'`. Frame ms p50 is 21.7, the floor, and the cost table has an `assumed RayView.onUpdate … assumed` row.
   - `prof … --assume … --ratchet out/x.json` (with or without `--write-ratchet`) errors with `--assume makes a hypothetical run`.
   - `--assume 'RayView.nope=0'` errors and lists the nearest names, such as `RayView.move`.
 - **Profiler and ratchet.**

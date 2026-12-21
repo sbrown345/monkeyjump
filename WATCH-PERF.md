@@ -1,6 +1,6 @@
 # How the fenix 9 Pro spends time drawing
 
-**Measured on:** fenix 9 Pro 51 mm (`fenix9pro51mm`), firmware 7.22, Connect IQ 6.0.3, MJ Probe build a6e56f44b3, December 2026. That holds for every figure in sections 1 to 8 unless the line says otherwise. Other watches, and other firmware, can differ.
+**Measured on:** fenix 9 Pro 51 mm (`fenix9pro51mm`), firmware 8.26, Connect IQ 6.0.4, MJ Probe build 979894c390, December 2026. That holds for every figure in sections 1 to 8 unless the line says otherwise. Other watches, and other firmware, can differ.
 
 The fenix 9 Pro doesn't behave like a 486, a console or a phone. Monkey C is
 slow, but the drawing calls behind it are fast native code with odd costs of
@@ -15,11 +15,13 @@ How to read the figures:
 - **A loop of big shapes also waits for the GPU**, so its figure is what a screen full of them costs, not what one call keeps the app. [The GPU draws behind the app](#the-gpu-draws-behind-the-app) separates the two.
 - **Sections titled "Settled by" are dated records.** Each names the firmware it ran on. Sections 1 to 8 are newer and win where they disagree.
 - **Firmware 6.74 and 7.22 cost nearly the same.** 678 loop tests ran on both. The median changed by 0%, the middle 80% by 5% at most, and 12 by more than 15%. Among those, `loadResource` fell from 8.8 to 1.8 ms, `getDeviceSettings` rose from 18 to 27 ms, and a 233×233 or 311×311 buffer scaled to the full screen rose from 350 µs to 1.5 and 1.9 ms.
+- **Firmware 7.22 and 8.26 cost nearly the same too.** 697 loop tests ran on both (build 979894c390 on 8.26, a6e56f44b3 on 7.22). The median changed by 0%, and 11 by more than 15%. A 156×156 or 311×311 buffer scaled to the full screen fell back from 1.6 and 1.9 ms to 350 µs, `getDeviceSettings` fell from 27 to 22 ms, a 16-pixel-wide texture strip from 519 to 373 µs, and `format` rose from 46 to 56 µs. Two rose alone while their neighbours held still, a 64-pixel polygon into a 233×233 buffer (826 to 1,195 µs) and a half arc at r230 (1,136 to 1,585 µs): one run each, so not yet confirmed. The frame floor went from 22.0 to 21.7 ms and the push from 3.0 to 3.2 ms (MJ Speed).
 
 | Runs | Firmware |
 |---|---|
 | MJ Probe builds up to f51d88cf3d, MJ Risk, MJ Persist, MJ Hold (to 2026-11-23) | 6.74 |
 | MJ Probe builds 849d5007e1 and a6e56f44b3, MJ Size, MJ Drag, MJ Film, MJ Pool, MJ Speed, MJ Finger (from 2026-11-24) | 7.22 |
+| MJ Probe build 979894c390, MJ Film, MJ Speed (from 2026-12-21) | 8.26 |
 
 mj checks an app against these patterns as it runs: `mj perf` and `--trace` list
 findings (identical frames, buffers redrawn to the same pixels, dropped timer
@@ -138,7 +140,7 @@ The live numbers are the `Gpu.*` costs in `bun src/cli.ts profile`. `mj perf` sh
 
 - The SDK lists 240,000 bytecodes per callback. [MJ Risk](README.md#what-the-probe-runs-found) put the watchdog between 195,000 and 260,000 on firmware 6.74.
 - The SDK lists 786,432 bytes (768 KiB) for a watch app. MJ Probe saw 781,976 bytes (about 764 KiB) in `System.getSystemStats().totalMemory`. Bitmap pixels live in a separate graphics pool.
-- The minimum interval between updates is 22.0 ms on firmware 7.22, about 45 fps. A busy frame takes its callback time, the GPU's time still left when it returns, and a push of 3 ms. With one clear that is about 7.4 ms after the callback.
+- The minimum interval between updates is 21.7 ms on firmware 8.26 (22.0 on 7.22), about 46 fps. A busy frame takes its callback time, the GPU's time still left when it returns, and a push of 3.2 ms. With one clear that is about 7.4 ms after the callback.
 - The shortest timer period is 50 ms.
 
 ### Graphics memory
