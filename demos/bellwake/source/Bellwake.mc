@@ -20,7 +20,7 @@ const WALK_RADIUS = 3.45;
 const TRUNK_CLEARANCE = 0.45;
 const WALK_SPEED = 2.5;
 const JUMP_MS = 640;
-const MAX_TURN_STOPS = 6;
+const SWIPE_STOPS = 3;
 
 class BellwakeApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
@@ -111,17 +111,18 @@ class BellwakeView extends WatchUi.View {
             mRemaining = mRemaining % TurnArt.STEPS;
         }
         var travel = mRemaining + stops * TurnArt.STEPS;
-        if (travel.abs() <= MAX_TURN_STOPS * TurnArt.STEPS) {
+        if (travel.abs() <= 2 * SWIPE_STOPS * TurnArt.STEPS) {
             mRemaining = travel;
             WatchUi.requestUpdate();
         }
     }
 
     private function advanceCamera() as Void {
-        var direction = mRemaining > 0 ? 1 : -1;
+        var stride = mRemaining.abs() > (SWIPE_STOPS + 1) * TurnArt.STEPS ? 2 : 1;
+        var delta = mRemaining > 0 ? stride : -stride;
         var count = mTurnFrames.size();
-        mStep = (mStep + count + direction) % count;
-        mRemaining -= direction;
+        mStep = (mStep + count + delta) % count;
+        mRemaining -= delta;
         mIndex = mStep / TurnArt.STEPS;
         mAngle = mStep.toFloat() / TurnArt.STEPS * 2.0 * Math.PI / mBays.size();
         mCos = Math.cos(mAngle).toFloat();
@@ -279,8 +280,8 @@ class BellwakeInput extends WatchUi.InputDelegate {
 
     function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
         var direction = event.getDirection();
-        if (direction == WatchUi.SWIPE_LEFT) { mView.turn(3); }
-        else if (direction == WatchUi.SWIPE_RIGHT) { mView.turn(-3); }
+        if (direction == WatchUi.SWIPE_LEFT) { mView.turn(SWIPE_STOPS); }
+        else if (direction == WatchUi.SWIPE_RIGHT) { mView.turn(-SWIPE_STOPS); }
         else { return false; }
         return true;
     }
