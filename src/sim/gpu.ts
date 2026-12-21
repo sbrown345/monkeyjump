@@ -30,16 +30,35 @@ export interface GpuWork {
   share: number;
 }
 
-export function gpuWork(d: GpuDraw, costs: Record<string, Cost>, price = pricesIn(costs)): GpuWork {
-  const perList = costs[d.key]?.perList;
-  let us = price(d.key, { pixels: d.pixels, rows: d.rows });
-  if (d.image) {
-    const { key, pixels, sine, bilinear } = d.image;
-    const rate = price(key, { pixels }) + price("Gpu.image.rotation", { pixels }) * sine;
-    us += bilinear ? Math.hypot(rate, price("Gpu.image.bilinear", { pixels })) : rate;
+export function gpuWork(d: GpuDraw, costs: Record<string, Cost>, price?: PriceOf): GpuWork {
+  const c = costs[d.key];
+  const perList = c?.perList;
+  let us: number;
+  if (price) {
+    us = price(d.key, { pixels: d.pixels, rows: d.rows });
+    if (d.image) {
+      const { key, pixels, sine, bilinear } = d.image;
+      const rate = price(key, { pixels }) + price("Gpu.image.rotation", { pixels }) * sine;
+      us += bilinear ? Math.hypot(rate, price("Gpu.image.bilinear", { pixels })) : rate;
+    }
+    if (d.discardedPixels) us += price("Dc.clipDiscard", { pixels: d.discardedPixels });
+  } else {
+    us = c ? costOf(c, { pixels: d.pixels, rows: d.rows }) : 0;
+    if (d.image) {
+      const { key, pixels, sine, bilinear } = d.image;
+      const ci = costs[key], cr = costs["Gpu.image.rotation"];
+      const rate = (ci ? costOf(ci, { pixels }) : 0) + (cr ? costOf(cr, { pixels }) : 0) * sine;
+      if (bilinear) {
+        const cb = costs["Gpu.image.bilinear"];
+        us += Math.hypot(rate, cb ? costOf(cb, { pixels }) : 0);
+      } else us += rate;
+    }
+    if (d.discardedPixels) {
+      const cd = costs["Dc.clipDiscard"];
+      if (cd) us += costOf(cd, { pixels: d.discardedPixels });
+    }
   }
-  if (d.discardedPixels) us += price("Dc.clipDiscard", { pixels: d.discardedPixels });
-  return { us: Math.max(0, us), share: perList ? d.count / perList : 0 };
+  return { us: us > 0 ? us : 0, share: perList ? d.count / perList : 0 };
 }
 
 export function presentUs(startUs: number, nowUs: number, gpuUs: number, costs: Record<string, Cost>): { us: number; floorWaitUs: number } {
@@ -87,24 +106,49 @@ export class Gpu {
 
 type Point = readonly [number, number];
 
+const clipX0 = new Float64Array(16), clipY0 = new Float64Array(16);
+const clipX1 = new Float64Array(16), clipY1 = new Float64Array(16);
+
 // The area of a convex quad inside a clip rectangle.
 export function clippedArea(quad: Point[], clip: { x0: number; y0: number; xEnd: number; yEnd: number }): number {
-  let out = quad;
-  for (const [axis, limit, sign] of [[0, clip.x0, 1], [0, clip.xEnd, -1], [1, clip.y0, 1], [1, clip.yEnd, -1]] as const) {
-    const next: Point[] = [];
-    out.forEach((p, i) => {
-      const q = out[(i + 1) % out.length]!;
-      const dp = (p[axis] - limit) * sign, dq = (q[axis] - limit) * sign;
-      if (dp >= 0) next.push(p);
+  let n = quad.length;
+  for (let i = 0; i < n; i++) {
+    clipX0[i] = quad[i]![0];
+    clipY0[i] = quad[i]![1];
+  }
+  let inX = clipX0, inY = clipY0, outX = clipX1, outY = clipY1;
+  for (let pass = 0; pass < 4; pass++) {
+    if (n === 0) return 0;
+    const axis = pass >> 1;
+    const limit = pass === 0 ? clip.x0 : pass === 1 ? clip.xEnd : pass === 2 ? clip.y0 : clip.yEnd;
+    const sign = (pass & 1) === 0 ? 1 : -1;
+    let m = 0;
+    for (let i = 0; i < n; i++) {
+      const j = i + 1 < n ? i + 1 : 0;
+      const px = inX[i]!, py = inY[i]!, qx = inX[j]!, qy = inY[j]!;
+      const dp = ((axis === 0 ? px : py) - limit) * sign;
+      const dq = ((axis === 0 ? qx : qy) - limit) * sign;
+      if (dp >= 0) {
+        outX[m] = px;
+        outY[m] = py;
+        m++;
+      }
       if (dp * dq < 0) {
         const t = dp / (dp - dq);
-        next.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
+        outX[m] = px + t * (qx - px);
+        outY[m] = py + t * (qy - py);
+        m++;
       }
-    });
-    out = next;
+    }
+    n = m;
+    const tx = inX; inX = outX; outX = tx;
+    const ty = inY; inY = outY; outY = ty;
   }
-  return Math.abs(out.reduce((sum, p, i) => {
-    const q = out[(i + 1) % out.length]!;
-    return sum + p[0] * q[1] - q[0] * p[1];
-  }, 0)) / 2;
+  if (n < 3) return 0;
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const j = i + 1 < n ? i + 1 : 0;
+    sum = sum + inX[i]! * inY[j]! - inX[j]! * inY[i]!;
+  }
+  return Math.abs(sum) / 2;
 }

@@ -69,10 +69,17 @@ export function costMeasured(p: Profile, key: string): boolean {
   return p.costsFrom === p.id && costBehind(p.costs, key)?.source === "watch";
 }
 
-export function costOf(c: Cost, extra: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number } = {}): number {
+export function costOf(c: Cost, extra?: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number }): number {
+  if (!extra) return c.curve ? c.us + curveAt(c.curve, 0) : c.us;
+  let total = c.us;
   const px = extra.pixels ?? 0;
-  const pixelPart = c.curve ? curveAt(c.curve, px) : (c.perPixel ?? 0) * Math.min(px, c.maxPixels ?? Infinity);
-  return c.us + (c.perVertex ?? 0) * (extra.vertices ?? 0) + pixelPart + (c.perRow ?? 0) * (extra.rows ?? 0) + (c.perChar ?? 0) * (extra.chars ?? 0) + (c.perByte ?? 0) * (extra.bytes ?? 0);
+  if (c.curve) total += curveAt(c.curve, px);
+  else if (c.perPixel && px) total += c.perPixel * (c.maxPixels !== undefined && px > c.maxPixels ? c.maxPixels : px);
+  if (c.perVertex && extra.vertices) total += c.perVertex * extra.vertices;
+  if (c.perRow && extra.rows) total += c.perRow * extra.rows;
+  if (c.perChar && extra.chars) total += c.perChar * extra.chars;
+  if (c.perByte && extra.bytes) total += c.perByte * extra.bytes;
+  return total;
 }
 
 // Every number says where it came from. "watch" = measured on the user's

@@ -26,6 +26,9 @@ export interface Fn {
   native?: NativeImpl;
   costUs?: number;
   arity?: number;
+  costKey?: string;
+  ownerCostKey?: string;
+  isPrim?: boolean;
 }
 
 export class MClass {
@@ -260,7 +263,7 @@ export type Value =
   | MMethod;
 
 export function isFn(v: unknown): v is Fn {
-  return typeof v === "object" && v !== null && "pc" in v && "owner" in v && !(v instanceof MObj);
+  return typeof v === "object" && v !== null && (v as Fn).pc !== undefined && !(v instanceof MObj);
 }
 
 export const f32 = Math.fround;

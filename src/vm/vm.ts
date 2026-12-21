@@ -124,6 +124,7 @@ function nativeArgcError(fn: Fn, got: number): never {
 }
 
 const NOOP_INIT: Fn = { name: "<init>", owner: null, pc: -1, native: () => null };
+const EMPTY_ARGS: Value[] = [];
 
 export class VM {
   code: Uint8Array;
@@ -161,6 +162,21 @@ export class VM {
   scope: { process: string; data: number; code: number } | null = null;
 
   toyboxSym = -2;
+  private toyboxBySym = new Map<number, MModule | MClass>();
+  private langMod: MModule | null = null;
+  private clsNumber: MClass | null = null;
+  private clsFloat: MClass | null = null;
+  private clsDouble: MClass | null = null;
+  private clsLong: MClass | null = null;
+  private clsChar: MClass | null = null;
+  private clsBoolean: MClass | null = null;
+  private clsString: MClass | null = null;
+  private clsArray: MClass | null = null;
+  private clsByteArray: MClass | null = null;
+  private clsDict: MClass | null = null;
+  private clsSymbol: MClass | null = null;
+  private clsMethod: MClass | null = null;
+  private framePool: Frame[] = [];
   constructor(public prg: Prg) {
     this.code = prg.code;
     this.dv = new DataView(prg.code.buffer, prg.code.byteOffset, prg.code.byteLength);
@@ -193,6 +209,7 @@ export class VM {
     const name = path.slice(dot + 1);
     m = new MModule(name, path, parent);
     this.native.set(path, m);
+    if (path === "Toybox.Lang") this.langMod = m;
     if (parent) {
       const id = this.idOf(name);
       if (id >= 0) parent.members.set(id, m);
@@ -211,6 +228,20 @@ export class VM {
     c.native = {};
     c.init = NOOP_INIT;
     this.native.set(path, c);
+    switch (path) {
+      case "Toybox.Lang.Number": this.clsNumber = c; break;
+      case "Toybox.Lang.Float": this.clsFloat = c; break;
+      case "Toybox.Lang.Double": this.clsDouble = c; break;
+      case "Toybox.Lang.Long": this.clsLong = c; break;
+      case "Toybox.Lang.Char": this.clsChar = c; break;
+      case "Toybox.Lang.Boolean": this.clsBoolean = c; break;
+      case "Toybox.Lang.String": this.clsString = c; break;
+      case "Toybox.Lang.Array": this.clsArray = c; break;
+      case "Toybox.Lang.ByteArray": this.clsByteArray = c; break;
+      case "Toybox.Lang.Dictionary": this.clsDict = c; break;
+      case "Toybox.Lang.Symbol": this.clsSymbol = c; break;
+      case "Toybox.Lang.Method": this.clsMethod = c; break;
+    }
     const id = this.idOf(name);
     if (id >= 0) mod.members.set(id, c);
     // The compiler emits `Super.<init>` calls; native classes have none.
@@ -222,7 +253,9 @@ export class VM {
   defNative(owner: MClass | MModule, name: string, impl: NativeImpl, costUs?: number) {
     const id = this.idOf(name);
     if (id < 0) return;
-    owner.members.set(id, { name, owner, pc: -1, native: impl, costUs });
+    const ownerShort = owner.name.includes(".") ? owner.name.slice(owner.name.lastIndexOf(".") + 1) : owner.name;
+    const isPrim = ownerShort === "Number" || ownerShort === "Long" || ownerShort === "Float" || ownerShort === "Double" || ownerShort === "Char" || ownerShort === "Boolean";
+    owner.members.set(id, { name, owner, pc: -1, native: impl, costUs, costKey: `${ownerShort}.${name}`, ownerCostKey: `${ownerShort}.op`, isPrim });
   }
 
   defFns(owner: MClass | MModule, fns: Record<string, NativeImpl>) {
@@ -555,8 +588,20 @@ export class VM {
 
   classOf(v: Value): MClass | null {
     if (v instanceof MObj) return v.cls;
-    const path = "Toybox.Lang." + (v instanceof MMethod ? "Method" : typeName(v));
-    const c = this.native.get(path);
+    if (typeof v === "number") return this.clsNumber;
+    if (v instanceof MFloat) return this.clsFloat;
+    if (Array.isArray(v)) return this.clsArray;
+    if (typeof v === "string" || v instanceof String) return this.clsString;
+    if (typeof v === "boolean") return this.clsBoolean;
+    if (v instanceof MDict) return this.clsDict;
+    if (v instanceof Uint8Array) return this.clsByteArray;
+    if (v instanceof MLong) return this.clsLong;
+    if (v instanceof MDouble) return this.clsDouble;
+    if (v instanceof MChar) return this.clsChar;
+    if (v instanceof MSym) return this.clsSymbol;
+    if (v instanceof MMethod) return this.clsMethod;
+    if (v === null) return null;
+    const c = this.native.get("Toybox.Lang." + typeName(v));
     return c instanceof MClass ? c : null;
   }
 
@@ -565,7 +610,6 @@ export class VM {
     if (v instanceof MObj) {
       const own = v.f.get(sym);
       if (own !== undefined) return own;
-      if (v.f.has(sym)) return null;
       const m = v.cls.lookup(sym);
       if (m === undefined) return undefined;
       return isFn(m) ? new MMethod(m, v) : (m as Value);
@@ -574,7 +618,6 @@ export class VM {
       this.refuse(v, `${v.name}.${this.symName(sym)}`);
       const m = v.members.get(sym);
       if (m === undefined) {
-        if (v.members.has(sym)) return null;
         for (let p = v.parent; p; p = p.parent) {
           const x = p.members.get(sym);
           if (x !== undefined && x !== null) return isFn(x) ? new MMethod(x, p) : (x as Value);
@@ -674,15 +717,16 @@ export class VM {
   lookupScoped(self: Value, fn: Fn, sym: number, walk = true): Value {
     // The compiler leaves a null placeholder named Toybox in globals.
     if (sym === this.toyboxSym) return this.toybox;
-    const own = this.member(self, sym);
+    if (self === null) {
+      const tm = this.toyboxBySym.get(sym);
+      if (tm !== undefined) return tm;
+    }
+    const own = self !== null ? this.member(self, sym) : undefined;
     let nullVar = false;
     if (own === null && self instanceof MModule) nullVar = true;
     else if (own !== undefined) return own;
     // A name found in the function's own module costs like a field; one
     // found further out (globals, an enclosing module) pays the walk.
-    const walked = () => {
-      if (walk) this.host?.onScopeWalk?.();
-    };
     // Statics of the function's own class (a static function calling
     // another by bare name, whatever `self` is).
     if (fn.owner instanceof MClass && fn.owner !== (self instanceof MObj ? self.cls : null)) {
@@ -705,11 +749,11 @@ export class VM {
         continue;
       }
       if (v !== undefined) {
-        if (m !== fn.owner) walked();
+        if (m !== fn.owner && walk) this.host?.onScopeWalk?.();
         return isFn(v) ? new MMethod(v, m) : (v as Value);
       }
     }
-    walked();
+    if (walk) this.host?.onScopeWalk?.();
     // The modules of built-in superclasses: a class extending Test.Test sees
     // Toybox.Test's functions (the unit-test harness calls assertMessage).
     for (let c: MClass | null = fn.owner instanceof MClass ? fn.owner.parent : self instanceof MObj ? self.cls.parent : null; c; c = c.parent) {
@@ -723,9 +767,9 @@ export class VM {
     const t = this.toybox.members.get(sym);
     if (t !== undefined) return isFn(t) ? new MMethod(t, this.toybox) : (t as Value);
     // Toybox.Lang's classes and functions by bare name (Exception, format).
-    const lang = this.native.get("Toybox.Lang");
-    const lv = lang instanceof MModule ? lang.members.get(sym) : undefined;
-    if (lv !== undefined) return isFn(lv) ? new MMethod(lv, lang as MModule) : (lv as Value);
+    const lang = this.langMod;
+    const lv = lang ? lang.members.get(sym) : undefined;
+    if (lv !== undefined) return isFn(lv) ? new MMethod(lv, lang!) : (lv as Value);
     if (nullVar) return null;
     const name = this.symName(sym);
     if (name === "Toybox") return this.toybox;
@@ -736,7 +780,10 @@ export class VM {
     if (name.startsWith("Toybox_")) {
       const path = name.replace(/_/g, ".");
       const m = this.native.get(path);
-      if (m) return m;
+      if (m) {
+        this.toyboxBySym.set(sym, m);
+        return m;
+      }
       const dot = path.lastIndexOf(".");
       if (dot > 0 && this.host?.apiHas(path.slice(0, dot), path.slice(dot + 1)) && this.host.apiAllowed(path.slice(0, dot), path.slice(dot + 1))) {
         throw new VmError("Not Implemented in mj", `mj doesn't implement ${path} (check with \`mj has ${path}\`)`);
@@ -917,15 +964,39 @@ export class VM {
             st.push(typeof a === "number" && typeof b === "number" ? Math.imul(a, b) : this.arith(op, a, b));
             break;
           }
-          case OP.DIV:
-          case OP.MOD:
-          case OP.AND:
-          case OP.OR:
-          case OP.XOR:
-          case OP.SHL:
+          case OP.DIV: {
+            const b = st.pop()!, a = st.pop()!;
+            st.push(typeof a === "number" && typeof b === "number" && b !== 0 ? (a / b) | 0 : this.arith(op, a, b));
+            break;
+          }
+          case OP.MOD: {
+            const b = st.pop()!, a = st.pop()!;
+            st.push(typeof a === "number" && typeof b === "number" && b !== 0 ? (a % b) | 0 : this.arith(op, a, b));
+            break;
+          }
+          case OP.AND: {
+            const b = st.pop()!, a = st.pop()!;
+            st.push(typeof a === "number" && typeof b === "number" ? a & b : this.arith(op, a, b));
+            break;
+          }
+          case OP.OR: {
+            const b = st.pop()!, a = st.pop()!;
+            st.push(typeof a === "number" && typeof b === "number" ? a | b : this.arith(op, a, b));
+            break;
+          }
+          case OP.XOR: {
+            const b = st.pop()!, a = st.pop()!;
+            st.push(typeof a === "number" && typeof b === "number" ? a ^ b : this.arith(op, a, b));
+            break;
+          }
+          case OP.SHL: {
+            const b = st.pop()!, a = st.pop()!;
+            st.push(typeof a === "number" && typeof b === "number" && b >= 0 && b <= 31 ? (a << b) | 0 : this.arith(op, a, b));
+            break;
+          }
           case OP.SHR: {
             const b = st.pop()!, a = st.pop()!;
-            st.push(this.arith(op, a, b));
+            st.push(typeof a === "number" && typeof b === "number" && b >= 0 && b <= 31 ? a >> b : this.arith(op, a, b));
             break;
           }
           case OP.GETFIELD: {
@@ -946,21 +1017,27 @@ export class VM {
           case OP.CALL:
           case OP.CALLSELF0: {
             const n = op === OP.CALL ? code[pc++]! : 0;
-            let recv: Value;
-            let args: Value[];
-            if (n === 0) {
-              recv = loc[0]!;
-              args = [];
-            } else {
-              args = st.splice(st.length - n + 1, n - 1);
-              recv = st.pop()!;
+            const stLen = st.length;
+            const mIdx = stLen - n - 1;
+            const m = st[mIdx]!;
+            if (!(m instanceof MMethod)) {
+              st.length = mIdx;
+              throw new VmError("Unexpected Type Error", `cannot invoke ${describe(m)}`);
             }
-            const m = st.pop()!;
-            if (!(m instanceof MMethod)) throw new VmError("Unexpected Type Error", `cannot invoke ${describe(m)}`);
+            const recv = n === 0 ? loc[0]! : st[mIdx + 1]!;
             const fn = m.fn;
             const self = m.self instanceof MClass || m.self instanceof MModule ? recv : m.self;
             if (fn.native) {
-              if (fn.arity !== undefined && args.length !== fn.arity) nativeArgcError(fn, args.length);
+              const argc = n > 0 ? n - 1 : 0;
+              let args: Value[];
+              if (argc === 0) {
+                args = EMPTY_ARGS;
+              } else {
+                args = new Array<Value>(argc);
+                for (let k = 0; k < argc; k++) args[k] = st[mIdx + 2 + k]!;
+              }
+              st.length = mIdx;
+              if (fn.arity !== undefined && argc !== fn.arity) nativeArgcError(fn, argc);
               fr.pc = pc;
               this.ops += ops;
               limit -= ops;
@@ -976,9 +1053,25 @@ export class VM {
             if (frames.length >= this.maxDepth) throw new VmError("Stack Overflow Error", `call depth ${frames.length}`);
             fr.pc = pc;
             if (n > 1) this.host?.onCallArgs?.(n - 1);
-            args.unshift(self);
             const caller = fr;
-            fr = { fn, pc: fn.pc, opStart: fn.pc, locals: args, st: [] };
+            const nf = this.framePool.pop();
+            if (nf) {
+              nf.fn = fn;
+              nf.pc = fn.pc;
+              nf.opStart = fn.pc;
+              const nl = nf.locals;
+              nl.length = n > 0 ? n : 1;
+              nl[0] = self;
+              for (let k = 1; k < n; k++) nl[k] = st[mIdx + 1 + k]!;
+              nf.st.length = 0;
+              fr = nf;
+            } else {
+              const nl = new Array<Value>(n > 0 ? n : 1);
+              nl[0] = self;
+              for (let k = 1; k < n; k++) nl[k] = st[mIdx + 1 + k]!;
+              fr = { fn, pc: fn.pc, opStart: fn.pc, locals: nl, st: [] };
+            }
+            st.length = mIdx;
             if (profile) profile.functions.set(fn.pc, fn);
             this.reserve(fr, caller);
             frames.push(fr);
@@ -991,7 +1084,8 @@ export class VM {
           case OP.GETINDEX: {
             const i = st.pop()!;
             const a = st.pop()!;
-            st.push(this.aget(a, i));
+            if (Array.isArray(a) && typeof i === "number" && i >= 0 && i < a.length) st.push(a[i]!);
+            else st.push(this.aget(a, i));
             break;
           }
           case OP.SETINDEX:
@@ -999,7 +1093,8 @@ export class VM {
             const v = st.pop()!;
             const i = st.pop()!;
             const a = op === OP.SETINDEX ? st.pop()! : st[st.length - 1]!;
-            this.aput(a, i, v);
+            if (Array.isArray(a) && typeof i === "number" && i >= 0 && i < a.length) a[i] = v;
+            else this.aput(a, i, v);
             break;
           }
           case OP.GETLOCAL:
@@ -1041,7 +1136,12 @@ export class VM {
           }
           case OP.RETURN: {
             const r = st.length > 0 ? st.pop()! : null;
-            frames.pop();
+            const done = frames.pop()!;
+            if (this.framePool.length < 32) {
+              done.locals.length = 0;
+              done.st.length = 0;
+              this.framePool.push(done);
+            }
             this.callTrace?.leave();
             if (frames.length <= base) {
               return r;
@@ -1319,6 +1419,31 @@ export class VM {
   }
 
   arith(op: number, a: Value, b: Value): Value {
+    if (a instanceof MFloat) {
+      if (b instanceof MFloat || typeof b === "number") {
+        const x = a.v, y = typeof b === "number" ? b : b.v;
+        switch (op) {
+          case OP.ADD: return new MFloat(f32(x + y));
+          case OP.SUB: return new MFloat(f32(x - y));
+          case OP.MUL: return new MFloat(f32(x * y));
+          case OP.DIV:
+            if (y === 0) throw new VmError("Invalid Value", `${x} / 0`);
+            return new MFloat(f32(x / y));
+          default: this.typeError(op, a, b);
+        }
+      }
+    } else if (typeof a === "number" && b instanceof MFloat) {
+      const y = b.v;
+      switch (op) {
+        case OP.ADD: return new MFloat(f32(a + y));
+        case OP.SUB: return new MFloat(f32(a - y));
+        case OP.MUL: return new MFloat(f32(a * y));
+        case OP.DIV:
+          if (y === 0) throw new VmError("Invalid Value", `${a} / 0`);
+          return new MFloat(f32(a / y));
+        default: this.typeError(op, a, b);
+      }
+    }
     if (a instanceof MLong || b instanceof MLong || a instanceof MDouble || b instanceof MDouble) this.host?.onWideArith?.();
     if (typeof a === "number" && typeof b === "number") {
       switch (op) {
@@ -1415,7 +1540,13 @@ export class VM {
 
   compare(op: number, a: Value, b: Value): boolean {
     let x: number | bigint, y: number | bigint;
-    if (a instanceof MChar && b instanceof MChar) {
+    if (a instanceof MFloat && (b instanceof MFloat || typeof b === "number")) {
+      x = a.v;
+      y = typeof b === "number" ? b : b.v;
+    } else if (typeof a === "number" && b instanceof MFloat) {
+      x = a;
+      y = b.v;
+    } else if (a instanceof MChar && b instanceof MChar) {
       x = a.c;
       y = b.c;
     } else {

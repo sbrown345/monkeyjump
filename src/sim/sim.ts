@@ -17,7 +17,7 @@ import { installBle } from "../toybox/ble.ts";
 import { installWeather } from "../toybox/weather.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
-import { Canvas } from "../gfx/canvas.ts";
+import { Canvas, roundSpans } from "../gfx/canvas.ts";
 import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type Prg } from "../prg/reader.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
 import { installGraphics, DcState } from "../toybox/graphics.ts";
@@ -498,9 +498,9 @@ export class Simulator implements SimHost {
   charge(name: string, us: number, measuredWithPlayback = false) {
     this.nativeCharged = true;
     if (!(us > 0)) us = 0; // never move the clock backwards (or by NaN)
-    if (!measuredWithPlayback) {
+    if (!measuredWithPlayback && this.audio.playing !== null) {
       const slowdown = this.slowdown(name.startsWith("op.") ? "code" : "native");
-      us *= slowdown === 1 ? 1 : (this.profile.costs[name]?.playingFactor ?? slowdown);
+      if (slowdown !== 1) us *= this.profile.costs[name]?.playingFactor ?? slowdown;
     }
     this.cbNative += us;
     if (this.inAssumed) return;
@@ -519,7 +519,7 @@ export class Simulator implements SimHost {
   }
 
   gpuWork(draw: GpuDraw): GpuWork {
-    return gpuWork(draw, this.profile.costs, (key, size) => this.cost(key, size));
+    return gpuWork(draw, this.profile.costs, this.frameTrace ? (key, size) => this.cost(key, size) : undefined);
   }
 
   private tally(name: string, us: number) {
@@ -553,30 +553,30 @@ export class Simulator implements SimHost {
   // Counters used by the probe fit.
   nativeCalls = new Map<string, number>();
   strConcats = 0;
-  afterNative(_fn: Fn) {
-    this.nativeCalls.set(_fn.name, (this.nativeCalls.get(_fn.name) ?? 0) + 1);
+  afterNative(fn: Fn) {
+    this.nativeCalls.set(fn.name, (this.nativeCalls.get(fn.name) ?? 0) + 1);
     if (!this.nativeCharged) {
       // A measured entry for this exact call ("Dc.setClip",
       // "Graphics.createColor"...) wins over the generic native-call cost.
-      const key = _fn.owner ? `${_fn.owner.name.split(".").pop()}.${_fn.name}` : "";
-      const ownerKey = _fn.owner ? `${_fn.owner.name.split(".").pop()}.op` : "";
-      const own = key ? this.profile.costs[key] ?? (ownerKey ? this.profile.costs[ownerKey] : undefined) : undefined;
+      const key = fn.costKey ?? "";
+      const ownerKey = fn.ownerCostKey ?? "";
+      const costs = this.profile.costs;
+      const own = key ? costs[key] ?? (ownerKey ? costs[ownerKey] : undefined) : undefined;
       if (own) {
-        this.charge(key, Math.max(0, own.us));
-        this.frameTrace?.priced(this.profile.costs[key] ? key : ownerKey);
-      }
-      else if (isPrimNative(_fn)) {
+        this.charge(key, own.us > 0 ? own.us : 0);
+        if (this.frameTrace) this.frameTrace.priced(costs[key] ? key : ownerKey);
+      } else if (fn.isPrim ?? isPrimNative(fn)) {
         // A method on a Number, Float, Char... (abs, toNumber, equals): its
         // lookup and call are priced together as op.primMethod.
       } else {
-        const c = this.profile.costs.nativeCall;
+        const c = costs.nativeCall;
         if (c && c.us > 0) {
           this.charge("nativeCall", c.us);
           this.frameTrace?.priced("nativeCall");
         }
       }
     }
-    if (this.frameTrace?.active) this.frameTrace.nativeLeave(_fn.owner ? `${_fn.owner.name.split(".").pop()}.${_fn.name}` : _fn.name, this.now());
+    if (this.frameTrace?.active) this.frameTrace.nativeLeave(fn.costKey ?? fn.name, this.now());
   }
   callArgs = 0;
   wideArith = 0;
@@ -1276,19 +1276,54 @@ export class Simulator implements SimHost {
   // The screen keeps nothing between updates on this device (profile screenKept): what onUpdate didn't draw shows black.
   private blackenUndrawn() {
     const { w, h, px } = this.screen;
-    const r = Math.min(w, h) / 2;
+    const first = px.indexOf(UNDRAWN);
+    if (first < 0) return;
+    if (this.warnedUndrawn) {
+      for (let i = first; i < px.length; i++) if (px[i] === UNDRAWN) px[i] = 0xff000000;
+      return;
+    }
     let missed = 0, inside = 0;
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        const visible = !this.profile.round || (x + 0.5 - w / 2) ** 2 + (y + 0.5 - h / 2) ** 2 <= r * r;
-        if (visible) inside++;
+    if (!this.profile.round) {
+      inside = px.length;
+      for (let i = first; i < px.length; i++) {
         if (px[i] === UNDRAWN) {
           px[i] = 0xff000000;
-          if (visible) missed++;
+          missed++;
         }
       }
-    if (missed > 0 && !this.warnedUndrawn) {
+    } else if (w === h) {
+      const spans = roundSpans(w, h);
+      const yStart = (first / w) | 0;
+      for (let y = 0; y < yStart; y++) {
+        const x0 = spans[y * 2]!, x1 = spans[y * 2 + 1]!;
+        if (x1 > x0) inside += x1 - x0;
+      }
+      for (let y = yStart; y < h; y++) {
+        const row = y * w, x0 = spans[y * 2]!, x1 = spans[y * 2 + 1]!;
+        for (let i = row, end = row + x0; i < end; i++) if (px[i] === UNDRAWN) px[i] = 0xff000000;
+        inside += x1 > x0 ? x1 - x0 : 0;
+        for (let i = row + x0, end = row + x1; i < end; i++) {
+          if (px[i] === UNDRAWN) {
+            px[i] = 0xff000000;
+            missed++;
+          }
+        }
+        for (let i = row + x1, end = row + w; i < end; i++) if (px[i] === UNDRAWN) px[i] = 0xff000000;
+      }
+    } else {
+      const r = Math.min(w, h) / 2;
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x;
+          const visible = (x + 0.5 - w / 2) ** 2 + (y + 0.5 - h / 2) ** 2 <= r * r;
+          if (visible) inside++;
+          if (px[i] === UNDRAWN) {
+            px[i] = 0xff000000;
+            if (visible) missed++;
+          }
+        }
+    }
+    if (missed > 0) {
       this.warnedUndrawn = true;
       this.warn("screen", `onUpdate left ${Math.round((missed / inside) * 100)}% of the screen undrawn (frame ${this.frameCount + 1}): the ${this.profile.name} keeps nothing between updates, so those pixels show black. Redraw the whole screen every frame (dc.clear() first).`);
     }
@@ -1321,7 +1356,11 @@ export class Simulator implements SimHost {
     this.screenDc.reset();
     this.gpu.begin(this.cost("Gpu.frameStart"));
     const wiped = this.profile.screenKept === false;
-    if (wiped) this.screen.px.fill(UNDRAWN);
+    if (wiped) {
+      this.screen.px.fill(UNDRAWN);
+      this.screen.fullyDrawn = false;
+      this.screen.version++;
+    }
     this.overdraw?.begin(this.screen);
     if (this.frameTrace?.begin(this.traceRun, t0)) this.vm.callTrace = this.traceCalls;
     // The firmware draws a TextPicker or ActionMenu; the SDK gives them no onUpdate.
@@ -1339,7 +1378,7 @@ export class Simulator implements SimHost {
     }
     if (!firmwareView) compositeLayers(this, top.view);
     this.overdraw?.finish(this.screen);
-    if (wiped) this.blackenUndrawn();
+    if (wiped && !this.screen.fullyDrawn) this.blackenUndrawn();
     const cb = firmwareView ? { bytecodeUs: 0, native: {} } : this.lastCb!;
     const workUs = this.clock - t0;
     const nativeUs: Record<string, number> = { ...this.firmwareUs, ...cb.native };
@@ -2059,9 +2098,7 @@ export class Simulator implements SimHost {
   }
 
   screenshot(): Canvas {
-    let c = this.screen.quantised(this.profile.channelBits);
-    if (this.profile.round && this.process !== "glance") c = c.roundMasked();
-    return c;
+    return this.screen.quantisedMasked(this.profile.channelBits, this.profile.round && this.process !== "glance");
   }
 
   perf(lastFrames = 60) {

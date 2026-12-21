@@ -166,6 +166,9 @@ export interface BitmapNat {
   paletted?: boolean;
   palette?: number[]; // a paletted BufferedBitmap's colours, as ARGB
   paletteValue?: Value;
+  snappedVersion?: number;
+  indices?: Uint8Array;
+  indicesVersion?: number;
   bpp?: number; // resources: stored bit depth
   dc?: MObj;
   kind: "resource" | "buffered";
@@ -236,28 +239,66 @@ function nearestIndex(pal: number[], c: number): number {
   }
   return best;
 }
+function hasDuplicateColours(pal: number[]): boolean {
+  for (let i = 0; i < pal.length; i++) {
+    const c = pal[i]!;
+    for (let j = i + 1; j < pal.length; j++) if (pal[j] === c) return true;
+  }
+  return false;
+}
+
 // Map every pixel to its palette entry's colour in `to` (the same palette to
 // snap, a new one to recolour).
 function repalette(nat: BitmapNat, to: number[]) {
   const from = nat.palette;
   if (!from) return;
-  const px = nat.canvas.px, memo = new Map<number, number>();
-  let lastIn = -1, lastOut = 0;
+  const px = nat.canvas.px, toLen = to.length;
+  if (nat.indices && nat.indicesVersion === nat.canvas.version && toLen > 0) {
+    const idx = nat.indices;
+    const canKeep = toLen <= 256 && !hasDuplicateColours(to);
+    if (toLen >= from.length) {
+      for (let i = 0; i < px.length; i++) px[i] = to[idx[i]!]!;
+    } else {
+      for (let i = 0; i < px.length; i++) {
+        const mapped = idx[i]! % toLen;
+        idx[i] = mapped;
+        px[i] = to[mapped]!;
+      }
+    }
+    nat.canvas.version++;
+    nat.snappedVersion = nat.canvas.version;
+    nat.indicesVersion = canKeep ? nat.canvas.version : -1;
+    return;
+  }
+  const memo = new Map<number, number>();
+  const trackIdx = toLen > 0 && toLen <= 256 && !hasDuplicateColours(to);
+  const idx = trackIdx ? (nat.indices && nat.indices.length === px.length ? nat.indices : (nat.indices = new Uint8Array(px.length))) : null;
+  let lastIn = -1, lastIdx = 0, lastOut = 0;
   for (let i = 0; i < px.length; i++) {
     const c = px[i]!;
     if (c === lastIn) {
       px[i] = lastOut;
+      if (idx) idx[i] = lastIdx;
       continue;
     }
-    let o = memo.get(c);
-    if (o === undefined) { o = to[nearestIndex(from, c) % to.length]!; memo.set(c, o); }
+    let mapped = memo.get(c);
+    if (mapped === undefined) {
+      mapped = nearestIndex(from, c) % toLen;
+      memo.set(c, mapped);
+    }
+    const o = to[mapped]!;
     px[i] = o;
+    if (idx) idx[i] = mapped;
     lastIn = c;
+    lastIdx = mapped;
     lastOut = o;
   }
+  nat.canvas.version++;
+  nat.snappedVersion = nat.canvas.version;
+  nat.indicesVersion = idx ? nat.canvas.version : -1;
 }
 export function snapPalette(b: BitmapNat) {
-  if (b.kind === "buffered" && b.palette) repalette(b, b.palette);
+  if (b.kind === "buffered" && b.palette && b.snappedVersion !== b.canvas.version) repalette(b, b.palette);
 }
 
 export function bitmapOf(v: Value): BitmapNat {
@@ -305,17 +346,41 @@ function shapeWork(st: DcState, name: string, box: Box, paint?: Paint): GpuDraw 
 }
 
 // The transparent pixels of a bitmap cost as much as the others.
-function onGpu(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: number, m: readonly number[] = [1, 0, 0, 0, 1, 0], bilinear = false): GpuDraw | undefined {
+function onGpu(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: number, m?: readonly number[], bilinear = false): GpuDraw | undefined {
   if (!st.isScreen) return undefined;
-  const corner = (u: number, v: number) => [x + m[0]! * u + m[1]! * v + m[2]!, y + m[3]! * u + m[4]! * v + m[5]!] as const;
-  const pixels = clippedArea([corner(0, 0), corner(w, 0), corner(w, h), corner(0, h)], st.r.clip);
-  const scale = Math.hypot(m[0]!, m[3]!);
-  const moved = scale !== 1 || m[3] !== 0;
+  const cl = st.r.clip;
+  let pixels: number;
+  let scale: number;
+  let sine: number;
+  if (!m) {
+    const cw = Math.min(cl.xEnd, x + w) - Math.max(cl.x0, x);
+    const ch = Math.min(cl.yEnd, y + h) - Math.max(cl.y0, y);
+    pixels = cw > 0 && ch > 0 ? cw * ch : 0;
+    scale = 1;
+    sine = 0;
+  } else if (m[1] === 0 && m[3] === 0) {
+    const x0 = x + m[2]!, x1 = x0 + m[0]! * w;
+    const y0 = y + m[5]!, y1 = y0 + m[4]! * h;
+    const loX = x0 < x1 ? x0 : x1, hiX = x0 < x1 ? x1 : x0;
+    const loY = y0 < y1 ? y0 : y1, hiY = y0 < y1 ? y1 : y0;
+    const cw = Math.min(cl.xEnd, hiX) - Math.max(cl.x0, loX);
+    const ch = Math.min(cl.yEnd, hiY) - Math.max(cl.y0, loY);
+    pixels = cw > 0 && ch > 0 ? cw * ch : 0;
+    scale = Math.abs(m[0]!);
+    sine = 0;
+  } else {
+    const ox = x + m[2]!, oy = y + m[5]!;
+    const a = m[0]!, b0 = m[1]!, c = m[3]!, d = m[4]!;
+    pixels = clippedArea([[ox, oy], [ox + a * w, oy + c * w], [ox + a * w + b0 * h, oy + c * w + d * h], [ox + b0 * h, oy + d * h]], cl);
+    scale = Math.hypot(a, c);
+    sine = scale ? Math.abs(c) / scale : 0;
+  }
+  const moved = scale !== 1 || sine !== 0;
   return {
     key: "Gpu.image", pixels: 0, count: 1,
     image: {
       key: b.kind !== "resource" ? "Gpu.image.buffer" : b.paletted ? "Gpu.image.paletted" : "Gpu.image.resource",
-      pixels, sine: scale ? Math.abs(m[3]!) / scale : 0, bilinear: bilinear && moved && !(b.paletted && b.kind === "buffered"),
+      pixels, sine, bilinear: bilinear && moved && !(b.paletted && b.kind === "buffered"),
     },
   };
 }
@@ -456,6 +521,15 @@ const boxArea = (b: Box) => (b.xEnd > b.x0 && b.yEnd > b.y0 ? Math.round((b.xEnd
 export function installGraphics(vm: VM, sim: Simulator) {
   const G = vm.nativeModule("Toybox.Graphics");
   const Dc = vm.nativeClass("Toybox.Graphics.Dc");
+
+  const symTransform = sym(vm, "transform");
+  const symBitmapX = sym(vm, "bitmapX");
+  const symBitmapY = sym(vm, "bitmapY");
+  const symBitmapWidth = sym(vm, "bitmapWidth");
+  const symBitmapHeight = sym(vm, "bitmapHeight");
+  const symTintColor = sym(vm, "tintColor");
+  const symBlendMode = sym(vm, "blendMode");
+  const symFilterMode = sym(vm, "filterMode");
 
   const shape = (name: string, f: (st: DcState, a: Value[]) => { contours: Contour[]; paint: Paint; vertices?: number }) =>
     vm.defNative(Dc, name, (_vm, self, a) => {
@@ -620,8 +694,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
       drawResource(st, b);
       snapPalette(b);
       const o = A(a, 3);
-      const opt = (k: string): Value => (o instanceof MDict ? o.get(sym(vm, k)) : null);
-      const tf = opt("transform");
+      const dict = o instanceof MDict ? o : null;
+      const tf = dict ? dict.get(symTransform) : null;
       // The watch refuses a paletted BufferedBitmap here (probe paletteOps).
       if (b.paletted && b.kind === "buffered") {
         sim.warn("hazard", `drawBitmap2 of a paletted BufferedBitmap (${sim.vm.where()}) throws "Source must not use a color palette" on the watch. Use drawBitmap, or drawScaledBitmap to scale it`);
@@ -637,19 +711,25 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const m = tf instanceof MObj ? (tf.nat.m as number[]) : null;
       // A source rectangle outside the bitmap throws (Garmin's simulator,
       // and the docs).
-      const sx = opt("bitmapX") === null ? 0 : toNum(opt("bitmapX")), sy = opt("bitmapY") === null ? 0 : toNum(opt("bitmapY"));
-      const sw = opt("bitmapWidth") === null ? b.canvas.w - sx : toNum(opt("bitmapWidth")), sh = opt("bitmapHeight") === null ? b.canvas.h - sy : toNum(opt("bitmapHeight"));
+      const bxOpt = dict ? dict.get(symBitmapX) : null;
+      const byOpt = dict ? dict.get(symBitmapY) : null;
+      const bwOpt = dict ? dict.get(symBitmapWidth) : null;
+      const bhOpt = dict ? dict.get(symBitmapHeight) : null;
+      const sx = bxOpt === null ? 0 : toNum(bxOpt), sy = byOpt === null ? 0 : toNum(byOpt);
+      const sw = bwOpt === null ? b.canvas.w - sx : toNum(bwOpt), sh = bhOpt === null ? b.canvas.h - sy : toNum(bhOpt);
       if (sx < 0 || sy < 0 || sw < 0 || sh < 0 || sx + sw > b.canvas.w || sy + sh > b.canvas.h)
         vm.throwException("Toybox.Lang.InvalidValueException", `drawBitmap2 source rectangle ${sx},${sy} ${sw}x${sh} is outside the ${b.canvas.w}x${b.canvas.h} bitmap`);
-      const tint = opt("tintColor");
-      const blend = opt("blendMode");
+      const tint = dict ? dict.get(symTintColor) : null;
+      const blend = dict ? dict.get(symBlendMode) : null;
       if (blend !== null) sim.warn("hazard", `drawBitmap2(..., { :blendMode }) at ${sim.vm.where()}: drawBitmap2 has no :blendMode option and draws source-over; call dc.setBlendMode before it instead`);
-      const bilinear = opt("filterMode") !== null && toNum(opt("filterMode")) === 1;
-      blit(st.r, b.canvas, N(a, 0), N(a, 1), {
-        sx: opt("bitmapX") === null ? undefined : toNum(opt("bitmapX")),
-        sy: opt("bitmapY") === null ? undefined : toNum(opt("bitmapY")),
-        sw: opt("bitmapWidth") === null ? undefined : toNum(opt("bitmapWidth")),
-        sh: opt("bitmapHeight") === null ? undefined : toNum(opt("bitmapHeight")),
+      const filterOpt = dict ? dict.get(symFilterMode) : null;
+      const bilinear = filterOpt !== null && toNum(filterOpt) === 1;
+      const dx = N(a, 0), dy = N(a, 1);
+      blit(st.r, b.canvas, dx, dy, {
+        sx: bxOpt === null ? undefined : sx,
+        sy: byOpt === null ? undefined : sy,
+        sw: bwOpt === null ? undefined : sw,
+        sh: bhOpt === null ? undefined : sh,
         m: m ? [m[0]!, m[1]!, m[3]!, m[4]!, m[2]!, m[5]!] : null,
         tint: tint === null ? null : (toNum(tint) & 0xffffff),
         bilinear,
@@ -659,14 +739,14 @@ export function installGraphics(vm: VM, sim: Simulator) {
       if (bilinear) extras.push("Dc.drawBitmap2.bilinear");
       if (tint !== null) extras.push("Dc.drawBitmap2.tint");
       if (blend !== null) extras.push("Dc.drawBitmap2.blend");
-      const sliced = opt("bitmapWidth") !== null || opt("bitmapHeight") !== null || opt("bitmapX") !== null || opt("bitmapY") !== null;
+      const sliced = bwOpt !== null || bhOpt !== null || bxOpt !== null || byOpt !== null;
       if (sliced) extras.push("Dc.drawBitmap2.slice");
       const png = sliced && b.kind === "resource" && sim.res.format.get(b.canvas)?.packing === "png";
       const src = b.canvas.w * b.canvas.h;
-      const price = onScreenPrice(st, b), gpu = onGpu(st, b, N(a, 0), N(a, 1), sw, sh, m ?? undefined, bilinear);
+      const price = onScreenPrice(st, b), gpu = onGpu(st, b, dx, dy, sw, sh, m ?? undefined, bilinear);
       charge(sim, st, "Dc.drawBitmap2", px0, null, sim.frameTrace?.active ? {
         extras, price, gpu, source: { width: b.canvas.w, height: b.canvas.h, kind: b.kind },
-        destination: { x: N(a, 0), y: N(a, 1) }, sourceRect: { x: sx, y: sy, width: sw, height: sh },
+        destination: { x: dx, y: dy }, sourceRect: { x: sx, y: sy, width: sw, height: sh },
         transform: m?.slice(),
       } : { extras, price, gpu });
       chargeSource(st, A(a, 2), b);

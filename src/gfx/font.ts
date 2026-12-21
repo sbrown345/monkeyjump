@@ -4,7 +4,7 @@
 import opentype from "opentype.js";
 import { Canvas, type Argb } from "./canvas.ts";
 import { CftFont } from "./cft.ts";
-import { Raster } from "./raster.ts";
+import { BLEND, EXPAND, IDENTITY, Raster, SCREEN_WHITE } from "./raster.ts";
 
 export interface FontSpec {
   file: string;
@@ -13,6 +13,9 @@ export interface FontSpec {
 
 interface Glyph {
   mask: Canvas | null;
+  alpha: Uint8Array | null;
+  w: number;
+  h: number;
   ox: number; // offset of mask from pen position (x) and baseline (y)
   oy: number;
   adv: number;
@@ -100,7 +103,8 @@ export class Font {
     const path = og.getPath(0, 0, this.spec.emPx);
     const contours = flatten(path.commands);
     let mask: Canvas | null = null;
-    let ox = 0, oy = 0;
+    let alpha: Uint8Array | null = null;
+    let ox = 0, oy = 0, w = 0, h = 0;
     if (contours.length) {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const c of contours)
@@ -112,7 +116,8 @@ export class Font {
         }
       ox = Math.floor(minX);
       oy = Math.floor(minY);
-      const w = Math.ceil(maxX) - ox + 1, h = Math.ceil(maxY) - oy + 1;
+      w = Math.ceil(maxX) - ox + 1;
+      h = Math.ceil(maxY) - oy + 1;
       mask = new Canvas(w, h, true);
       const r = new Raster(mask);
       r.fill(
@@ -120,8 +125,11 @@ export class Font {
         { color: 0xffffffff },
         true,
       );
+      alpha = new Uint8Array(w * h);
+      const mpx = mask.px;
+      for (let i = 0; i < mpx.length; i++) alpha[i] = mpx[i]! >>> 24;
     }
-    g = { mask, ox, oy, adv };
+    g = { mask, alpha, w, h, ox, oy, adv };
     this.glyphs.set(cp, g);
     return g;
   }
@@ -143,24 +151,59 @@ export class Font {
       return;
     }
     const lines = text.split("\n");
+    const cv = r.cv, q = r.quant, cl = r.clip;
+    const fast = r.blend === BLEND.SOURCE_OVER && !cv.hasAlpha && !cv.owner && (color >>> 24) === 255;
+    let shown = color;
+    if (fast && !r.copying && q && q[0] === 5 && q[1] === 6 && q[2] === 5 && (shown & 0xffffff) === 0xffffff) {
+      shown = ((shown & 0xff000000) | SCREEN_WHITE) >>> 0;
+    }
+    const er = q ? EXPAND[q[0]]! : IDENTITY, eg = q ? EXPAND[q[1]]! : IDENTITY, eb = q ? EXPAND[q[2]]! : IDENTITY;
+    const sR = er[(shown >>> 16) & 255]!, sG = eg[(shown >>> 8) & 255]!, sB = eb[shown & 255]!;
+    const solidPx = (0xff000000 | (sR << 16) | (sG << 8) | sB) >>> 0;
+    const cutFloor = !!(q && q[0] > 2);
+    const px = cv.px, cw = cv.w;
     let ly = topY;
     for (const line of lines) {
       let pen = penX;
       const base = ly + this.ascent;
       for (const ch of line) {
         const g = this.glyph(ch.codePointAt(0)!);
-        if (g.mask) {
-          const m = g.mask;
+        const alpha = g.alpha;
+        if (alpha) {
           const gx = Math.round(pen) + g.ox, gy = Math.round(base) + g.oy;
-          const cl = r.clip;
-          for (let j = 0; j < m.h; j++) {
-            const yy = gy + j;
-            if (yy < cl.y0 || yy >= cl.yEnd) continue;
-            for (let i = 0; i < m.w; i++) {
-              const xx = gx + i;
-              if (xx < cl.x0 || xx >= cl.xEnd) continue;
-              const a = m.px[j * m.w + i]! >>> 24;
-              if (a) r.plot(xx, yy, color, a / 255);
+          const j0 = Math.max(0, cl.y0 - gy), j1 = Math.min(g.h, cl.yEnd - gy);
+          const i0 = Math.max(0, cl.x0 - gx), i1 = Math.min(g.w, cl.xEnd - gx);
+          if (j0 < j1 && i0 < i1) {
+            if (fast) {
+              let drawn = 0;
+              for (let j = j0; j < j1; j++) {
+                const mRow = j * g.w, dRow = (gy + j) * cw + gx;
+                for (let i = i0; i < i1; i++) {
+                  const a = alpha[mRow + i]!;
+                  if (a === 0) continue;
+                  drawn++;
+                  const di = dRow + i;
+                  if (a === 255) px[di] = solidPx;
+                  else {
+                    const sa = a / 255, inv = 1 - sa, dst = px[di]!;
+                    const rr = sR * sa + er[(dst >>> 16) & 255]! * inv;
+                    const gg = sG * sa + eg[(dst >>> 8) & 255]! * inv;
+                    const bb = sB * sa + eb[dst & 255]! * inv;
+                    px[di] = cutFloor
+                      ? (0xff000000 | ((rr | 0) << 16) | ((gg | 0) << 8) | (bb | 0)) >>> 0
+                      : (0xff000000 | (Math.round(rr) << 16) | (Math.round(gg) << 8) | Math.round(bb)) >>> 0;
+                  }
+                }
+              }
+              if (drawn) { r.pixels += drawn; cv.version++; }
+            } else {
+              for (let j = j0; j < j1; j++) {
+                const yy = gy + j, mRow = j * g.w;
+                for (let i = i0; i < i1; i++) {
+                  const a = alpha[mRow + i]!;
+                  if (a) r.plot(gx + i, yy, color, a / 255);
+                }
+              }
             }
           }
         }

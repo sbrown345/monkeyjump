@@ -5,12 +5,25 @@ export type Argb = number;
 const APNG_DISPOSE_NONE = 0;
 const APNG_BLEND_SOURCE = 0;
 
+export interface QuantCache {
+  key: number;
+  version: number;
+  px: Uint32Array;
+  allOpaque: boolean;
+  noTranslucent: boolean;
+  hasWhite: boolean;
+  screenPx?: Uint32Array;
+}
+
 export class Canvas {
   px: Uint32Array;
   owner?: Uint32Array;
   paints?: Uint16Array;
   drawNo = 0;
   blended = false;
+  version = 0;
+  fullyDrawn = false;
+  private qCache: QuantCache | null = null;
   constructor(
     public w: number,
     public h: number,
@@ -18,6 +31,66 @@ export class Canvas {
   ) {
     this.px = new Uint32Array(w * h);
     if (!hasAlpha) this.px.fill(0xff000000);
+  }
+
+  quantCache(q: [number, number, number] | null): QuantCache {
+    const key = q ? (q[0] << 8) | (q[1] << 4) | q[2] : 0;
+    const hit = this.qCache;
+    if (hit && hit.key === key && hit.version === this.version) return hit;
+    const src = this.px, len = src.length;
+    const out = hit && hit.px.length === len ? hit.px : new Uint32Array(len);
+    const hasAlpha = this.hasAlpha;
+    let allOpaque = true, noTranslucent = true, hasWhite = false;
+    if (!q) {
+      if (!hasAlpha) {
+        for (let i = 0; i < len; i++) out[i] = (0xff000000 | src[i]!) >>> 0;
+      } else {
+        for (let i = 0; i < len; i++) {
+          const c = src[i]!;
+          const a = c >>> 24;
+          if (a === 255) out[i] = c;
+          else if (a === 0) { out[i] = 0; allOpaque = false; }
+          else { out[i] = c; allOpaque = false; noTranslucent = false; }
+        }
+      }
+    } else if (q[0] === 5 && q[1] === 6 && q[2] === 5) {
+      if (!hasAlpha) {
+        for (let i = 0; i < len; i++) {
+          const c = src[i]!;
+          if ((c & 0xffffff) === 0xffffff) hasWhite = true;
+          out[i] = (0xff000000 | (c & 0x00f8fcf8) | ((c >>> 5) & 0x00070007) | ((c >>> 6) & 0x00000300)) >>> 0;
+        }
+      } else {
+        for (let i = 0; i < len; i++) {
+          const c = src[i]!;
+          const a = c >>> 24;
+          if (a === 255) {
+            if ((c & 0xffffff) === 0xffffff) hasWhite = true;
+            out[i] = (0xff000000 | (c & 0x00f8fcf8) | ((c >>> 5) & 0x00070007) | ((c >>> 6) & 0x00000300)) >>> 0;
+          } else if (a === 0) { out[i] = 0; allOpaque = false; }
+          else { out[i] = c; allOpaque = false; noTranslucent = false; }
+        }
+      }
+    } else {
+      const er = LEVELS[q[0]]!, eg = LEVELS[q[1]]!, eb = LEVELS[q[2]]!;
+      if (!hasAlpha) {
+        for (let i = 0; i < len; i++) {
+          const c = src[i]!;
+          out[i] = (0xff000000 | (er[(c >>> 16) & 255]! << 16) | (eg[(c >>> 8) & 255]! << 8) | eb[c & 255]!) >>> 0;
+        }
+      } else {
+        for (let i = 0; i < len; i++) {
+          const c = src[i]!;
+          const a = c >>> 24;
+          if (a === 255) out[i] = (0xff000000 | (er[(c >>> 16) & 255]! << 16) | (eg[(c >>> 8) & 255]! << 8) | eb[c & 255]!) >>> 0;
+          else if (a === 0) { out[i] = 0; allOpaque = false; }
+          else { out[i] = c; allOpaque = false; noTranslucent = false; }
+        }
+      }
+    }
+    const cache: QuantCache = { key, version: this.version, px: out, allOpaque, noTranslucent, hasWhite };
+    this.qCache = cache;
+    return cache;
   }
 
   clone(): Canvas {
@@ -34,12 +107,49 @@ export class Canvas {
   // Quantise to the panel's bits per channel (RGB565 on the fenix 9 Pro,
   // 2 bits a channel, 64 colours, on the fenix 7X), as the display shows it.
   quantised([rb, gb, bb]: [number, number, number]): Canvas {
-    const c = this.clone();
-    const p = c.px;
-    const r = levels(rb), g = levels(gb), b = levels(bb);
-    for (let i = 0; i < p.length; i++) {
-      const v = p[i]!;
-      p[i] = (v & 0xff000000) | (r[(v >>> 16) & 255]! << 16) | (g[(v >>> 8) & 255]! << 8) | b[v & 255]!;
+    const c = new Canvas(this.w, this.h, true);
+    c.hasAlpha = this.hasAlpha;
+    const src = this.px, p = c.px, len = src.length;
+    if (rb === 5 && gb === 6 && bb === 5) {
+      for (let i = 0; i < len; i++) {
+        const v = src[i]!;
+        p[i] = ((v & 0xfff8fcf8) | ((v >>> 5) & 0x00070007) | ((v >>> 6) & 0x00000300)) >>> 0;
+      }
+      return c;
+    }
+    const r = LEVELS[rb]!, g = LEVELS[gb]!, b = LEVELS[bb]!;
+    for (let i = 0; i < len; i++) {
+      const v = src[i]!;
+      p[i] = ((v & 0xff000000) | (r[(v >>> 16) & 255]! << 16) | (g[(v >>> 8) & 255]! << 8) | b[v & 255]!) >>> 0;
+    }
+    return c;
+  }
+
+  quantisedMasked([rb, gb, bb]: [number, number, number], round: boolean): Canvas {
+    if (!round) return this.quantised([rb, gb, bb]);
+    const w = this.w, h = this.h;
+    const c = new Canvas(w, h, true);
+    c.hasAlpha = this.hasAlpha;
+    const src = this.px, p = c.px;
+    const spans = roundSpans(w, h);
+    const is565 = rb === 5 && gb === 6 && bb === 5;
+    const r = LEVELS[rb]!, g = LEVELS[gb]!, b = LEVELS[bb]!;
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      const x0 = spans[y * 2]!, x1 = spans[y * 2 + 1]!;
+      if (x0 > 0) p.fill(0xff000000, row, row + x0);
+      if (is565) {
+        for (let i = row + x0, end = row + x1; i < end; i++) {
+          const v = src[i]!;
+          p[i] = ((v & 0xfff8fcf8) | ((v >>> 5) & 0x00070007) | ((v >>> 6) & 0x00000300)) >>> 0;
+        }
+      } else {
+        for (let i = row + x0, end = row + x1; i < end; i++) {
+          const v = src[i]!;
+          p[i] = ((v & 0xff000000) | (r[(v >>> 16) & 255]! << 16) | (g[(v >>> 8) & 255]! << 8) | b[v & 255]!) >>> 0;
+        }
+      }
+      if (x1 < w) p.fill(0xff000000, row + x1, row + w);
     }
     return c;
   }
@@ -50,12 +160,13 @@ export class Canvas {
 
   roundMasked(): Canvas {
     const c = this.clone();
-    const r = this.w / 2;
-    for (let y = 0; y < this.h; y++) {
-      for (let x = 0; x < this.w; x++) {
-        const dx = x + 0.5 - r, dy = y + 0.5 - r;
-        if (dx * dx + dy * dy > r * r) c.px[y * this.w + x] = 0xff000000;
-      }
+    const w = this.w, h = this.h, p = c.px;
+    const spans = roundSpans(w, h);
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      const x0 = spans[y * 2]!, x1 = spans[y * 2 + 1]!;
+      if (x0 > 0) p.fill(0xff000000, row, row + x0);
+      if (x1 < w) p.fill(0xff000000, row + x1, row + w);
     }
     return c;
   }
@@ -152,51 +263,80 @@ export function decodePNG(buf: Uint8Array): Canvas {
   const stride = Math.ceil((w * bitsPP) / 8);
   const bpp = Math.max(1, bitsPP >> 3);
   const out = new Canvas(w, h, true);
+  const outPx = out.px;
   let prev = new Uint8Array(stride);
+  let cur = new Uint8Array(stride);
   let q = 0;
+  let anyAlpha = false;
   for (let y = 0; y < h; y++) {
     const f = z[q++]!;
-    const line = new Uint8Array(z.subarray(q, q + stride));
+    cur.set(z.subarray(q, q + stride));
     q += stride;
-    for (let i = 0; i < stride; i++) {
-      const a = i >= bpp ? line[i - bpp]! : 0;
-      const b = prev[i]!;
-      const c = i >= bpp ? prev[i - bpp]! : 0;
-      let v = line[i]!;
-      if (f === 1) v += a;
-      else if (f === 2) v += b;
-      else if (f === 3) v += (a + b) >> 1;
-      else if (f === 4) {
+    if (f === 1) {
+      for (let i = bpp; i < stride; i++) cur[i] = (cur[i]! + cur[i - bpp]!) & 255;
+    } else if (f === 2) {
+      for (let i = 0; i < stride; i++) cur[i] = (cur[i]! + prev[i]!) & 255;
+    } else if (f === 3) {
+      for (let i = 0; i < bpp && i < stride; i++) cur[i] = (cur[i]! + (prev[i]! >> 1)) & 255;
+      for (let i = bpp; i < stride; i++) cur[i] = (cur[i]! + ((cur[i - bpp]! + prev[i]!) >> 1)) & 255;
+    } else if (f === 4) {
+      for (let i = 0; i < stride; i++) {
+        const a = i >= bpp ? cur[i - bpp]! : 0;
+        const b = prev[i]!;
+        const c = i >= bpp ? prev[i - bpp]! : 0;
         const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
-        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+        cur[i] = (cur[i]! + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
       }
-      line[i] = v & 255;
     }
-    for (let x = 0; x < w; x++) {
-      let r = 0, g = 0, bl = 0, al = 255;
-      if (depth === 8) {
-        const o = x * chans;
-        if (ctype === 6) [r, g, bl, al] = [line[o]!, line[o + 1]!, line[o + 2]!, line[o + 3]!];
-        else if (ctype === 2) [r, g, bl] = [line[o]!, line[o + 1]!, line[o + 2]!];
-        else if (ctype === 4) [r, g, bl, al] = [line[o]!, line[o]!, line[o]!, line[o + 1]!];
-        else if (ctype === 0) r = g = bl = line[o]!;
-        else if (ctype === 3) {
-          const i = line[o]!;
-          [r, g, bl] = [palette![i * 3]!, palette![i * 3 + 1]!, palette![i * 3 + 2]!];
-          al = trns && i < trns.length ? trns[i]! : 255;
+    const rowOff = y * w;
+    if (depth === 8) {
+      if (ctype === 6) {
+        for (let x = 0, o = 0; x < w; x++, o += 4) {
+          const al = cur[o + 3]!;
+          if (al !== 255) anyAlpha = true;
+          outPx[rowOff + x] = ((al << 24) | (cur[o]! << 16) | (cur[o + 1]! << 8) | cur[o + 2]!) >>> 0;
         }
-      } else if (ctype === 3 || ctype === 0) {
-        const bitpos = x * depth;
-        const i = (line[bitpos >> 3]! >> (8 - depth - (bitpos & 7))) & ((1 << depth) - 1);
-        if (ctype === 3) {
-          [r, g, bl] = [palette![i * 3]!, palette![i * 3 + 1]!, palette![i * 3 + 2]!];
-          al = trns && i < trns.length ? trns[i]! : 255;
-        } else r = g = bl = Math.round((i * 255) / ((1 << depth) - 1));
+      } else if (ctype === 2) {
+        for (let x = 0, o = 0; x < w; x++, o += 3) {
+          outPx[rowOff + x] = (0xff000000 | (cur[o]! << 16) | (cur[o + 1]! << 8) | cur[o + 2]!) >>> 0;
+        }
+      } else if (ctype === 3) {
+        const pal = palette!;
+        for (let x = 0; x < w; x++) {
+          const i = cur[x]!;
+          const al = trns && i < trns.length ? trns[i]! : 255;
+          if (al !== 255) anyAlpha = true;
+          outPx[rowOff + x] = ((al << 24) | (pal[i * 3]! << 16) | (pal[i * 3 + 1]! << 8) | pal[i * 3 + 2]!) >>> 0;
+        }
+      } else if (ctype === 4) {
+        for (let x = 0, o = 0; x < w; x++, o += 2) {
+          const g = cur[o]!, al = cur[o + 1]!;
+          if (al !== 255) anyAlpha = true;
+          outPx[rowOff + x] = ((al << 24) | (g << 16) | (g << 8) | g) >>> 0;
+        }
+      } else {
+        for (let x = 0; x < w; x++) {
+          const g = cur[x]!;
+          outPx[rowOff + x] = (0xff000000 | (g << 16) | (g << 8) | g) >>> 0;
+        }
       }
-      out.px[y * w + x] = ((al << 24) | (r << 16) | (g << 8) | bl) >>> 0;
+    } else if (ctype === 3 || ctype === 0) {
+      const mask = (1 << depth) - 1;
+      for (let x = 0; x < w; x++) {
+        const bitpos = x * depth;
+        const i = (cur[bitpos >> 3]! >> (8 - depth - (bitpos & 7))) & mask;
+        let r = 0, g = 0, bl = 0, al = 255;
+        if (ctype === 3) {
+          r = palette![i * 3]!; g = palette![i * 3 + 1]!; bl = palette![i * 3 + 2]!;
+          al = trns && i < trns.length ? trns[i]! : 255;
+          if (al !== 255) anyAlpha = true;
+        } else r = g = bl = Math.round((i * 255) / mask);
+        outPx[rowOff + x] = ((al << 24) | (r << 16) | (g << 8) | bl) >>> 0;
+      }
     }
-    prev = line;
+    const tmp = prev; prev = cur; cur = tmp;
   }
+  out.hasAlpha = anyAlpha;
   return out;
 }
 
@@ -295,4 +435,31 @@ function levels(bits: number): Uint8Array {
     t[x] = out & 255;
   }
   return t;
+}
+
+const LEVELS = Array.from({ length: 9 }, (_, bits) => (bits ? levels(bits) : Uint8Array.from({ length: 256 }, (_, v) => v)));
+
+const roundSpanCache = new Map<number, Int32Array>();
+export function roundSpans(w: number, h: number): Int32Array {
+  const key = w * 65536 + h;
+  let spans = roundSpanCache.get(key);
+  if (spans) return spans;
+  spans = new Int32Array(h * 2);
+  const r = w / 2, r2 = r * r;
+  for (let y = 0; y < h; y++) {
+    const dy = y + 0.5 - r;
+    const dy2 = dy * dy;
+    let x0 = w, x1 = 0;
+    for (let x = 0; x < w; x++) {
+      const dx = x + 0.5 - r;
+      if (dx * dx + dy2 <= r2) {
+        if (x0 === w) x0 = x;
+        x1 = x + 1;
+      }
+    }
+    spans[y * 2] = x0;
+    spans[y * 2 + 1] = x1;
+  }
+  roundSpanCache.set(key, spans);
+  return spans;
 }
