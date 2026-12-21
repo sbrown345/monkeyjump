@@ -1507,12 +1507,12 @@ class RiskApp extends Application.AppBase {
 `;
 }
 
-export function writeRiskyProject(device: string = DEVICE): string {
+export function writeRiskyProject(device: string = DEVICE): { dir: string; standInAudio: boolean } {
   const dir = RISKY_DIR;
   const suite = probeSuite(device);
   mkdirSync(join(dir, "source"), { recursive: true });
   writeCommonResources(dir, "MJ Risk");
-  const { clips } = suite.hasAudio ? writeBurstAudio(dir) : { clips: 0 };
+  const { clips, fromWristDoom } = suite.hasAudio ? writeBurstAudio(dir) : { clips: 0, fromWristDoom: false };
   writeFileSync(join(dir, "source", "Risk.mc"), genRiskySource(clips, device));
   writeFileSync(join(dir, "manifest.xml"), manifest("6d6a72697373794b9c1d2e3f40516273", "RiskApp", suite.hasAudio ? ["AudioOutput"] : [], device));
   writeFileSync(join(dir, "monkey.jungle"), "project.manifest = manifest.xml\nproject.typecheck = 0\n");
@@ -1524,5 +1524,5 @@ export function writeRiskyProject(device: string = DEVICE): string {
 </resources>
 `,
   );
-  return dir;
+  return { dir, standInAudio: suite.hasAudio && !fromWristDoom };
 }

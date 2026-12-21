@@ -4,7 +4,7 @@ import { buildCold } from "../build/build.ts";
 import { deviceRun } from "../device/mtp.ts";
 import { Font } from "../gfx/font.ts";
 import { expandGridLines, fitCosts, kv, opClass, OP_CLASSES, parseProbeLog, sameFirmware, type LoopResult, type OpCounts, type ProbeLog, type WatchFirmware } from "../probe/fit.ts";
-import { burstCellNames } from "../probe/burst.ts";
+import { burstAudioMissing, burstCellNames } from "../probe/burst.ts";
 import { frameGroups } from "../probe/frames.ts";
 import { CARD_MS, OPS_BUDGET, PROBE_DIR, probeBuildId, RISKY, RISKY_DIR, ROOT, setProbeDevice, WATCHDOG_SHARE, writeProbeProject, writeRiskyProject } from "../probe/gen.ts";
 import { openProbe } from "../probe/open.ts";
@@ -463,7 +463,12 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
     }
     case "risky": {
       const what = pos[1] ?? "build";
-      writeRiskyProject(device);
+      const { standInAudio } = writeRiskyProject(device);
+      if (standInAudio) {
+        const why = `${burstAudioMissing()}, so audioBurst would play stand-in clips instead of WristDoom's and can't reproduce its crash. Set MJ_RISK_AUDIO_DIR to WristDoom's gen/resources/audio`;
+        if (what === "push" && !flags["stand-in-audio"]) throw new Error(`not pushing MJ Risk: ${why}, or pass --stand-in-audio.`);
+        console.warn(`[risky] ${why}.`);
+      }
       compile(RISKY_DIR, RISKY_PRG, device);
       console.log(`built ${RISKY_PRG}`);
       if (what === "push") {
@@ -584,7 +589,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       return;
     }
     default:
-      console.log("usage: mj probe build | push | read [log] | compare [log] | sim | cards | risky build|push | read-risky [log]");
+      console.log("usage: mj probe build | push | read [log] | compare [log] | sim | cards | risky build|push [--stand-in-audio] | read-risky [log]");
   }
 }
 

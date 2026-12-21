@@ -49,17 +49,27 @@ const noiseBurst = (seconds: number, seed: number) => {
   });
 };
 
-// Writes resources/audio and returns the clip count. Without MJ_RISK_AUDIO_DIR
-// it writes stand-in clips, so MJ Risk still builds.
+const wristDoomClips = (audioDir: string) => readdirSync(audioDir).filter((f) => /^ds.*\.wav$/.test(f)).sort();
+
+export function burstAudioMissing(): string | undefined {
+  const audioDir = BURST_AUDIO_DIR;
+  if (audioDir === undefined) return "MJ_RISK_AUDIO_DIR is not set";
+  const missing = ["music.wav", "silence.wav"].filter((f) => !existsSync(join(audioDir, f)));
+  if (missing.length) return `${audioDir} has no ${missing.join(" or ")}`;
+  if (wristDoomClips(audioDir).length === 0) return `${audioDir} has no ds*.wav clips`;
+  return undefined;
+}
+
+// Without WristDoom's clips it writes stand-ins, so MJ Risk still builds.
 export function writeBurstAudio(dir: string): { clips: number; fromWristDoom: boolean } {
   const out = join(dir, "resources", "audio");
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   const audioDir = BURST_AUDIO_DIR;
-  const fromWristDoom = audioDir !== undefined && existsSync(join(audioDir, "music.wav")) && existsSync(join(audioDir, "silence.wav"));
+  const fromWristDoom = audioDir !== undefined && burstAudioMissing() === undefined;
   let clips: string[];
   if (fromWristDoom) {
-    clips = readdirSync(audioDir).filter((f) => /^ds.*\.wav$/.test(f)).sort();
+    clips = wristDoomClips(audioDir);
     for (const f of [...clips, "music.wav", "silence.wav"]) copyFileSync(join(audioDir, f), join(out, f));
   } else {
     clips = Array.from({ length: 6 }, (_, i) => `clip${i}.wav`);
