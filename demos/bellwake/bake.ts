@@ -7,8 +7,9 @@ const resources: string[] = [];
 function save(name: string, w: number, h: number, body: string, size = w) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
   writeFileSync(`${root}/${name}.png`, new Resvg(svg, { fitTo: { mode: "width", value: size } }).render().asPng());
-  const palette = name.startsWith("Bay") || name.startsWith("Turn");
-  resources.push(`    <bitmap id="${name}" filename="${name}.png" automaticPalette="${palette}"/>`);
+  const palette = name.startsWith("Bay") || name.startsWith("Turn") || name.startsWith("Slope");
+  const format = name === "Canopy" ? 'packingFormat="png"' : `automaticPalette="${palette}"`;
+  resources.push(`    <bitmap id="${name}" filename="${name}.png" ${format}/>`);
 }
 
 const { sin, cos, PI, hypot, abs } = Math;
@@ -151,7 +152,9 @@ function fox(direction: number, stride: number) {
   body += place(0, stride * 2, 1, head);
   return direction > 4 ? group("translate(100 0) scale(-1 1)", body) : body;
 }
-save("Tree", 100, 132, orangeTree());
+const tree = orangeTree();
+save("Tree", 100, 132, tree);
+save("Canopy", 100, 132, `<g opacity="0.28">${tree}</g>`);
 for (let i = 0; i < 16; i++) save("Fox" + i, 100, 100, fox(i >> 1, i % 2), 80);
 save("LauncherIcon", 100, 100, ellipse(50, 50, 50, 50, "177e89") + place(-15, 12, 1.3, fox(4, 0)), 60);
 
@@ -259,7 +262,7 @@ const hill = {
 const constants = Object.entries(hill).map(([name, value]) => `    const ${name} = ${value};`);
 writeFileSync(import.meta.dir + "/source/Hill.mc", `module Hill {\n${constants.join("\n")}\n}\n`);
 
-type Projection = (x: number, z: number, h: number) => { x: number; y: number; s: number; d: number };
+type Projection = (x: number, z: number, h: number) => { x: number; y: number; s: number };
 
 function brook(project: Projection) {
   const { WATER_Z, BEND, BANK, BRIDGE } = hill;
@@ -389,6 +392,69 @@ function lookout(project: Projection) {
   );
 }
 
+function meadow() {
+  seed = 521;
+  let art = rect(0, 0, 640, 640, "84c639");
+  const project = (x: number, z: number) => ({ x: 320 + 32 * x, y: 320 - 32 * z, s: 32 });
+  function ground(x: number, z: number, w: number, h: number, c: string) {
+    const p = project(x, z);
+    art += ellipse(p.x, p.y, w * p.s, h * p.s, c);
+  }
+  for (let i = 0; i < 1350; i++) {
+    const x = rand() * 14 - 7,
+      z = rand() * 14 - 7;
+    if (hypot(x, z) < 7.5)
+      ground(x, z, rand() * 0.39, rand() * 0.29, pick(["93c939", "7bc446", "aad739", "87c735"]));
+  }
+  for (let j = 0; j < 3; j++) {
+    for (let i = 0; i < 75; i++) {
+      const d = i * 0.09,
+        a = (j * tau) / 3;
+      ground(d * sin(a) + 0.29 * sin(d * 1.4), d * cos(a), 0.83, 0.83, "f2be6a");
+    }
+  }
+  for (let i = 0; i < 3400; i++) {
+    const x = rand() * 13 - 6.5,
+      z = rand() * 13 - 6.5;
+    if (hypot(x, z) > 6.5) continue;
+    const trail = [0, tau / 3, (2 * tau) / 3].some((a) => {
+      const d = x * sin(a) + z * cos(a);
+      return d > 0 && abs((x - 0.29 * sin(d * 1.4)) * cos(a) - z * sin(a)) < 0.83;
+    });
+    if (trail) ground(x, z, 0.04 + rand() * 0.12, rand() * 0.11, pick(["ffdb8e", "ffe59d", "dca553"]));
+    else {
+      ground(x, z, 0.025 + rand() * 0.065, 0.05, pick(["488e37", "b8e33b", "d3ed4d"]));
+      if (i % 9 === 0) {
+        const p = project(x, z);
+        art += ellipse(
+          p.x,
+          p.y - 0.055 * p.s,
+          0.052 * p.s,
+          0.06 * p.s,
+          pick(["ffffdc", "ffd92a", "ff7353", "fff7ed"]),
+        );
+      }
+    }
+  }
+  for (const [x, z] of [
+    [-1.85, 0.35],
+    [2.35, 1.55],
+  ] as const) {
+    ground(x, z, 1.06, 0.87, "579335");
+    ground(x, z, 0.66, 0.53, "41823c");
+  }
+  art += brook(project);
+  return art;
+}
+
+function hillView(angle: number) {
+  return lookout((x, z, h) => {
+    const dx = x - hill.X, dz = z - hill.Z;
+    const scale = 224 / (7 + dx * sin(angle) + dz * cos(angle));
+    return { x: 68 + scale * (dx * cos(angle) - dz * sin(angle)), y: scale * (3.3 - h) - 48, s: scale };
+  });
+}
+
 function village(angle: number) {
   seed = 712;
   let art = horizon(angle);
@@ -400,11 +466,11 @@ function village(angle: number) {
   };
   function billboard(x: number, z: number, body: string) {
     const p = project(x, z);
-    if (p.d > 5 && p.x > -90 && p.x < 490) layers.push({ depth: p.d, art: place(p.x, p.y, p.s, body) });
+    if (p.d > 9 && p.x > -90 && p.x < 490) layers.push({ depth: p.d, art: place(p.x, p.y, p.s, body) });
   }
   function house(x: number, z: number, width: number, height: number, rotation: number, bell = false) {
     const center = project(x, z);
-    if (center.d < 6 || center.x < -130 || center.x > 530) return;
+    if (center.d < 9 || center.x < -130 || center.x > 530) return;
     const r = width / Math.sqrt(2);
     const corners = Array.from({ length: 4 }, (_, i) => {
       const a = rotation + PI * 1.25 - (i * PI) / 2;
@@ -450,60 +516,11 @@ function village(angle: number) {
     }
     layers.push({ depth: center.d, art: body });
   }
-  art += gradient("meadow", "b7df38", "47a537") + rect(0, 149, 400, 171, "url(#meadow)");
+  art += gradient("meadow", "b7df38", "47a537") + rect(0, 149, 400, 30, "url(#meadow)");
   for (let j = 0; j < 130; j++) {
     const x = j * 3.2;
     art += rect(x, 146, 3.3, 4, "db9764") + rect(x, 145, 3.1, 1.5, "ffedb8");
   }
-  function ground(x: number, z: number, w: number, h: number, c: string) {
-    const p = project(x, z);
-    if (p.d > 3 && p.y < 327 && p.x > -30 && p.x < 430) art += ellipse(p.x, p.y, w * p.s, (h * p.s * 3.3) / p.d, c);
-  }
-  for (let i = 0; i < 650; i++) {
-    const x = rand() * 14 - 7,
-      z = rand() * 10 - 4;
-    if (hypot(x, z) < 5.1)
-      ground(x, z, rand() * 0.39, rand() * 0.29, pick(["93c939", "7bc446", "aad739", "87c735"]));
-  }
-  for (let j = 0; j < 3; j++) {
-    for (let i = 0; i < 75; i++) {
-      const d = i * 0.09,
-        a = (j * tau) / 3;
-      ground(d * sin(a) + 0.29 * sin(d * 1.4), d * cos(a), 0.83, 0.83, "f2be6a");
-    }
-  }
-  for (let i = 0; i < 2200; i++) {
-    const x = rand() * 10 - 5,
-      z = rand() * 10 - 5;
-    if (hypot(x, z) > 5) continue;
-    const trail = [0, tau / 3, (2 * tau) / 3].some((a) => {
-      const d = x * sin(a) + z * cos(a);
-      return d > 0 && abs((x - 0.29 * sin(d * 1.4)) * cos(a) - z * sin(a)) < 0.83;
-    });
-    if (trail) ground(x, z, 0.04 + rand() * 0.12, rand() * 0.11, pick(["ffdb8e", "ffe59d", "dca553"]));
-    else {
-      ground(x, z, 0.025 + rand() * 0.065, 0.05, pick(["488e37", "b8e33b", "d3ed4d"]));
-      if (i % 9 === 0) {
-        const p = project(x, z);
-        art += ellipse(
-          p.x,
-          p.y - 0.055 * p.s,
-          0.052 * p.s,
-          0.06 * p.s,
-          pick(["ffffdc", "ffd92a", "ff7353", "fff7ed"]),
-        );
-      }
-    }
-  }
-  for (const [x, z] of [
-    [-1.85, 0.35],
-    [2.35, 1.55],
-  ] as const) {
-    ground(x, z, 1.06, 0.87, "579335");
-    ground(x, z, 0.66, 0.53, "41823c");
-  }
-  art += brook(project);
-  layers.push({ depth: 9, art: lookout(project) });
   house(0.19, 6.55, 2.45, 2.95, 0.2, true);
   for (const a of [-0.91, -0.55, 0.5, 0.95, 2.3, 2.68, 3.04, 4.38, 4.86]) {
     seed = 1000 + Math.round(a * 100);
@@ -540,14 +557,22 @@ function village(angle: number) {
       .join("")
   );
 }
+save("Ground", 640, 640, meadow());
 const stops = 24;
 const steps = 6;
-const turns = Array.from({ length: stops * steps }, (_, i) => "Turn" + i);
-for (let i = 0; i < stops; i++) save("Bay" + i, 400, 320, village((i * tau) / stops));
-for (const [i, name] of turns.entries()) save(name, 400, 320, village((i * tau) / turns.length), 190);
-const rows = [];
-for (let i = 0; i < turns.length; i += 4) {
-  rows.push(turns.slice(i, i + 4).map((name) => "Rez.Drawables." + name).join(", "));
+const turnStride = 2;
+const turns = Array.from({ length: stops * steps / turnStride }, (_, i) => "Turn" + (i * turnStride));
+for (let i = 0; i < stops; i++) save("Bay" + i, 400, 176, village((i * tau) / stops));
+for (const [i, name] of turns.entries()) save(name, 400, 176, village((i * tau) / turns.length), 184);
+const hills = Array.from({ length: 72 }, (_, i) => "Slope" + i);
+for (const [i, name] of hills.entries()) save(name, 136, 104, hillView((i * tau) / hills.length), 108);
+
+function ids(names: string[]) {
+  const rows = [];
+  for (let i = 0; i < names.length; i += 4) {
+    rows.push(names.slice(i, i + 4).map((name) => "Rez.Drawables." + name).join(", "));
+  }
+  return rows.join(",\n        ");
 }
 writeFileSync(
   import.meta.dir + "/source/TurnArt.mc",
@@ -555,8 +580,12 @@ writeFileSync(
 
 module TurnArt {
     const STEPS = ${steps};
+    const STRIDE = ${turnStride};
     var ids as Array<ResourceId> = [
-        ${rows.join(",\n        ")}
+        ${ids(turns)}
+    ] as Array<ResourceId>;
+    var hills as Array<ResourceId> = [
+        ${ids(hills)}
     ] as Array<ResourceId>;
 }
 `,

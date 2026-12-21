@@ -13,15 +13,15 @@ steps.push(
   shot("jump"),
   "wait 700ms",
   shot("land"),
-  "tap 233 238",
+  "tap 233 264",
   "wait 1s",
-  "expect view.mFox.v > 346",
-  "expect view.mFox.v < 356",
+  "expect view.mFox.v > 289",
+  "expect view.mFox.v < 302",
   shot("steps"),
-  "tap 233 284",
+  "tap 233 226",
   "wait 1s",
-  "expect view.mFox.v > 288",
-  "expect view.mFox.v < 298",
+  "expect view.mFox.v > 238",
+  "expect view.mFox.v < 245",
   "expect view.mFox.z > 0.1",
   "expect view.mFox.z < 0.9",
   shot("summit"),
@@ -30,9 +30,11 @@ steps.push(
   shot("summit-jump"),
   "wait 500ms",
   shot("summit-land"),
-  "tap 233 220",
-  "wait 1500ms",
-  "expect view.mFox.z > 3",
+  "tap 233 155",
+  "wait 850ms",
+  shot("ridge"),
+  "wait 1s",
+  "expect view.mFox.z > 4",
   shot("far-side"),
   "press enter",
   "wait 270ms",
@@ -50,16 +52,16 @@ steps.push(
   "swipe left",
   "wait 1s",
   "expect view.mIndex == 12",
-  "tap 227 154",
-  "wait 1600ms",
-  "expect view.mFox.v > 300",
-  "expect view.mFox.v < 306",
+  "tap 228 207",
+  "wait 1900ms",
+  "expect view.mFox.v > 241",
+  "expect view.mFox.v < 247",
   "expect view.mFox.z > 0.2",
   "expect view.mFox.z < 0.8",
   shot("return-summit"),
   "relaunch",
   "wait 500ms",
-  "tap 340 329",
+  "tap 334 355",
   "wait 1s",
   shot("wade"),
   "press enter",
@@ -69,11 +71,11 @@ steps.push(
   shot("water-land"),
   "relaunch",
   "wait 500ms",
-  "tap 100 270",
+  "tap 102 296",
   "wait 1800ms",
-  "tap 252 311",
+  "tap 206 301",
   "wait 1s",
-  "tap 247 342",
+  "tap 237 335",
   "wait 800ms",
   shot("hidden"),
   "swipe left",
@@ -108,6 +110,19 @@ const run = Bun.spawnSync(["bun", "src/cli.ts", "run", prg, steps.join("; ")], {
 assert.equal(run.exitCode, 0, run.stdout.toString());
 
 const pixels = (name: string) => decodePNG(readFileSync(`${output}/${name}.png`));
+function canopyGap(name: string) {
+  const { w, px } = pixels(name);
+  const row = px.subarray(187 * w, 188 * w);
+  const leaf = (p: number) => {
+    const green = (p >> 8) & 255;
+    return green < 165 && green > ((p >> 16) & 255) + 43 && green > (p & 255) + 18;
+  };
+  const left = row.subarray(0, w / 2).findLastIndex(leaf);
+  const right = row.subarray(w / 2).findIndex(leaf);
+  assert.ok(left >= 0 && right >= 0, `missing an orange tree in ${name}`);
+  return w / 2 + right - left;
+}
+
 function frame(name: string) {
   const { w, h, px } = pixels(name);
   for (let y = 0; y < h; y++) {
@@ -135,10 +150,12 @@ assert.notEqual(frame("peek"), far);
 assert.equal(frame("far-land"), far);
 const belowCrest = (name: string) => {
   const { w, px } = pixels(name);
-  return Bun.hash(px.subarray(287 * w));
+  return Bun.hash(px.subarray(295 * w));
 };
 assert.equal(belowCrest("peek"), belowCrest("far-side"), "a jump behind the ridge must leave the hill intact");
-assert.notEqual(belowCrest("summit"), belowCrest("far-side"), "the fox should stand on the summit");
+assert.notEqual(frame("ridge"), far);
+assert.ok(canopyGap("summit") > canopyGap("start") + 20, "the trees should spread apart on the climb");
+assert.ok(canopyGap("far-side") > canopyGap("summit") + 40, "the camera should keep advancing past the summit");
 assert.notEqual(frame("around"), far);
 assert.notEqual(frame("return-summit"), summit);
 const water = frame("wade");
