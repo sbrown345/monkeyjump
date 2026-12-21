@@ -220,14 +220,19 @@ Dig beneath the sheep, mine a window and try to walk through it. The block below
 
 ### Classic 90s PC engine ports *(bring your own game data)*
 
-| Project | What it is |
-| --- | --- |
-| [WristDoom](https://github.com/sbrown345/wristdoom) | Playable Doom shareware Episode 1 (E1M1–E1M9), custom BSP + baked PVS renderer, verified frame-by-frame against Chocolate Doom. **It can run slowly, and aiming while walking still feels awkward.** |
-| [WristQuake](https://github.com/sbrown345/wristquake) | Quake shareware demos 1–3 with a build-time QuakeC (`progs.dat`) to Monkey C transpiler |
-| [WristWolf](https://github.com/sbrown345/wristwolf) | Wolfenstein 3-D shareware (all 10 floors), integer port of the original game logic with a [column renderer](https://github.com/sbrown345/wristwolf/blob/main/source/Render.mc). **I’m still working out the [controls](https://github.com/sbrown345/wristwolf#controls).** |
-| [WristDuke](https://github.com/sbrown345/wristduke) | Duke Nukem 3D opening and E1L1 Build-engine geometry. **The simulator replay can stutter.** You can skip the intro, pause and restart. The demo controls movement and aim. |
-| [WristROTT](https://github.com/sbrown345/wristrott) | Rise of the Triad shareware E1A1: 4-story walls, floating platforms, jump pads, see-through grates and four weapons |
-| [WristDark](https://github.com/sbrown345/wristdark) | Alone in the Dark 1992 attic demo: pre-rendered fixed cameras with walk-behind masks, 3D skeletal actors, puzzles and combat |
+These six screenshots come from `mj`. WristQuake and WristDuke each have a separate **Play** build. That’s the version shown here. Their default builds replay demos.
+
+| [WristDoom](https://github.com/sbrown345/wristdoom) | [WristQuake Play](https://github.com/sbrown345/wristquake#play-e1m1) | [WristWolf](https://github.com/sbrown345/wristwolf) |
+| :---: | :---: | :---: |
+| ![The courtyard seen from the Hangar in Doom](assets/wristdoom.png) | ![The shotgun points down the first bridge in the Slipgate Complex](assets/wristquake.png) | ![A guard crosses the corridor as a door opens on Floor 1](assets/wristwolf.png) |
+| Play all nine maps of Doom’s first episode. **It can run slowly, and aiming while walking still feels awkward.** | Walk, turn and fire in the Slipgate Complex (E1M1). The prototype runs QuakeC translated to Monkey C at build time. | Explore all ten floors of the Wolfenstein 3-D shareware episode. **I’m still working out the [controls](https://github.com/sbrown345/wristwolf#controls).** |
+
+| [WristDuke Play](https://github.com/sbrown345/wristduke#play-e1l1) | [WristROTT](https://github.com/sbrown345/wristrott) | [WristDark](https://github.com/sbrown345/wristdark) |
+| :---: | :---: | :---: |
+| ![Duke looks across the rooftop fence at the city lights](assets/wristduke.png) | ![The fortress courtyard under a stormy sky in Rise of the Triad](assets/wristrott.png) | ![The attic seen from behind the desk in Alone in the Dark](assets/wristdark.png) |
+| Walk the rooftop in Hollywood Holocaust (E1L1). **Play can feel slow and the controls are rough.** The replay can stutter too. | Fight through the first shareware level of Rise of the Triad, with four-storey walls, floating platforms, jump pads and see-through grates. | Search the attic in the 1992 Alone in the Dark demo. Fixed cameras and foreground masks let the 3D characters walk behind furniture. |
+
+[WristDoom](https://github.com/sbrown345/wristdoom) uses a custom BSP renderer and precomputed visibility. I checked it frame by frame against Chocolate Doom. [WristWolf draws the walls one column at a time](https://github.com/sbrown345/wristwolf/blob/main/source/Render.mc).
 
 ## Set up the CLI and coding agent
 
