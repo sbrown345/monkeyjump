@@ -1,6 +1,6 @@
 # Contributing
 
-monkeyjump is a personal project. Issues and bug reports are welcome; pull requests may sit unreviewed, so open an issue first if you'd like to work on something.
+monkeyjump is a personal project. Issues and pull requests are welcome, but I may not get to them, so feel free to fork it and take it your own way.
 
 ## Rules
 
