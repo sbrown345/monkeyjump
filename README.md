@@ -184,6 +184,12 @@ Dig beneath the sheep, mine a window and try to walk through it. The block below
 ### Sprite capacity & watch graphics experiments
 
 <p align="center">
+  <a href="assets/flashpoint.mp4"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/flashpoint.png">
+    <img src="assets/preview/flashpoint.png" width="39%" alt="Flashpoint. The camera zooms in on a commando on a pier, then he fights along a train roof, past a giant mechanical python and up to a boss with rubber gloves.">
+  </picture></a>
+</p>
+<p align="center">
   <a href="assets/firebridge.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/firebridge.png">
     <img src="assets/preview/firebridge.png" width="39%" alt="Firebridge. An auto-running commando taps to blast fuel barrels, an attack helicopter and a multi-part boss tank on a desert bridge.">
@@ -193,6 +199,10 @@ Dig beneath the sheep, mine a window and try to walk through it. The block below
     <img src="assets/preview/atelier-lab.png" width="39%" alt="Atelier Lab. A moonlit pagoda sways across four depth layers, followed by an astrolabe painted from 6,400 custom-font brush strokes with sweeping light.">
   </picture></a>
 </p>
+
+**[Flashpoint · Five levels lit by their own explosions (MP4, 62 seconds)](assets/flashpoint.mp4)**
+
+A run-and-gun with a story, five missions, five bosses, high scores and replays of your own runs, which you can [build and play here](demos/flashpoint). The levels were modelled in Blender. Every pixel knows which way its surface faces, so an explosion lights the walls, soldiers and smoke from the right side by swapping palettes. `mj` predicts 24 to 43 fps on the fēnix 9 Pro (firmware 8.26). It hasn't run on the watch yet.
 
 **[Firebridge · Tap-to-shoot boss run with sound (MP4)](assets/firebridge.mp4)**
 
@@ -225,7 +235,7 @@ Auto-running run-and-gun sprite-capacity demo you can [build and play here](demo
 
 [Queen capture](assets/queen.mp4) · [The Drowned Meridian](assets/meridian.mp4) · [Mirage 2](assets/mirage2.mp4) · [Duat](assets/duat.mp4) (MP4)
 
-**Try it here.** Walk behind an orange tree and turn the camera to find the fox in [Bellwake](demos/bellwake). Blast through [Firebridge](demos/firebridge), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All six include source and build instructions.
+**Try it here.** Walk behind an orange tree and turn the camera to find the fox in [Bellwake](demos/bellwake). Blast through [Firebridge](demos/firebridge), chase a missing parcel in [Flashpoint](demos/flashpoint), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All seven include source and build instructions.
 
 **Watch graphics.** [Build the three 3D worlds](demos/atelier-astra/README.md#rebuild-the-artwork), [move the cathedral camera](demos/astra-camera), or [compare the lighting techniques](docs/graphics.md).
 

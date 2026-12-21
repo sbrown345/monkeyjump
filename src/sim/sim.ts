@@ -29,7 +29,7 @@ import { installTest } from "../toybox/test.ts";
 import { installDevice } from "../toybox/device.ts";
 import { installBackground } from "../toybox/background.ts";
 import { McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
-import { isFn, isStr, MClass, MMethod, MObj, MSym, newStr, type Fn, type Value } from "../vm/values.ts";
+import { isFn, isStr, MClass, MMethod, MObj, MSym, newBytes, newStr, type Fn, type Value } from "../vm/values.ts";
 import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, WATCH_LOG_KB, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
@@ -2300,6 +2300,7 @@ export function valueToJson(v: Value): unknown {
   if (v instanceof MDouble) return { $d: v.v };
   if (v instanceof MLong) return { $l: v.v.toString() };
   if (v instanceof MChar) return { $c: v.c };
+  if (v instanceof Uint8Array) return { $b: Buffer.from(v).toString("base64") };
   if (Array.isArray(v)) return v.map(valueToJson);
   if (v instanceof MDict) {
     const entries = v.entries();
@@ -2323,6 +2324,7 @@ export function jsonToValue(j: unknown): Value {
   if ("$d" in o) return new MDouble(o.$d);
   if ("$l" in o) return new MLong(BigInt(o.$l));
   if ("$c" in o) return new MChar(o.$c);
+  if ("$b" in o) return newBytes(Buffer.from(o.$b, "base64"));
   const d = new MDict();
   if ("$dict" in o) for (const [k, v] of o.$dict) d.put(jsonToValue(k), jsonToValue(v));
   else for (const [k, v] of Object.entries(o)) d.put(k, jsonToValue(v));

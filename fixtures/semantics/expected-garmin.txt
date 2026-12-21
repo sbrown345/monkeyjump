@@ -71,6 +71,7 @@ xf.invertSingular = ValueOutOfBoundsException
 xf.setMatrix3 = InvalidValueException
 storage.symKey = UnexpectedTypeException
 storage.big = ok
+storage.bytes = [1, 200]
 scope.bare = class
 scope.global = global
 const.dyn = 16711680

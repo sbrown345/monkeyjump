@@ -19,7 +19,7 @@ monkeyjump's `demos/` folder holds complete apps, each written around what the f
 | Mode 7 floors, blend-mode lighting, painted backdrops | [MJ Mirage](https://github.com/sbrown345/monkeyjump/tree/main/demos/mirage) | its README |
 | Sprite stacking, Mode 7 floor and ceiling, wave reflections, road hills, a jointed boss, palette-cycled water | [MJ Mirage 2](https://github.com/sbrown345/monkeyjump/tree/main/demos/mirage2) | its README |
 | Side-scrolling run-and-gun with ≤64×64 partial-alpha sprites, tap-to-shoot, layered explosions and A/B ping-pong WAV SFX | [MJ Firebridge](https://github.com/sbrown345/monkeyjump/tree/main/demos/firebridge) | `source/FirebridgeScene.mc`, `bake.ts` |
-| Side-scrolling action where explosions relight a Blender level: palette normal maps, cast shadows, effects that are never stepped | [MJ Flashpoint](https://github.com/sbrown345/monkeyjump/tree/main/demos/flashpoint) | its README, then `source/Light.mc` and `source/Stage.mc` |
+| Side-scrolling action where explosions relight a Blender level: palette normal maps, cast shadows, effects that are never stepped, camera zoom, input recordings that replay exactly | [MJ Flashpoint](https://github.com/sbrown345/monkeyjump/tree/main/demos/flashpoint) | its README, then `source/Light.mc`, `source/Stage.mc` and `source/Tape.mc` |
 | Two watches playing a game over ANT | [Tic-tac-toe](https://github.com/sbrown345/monkeyjump/tree/main/demos/tictactoe) | `source/GameChannel.mc`, `source/TicTacToeView.mc` and the README’s `--peer` replay |
 | Pairing a watch with a backend and syncing both ways | [convex-sync](https://github.com/sbrown345/monkeyjump/tree/main/demos/convex-sync) | its README, then [watch-security.md](watch-security.md) |
 

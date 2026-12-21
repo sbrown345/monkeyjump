@@ -26,3 +26,8 @@ test("keys that aren't strings, or that start with $ like the boxed forms, keep 
   expect(valueToJson(dict(["$f", 1.5]))).toEqual({ $dict: [["$f", 1.5]] });
   expect((jsonToValue({ $dict: [["$f", 2]] }) as MDict).entries()).toEqual([["$f", 2]]);
 });
+
+test("a ByteArray comes back as bytes", () => {
+  const back = jsonToValue(JSON.parse(JSON.stringify(valueToJson([new Uint8Array([0, 200, 255])]))));
+  expect(back).toEqual([new Uint8Array([0, 200, 255])]);
+});

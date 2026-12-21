@@ -19,13 +19,12 @@ class FlashpointApp extends Application.AppBase {
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
         var view = new FlashpointView();
-        return [view, new FlashpointInput(view)];
+        return [view, new FlashpointInput(view.flow)];
     }
 }
 
 class FlashpointView extends WatchUi.View {
-    var game as Game?;
-    private var mArt as Art = new Art();
+    var flow as Flow = new Flow();
     private var mLast as Number = 0;
     private var mFrames as Number = 0;
     private var mWork as Number = 0;
@@ -49,103 +48,69 @@ class FlashpointView extends WatchUi.View {
     }
 
     function onHide() as Void {
-        var g = game;
-        if (g != null) { g.sound.stop(); }
+        flow.sound.stop();
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
         var now = System.getTimer();
-        var g = game;
-        if (g == null) {
-            if (mArt.load(dc)) { game = new Game(mArt); }
-            WatchUi.requestUpdate();
-            return;
-        }
         var step = mLast == 0 ? 22 : now - mLast;
         if (step > MAX_STEP_MS) { step = MAX_STEP_MS; }
+        if (step < 1) { step = 1; }
         mLast = now;
-        g.frame(dc, step);
-        if (DIAGNOSTICS) { log(now, g); }
+        flow.frame(dc, step);
+        if (DIAGNOSTICS) { log(now); }
         WatchUi.requestUpdate();
     }
 
-    private function log(now as Number, g as Game) as Void {
+    private function log(now as Number) as Void {
         if (mFrom == 0) { mFrom = now; }
         mFrames++;
         mWork += System.getTimer() - now;
         if (now - mFrom < LOG_MS) { return; }
-        System.println("#F early=" + g.submitEarly + " fps=" + (mFrames * 1000 / (now - mFrom)) + " work=" + (mWork / mFrames) + " cam=" + g.camera + " " + g.census()
-            + " free=" + System.getSystemStats().freeMemory);
+        var world = flow.world;
+        System.println("#F fps=" + (mFrames * 1000 / (now - mFrom)) + " work=" + (mWork / mFrames) + " screen=" + flow.screen
+            + (world == null ? "" : " " + world.census()) + " free=" + System.getSystemStats().freeMemory);
         mFrames = 0;
         mWork = 0;
         mFrom = now;
-        // Alternates so one run on the watch shows what Stage.submit is worth.
-        g.submitEarly = !g.submitEarly;
     }
 }
 
 class FlashpointInput extends WatchUi.BehaviorDelegate {
-    private var mView as FlashpointView;
+    private var mFlow as Flow;
 
-    function initialize(view as FlashpointView) {
+    function initialize(flow as Flow) {
         BehaviorDelegate.initialize();
-        mView = view;
+        mFlow = flow;
     }
 
     function onSelectable(event as WatchUi.SelectableEvent) as Boolean {
-        var g = mView.game;
-        if (g == null) { return true; }
         var side = event.getInstance();
-        var way = "left".equals(side.identifier) ? -1 : 1;
+        var way = "left".equals(side.identifier) ? HELD_LEFT : HELD_RIGHT;
         if (side.getState() == :stateHighlighted) {
-            g.steer(way);
+            mFlow.touch(way);
         } else if (event.getPreviousState() == :stateHighlighted) {
-            g.steer(0);
+            mFlow.touch(0);
         }
         return true;
     }
 
-    function onKey(event as WatchUi.KeyEvent) as Boolean {
-        var g = mView.game;
-        var key = event.getKey();
-        if (g == null) { return false; }
-        if (key == WatchUi.KEY_ENTER) {
-            g.pressFire();
-        } else if (key == WatchUi.KEY_ESC) {
-            g.pressJump();
-        } else if (key == WatchUi.KEY_DOWN) {
-            g.pressGrenade();
-        } else if (key == WatchUi.KEY_UP) {
-            g.toggleAutopilot();
-        } else {
-            return false;
-        }
+    function onKeyPressed(event as WatchUi.KeyEvent) as Boolean {
+        return mFlow.press(event.getKey());
+    }
+
+    function onKeyReleased(event as WatchUi.KeyEvent) as Boolean {
+        mFlow.release(event.getKey());
         return true;
+    }
+
+    // Presses are dealt with as they happen. Returning false for BACK lets the watch leave the app.
+    function onKey(event as WatchUi.KeyEvent) as Boolean {
+        return event.getKey() != WatchUi.KEY_ESC || !mFlow.leaving();
     }
 
     function onMenu() as Boolean {
-        var menu = new WatchUi.Menu2({:title => "Flashpoint"});
-        menu.addItem(new WatchUi.MenuItem("Resume", null, :resume, null));
-        menu.addItem(new WatchUi.MenuItem("Restart", null, :restart, null));
-        menu.addItem(new WatchUi.MenuItem("Quit", null, :quit, null));
-        WatchUi.pushView(menu, new PauseInput(mView), WatchUi.SLIDE_IMMEDIATE);
+        mFlow.pause();
         return true;
-    }
-}
-
-class PauseInput extends WatchUi.Menu2InputDelegate {
-    private var mView as FlashpointView;
-
-    function initialize(view as FlashpointView) {
-        Menu2InputDelegate.initialize();
-        mView = view;
-    }
-
-    function onSelect(item as WatchUi.MenuItem) as Void {
-        WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
-        var id = item.getId();
-        var g = mView.game;
-        if (id == :restart && g != null) { g.restart(); }
-        if (id == :quit) { WatchUi.popView(WatchUi.SLIDE_IMMEDIATE); }
     }
 }

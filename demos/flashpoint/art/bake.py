@@ -3,7 +3,7 @@
 # ///
 """Turns the Blender G-buffers and the generated sprite sheets into watch art.
 
-uv run demos/flashpoint/art/bake.py [set ...]     sets: level skyline sky glow hero soldier trooper drone boss props smoke boom gibs shadow letters
+uv run demos/flashpoint/art/bake.py [set or level ...]     "source" alone rewrites the resource lists and Baked.mc
 
 Every lit pixel is stored as one palette index. The index names an entry in a
 codebook of (night colour, reflected fire colour, surface normal), so the watch
@@ -13,6 +13,11 @@ direction. ../README.md has the format.
 import json
 import math
 import sys
+import os
+
+# The clustering spins on every core it may use, which on a busy computer takes minutes instead of seconds.
+os.environ.setdefault("OMP_NUM_THREADS", "4")
+
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -21,11 +26,14 @@ from PIL import Image
 from scipy import ndimage
 from sklearn.cluster import MiniBatchKMeans
 
+from missions import KINDS, MISSIONS, events
+
 DEMO = Path(__file__).resolve().parent.parent
 RAW = DEMO.parent.parent / "out" / "flashpoint-raw"
 PREVIEW = RAW / "preview"
 DRAWABLES = DEMO / "resources" / "drawables"
 BOOKS = DEMO / "resources" / "books"
+LEVELS = DEMO / "resources" / "levels"
 
 FIRE = np.array([1.0, 0.60, 0.22])
 MOON = np.array([-0.45, -0.62, 0.64])
@@ -108,7 +116,10 @@ def light(book, direction, level):
     return out
 
 
-def save_book(name, book):
+def save_book(name, book, rows=None):
+    """rows: [sheet x, sheet y, width, height, x from the anchor, y from the anchor] for each frame."""
+    if rows is not None:
+        book = {**book, "rows": rows}
     (BOOKS / f"{name}.json").write_text(json.dumps(book, separators=(",", ":")))
 
 
@@ -156,6 +167,15 @@ for _ in range(3):
 BAYER = (BAYER + 0.5) / 64
 
 
+def squeeze(pixels):
+    """The watch pads each row to 64 bytes, so a picture a few columns wider than that takes twice the room."""
+    left = 0
+    while 64 < pixels.shape[1] - left <= 69:
+        thin = np.count_nonzero(pixels[:, left]) <= np.count_nonzero(pixels[:, -1])
+        pixels, left = (pixels, left + 1) if thin else (pixels[:, :-1], left)
+    return pixels[:, left:], left
+
+
 def shrink(a):
     h, w = a.shape[0] // 2, a.shape[1] // 2
     return a[:h * 2, :w * 2].reshape(h, 2, w, 2, *a.shape[2:]).mean(axis=(1, 3))
@@ -178,95 +198,144 @@ def scenery(name, exposure, fire_gain):
     return night, fire, normal, alpha > 0.5
 
 
-CELL_W, CELL_H, ROWS = 128, 152, 3
-FADE_X, FADE_Y = 32, 24
-# The two codebooks meet inside the first foundry portal.
-LEVEL_SPLIT = 12
+# The graphics pool pads each row of a buffer to 64 bytes, and a cell with its fade is 192 wide.
+CELL_W, CELL_H = 168, 152
+FADE_X, FADE_Y = 24, 16
+TIER_W, NO_FLOOR = 16, 9999
 
 
-def bake_level():
-    night, fire, normal, solid = scenery("level", 1.45, 1.15)
+def cell_edges(size, step):
+    """Cell borders along one axis. The last cell takes what is left over, up to a third of a cell."""
+    count = max(1, round(size / step - 0.16))
+    return [i * step for i in range(count)] + [size]
+
+
+def surfaces(terrain, lead):
+    """Under each 16 px column: every walkable row, highest first, and the solid ground's row."""
+    columns, ground = [], []
+    for column in range(-(lead // TIER_W), terrain["width"] // TIER_W + 1):
+        x = column * TIER_W
+        floors = [round(y0 + (y1 - y0) * (x - x0) / max(x1 - x0, 1)) for x0, x1, y0, y1 in terrain["floors"] if x0 <= x < x1 or x == x1 == terrain["width"]]
+        columns.append(sorted({*floors, *(round(y) for x0, x1, y in terrain["ledges"] if x0 <= x < x1)}))
+        ground.append(max(floors, default=NO_FLOOR))
+    most = max(map(len, columns))
+    return {"most": most, "tiers": [y for c in columns for y in c + [NO_FLOOR] * (most - len(c))], "ground": ground}
+
+
+def bake_level(name):
+    mission = MISSIONS[name]
+    terrain = json.loads((Path(__file__).parent / "levels" / f"{name}.json").read_text())
+    night, fire, normal, solid = scenery(name, mission.get("exposure", 1.45), mission.get("fire", 1.15))
     height, width = solid.shape
-    columns = width // CELL_W
+    xs, ys = cell_edges(width, CELL_W), cell_edges(height, CELL_H)
+    columns, rows = len(xs) - 1, len(ys) - 1
+    # Two codebooks cut the longer way, on a cell border with the same amount of picture on both sides.
+    sideways = width >= height
+    amount = np.cumsum(solid.sum(axis=0 if sideways else 1))
+    borders = xs if sideways else ys
+    cut = mission.get("split") or min(range(1, len(borders) - 1), key=lambda i: abs(amount[borders[i] - 1] - amount[-1] / 2))
+    areas = [(0, borders[cut]), (borders[cut], borders[-1])]
     index = np.zeros((height, width), np.uint8)
     books = []
-    for part, (x0, x1) in enumerate(((0, LEVEL_SPLIT * CELL_W), (LEVEL_SPLIT * CELL_W, width))):
+    for part, (lo, hi) in enumerate(areas):
         area = np.zeros_like(solid)
-        area[:, x0:x1] = solid[:, x0:x1]
+        where = (slice(None), slice(lo, hi)) if sideways else (slice(lo, hi), slice(None))
+        area[where] = solid[where]
         ids, book = fit_book(night[area], fire[area], normal[area], seed=3 + part)
         index[area] = ids
-        books.append((x0, x1, area, book))
+        books.append((area, book))
+        save_book(f"{name}{part}", book)
 
-    sheets, cells, tables = [], [-1] * (columns * ROWS), []
-    chunks = []
-    for part in range(2):
-        x0, x1, area, book = books[part]
-        save_book(f"level{part}", book)
-        sheet = Sheet(f"Level{part}")
-        for row in range(ROWS):
-            for col in range(x0 // CELL_W, x1 // CELL_W):
-                left, top = max(col * CELL_W - FADE_X // 2, 0), max(row * CELL_H - FADE_Y // 2, 0)
-                right = min((col + 1) * CELL_W + FADE_X // 2, width)
-                bottom = height if row == ROWS - 1 else (row + 1) * CELL_H + FADE_Y // 2
+    cells, tables = [-1] * (columns * rows), [[], []]
+    opaque = [0] * (columns * rows)
+    chunks = 0
+    for part, (lo, hi) in enumerate(areas):
+        sheet = Sheet(f"{name.capitalize()}{part}")
+        x0, x1, y0, y1 = (lo, hi, 0, height) if sideways else (0, width, lo, hi)
+        for row in range(rows):
+            for col in range(columns):
+                if not (x0 <= xs[col] < x1 and y0 <= ys[row] < y1):
+                    continue
                 # Each half of the level holds indices into its own book, so the seam between them is a hard edge.
-                left, right = max(left, x0), min(right, x1)
+                left, top = max(xs[col] - FADE_X // 2, x0), max(ys[row] - FADE_Y // 2, y0)
+                right = min(xs[col + 1] + FADE_X // 2, x1) if col + 1 < columns else width
+                bottom = min(ys[row + 1] + FADE_Y // 2, y1) if row + 1 < rows else height
                 pixels = index[top:bottom, left:right].copy()
                 yy, xx = np.mgrid[top:bottom, left:right]
                 threshold = BAYER[yy % 8, xx % 8]
                 if left > x0:
                     pixels[(xx - left + 0.5) / FADE_X < threshold] = 0
-                if top:
+                if top > y0:
                     pixels[(yy - top + 0.5) / FADE_Y < threshold] = 0
-                cut = trim(pixels)
-                if cut is None:
+                kept = trim(pixels)
+                if kept is None:
                     continue
-                pixels, dx, dy = cut
+                opaque[row * columns + col] = int(solid[ys[row]:ys[row + 1], xs[col]:xs[col + 1]].mean() > 0.999)
+                pixels, dx, dy = kept
                 sheet.add(pixels, left + dx, top + dy)
-                cells[row * columns + col] = len(chunks)
-                chunks.append((part, len(sheet.items) - 1))
-        table, _ = sheet.save()
-        tables.append(table)
-    covered = [bool(solid[:300, max(0, c * CELL_W):(c + 1) * CELL_W].all()) for c in range(columns)]
+                cells[row * columns + col] = chunks
+                chunks += 1
+        tables[part], _ = sheet.save()
 
-    ground = [(0, 0), (17, 0), (19.5, 0.75), (29.5, 0.75), (32, 0), (72, 0)]
-    xs, zs = zip(*ground)
-    heights = np.interp((np.arange(width // 16 + 1) * 16) / 48, xs, zs) * 48 * math.cos(math.radians(14))
-
-    preview = Image.new("RGB", (width // 2, height * 2))
-    for y, (direction, level) in enumerate(((0, 0), (5, 256), (2, 256), (0, 256))):
+    preview = Image.new("RGB", (width, height * 2))
+    for y, (direction, level) in enumerate(((0, 0), (5, 256))):
         rgb = np.zeros((height, width, 3), np.uint8)
-        for x0, x1, area, book in books:
-            rgb[:, x0:x1] = light(book, direction, level)[index[:, x0:x1]][..., :3]
-        preview.paste(Image.fromarray(rgb).resize((width // 2, height // 2), Image.LANCZOS), (0, y * height // 2))
-    save_preview("level", preview)
-    # Level0's chunks come first in the list, so one number names a chunk.
-    return {"chunks": tables[0] + tables[1], "firstOfSecond": len(tables[0]), "cells": cells, "columns": columns,
-            "covered": covered, "ground": [round(v) for v in heights], "width": width}
+        for area, book in books:
+            rgb[area] = light(book, direction, level)[index][..., :3][area]
+        preview.paste(Image.fromarray(rgb), (0, y * height))
+    save_preview(name, preview)
+    lead = mission.get("lead", 0) * CELL_W
+    blank = lead // CELL_W
+    chunks_at = [[*row[:4], row[4] + lead, row[5]] for row in tables[0] + tables[1]]
+    cells, opaque = ([v for row in range(rows) for v in [empty] * blank + grid[row * columns:(row + 1) * columns]] for grid, empty in ((cells, -1), (opaque, 0)))
+    data = {"size": [width + lead, height, columns + blank, rows, len(tables[0])], "cells": cells, "opaque": opaque, **surfaces(terrain, lead),
+            "chunks": chunks_at, "start": mission.get("start", [90, terrain["floors"][0][2]]), "lead": lead, "route": mission.get("route", []),
+            "far": bake_far(name, mission["far"]), "scroll": [mission["far"]["parallax"], mission["far"]["speed"], mission["far"]["loop"], mission["void"]],
+            "sky": bake_sky(name, mission), "events": events(mission), "words": [mission["title"], mission["tip"], mission["boss"]],
+            "lifts": [[l["x"], l["y0"], l["y1"]] for l in terrain.get("lifts", [])]}
+    (LEVELS / f"{name}.json").write_text(json.dumps(data, separators=(",", ":")))
+    return {"chunks": chunks, "pixels": int(solid.sum())}
 
 
-SKYLINE_ROWS = 205
-
-
-def bake_skyline():
-    night, fire, normal, solid = scenery("skyline", 2.0, 0.55)
-    # Everything under the horizon is behind the quay.
-    night, fire, normal, solid = (a[:SKYLINE_ROWS] for a in (night, fire, normal, solid))
-    haze = np.linspace(0, 1, night.shape[0])[:, None, None] ** 2 * 0.55
-    night = night * (1 - haze) + np.array([0.13, 0.16, 0.30]) * haze
+def bake_far(name, far):
+    night, fire, normal, solid = scenery(f"{name}_far", far.get("exposure", 2.0), 0.55)
+    rows = far.get("rows", solid.shape[0])
+    night, fire, normal, solid = (a[:rows] for a in (night, fire, normal, solid))
+    haze = np.linspace(0, 1, rows)[:, None, None] ** 2 * 0.55
+    night = night * (1 - haze) + np.array(far.get("haze", (0.13, 0.16, 0.30))) * haze
     ids, book = fit_book(night[solid], fire[solid], normal[solid], seed=9)
     index = np.zeros(solid.shape, np.uint8)
     index[solid] = ids
-    save_book("skyline", book)
-    sheet = Sheet("Skyline")
-    for x in range(0, index.shape[1], 200):
-        pixels, dx, dy = trim(index[:, x:x + 200])
-        sheet.add(pixels, x + dx, dy)
+    save_book(f"{name}Far", book)
+    sheet = Sheet(f"{name.capitalize()}Far")
+    top = far["bottom"] - rows
+    for x in range(0, index.shape[1], 192):
+        kept = trim(index[:, x:x + 192])
+        if kept:
+            pixels, dx, dy = kept
+            sheet.add(pixels, x + dx, top + dy)
     table, _ = sheet.save()
-    out = Image.new("RGB", (index.shape[1], index.shape[0] * 2))
-    for y, level in enumerate((0, 256)):
-        out.paste(Image.fromarray(light(book, 0, level)[index][..., :3]), (0, y * index.shape[0]))
-    save_preview("skyline", out)
-    return {"chunks": table, "height": index.shape[0]}
+    save_preview(f"{name}-far", Image.fromarray(light(book, 0, 0)[index][..., :3]))
+    return table
+
+
+SKY_W = 560
+
+
+def bake_sky(name, mission):
+    """One opaque picture. Returns its palette."""
+    if name == "pier":
+        sky = harbour_sky()
+    else:
+        art = Image.open(RAW / f"sky_{name}.png").convert("RGB")
+        h = mission.get("sky_height", 466)
+        w = round(art.width * h / art.height)
+        art = art.resize((w, h), Image.LANCZOS) if w >= SKY_W else art.resize((SKY_W, round(art.height * SKY_W / art.width)), Image.LANCZOS)
+        sky = art.crop(((art.width - SKY_W) // 2, art.height - h, (art.width + SKY_W) // 2, art.height))
+    small = sky.quantize(255, Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    Image.fromarray(INDEX_COLOURS[np.asarray(small).astype(int) + 1]).save(DRAWABLES / f"{name.capitalize()}Sky.png")
+    colours = np.array(small.getpalette()[:765] + [0] * 765)[:765].reshape(-1, 3)
+    return [-1] + [int(((r << 16 | g << 8 | b) & 0xF8FCF8) | CODE[k + 1]) for k, (r, g, b) in enumerate(colours)]
 
 
 def noise(shape, scale, seed, octaves=5):
@@ -280,8 +349,8 @@ def noise(shape, scale, seed, octaves=5):
     return (out - out.min()) / (out.max() - out.min())
 
 
-def bake_sky():
-    w, h = 560, 312
+def harbour_sky():
+    w, h = SKY_W, 312
     yy, xx = np.mgrid[0:h, 0:w].astype(float)
     t = (yy / h)[..., None]
     stops = np.array([[5, 8, 24], [13, 20, 52], [38, 42, 88], [92, 62, 96], [150, 84, 78]]) / 255
@@ -307,8 +376,7 @@ def bake_sky():
     sky = sky * (1 - 0.82 * density[..., None]) + body * 0.82 * density[..., None]
     sky += edge[..., None] * np.array([0.34, 0.36, 0.42]) * (0.35 + halo)
     sky += (BAYER[(yy % 8).astype(int), (xx % 8).astype(int)] - 0.5)[..., None] * 0.030
-    Image.fromarray((np.clip(sky, 0, 1) * 255).astype(np.uint8)).save(DRAWABLES / "Sky.png")
-    return {"width": w, "height": h}
+    return Image.fromarray((np.clip(sky, 0, 1) * 255).astype(np.uint8))
 
 
 def key(name):
@@ -404,7 +472,7 @@ def fire_colours(colour, gain=1.15):
     return np.clip((colour * 0.9 + 0.10) * FIRE * gain, 0, 1)
 
 
-def bake_figures(name, frames, colours=255, night=night_colours, fire=fire_colours):
+def bake_figures(name, frames, colours=255, night=night_colours, fire=fire_colours, tight=True):
     """frames: (colour, normal, solid, ox, oy) at watch size, ox and oy from the anchor to the top left."""
     nights = [night(c, n) for c, n, *_ in frames]
     fires = [fire(c) for c, *_ in frames]
@@ -412,7 +480,6 @@ def bake_figures(name, frames, colours=255, night=night_colours, fire=fire_colou
     ids, book = fit_book(np.concatenate([a[s] for a, s in zip(nights, solids)]),
                          np.concatenate([a[s] for a, s in zip(fires, solids)]),
                          np.concatenate([f[1][s] for f, s in zip(frames, solids)]), colours, normal_weight=0.26)
-    save_book(name, book)
     sheet = Sheet(name.capitalize())
     at = 0
     for (_, _, solid, ox, oy) in frames:
@@ -420,7 +487,10 @@ def bake_figures(name, frames, colours=255, night=night_colours, fire=fire_colou
         count = int(solid.sum())
         pixels[solid] = ids[at:at + count]
         at += count
-        cut, dx, dy = trim(pixels)
+        cut, dx, dy = trim(pixels) if tight else (pixels, 0, 0)
+        if tight:
+            cut, more = squeeze(cut)
+            dx += more
         sheet.add(cut, round(ox) + dx, round(oy) + dy)
     table, packed = sheet.save()
     rows = [light(book, d, l)[packed] for d, l in ((0, 0), (5, 256), (1, 256), (3, 256))]
@@ -429,7 +499,8 @@ def bake_figures(name, frames, colours=255, night=night_colours, fire=fire_colou
         im = Image.fromarray(rgba)
         out.paste(im, (0, i * packed.shape[0]), im)
     save_preview(name, out)
-    return {"frames": table}
+    save_book(name, book, table)
+    return {"frames": len(table)}
 
 
 def figure_frames(name, columns, standing, flip=False, ground=True):
@@ -452,22 +523,135 @@ def figure_frames(name, columns, standing, flip=False, ground=True):
 
 
 def bake_hero():
+    """18 poses facing right, then the same facing left."""
     frames = []
     for flip in (False, True):
-        frames += figure_frames("hero_run", 6, 82, flip) + figure_frames("hero_act", 6, 84, flip)
+        frames += figure_frames("hero_run", 6, 82, flip) + figure_frames("hero_act", 6, 84, flip) + placed("hero_more", (88, 86, 80, 86, 82, 64), flip)
     return bake_figures("hero", frames)
 
 
+def placed(name, heights, flip=False, centred=()):
+    """A sheet of unlike items, each scaled to its own height and standing on its own feet."""
+    out = []
+    for i, (p, height) in enumerate(zip(poses(name, 1, len(heights)), heights)):
+        colour, normal, solid = scaled(p["rgb"], p["solid"], height / p["solid"].shape[0], flip)
+        out.append((colour, normal, solid, -solid.shape[1] / 2, -solid.shape[0] / (2 if i in centred else 1)))
+    return out
+
+
 def bake_soldier():
-    return bake_figures("soldier", figure_frames("soldier_run", 6, 80) + figure_frames("soldier_act", 6, 81))
+    return bake_figures("soldier", [f for flip in (False, True) for f in (figure_frames("soldier_run", 6, 76, flip) + figure_frames("soldier_act", 6, 77, flip))[:8 if flip else 12]])
 
 
 def bake_trooper():
     return bake_figures("trooper", figure_frames("trooper", 5, 92))
 
 
-def bake_drone():
-    return bake_figures("drone", figure_frames("drone", 3, 62, ground=False))
+def bake_shield():
+    return bake_figures("shield", figure_frames("shield", 5, 82))
+
+
+def bake_dog():
+    return bake_figures("dog", [f for flip in (False, True) for f in figure_frames("dog", 6, 48, flip)[:5 if flip else 6]])
+
+
+def bake_gunquad():
+    return bake_figures("gunquad", figure_frames("gunquad", 3, 50, ground=False))
+
+
+def bake_quad():
+    return bake_figures("quad", figure_frames("quad", 4, 30, ground=False))
+
+
+def bake_courier():
+    return bake_figures("courier", figure_frames("courier", 3, 84, ground=False))
+
+
+def bake_ride():
+    return bake_figures("ride", figure_frames("ride", 2, 52, ground=False))
+
+
+def bake_items():
+    return bake_figures("items", placed("items", (54, 26, 24, 34, 26, 32, 34, 28), centred=range(8)))
+
+
+def bake_gags():
+    return bake_figures("gags", placed("gags_a", (72, 82, 54, 60, 82, 82)) + placed("gags_b", (62, 40, 52, 112, 112, 74, 54), centred=(7,)))
+
+
+def bake_hexa():
+    big = [poses(n, 1, 1)[0] for n in ("hexa", "hexa_hurt")]
+    scale = 300 / big[0]["solid"].shape[1]
+    frames = []
+    for p in big:
+        colour, normal, solid = scaled(p["rgb"], p["solid"], scale)
+        h, w = solid.shape
+        half = w // 2
+        for x0, x1 in ((0, half), (half, w)):
+            frames.append((colour[:, x0:x1], normal[:, x0:x1], solid[:, x0:x1], x0 - w / 2, -h / 2))
+    for p, wide in zip(poses("hexa_parts", 1, 4), (92, 92, 90, 44)):
+        colour, normal, solid = scaled(p["rgb"], p["solid"], wide / p["solid"].shape[1])
+        frames.append((colour, normal, solid, -solid.shape[1] / 2, -solid.shape[0] / 2))
+    return bake_figures("hexa", frames)
+
+
+def bake_python():
+    frames = []
+    for p, tall in zip(poses("python", 1, 6), (112, 112, 112, 74, 74, 50)):
+        colour, normal, solid = scaled(p["rgb"], p["solid"], tall / p["solid"].shape[0])
+        frames.append((colour, normal, solid, -solid.shape[1] / 2, -solid.shape[0] / 2))
+    return bake_figures("python", frames)
+
+
+def bake_spider():
+    """The body changes palette. The limbs turn, and drawBitmap2 refuses palettes, so they stay full colour."""
+    parts = poses("spider", 1, 6)
+    frames = []
+    for p in parts[:2]:
+        colour, normal, solid = scaled(p["rgb"], p["solid"], 132 / p["solid"].shape[0])
+        frames.append((colour, normal, solid, -solid.shape[1] / 2, -solid.shape[0] / 2))
+    limbs = []
+    for p, tall in zip(parts[2:], (84, 84, 60, 72)):
+        colour, normal, solid = scaled(p["rgb"], p["solid"], tall / p["solid"].shape[0])
+        limbs.append(np.dstack([night_colours(colour, normal, (0.72, 0.72, 0.8)), solid]) * 255)
+    save_strip("Limbs", [l.astype(np.uint8) for l in limbs])
+    return bake_figures("spider", frames)
+
+
+def bake_mum():
+    heads = [poses(n, 1, 1)[0] for n in ("mum", "mum_hurt")]
+    scale = 300 / heads[0]["solid"].shape[1]
+    frames = []
+    for p in heads:
+        colour, normal, solid = scaled(p["rgb"], p["solid"], scale)
+        h, w = solid.shape
+        for y0, y1 in ((0, h // 2), (h // 2, h)):
+            for x0, x1 in ((0, w // 2), (w // 2, w)):
+                frames.append((colour[y0:y1, x0:x1], normal[y0:y1, x0:x1], solid[y0:y1, x0:x1], x0 - w / 2, y0 - h / 2))
+    for p, tall in zip(poses("mum_hands", 1, 4), (112, 92, 74, 112)):
+        colour, normal, solid = scaled(p["rgb"], p["solid"], tall / p["solid"].shape[0])
+        frames.append((colour, normal, solid, -solid.shape[1] / 2, -solid.shape[0] / 2))
+    faces = []
+    for p in poses("mum_faces", 1, 6):
+        colour, _, solid = scaled(p["rgb"], p["solid"], 82 / max(p["solid"].shape[0], p["solid"].shape[1] * 0.8))
+        faces.append((np.dstack([np.clip(colour * 1.1, 0, 1), solid]) * 255).astype(np.uint8))
+    save_strip("Faces", faces)
+    return bake_figures("mum", frames)
+
+
+def save_strip(name, images, anchors=None):
+    """Full-colour pictures with 4-bit alpha side by side, and where each one is."""
+    table, x = [], 0
+    strip = np.zeros((max(i.shape[0] for i in images), sum(i.shape[1] for i in images), 4), np.uint8)
+    for i, image in enumerate(images):
+        h, w = image.shape[:2]
+        strip[:h, x:x + w] = image
+        ox, oy = anchors[i] if anchors else (-w // 2, -h // 2)
+        table.append([x, 0, w, h, ox, oy])
+        x += w
+    Image.fromarray(strip).save(DRAWABLES / f"{name}.png")
+    save_book(name.lower(), {}, table)
+    save_preview(name.lower(), Image.fromarray(strip).convert("RGB"))
 
 
 def bake_props():
@@ -480,7 +664,7 @@ def bake_props():
     return bake_figures("props", frames)
 
 
-def bake_boss():
+def bake_tank():
     body = poses("boss", 1, 1)[0]
     guns = poses("boss_gun", 1, 2)
     scale = 252 / body["solid"].shape[1]
@@ -502,7 +686,7 @@ def bake_boss():
     for g in guns:
         c, n, s = scaled(g["rgb"], g["solid"], 128 / g["solid"].shape[1])
         frames.append((c, n, s, -s.shape[1] * 0.72, -s.shape[0]))
-    return bake_figures("boss", frames)
+    return bake_figures("tank", frames)
 
 
 def bake_smoke():
@@ -528,7 +712,6 @@ def bake_boom():
 
 def bake_gibs():
     """Scrap spins, and drawBitmap2 refuses palettes, so these stay full colour."""
-    table = []
     strip = np.zeros((26, 26 * 8, 4), np.uint8)
     for i, p in enumerate(poses("gibs", 1, 8)):
         colour, normal, solid = scaled(p["rgb"], p["solid"], 24 / max(p["solid"].shape))
@@ -537,10 +720,8 @@ def bake_gibs():
         strip[y:y + h, x:x + w, :3] = night_colours(colour, normal, (0.8, 0.72, 0.66)) * 255
         strip[y:y + h, x:x + w, 3] = solid * 255
         strip[y:y + h, x:x + w][~solid] = 0
-        table.append(i)
     Image.fromarray(strip).save(DRAWABLES / "Gibs.png")
     save_preview("gibs", Image.fromarray(strip).convert("RGB"))
-    return {"size": 26, "count": 8}
 
 
 def bake_glow():
@@ -601,16 +782,13 @@ def bake_shadow():
 
     right = cast(112, 13, 22)
     shapes = [(pool(56, 13, 0.62), -28), (right, -22), (right[:, ::-1], -90), (pool(36, 9, 0.45), -18), (pool(280, 26, 0.75), -132)]
-    strip = np.zeros((sum(s.shape[0] for s, _ in shapes), 280, 4), np.uint8)
-    table, y = [], 0
-    for alpha, ox in shapes:
-        h, w = alpha.shape
-        yy, xx = np.mgrid[0:h, 0:w]
-        strip[y:y + h, :w, 3] = np.floor(alpha * 15 + BAYER[yy % 8, xx % 8]).clip(0, 15) * 17
-        table.append([0, y, w, h, ox, -h // 2 + 1])
-        y += h
-    Image.fromarray(strip).save(DRAWABLES / "Shadow.png")
-    return {"rows": table}
+    images = []
+    for alpha, _ in shapes:
+        yy, xx = np.mgrid[0:alpha.shape[0], 0:alpha.shape[1]]
+        image = np.zeros((*alpha.shape, 4), np.uint8)
+        image[..., 3] = np.floor(alpha * 15 + BAYER[yy % 8, xx % 8]).clip(0, 15) * 17
+        images.append(image)
+    save_strip("Shadow", images, [(ox, -a.shape[0] // 2 + 1) for a, ox in shapes])
 
 
 def glyphs():
@@ -657,117 +835,93 @@ def cast_metal(mask, rim, drop, stops):
 
 GOLD = [(255, 246, 170), (255, 228, 96), (255, 200, 48), (255, 160, 24), (238, 104, 16), (200, 56, 16)]
 SPENT = [(92, 72, 84), (80, 62, 76), (70, 54, 68), (60, 46, 60)]
-TITLES = {"titleGame": ["FLASHPOINT"], "titleStart": ["MISSION 1", "START!"], "titleComplete": ["MISSION", "COMPLETE!"]}
-TITLE_LINE, TITLE_GAP = 50, 16
+CREAM = [(255, 252, 236), (255, 244, 214), (246, 226, 190), (228, 200, 166)]
+CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?&.,'-:/+%*"
 
 
 def bake_letters():
+    """Three alphabets in CHARACTERS order: big gold, small gold and small cream. Then a spent round and a live one."""
     art = glyphs()
-    used = sorted({c for lines in TITLES.values() for c in "".join(lines) if c != " "})
-    images = [cast_metal(scale2x(scale2x(art[c])), 2, 3, GOLD) for c in used]
-    small = [cast_metal(scale2x(art[str(d)]), 1, 1, GOLD) for d in range(10)]
-    small += [cast_metal(scale2x(art["round"]), 1, 1, stops) for stops in (SPENT, GOLD)]
-    table, x = [], 0
-    strip = np.zeros((52, sum(i.shape[1] for i in images + small), 4), np.uint8)
-    for image in images + small:
-        h, w = image.shape[:2]
-        strip[:h, x:x + w] = image
-        table.append([x, 0, w, h, 0, 0])
-        x += w
-    Image.fromarray(strip).save(DRAWABLES / "Letters.png")
-    save_preview("letters", Image.fromarray(strip).convert("RGB"))
-    placed = {}
-    for title, lines in TITLES.items():
-        spots = []
-        for row, line in enumerate(lines):
-            widths = [TITLE_GAP if c == " " else images[used.index(c)].shape[1] - 3 for c in line]
-            at = 233 - sum(widths) // 2
-            for c, w in zip(line, widths):
-                if c != " ":
-                    spots.append([used.index(c), at, row * TITLE_LINE])
-                at += w
-        placed[title] = spots
-    return {"rows": table, "letters": len(images), "titles": placed}
+    images = [cast_metal(scale2x(scale2x(art[c])), 2, 3, GOLD) for c in CHARACTERS]
+    for stops in (GOLD, CREAM):
+        images += [cast_metal(scale2x(art[c]), 1, 1, stops) for c in CHARACTERS]
+    images += [cast_metal(scale2x(art["round"]), 1, 1, stops) for stops in (SPENT, GOLD)]
+    frames = [(i[..., :3] / 255, np.zeros(i.shape[:2] + (3,)) + [0, 0, 1], i[..., 3] > 0, 0, 0) for i in images]
+    return bake_figures("letters", frames, 255, lambda c, n: c, lambda c: c * 0, tight=False)
+
+
+PANELS = ["title", "story1", "story2", "story3", "story4", "ending1", "ending2", "gameover"]
+
+
+def bake_panels():
+    for name in PANELS:
+        art = Image.open(RAW / f"{name}.png").convert("RGB").resize((466, 466), Image.LANCZOS)
+        art.quantize(255, Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG).convert("RGB").save(DRAWABLES / f"{name.capitalize()}.png")
 
 
 def save_preview(name, image):
     image.save(PREVIEW / f"{name}.png")
 
 
-SETS = {"level": bake_level, "skyline": bake_skyline, "sky": bake_sky, "glow": bake_glow, "hero": bake_hero,
-        "soldier": bake_soldier, "trooper": bake_trooper, "drone": bake_drone, "boss": bake_boss, "props": bake_props,
-        "smoke": bake_smoke, "boom": bake_boom, "gibs": bake_gibs, "shadow": bake_shadow,
-        "letters": bake_letters}
-INDEXED = ["Level0", "Level1", "Skyline", "Hero", "Soldier", "Trooper", "Drone", "Boss", "Props", "Smoke", "Boom"]
-TRUE_COLOUR = ["Glow0", "Glow1", "Glow2", "Glow3", "Glow4", "Tracer", "TracerUp", "Orb", "Muzzle"]
+SETS = {"glow": bake_glow, "hero": bake_hero, "soldier": bake_soldier, "trooper": bake_trooper, "shield": bake_shield,
+        "dog": bake_dog, "quad": bake_quad, "gunquad": bake_gunquad, "courier": bake_courier, "ride": bake_ride, "items": bake_items,
+        "gags": bake_gags, "props": bake_props, "tank": bake_tank, "hexa": bake_hexa, "python": bake_python, "spider": bake_spider,
+        "mum": bake_mum, "smoke": bake_smoke, "boom": bake_boom, "gibs": bake_gibs, "shadow": bake_shadow, "letters": bake_letters,
+        "panels": bake_panels}
+FIGURES = ["hero", "soldier", "trooper", "shield", "dog", "quad", "gunquad", "courier", "ride", "items", "gags", "props", "tank",
+           "hexa", "python", "spider", "mum", "smoke", "boom", "letters"]
+OPAQUE = ["Glow0", "Glow1", "Glow2", "Glow3", "Glow4", "Tracer", "TracerUp", "Orb", "Muzzle"]
+STRIPS = ["Gibs", "Shadow", "Limbs", "Faces"]
 
 
 def write_resources():
     colours = "".join(f"<color>{r:02x}{g:02x}{b:02x}</color>" for r, g, b in INDEX_COLOURS)
+    indexed = [n.capitalize() for n in FIGURES] + [f"{n.capitalize()}{part}" for n in MISSIONS for part in ("0", "1", "Far", "Sky")]
     lines = ["<resources>", "    <drawables>"]
-    lines += [f'        <bitmap id="{n}" filename="{n}.png" dithering="none"><palette disableTransparency="true">{colours}</palette></bitmap>' for n in INDEXED]
-    lines += [f'        <bitmap id="{n}" filename="{n}.png" automaticPalette="false" dithering="none"/>' for n in TRUE_COLOUR]
-    lines += ['        <bitmap id="Sky" filename="Sky.png" automaticPalette="true" dithering="none"/>',
-              '        <bitmap id="Gibs" filename="Gibs.png" automaticPalette="false" packingFormat="png"/>',
-              '        <bitmap id="Shadow" filename="Shadow.png" automaticPalette="false" packingFormat="png"/>',
-              '        <bitmap id="Letters" filename="Letters.png" automaticPalette="false" packingFormat="png"/>',
-              '        <bitmap id="LauncherIcon" filename="LauncherIcon.png" automaticPalette="false"/>',
+    lines += [f'        <bitmap id="{n}" filename="{n}.png" dithering="none"><palette disableTransparency="true">{colours}</palette></bitmap>' for n in indexed]
+    lines += [f'        <bitmap id="{n}" filename="{n}.png" automaticPalette="false" dithering="none"/>' for n in OPAQUE]
+    lines += [f'        <bitmap id="{n.capitalize()}" filename="{n.capitalize()}.png" automaticPalette="true" dithering="none"/>' for n in PANELS]
+    lines += [f'        <bitmap id="{n}" filename="{n}.png" automaticPalette="false" packingFormat="png"/>' for n in STRIPS]
+    lines += ['        <bitmap id="LauncherIcon" filename="LauncherIcon.png" automaticPalette="false"/>',
               "    </drawables>", "</resources>", ""]
     (DRAWABLES / "drawables.xml").write_text("\n".join(lines))
-    books = sorted(p.stem for p in BOOKS.glob("*.json"))
-    body = "\n".join(f'    <jsonData id="{b.capitalize()}Book" filename="{b}.json"/>' for b in books)
+    names = sorted(p.stem for p in BOOKS.glob("*.json"))
+    body = "\n".join(f'    <jsonData id="{n[0].upper() + n[1:]}Book" filename="{n}.json"/>' for n in names)
     (BOOKS / "books.xml").write_text(f"<resources>\n{body}\n</resources>\n")
+    body = "\n".join(f'    <jsonData id="{p.stem.capitalize()}Level" filename="{p.stem}.json"/>' for p in sorted(LEVELS.glob("*.json")))
+    (LEVELS / "levels.xml").write_text(f"<resources>\n{body}\n</resources>\n")
 
 
-def write_source(facts):
-    def rows(table):
-        return "[" + ",\n        ".join("[" + ", ".join(map(str, r)) + "]" for r in table) + "]"
+def write_source():
+    out = ["// Generated by art/bake.py.", "import Toybox.Lang;", "",
+           f"const CELL_W = {CELL_W};", f"const CELL_H = {CELL_H};", f"const NO_FLOOR = {NO_FLOOR};",
+           f"const GIB_SIZE = 26;", f"const LIGHT_DIRS = {len(LIGHTS)};", f'const CHARACTERS = "{CHARACTERS}";', ""]
+    out += [f"const {kind} = {i};" for i, kind in enumerate(KINDS)]
+    out += ["", f"const LEVELS = {len(MISSIONS)};", "", "module Baked {"]
 
-    level = facts["level"]
-    out = ["// Generated by art/bake.py. Sprite rows are [sheet x, sheet y, width, height, x from the anchor, y from the anchor].",
-           "import Toybox.Lang;", "",
-           f"const LEVEL_W = {level['width']};", f"const CELL_W = {CELL_W};", f"const CELL_H = {CELL_H};",
-           f"const COLUMNS = {level['columns']};", f"const ROWS = {ROWS};", f"const BOOK_SPLIT = {level['firstOfSecond']};",
-           f"const SKYLINE_H = {facts['skyline']['height']};", f"const SKY_W = {facts['sky']['width']};",
-           f"const GIB_SIZE = {facts['gibs']['size']};", f"const LIGHT_DIRS = {len(LIGHTS)};", f"const NORMALS = {len(NORMALS)};",
-           f"const FIRST_DIGIT = {facts['letters']['letters']};", "",
-           "module Baked {"]
-
-    def func(name, body, kind="Array<Array<Number>>"):
+    def func(name, body, kind):
         out.append(f"    function {name}() as {kind} {{\n        return {body} as {kind};\n    }}\n")
 
-    func("levelChunks", rows(level["chunks"]))
-    func("levelCells", str(level["cells"]), "Array<Number>")
-    func("coveredColumns", str([int(c) for c in level["covered"]]), "Array<Number>")
-    func("ground", str(level["ground"]), "Array<Number>")
-    func("skyline", rows(facts["skyline"]["chunks"]))
-    for name in ("hero", "soldier", "trooper", "drone", "boss", "props", "smoke", "boom"):
-        func(name, rows(facts[name]["frames"]))
-    func("shadow", rows(facts["shadow"]["rows"]))
-    func("letters", rows(facts["letters"]["rows"]))
-    for title, spots in facts["letters"]["titles"].items():
-        func(title, rows(spots))
-    func("shade", rows(shade_table().tolist()))
+    func("shade", "[" + ",\n        ".join(str(r) for r in shade_table().tolist()) + "]", "Array<Array<Number>>")
+    out.append("    // Per level: its data, two sheets, two codebooks, the far layer's sheet and codebook, the sky.")
+    func("levelArt", "[" + ",\n        ".join(
+        "[" + ", ".join([f"Rez.JsonData.{n}Level", f"Rez.Drawables.{n}0", f"Rez.Drawables.{n}1", f"Rez.JsonData.{n}0Book", f"Rez.JsonData.{n}1Book",
+                         f"Rez.Drawables.{n}Far", f"Rez.JsonData.{n}FarBook", f"Rez.Drawables.{n}Sky"]) + "]" for n in map(str.capitalize, MISSIONS)) + "]",
+         "Array<Array<ResourceId>>")
     out.append("}\n")
-    (DEMO / "source").mkdir(exist_ok=True)
     (DEMO / "source" / "Baked.mc").write_text("\n".join(out))
 
 
 def run(name):
-    return name, SETS[name]()
+    return name, bake_level(name) if name in MISSIONS else SETS[name]()
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or list(SETS)
-    for folder in (PREVIEW, DRAWABLES, BOOKS):
+    wanted = sys.argv[1:] or [*SETS, *MISSIONS]
+    for folder in (PREVIEW, DRAWABLES, BOOKS, LEVELS):
         folder.mkdir(parents=True, exist_ok=True)
-    cache = RAW / "facts.json"
-    facts = json.loads(cache.read_text()) if cache.exists() else {}
     with ProcessPoolExecutor(6) as pool:
-        for name, result in pool.map(run, wanted):
-            facts[name] = result
-            print(name, "done")
-    cache.write_text(json.dumps(facts))
-    if set(facts) >= set(SETS):
-        write_resources()
-        write_source(facts)
+        for name, result in pool.map(run, [w for w in wanted if w != "source"]):
+            print(name, result or "done")
+    write_resources()
+    write_source()

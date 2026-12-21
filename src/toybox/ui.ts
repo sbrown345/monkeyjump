@@ -5,7 +5,7 @@ import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { RES_TYPE } from "../sim/resources.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
-import { MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, type Value } from "../vm/values.ts";
+import { MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, newBytes, type Value } from "../vm/values.ts";
 import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, wrapTextToArea, argb } from "./graphics.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { blit, roundRect, thickLine } from "../gfx/raster.ts";
@@ -882,6 +882,7 @@ export function installUi(vm: VM, sim: Simulator) {
 // dictionary read from it changes nothing until it is stored again.
 function storedCopy(v: Value): Value {
   if (Array.isArray(v)) return v.map(storedCopy);
+  if (v instanceof Uint8Array) return newBytes(v);
   if (!(v instanceof MDict)) return v;
   const d = new MDict(v.size);
   for (const [k, x] of v.entries()) d.put(k, storedCopy(x));
@@ -902,7 +903,7 @@ export function storageKey(k: Value): string | undefined {
 
 function checkStorable(vm: VM, v: Value, depth = 0) {
   if (depth > 32) vm.throwException("Toybox.Lang.UnexpectedTypeException", "nested too deep");
-  if (v === null || typeof v === "number" || isStr(v) || typeof v === "boolean") return;
+  if (v === null || typeof v === "number" || isStr(v) || typeof v === "boolean" || v instanceof Uint8Array) return;
   if (Array.isArray(v)) {
     for (const x of v) checkStorable(vm, x, depth + 1);
     return;

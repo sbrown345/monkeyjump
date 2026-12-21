@@ -244,6 +244,9 @@ class SemView extends WatchUi.View {
         for (var i = 0; i < big.size(); i++) { big[i] = i; }
         try { Application.Storage.setValue("big", big); p("storage.big", "ok"); } catch (e) { p("storage.big", exName(e)); }
         Application.Storage.deleteValue("big");
+        var kept = [1, 200]b;
+        try { Application.Storage.setValue("bytes", kept); kept[0] = 9; p("storage.bytes", Application.Storage.getValue("bytes")); } catch (e) { p("storage.bytes", exName(e)); }
+        Application.Storage.deleteValue("bytes");
     }
 
     function facts() as Void {

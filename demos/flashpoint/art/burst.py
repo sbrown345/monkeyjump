@@ -1,4 +1,4 @@
-"""Mixes four of Firebridge's rifle shots into one clip, a round every SHOT_GAP_MS as Game.mc fires them,
+"""Mixes four of Firebridge's rifle shots into one clip, a round every GAP_MS,
 and writes the silent clip Sound.mc keeps the speaker awake with.
 
     python3 demos/flashpoint/art/burst.py
