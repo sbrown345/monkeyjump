@@ -16,6 +16,7 @@ const HORIZON = 200;
 const FOCAL_LENGTH = 490.0;
 const CAMERA_HEIGHT = 3.3;
 const CAMERA_DISTANCE = 9.0;
+const TAP_STEPS = 24;
 const WALK_RADIUS = 3.45;
 const TRUNK_CLEARANCE = 0.45;
 const WALK_SPEED = 2.5;
@@ -31,12 +32,21 @@ class BellwakeApp extends Application.AppBase {
     }
 }
 
+function hillHeight(dx as Float, dz as Float) as Float {
+    var r2 = dx * dx + dz * dz;
+    if (r2 >= Hill.BASE * Hill.BASE) { return 0.0; }
+    if (r2 <= Hill.TOP * Hill.TOP) { return Hill.HEIGHT; }
+    return Hill.HEIGHT * (Hill.BASE - Math.sqrt(r2).toFloat()) / (Hill.BASE - Hill.TOP);
+}
+
 class GroundPoint {
     var x as Float;
     var z as Float;
     var u as Number = 0;
     var v as Number = 0;
     var scale as Float = 0.0;
+    var depth as Float = 0.0;
+    var right as Float = 0.0;
 
     function initialize(worldX as Float, worldZ as Float) {
         x = worldX;
@@ -44,9 +54,12 @@ class GroundPoint {
     }
 
     function project(c as Float, s as Float) as Void {
-        scale = FOCAL_LENGTH / (CAMERA_DISTANCE + x * s + z * c);
-        u = (BAY_WIDTH / 2 + scale * (x * c - z * s) + 0.5).toNumber();
-        v = (HORIZON + scale * CAMERA_HEIGHT + 0.5).toNumber();
+        depth = CAMERA_DISTANCE + x * s + z * c;
+        right = x * c - z * s;
+        scale = FOCAL_LENGTH / depth;
+        var height = hillHeight(x - Hill.X, z - Hill.Z);
+        u = (BAY_WIDTH / 2 + scale * right + 0.5).toNumber();
+        v = (HORIZON + scale * (CAMERA_HEIGHT - height) + 0.5).toNumber();
     }
 }
 
@@ -55,7 +68,7 @@ class BellwakeView extends WatchUi.View {
     private var mTurnFrames as Array<WatchUi.BitmapResource?>;
     private var mFoxes as Array<WatchUi.BitmapResource>;
     private var mTree as WatchUi.BitmapResource;
-    var mFox as GroundPoint = new GroundPoint(0.0, -1.6);
+    var mFox as GroundPoint = new GroundPoint(0.0, -2.65);
     private var mWest as GroundPoint = new GroundPoint(-1.85, 0.35);
     private var mEast as GroundPoint = new GroundPoint(2.35, 1.55);
 
@@ -65,6 +78,8 @@ class BellwakeView extends WatchUi.View {
     private var mAngle as Float = 0.0;
     private var mCos as Float = 1.0;
     private var mSin as Float = 0.0;
+    private var mHillRight as Float = Hill.X;
+    private var mHillDepth as Float = CAMERA_DISTANCE + Hill.Z;
     private var mCropX as Number = 0;
     private var mCropY as Number = 0;
 
@@ -127,6 +142,8 @@ class BellwakeView extends WatchUi.View {
         mAngle = mStep.toFloat() / TurnArt.STEPS * 2.0 * Math.PI / mBays.size();
         mCos = Math.cos(mAngle).toFloat();
         mSin = Math.sin(mAngle).toFloat();
+        mHillRight = Hill.X * mCos - Hill.Z * mSin;
+        mHillDepth = CAMERA_DISTANCE + Hill.X * mSin + Hill.Z * mCos;
     }
 
     private function turnFrame() as WatchUi.BitmapResource {
@@ -145,11 +162,39 @@ class BellwakeView extends WatchUi.View {
         }
     }
 
+    private function groundDepth(k as Float, below as Number) as Float {
+        var depthPerDrop = FOCAL_LENGTH / (below > 0 ? below : 1);
+        var flat = CAMERA_HEIGHT * depthPerDrop;
+        var top = (CAMERA_HEIGHT - Hill.HEIGHT) * depthPerDrop;
+        if (top > mHillDepth + Hill.BASE || flat < mHillDepth - Hill.BASE) { return flat; }
+
+        var near = top;
+        var far = flat;
+        for (var i = TAP_STEPS; i > 0; i--) {
+            var height = Hill.HEIGHT * i / TAP_STEPS;
+            var depth = (CAMERA_HEIGHT - height) * depthPerDrop;
+            if (height <= hillHeight(k * depth - mHillRight, depth - mHillDepth)) {
+                far = depth;
+                break;
+            }
+            near = depth;
+        }
+        if (far == top) { return top; }
+        for (var j = 0; j < 6; j++) {
+            var mid = (near + far) * 0.5;
+            var ground = hillHeight(k * mid - mHillRight, mid - mHillDepth);
+            if (CAMERA_HEIGHT - mid / depthPerDrop > ground) { near = mid; }
+            else { far = mid; }
+        }
+        return far;
+    }
+
     function walkTo(x as Number, y as Number) as Void {
         var below = y + mCropY - HORIZON;
-        var scale = (below > 0 ? below : 1) / CAMERA_HEIGHT;
-        var right = (x + mCropX - BAY_WIDTH / 2) / scale;
-        var forward = FOCAL_LENGTH / scale - CAMERA_DISTANCE;
+        var k = (x + mCropX - BAY_WIDTH / 2) / FOCAL_LENGTH;
+        var depth = groundDepth(k, below);
+        var right = k * depth;
+        var forward = depth - CAMERA_DISTANCE;
         var radius = Math.sqrt(right * right + forward * forward).toFloat();
         if (radius > WALK_RADIUS) {
             right *= WALK_RADIUS / radius;
@@ -221,15 +266,37 @@ class BellwakeView extends WatchUi.View {
         if (near.scale <= mFox.scale) { drawTree(dc, near); }
         var x = mFox.u - mCropX;
         var y = mFox.v - mCropY;
-        var size = (1.55 * mFox.scale).toNumber();
+        var size = (1.1 * mFox.scale).toNumber();
         var facing = ((mHeading - mAngle) * 4.0 / Math.PI + 16.5).toNumber() % 8;
-        dc.setFill(0x660D1920);
-        dc.fillEllipse(x, y, mFox.scale * 0.42, mFox.scale * 0.12);
-        dc.drawScaledBitmap(x - size / 2, y - size - (lift * mFox.scale).toNumber(),
-                            size, size, mFoxes[facing * 2 + stride]);
+        var edge = clipAtHill(dc, mFox);
+        var clipped = edge >= 0;
+        var stream = Hill.WATER_Z + Hill.BEND * mFox.x * mFox.x;
+        if (mFox.x.abs() > Hill.BRIDGE && (mFox.z - stream).abs() < Hill.BANK) {
+            if (!clipped) {
+                var ripple = mFox.scale * (0.39 + stride * 0.08);
+                dc.setColor(0xCAFFFF, Graphics.COLOR_TRANSPARENT);
+                dc.drawEllipse(x, y, ripple, ripple * 0.28);
+                dc.setClip(0, 0, dc.getWidth(), y);
+                clipped = true;
+            }
+            y += (0.14 * mFox.scale).toNumber();
+        } else {
+            dc.setFill(0x660D1920);
+            dc.fillEllipse(x, y, mFox.scale * 0.32, mFox.scale * 0.09);
+        }
+        var ears = y - size - (lift * mFox.scale).toNumber();
+        dc.drawScaledBitmap(x - size / 2, ears, size, size, mFoxes[facing * 2 + stride]);
+        if (clipped) { dc.clearClip(); }
         if (far.scale > mFox.scale) { drawTree(dc, far); }
         if (near.scale > mFox.scale) { drawTree(dc, near); }
 
+        if (edge >= 0 && ears > edge - size / 4) {
+            var tip = ears - 14 - stride * 3;
+            dc.setColor(0x512541, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[x - 11, tip - 13], [x + 11, tip - 13], [x, tip + 2]]);
+            dc.setColor(0xFFDF38, Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon([[x - 7, tip - 11], [x + 7, tip - 11], [x, tip - 1]]);
+        }
         if (mRemaining != 0 || mWalkDistance > 0.0 || mJumpStart != null) {
             WatchUi.requestUpdate();
         }
@@ -240,12 +307,38 @@ class BellwakeView extends WatchUi.View {
         return offset > maxOffset ? maxOffset : offset;
     }
 
+    private function clipAtHill(dc as Graphics.Dc, point as GroundPoint) as Number {
+        var k = point.right / point.depth;
+        var rayLengthSq = 1.0 + k * k;
+        var nearest = (mHillDepth + k * mHillRight) / rayLengthSq;
+        if (point.depth <= nearest) { return -1; }
+        var across = mHillRight - k * mHillDepth;
+        var distanceSq = across * across / rayLengthSq;
+        if (distanceSq >= Hill.BASE * Hill.BASE) { return -1; }
+
+        var crest = nearest;
+        var height = Hill.HEIGHT;
+        var chordSq = Hill.TOP * Hill.TOP - distanceSq;
+        if (chordSq > 0.0) {
+            crest += Math.sqrt(chordSq / rayLengthSq).toFloat();
+            if (point.depth <= crest) { return -1; }
+        } else {
+            height = hillHeight(k * nearest - mHillRight, nearest - mHillDepth);
+        }
+        var edge = (HORIZON + FOCAL_LENGTH * (CAMERA_HEIGHT - height) / crest + 0.5).toNumber();
+        if (edge >= point.v) { return -1; }
+        dc.setClip(0, 0, dc.getWidth(), edge - mCropY);
+        return edge - mCropY;
+    }
+
     private function drawTree(dc as Graphics.Dc, tree as GroundPoint) as Void {
         var w = (tree.scale * 2.5).toNumber();
         var h = (tree.scale * 3.3).toNumber();
         var x = tree.u - mCropX - w / 2;
         if (x < dc.getWidth() && x + w > 0) {
+            var clipped = clipAtHill(dc, tree) >= 0;
             dc.drawScaledBitmap(x, tree.v - mCropY - h, w, h, mTree);
+            if (clipped) { dc.clearClip(); }
         }
     }
 }

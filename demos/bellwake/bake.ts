@@ -245,6 +245,150 @@ function facade(bell: boolean, sunny: boolean) {
   return art;
 }
 
+const hill = {
+  X: 0.1,
+  Z: 0.45,
+  BASE: 1.9,
+  TOP: 0.78,
+  HEIGHT: 1.5,
+  WATER_Z: -2.62,
+  BEND: 0.06,
+  BANK: 0.58,
+  BRIDGE: 0.82,
+};
+const constants = Object.entries(hill).map(([name, value]) => `    const ${name} = ${value};`);
+writeFileSync(import.meta.dir + "/source/Hill.mc", `module Hill {\n${constants.join("\n")}\n}\n`);
+
+type Projection = (x: number, z: number, h: number) => { x: number; y: number; s: number; d: number };
+
+function brook(project: Projection) {
+  const { WATER_Z, BEND, BANK, BRIDGE } = hill;
+  const water = (x: number) => WATER_Z + BEND * x * x;
+  const ground = (x: number, z: number) => {
+    const p = project(x, z, 0);
+    return `${p.x} ${p.y}`;
+  };
+  function ribbon(width: number, color: string) {
+    const xs = Array.from({ length: 111 }, (_, i) => (i - 55) * 0.12);
+    const left = xs.map((x) => ground(x, water(x) - width));
+    const right = xs.reverse().map((x) => ground(x, water(x) + width));
+    return path("M" + left.concat(right).join("L") + "Z", color);
+  }
+  let art =
+    ribbon(BANK + 0.12, "65952f") +
+    ribbon(BANK + 0.06, "dfa451") +
+    ribbon(BANK, "baffeb") +
+    ribbon(BANK - 0.06, "3fddda") +
+    ribbon(BANK - 0.2, "169fcc");
+  seed = 891;
+  for (let i = 0; i < 125; i++) {
+    const x = rand() * 9 - 4.5;
+    const p = project(x, water(x) + (rand() - 0.5) * BANK * 1.92, 0);
+    art += ellipse(
+      p.x,
+      p.y,
+      p.s * (0.035 + rand() * 0.13),
+      0.025 * p.s,
+      pick(["92f9f6", "efffff", "55ebde"]),
+    );
+  }
+  function plank(z: number, end: number, width: number, color: string) {
+    return path(
+      "M" + [ground(-width, z), ground(width, z), ground(width, end), ground(-width, end)].join("L") + "Z",
+      color,
+    );
+  }
+  art += plank(WATER_Z - 0.93, WATER_Z + 0.93, BRIDGE, "714039");
+  for (let i = 0; i < 9; i++) {
+    const z = WATER_Z - 0.9 + i * 0.2;
+    const width = BRIDGE + rand() * 0.065;
+    art += plank(z, z + 0.17, width, i % 2 ? "db8746" : "e69a52") + plank(z, z + 0.045, width, "ffd580");
+    for (const side of [-1, 1]) {
+      const p = project((BRIDGE - 0.12) * side, z + 0.1, 0);
+      art += ellipse(p.x, p.y, p.s * 0.038, p.s * 0.024, "76463d");
+    }
+  }
+  return art;
+}
+
+function lookout(project: Projection) {
+  const { X, Z, BASE, TOP, HEIGHT } = hill;
+  const point = (a: number, r: number, h: number) => project(X + r * cos(a), Z + r * sin(a), h);
+  const slope = (a: number, t: number) => point(a, BASE + (TOP - BASE) * t, HEIGHT * t);
+  const xy = (p: ReturnType<Projection>) => `${p.x} ${p.y}`;
+  function facingCamera(a: number, b: number) {
+    const left = slope(a, 0), right = slope(b, 0), top = slope(a, 1);
+    return (right.x - left.x) * (top.y - left.y) < (right.y - left.y) * (top.x - left.x);
+  }
+  let faces = "";
+  seed = 362;
+  for (let i = 0; i < 64; i++) {
+    const a = (i * tau) / 64,
+      b = ((i + 1) * tau) / 64;
+    const mid = (a + b) / 2;
+    const light = -cos(mid) * 0.81 - sin(mid) * 0.59;
+    const grass = light > 0.76 ? "a1d63a" : light > 0.35 ? "86c432" :
+      light > -0.05 ? "5cb337" : light > -0.6 ? "359943" : "258653";
+    function strip(from: number, to: number, color: string) {
+      const d = [slope(a, from), slope(b, from), slope(b, to), slope(a, to)].map(xy).join("L");
+      return `<path d="M${d}Z" fill="#${color}" stroke="#${color}" stroke-width="1" stroke-linejoin="round"/>`;
+    }
+    let face =
+      strip(0, 1, grass) +
+      strip(0, 0.06 + rand() * 0.07, light > 0 ? "62a12d" : "207342") +
+      strip(0.89 - rand() * 0.05, 1, light > 0 ? "b4df32" : "75bd31");
+    for (let j = 0; j < 12; j++) {
+      const p = slope(a + rand() * (b - a), rand() * 0.87 + 0.05);
+      const fleck = light > 0 ? pick(["648f2b", "daee48", "bce236"]) : pick(["155e48", "97d634", "68ba3e"]);
+      face += ellipse(p.x, p.y, p.s * 0.05, p.s * 0.026, fleck);
+    }
+    if (i % 4 === 1) {
+      const p = slope(mid, 0.22 + rand() * 0.61);
+      face += place(
+        p.x,
+        p.y,
+        p.s,
+        path("M0 0 Q-.13 0 -.16 -.12 L-.03 -.06 L0 -.19 L.03 -.06 L.14 -.13 Q.12 0 0 0", "267244") +
+          ellipse(-0.06, -0.12, 0.072, 0.06, "ff5061") +
+          ellipse(0.04, -0.18, 0.068, 0.065, "fff8d4") +
+          ellipse(0.04, -0.18, 0.03, 0.03, "ffb323"),
+      );
+    }
+    if (facingCamera(a, b)) faces += face;
+  }
+  for (const center of [16, 48]) {
+    const angles = Array.from({ length: 9 }, (_, i) => ((center - 4 + i) * tau) / 64);
+    const visible = angles.filter((a) => facingCamera(a, a + 0.001));
+    if (visible.length < 2) continue;
+    function step(t: number, end: number, color: string) {
+      const bottom = visible.map((a) => xy(slope(a, t)));
+      const top = visible.map((a) => xy(slope(a, end))).reverse();
+      return path("M" + bottom.concat(top).join("L") + "Z", color);
+    }
+    faces += step(0, 1, "985338");
+    for (let j = 0; j < 7; j++) {
+      faces += step((j + 0.35) / 7, (j + 1) / 7, j % 2 ? "ffe8a6" : "ffcf76");
+      faces += step((j + 0.35) / 7, (j + 0.53) / 7, "fff6c9");
+    }
+  }
+  const disk = (r: number, color: string) =>
+    path(
+      "M" + Array.from({ length: 64 }, (_, i) => xy(point((i * tau) / 64, r, HEIGHT))).join("L") + "Z",
+      color,
+    );
+  return (
+    faces +
+    disk(TOP, "d6ed45") +
+    disk(0.61, "ffdf8c") +
+    disk(0.49, "e79843") +
+    path(
+      "M" +
+        Array.from({ length: 16 }, (_, i) => xy(point(i * tau / 16, i % 2 ? 0.19 : 0.47, HEIGHT))).join("L") + "Z",
+      "fffada",
+    )
+  );
+}
+
 function village(angle: number) {
   seed = 712;
   let art = horizon(angle);
@@ -358,6 +502,8 @@ function village(angle: number) {
     ground(x, z, 1.06, 0.87, "579335");
     ground(x, z, 0.66, 0.53, "41823c");
   }
+  art += brook(project);
+  layers.push({ depth: 9, art: lookout(project) });
   house(0.19, 6.55, 2.45, 2.95, 0.2, true);
   for (const a of [-0.91, -0.55, 0.5, 0.95, 2.3, 2.68, 3.04, 4.38, 4.86]) {
     seed = 1000 + Math.round(a * 100);
