@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="4eb0b712f5694b63998011d00c562b18" type="watch-app" name="@Strings.AppNameDebug" entry="AtelierLabApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.2.2">
+        <iq:products>
+            <iq:product id="fenix9pro51mm"/>
+        </iq:products>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

@@ -1,0 +1,197 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="LauncherIcon.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Preview" filename="Preview.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="BackdropAt0" filename="BackdropAt0.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt25" filename="BackdropAt25.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt50" filename="BackdropAt50.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt75" filename="BackdropAt75.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt100" filename="BackdropAt100.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt125" filename="BackdropAt125.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt150" filename="BackdropAt150.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt175" filename="BackdropAt175.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt200" filename="BackdropAt200.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt225" filename="BackdropAt225.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt250" filename="BackdropAt250.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt275" filename="BackdropAt275.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt300" filename="BackdropAt300.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt325" filename="BackdropAt325.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt350" filename="BackdropAt350.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt375" filename="BackdropAt375.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt400" filename="BackdropAt400.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt425" filename="BackdropAt425.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt450" filename="BackdropAt450.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt475" filename="BackdropAt475.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt500" filename="BackdropAt500.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt525" filename="BackdropAt525.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt550" filename="BackdropAt550.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt575" filename="BackdropAt575.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt600" filename="BackdropAt600.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt625" filename="BackdropAt625.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt650" filename="BackdropAt650.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt675" filename="BackdropAt675.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt700" filename="BackdropAt700.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt725" filename="BackdropAt725.png" automaticPalette="false"/>
+    <bitmap id="BackdropAt750" filename="BackdropAt750.png" automaticPalette="false"/>
+    <bitmap id="Band0At0" filename="Band0At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="WestAt0" filename="WestAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="WestAt38" filename="WestAt38.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="WestAt76" filename="WestAt76.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="WestAt114" filename="WestAt114.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="WestAt152" filename="WestAt152.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="EastAt0" filename="EastAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="EastAt38" filename="EastAt38.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="EastAt76" filename="EastAt76.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="EastAt114" filename="EastAt114.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="EastAt152" filename="EastAt152.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="BackAt0" filename="BackAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RearAt0" filename="RearAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RearAt55" filename="RearAt55.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RearAt110" filename="RearAt110.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RearAt165" filename="RearAt165.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RearAt220" filename="RearAt220.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RoseAt0" filename="RoseAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RoseAt45" filename="RoseAt45.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RoseAt90" filename="RoseAt90.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RoseAt135" filename="RoseAt135.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RoseAt180" filename="RoseAt180.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RoseAt225" filename="RoseAt225.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RoseAt270" filename="RoseAt270.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="RoseAt315" filename="RoseAt315.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FlameAt0" filename="FlameAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FlameAt54" filename="FlameAt54.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FrontAt0" filename="FrontAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FrontAt50" filename="FrontAt50.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FrontAt100" filename="FrontAt100.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FrontAt150" filename="FrontAt150.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FrontAt200" filename="FrontAt200.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FrontAt250" filename="FrontAt250.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="PostAt0" filename="PostAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="PostAt53" filename="PostAt53.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="PostAt106" filename="PostAt106.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="ShadeAt0" filename="ShadeAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="EmberAt0" filename="EmberAt0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="FlatAt0" filename="FlatAt0.png" automaticPalette="false"/>
+    <bitmap id="FlatAt45" filename="FlatAt45.png" automaticPalette="false"/>
+    <bitmap id="FlatAt90" filename="FlatAt90.png" automaticPalette="false"/>
+    <bitmap id="FlatAt135" filename="FlatAt135.png" automaticPalette="false"/>
+    <bitmap id="FlatAt180" filename="FlatAt180.png" automaticPalette="false"/>
+    <bitmap id="FlatAt225" filename="FlatAt225.png" automaticPalette="false"/>
+    <bitmap id="FlatAt270" filename="FlatAt270.png" automaticPalette="false"/>
+    <bitmap id="FlatAt315" filename="FlatAt315.png" automaticPalette="false"/>
+    <bitmap id="FlatAt360" filename="FlatAt360.png" automaticPalette="false"/>
+    <bitmap id="FlatAt405" filename="FlatAt405.png" automaticPalette="false"/>
+    <bitmap id="FlatAt450" filename="FlatAt450.png" automaticPalette="false"/>
+    <bitmap id="Band1At0" filename="Band1At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band1At25" filename="Band1At25.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band2At0" filename="Band2At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band2At14" filename="Band2At14.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band3At0" filename="Band3At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band3At14" filename="Band3At14.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band4At0" filename="Band4At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band4At14" filename="Band4At14.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band5At0" filename="Band5At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band5At14" filename="Band5At14.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band6At0" filename="Band6At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band6At14" filename="Band6At14.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band7At0" filename="Band7At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band8At0" filename="Band8At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band9At0" filename="Band9At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band10At0" filename="Band10At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band11At0" filename="Band11At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band12At0" filename="Band12At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band13At0" filename="Band13At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band14At0" filename="Band14At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band15At0" filename="Band15At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band16At0" filename="Band16At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band17At0" filename="Band17At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band18At0" filename="Band18At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band19At0" filename="Band19At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band19At31" filename="Band19At31.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band20At0" filename="Band20At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band20At31" filename="Band20At31.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band21At0" filename="Band21At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band21At27" filename="Band21At27.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band21At54" filename="Band21At54.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band22At0" filename="Band22At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band22At26" filename="Band22At26.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band22At52" filename="Band22At52.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band23At0" filename="Band23At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band23At23" filename="Band23At23.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band23At46" filename="Band23At46.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band23At69" filename="Band23At69.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band24At0" filename="Band24At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band24At21" filename="Band24At21.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band24At42" filename="Band24At42.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band24At63" filename="Band24At63.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band24At84" filename="Band24At84.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band25At0" filename="Band25At0.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band25At18" filename="Band25At18.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band25At36" filename="Band25At36.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band25At54" filename="Band25At54.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band25At72" filename="Band25At72.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Band25At90" filename="Band25At90.png" packingFormat="png" automaticPalette="false"/>
+    <bitmap id="Scout0" filename="Scout0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout1" filename="Scout1.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout2" filename="Scout2.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout3" filename="Scout3.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout4" filename="Scout4.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout5" filename="Scout5.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout6" filename="Scout6.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout7" filename="Scout7.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout8" filename="Scout8.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout9" filename="Scout9.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout10" filename="Scout10.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout11" filename="Scout11.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout12" filename="Scout12.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout13" filename="Scout13.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout14" filename="Scout14.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout15" filename="Scout15.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout16" filename="Scout16.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout17" filename="Scout17.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout18" filename="Scout18.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout19" filename="Scout19.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout20" filename="Scout20.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout21" filename="Scout21.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout22" filename="Scout22.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout23" filename="Scout23.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout24" filename="Scout24.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout25" filename="Scout25.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout26" filename="Scout26.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout27" filename="Scout27.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout28" filename="Scout28.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout29" filename="Scout29.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout30" filename="Scout30.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout31" filename="Scout31.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout32" filename="Scout32.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout33" filename="Scout33.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout34" filename="Scout34.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout35" filename="Scout35.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout36" filename="Scout36.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout37" filename="Scout37.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout38" filename="Scout38.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout39" filename="Scout39.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout40" filename="Scout40.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout41" filename="Scout41.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout42" filename="Scout42.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout43" filename="Scout43.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout44" filename="Scout44.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout45" filename="Scout45.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout46" filename="Scout46.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout47" filename="Scout47.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout48" filename="Scout48.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout49" filename="Scout49.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout50" filename="Scout50.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout51" filename="Scout51.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout52" filename="Scout52.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout53" filename="Scout53.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout54" filename="Scout54.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout55" filename="Scout55.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout56" filename="Scout56.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout57" filename="Scout57.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout58" filename="Scout58.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout59" filename="Scout59.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout60" filename="Scout60.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout61" filename="Scout61.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout62" filename="Scout62.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Scout63" filename="Scout63.png" automaticPalette="true" dithering="none"/>
+</drawables>

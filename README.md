@@ -36,11 +36,11 @@ The games and watch apps here are experiments. I built them to see how far I cou
   <img src="assets/compositing.svg" width="304" alt="Pre-rendered art · Composited in real time">
 </p>
 
-The games assemble each frame as you play. **Polarity** layers fighter sprites and beam effects over the arena. **Rooklight** places pre-rendered pieces on the board using the actual checkmate position. **Atelier Astra** walks the explorer to tapped ground behind pillars, relights both scene and character with palette swaps, and adds coloured light shafts, rippling water reflections and wrist-tilted prism sheen.
+The games assemble each frame as you play. **Polarity** layers fighter sprites and beam effects over the arena. **Rooklight** places pre-rendered pieces on the board using the actual checkmate position. **[Atelier Astra](demos/atelier-astra)** walks the explorer to tapped ground behind pillars, relights both scene and character with palette swaps, and adds coloured light shafts, rippling water reflections and wrist-tilted prism sheen.
 
-Open a preview for the full-size MP4. I recorded these [unreleased projects](#built-with-monkeyjump) in `mj`, with the zoom locked and camera shake off for Polarity.
+Open a preview for the full-size MP4. I recorded these [projects](#built-with-monkeyjump) in `mj`, with the zoom locked and camera shake off for Polarity.
 
-[Run the demo](#quick-start) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [Starwake and more videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Check the accuracy](#how-accurate-is-it)
+[Run the demo](#quick-start) · [Watch graphics by example](docs/graphics.md) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [Starwake and more videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Check the accuracy](#how-accurate-is-it)
 
 ## Why I built it
 
@@ -200,7 +200,7 @@ Auto-running run-and-gun sprite-capacity demo you can [build and play here](demo
 
 **[Atelier Lab · Depth parallax &amp; 6,400-stroke painted lighting (MP4)](assets/atelier-lab.mp4)**
 
-Two focused graphics studies from the Atelier Astra branch: four depth-separated pagoda layers swaying smoothly with fractional pixel steps, and an astrolabe painted from 6,400 angled brush marks stored in an embedded `.fnt` bitmap font whose lighting sweeps across the canvas by swapping eight palette entries.
+[Atelier Lab](demos/atelier-lab) moves four layers of a pagoda scene at different speeds to create depth. Its second study draws 6,400 angled brush marks with an embedded bitmap font. Swapping eight palette entries sweeps light across the astrolabe.
 
 ### More game clips
 
@@ -227,7 +227,9 @@ Two focused graphics studies from the Atelier Astra branch: four depth-separated
 
 **Try it here.** Walk behind an orange tree and turn the camera to find the fox in [Bellwake](demos/bellwake). Blast through [Firebridge](demos/firebridge), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All six include source and build instructions.
 
-**Unreleased work.** The [Atelier Astra](assets/astra.mp4) and [Atelier Lab](assets/atelier-lab.mp4) clips come from a separate development branch. Some project links below require repository access. All the clips live here.
+**Watch graphics.** [Build the three 3D worlds](demos/atelier-astra/README.md#rebuild-the-artwork), [move the cathedral camera](demos/astra-camera), or [compare the lighting techniques](docs/graphics.md).
+
+Some project links below require repository access. All the clips live here.
 
 ### Original games & watch faces
 
@@ -1118,6 +1120,8 @@ My biggest wish is for controls that feel as smooth as the graphics. I can run d
 - **Keep raw pixels when compression makes a bitmap larger.** [MJ Film](WATCH-PERF.md#compresstrue-noise-ends-the-app) stored noise at 105% and 110% of raw size. All eight draws ended the app with an uncatchable `Invalid Value`. [mj warns at load](skills/monkeyjump/perf.md#loading-bitmaps) when the stored size reaches the raw size. The exact crash threshold is unknown.
 
 ## Demos
+
+[Watch graphics by example](docs/graphics.md) shows how to light a painting, move a camera and keep a character walking while scenery loads. Start with [Sunflower](demos/sunflower/README.md) for lighting or [Astra Camera](demos/astra-camera/README.md) for perspective. [Atelier Astra](demos/atelier-astra/README.md) combines live effects in three worlds. [Atelier Lab](demos/atelier-lab/README.md) isolates parallax and brush highlights.
 
 Every folder in `demos/` is a complete Connect IQ app to read and copy from. The skill's [examples page](skills/monkeyjump/examples.md) says which one to start from for each kind of view. The apps mj uses to measure the watch and test itself are in `lab/`.
 

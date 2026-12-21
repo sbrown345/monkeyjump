@@ -230,6 +230,8 @@ These come from a pass over fabiensanglard.net, comparing classic engine tricks 
 
 ## Techniques tested
 
+The [graphics guide](docs/graphics.md) shows where to see palette lighting, perspective strips, reflections and progressive loading in runnable demos.
+
 Named by their probe test. Figures are from the run at the top of this page.
 
 | Technique | Source | Result | Probe tests |

@@ -1,0 +1,97 @@
+<resources>
+  <string id="AppName">Atelier Lab</string>
+  <string id="AppNameDebug">Atelier Lab Debug</string>
+  <drawables>
+    <bitmap id="Preview" filename="Preview.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row0" filename="Plane3Row0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row30" filename="Plane3Row30.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row60" filename="Plane3Row60.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row90" filename="Plane3Row90.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row120" filename="Plane3Row120.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row150" filename="Plane3Row150.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row180" filename="Plane3Row180.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row210" filename="Plane3Row210.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row240" filename="Plane3Row240.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row270" filename="Plane3Row270.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row300" filename="Plane3Row300.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row330" filename="Plane3Row330.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row360" filename="Plane3Row360.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row390" filename="Plane3Row390.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row420" filename="Plane3Row420.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane3Row450" filename="Plane3Row450.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row60" filename="Plane2Row60.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row90" filename="Plane2Row90.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row120" filename="Plane2Row120.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row150" filename="Plane2Row150.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row180" filename="Plane2Row180.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row210" filename="Plane2Row210.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row240" filename="Plane2Row240.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row270" filename="Plane2Row270.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row300" filename="Plane2Row300.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row330" filename="Plane2Row330.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane2Row360" filename="Plane2Row360.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row30" filename="Plane1Row30.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row60" filename="Plane1Row60.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row90" filename="Plane1Row90.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row120" filename="Plane1Row120.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row150" filename="Plane1Row150.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row180" filename="Plane1Row180.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row210" filename="Plane1Row210.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row240" filename="Plane1Row240.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row270" filename="Plane1Row270.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row300" filename="Plane1Row300.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row330" filename="Plane1Row330.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row360" filename="Plane1Row360.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row390" filename="Plane1Row390.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane1Row420" filename="Plane1Row420.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row90" filename="Plane0Row90.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row120" filename="Plane0Row120.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row150" filename="Plane0Row150.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row180" filename="Plane0Row180.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row210" filename="Plane0Row210.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row240" filename="Plane0Row240.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row270" filename="Plane0Row270.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row300" filename="Plane0Row300.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row330" filename="Plane0Row330.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row360" filename="Plane0Row360.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row390" filename="Plane0Row390.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row420" filename="Plane0Row420.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Plane0Row450" filename="Plane0Row450.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source0" filename="Source0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source30" filename="Source30.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source60" filename="Source60.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source90" filename="Source90.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source120" filename="Source120.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source150" filename="Source150.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source180" filename="Source180.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source210" filename="Source210.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source240" filename="Source240.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source270" filename="Source270.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source300" filename="Source300.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source330" filename="Source330.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source360" filename="Source360.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source390" filename="Source390.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source420" filename="Source420.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Source450" filename="Source450.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment0" filename="Pigment0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment30" filename="Pigment30.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment60" filename="Pigment60.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment90" filename="Pigment90.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment120" filename="Pigment120.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment150" filename="Pigment150.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment180" filename="Pigment180.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment210" filename="Pigment210.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment240" filename="Pigment240.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment270" filename="Pigment270.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment300" filename="Pigment300.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment330" filename="Pigment330.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment360" filename="Pigment360.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment390" filename="Pigment390.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment420" filename="Pigment420.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pigment450" filename="Pigment450.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="LauncherIcon" filename="LauncherIcon.png" automaticPalette="true" dithering="none"/>
+  </drawables>
+  <fonts>
+    <font id="Brush" filename="brush.fnt" antialias="false" filter="ABCDEFGHIJKLMNOP "/>
+  </fonts>
+</resources>
