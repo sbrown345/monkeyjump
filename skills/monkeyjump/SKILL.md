@@ -50,6 +50,8 @@ Script steps go in one string, separated by `;`: `wait 2s`, `press enter|up|down
 
 `mj record <app> out/x.png "<steps>" [--sheet out/sheet.png]` saves every frame as an animated PNG (and `--sheet` saves a contact sheet you can open directly as a single PNG; with `--peer`, watches render side by side). Use it for anything that moves.
 
+`mj web <app> out/x.html` exports the app as one web page anyone can play in a browser. Use a release build for a page to publish, and don't publish one made with `--garmin-fonts`.
+
 ## App types
 
 | App type | What mj simulates | How to drive it | Still needs the watch |

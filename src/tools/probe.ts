@@ -3,7 +3,8 @@ import { dirname, join, resolve } from "node:path";
 import { buildCold } from "../build/build.ts";
 import { deviceRun } from "../device/mtp.ts";
 import { Font } from "../gfx/font.ts";
-import { expandGridLines, fitCosts, kv, opClass, OP_CLASSES, parseProbeLog, sameFirmware, type LoopResult, type OpCounts, type ProbeLog, type WatchFirmware } from "../probe/fit.ts";
+import { expandGridLines, fitCosts, kv, parseProbeLog, sameFirmware, type LoopResult, type OpCounts, type ProbeLog, type WatchFirmware } from "../probe/fit.ts";
+import { opClass } from "../sim/op-class.ts";
 import { burstAudioMissing, burstCellNames } from "../probe/burst.ts";
 import { frameGroups } from "../probe/frames.ts";
 import { CARD_MS, OPS_BUDGET, PROBE_DIR, probeBuildId, RISKY, RISKY_DIR, ROOT, setProbeDevice, WATCHDOG_SHARE, writeProbeProject, writeRiskyProject } from "../probe/gen.ts";
@@ -615,4 +616,3 @@ export function stackOverflows(yml: string): { time: string; appFrames: number; 
   }
   return out;
 }
-void OP_CLASSES;

@@ -28,6 +28,10 @@ const INDEX_VERSION = 3;
 
 let cached: ApiIndex | null = null;
 
+export function useApi(index: ApiIndex) {
+  cached = index;
+}
+
 export function loadApi(): ApiIndex {
   if (cached) return cached;
   const mir = join(sdkPath(), "bin", "api.mir");

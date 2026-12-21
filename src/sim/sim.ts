@@ -31,7 +31,7 @@ import { installBackground } from "../toybox/background.ts";
 import { McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
 import { isFn, isStr, MClass, MMethod, MObj, MSym, newStr, type Fn, type Value } from "../vm/values.ts";
 import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, WATCH_LOG_KB, type Profile } from "./profile.ts";
-import { OP_CLASS_OF } from "../probe/fit.ts";
+import { OP_CLASS_OF } from "./op-class.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
 import { DecodedImages } from "./pool.ts";
 import { Resources } from "./resources.ts";
@@ -52,7 +52,12 @@ const RENDER_ARRAY_WARNING_COUNT = 24;
 const ALLOC_CHECK_BYTES = 32 * 1024;
 const LABEL_DEPTH = 4;
 const TAP_US = 100_000;
+const KEY_HOLD_US = 600_000;
 const ZONE_SLIP_PX = 12;
+const DRAG_SLOP_PX = 12;
+const TOUCH_HOLD_US = 500_000;
+const SWIPE_WINDOW_US = 150_000;
+const SWIPE_PX = 40;
 const BUFFERED_REF = "Toybox.Graphics.BufferedBitmapReference";
 
 export type Key = "enter" | "start" | "up" | "down" | "back" | "esc" | "light" | "menu";
@@ -63,6 +68,13 @@ const LOCKSTEP_US = 5_000;
 
 // The PRG names a permission by its module; the manifest uses another id for some.
 const MANIFEST_ID: Record<string, string> = { ActivityRecording: "Fit" };
+
+export type SwipeDirection = "up" | "down" | "left" | "right";
+
+export interface Finger {
+  move(x: number, y: number): void;
+  lift(): void;
+}
 
 export const KEY_CODES: Record<string, number> = {
   enter: 4, start: 4, up: 13, down: 8, back: 5, esc: 5, light: 1, menu: 7,
@@ -114,6 +126,7 @@ export interface SimOptions {
   profile?: Profile;
   deviceId?: string;
   ciq?: string; // emulate an older API level (firmware)
+  randomSeed?: number; // where Math.rand starts until the app calls srand
   storageFile?: string; // persist Application.Storage across runs
   storage?: Record<string, unknown>;
   watchdog?: number;
@@ -333,7 +346,7 @@ export class Simulator implements SimHost {
       for (const [k, v] of Object.entries(j)) this.storage.set(k, jsonToValue(v));
     }
     installLang(this.vm);
-    installSystem(this.vm, this);
+    installSystem(this.vm, this, opts.randomSeed);
     installGraphics(this.vm, this);
     installUi(this.vm, this);
     installTest(this.vm, this);
@@ -1407,8 +1420,10 @@ export class Simulator implements SimHost {
     this.onFrame?.(t0, this.clock);
   }
 
-  schedule(atUs: number, label: string, run: () => void) {
-    this.events.push({ at: atUs, seq: this.seq++, run, label });
+  schedule(atUs: number, label: string, run: () => void): PendingEvent {
+    const event = { at: atUs, seq: this.seq++, run, label };
+    this.events.push(event);
+    return event;
   }
 
   private pace(atUs: number) {
@@ -1504,15 +1519,15 @@ export class Simulator implements SimHost {
     this.touchEnabled = on;
   }
 
-  private scheduleTouch(at: number, label: string, run: () => void) {
-    this.scheduleInput(at, label, () => {
+  private scheduleTouch(at: number, label: string, run: () => void): PendingEvent {
+    return this.scheduleInput(at, label, () => {
       if (this.touchEnabled) return run();
       this.warn("touch", "a touch arrived while configureTouchEvents had touch off, so the app never hears it");
     });
   }
 
-  private scheduleInput(at: number, label: string, run: () => void) {
-    this.schedule(at, label, () => {
+  private scheduleInput(at: number, label: string, run: () => void): PendingEvent {
+    return this.schedule(at, label, () => {
       this.perfTrace?.input(this.traceRun, label, at, this.clock);
       run();
     });
@@ -1820,36 +1835,49 @@ export class Simulator implements SimHost {
   // behaviour. Holding DOWN opens the watch's own DOWN shortcut (the user's
   // setting, e.g. music): the app sees only onKeyPressed.
   pressKey(key: string, holdMs = 100) {
+    const at = this.clock;
+    this.keyDown(key)(at + holdMs * 1000);
+  }
+
+  // Press a button and return the function that releases it, for live input whose length isn't known yet.
+  keyDown(key: string): (atUs?: number) => void {
     const code = KEY_CODES[key] ?? Number(key);
     if (Number.isNaN(code)) throw new Error(`unknown key ${key}`);
     if (key in KEY_CODES && !hasButton(this.profile, key)) {
       throw new Error(`${this.profile.id} has no "${key}" button (buttons: ${formatButtons(this.profile.buttons)})`);
     }
-    const at = this.clock;
-    const HOLD_MS = 600;
-    this.scheduleInput(at, `press ${key}`, () => {
+    const holdAt = this.clock + KEY_HOLD_US;
+    this.scheduleInput(this.clock, `press ${key}`, () => {
       const ev = this.event("Toybox.WatchUi.KeyEvent", { key: code, type: 0 });
       this.dispatch([["onKeyPressed", [ev]]]);
     });
-    if (key === "down" && holdMs >= HOLD_MS) {
-      this.schedule(at + HOLD_MS * 1000, "hold down", () => {
-        this.warn("hazard", "holding DOWN opens the watch's DOWN shortcut (the user's setting, e.g. music): the app only gets onKeyPressed and loses the screen. Don't ask for a DOWN hold");
-      });
-      return;
-    }
     const menuHoldOn = this.profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn ?? "up";
     const keyId = key === "back" ? "esc" : key === "start" ? "enter" : key;
-    const holdMenu = keyId === menuHoldOn && holdMs >= HOLD_MS;
-    if (holdMenu) {
-      this.scheduleInput(at + HOLD_MS * 1000, "hold up", () => {
+    const holdMenu = keyId === menuHoldOn;
+    let hold: PendingEvent | undefined;
+    if (key === "down") {
+      hold = this.schedule(holdAt, "hold down", () => {
+        this.warn("hazard", "holding DOWN opens the watch's DOWN shortcut (the user's setting, e.g. music): the app only gets onKeyPressed and loses the screen. Don't ask for a DOWN hold");
+      });
+    } else if (holdMenu) {
+      hold = this.scheduleInput(holdAt, "hold up", () => {
         const top = this.views[this.views.length - 1];
         if (top?.view.nat?.menu) return;
         if (!this.dispatch([["onMenu", []]])) this.dispatch([["onKey", [this.event("Toybox.WatchUi.KeyEvent", { key: 7, type: 0 })]]]);
       });
     }
-    this.scheduleInput(at + holdMs * 1000, `release ${key}`, () => {
+    return (atUs = this.clock) => {
+      const held = hold !== undefined && atUs >= holdAt;
+      if (hold && !held) this.events = this.events.filter((e) => e !== hold);
+      if (held && key === "down") return;
+      this.releaseKey(key, code, held, atUs);
+    };
+  }
+
+  private releaseKey(key: string, code: number, heldMenu: boolean, atUs: number) {
+    this.scheduleInput(atUs, `release ${key}`, () => {
       const top = this.views[this.views.length - 1];
-      if (holdMenu && top?.view.nat?.menu) return;
+      if (heldMenu && top?.view.nat?.menu) return;
       if (top?.view.nat?.menu) {
         this.menuKey(top.view, top.delegate, code);
         return;
@@ -1865,7 +1893,7 @@ export class Simulator implements SimHost {
         }
         return;
       }
-      if (holdMenu) {
+      if (heldMenu) {
         this.dispatch([["onKeyReleased", [this.event("Toybox.WatchUi.KeyEvent", { key: 7, type: 1 })]]]);
         return;
       }
@@ -2027,8 +2055,7 @@ export class Simulator implements SimHost {
   // isn't handled), onSwipe for left and right; then onFlick after a
   // vertical one. An unhandled right swipe neither called onBack nor left
   // the view.
-  swipe(dir: "up" | "down" | "left" | "right") {
-    const code = { up: 0, right: 1, down: 2, left: 3 }[dir];
+  swipe(dir: SwipeDirection) {
     const [dx, dy] = ({ up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] } as const)[dir];
     const vertical = dir === "up" || dir === "down";
     const moves = vertical ? 8 : 4;
@@ -2038,7 +2065,13 @@ export class Simulator implements SimHost {
       const x = this.profile.width / 2 - dx * 60 + dx * 15 * i, y = this.profile.height / 2 - dy * 60 + dy * 15 * i;
       this.scheduleTouch(t0 + i * 12_000, `swipe ${dir} drag`, () => this.dragEvent(x, y, type));
     }
-    this.scheduleTouch(t0 + (moves + 1) * 12_000 + 1000, `swipe ${dir}`, () => {
+    this.swiped(dir, t0 + (moves + 1) * 12_000 + 1000);
+  }
+
+  private swiped(dir: SwipeDirection, atUs: number) {
+    const code = { up: 0, right: 1, down: 2, left: 3 }[dir];
+    const vertical = dir === "up" || dir === "down";
+    this.scheduleTouch(atUs, `swipe ${dir}`, () => {
       const ev = this.event("Toybox.WatchUi.SwipeEvent", { direction: code });
       const b = { up: "onNextPage", down: "onPreviousPage", right: "", left: "" }[dir];
       let handled = dir === "left" && this.hasActionMenuIndicator(this.views[this.views.length - 1]?.view) ? this.dispatch([["onActionMenu", []]]) : false;
@@ -2046,6 +2079,97 @@ export class Simulator implements SimHost {
       if (!handled) this.dispatch([["onSwipe", [ev]]]);
       if (vertical) this.dispatch([["onFlick", [this.event("Toybox.WatchUi.FlickEvent", { direction: code })]]]);
     });
+  }
+
+  // A finger followed as it moves, for live input. The distances and times that tell a tap, a hold, a drag and a swipe
+  // apart are guesses: MJ Touch settled which events each one sends, not where the limits are (WATCH-PERF.md).
+  touchDown(x: number, y: number): Finger {
+    const top = this.views[this.views.length - 1];
+    if (top?.view.nat?.menu || top?.view.nat?.picker) return this.firmwareTouch(top, y);
+    const landed = { x, y, us: this.clock };
+    const path = [landed];
+    const offs = this.timesTouchWentOff;
+    let phase: "still" | "held" | "dragging" | "lifted" = "still";
+    let at = landed, sent = landed, nextMoveUs = 0;
+    let zone: MObj | null = null;
+    let moveDue = false;
+    const touch = (label: string, atUs: number, run: () => void) => this.scheduleTouch(atUs, label, () => {
+      if (offs === this.timesTouchWentOff) run();
+    });
+    const click = (handler: string, type: number) => this.dispatch([[handler, [this.event("Toybox.WatchUi.ClickEvent", { coords: [at.x, at.y], type })]]]);
+    touch(`land ${x},${y}`, this.clock, () => {
+      zone = this.zoneAt(x, y);
+      if (zone) this.setZone(zone, "stateHighlighted");
+    });
+    touch("touch hold", this.clock + TOUCH_HOLD_US, () => {
+      if (phase !== "still") return;
+      phase = "held";
+      if (!zone) click("onHold", 1);
+    });
+    const sendMove = () => {
+      moveDue = false;
+      if (phase !== "dragging" || (at.x === sent.x && at.y === sent.y)) return;
+      sent = at;
+      nextMoveUs = this.clock + this.cost("drag.moveInterval");
+      this.dragEvent(at.x, at.y, 1);
+    };
+    return {
+      move: (toX, toY) => {
+        if (phase === "lifted") return;
+        at = { x: toX, y: toY, us: this.clock };
+        path.push(at);
+        if (phase !== "dragging") {
+          if (Math.hypot(toX - x, toY - y) < DRAG_SLOP_PX) return;
+          phase = "dragging";
+          touch("drag 0", this.clock, () => this.dragEvent(x, y, 0));
+        }
+        if (moveDue) return;
+        moveDue = true;
+        touch("drag 1", Math.max(this.clock, nextMoveUs), sendMove);
+      },
+      lift: () => {
+        const was = phase;
+        phase = "lifted";
+        touch(`lift ${at.x},${at.y}`, this.clock, () => {
+          if (was === "dragging") this.dragEvent(at.x, at.y, 2);
+          if (zone) this.lift(zone, Math.hypot(at.x - x, at.y - y) <= ZONE_SLIP_PX);
+          else if (was === "held") click("onRelease", 2);
+          else if (was === "still" && !this.dispatch([["onSelect", []]])) click("onTap", 0);
+        });
+        if (was !== "dragging") return;
+        const from = path.find((p) => p.us >= this.clock - SWIPE_WINDOW_US) ?? at;
+        const dx = at.x - from.x, dy = at.y - from.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
+        this.swiped(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up", this.clock);
+      },
+    };
+  }
+
+  // Menus and pickers scroll by swiping, and a tap picks the row under the finger.
+  private firmwareTouch(top: { view: MObj; delegate: MObj | null }, y: number): Finger {
+    const { menu, picker, items, focus, itemHeight } = top.view.nat as { menu?: boolean; picker?: unknown; items: MObj[]; focus: number; itemHeight?: number };
+    const key = (code: number) => (menu ? this.menuKey(top.view, top.delegate, code) : pickerKey(this, top, code));
+    let toY = y;
+    return {
+      move: (_x, movedY) => {
+        toY = movedY;
+      },
+      lift: () => {
+        this.scheduleTouch(this.clock, `touch ${picker ? "picker" : "menu"}`, () => {
+          if (top !== this.views[this.views.length - 1]) return;
+          const height = this.profile.height, rowHeight = itemHeight ?? height / 5;
+          if (Math.abs(toY - y) >= DRAG_SLOP_PX) {
+            const rows = Math.max(1, Math.round(Math.abs(toY - y) / rowHeight));
+            for (let i = 0; i < rows; i++) key(toY < y ? KEY_CODES.down! : KEY_CODES.up!);
+            return;
+          }
+          const row = Math.round((y - height / 2) / rowHeight);
+          if (menu && !items[focus + row]) return;
+          if (menu) top.view.nat.focus = focus + row;
+          key(menu || row === 0 ? KEY_CODES.enter! : row < 0 ? KEY_CODES.up! : KEY_CODES.down!);
+        });
+      },
+    };
   }
 
   dragPath(points: [number, number][], ms = 300) {

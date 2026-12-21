@@ -645,6 +645,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 | `mj run / shot / perf <prg\|dir> [script]` | run headless; `--timeline t.jsonl` writes the run's timeline, `--trace t.json` a [Chrome trace](#debugging-an-app), `--assume Fn=1ms` a [what-if](#profiling-app-code). A directory runs the newest `.prg` in its `bin/` without building, and mj warns (`[stale]`) when a source file is newer than it; `--build` compiles first. `--storage s.json` keeps `Application.Storage` in a file across runs, and `--seed s.json` only reads one. `--state`, `--web`, `--activity` (CSV/GPX), `--ble` (scripted BLE peripheral), `--peer` (ANT peers), `--glance`, and `--background` drive watch state, services, sensors, and other processes. Crashes exit 2; calling a Toybox API that mj doesn't implement prints `Not Implemented in mj` and exits 4 |
 | `mj prof <prg\|dir> [script]` | count and price every executed bytecode and native charge by function, source line or opcode |
 | `mj record <prg\|dir> <out.png\|out.mp4> [script]` | capture up to `--frames N` app frames (default 600). `--from 9s` starts the recording at that watch time, and `--sheet out/sheet.png` also writes a single contact-sheet PNG. `.png`: an animated PNG (identical frames merged); `--audio` adds the app's sound as a `.wav` and a `.html` page that plays both. `.mp4`: set the video frame rate with `--fps N` (1 to 240, default 30). Use `--fps 60` to capture faster animation. The rate changes only how often the video samples the screen. Watch time and sound stay the same. MP4 with sound requires ffmpeg (`nix shell nixpkgs#ffmpeg -c mj record …` when it isn't installed; without it you get the PNG, WAV and page). The sound is every `Audio.Output` clip (WAV resources, 8 or 16-bit PCM; one source at a time, so a new clip cuts the last off) and every `Attention.playTone`, silent when the profile's `deviceSettings.tones` is false, as on the fenix 9 Pro. The built-in `TONE_*` sounds are stand-ins: Garmin doesn't publish them. AGENTS.md asks agents to attach recordings and screenshots as evidence |
+| `mj web <prg\|dir> <out.html> [script]` | export the app as [one web page](#play-an-app-in-a-browser-mj-web) that plays it in a browser |
 | `mj lint <prg\|dir> [--ciq X]` | [release prints, slow frame calls, stack and loop checks](#stack-and-loop-checks), API levels and watch hazards |
 | `mj disasm <prg> [--fn name]` | bytecode with source lines |
 | `mj has <Scope.member> \| --app <prg\|dir>` | whether a Toybox member (or every Toybox API an app's PRG calls) is in the SDK, on the target watch, and implemented, approximated/stubbed, or missing in mj: [Is it in the SDK, on the watch, in mj?](#is-it-in-the-sdk-on-the-watch-in-mj-mj-has) |
@@ -655,6 +656,18 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 | `mj device wait\|ls\|push\|put\|pull\|logs\|crashes\|installed` | the watch over USB (MTP); `put <file> <dir> [name]` copies any file, e.g. an MP3 to `Music` |
 | `mj probe build\|push\|read\|compare\|sim\|cards` | measure the real watch and feed the numbers back |
 | `mj probe risky build\|push [--stand-in-audio]`, `mj probe read-risky` | crash-on-purpose limit tests, run by hand |
+
+### Play an app in a browser: `mj web`
+
+`mj web Game.prg game.html` writes one self-contained HTML file with the PRG and mj's simulator in it. Open it from disk, or put it on any web host (GitHub Pages, itch.io, Netlify). It runs the PRG's real bytecode at the watch's estimated speed, so a game that manages 25 fps on the watch does the same in the page. A plain page is about 1.3 MB plus the PRG.
+
+- **Input.** Tap, hold, drag and swipe the screen, press the on-screen buttons, or use the keyboard: arrows for UP and DOWN, Enter for START, Esc for BACK, L for LIGHT, M or a held UP for the menu. How far and how long separates a tap from a hold, a drag or a swipe is a guess; the watch's limits aren't measured. A held DOWN stays in the app, where the watch would open its own shortcut.
+- **State.** `Application.Storage` is kept in the visitor's browser. The clock and time zone are the visitor's, unless `--state` sets them. `--seed` gives a first visit its storage, and `--ciq` works as for `run`.
+- **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. Tones are silent when they are on the watch.
+- **Sharing a link.** X and most chat apps don't host HTML, so host the page and post its address. `--url https://example.com/game/` adds the tags for a link preview and writes its picture, `game.png`, beside the page. The picture is the screen after `script`: `mj web demos/flashpoint out/flashpoint.html "wait 12s" --url https://example.com/flashpoint.html`. `--name` sets the title.
+- **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API.
+- **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
+- **Not in a page.** Web requests, the phone, ANT, BLE, the microphone and tilt. An app sees a watch with no phone, lying flat.
 
 ### Is it in the SDK, on the watch, in mj? `mj has`
 
@@ -1158,6 +1171,7 @@ src/vm         values and the bytecode interpreter
 src/toybox     Lang, System/Math/Timer/Time/Sensor/Audio, Graphics, WatchUi/Application
 src/gfx        canvas, PNG, rasteriser, TTF text
 src/sim        simulator (clock, events, input, frames), device profile, resources
+src/web        the page mj web exports, and stand-ins for Node's modules in it
 src/lint       static checks          src/device   MTP          src/tools   diff, probe CLI
 src/probe      probe suites, app generator, fit
 skills/monkeyjump  the agent skill for working on an app with mj

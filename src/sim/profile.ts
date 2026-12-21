@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { cmpVersion } from "../api/apimir.ts";
 import { applyBoost, parseBoost, type Boost } from "./boost.ts";
+import type { FontSpec } from "../gfx/font.ts";
 import type { Packing } from "./resources.ts";
 
 // The watch every default points at, and the only one measured so far.
@@ -177,10 +178,7 @@ export const OP_WEIGHT_BY_NAME: Record<string, number> = {
   throw: 10,
 };
 
-export interface FontEntry {
-  file: string;
-  emPx: number;
-}
+export type FontEntry = FontSpec;
 
 export interface MeasuredOn { firmware: string; ciq: string; date?: string }
 

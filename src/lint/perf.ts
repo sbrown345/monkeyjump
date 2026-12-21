@@ -1,4 +1,4 @@
-import { opClass } from "../probe/fit.ts";
+import { opClass } from "../sim/op-class.ts";
 import type { Prg } from "../prg/reader.ts";
 import { OP_WEIGHT_BY_NAME, type Profile } from "../sim/profile.ts";
 import { OP, OP_GETFIELDK_PRIM, OP_NAMES } from "../vm/vm.ts";

@@ -1,7 +1,7 @@
 // Text rendering with the TTF files the Connect IQ SDK installs. Font sizes
 // come from the device's simulator.json (points at the device ppi).
 
-import opentype from "opentype.js";
+import { parse as parseTtf } from "opentype.js";
 import { Canvas, type Argb } from "./canvas.ts";
 import { CftFont } from "./cft.ts";
 import { BLEND, EXPAND, IDENTITY, Raster, SCREEN_WHITE } from "./raster.ts";
@@ -9,6 +9,9 @@ import { BLEND, EXPAND, IDENTITY, Raster, SCREEN_WHITE } from "./raster.ts";
 export interface FontSpec {
   file: string;
   emPx: number;
+  // The line metrics of the font this file stands in for.
+  ascent?: number;
+  descent?: number;
 }
 
 interface Glyph {
@@ -28,7 +31,7 @@ function loadTtf(file: string): any {
   let f = fontCache.get(file);
   if (!f) {
     const buf = require("node:fs").readFileSync(file);
-    f = opentype.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+    f = parseTtf(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
     fontCache.set(file, f);
   }
   return f;
@@ -85,8 +88,8 @@ export class Font {
       const os2 = (this.font.tables as any).os2;
       const asc = os2?.usWinAscent ?? hhea.ascender;
       const desc = os2?.usWinDescent ?? -hhea.descender;
-      this.ascent = Math.round(asc * this.scale);
-      this.descent = Math.round(desc * this.scale);
+      this.ascent = spec.ascent ?? Math.round(asc * this.scale);
+      this.descent = spec.descent ?? Math.round(desc * this.scale);
       this.height = this.ascent + this.descent;
     }
   }

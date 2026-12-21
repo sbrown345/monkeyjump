@@ -39,6 +39,8 @@ const RECIPES: Recipe[] = [
     shows: ["recorded 40 frames (3.5 s watch time)"] },
   { file: "run-and-capture.md", name: "record cap counts every frame", args: () => ["record", "demos/raycrawl", out("cap.png"), "wait 1s; press enter; wait 1s; press down; wait 1s", "--frames", "20"], exit: 0,
     shows: ["recorded 20 frames", "stopped at --frames 20"] },
+  { file: "run-and-capture.md", name: "web page", args: () => ["web", "demos/raycrawl", out("raycrawl.html"), "wait 1s", "--url", "https://example.com/raycrawl.html"], exit: 0,
+    shows: [/wrote .*raycrawl\.html/, /wrote .*raycrawl\.png, the link preview/, "the page draws it with Roboto-Medium.ttf"] },
   { file: "run-and-capture.md", name: "state after input", args: () => ["run", "demos/raycrawl", "wait 1s; press enter; wait 1s; press down; wait 1s; inspect view"], exit: 0,
     shows: ["mDemo=false", "mBenchDone=true"] },
   { file: "run-and-capture.md", name: "failed step exits 1", args: () => ["run", "fixtures/basic", "wait 1s; select foo", "--quiet"], exit: 1,

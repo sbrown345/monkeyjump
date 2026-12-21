@@ -19,7 +19,7 @@ import { PerfTrace } from "../src/sim/perf-trace.ts";
 import { decodeWav, mixSoundtrack, type Pcm } from "../src/sim/sound.ts";
 import { ciqHome, DEFAULT_DEVICE, loadProfile, timingsFrom, type Cost } from "../src/sim/profile.ts";
 import { sprintf } from "../src/toybox/lang.ts";
-import { opClass } from "../src/probe/fit.ts";
+import { opClass } from "../src/sim/op-class.ts";
 import { genProbeSource, probeBuildId } from "../src/probe/gen.ts";
 import { probeSuite } from "../src/probe/suites.ts";
 import { codeRows } from "../src/sim/prof.ts";

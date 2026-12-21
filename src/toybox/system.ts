@@ -59,7 +59,7 @@ export function makeMoment(vm: VM, secs: number) {
   return o;
 }
 
-export function installSystem(vm: VM, sim: Simulator) {
+export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   const Sys = vm.nativeModule("Toybox.System");
   vm.defFns(Sys, {
     println: (vm, _self, a) => {
@@ -190,7 +190,7 @@ export function installSystem(vm: VM, sim: Simulator) {
     return vm.throwException("Toybox.Lang.UnexpectedTypeException", `Expected a Number, Float, Long or Double, given ${vm.str(v)}`);
   };
   const modeKey = (v: Value): unknown => MDict.keyOf(v);
-  let seed = 12345;
+  let seed = randomSeed;
   const lcg = () => {
     seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
     return seed;

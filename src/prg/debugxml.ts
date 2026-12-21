@@ -94,6 +94,10 @@ import { DEFAULT_DEVICE, sdkPath } from "../sim/profile.ts";
 import { ensureDevKey } from "../build/keys.ts";
 
 let harvested: Map<number, string> | null = null;
+export function useApiSymbols(deviceId: string, symbols: Map<number, string>) {
+  apiCache.set(deviceId, symbols);
+  harvested = symbols;
+}
 export function harvestedApiSymbols(): Map<number, string> {
   if (harvested) return harvested;
   const sdk = sdkPath();
