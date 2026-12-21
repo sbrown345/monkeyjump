@@ -3,7 +3,6 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
-import Toybox.Timer;
 import Toybox.WatchUi;
 
 (:debug)
@@ -21,6 +20,7 @@ const WALK_RADIUS = 3.45;
 const TRUNK_CLEARANCE = 0.45;
 const WALK_SPEED = 2.5;
 const JUMP_MS = 640;
+const MAX_TURN_STOPS = 6;
 
 class BellwakeApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
@@ -52,6 +52,7 @@ class GroundPoint {
 
 class BellwakeView extends WatchUi.View {
     private var mBays as Array<WatchUi.BitmapResource>;
+    private var mTurnFrames as Array<WatchUi.BitmapResource?>;
     private var mFoxes as Array<WatchUi.BitmapResource>;
     private var mTree as WatchUi.BitmapResource;
     var mFox as GroundPoint = new GroundPoint(0.0, -1.6);
@@ -59,13 +60,13 @@ class BellwakeView extends WatchUi.View {
     private var mEast as GroundPoint = new GroundPoint(2.35, 1.55);
 
     var mIndex as Number = 0;
+    private var mStep as Number = 0;
+    private var mRemaining as Number = 0;
     private var mAngle as Float = 0.0;
     private var mCos as Float = 1.0;
     private var mSin as Float = 0.0;
     private var mCropX as Number = 0;
     private var mCropY as Number = 0;
-    private var mTurns as Number = 0;
-    private var mTimer as Timer.Timer = new Timer.Timer();
 
     private var mDirX as Float = 0.0;
     private var mDirZ as Float = 1.0;
@@ -78,6 +79,7 @@ class BellwakeView extends WatchUi.View {
 
     function initialize() {
         View.initialize();
+        mTurnFrames = new [TurnArt.ids.size()] as Array<WatchUi.BitmapResource?>;
         mBays = loadFrames([
             Rez.Drawables.Bay0, Rez.Drawables.Bay1, Rez.Drawables.Bay2, Rez.Drawables.Bay3,
             Rez.Drawables.Bay4, Rez.Drawables.Bay5, Rez.Drawables.Bay6, Rez.Drawables.Bay7,
@@ -104,29 +106,35 @@ class BellwakeView extends WatchUi.View {
         return frames;
     }
 
-    function onHide() as Void {
-        mTimer.stop();
-    }
-
-    function turn(steps as Number) as Void {
-        mTimer.stop();
-        mTurns = steps;
-        turnStep();
-        if (mTurns != 0) {
-            mTimer.start(method(:turnStep), 110, true);
+    function turn(stops as Number) as Void {
+        if (stops * mRemaining < 0) {
+            mRemaining = mRemaining % TurnArt.STEPS;
+        }
+        var travel = mRemaining + stops * TurnArt.STEPS;
+        if (travel.abs() <= MAX_TURN_STOPS * TurnArt.STEPS) {
+            mRemaining = travel;
+            WatchUi.requestUpdate();
         }
     }
 
-    function turnStep() as Void {
-        var step = mTurns > 0 ? 1 : -1;
-        mTurns -= step;
-        if (mTurns == 0) { mTimer.stop(); }
-        var count = mBays.size();
-        mIndex = (mIndex + count + step) % count;
-        mAngle = mIndex * 2.0 * Math.PI / count;
+    private function advanceCamera() as Void {
+        var direction = mRemaining > 0 ? 1 : -1;
+        var count = mTurnFrames.size();
+        mStep = (mStep + count + direction) % count;
+        mRemaining -= direction;
+        mIndex = mStep / TurnArt.STEPS;
+        mAngle = mStep.toFloat() / TurnArt.STEPS * 2.0 * Math.PI / mBays.size();
         mCos = Math.cos(mAngle).toFloat();
         mSin = Math.sin(mAngle).toFloat();
-        WatchUi.requestUpdate();
+    }
+
+    private function turnFrame() as WatchUi.BitmapResource {
+        var frame = mTurnFrames[mStep];
+        if (frame == null) {
+            frame = Application.loadResource(TurnArt.ids[mStep]) as WatchUi.BitmapResource;
+            mTurnFrames[mStep] = frame;
+        }
+        return frame;
     }
 
     function jump() as Void {
@@ -197,12 +205,14 @@ class BellwakeView extends WatchUi.View {
             else { lift = 4.0 * t * (1.0 - t); }
         }
 
+        if (mRemaining != 0) { advanceCamera(); }
         mFox.project(mCos, mSin);
         mWest.project(mCos, mSin);
         mEast.project(mCos, mSin);
         mCropX = crop(mFox.u - dc.getWidth() / 2, BAY_WIDTH - dc.getWidth());
         mCropY = crop(mFox.v - 342, BAY_HEIGHT - dc.getHeight());
-        dc.drawScaledBitmap(-mCropX, -mCropY, BAY_WIDTH, BAY_HEIGHT, mBays[mIndex]);
+        var bay = mRemaining == 0 ? mBays[mIndex] : turnFrame();
+        dc.drawScaledBitmap(-mCropX, -mCropY, BAY_WIDTH, BAY_HEIGHT, bay);
 
         var far = mWest.scale < mEast.scale ? mWest : mEast;
         var near = far == mWest ? mEast : mWest;
@@ -219,7 +229,9 @@ class BellwakeView extends WatchUi.View {
         if (far.scale > mFox.scale) { drawTree(dc, far); }
         if (near.scale > mFox.scale) { drawTree(dc, near); }
 
-        if (mWalkDistance > 0.0 || mJumpStart != null) { WatchUi.requestUpdate(); }
+        if (mRemaining != 0 || mWalkDistance > 0.0 || mJumpStart != null) {
+            WatchUi.requestUpdate();
+        }
     }
 
     private function crop(offset as Number, maxOffset as Number) as Number {
