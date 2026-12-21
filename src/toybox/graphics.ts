@@ -242,11 +242,18 @@ function repalette(nat: BitmapNat, to: number[]) {
   const from = nat.palette;
   if (!from) return;
   const px = nat.canvas.px, memo = new Map<number, number>();
+  let lastIn = -1, lastOut = 0;
   for (let i = 0; i < px.length; i++) {
     const c = px[i]!;
+    if (c === lastIn) {
+      px[i] = lastOut;
+      continue;
+    }
     let o = memo.get(c);
     if (o === undefined) { o = to[nearestIndex(from, c) % to.length]!; memo.set(c, o); }
     px[i] = o;
+    lastIn = c;
+    lastOut = o;
   }
 }
 export function snapPalette(b: BitmapNat) {

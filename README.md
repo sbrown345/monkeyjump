@@ -1138,6 +1138,8 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the clean-room rule, and [AGENTS.md](AGENTS.md) for setup, checks and measuring a device profile (`profiles/<device>.json` from `mj lab push --device ID` / `mj lab read --device ID`).
 
+**Speeding up the simulator.** `bun tools/simspeed.ts` runs fixed workloads: MJ Probe's first 120 s (`--probe-seconds N`), its look pages, and the demos and fixtures with a few button presses. Add more devices with `--devices a,b`, and pick workloads by name with `--only TEXT`. For each workload it prints the time spent simulating and a digest of every screen, clock and log line. `--write FILE` saves the digests and times. `--check FILE` compares against a saved file and exits 1 on any changed output, so a speed-up must keep every pixel the same. Wall times on a busy machine vary up to 3× between runs. Compare old and new code by alternating runs, not by one pair.
+
 ## Future: environment builder
 
 The skill's first step walks an agent through `mj doctor`. Left: fetching the SDK and device files without the SDK Manager (they need the user's Garmin login), and libmtp without Homebrew or nix.

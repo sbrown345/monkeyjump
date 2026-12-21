@@ -428,21 +428,22 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       // frame. Run the probe here with the new costs and move framePresent by
       // the difference, so chained frames match the watch exactly.
       const watchCh = Number(log.async.chainedFrames?.[0] ? kv(log.async.chainedFrames[0]).mean : NaN);
-      if (Number.isFinite(watchCh) && merged.costs.framePresent) {
+      const mean = (l: { async: Record<string, string[]> }, k: string) => Number(l.async[k]?.[0] ? kv(l.async[k]![0]!).mean : NaN);
+      const busyKeys = ["chainedFramesBusy10", "chainedFramesBusy30"];
+      // A push fitted together with the Gpu.* costs, or a log with no busy
+      // frames, which measures only the floor: keep the earlier push.
+      const keepsPush = !firmwareChanged && prev.costs?.frameMin && prev.costs?.framePresent && (!busyKeys.some((k) => Number.isFinite(mean(log, k))) || prev.costs["Gpu.frameStart"]);
+      if (Number.isFinite(watchCh) && merged.costs.framePresent && keepsPush) {
+        merged.costs.framePresent = prev.costs.framePresent;
+        merged.costs.frameMin = { us: Math.round(watchCh * 1000), source: "watch", note: `no frame starts sooner than this after the previous one: near-empty chained frames every ${watchCh} ms` };
+        writeFileSync(outFile, JSON.stringify(merged, null, 2));
+        console.log(`frame model: kept the push (${prev.costs.framePresent.us} µs), floor ${watchCh} ms`);
+      } else if (Number.isFinite(watchCh) && merged.costs.framePresent) {
         console.log("# simulating MJ Probe with the new costs, to calibrate the frame push");
         const simLog = parseProbeLog(runWholeProbe(prg, device).sim.log.map((l) => l.text).join("\n"), suite.gridCaseNames);
         const simCh = Number(simLog.async.chainedFrames?.[0] ? kv(simLog.async.chainedFrames[0]).mean : NaN);
-        const mean = (l: { async: Record<string, string[]> }, k: string) => Number(l.async[k]?.[0] ? kv(l.async[k]![0]!).mean : NaN);
-        const busy = ["chainedFramesBusy10", "chainedFramesBusy30"].map((k) => [mean(log, k), mean(simLog, k)]).filter(([w, s]) => Number.isFinite(w) && Number.isFinite(s));
-        // A push fitted together with the Gpu.* costs, or a log with no busy
-        // frames, which measures only the floor: keep the earlier push.
-        const keepsPush = !firmwareChanged && prev.costs?.frameMin && prev.costs?.framePresent && (!busy.length || prev.costs["Gpu.frameStart"]);
-        if (keepsPush && Number.isFinite(simCh)) {
-          merged.costs.framePresent = prev.costs.framePresent;
-          merged.costs.frameMin = { us: Math.round(watchCh * 1000), source: "watch", note: `no frame starts sooner than this after the previous one: near-empty chained frames every ${watchCh} ms` };
-          writeFileSync(outFile, JSON.stringify(merged, null, 2));
-          console.log(`frame model: kept the push (${prev.costs.framePresent.us} µs), floor ${watchCh} ms`);
-        } else if (busy.length && Number.isFinite(simCh)) {
+        const busy = busyKeys.map((k) => [mean(log, k), mean(simLog, k)]).filter(([w, s]) => Number.isFinite(w) && Number.isFinite(s));
+        if (busy.length && Number.isFinite(simCh)) {
           // Busy frames are above the floor: watch frame - simulated work is
           // the push. The floor is the near-empty chained frame.
           const fp = merged.costs.framePresent;

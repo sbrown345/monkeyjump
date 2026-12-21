@@ -91,6 +91,11 @@ export class Raster {
         return;
       }
     }
+    if (sa >= 1 && this.blend === BLEND.SOURCE_OVER) {
+      const q = this.quant;
+      cv.px[i] = q ? (0xff000000 | (EXPAND[q[0]]![sr]! << 16) | (EXPAND[q[1]]![sg]! << 8) | EXPAND[q[2]]![sb]!) >>> 0 : (0xff000000 | (color & 0xffffff)) >>> 0;
+      return;
+    }
     const da = cv.hasAlpha ? (dst >>> 24) / 255 : 1;
     const dr = (dst >>> 16) & 255, dg = (dst >>> 8) & 255, db = dst & 255;
     let r: number, g: number, b: number, oa: number;
@@ -112,10 +117,10 @@ export class Raster {
         return;
       }
       const q = this.quant;
-      const [qsr, qsg, qsb, qdr, qdg, qdb] = q ? [expand(sr, q[0]), expand(sg, q[1]), expand(sb, q[2]), expand(dr, q[0]), expand(dg, q[1]), expand(db, q[2])] : [sr, sg, sb, dr, dg, db];
-      r = (qsr * sa + qdr * da * (1 - sa)) / oa;
-      g = (qsg * sa + qdg * da * (1 - sa)) / oa;
-      b = (qsb * sa + qdb * da * (1 - sa)) / oa;
+      const er = q ? EXPAND[q[0]]! : IDENTITY, eg = q ? EXPAND[q[1]]! : IDENTITY, eb = q ? EXPAND[q[2]]! : IDENTITY;
+      r = (er[sr]! * sa + er[dr]! * da * (1 - sa)) / oa;
+      g = (eg[sg]! * sa + eg[dg]! * da * (1 - sa)) / oa;
+      b = (eb[sb]! * sa + eb[db]! * da * (1 - sa)) / oa;
       const A = cv.hasAlpha ? Math.round(oa * 255) : 255, cut = q && q[0] > 2 ? Math.floor : Math.round;
       cv.px[i] = ((A << 24) | (cut(r) << 16) | (cut(g) << 8) | cut(b)) >>> 0;
       return;
@@ -161,10 +166,51 @@ export class Raster {
     if (cv.owner) this.mark(i, n >= m);
     let out = 0xff000000;
     for (let c = 0, shift = 16; c < 3; c++, shift -= 8) {
-      const lost = 8 - q[c]!, s = expand((color >>> shift) & 255, q[c]!), d = (((dst >>> shift) & 255) >>> lost) << lost;
+      const lost = 8 - q[c]!, s = EXPAND[q[c]!]![(color >>> shift) & 255]!, d = (((dst >>> shift) & 255) >>> lost) << lost;
       out |= Math.floor((s * n + d * (m - n)) / m) << shift;
     }
     cv.px[i] = out >>> 0;
+  }
+
+  private solidSpan(p: Paint): number | null {
+    if (p.tex || this.blend !== BLEND.SOURCE_OVER) return null;
+    const color = this.copying ? p.color : this.onScreen(p.color);
+    if (color >>> 24 !== 255) return null;
+    const q = this.quant;
+    return q ? (0xff000000 | (EXPAND[q[0]]![(color >>> 16) & 255]! << 16) | (EXPAND[q[1]]![(color >>> 8) & 255]! << 8) | EXPAND[q[2]]![color & 255]!) >>> 0 : (0xff000000 | (color & 0xffffff)) >>> 0;
+  }
+
+  private paintSpan(y: number, xa: number, xb: number, px: number) {
+    if (xb <= xa) return;
+    const cv = this.cv, start = y * cv.w + xa, end = y * cv.w + xb;
+    cv.px.fill(px, start, end);
+    this.pixels += xb - xa;
+    const owner = cv.owner;
+    if (!owner) return;
+    const paints = cv.paints!, drawNo = cv.drawNo;
+    for (let i = start; i < end; i++) {
+      paints[i]!++;
+      owner[i] = drawNo;
+    }
+  }
+
+  private texturedSpan(p: Paint, y: number, xa: number, xb: number, bx: number, by: number) {
+    const cv = this.cv, q = this.quant, owner = cv.owner, paints = cv.paints, drawNo = cv.drawNo;
+    const er = q ? EXPAND[q[0]]! : IDENTITY, eg = q ? EXPAND[q[1]]! : IDENTITY, eb = q ? EXPAND[q[2]]! : IDENTITY;
+    for (let x = xa, i = y * cv.w + xa; x < xb; x++, i++) {
+      const c = this.paintAt(p, x, y, bx, by);
+      const shown = this.copying ? c : this.onScreen(c);
+      if (shown >>> 24 !== 255) {
+        this.plot(x, y, c);
+        continue;
+      }
+      this.pixels++;
+      if (owner) {
+        paints![i]!++;
+        owner[i] = drawNo;
+      }
+      cv.px[i] = (0xff000000 | (er[(shown >>> 16) & 255]! << 16) | (eg[(shown >>> 8) & 255]! << 8) | eb[shown & 255]!) >>> 0;
+    }
   }
 
   private paintAt(p: Paint, x: number, y: number, bx: number, by: number): number {
@@ -189,7 +235,11 @@ export class Raster {
       const cv = this.cv;
       const col = (cv.hasAlpha ? p.color : 0xff000000 | p.color) >>> 0;
       for (let yy = y0; yy < y1; yy++) cv.px.fill(col, yy * cv.w + x0, yy * cv.w + x1);
-      if (cv.owner) for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) this.mark(yy * cv.w + xx, true);
+      const owner = cv.owner, paints = cv.paints!, drawNo = cv.drawNo;
+      if (owner) for (let yy = y0; yy < y1; yy++) for (let i = yy * cv.w + x0, end = yy * cv.w + x1; i < end; i++) {
+        paints[i]!++;
+        owner[i] = drawNo;
+      }
       this.pixels += (x1 - x0) * (y1 - y0);
       return;
     }
@@ -213,6 +263,7 @@ export class Raster {
     const bx = Math.floor(minX), by = Math.floor(minY);
     const xs: number[] = [];
     const hits = this.hits;
+    const span = this.solidSpan(p);
     for (let y = y0; y < y1; y++) {
       if (!aa) {
         xs.length = 0;
@@ -220,7 +271,9 @@ export class Raster {
         for (let k = 0; k + 1 < xs.length; k += 2) {
           const xa = Math.max(cl.x0, Math.ceil(xs[k]! - 0.5));
           const xb = Math.min(cl.xEnd, Math.ceil(xs[k + 1]! - 0.5));
-          for (let x = xa; x < xb; x++) this.plot(x, y, this.paintAt(p, x, y, bx, by));
+          if (span !== null) this.paintSpan(y, xa, xb, span);
+          else if (p.tex && this.blend === BLEND.SOURCE_OVER) this.texturedSpan(p, y, xa, xb, bx, by);
+          else for (let x = xa; x < xb; x++) this.plot(x, y, this.paintAt(p, x, y, bx, by));
         }
         continue;
       }
@@ -251,6 +304,9 @@ export class Raster {
     }
   }
 }
+
+const IDENTITY = Uint8Array.from({ length: 256 }, (_, v) => v);
+const EXPAND = Array.from({ length: 9 }, (_, bits) => (bits ? Uint8Array.from({ length: 256 }, (_, v) => expand(v, bits)) : IDENTITY));
 
 function expand(v: number, bits: number) {
   const t = bits <= 2 ? Math.round((v * ((1 << bits) - 1)) / 255) : v >>> (8 - bits);
@@ -388,15 +444,31 @@ function blitPixels(r: Raster, src: Canvas, dx: number, dy: number, o: BlitOpts)
       0
     );
   };
+  const cv = r.cv, q = r.quant, owner = cv.owner, paints = cv.paints, drawNo = cv.drawNo, w = cv.w;
+  const er = q ? EXPAND[q[0]]! : IDENTITY, eg = q ? EXPAND[q[1]]! : IDENTITY, eb = q ? EXPAND[q[2]]! : IDENTITY;
+  const direct = r.blend === BLEND.SOURCE_OVER && ga >= 1 && tint === null;
+  const px = cv.px;
   if (!o.m) {
     const x0 = Math.max(cl.x0, Math.round(dx + Math.max(0, sx))), y0 = Math.max(cl.y0, Math.round(dy + Math.max(0, sy)));
     const x1 = Math.min(cl.xEnd, Math.round(dx + Math.min(src.w, sx + sw))), y1 = Math.min(cl.yEnd, Math.round(dy + Math.min(src.h, sy + sh)));
     const ox = Math.round(dx), oy = Math.round(dy);
+    const spx = src.px, sAlpha = src.hasAlpha;
     for (let y = y0; y < y1; y++) {
+      const row = (y - oy) * src.w - ox;
       for (let x = x0; x < x1; x++) {
-        const c = src.px[(y - oy) * src.w + (x - ox)]!;
-        if (src.hasAlpha && c >>> 24 === 0) continue;
-        r.plot(x, y, shade(src.hasAlpha ? c : (c | 0xff000000) >>> 0), ga);
+        let c = spx[row + x]!;
+        if (sAlpha) {
+          if (c >>> 24 === 0) continue;
+        } else c = (c | 0xff000000) >>> 0;
+        if (direct && c >>> 24 === 255) {
+          const i = y * w + x;
+          r.pixels++;
+          if (owner) {
+            paints![i]!++;
+            owner[i] = drawNo;
+          }
+          px[i] = (0xff000000 | (er[(c >>> 16) & 255]! << 16) | (eg[(c >>> 8) & 255]! << 8) | eb[c & 255]!) >>> 0;
+        } else r.plot(x, y, shade(c), ga);
       }
     }
     return;
@@ -415,31 +487,89 @@ function blitPixels(r: Raster, src: Canvas, dx: number, dy: number, o: BlitOpts)
   const maxX = Math.min(cl.xEnd - 1, Math.ceil(Math.max(...pts.map((p) => p[0]!))));
   const minY = Math.max(cl.y0, Math.floor(Math.min(...pts.map((p) => p[1]!))));
   const maxY = Math.min(cl.yEnd - 1, Math.ceil(Math.max(...pts.map((p) => p[1]!))));
+  const bilinear = !!o.bilinear, spx = src.px, sAlpha = src.hasAlpha;
+  if (b === 0 && c === 0) {
+    const n = maxX - minX + 1;
+    if (n <= 0) return;
+    const us = new Float64Array(n), xa = new Int32Array(n), xb = new Int32Array(n), fx = new Float64Array(n);
+    const x1 = sx + sw - 1, y1 = sy + sh - 1;
+    for (let k = 0; k < n; k++) {
+      const u = (us[k] = ia * (minX + k + 0.5 - dx - tx)), bu = u - 0.5, f = Math.floor(bu);
+      fx[k] = bu - f;
+      xa[k] = Math.min(x1, Math.max(sx, f));
+      xb[k] = Math.min(x1, Math.max(sx, f + 1));
+    }
+    for (let y = minY; y <= maxY; y++) {
+      const v = id * (y + 0.5 - dy - ty);
+      if (v < sy || v >= sy + sh) continue;
+      const row = (v | 0) * src.w;
+      const bv = v - 0.5, fy = Math.floor(bv), fv = bv - fy;
+      const ra = Math.min(y1, Math.max(sy, fy)) * src.w, rb = Math.min(y1, Math.max(sy, fy + 1)) * src.w;
+      for (let k = 0; k < n; k++) {
+        const u = us[k]!;
+        if (u < sx || u >= sx + sw) continue;
+        let col = bilinear ? lerp4(spx[ra + xa[k]!]!, spx[ra + xb[k]!]!, spx[rb + xa[k]!]!, spx[rb + xb[k]!]!, fx[k]!, fv) : spx[row + (u | 0)]!;
+        if (!sAlpha) col = (col | 0xff000000) >>> 0;
+        if (col >>> 24 === 0) continue;
+        const x = minX + k;
+        if (direct && col >>> 24 === 255) {
+          const i = y * w + x;
+          r.pixels++;
+          if (owner) {
+            paints![i]!++;
+            owner[i] = drawNo;
+          }
+          px[i] = (0xff000000 | (er[(col >>> 16) & 255]! << 16) | (eg[(col >>> 8) & 255]! << 8) | eb[col & 255]!) >>> 0;
+        } else r.plot(x, y, shade(col), ga);
+      }
+    }
+    return;
+  }
   for (let y = minY; y <= maxY; y++) {
-    for (let x = minX; x <= maxX; x++) {
-      const px = x + 0.5 - dx - tx, py = y + 0.5 - dy - ty;
-      const u = ia * px + ib * py, v = ic * px + id * py;
+    const py = y + 0.5 - dy - ty;
+    const [ulo, uhi] = columnsMaybeInside(ia, ib * py, sx, sx + sw, dx + tx - 0.5, minX, maxX);
+    const [lo, hi] = columnsMaybeInside(ic, id * py, sy, sy + sh, dx + tx - 0.5, ulo, uhi);
+    for (let x = lo; x <= hi; x++) {
+      const qx = x + 0.5 - dx - tx;
+      const u = ia * qx + ib * py, v = ic * qx + id * py;
       if (u < sx || v < sy || u >= sx + sw || v >= sy + sh) continue;
       let col: number;
-      if (o.bilinear) col = sampleBilinear(src, u - 0.5, v - 0.5, sx, sy, sx + sw - 1, sy + sh - 1);
-      else col = src.px[(v | 0) * src.w + (u | 0)]!;
-      if (!src.hasAlpha) col = (col | 0xff000000) >>> 0;
+      if (bilinear) col = sampleBilinear(src, u - 0.5, v - 0.5, sx, sy, sx + sw - 1, sy + sh - 1);
+      else col = spx[(v | 0) * src.w + (u | 0)]!;
+      if (!sAlpha) col = (col | 0xff000000) >>> 0;
       if (col >>> 24 === 0) continue;
-      r.plot(x, y, shade(col), ga);
+      if (direct && col >>> 24 === 255) {
+        const i = y * w + x;
+        r.pixels++;
+        if (owner) {
+          paints![i]!++;
+          owner[i] = drawNo;
+        }
+        px[i] = (0xff000000 | (er[(col >>> 16) & 255]! << 16) | (eg[(col >>> 8) & 255]! << 8) | eb[col & 255]!) >>> 0;
+      } else r.plot(x, y, shade(col), ga);
     }
   }
 }
 
+function columnsMaybeInside(k: number, base: number, min: number, max: number, shift: number, lo: number, hi: number): [number, number] {
+  if (Math.abs(k) < 1e-9) return [lo, hi];
+  const a = (min - base) / k + shift, b = (max - base) / k + shift;
+  return [Math.max(lo, Math.floor(Math.min(a, b)) - 1), Math.min(hi, Math.ceil(Math.max(a, b)) + 1)];
+}
+
 function sampleBilinear(s: Canvas, u: number, v: number, x0: number, y0: number, x1: number, y1: number): number {
   const fx = Math.floor(u), fy = Math.floor(v);
-  const tx = u - fx, ty = v - fy;
-  const g = (x: number, y: number) => s.px[Math.min(y1, Math.max(y0, y)) * s.w + Math.min(x1, Math.max(x0, x))]!;
-  const c00 = g(fx, fy), c10 = g(fx + 1, fy), c01 = g(fx, fy + 1), c11 = g(fx + 1, fy + 1);
+  const xa = Math.min(x1, Math.max(x0, fx)), xb = Math.min(x1, Math.max(x0, fx + 1));
+  const ra = Math.min(y1, Math.max(y0, fy)) * s.w, rb = Math.min(y1, Math.max(y0, fy + 1)) * s.w;
+  return lerp4(s.px[ra + xa]!, s.px[ra + xb]!, s.px[rb + xa]!, s.px[rb + xb]!, u - fx, v - fy);
+}
+
+function lerp4(c00: number, c10: number, c01: number, c11: number, tx: number, ty: number): number {
+  if (c00 === c10 && c00 === c01 && c00 === c11) return c00 >>> 0;
   let out = 0;
   for (let sh = 0; sh < 32; sh += 8) {
-    const ch = (c: number) => (c >>> sh) & 255;
-    const top = ch(c00) * (1 - tx) + ch(c10) * tx;
-    const bot = ch(c01) * (1 - tx) + ch(c11) * tx;
+    const top = ((c00 >>> sh) & 255) * (1 - tx) + ((c10 >>> sh) & 255) * tx;
+    const bot = ((c01 >>> sh) & 255) * (1 - tx) + ((c11 >>> sh) & 255) * tx;
     out |= Math.round(top * (1 - ty) + bot * ty) << sh;
   }
   return out >>> 0;
