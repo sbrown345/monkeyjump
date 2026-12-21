@@ -1,0 +1,275 @@
+import Toybox.Application;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+(:debug)
+const DIAGNOSTICS = true;
+(:release)
+const DIAGNOSTICS = false;
+
+const BAY_WIDTH = 800;
+const BAY_HEIGHT = 640;
+const HORIZON = 200;
+const FOCAL_LENGTH = 490.0;
+const CAMERA_HEIGHT = 3.3;
+const CAMERA_DISTANCE = 9.0;
+const WALK_RADIUS = 3.45;
+const TRUNK_CLEARANCE = 0.45;
+const WALK_SPEED = 2.5;
+const JUMP_MS = 640;
+
+class BellwakeApp extends Application.AppBase {
+    function initialize() { AppBase.initialize(); }
+
+    function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
+        var view = new BellwakeView();
+        return [view, new BellwakeInput(view)];
+    }
+}
+
+class GroundPoint {
+    var x as Float;
+    var z as Float;
+    var u as Number = 0;
+    var v as Number = 0;
+    var scale as Float = 0.0;
+
+    function initialize(worldX as Float, worldZ as Float) {
+        x = worldX;
+        z = worldZ;
+    }
+
+    function project(c as Float, s as Float) as Void {
+        scale = FOCAL_LENGTH / (CAMERA_DISTANCE + x * s + z * c);
+        u = (BAY_WIDTH / 2 + scale * (x * c - z * s) + 0.5).toNumber();
+        v = (HORIZON + scale * CAMERA_HEIGHT + 0.5).toNumber();
+    }
+}
+
+class BellwakeView extends WatchUi.View {
+    private var mBays as Array<WatchUi.BitmapResource>;
+    private var mFoxes as Array<WatchUi.BitmapResource>;
+    private var mTree as WatchUi.BitmapResource;
+    var mFox as GroundPoint = new GroundPoint(0.0, -1.6);
+    private var mWest as GroundPoint = new GroundPoint(-1.85, 0.35);
+    private var mEast as GroundPoint = new GroundPoint(2.35, 1.55);
+
+    var mIndex as Number = 0;
+    private var mAngle as Float = 0.0;
+    private var mCos as Float = 1.0;
+    private var mSin as Float = 0.0;
+    private var mCropX as Number = 0;
+    private var mCropY as Number = 0;
+    private var mTurns as Number = 0;
+    private var mTimer as Timer.Timer = new Timer.Timer();
+
+    private var mDirX as Float = 0.0;
+    private var mDirZ as Float = 1.0;
+    private var mHeading as Float = 0.0;
+    private var mWalkDistance as Float = 0.0;
+    private var mWalkStart as Number = 0;
+    private var mStartX as Float = 0.0;
+    private var mStartZ as Float = 0.0;
+    private var mJumpStart as Number?;
+
+    function initialize() {
+        View.initialize();
+        mBays = loadFrames([
+            Rez.Drawables.Bay0, Rez.Drawables.Bay1, Rez.Drawables.Bay2, Rez.Drawables.Bay3,
+            Rez.Drawables.Bay4, Rez.Drawables.Bay5, Rez.Drawables.Bay6, Rez.Drawables.Bay7,
+            Rez.Drawables.Bay8, Rez.Drawables.Bay9, Rez.Drawables.Bay10, Rez.Drawables.Bay11,
+            Rez.Drawables.Bay12, Rez.Drawables.Bay13, Rez.Drawables.Bay14, Rez.Drawables.Bay15,
+            Rez.Drawables.Bay16, Rez.Drawables.Bay17, Rez.Drawables.Bay18, Rez.Drawables.Bay19,
+            Rez.Drawables.Bay20, Rez.Drawables.Bay21, Rez.Drawables.Bay22, Rez.Drawables.Bay23
+        ] as Array<ResourceId>);
+        mFoxes = loadFrames([
+            Rez.Drawables.Fox0, Rez.Drawables.Fox1, Rez.Drawables.Fox2, Rez.Drawables.Fox3,
+            Rez.Drawables.Fox4, Rez.Drawables.Fox5, Rez.Drawables.Fox6, Rez.Drawables.Fox7,
+            Rez.Drawables.Fox8, Rez.Drawables.Fox9, Rez.Drawables.Fox10, Rez.Drawables.Fox11,
+            Rez.Drawables.Fox12, Rez.Drawables.Fox13, Rez.Drawables.Fox14, Rez.Drawables.Fox15
+        ] as Array<ResourceId>);
+        mTree = Application.loadResource(Rez.Drawables.Tree) as WatchUi.BitmapResource;
+    }
+
+    private function loadFrames(ids as Array<ResourceId>) as Array<WatchUi.BitmapResource> {
+        var count = ids.size();
+        var frames = new [count] as Array<WatchUi.BitmapResource>;
+        for (var i = 0; i < count; i++) {
+            frames[i] = Application.loadResource(ids[i]) as WatchUi.BitmapResource;
+        }
+        return frames;
+    }
+
+    function onHide() as Void {
+        mTimer.stop();
+    }
+
+    function turn(steps as Number) as Void {
+        mTimer.stop();
+        mTurns = steps;
+        turnStep();
+        if (mTurns != 0) {
+            mTimer.start(method(:turnStep), 110, true);
+        }
+    }
+
+    function turnStep() as Void {
+        var step = mTurns > 0 ? 1 : -1;
+        mTurns -= step;
+        if (mTurns == 0) { mTimer.stop(); }
+        var count = mBays.size();
+        mIndex = (mIndex + count + step) % count;
+        mAngle = mIndex * 2.0 * Math.PI / count;
+        mCos = Math.cos(mAngle).toFloat();
+        mSin = Math.sin(mAngle).toFloat();
+        WatchUi.requestUpdate();
+    }
+
+    function jump() as Void {
+        if (mJumpStart == null) {
+            mJumpStart = System.getTimer();
+            WatchUi.requestUpdate();
+        }
+    }
+
+    function walkTo(x as Number, y as Number) as Void {
+        var below = y + mCropY - HORIZON;
+        var scale = (below > 0 ? below : 1) / CAMERA_HEIGHT;
+        var right = (x + mCropX - BAY_WIDTH / 2) / scale;
+        var forward = FOCAL_LENGTH / scale - CAMERA_DISTANCE;
+        var radius = Math.sqrt(right * right + forward * forward).toFloat();
+        if (radius > WALK_RADIUS) {
+            right *= WALK_RADIUS / radius;
+            forward *= WALK_RADIUS / radius;
+        }
+        var dx = right * mCos + forward * mSin - mFox.x;
+        var dz = forward * mCos - right * mSin - mFox.z;
+        mWalkDistance = Math.sqrt(dx * dx + dz * dz).toFloat();
+        if (mWalkDistance > 0.0) {
+            mDirX = dx / mWalkDistance;
+            mDirZ = dz / mWalkDistance;
+            mHeading = Math.atan2(dx, dz).toFloat();
+            stopAtTrunk(mWest);
+            stopAtTrunk(mEast);
+            mWalkStart = System.getTimer();
+            mStartX = mFox.x;
+            mStartZ = mFox.z;
+        }
+        WatchUi.requestUpdate();
+    }
+
+    private function stopAtTrunk(tree as GroundPoint) as Void {
+        var dx = tree.x - mFox.x;
+        var dz = tree.z - mFox.z;
+        var along = dx * mDirX + dz * mDirZ;
+        var across = dx * mDirZ - dz * mDirX;
+        var halfChordSq = TRUNK_CLEARANCE * TRUNK_CLEARANCE - across * across;
+        if (along > 0.0 && halfChordSq > 0.0) {
+            var hit = along - Math.sqrt(halfChordSq).toFloat();
+            if (hit < mWalkDistance) { mWalkDistance = hit > 0.0 ? hit : 0.0; }
+        }
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var now = System.getTimer();
+        var stride = 0;
+        if (mWalkDistance > 0.0) {
+            var elapsed = now - mWalkStart;
+            var traveled = elapsed * WALK_SPEED / 1000.0;
+            if (traveled >= mWalkDistance) {
+                traveled = mWalkDistance;
+                mWalkDistance = 0.0;
+            } else {
+                stride = (elapsed / 150) % 2;
+            }
+            mFox.x = mStartX + mDirX * traveled;
+            mFox.z = mStartZ + mDirZ * traveled;
+        }
+        var lift = 0.0;
+        var start = mJumpStart;
+        if (start != null) {
+            var t = (now - start).toFloat() / JUMP_MS;
+            if (t >= 1.0) { mJumpStart = null; }
+            else { lift = 4.0 * t * (1.0 - t); }
+        }
+
+        mFox.project(mCos, mSin);
+        mWest.project(mCos, mSin);
+        mEast.project(mCos, mSin);
+        mCropX = crop(mFox.u - dc.getWidth() / 2, BAY_WIDTH - dc.getWidth());
+        mCropY = crop(mFox.v - 342, BAY_HEIGHT - dc.getHeight());
+        dc.drawScaledBitmap(-mCropX, -mCropY, BAY_WIDTH, BAY_HEIGHT, mBays[mIndex]);
+
+        var far = mWest.scale < mEast.scale ? mWest : mEast;
+        var near = far == mWest ? mEast : mWest;
+        if (far.scale <= mFox.scale) { drawTree(dc, far); }
+        if (near.scale <= mFox.scale) { drawTree(dc, near); }
+        var x = mFox.u - mCropX;
+        var y = mFox.v - mCropY;
+        var size = (1.55 * mFox.scale).toNumber();
+        var facing = ((mHeading - mAngle) * 4.0 / Math.PI + 16.5).toNumber() % 8;
+        dc.setFill(0x660D1920);
+        dc.fillEllipse(x, y, mFox.scale * 0.42, mFox.scale * 0.12);
+        dc.drawScaledBitmap(x - size / 2, y - size - (lift * mFox.scale).toNumber(),
+                            size, size, mFoxes[facing * 2 + stride]);
+        if (far.scale > mFox.scale) { drawTree(dc, far); }
+        if (near.scale > mFox.scale) { drawTree(dc, near); }
+
+        if (mWalkDistance > 0.0 || mJumpStart != null) { WatchUi.requestUpdate(); }
+    }
+
+    private function crop(offset as Number, maxOffset as Number) as Number {
+        if (offset < 0) { return 0; }
+        return offset > maxOffset ? maxOffset : offset;
+    }
+
+    private function drawTree(dc as Graphics.Dc, tree as GroundPoint) as Void {
+        var w = (tree.scale * 2.5).toNumber();
+        var h = (tree.scale * 3.3).toNumber();
+        var x = tree.u - mCropX - w / 2;
+        if (x < dc.getWidth() && x + w > 0) {
+            dc.drawScaledBitmap(x, tree.v - mCropY - h, w, h, mTree);
+        }
+    }
+}
+
+class BellwakeInput extends WatchUi.InputDelegate {
+    private var mView as BellwakeView;
+
+    function initialize(view as BellwakeView) {
+        InputDelegate.initialize();
+        mView = view;
+    }
+
+    function onKey(event as WatchUi.KeyEvent) as Boolean {
+        var key = event.getKey();
+        if (key == WatchUi.KEY_UP) { mView.turn(1); }
+        else if (key == WatchUi.KEY_DOWN) { mView.turn(-1); }
+        else if (key == WatchUi.KEY_ENTER) { mView.jump(); }
+        else if (key == WatchUi.KEY_ESC) { WatchUi.popView(WatchUi.SLIDE_IMMEDIATE); }
+        else { return false; }
+        return true;
+    }
+
+    function onTap(event as WatchUi.ClickEvent) as Boolean {
+        var point = event.getCoordinates();
+        mView.walkTo(point[0], point[1]);
+        return true;
+    }
+
+    function onRelease(event as WatchUi.ClickEvent) as Boolean {
+        return onTap(event);
+    }
+
+    function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
+        var direction = event.getDirection();
+        if (direction == WatchUi.SWIPE_LEFT) { mView.turn(3); }
+        else if (direction == WatchUi.SWIPE_RIGHT) { mView.turn(-3); }
+        else { return false; }
+        return true;
+    }
+}
