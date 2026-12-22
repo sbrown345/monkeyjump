@@ -2,26 +2,6 @@
   "files": {
     "demos/convex-sync/convex/http.ts": 1,
     "demos/convex-sync/watch/source/SyncApp.mc": 1,
-    "demos/flashpoint/source/App.mc": 1,
-    "demos/flashpoint/source/Art.mc": 12,
-    "demos/flashpoint/source/Baked.mc": 2,
-    "demos/flashpoint/source/Boss.mc": 21,
-    "demos/flashpoint/source/Flow.mc": 8,
-    "demos/flashpoint/source/Foes.mc": 19,
-    "demos/flashpoint/source/Fx.mc": 5,
-    "demos/flashpoint/source/Hero.mc": 11,
-    "demos/flashpoint/source/Hud.mc": 3,
-    "demos/flashpoint/source/Items.mc": 3,
-    "demos/flashpoint/source/Level.mc": 10,
-    "demos/flashpoint/source/Light.mc": 5,
-    "demos/flashpoint/source/Pilot.mc": 7,
-    "demos/flashpoint/source/Scores.mc": 2,
-    "demos/flashpoint/source/Shots.mc": 1,
-    "demos/flashpoint/source/Sound.mc": 5,
-    "demos/flashpoint/source/Stage.mc": 8,
-    "demos/flashpoint/source/Tape.mc": 4,
-    "demos/flashpoint/source/Text.mc": 7,
-    "demos/flashpoint/source/World.mc": 17,
     "demos/lantern-camera/source/Lantern.mc": 1,
     "demos/raycrawl/source/RayCrawl.mc": 25,
     "demos/tictactoe/source/GameChannel.mc": 1,
@@ -139,7 +119,6 @@
     "test/api-match.test.ts": 1,
     "test/comments.test.ts": 1,
     "test/debug.test.ts": 9,
-    "test/flashpoint.test.ts": 2,
     "test/perf-suite.test.ts": 1,
     "test/pool.test.ts": 1,
     "test/probe-log.test.ts": 1,
@@ -154,5 +133,5 @@
     "tools/sweep-samples.ts": 2,
     "tools/tones.ts": 1
   },
-  "timings": 34
+  "timings": 33
 }

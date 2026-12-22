@@ -184,12 +184,6 @@ Dig beneath the sheep, mine a window and try to walk through it. The block below
 ### Sprite capacity & watch graphics experiments
 
 <p align="center">
-  <a href="assets/flashpoint.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/flashpoint.png">
-    <img src="assets/preview/flashpoint.png" width="39%" alt="Flashpoint. The camera zooms in on a commando on a pier, then he fights along a train roof, past a giant mechanical python and up to a boss with rubber gloves.">
-  </picture></a>
-</p>
-<p align="center">
   <a href="assets/firebridge.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/firebridge.png">
     <img src="assets/preview/firebridge.png" width="39%" alt="Firebridge. An auto-running commando taps to blast fuel barrels, an attack helicopter and a multi-part boss tank on a desert bridge.">
@@ -199,10 +193,6 @@ Dig beneath the sheep, mine a window and try to walk through it. The block below
     <img src="assets/preview/atelier-lab.png" width="39%" alt="Atelier Lab. A moonlit pagoda sways across four depth layers, followed by an astrolabe painted from 6,400 custom-font brush strokes with sweeping light.">
   </picture></a>
 </p>
-
-**[Flashpoint · Five levels lit by their own explosions (MP4, 62 seconds)](assets/flashpoint.mp4)**
-
-A run-and-gun with a story, five missions, five bosses, high scores and replays of your own runs, which you can [build and play here](demos/flashpoint). The levels were modelled in Blender. Every pixel knows which way its surface faces, so an explosion lights the walls, soldiers and smoke from the right side by swapping palettes. `mj` predicts 24 to 43 fps on the fēnix 9 Pro (firmware 8.26). It hasn't run on the watch yet.
 
 **[Firebridge · Tap-to-shoot boss run with sound (MP4)](assets/firebridge.mp4)**
 
@@ -235,7 +225,7 @@ Auto-running run-and-gun sprite-capacity demo you can [build and play here](demo
 
 [Queen capture](assets/queen.mp4) · [The Drowned Meridian](assets/meridian.mp4) · [Mirage 2](assets/mirage2.mp4) · [Duat](assets/duat.mp4) (MP4)
 
-**Try it here.** Walk behind an orange tree and turn the camera to find the fox in [Bellwake](demos/bellwake). Blast through [Firebridge](demos/firebridge), chase a missing parcel in [Flashpoint](demos/flashpoint), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), walk and fly through a Blender valley in [Tilewind](demos/tilewind), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All eight include source and build instructions.
+**Try it here.** Walk behind an orange tree and turn the camera to find the fox in [Bellwake](demos/bellwake). Blast through [Firebridge](demos/firebridge), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), walk and fly through a Blender valley in [Tilewind](demos/tilewind), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All seven include source and build instructions.
 
 **Watch graphics.** [Build the three 3D worlds](demos/atelier-astra/README.md#rebuild-the-artwork), [move the cathedral camera](demos/astra-camera), or [compare the lighting techniques](docs/graphics.md).
 
@@ -675,7 +665,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 - **State.** `Application.Storage` is kept in the visitor's browser. The clock and time zone are the visitor's, unless `--state` sets them. `--seed` gives a first visit its storage, and `--ciq` works as for `run`.
 - **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a touch watch the left and right arrow keys hold the sides of the screen.
 - **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider under the watch, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
-- **Sharing a link.** X and most chat apps don't host HTML, so host the page and post its address. `--url https://example.com/game/` adds the tags for a link preview and writes its picture, `game.png`, beside the page. The picture is the screen after `script`: `mj web demos/flashpoint out/flashpoint.html "wait 12s" --url https://example.com/flashpoint.html`. `--name` sets the title.
+- **Sharing a link.** X and most chat apps don't host HTML, so host the page and post its address. `--url https://example.com/game/` adds the tags for a link preview and writes its picture, `game.png`, beside the page. The picture is the screen after `script`: `mj web demos/firebridge out/firebridge.html "wait 12s" --url https://example.com/firebridge.html`. `--name` sets the title.
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API.
 - **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
 - **Not in a page.** Web requests, the phone, ANT, BLE, the microphone and tilt. An app sees a watch with no phone, lying flat.
