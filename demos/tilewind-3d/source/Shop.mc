@@ -4,6 +4,8 @@ import Toybox.System;
 import Toybox.WatchUi;
 
 const TEMP_SIDE = 200;
+// The part of a seam, at each end, over which its two triangles come to overlap in full.
+const SEAM_END = 0.04;
 
 // Paints things: their own colours times the light of the hour, a little in every frame.
 class Shop {
@@ -194,13 +196,16 @@ class Shop {
                 clean(mPlainDc);
                 mPlainDc.drawBitmap(-mPart / 2 * wide, 0, mTemp);
             }
-            // The two overlap a little. Both reach every side, because a texture starts where the polygon does.
-            var overWide = 1 + wide / 50.0;
-            var overHigh = 1 + high / 50.0;
+            // The two overlap a little, but not at the ends of the seam: seen from near by, that would stick out of the
+            // face. Both reach every side, because a texture starts where the polygon does.
+            var inWide = wide * SEAM_END;
+            var inHigh = high * SEAM_END;
+            var overWide = inWide + 1 + wide / 50.0;
+            var overHigh = inHigh + 1 + high / 50.0;
             dc.setFill(new Graphics.BitmapTexture({:bitmap => mPlain}));
             dc.fillPolygon((mPart % 2 == 0
-                ? [[0, 0], [wide, 0], [wide, overHigh], [overWide, high], [0, high]]
-                : [[wide, high], [0, high], [0, high - overHigh], [wide - overWide, 0], [wide, 0]]) as Array<Graphics.Point2D>);
+                ? [[0, 0], [wide, 0], [wide - inWide, overHigh], [overWide, high - inHigh], [0, high]]
+                : [[wide, high], [0, high], [inWide, high - overHigh], [wide - overWide, inHigh], [wide, 0]]) as Array<Graphics.Point2D>);
         }
         mPieces.add(out);
         mPart++;

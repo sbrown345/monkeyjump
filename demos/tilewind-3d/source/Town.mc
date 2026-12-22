@@ -15,6 +15,10 @@ const IN_THE_WAY = 2.8;
 // Faces narrower than this are left out nearer than that.
 const NARROW = 2.0;
 const BRUSH = 1.0;
+// A slope with a corner nearer than this is cut where it leaves the screen.
+const CUT_REACH = 2.0;
+// A little beyond the edge of the screen, so that no gap shows there.
+const CUT_SPARE = 0.98;
 const NO_HEAD = -1;
 const NOT_SEEN = 1000.0;
 // The screen's half width over its focal length, and the same turned into what a thing's radius adds.
@@ -34,6 +38,10 @@ const SLOPE = -3;
 const SHAPE = -4;
 const SHAPE_KIND = 0;
 const WALL_SIZE = 10;
+
+// Metres to the right of the camera, ahead of it and below it.
+typedef Corner as [Float, Float, Float];
+typedef Spot as [Float, Float];
 
 // A rectangle of the town, or something round that always shows its front.
 class Face {
@@ -494,12 +502,30 @@ class Town {
         var asideDown = px * c - py * s;
         var dropDown = -g[12];
         var last = ahead + aheadRight;
-        if (ahead < BRUSH || last < BRUSH || ahead + aheadDown < BRUSH || last + aheadDown < BRUSH) {
-            if (ahead < CLOSEST && last < CLOSEST && ahead + aheadDown < CLOSEST && last + aheadDown < CLOSEST) { return; }
-            if (aheadRight * aheadRight + asideRight * asideRight < NARROW * NARROW) { return; }
-        }
-        var middle = width / 2;
         var columns = pieces.size() / 2;
+        var middle = width / 2;
+        if (ahead < CUT_REACH || last < CUT_REACH || ahead + aheadDown < CUT_REACH || last + aheadDown < CUT_REACH) {
+            if (ahead < CLOSEST && last < CLOSEST && ahead + aheadDown < CLOSEST && last + aheadDown < CLOSEST) { return; }
+            if ((ahead < BRUSH || last < BRUSH || ahead + aheadDown < BRUSH || last + aheadDown < BRUSH)
+                && aheadRight * aheadRight + asideRight * asideRight < NARROW * NARROW) { return; }
+            if (outOfView(aside, ahead, asideRight, aheadRight, asideDown, aheadDown)) { return; }
+            var cut = cutAt(g, x, y, z, s, c, horizon);
+            if (cut < 0) { return; }
+            var top = [aside, ahead, drop] as Corner;
+            var foot = [aside + asideDown, ahead + aheadDown, drop + dropDown] as Corner;
+            for (var k = 0; k < columns; k++) {
+                var part = (k + 1).toFloat() / columns;
+                var topRight = [aside + asideRight * part, ahead + aheadRight * part, drop + dropRight * part] as Corner;
+                var footRight = [topRight[0] + asideDown, topRight[1] + aheadDown, topRight[2] + dropDown] as Corner;
+                if (columns == 1 || !outOfView(top[0], top[1], asideRight / columns, aheadRight / columns, asideDown, aheadDown)) {
+                    drawCut(dc, pieces[2 * k], [top, topRight, foot] as Array<Corner>, wide, high, cut, horizon);
+                    drawCut(dc, pieces[2 * k + 1], [footRight, foot, topRight] as Array<Corner>, -wide, -high, cut, horizon);
+                }
+                top = topRight;
+                foot = footRight;
+            }
+            return;
+        }
         var matrix = mMatrix;
         var look = mLook;
         var x0 = 0.0;
@@ -512,19 +538,6 @@ class Town {
             var r = aside + asideRight * part;
             var h = drop + dropRight * part;
             var b = a + aheadDown;
-            if (a < CLOSEST || b < CLOSEST) {
-                // What is behind the camera is pulled along the face to just in front of it.
-                var least = a < b ? a : b;
-                if (aheadRight > 0.001 || aheadRight < -0.001) {
-                    var slide = (CLOSEST - least) / aheadRight;
-                    a += slide * aheadRight;
-                    r += slide * asideRight;
-                    h += slide * dropRight;
-                    b = a + aheadDown;
-                }
-                if (a < CLOSEST) { a = CLOSEST; }
-                if (b < CLOSEST) { b = CLOSEST; }
-            }
             var metre = FOCAL / a;
             var x1 = middle + r * metre;
             var y1 = horizon + h * metre;
@@ -542,5 +555,97 @@ class Town {
             x2 = x3;
             y2 = y3;
         }
+    }
+
+    // Whether a corner and what lies right of it and down from it are all beyond the same side of the view. This holds
+    // behind the camera too.
+    private function outOfView(aside as Float, ahead as Float, asideRight as Float, aheadRight as Float, asideDown as Float, aheadDown as Float) as Boolean {
+        for (var side = -1; side <= 1; side += 2) {
+            var out = side * aside - ahead * VIEW_SLOPE;
+            var right = side * asideRight - aheadRight * VIEW_SLOPE;
+            var down = side * asideDown - aheadDown * VIEW_SLOPE;
+            if (right < 0) { out += right; }
+            if (down < 0) { out += down; }
+            if (out > 0) { return true; }
+        }
+        return false;
+    }
+
+    // How far ahead the nearest point of this slope's plane is that shows on the round screen. Negative if none does.
+    private function cutAt(g as Array<Float>, x as Float, y as Float, z as Float, s as Float, c as Float, horizon as Float) as Float {
+        var off = g[3] - g[0] * x - g[1] * y - g[2] * z;
+        var side = off < 0 ? -1 : 1;
+        var aside = g[0] * c - g[1] * s;
+        var ahead = g[0] * s + g[1] * c;
+        var middle = mWidth / 2;
+        // One over the distance changes evenly across the screen, so it is greatest at the rim.
+        var most = side * (ahead - g[2] * (middle - horizon) / FOCAL) + Math.sqrt(aside * aside + g[2] * g[2]) * middle / FOCAL;
+        if (most <= 0) { return -1.0; }
+        var cut = CUT_SPARE * off * side / most;
+        return (cut < CLOSEST ? CLOSEST : cut).toFloat();
+    }
+
+    // Draws one triangle of a slope that reaches nearer than `cut`. Its first corner is the right-angled one, then the
+    // one across and the one down.
+    private function drawCut(dc as Graphics.Dc, picture as Picture, corners as Array<Corner>, wide as Number, high as Number, cut as Float, horizon as Float) as Void {
+        var spots = [] as Array<Spot>;
+        var seen = [] as Array<Number>;
+        for (var i = 0; i < 3; i++) {
+            var at = corners[i];
+            if (at[1] < cut) {
+                spots.add([0.0, 0.0] as Spot);
+                continue;
+            }
+            seen.add(i);
+            spots.add([mWidth / 2 + at[0] * FOCAL / at[1], horizon + at[2] * FOCAL / at[1]] as Spot);
+        }
+        if (seen.size() == 0) { return; }
+        var first = seen[0];
+        if (seen.size() == 2) {
+            // What is left has four corners, one more than the picture. It lies there three times: right along each of the
+            // two edges that leave the screen, over one that fills the gap between those two.
+            var last = seen[1];
+            var gone = 3 - first - last;
+            var kept = spots[last];
+            var one = beyond(corners[first], spots[first], corners[gone], cut);
+            var other = beyond(corners[last], kept, corners[gone], cut);
+            spots[gone] = one;
+            spots[last] = other;
+            lay(dc, picture, spots, wide, high);
+            // The first corner's edge goes on top: what then shows inside the slope is the seam, not the slope's rim.
+            spots[last] = kept;
+            spots[gone] = other;
+            lay(dc, picture, spots, wide, high);
+            spots[gone] = one;
+        } else if (seen.size() == 1) {
+            for (var i = 0; i < 3; i++) {
+                if (i != first) { spots[i] = beyond(corners[first], spots[first], corners[i], cut); }
+            }
+        }
+        lay(dc, picture, spots, wide, high);
+    }
+
+    // Where an edge goes that leaves the screen: on in its own direction from the corner that shows, for as long as
+    // puts the point at `cut` where it belongs. It never divides by the hidden corner's distance, which can be 0 or less.
+    private function beyond(from as Corner, spot as Spot, to as Corner, cut as Float) as Spot {
+        var metre = FOCAL / cut;
+        var part = to[1] / from[1];
+        return [spot[0] + (to[0] - from[0] * part) * metre, spot[1] + (to[2] - from[2] * part) * metre] as Spot;
+    }
+
+    // Shears a triangle's picture to these corners. The lower right one is measured from its own corner, backwards.
+    private function lay(dc as Graphics.Dc, picture as Picture, spots as Array<Spot>, wide as Number, high as Number) as Void {
+        var x = spots[0][0];
+        var y = spots[0][1];
+        var acrossX = spots[1][0] - x;
+        var acrossY = spots[1][1] - y;
+        var downX = spots[2][0] - x;
+        var downY = spots[2][1] - y;
+        var right = -x;
+        if ((right >= 0 && acrossX <= right && downX <= right) || (y > mWidth && acrossY > mWidth - y && downY > mWidth - y)) { return; }
+        right += mWidth;
+        if (right <= 0 && acrossX >= right && downX >= right) { return; }
+        mMatrix.setMatrix([acrossX / wide, downX / high, wide < 0 ? x + acrossX + downX : x, acrossY / wide, downY / high, wide < 0 ? y + acrossY + downY : y]);
+        dc.drawBitmap2(0, 0, picture, mLook);
     }
 }
