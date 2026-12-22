@@ -57,6 +57,7 @@ const TAP_US = 100_000;
 const KEY_HOLD_US = 600_000;
 const ZONE_SLIP_PX = 12;
 const DRAG_SLOP_PX = 12;
+const SCRIPT_SWIPE_PX = 120;
 const TOUCH_HOLD_US = 500_000;
 const SWIPE_WINDOW_US = 150_000;
 const SWIPE_PX = 40;
@@ -1898,6 +1899,7 @@ export class Simulator implements SimHost {
 
   private dispatch(handlers: [string, Value[]][]): boolean {
     const top = this.views[this.views.length - 1];
+    if (isDrawnByFirmware(top?.view)) return false;
     const d = top?.delegate ?? null;
     for (const [name, args] of handlers) {
       if (!d || !this.hasMethod(d, name)) continue;
@@ -2097,6 +2099,8 @@ export class Simulator implements SimHost {
   // tap: log on the watch, firmware 6.74, 2026-11-30).
   tap(x: number, y: number) {
     this.scheduleTouch(this.clock, `tap ${x},${y}`, () => {
+      const top = this.views[this.views.length - 1];
+      if (top && isDrawnByFirmware(top.view)) return this.firmwareTouch(top, y).lift();
       const zone = this.zoneAt(x, y);
       if (zone) {
         this.setZone(zone, "stateHighlighted");
@@ -2155,7 +2159,7 @@ export class Simulator implements SimHost {
     const t0 = this.clock;
     for (let i = 0; i <= moves + 1; i++) {
       const type = i === 0 ? 0 : i === moves + 1 ? 2 : 1;
-      const x = this.profile.width / 2 - dx * 60 + dx * 15 * i, y = this.profile.height / 2 - dy * 60 + dy * 15 * i;
+      const x = this.profile.width / 2 - dx * SCRIPT_SWIPE_PX / 2 + dx * 15 * i, y = this.profile.height / 2 - dy * SCRIPT_SWIPE_PX / 2 + dy * 15 * i;
       this.scheduleTouch(t0 + i * 12_000, `swipe ${dir} drag`, () => this.dragEvent(x, y, type));
     }
     this.swiped(dir, t0 + (moves + 1) * 12_000 + 1000);
@@ -2165,6 +2169,13 @@ export class Simulator implements SimHost {
     const code = { up: 0, right: 1, down: 2, left: 3 }[dir];
     const vertical = dir === "up" || dir === "down";
     this.scheduleTouch(atUs, `swipe ${dir}`, () => {
+      const top = this.views[this.views.length - 1];
+      if (top && isDrawnByFirmware(top.view)) {
+        if (!vertical) return;
+        const finger = this.firmwareTouch(top, this.profile.height / 2);
+        finger.move(this.profile.width / 2, this.profile.height / 2 + (dir === "up" ? -SCRIPT_SWIPE_PX : SCRIPT_SWIPE_PX));
+        return finger.lift();
+      }
       const ev = this.event("Toybox.WatchUi.SwipeEvent", { direction: code });
       const b = { up: "onNextPage", down: "onPreviousPage", right: "", left: "" }[dir];
       let handled = dir === "left" && this.hasActionMenuIndicator(this.views[this.views.length - 1]?.view) ? this.dispatch([["onActionMenu", []]]) : false;
@@ -2178,7 +2189,7 @@ export class Simulator implements SimHost {
   // apart are guesses: MJ Touch settled which events each one sends, not where the limits are (WATCH-PERF.md).
   touchDown(x: number, y: number): Finger {
     const top = this.views[this.views.length - 1];
-    if (top?.view.nat?.menu || top?.view.nat?.picker) return this.firmwareTouch(top, y);
+    if (top && isDrawnByFirmware(top.view)) return this.firmwareTouch(top, y);
     const landed = { x, y, us: this.clock };
     const path = [landed];
     const offs = this.timesTouchWentOff;
@@ -2377,6 +2388,10 @@ function round2(x: number) {
 const PRIM_OWNERS = new Set(["Number", "Long", "Float", "Double", "Char", "Boolean"]);
 export function isPrimNative(fn: Fn): boolean {
   return !!fn.owner && PRIM_OWNERS.has(fn.owner.name.split(".").pop()!);
+}
+
+function isDrawnByFirmware(view: MObj | undefined): boolean {
+  return !!(view?.nat?.menu || view?.nat?.picker);
 }
 
 function sumDelta(a: Float64Array, b: Float64Array) {

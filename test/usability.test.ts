@@ -635,6 +635,12 @@ class MenusTestApp extends Application.AppBase {
   s.run(
     'expect view.mCount == 5; expect view.mEvents[0] == "cb:Headlamp=true"; expect view.mEvents[1] == "cb:done"; expect view.mEvents[2] == "act:Discard:discard"; expect view.mEvents[3] == "act:back"; expect view.mEvents[4] == "custom:hr"',
   );
+
+  s.run("press down; wait 150ms; tap 233 233; wait 150ms");
+  expect(s.sim.menuState()?.items[0]).toMatchObject({ label: "GPS", checked: false });
+  s.run("swipe up; wait 150ms");
+  expect(s.sim.menuState()?.focus).toBe(1);
+  expect(s.sim.crash).toBeNull();
 }, 60_000);
 
 test("paletted BufferedBitmap matches watch COLOR_TRANSPARENT quirk, warns, and 0x000001 does not trigger undrawn warning", () => {
