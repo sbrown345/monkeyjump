@@ -33,6 +33,10 @@ The watch never works out the light pixel by pixel. All dabs facing the same way
 - **Limit:** the shape itself never moves, and ridges cast no shadows on their neighbours.
 - **Try it:** [Sunflower](../demos/sunflower/README.md). Tap to move the lamp. Press **START** to switch the ridges off and on.
 
+**A whole level, lit by explosions.** [Sorry We Missed You](https://github.com/sbrown345/sorry-we-missed-you#how-the-graphics-work) keeps one picture instead of two. Each number stands for a colour and a direction together, so one new list of colours lights a piece of wall from any side.
+
+![A light circles a wall. The bitmap of numbers stays the same, the list of colours changes, and the bricks, crates and shutter catch the light from each side.](../assets/graphics/missed-you-relight.webp)
+
 ## Move the camera
 
 Lean left and right while looking out of a window. Things close to you rush past, and far things barely move. That is *parallax*. In this demo the camera always looks towards the round window, so the window stays put. The near lamp slides one way and the moon slides the other.

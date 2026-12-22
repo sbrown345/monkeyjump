@@ -14,6 +14,18 @@ The games and watch apps here are experiments. I built them to see how far I cou
 **[WristWolf](https://github.com/sbrown345/wristwolf)** is my port of Wolfenstein 3-D. Running down a corridor felt smooth on my wrist, even though the game draws every wall with [2D tools](#what-the-watch-can-do). I'm still working out [the controls](#more-ways-to-control-a-game). You hold START to walk and drag a finger across the screen to turn. `mj` can estimate how long that turn takes to draw. I have to play it on the watch to tell whether it feels right.
 
 <p align="center">
+  <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/missed-you.png">
+    <img src="assets/preview/missed-you.webp" width="58%" alt="Sorry We Missed You. Dash, in a dressing gown, fights soldiers made of cardboard boxes on a pier, a snowy train and in a jungle temple. Every explosion lights up the walls.">
+  </picture></a>
+</p>
+
+<p align="center">
+  <strong><a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/">▶ Play Sorry We Missed You in your browser</a></strong><br>
+  A run-and-gun about one parcel, where every explosion relights the level. &nbsp;<a href="assets/missed-you.mp4">Clip (MP4)</a> · <a href="https://github.com/sbrown345/sorry-we-missed-you#how-the-graphics-work">How its graphics work</a> · <a href="https://sbrown345.github.io/watch-games/">All the games to play</a>
+</p>
+
+<p align="center">
   <a href="assets/tilewind-3d.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/tilewind-3d.png">
     <img src="assets/preview/tilewind-3d.png" width="39%" alt="Tilewind 3D. A small hero flies past a fountain and over the roofs of a town, then walks its streets at golden hour, dusk and night.">
@@ -58,7 +70,7 @@ That writes a single HTML file with the game inside. Send the file to a friend w
 
 Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, point at anything on the watch to find the code that drew it, change it, step through the source, or look at what the app has saved. When something looks wrong, go back to that moment and [save a report](#send-an-agent-what-you-saw-mj-replay) that an agent can play again. That page holds the app's source, so keep it for people you'd show the code to.
 
-[Everything `mj web` can do](#play-an-app-in-a-browser-mj-web)
+[Everything `mj web` can do](#play-an-app-in-a-browser-mj-web) · [Pages made with it: my games, worlds and watch faces](https://sbrown345.github.io/watch-games/)
 
 ## Why I built it
 
@@ -160,6 +172,14 @@ Here, **exit code 2 is the expected result**. START saves the setting. On the se
 The fēnix 9 Pro is the watch behind the timing model. Other devices borrow its costs. Use those runs to compare changes, and [check the result on the target watch](#measuring-the-real-watch-mj-probe).
 
 ## Built with monkeyjump
+
+### Sorry We Missed You
+
+<img src="assets/graphics/missed-you-relight.webp" alt="A light circles a brick wall with crates and a shutter. The bitmap of numbers stays the same, the palette's colours change, and the wall looks lit from each side in turn.">
+
+A run-and-gun with five missions, five bosses and a very polite machine. The levels are Blender models. Each pixel stores the number of a material, which is a colour and a direction it faces, so an explosion relights a piece of wall with one `setPalette`. [How its graphics work](https://github.com/sbrown345/sorry-we-missed-you#how-the-graphics-work) shows each step, with the models and a frame pulled apart in `mj`'s DevTools.
+
+**[Play it in your browser](https://sbrown345.github.io/watch-games/sorry-we-missed-you/)** · [Clip with sound (MP4, 15 seconds)](assets/missed-you.mp4) · [Source](https://github.com/sbrown345/sorry-we-missed-you)
 
 ### A 3D town on a watch with no 3D
 
@@ -265,6 +285,7 @@ Some project links below require repository access. All the clips live here.
 
 | Project | What it is |
 | --- | --- |
+| [Sorry We Missed You](https://github.com/sbrown345/sorry-we-missed-you) | Run-and-gun across five missions, with levels that explosions relight, replays, and a lesson that teaches the controls. [Play it](https://sbrown345.github.io/watch-games/sorry-we-missed-you/) |
 | [Starwake Grand Prix](https://github.com/sbrown345/starwake) | Touch-steered 3D hover racer with 12 league courses, an on-watch course builder, Blender Track Lab, Starwake Radio and a 23 fps opening film |
 | [Polarity](https://github.com/sbrown345/polarity) | Six-chapter fighter with swipe attacks, an original score and a narrated intro. [Watch Hana fight Kaiden (MP4)](assets/polarity.mp4) |
 | [Rooklight](https://github.com/sbrown345/rooklight) | Play chess against the watch or [a friend over ANT](#two-watches-over-ant). Watch a [queen capture](assets/queen.mp4) or see checkmate from both sides as [White wins](assets/rooklight.mp4) and [Black wins](assets/checkmate.mp4). |
