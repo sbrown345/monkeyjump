@@ -17,8 +17,9 @@ import { MChar, MFloat, MLong } from "../src/vm/values.ts";
 import { typeName } from "../src/web/debug/objects.ts";
 import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp } from "../src/web/bundle.ts";
-import { browserScript, exportWeb, type WebExportOptions } from "../src/web/export.ts";
+import { browserScript, exportWeb, packWebApp, type WebExportOptions } from "../src/web/export.ts";
 import { KNOBS, knobsFor, readKnob, travel, turnKnob } from "../src/web/knobs.ts";
+import { capsFor, fingerAt, pageKeys, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
 import { parseControls, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
@@ -228,6 +229,42 @@ test("web.json says what is wrong with it", () => {
   expect(read({ accent: "red" })).toThrow('"accent" takes a colour');
   expect(read({ get: "javascript:alert(1)" })).toThrow('"get" takes a web address');
   expect(read({ controls: { trigger: "Fire" } })).toThrow('the controls name "trigger"');
+  expect(read({ keys: { ww: "top" } })).toThrow('the keys name "ww"');
+  expect(read({ keys: { w: "ceiling" } })).toThrow('the keys give "ceiling"');
+  expect(read({ keys: { w: "120% 10%" } })).toThrow('the keys give "120% 10%"');
+});
+
+test("web.json's keys touch the screen and press buttons, and only ones the watch has", async () => {
+  const file = join(tmp, "keys.json");
+  writeFileSync(file, JSON.stringify({ keys: { W: "top", q: "20% 70%", j: "up", space: "start" }, controls: { top: "Jump" } }));
+  const page = readSettings(file);
+  expect(page).toEqual({ keys: { w: { y: 0.15 }, q: { x: 0.2, y: 0.7 }, j: { button: "up" }, " ": { button: "enter" } }, controls: { top: "Jump" } });
+  const { sim } = new Session(prgs.basic!, {});
+  const packed = (touch: boolean) => {
+    sim.profile.touch = touch;
+    return unpackApp(packWebApp(sim, { title: "Keys", page }).app).info;
+  };
+  expect(packed(true)).toMatchObject({ keys: page.keys!, controls: { top: "Jump" } });
+  expect(packed(false).keys).toEqual({ j: { button: "up" }, " ": { button: "enter" } });
+  expect(packed(false).controls).toEqual({});
+});
+
+test("two sides held make a corner, the newest side wins, and an exact spot stays exact", () => {
+  const { left, right, top } = SIDES as Record<"left" | "right" | "top", { x?: number; y?: number }>;
+  expect(fingerAt([right])).toEqual([0.8, 0.5]);
+  expect(fingerAt([right, top])).toEqual([0.8, 0.15]);
+  expect(fingerAt([left, top, right])).toEqual([0.8, 0.15]);
+  expect(fingerAt([right, readKeyTarget("20% 70%") as { x: number; y: number }])).toEqual([0.2, 0.7]);
+  for (const x of [left.x!, right.x!]) for (const y of [SIDES.top!.y!, SIDES.bottom!.y!]) expect(Math.hypot(x - 0.5, y - 0.5)).toBeLessThan(0.5);
+});
+
+test("Ctrl is no Start beside letter keys, because the browser closes the tab on Ctrl and W", () => {
+  expect(pageKeys({})).toHaveProperty("control");
+  expect(pageKeys({ "1": { button: "up" } })).toHaveProperty("control");
+  expect(pageKeys({ w: SIDES.top! })).not.toHaveProperty("control");
+  expect(capsFor("enter", {})).toEqual(["enter", "control"]);
+  expect(capsFor("up", { j: { button: "up" } })).toEqual(["j", "arrowup"]);
+  expect(capsFor("light", { l: { button: "enter" } })).toEqual([]);
 });
 
 test("a storage key reads back as the value it was saved under", () => {

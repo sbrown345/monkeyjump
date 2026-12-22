@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import type { AppKind } from "./app-facts.ts";
+import { type KeyMap, readKeyName, readKeyTarget, isButton, SIDES, WATCH_BUTTONS } from "./keys.ts";
 import { formatButtons, hasButton, type Profile } from "../sim/profile.ts";
 
 export const SETTINGS_FILE = "web.json";
 export const DEFAULT_THEME = { background: "#111316", accent: "#ff9a6b" };
-const PAGE_BUTTONS = ["light", "up", "down", "enter", "back"];
 
 export interface PageLink {
   text: string;
@@ -15,6 +15,7 @@ export interface PageSettings {
   title?: string;
   about?: string;
   controls?: Record<string, string>;
+  keys?: KeyMap;
   get?: string;
   watch?: string | false;
   links?: PageLink[];
@@ -38,14 +39,16 @@ export function webAddress(name: string, text: string): string {
   return url.href;
 }
 
+const isTouch = (input: string) => input === "touch" || Object.hasOwn(SIDES, input);
+
 function inputName(input: string): string {
   const [, hold, name = ""] = /^\s*(hold\s+)?(\w+)\s*$/i.exec(input) ?? [];
   const key = name.toLowerCase() === "start" ? "enter" : name.toLowerCase();
-  if (key === "touch" ? hold : !PAGE_BUTTONS.includes(key)) throw new Error(`the controls name "${input.trim()}": use light, up, down, start or back, any of them after "hold", or touch`);
+  if (isTouch(key) ? hold : !WATCH_BUTTONS.includes(key)) throw new Error(`the controls name "${input.trim()}": use light, up, down, start or back, any of them after "hold", or touch, left, right, top or bottom`);
   return hold ? `hold ${key}` : key;
 }
 
-const isOn = (profile: Profile, input: string) => (input === "touch" ? profile.touch : hasButton(profile, input.replace("hold ", "")));
+const isOn = (profile: Profile, input: string) => (isTouch(input) ? profile.touch : hasButton(profile, input.replace("hold ", "")));
 
 export function parseControls(text: string, ...profiles: Profile[]): Record<string, string> {
   return Object.fromEntries(text.split(",").map((entry) => {
@@ -62,6 +65,10 @@ const FIELD_CONTROLS = { enter: "Start / pause", back: "Lap" };
 // One settings file serves every watch, so it may name buttons that this one lacks.
 export function controlsOn(profile: Profile, kind: AppKind, controls: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries({ ...(kind === "field" && FIELD_CONTROLS), ...controls }).filter(([input]) => isOn(profile, input)));
+}
+
+export function keysOn(profile: Profile, keys: KeyMap): KeyMap {
+  return Object.fromEntries(Object.entries(keys).filter(([, target]) => (isButton(target) ? hasButton(profile, target.button) : profile.touch)));
 }
 
 function text(name: string, value: unknown): string {
@@ -88,6 +95,7 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown) => PageSe
   title: (v) => text("title", v),
   about: (v) => text("about", v),
   controls: (v) => Object.fromEntries(entries("controls", v).map(([input, action]) => [inputName(input), text(input, action)])),
+  keys: (v) => Object.fromEntries(entries("keys", v).map(([key, target]) => [readKeyName(key), readKeyTarget(text(key, target))])),
   get: (v) => webAddress('"get"', text("get", v)),
   watch: (v) => (v === false ? false : webAddress('"watch"', text("watch", v))),
   links: (v) => {

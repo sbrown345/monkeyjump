@@ -2,11 +2,10 @@ import { roundSpans } from "../gfx/canvas.ts";
 import { hasButton, type Profile } from "../sim/profile.ts";
 import { type Simulator, valueToJson } from "../sim/sim.ts";
 import type { AppKind } from "./app-facts.ts";
+import { capOf, capsFor, fingerAt, isButton, type KeyMap, type KeyTarget, menuButton, SIDES, type Spot } from "./keys.ts";
 import { recall, remember } from "./remember.ts";
 import type { Action } from "./tape.ts";
 
-export const KEY_CAPS: Record<string, string[]> = { light: ["L"], up: ["↑"], down: ["↓"], enter: ["Enter", "Ctrl"], back: ["Esc", "Backspace"] };
-export const SCREEN_SIDES: Record<string, number> = { ArrowLeft: 0.2, ArrowRight: 0.8 };
 const RIM_PX = 3;
 const NO_POINTER = -1;
 const DOWN_SHORTCUT_MS = 600;
@@ -16,6 +15,7 @@ export interface SeatOptions {
   profile: Profile;
   title: string;
   controls: Record<string, string>;
+  keys: KeyMap;
   menuKey: string | undefined;
   storageKey: string;
   kind: AppKind;
@@ -65,6 +65,9 @@ export class Seat {
   private savedWrites = 0;
   private held = new Map<string, () => void>();
   private finger: number | null = null;
+  private spots = new Map<string, Spot>();
+  private keyFinger = false;
+  private pressedBy = new Map<string, string>();
 
   constructor(readonly root: HTMLElement, private options: SeatOptions) {
     const { profile } = options;
@@ -77,6 +80,7 @@ export class Seat {
     root.addEventListener("pointerdown", () => options.touched(this), true);
     this.message.addEventListener("click", () => options.restart(this));
     for (const button of root.querySelectorAll<HTMLButtonElement>("[data-key]")) this.wire(button);
+    this.labelScreen();
     this.listen();
   }
 
@@ -164,8 +168,6 @@ export class Seat {
     return key === "enter" || key === "back";
   }
 
-  holds(key: string) { return this.held.has(key); }
-
   release(key: string) {
     this.held.get(key)?.();
     this.held.delete(key);
@@ -174,31 +176,87 @@ export class Seat {
 
   releaseAll() {
     for (const key of [...this.held.keys()]) this.release(key);
+    this.liftKeys();
     this.liftFinger();
   }
 
-  // The arrows hold a side of the touch screen, except in the watch's own menus, where they go back and pick.
-  pressSide(arrow: string): boolean {
-    const { profile } = this.options, { menu, picker, textPicker } = this.sim.views.at(-1)?.view.nat ?? {};
-    if (!profile.touch || this.showsGlance || menu || picker || textPicker) return false;
-    if (this.finger !== null || this.down) return true;
-    this.releaseSides();
-    this.act("touch", Math.round(profile.width * SCREEN_SIDES[arrow]!), Math.round(profile.height / 2));
-    this.held.set(arrow, () => this.act("lift"));
-    return true;
+  keyDown(key: string, target: KeyTarget) {
+    if (isButton(target)) return this.pressBy(key, target.button);
+    const { menu, picker, textPicker } = this.sim.views.at(-1)?.view.nat ?? {};
+    if (!this.options.profile.touch || this.showsGlance || menu || picker || textPicker) {
+      const button = menuButton(target);
+      return button === undefined ? undefined : this.pressBy(key, button);
+    }
+    if (this.finger !== null || this.down) return;
+    this.spots.delete(key);
+    this.spots.set(key, target);
+    this.placeFinger();
   }
 
-  private releaseSides() {
-    for (const arrow of Object.keys(SCREEN_SIDES)) this.release(arrow);
+  keyUp(key: string) {
+    if (this.spots.delete(key)) return this.placeFinger();
+    const button = this.pressedBy.get(key);
+    this.pressedBy.delete(key);
+    if (button !== undefined) this.release(button);
+  }
+
+  private pressBy(key: string, button: string) {
+    this.pressedBy.set(key, button);
+    this.press(button);
+  }
+
+  // Puts the finger down again instead of sliding it, because an app may only hear where a finger lands.
+  private placeFinger() {
+    const { width, height } = this.options.profile, [x, y] = fingerAt(this.spots.values());
+    if (this.keyFinger) this.act("lift");
+    this.keyFinger = this.spots.size > 0;
+    if (this.keyFinger) this.act("touch", Math.round(width * x), Math.round(height * y));
+    for (const element of this.root.querySelectorAll<HTMLElement>(".spot")) {
+      const down = element.dataset.keys!.split("\n").some((key) => this.spots.has(key));
+      element.classList.toggle("down", down);
+      if (down) element.classList.add("used");
+    }
+  }
+
+  private liftKeys() {
+    this.spots.clear();
+    this.placeFinger();
+  }
+
+  private labelScreen() {
+    const { controls, keys, profile } = this.options;
+    if (!profile.touch) return;
+    const places = new Map<string, { spot: Spot; name: string; keys: string[] }>();
+    for (const [side, spot] of Object.entries(SIDES)) if (controls[side]) places.set(JSON.stringify(spot), { spot, name: controls[side], keys: [] });
+    for (const [key, target] of Object.entries(keys)) {
+      if (isButton(target)) continue;
+      const id = JSON.stringify(target), place = places.get(id) ?? { spot: target, name: "", keys: [] };
+      place.keys.push(key);
+      places.set(id, place);
+    }
+    for (const place of places.values()) {
+      const element = line("span", "", `spot${place.name ? "" : " keys"}`), { x, y } = place.spot;
+      element.dataset.keys = place.keys.join("\n");
+      element.dataset.side = Object.keys(SIDES).find((side) => SIDES[side]!.x === x && SIDES[side]!.y === y) ?? "";
+      element.style.setProperty("--x", String(x ?? 0.5));
+      element.style.setProperty("--y", String(y ?? 0.5));
+      if (place.name) element.append(line("b", place.name));
+      for (const key of place.keys) element.append(line("kbd", capOf(key), "keys"));
+      this.screen.after(element);
+    }
   }
 
   private wire(button: HTMLButtonElement) {
-    const key = button.dataset.key!, { profile, controls, menuKey } = this.options;
+    const key = button.dataset.key!, { profile, controls, keys, menuKey } = this.options;
     button.hidden = !hasButton(profile, key);
     const name = button.textContent!, action = controls[key];
     const holdAction = controls[`hold ${key}`] ?? (key === menuKey ? "Menu" : undefined);
     const names = line("small", action ? `${name} ` : "");
-    for (const cap of KEY_CAPS[key]!) names.append(line("kbd", cap, "keys"), " ");
+    for (const cap of capsFor(key, keys)) {
+      const element = line("kbd", capOf(cap), "keys");
+      element.dataset.cap = cap;
+      names.append(element, " ");
+    }
     button.replaceChildren(line("b", action ?? name), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
     button.addEventListener("pointerdown", (e) => {
       e.preventDefault();
@@ -215,7 +273,7 @@ export class Seat {
 
   async touch(x: number, y: number, during: (move: (x: number, y: number) => void) => Promise<void>) {
     this.liftFinger();
-    this.releaseSides();
+    this.liftKeys();
     this.finger = NO_POINTER;
     this.act("touch", x, y);
     await during((toX, toY) => { if (this.finger === NO_POINTER) this.act("move", toX, toY); });
@@ -242,9 +300,10 @@ export class Seat {
       if (this.showsGlance) return this.options.openFromGlance(this);
       if (this.sim.sleeping) this.act("wake");
       if (this.finger !== null || !this.options.profile.touch || this.typeText()) return;
-      this.releaseSides();
+      this.liftKeys();
       screen.setPointerCapture(e.pointerId);
       this.finger = e.pointerId;
+      this.root.classList.add("touched");
       this.act("touch", ...this.pointAt(e));
     });
     screen.addEventListener("pointermove", (e) => {

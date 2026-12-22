@@ -685,7 +685,12 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 
 - **Input.** Tap, hold, drag and swipe the screen, press the on-screen buttons, or use the keyboard: the up and down arrows for UP and DOWN, `Enter`, `Space` or `Ctrl` for START, `Esc` or `Backspace` for BACK, `L` for LIGHT, and a held UP for the menu. How far and how long separates a tap from a hold, a drag or a swipe is a guess; the watch's limits aren't measured. A held DOWN stays in the app, where the watch would open its own shortcut.
 - **State.** `Application.Storage` is kept in the visitor's browser. The clock and time zone are the visitor's, unless `--state` sets them. `--seed` gives a first visit its storage, and `--ciq` works as for `run`.
-- **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. `Hold: Menu` appears by itself when the app has an `onMenu`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a touch watch the left and right arrow keys hold the sides of the screen.
+- **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. `Hold: Menu` appears by itself when the app has an `onMenu`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a touch watch the left and right arrow keys hold the sides of the screen. An action can also belong to a part of the screen: `left`, `right`, `top` or `bottom`. The page writes it on that edge of the watch, and on a phone hides it after the first touch.
+- **Keys of your own.** `"keys"` in `web.json` maps the keyboard to the screen and the buttons, so nobody needs a mouse: `"keys": { "a": "left", "d": "right", "w": "top", "s": "bottom", "j": "up", "k": "down" }`.
+  - A key puts the finger on `left`, `right`, `top`, `bottom`, `middle` or an exact spot such as `"20% 70%"`, or presses `light`, `up`, `down`, `start` or `back`. Name a key by its character, or `space`, `enter`, `shift`, `backspace`, `up arrow` and so on.
+  - The watch feels one finger, so two sides held together touch the corner between them. The finger is lifted and put down again each time, never slid.
+  - Your keys win over the page's own, such as `L` for LIGHT and `E` for Expand. With letters in the list, `Ctrl` stops being START, because the browser closes the tab on `Ctrl` and `W`.
+  - `W` `A` `S` `D` can't be both keys and the tilt.
 - **Icon.** The app's launcher icon sits beside the title and on the browser tab.
 - **Size and shape.** The page lays itself out for the watch it was exported for (`--device`): its screen's size and shape, and only the buttons it has. The Expand button, or `E`, fills the window with the screen, and Full screen, or `F`, the whole display. In full screen the browser keeps `Esc` for itself, so use `Backspace` for Back.
 - **Several watches to choose from.** `--device fenix9pro51mm,venu3s,fenix7x` builds the app's folder for each and puts a menu above the watch. Each has its own build, screen, buttons and fonts, so this also shows how a layout holds up on another screen. Picking one starts the app again, and each keeps its own saved data. `#watch=venu3s` at the end of the address opens on that watch. A watch adds its PRG and fonts to the page: about 0.7 MB for Firebridge. `--try` builds for a watch that `manifest.xml` doesn't list. Only the fenix 9 Pro has been measured, so the speed on any other watch is a guess.
@@ -706,7 +711,8 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   {
     "title": "Firebridge",
     "about": "A run-and-gun over a desert bridge.",
-    "controls": { "up": "Jump", "hold up": "Pause", "start": "Fire", "touch": "Tap to shoot" },
+    "controls": { "up": "Jump", "hold up": "Pause", "start": "Fire", "touch": "Tap to shoot", "right": "Run" },
+    "keys": { "d": "right", "j": "start" },
     "get": "https://github.com/you/firebridge",
     "watch": "https://www.garmin.com/…",
     "links": [{ "text": "Made by me", "url": "https://example.com" }],

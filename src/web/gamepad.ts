@@ -1,4 +1,4 @@
-const BUTTONS: Record<number, string> = { 0: "enter", 7: "enter", 1: "back", 2: "light", 3: "menu", 12: "up", 13: "down", 14: "ArrowLeft", 15: "ArrowRight" };
+const BUTTONS: Record<number, string> = { 0: "enter", 7: "enter", 1: "back", 2: "light", 3: "menu", 12: "up", 13: "down", 14: "left", 15: "right" };
 const DEAD_ZONE = 0.2;
 const PUSHED = 0.6;
 
@@ -27,7 +27,7 @@ export class Gamepads {
       const [sx = 0, sy = 0] = axes;
       if (hooks.lean) { if (Math.hypot(sx, sy) > Math.max(DEAD_ZONE, Math.hypot(x, y))) [x, y] = [sx, -sy]; }
       else {
-        if (Math.abs(sx) > PUSHED) hold(sx < 0 ? "ArrowLeft" : "ArrowRight");
+        if (Math.abs(sx) > PUSHED) hold(sx < 0 ? "left" : "right");
         if (Math.abs(sy) > PUSHED) hold(sy < 0 ? "up" : "down");
       }
     }

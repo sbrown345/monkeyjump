@@ -4,6 +4,7 @@ import type { LineEntry, LocalVar } from "../prg/reader.ts";
 import type { PhoneOptions } from "../sim/phone.ts";
 import type { Profile } from "../sim/profile.ts";
 import type { AppFacts } from "./app-facts.ts";
+import type { KeyMap } from "./keys.ts";
 
 interface DebugInfo {
   files: Record<string, string>;
@@ -15,6 +16,7 @@ interface DebugInfo {
 export interface AppInfo extends AppFacts {
   title: string;
   controls: Record<string, string>;
+  keys: KeyMap;
   storageKey: string;
   watches?: 1 | 2;
   tiltControl: boolean;

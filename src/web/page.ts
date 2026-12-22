@@ -4,19 +4,17 @@ import { Clip, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { DebugPanel } from "./debug/debugger.ts";
 import { Gamepads } from "./gamepad.ts";
 import { readKnob } from "./knobs.ts";
+import { type KeyTarget, pageKeys, SIDES } from "./keys.ts";
 import { WebLink } from "./link.ts";
 import { type Pose, Tilt } from "./motion.ts";
 import { openApp } from "./player.ts";
 import { recall, remember } from "./remember.ts";
-import { SCREEN_SIDES, Seat } from "./seat.ts";
+import { Seat } from "./seat.ts";
 import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
 import { type Action, Deck, type Entry, type Moment } from "./tape.ts";
 import { TiltView } from "./tilt-view.ts";
 
-const KEYS: Record<string, string> = {
-  ArrowUp: "up", ArrowDown: "down", Enter: "enter", " ": "enter", Control: "enter", ArrowRight: "enter", Escape: "back", Backspace: "back", ArrowLeft: "back", l: "light",
-};
 const FRAME_BUDGET_MS = 24;
 const MAX_LAG_MS = 250;
 const STEP_AT_MOST_US = 500_000;
@@ -42,6 +40,7 @@ const packed = build.text;
 const player = openApp(packed);
 const { info } = player;
 const { profile, kind } = info;
+const keys = pageKeys(info.keys);
 
 for (const [name, px] of [["--wide", profile.width], ["--tall", profile.height]] as const) document.documentElement.style.setProperty(name, String(px));
 byId("watch-name", HTMLSpanElement).textContent = profile.name;
@@ -109,7 +108,7 @@ byId("debug", HTMLButtonElement).addEventListener("click", () => debug?.toggle()
 function addSeat(root: HTMLElement): Seat {
   const number = seats.length + 1;
   const seat = new Seat(root, {
-    profile, title: info.title, controls: info.controls, menuKey,
+    profile, title: info.title, controls: info.controls, keys: info.keys, menuKey,
     storageKey: number === 1 ? info.storageKey : `${info.storageKey}:${number}`,
     kind, act,
     touched: (s) => { select(s); speaker.wake(); },
@@ -371,7 +370,8 @@ function afterRun(seat: Seat, stepping: boolean) {
   if (seat.down) act(seat, "leave");
 }
 
-byId("sides", HTMLSpanElement).hidden = !profile.touch;
+byId("sides", HTMLSpanElement).hidden = !profile.touch || "arrowleft" in info.keys || "arrowright" in info.keys;
+for (const hint of document.querySelectorAll<HTMLElement>("[data-shortcut]")) hint.hidden = hint.dataset.shortcut! in info.keys;
 byId("tilt-keys", HTMLSpanElement).hidden = !tiltControl;
 const touchHint = byId("touch", HTMLParagraphElement);
 touchHint.hidden = !profile.touch;
@@ -436,40 +436,39 @@ const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target
 
 document.addEventListener("keydown", (e) => {
   if (typing(e)) return;
+  const key = e.key.toLowerCase(), own = key in info.keys, target = keys[key];
   // Ctrl is Start, so the watch's other keys have to work while it's down. Ctrl with a letter stays the browser's.
-  const browserShortcut = e.ctrlKey && (e.key.length === 1 || !(e.key in KEYS));
+  const browserShortcut = e.ctrlKey && (key.length === 1 || !target);
   if (browserShortcut || e.metaKey || e.altKey) return;
   if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.closest("#bar, #row, #simulate")) return;
-  const shortcut = SHORTCUTS[e.key.toLowerCase()];
+  const shortcut = own ? undefined : SHORTCUTS[key];
   if (shortcut) return e.repeat ? undefined : shortcut();
-  if (tiltControl && tilt.key(e.key.toLowerCase(), true)) return;
-  const step = VOLUME_STEPS[e.key];
+  if (tiltControl && tilt.key(key, true)) return;
+  const step = own ? undefined : VOLUME_STEPS[e.key];
   if (step) return setVolume(volume.valueAsNumber + step);
-  const key = KEYS[e.key];
-  if (!key || (e.target === volume && e.key.startsWith("Arrow"))) return;
+  if (!target || (e.target === volume && e.key.startsWith("Arrow"))) return;
   if (selected.down && e.key === "Enter") return;
   e.preventDefault();
   speaker.wake();
-  if (!e.repeat && !(e.key in SCREEN_SIDES && selected.pressSide(e.key))) selected.press(key);
+  if (!e.repeat) selected.keyDown(key, target);
 });
 document.addEventListener("keyup", (e) => {
-  tilt.key(e.key.toLowerCase(), false);
-  const key = selected.holds(e.key) ? e.key : KEYS[e.key];
-  if (key) selected.release(key);
+  const key = e.key.toLowerCase();
+  tilt.key(key, false);
+  selected.keyUp(key);
 });
 
 const menuPress = menuHeldOn === "esc" ? "back" : menuHeldOn ?? "menu";
 const seatOf = (number: number) => (number < seats.length && navigator.getGamepads().filter(Boolean).length > 1 ? seats[number]! : selected);
+const padTarget = (key: string): KeyTarget => SIDES[key] ?? { button: key === "menu" ? menuPress : key };
 const pads = new Gamepads({
   press(number, key) {
     const seat = seatOf(number);
     if (seat.down) return key === "enter" ? restart(seat) : undefined;
-    if (!(key in SCREEN_SIDES)) seat.press(key === "menu" ? menuPress : key);
-    else if (!seat.pressSide(key)) seat.press(KEYS[key]!);
+    seat.keyDown(key, padTarget(key));
   },
   release(number, key) {
-    const seat = seatOf(number);
-    seat.release(key === "menu" ? menuPress : seat.holds(key) ? key : KEYS[key] ?? key);
+    seatOf(number).keyUp(key);
   },
   ...(tiltControl && { lean: (x, y) => tilt.lean(x, y) }),
 });
@@ -496,7 +495,7 @@ function fit() {
   expand.hidden = full;
   fullscreen.ariaPressed = String(full);
   // The browser keeps Esc for itself in full screen.
-  for (const cap of document.querySelectorAll<HTMLElement>(`[data-key="back"] kbd:first-child`)) cap.hidden = full;
+  for (const cap of document.querySelectorAll<HTMLElement>('[data-cap="escape"]')) cap.hidden = full;
 }
 
 function toggleExpand() {

@@ -153,6 +153,7 @@
     "src/web/debug/timeline.ts": 2,
     "src/web/debug/values.ts": 7,
     "src/web/export.ts": 3,
+    "src/web/keys.ts": 1,
     "src/web/knobs.ts": 1,
     "src/web/link.ts": 3,
     "src/web/motion.ts": 4,

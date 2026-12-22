@@ -2,7 +2,8 @@ import { hasButton } from "../sim/profile.ts";
 import type { AppInfo } from "./bundle.ts";
 import type { DebugPanel } from "./debug/debugger.ts";
 import { frameText, type Said } from "./debug/report.ts";
-import { KEY_CAPS, type Seat } from "./seat.ts";
+import { WATCH_BUTTONS } from "./keys.ts";
+import type { Seat } from "./seat.ts";
 
 const PRESS_MS = 80;
 const THEN_MS = 500;
@@ -65,7 +66,7 @@ const msIn = (input: Input, key: string, otherwise?: number) => Math.max(0, Math
 
 export function agentTools({ info, said, debug, others, seat, advance, begin, handBack, restart, turn, read }: AgentHooks): AgentTool[] {
   const { profile, controls, title } = info, { width, height } = profile;
-  const buttons = Object.keys(KEY_CAPS).filter((key) => hasButton(profile, key));
+  const buttons = WATCH_BUTTONS.filter((key) => hasButton(profile, key));
   let heardMs = -1;
   const status = () => {
     const { sim } = seat(), printed = said.filter((l) => l.atMs > heardMs).map((l) => l.text);

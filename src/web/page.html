@@ -88,6 +88,15 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 [data-key] b { font-weight: 600; }
 [data-key] small { color: var(--muted); font-size: 12px; }
 [data-key].down small { color: inherit; }
+.spot { position: absolute; z-index: 1; left: calc(var(--case) + var(--x) * var(--screen)); top: calc(var(--case) + var(--y) * var(--screen) / var(--shape)); translate: -50% -50%; display: flex; gap: 6px; align-items: center; padding: 3px 9px; border-radius: 99px; background: rgb(0 0 0 / .62); color: #fff; font-size: 13px; line-height: 1.5; pointer-events: none; transition: opacity .6s; }
+.spot b { font-weight: 600; }
+.spot[data-side="left"] { left: calc(var(--case) / 2 + 10px); }
+.spot[data-side="right"] { left: calc(1.5 * var(--case) + var(--screen) - 10px); }
+.spot[data-side="top"] { top: calc(var(--case) / 2); }
+.spot[data-side="bottom"] { top: calc(1.5 * var(--case) + var(--screen) / var(--shape)); }
+.spot:not([data-side=""]) { background: #24272c; box-shadow: 0 0 0 1px #ffffff2e; }
+.spot.used[data-side=""] { opacity: .45; }
+.spot.down[data-side] { opacity: 1; background: var(--accent); color: var(--on-accent); }
 .message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
 
 #tilt { border-radius: 16px; }
@@ -138,6 +147,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .big #bar { justify-content: flex-end; }
 .big .play { --most: 100cqw; --case: 0px; }
 .big .watch { box-shadow: none; }
+.big .spot[data-side="left"] { left: 6px; translate: 0 -50%; }
+.big .spot[data-side="right"] { left: calc(100% - 6px); translate: -100% -50%; }
+.big .spot[data-side="top"] { top: 6px; translate: -50% 0; }
+.big .spot[data-side="bottom"] { top: calc(100% - 6px); translate: -50% -100%; }
 .big #page { --bg: #000; --fg: #f1f3f5; --muted: #b4b9c0; --raised: #1c1e21; --hover: #2b2e33; background: #000; color: var(--fg); }
 
 @container page (min-width: 761px) { #page:has(#simulate:not([hidden])) :is(#row, #stage, #hints) { margin-right: 362px; } }
@@ -181,7 +194,12 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   .big .play .side:not(:has(> :not([hidden]))) + .side { padding-left: 12px; }
   .play .side:not(:has(> :not([hidden]))) + .side { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: 1fr; }
 }
-@media (pointer: coarse) { .keys { display: none; } }
+@media (pointer: coarse) {
+  .keys { display: none; }
+  .spot[data-side="left"] { left: calc(var(--case) + 6px); translate: 0 -50%; }
+  .spot[data-side="right"] { left: calc(var(--case) + var(--screen) - 6px); translate: -100% -50%; }
+  .touched .spot { opacity: 0; }
+}
 </style>
 </head>
 <body>
@@ -251,7 +269,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <p id="about">{{about}}</p>
     <p id="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
     <p id="touch"></p>
-    <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><kbd>P</kbd> picture &nbsp; <kbd>R</kbd> record &nbsp; <kbd>E</kbd> expand &nbsp; <kbd>F</kbd> full screen &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>-</kbd> <kbd>+</kbd> volume</p>
+    <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
     <p><span id="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
   </div>
 </div>
