@@ -35,9 +35,9 @@ LANTERNS = [(-4.2, 4.2), (4.2, 4.2), (4.2, -4.2), (-4.2, -4.2), (-12.4, 5.6), (-
 TREES = [(7.2, 6.2, "round", 1.15), (-11.6, 7.6, "tall", 0.95), (-1.8, -20.6, "round", 1.0), (6.0, -20.4, "tall", 1.0), (18.6, 1.4, "round", 1.1), (18.6, -6.2, "tall", 1.0)]
 # The pigs' mud, beyond the east arch: x, y, radius. Then each pig: x, y, the way it looks (clockwise from north) and its size.
 MUD = (17.4, -2.2, 1.95)
-PIGS = [(18.3, -1.3, 250, 1.0), (18.2, -3.3, 300, 0.88), (16.9, -3.5, 20, 0.62)]
+PIGS = [(18.2, -1.2, 235, 1.35), (18.4, -3.1, 295, 1.15), (16.8, -3.4, 330, 0.8)]
 # A pig's picture in metres and pixels to a metre, its row of the feet, and how many poses it has.
-PIG_WIDE, PIG_TALL, PIG_PIXELS, PIG_FOOT, PIG_POSES = 1.6, 1.25, 64, 70, 3
+PIG_WIDE, PIG_TALL, PIG_PIXELS, PIG_FOOT, PIG_POSES = 1.6, 1.25, 80, 88, 3
 BUNTING = [((-2.3, 11.6), (11.3, 3.4)), ((11.4, -7.0), (-3.4, -11.2)), ((-3.4, -11.2), (-10.6, -8.8))]
 STARS = [(-2.6, 7.6), (3.4, 8.6), (8.6, 3.0), (9.4, -2.0), (17.4, -2.2), (5.6, -5.0), (1.6, -7.8), (1.6, -13.4), (1.6, -18.4), (-4.6, -9.0), (-9.6, -2.6), (-10.6, 2.6), (-9.0, 6.6), (-5.2, 0.4), (5.2, 0.6)]
 # Up among the roofs, for a flyer.

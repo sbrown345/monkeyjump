@@ -448,7 +448,7 @@ def rounds():
     out += [(x, y, 0.4 * s, 4.0 * s) for x, y, _, s in T.TREES]
     out += [(x, y, 0.4, 0.9) for x, y in T.BARRELS]
     out += [(x, y, 0.2, 2.6) for x, y in T.LANTERNS]
-    out += [(x, y, 0.45 * size, 0.78 * size) for x, y, _, size in T.PIGS]
+    out += [(x, y, 0.45 * size, max(0.78 * size, 0.6)) for x, y, _, size in T.PIGS]
     return out
 
 

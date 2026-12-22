@@ -81,9 +81,9 @@ const STARS = [
 const ROUTE = [[1.6, -9.0], [0.4, -5.6], [-4.8, -2.4], [-8.6, -1.4], [-9.6, 2.4], [-6.0, 3.4], [-2.6, 6.6], [2.6, 7.4], [5.4, 3.2], [5.6, 0.0], [9.8, -2.2], [16.6, -2.2], [16.4, -1.0], [15.4, -2.6], [10.4, -2.4], [5.2, -3.4], [2.4, -7.0], [1.6, -12.0], [1.6, -18.4], [2.6, -18.6], [1.6, -14.0]] as Array<Array<Float>>;
 const MUD = [17.4, -2.2, 1.95] as Array<Float>;
 // Each pig's place, the way it looks and its size.
-const PIGS = [[18.3, -1.3, 4.3633, 1.0], [18.2, -3.3, 5.236, 0.88], [16.9, -3.5, 0.3491, 0.62]] as Array<Array<Float>>;
-const PIG_PIXELS = 64.0;
-const PIG_FOOT = 70;
+const PIGS = [[18.2, -1.2, 4.1015, 1.35], [18.4, -3.1, 5.1487, 1.15], [16.8, -3.4, 5.7596, 0.8]] as Array<Array<Float>>;
+const PIG_PIXELS = 80.0;
+const PIG_FOOT = 88;
 const PIG_POSES = 3;
 const START_X = 1.6;
 const START_Y = -12.8;

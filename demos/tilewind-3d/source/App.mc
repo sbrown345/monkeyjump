@@ -200,6 +200,7 @@ class TownInput extends WatchUi.BehaviorDelegate {
         var key = event.getKey();
         Trail.add("key" + key);
         if (w == null) { return false; }
+        if (turnedPage()) { return true; }
         if (key == WatchUi.KEY_ENTER) {
             w.leap();
         } else if (key == WatchUi.KEY_UP) {
@@ -229,9 +230,15 @@ class TownInput extends WatchUi.BehaviorDelegate {
     // BACK is under the thumb that steadies the watch while a finger presses UP, so one press isn't enough.
     function onBack() as Boolean {
         var w = mView.walk;
+        if (turnedPage()) { return true; }
         var leaves = w == null || w.touring || w.askToLeave();
         Trail.print(leaves ? "back" : "asked");
         return !leaves;
+    }
+
+    private function turnedPage() as Boolean {
+        var curtain = mView.curtain;
+        return curtain != null && curtain.turnPage();
     }
 
     function onMenu() as Boolean {
@@ -244,8 +251,13 @@ class TownInput extends WatchUi.BehaviorDelegate {
         var zone = event.getInstance() as WatchUi.Selectable;
         if (zone.getState() == :stateHighlighted) {
             Trail.add(zone.identifier as String);
+            if (turnedPage()) { return true; }
             if ("sky".equals(zone.identifier)) {
-                (mView.curtain as Curtain).close();
+                if (w.post.carrying() && !w.touring) {
+                    w.post.read();
+                } else {
+                    (mView.curtain as Curtain).close();
+                }
             } else if ("leap".equals(zone.identifier)) {
                 w.leap();
             } else {

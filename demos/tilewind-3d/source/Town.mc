@@ -31,7 +31,7 @@ const SORT_BY = 256;
 const PLACE_UNIT = 16.0;
 const PLACE_HALF = 30.0;
 const STAR_FARTHEST = 11 * PLACE_UNIT;
-// What an entry of the draw list is. A star is its own number.
+// What an entry of the draw list is. A star is its own number, and the pigs and the letter come after the last star.
 const PIP = -1;
 const WALL = -2;
 const SLOPE = -3;
@@ -99,6 +99,8 @@ class Town {
     var bytes as Number = 0;
     private var mShop as Shop;
     private var mPip as Pip;
+    private var mProps as Props;
+    private var mSpot as Array<Float>?;
     private var mPlaces as Array<Number> = [] as Array<Number>;
     private var mFaces as Array<Array<Face>> = [] as Array<Array<Face>>;
     // The thing whose distance says which of this one's faces are left out. The parts of an arch change to its simple picture together.
@@ -119,10 +121,11 @@ class Town {
     private var mMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mLook as { :transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode };
 
-    function initialize(width as Number, height as Number, shop as Shop, pip as Pip, book as Dictionary) {
+    function initialize(width as Number, height as Number, shop as Shop, pip as Pip, props as Props, book as Dictionary) {
         mWidth = width;
         mShop = shop;
         mPip = pip;
+        mProps = props;
         mLook = {:transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR};
         var things = book["things"] as Array<Array>;
         for (var i = 0; i < things.size(); i++) {
@@ -155,10 +158,23 @@ class Town {
             put(STARS[i][0], STARS[i][1], 0.4);
             taken.add(false);
         }
+        for (var i = 0; i < PIGS.size(); i++) { put(PIGS[i][0], PIGS[i][1], 0.8); }
+        put(0.0, 0.0, 0.4);
     }
 
     private function put(x as Float, y as Float, radius as Float) as Void {
-        mPlaces.add(((x + PLACE_HALF) * PLACE_UNIT).toNumber() | ((y + PLACE_HALF) * PLACE_UNIT).toNumber() << 11 | (radius * PLACE_UNIT + 1).toNumber() << 22);
+        mPlaces.add(packed(x, y, radius));
+    }
+
+    private function packed(x as Float, y as Float, radius as Float) as Number {
+        return ((x + PLACE_HALF) * PLACE_UNIT).toNumber() | ((y + PLACE_HALF) * PLACE_UNIT).toNumber() << 11 | (radius * PLACE_UNIT + 1).toNumber() << 22;
+    }
+
+    // Where a letter floats, if one does.
+    function hang(spot as Array<Float>?) as Void {
+        if (spot == mSpot) { return; }
+        mSpot = spot;
+        if (spot != null) { mPlaces[mPlaces.size() - 1] = packed(spot[0], spot[1], 0.4); }
     }
 
     private function plane(at as Array<Float>) as Array<Float> {
@@ -255,6 +271,7 @@ class Town {
         var count = places.size();
         var things = mFaces.size();
         var stars = things + mStanding.size();
+        var pigs = stars + taken.size();
         // Until the next list the view turns on, so a fast turn needs to see farther round.
         var slope = LIST_SLOPE + lead.abs();
         var order = [] as Array<Number>;
@@ -268,7 +285,7 @@ class Town {
             var aside = dx * c - dy * s;
             var edge = ahead * slope + radius;
             if (aside > edge || aside < -edge) { continue; }
-            if (i >= stars && (ahead > STAR_FARTHEST || taken[i - stars])) { continue; }
+            if (i >= pigs ? ahead > PIG_FARTHEST || (i == count - 1 && mSpot == null) : i >= stars && (ahead > STAR_FARTHEST || taken[i - stars])) { continue; }
             order.add(Math.sqrt(dx * dx + dy * dy).toNumber() * SORT_BY + i);
         }
         var dx = (mPip.x + PLACE_HALF) * PLACE_UNIT - west;
@@ -382,6 +399,11 @@ class Town {
                 i++;
                 if (kind == PIP) {
                     mPip.draw(dc, eye);
+                } else if (kind == STARS.size() + PIGS.size()) {
+                    var spot = mSpot;
+                    if (spot != null) { mProps.drawLetter(dc, eye, spot); }
+                } else if (kind >= STARS.size()) {
+                    mProps.drawPig(dc, eye, kind - STARS.size());
                 } else {
                     mPip.drawStar(dc, x, y, z, s, c, horizon, middle, kind);
                 }

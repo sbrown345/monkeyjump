@@ -13,6 +13,7 @@ class Curtain {
     private var mWalk as Walk;
     private var mClosing as Boolean = false;
     var shut as Boolean = false;
+    private var mPainted as Boolean = false;
     private var mClock as Number = CLOSE_MS;
 
     function initialize(walk as Walk) {
@@ -25,15 +26,33 @@ class Curtain {
         mClock = 0;
     }
 
+    // True when a page was there to turn, or still is.
+    function turnPage() as Boolean {
+        var pages = mWalk.post.pages;
+        if (!shut || pages.size() == 0) { return false; }
+        if (mClock > PAGE_LEAST_MS) {
+            pages.remove(pages[0]);
+            mClock = 0;
+        }
+        return true;
+    }
+
     // Draws over the picture, or in place of it when shut.
     function draw(dc as Graphics.Dc, ms as Number) as Void {
         mClock += ms;
         var middle = dc.getWidth() / 2;
         if (shut) {
-            dc.setColor(0xFFE9A8, CURTAIN);
-            dc.clear();
-            dc.drawText(middle, middle, Graphics.FONT_SMALL, HOUR_NAMES[mWalk.world.shop.hour], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
-            if (!mWalk.repaint(REPAINT_MS) && mClock > SHUT_MS) {
+            var post = mWalk.post;
+            if (post.pages.size() > 0) {
+                post.drawPage(dc, mPainted);
+            } else {
+                dc.setColor(0xFFE9A8, CURTAIN);
+                dc.clear();
+                dc.drawText(middle, middle, Graphics.FONT_SMALL, HOUR_NAMES[mWalk.world.shop.hour], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+            if (!mPainted) {
+                mPainted = !mWalk.repaint(REPAINT_MS);
+            } else if (post.pages.size() == 0 && mClock > SHUT_MS) {
                 shut = false;
                 mClock = 0;
             }
@@ -43,7 +62,10 @@ class Curtain {
             mClosing = false;
             shut = true;
             mClock = 0;
-            mWalk.world.shop.turnTo(mWalk.nextHour());
+            var shop = mWalk.world.shop;
+            var hour = mWalk.nextHour();
+            mPainted = hour == shop.hour;
+            if (!mPainted) { shop.turnTo(hour); }
         }
         if (mClock < CLOSE_MS) {
             var part = mClock.toFloat() / CLOSE_MS;
@@ -52,7 +74,7 @@ class Curtain {
             dc.setColor(CURTAIN, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(thick);
             dc.drawCircle(middle, middle, hole + thick / 2);
-        } else if (mWalk.finale.wantsNight() || (mWalk.touring && mClock > TOUR_HOUR_MS)) {
+        } else if (mWalk.post.pages.size() > 0 || mWalk.finale.wantsNight() || (mWalk.touring && !mWalk.post.carrying() && mClock > TOUR_HOUR_MS)) {
             close();
         }
     }

@@ -31,6 +31,7 @@ class World {
     var sky as Sky;
     var town as Town;
     var pip as Pip;
+    var props as Props;
     var width as Number;
     var height as Number;
     private var mGround as ByteArray;
@@ -46,7 +47,8 @@ class World {
         floor = new Floor(wide, tall, shop, book["tiles"] as Array<Number>);
         sky = new Sky(wide, tall, shop);
         pip = new Pip(shop);
-        town = new Town(wide, tall, shop, pip, book);
+        props = new Props(shop);
+        town = new Town(wide, tall, shop, pip, props, book);
         shop.stock(floor, sky, town);
     }
 

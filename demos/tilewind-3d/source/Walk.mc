@@ -49,6 +49,13 @@ const STAR_REACH = 0.9;
 const FRAMES_PER_STAR_CHECK = 6;
 const IDLE_MS = 25000;
 const STOP_REACH = 1.0;
+// Metres to the letter that starts a round.
+const OFFER_LEAST = 3.0;
+const MUD_SLOWS = 0.6;
+const PIG_BOUNCE = 7.4;
+const OINK_MS = 1100;
+// How much of a bounce the camera goes along with, so that the pig stays in the picture.
+const PIG_VIEW = 0.25;
 const WORK_MS = 5;
 // Seconds ahead that the list of what is seen has to last.
 const LIST_LEAD = 0.17;
@@ -64,6 +71,7 @@ class Pause {
     var taken as Array<Boolean>;
     var touring as Boolean;
     var played as Number;
+    var post as Post;
 
     function initialize(walk as Walk, found as Number, ms as Number) {
         var world = walk.world;
@@ -76,6 +84,7 @@ class Pause {
         taken = world.town.taken;
         touring = walk.touring;
         played = ms;
+        post = walk.post;
     }
 }
 
@@ -83,6 +92,7 @@ class Walk {
     var world as World;
     var eye as Eye = new Eye();
     var finale as Finale;
+    var post as Post;
     private var mPip as Pip;
     private var mScore as Label;
     // From -1 to 1: how far the finger is to the right, and forward.
@@ -113,11 +123,14 @@ class Walk {
     private var mTurn as Number = 0;
     private var mPiece as Number = 0;
     private var mLooking as Number = 0;
+    private var mOink as Number = 0;
 
     function initialize(place as World, before as Pause?) {
         world = place;
         mPip = place.pip;
-        mScore = new Label(place.width / 2);
+        mScore = new Label(place.width * 3 / 5);
+        post = before == null ? new Post() : before.post;
+        place.town.hang(post.spot);
         if (before != null) {
             mPip.x = before.x;
             mPip.y = before.y;
@@ -144,10 +157,11 @@ class Walk {
 
     function report() as String {
         return "at=" + mPip.x.format("%.1f") + "," + mPip.y.format("%.1f") + "," + mPip.z.format("%.1f") + " way=" + Math.toDegrees(eye.heading).format("%d")
-            + " large=" + world.town.bytes / 1024 + "K hour=" + world.shop.hour + " stars=" + mStars;
+            + " large=" + world.town.bytes / 1024 + "K hour=" + world.shop.hour + " stars=" + mStars + " letter=" + post.at;
     }
 
     function nextHour() as Number {
+        if (post.pages.size() > 0) { return post.carrying() ? post.at : world.shop.hour; }
         return finale.wantsNight() ? FIREWORK_HOUR : (world.shop.hour + 1) % LIGHT_HOURS;
     }
 
@@ -166,8 +180,22 @@ class Walk {
             touring = false;
             mGoing = false;
             mSpeed = 0.0;
+            if (!post.carrying()) { offerRound(); }
         }
         mIdle = 0;
+    }
+
+    // The tour's stops are places Pip can walk to, and the next ones lie ahead.
+    private function offerRound() as Void {
+        var stop = mStop;
+        for (var i = 0; i < ROUTE.size(); i++) {
+            var dx = ROUTE[stop][0] - mPip.x;
+            var dy = ROUTE[stop][1] - mPip.y;
+            if (dx * dx + dy * dy > OFFER_LEAST * OFFER_LEAST) { break; }
+            stop = (stop + 1) % ROUTE.size();
+        }
+        post.offer(ROUTE[stop][0], ROUTE[stop][1]);
+        world.town.hang(post.spot);
     }
 
     function pressPush(way as Number) as Void {
@@ -251,8 +279,17 @@ class Walk {
         if (mIdle > IDLE_MS && !touring) { joinTour(); }
         mSpeed += (push * (push < 0 ? BACK_SPEED : mUp ? FLY_SPEED : RUN_SPEED) - mSpeed) * (ms < EASE_MS ? ms / EASE_MS : 1.0);
         mSpeed = mSpeed.toFloat();
-        go(mSpeed * t);
+        mOink -= mOink > ms ? ms : mOink;
+        go(mSpeed * t * (mUp || !muddy() ? 1.0 : MUD_SLOWS));
         fall(t);
+        world.props.advance(ms, pip.x, pip.y, post.calling() && !touring);
+        if (!touring && post.advance(ms, pip.x, pip.y, pip.z, !mUp)) {
+            world.town.hang(post.spot);
+            letGoOfAll();
+            mGoing = false;
+            pip.sparkle();
+            buzz(60, 90);
+        }
         pip.advance(ms, mSpeed.abs(), mUp, mFlying);
         gather();
         look(ms);
@@ -294,6 +331,16 @@ class Walk {
         mSpeed = 0.0;
     }
 
+    private function muddy() as Boolean {
+        var dx = mPip.x - MUD[0];
+        var dy = mPip.y - MUD[1];
+        return dx * dx + dy * dy < MUD[2] * MUD[2];
+    }
+
+    private function buzz(strength as Number, ms as Number) as Void {
+        if (Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(strength, ms)] as Array<Attention.VibeProfile>); }
+    }
+
     private function fall(t as Float) as Void {
         var pip = mPip;
         var floor = world.ground(pip.x, pip.y);
@@ -312,8 +359,15 @@ class Walk {
         }
         if (pip.z <= floor) {
             pip.z = floor;
-            mUp = false;
             mFlying = false;
+            if (floor > 0.3 && world.props.hop(pip.x, pip.y)) {
+                mRise = PIG_BOUNCE;
+                mOink = OINK_MS;
+                pip.sparkle();
+                buzz(70, 60);
+                return;
+            }
+            mUp = false;
             mRise = 0.0;
         }
     }
@@ -325,7 +379,8 @@ class Walk {
         var pull = Math.sin(off) * (off.abs() > 2.6 ? 0.4 : 1.0);
         mSpin = (pull * (touring ? 3.0 : FOLLOW_RATE)).toFloat();
         eye.turn(within(eye.heading + mSpin * ms / 1000));
-        mHigh += (pip.z - mHigh) * (ms < 180 ? ms / 180.0 : 1.0);
+        var high = mOink > 0 ? pip.z * PIG_VIEW : pip.z;
+        mHigh += (high - mHigh) * (ms < 180 ? ms / 180.0 : 1.0);
         var z = mHigh + EYE_ABOVE;
         if (mTurn % 2 == 0) { mRoom = room(z - EYE_CLEAR); }
         var room = mRoom;
@@ -363,7 +418,9 @@ class Walk {
                 pip.sparkle();
                 if (mStars == taken.size()) {
                     finale.start(mPlayed);
-                } else if (!touring && Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(40, 60)] as Array<Attention.VibeProfile>); }
+                } else if (!touring) {
+                    buzz(40, 60);
+                }
             }
         }
     }
@@ -426,8 +483,10 @@ class Walk {
         sky.drift(dc, eye.heading, 0, PETALS_BEHIND);
         mPip.stars(finale);
         world.town.draw(dc, eye);
+        post.drawWay(dc, eye, world.props.ringing());
         var title = finale.title();
-        mScore.draw(dc, world.width / 2, world.height - 40, touring && title == null ? "PRESS START" : mLeaving > 0 ? "AGAIN TO LEAVE" : title != null ? title : mTip < TIPS.size() * TIP_MS ? TIPS[mTip / TIP_MS] : mStars + " / " + STARS.size());
+        var letter = post.label();
+        mScore.draw(dc, world.width / 2, world.height - 40, touring && title == null ? "PRESS START" : mLeaving > 0 ? "AGAIN TO LEAVE" : title != null ? title : mOink > 0 ? "OINK!" : mTip < TIPS.size() * TIP_MS ? TIPS[mTip / TIP_MS] : letter != null ? letter : mStars + " / " + STARS.size());
         sky.drift(dc, eye.heading, PETALS_BEHIND, PETALS_ALL);
     }
 }

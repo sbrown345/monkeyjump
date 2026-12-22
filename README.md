@@ -187,7 +187,7 @@ A run-and-gun with five missions, five bosses and a very polite machine. The lev
 
 **[Tilewind 3D · Fly over the roofs, then walk until night (MP4, 36 seconds)](assets/tilewind-3d.mp4)**
 
-Walk down any street in [Tilewind 3D](demos/tilewind-3d), or leap and fly onto a roof. There is no set path. Connect IQ has no 3D drawing calls, but it can stretch and shear flat pictures. So the watch cuts each wall into triangles and lays the paving out in strips, every frame, for wherever you stand.
+Walk down any street in [Tilewind 3D](demos/tilewind-3d), or leap and fly onto a roof. There is no set path, but there are five letters to deliver before dawn, one of them to [three pigs with bells on](assets/tilewind-3d-pigs.mp4). Connect IQ has no 3D drawing calls, but it can stretch and shear flat pictures. So the watch cuts each wall into triangles and lays the paving out in strips, every frame, for wherever you stand.
 
 Tap the sky for the next hour. The walls are stored once as plain paint, made in Blender. Each hour adds one sheet of light for the whole town, and the watch multiplies the two. That brings sunset, lamplight and glowing windows without painting the town again for each hour.
 

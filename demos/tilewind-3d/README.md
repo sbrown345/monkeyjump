@@ -12,6 +12,16 @@ It tours itself from launch. Press anything to take over. After 25 seconds of st
 
 Find them all and they fly round Pip, night falls, and fireworks go up over the town with the time you took. One star stays with Pip afterwards. While it lasts, `mj` predicts 11.3 fps (firmware 8.26), measured like the scenes under [Speed](#speed). The code is `source/Finale.mc`.
 
+## Pip's round
+
+![The pigs in their mud beyond the arch, Pip bouncing on one, their muddy thank-you, and the last letter](../../assets/tilewind-3d-pigs.png)
+
+When you take over, a letter floats a few metres ahead. Pick it up to start a round, or walk past it and wander as before. There are five letters. Each has a clue instead of an address, and each one you deliver brings the next hour, from day to dawn. One goes on a roof. At night one goes to the pigs, who live in the mud beyond the east arch and wear bells: they ring more often as you get closer, and an arrow at the rim shows the way with each ring, so the round works with the sound off. For the other letters the arrow comes after 45 seconds. The watch keeps your best time.
+
+You can bounce on the pigs at any hour. They don't mind. [Watch it (MP4)](../../assets/tilewind-3d-pigs.mp4).
+
+The letters are a table in `source/Post.mc`, so a new round is a matter of names, clues and places. The pigs are in `source/Props.mc`.
+
 | Control | What it does |
 | --- | --- |
 | UP | Tap to walk or stop. Held, it walks until you let go |
@@ -20,7 +30,8 @@ Find them all and they fly round Pip, night falls, and fireworks go up over the 
 | DOWN | A few steps back |
 | Hold a finger at the bottom | Back up |
 | START, or tap Pip | Leap. Do it again in the air to fly |
-| Tap the sky | The next hour: day, golden hour, dusk, night, dawn |
+| Tap the sky | The next hour: day, golden hour, dusk, night, dawn. With a letter in hand, read it again |
+| Any button or tap | Turn a page |
 | BACK, twice | Leave |
 
 You can land on the roofs. A thumb that rests costs nothing, but one that keeps moving does: the watch spends 6–9 ms on each event of a drag ([measured](../../WATCH-PERF.md), firmware 7.22).
@@ -46,12 +57,12 @@ Blender photographs each wall, roof and tree straight on, and keeps the colour o
 
 | Scene | Script | fps | p50 | p95 |
 | --- | --- | --- | --- | --- |
-| The tour | `wait 40s` | 15.9 | 61.1 ms | 81.7 ms |
-| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.6 | 43.2 ms | 64.7 ms |
-| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.4 | 66.2 ms | 92.5 ms |
-| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.3 | 77.4 ms | 130.9 ms |
-| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 15.8 | 60.4 ms | 81.0 ms |
-| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.0 | 77.0 ms | 112.3 ms |
+| The tour | `wait 40s` | 15.7 | 62.5 ms | 81.6 ms |
+| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 20.8 | 45.2 ms | 67.4 ms |
+| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 12.5 | 72.0 ms | 102.8 ms |
+| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.0 | 81.7 ms | 132.5 ms |
+| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 15.1 | 65.8 ms | 82.5 ms |
+| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 11.8 | 79.8 ms | 114.3 ms |
 
 The town was meant to reach 20 fps on foot and does so only where few houses are in view. Bytecode takes about half of each frame, and the strips of the floor the largest part of the rest.
 
@@ -61,11 +72,11 @@ Drawing comes first in `onUpdate` and the game's logic after it, so that the GPU
 
 ## What to know
 
-- **Memory.** The buffers peak at 6.1 of the watch's 8 MB graphics pool in `mj`, over a 100-second tour and a flight. The watch once restarted with 85% of the pool locked, and an earlier build of this app, which reached 88%, closed on it without an error (firmware 8.26). Whether that was the cause isn't known. Garmin's simulator has 3 MB, so there the app stops while it loads. A town cut down to fit runs there, with pale boxes round the trees and lamps, because that simulator multiplies clear pixels by its own rule.
+- **Memory.** The buffers peak at 6.1 of the watch's 8 MB graphics pool in `mj`, over a 100-second tour, a flight and a whole round. The watch once restarted with 85% of the pool locked, and an earlier build of this app, which reached 88%, closed on it without an error (firmware 8.26). Whether that was the cause isn't known. Garmin's simulator has 3 MB, so there the app stops while it loads. A town cut down to fit runs there, with pale boxes round the trees and lamps, because that simulator multiplies clear pixels by its own rule.
 - **Seams.** A thin dark line shows along the diagonal of a wall in `mj`, where the edge of one triangle fades out. Right over a roof, a faint tuft up to about 30 pixels high can show on the ridge where two columns meet. How the watch blends such an edge hasn't been measured.
 - **Under another app.** The watch suspends an app that another one covers, with its graphics memory. After 1.5 seconds the town gives its memory back, and it loads again with Pip where it was. If there is too little memory, it waits instead of stopping.
 - **Held buttons.** The watch has its own shortcuts on held buttons and on pairs of them, and those cover the game. So a tap is enough for every button here.
-- **Size.** The release PRG is 7.7 MB, most of it paint.
+- **Size.** The release PRG is 8.0 MB, most of it paint.
 
 ## Build
 
@@ -81,6 +92,7 @@ B="blender -b --factory-startup --python demos/tilewind-3d/art"
 python3 demos/tilewind-3d/art/faces.py
 $B/far.py -- pictures
 $B/hero.py
+$B/pigs.py
 for s in 0 1 2; do $B/town.py -- pictures $s 3 & done; wait
 uv run demos/tilewind-3d/art/bake.py
 ```

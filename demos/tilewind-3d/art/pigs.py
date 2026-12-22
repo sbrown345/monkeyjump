@@ -45,6 +45,9 @@ def pig(nod=0.0, swing=0.0, ears=0.0):
     bell = Move((0, 0.47, 0.27)) @ R(swing, "Y")
     P.lathe("brass", [(0.03, 0), (0.065, -0.03), (0.085, -0.12), (0.125, -0.18), (0.105, -0.182)], bell)
     P.ball("dark", 0.036, bell @ Move((0, 0, -0.195)))
+    P.ball("mud", 0.56, Move((0, -0.02, 0.06)), (0.95, 1.2, 0.13))
+    for x, y, r in ((0.42, 0.3, 0.12), (-0.4, 0.42, 0.10), (-0.46, -0.3, 0.13), (0.3, -0.55, 0.11)):
+        P.ball("wet", r, Move((x, y, 0.1)), (1.4, 1.2, 0.4))
 
 
 def letter():
@@ -92,4 +95,4 @@ for n, pose in enumerate(POSES):
         shoot(f"Pig{view}x{n}", T.PIG_WIDE, T.PIG_TALL, T.PIG_FOOT)
 wipe()
 letter()
-shoot("Letter", 0.8, 0.7, 40)
+shoot("Letter", 0.8, 0.7, 50)
