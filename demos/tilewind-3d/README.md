@@ -2,6 +2,10 @@
 
 Walk and fly anywhere in a small 3D town on the fēnix 9 Pro 51 mm. [Tilewind Town](../tilewind-town) bends pre-rendered panoramas, so its edges swim as you walk. This town has none: the watch draws every wall, roof and paving stone where it is, from the camera you steer, and straight lines stay straight.
 
+![The town by day from the air, then at golden hour, dusk and night](../../assets/tilewind-3d-hours.png)
+
+[Watch it (MP4)](../../assets/tilewind-3d.mp4): a flight over the roofs, then the town's own tour from golden hour to night. It was recorded in `mj`, in two takes.
+
 It tours itself from launch. Press anything to take over. After 25 seconds of standing still, the tour goes on. There are 23 stars, and 8 of them are up among the roofs.
 
 | Control | What it does |

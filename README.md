@@ -18,28 +18,33 @@ The games and watch apps here are experiments. I built them to see how far I cou
 <br clear="right">
 
 <p align="center">
+  <a href="assets/tilewind-3d.mp4"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/tilewind-3d.png">
+    <img src="assets/preview/tilewind-3d.png" width="39%" alt="Tilewind 3D. A small hero flies past a fountain and over the roofs of a town, then walks its streets at golden hour, dusk and night.">
+  </picture></a>
   <a href="assets/polarity.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/polarity.png">
-    <img src="assets/preview/polarity.png" width="32%" alt="Polarity. Hana launches a beam across the arena at Kaiden.">
+    <img src="assets/preview/polarity.png" width="39%" alt="Polarity. Hana launches a beam across the arena at Kaiden.">
   </picture></a>
   <a href="assets/rooklight.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/rooklight.png">
-    <img src="assets/preview/rooklight.png" width="32%" alt="Rooklight. The board rotates as the camera swoops down to the black king and pulls back.">
+    <img src="assets/preview/rooklight.png" width="39%" alt="Rooklight. The board rotates as the camera swoops down to the black king and pulls back.">
   </picture></a>
   <a href="assets/astra.mp4"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/astra.png">
-    <img src="assets/preview/astra.png" width="32%" alt="Atelier Astra. The explorer walks across the cathedral court behind pillars as sunlight, shadows, light shafts and water ripples move in real time.">
+    <img src="assets/preview/astra.png" width="39%" alt="Atelier Astra. The explorer walks across the cathedral court behind pillars as sunlight, shadows, light shafts and water ripples move in real time.">
   </picture></a>
 </p>
 
 <p align="center">
-  <a href="assets/polarity.mp4"><strong>Polarity · Special attack</strong></a> &nbsp; · &nbsp;
+  <a href="assets/tilewind-3d.mp4"><strong>Tilewind 3D · Walk and fly anywhere</strong></a> &nbsp; · &nbsp;
+  <a href="assets/polarity.mp4"><strong>Polarity · Special attack</strong></a><br>
   <a href="assets/rooklight.mp4"><strong>Rooklight · Checkmate orbit</strong></a> &nbsp; · &nbsp;
   <a href="assets/astra.mp4"><strong>Atelier Astra · Tap-to-walk &amp; relighting</strong></a><br>
   <img src="assets/compositing.svg" width="304" alt="Pre-rendered art · Composited in real time">
 </p>
 
-The games assemble each frame as you play. **Polarity** layers fighter sprites and beam effects over the arena. **Rooklight** places pre-rendered pieces on the board using the actual checkmate position. **[Atelier Astra](demos/atelier-astra)** walks the explorer to tapped ground behind pillars, relights both scene and character with palette swaps, and adds coloured light shafts, rippling water reflections and wrist-tilted prism sheen.
+The games assemble each frame as you play. **[Tilewind 3D](demos/tilewind-3d)** draws a whole town from the camera you steer, and [it needs no 3D hardware](#a-3d-town-on-a-watch-with-no-3d). **Polarity** layers fighter sprites and beam effects over the arena. **Rooklight** places pre-rendered pieces on the board using the actual checkmate position. **[Atelier Astra](demos/atelier-astra)** walks the explorer to tapped ground behind pillars, relights both scene and character with palette swaps, and adds coloured light shafts, rippling water reflections and wrist-tilted prism sheen.
 
 Open a preview for the full-size MP4. I recorded these [projects](#built-with-monkeyjump) in `mj`, with the zoom locked and camera shake off for Polarity.
 
@@ -160,6 +165,18 @@ Here, **exit code 2 is the expected result**. START saves the setting. On the se
 The fēnix 9 Pro is the watch behind the timing model. Other devices borrow its costs. Use those runs to compare changes, and [check the result on the target watch](#measuring-the-real-watch-mj-probe).
 
 ## Built with monkeyjump
+
+### A 3D town on a watch with no 3D
+
+<a href="assets/tilewind-3d.mp4"><img src="assets/tilewind-3d-hours.png" alt="Four views of the town: flying past the fountain by day, then walking at golden hour, dusk and night with the lamps lit."></a>
+
+**[Tilewind 3D · Fly over the roofs, then walk until night (MP4, 36 seconds)](assets/tilewind-3d.mp4)**
+
+Walk down any street in [Tilewind 3D](demos/tilewind-3d), or leap and fly onto a roof. There is no set path. Connect IQ has no 3D drawing calls, but it can stretch and shear flat pictures. So the watch cuts each wall into triangles and lays the paving out in strips, every frame, for wherever you stand.
+
+Tap the sky for the next hour. The walls are stored once as plain paint, made in Blender. Each hour adds one sheet of light for the whole town, and the watch multiplies the two. That brings sunset, lamplight and glowing windows without painting the town again for each hour.
+
+It runs on my fēnix 9 Pro. `mj` predicts 12 to 22 fps, depending on how much of the town is in view, and I haven't timed it on the watch. [How it draws a town](demos/tilewind-3d#how-it-draws-a-town) · [Build it](demos/tilewind-3d#build)
 
 ### Starwake Grand Prix
 
