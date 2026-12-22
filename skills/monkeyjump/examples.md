@@ -9,6 +9,7 @@ To start from a whole demo, run `mj new <dir> --from <folder in demos/>`. It mak
 | You want | Start from | Read |
 | --- | --- | --- |
 | An analog watch face that scales to the screen, with a dim low-power mode that moves each minute and rests alternate rows against AMOLED burn-in | [Station](https://github.com/sbrown345/monkeyjump/tree/main/demos/station) | `source/StationView.mc` (`drawSleep`, `moveCentre`, `restRows`) |
+| An app with a glance in the watch's glance list | [Steps](https://github.com/sbrown345/monkeyjump/tree/main/demos/steps) | `source/StepsGlance.mc`, and the `(:glance)` marks in `source/StepsApp.mc` |
 | A first-person view drawn in columns (walls, mazes, corridors) | [RayCrawl](https://github.com/sbrown345/monkeyjump/tree/main/demos/raycrawl) | `source/RayCrawl.mc` |
 | A whole game on that: sprites behind walls, enemies, doors, a HUD, art drawn in code, and a script that plays it to the end | [Duat](https://github.com/sbrown345/monkeyjump/tree/main/demos/duat) | `source/Duat.mc`, `source/Art.mc`, the README's `duat-play.ts` |
 | A 3D scene too slow to draw in one frame, built in slices behind a double buffer | [Lantern Camera](https://github.com/sbrown345/monkeyjump/tree/main/demos/lantern-camera) | `source/Lantern.mc` (`recenter`, `renderSlice`) |

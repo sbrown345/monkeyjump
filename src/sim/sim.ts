@@ -1082,6 +1082,7 @@ export class Simulator implements SimHost {
     }
     const child = new Simulator(this.prgBytes, { ...this.opts, child: true, process, system: this.sys, profile: this.profile, storage: undefined, storageFile: undefined, phone: undefined, lte: undefined, wallClock: false, frameTrace: undefined, perfTrace: undefined, profileCode: false, assume: undefined });
     child.storage = this.storage;
+    child.watch = this.watch;
     child.storageFile = this.storageFile;
     child.phone = this.phone;
     child.lte = this.lte ? { net: this.lte.net, state: "standby", lastUseUs: 0, onUpdate: null } : null;

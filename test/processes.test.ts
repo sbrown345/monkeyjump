@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
@@ -168,4 +168,17 @@ test("run alone, a service that never exits is stopped at 30 s and one that exit
   expect(alone({}, "wait 1s").ended).toBe("Background.exit");
   expect(alone({ mode: "hang" }, "wait 5s").ended).toMatch(/^still running/);
   expect(alone({ mode: "hang" }, "wait 40s")).toMatchObject({ ended: "stopped at the 30 s limit", ranMs: 30000 });
+});
+
+test("a glance reads what the watch measures now, not what it measured when the app started", () => {
+  const prg = join(tmp, "Steps.prg"), built = buildCold(join(ROOT, "demos", "steps"), { out: prg });
+  if (!built.ok) throw new Error(built.raw);
+  const glanceAfter = (...steps: string[]) => {
+    const png = join(tmp, "steps.png"), s = new Session(prg);
+    s.start();
+    for (const step of [...steps, `glance ${png}`]) s.step(step);
+    expect(s.sim.crash).toBeNull();
+    return Bun.hash(readFileSync(png));
+  };
+  expect(glanceAfter("wait 1s", "state steps 6420")).not.toBe(glanceAfter("wait 1s"));
 });

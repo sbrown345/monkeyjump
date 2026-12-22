@@ -225,12 +225,25 @@ function dropSecond() {
   other.root.remove();
 }
 
-function restart(seat: Seat, notification?: NotificationLaunch) {
+function restart(seat: Seat, notification?: NotificationLaunch, storage = seat.storageNow()) {
   if (deck.replaying) return;
   speaker.halt();
-  launch(seat, seat.storageNow(), notification);
+  launch(seat, storage, notification);
   if (seat === selected) debug?.restarted();
   nextTick();
+}
+
+function restartByHand(seat: Seat) {
+  if (deck.replaying) return;
+  const which = seats.length > 1 ? `Watch ${seats.indexOf(seat) + 1}` : info.title;
+  if (seat.showsGlance) showGlance(seat);
+  else restart(seat);
+  if (!seat.sim.storage.size) return tell(`${which} restarted.`);
+  tell(`${which} restarted. What it saved is still there.`, { label: "Erase and start over", run: () => {
+    restart(seat, undefined, info.storage ?? {});
+    seat.save();
+    tell(`${which} started over.`);
+  } });
 }
 
 function select(seat: Seat) {
@@ -423,9 +436,15 @@ byId("simulated", HTMLButtonElement).addEventListener("click", () => { if (debug
 
 let noted = 0;
 
-function tell(text: string) {
+function tell(text: string, offer?: { label: string; run(): void }) {
   clearTimeout(noted);
   note.textContent = text;
+  if (offer) {
+    const button = document.createElement("button");
+    button.textContent = offer.label;
+    button.addEventListener("click", offer.run);
+    note.append(button);
+  }
   note.hidden = !text;
   noted = window.setTimeout(() => { note.hidden = true; }, NOTE_MS);
 }
@@ -451,6 +470,7 @@ async function film() {
 record.hidden = !Clip.supported;
 record.addEventListener("click", () => void film());
 byId("picture", HTMLButtonElement).addEventListener("click", picture);
+byId("restart", HTMLButtonElement).addEventListener("click", () => restartByHand(selected));
 
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target !== volume && e.target.matches("input, textarea, select");
 
