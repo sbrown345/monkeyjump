@@ -17,7 +17,7 @@ import { Recorder } from "../src/sim/record.ts";
 import { FrameTrace, type DrawDetails } from "../src/sim/frame-trace.ts";
 import { PerfTrace } from "../src/sim/perf-trace.ts";
 import { decodeWav, mixSoundtrack, type Pcm } from "../src/sim/sound.ts";
-import { ciqHome, DEFAULT_DEVICE, loadProfile, timingsFrom, type Cost } from "../src/sim/profile.ts";
+import { ciqHome, DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, timingsFrom, type Cost } from "../src/sim/profile.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { sprintf } from "../src/toybox/lang.ts";
 import { opClass } from "../src/sim/op-class.ts";
@@ -590,7 +590,7 @@ describe("devices", () => {
     expect(s.sim.log.map((l) => l.text).slice(0, expected.length)).toEqual(expected);
     expect(s.sim.crash).toBeNull();
     const p = s.sim.perf();
-    expect(p.costsFrom).toBe(DEFAULT_DEVICE);
+    expect(p.costsFrom).toBe(MEASURED_DEVICE);
     expect(p.estimatedShare).toBe(1);
     expect(s.sim.warnings.some((w) => w.kind === "device" && w.text.includes("no measured profile"))).toBe(true);
   });

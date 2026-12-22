@@ -6,7 +6,7 @@ import { buildAsync } from "../build/build.ts";
 import { USER_KEY } from "../build/keys.ts";
 import { Session } from "../session.ts";
 import { firmwareNotice } from "../device/firmware.ts";
-import { ciqHome, DEFAULT_DEVICE, deviceInstalled, formatButtons, formatTier, loadProfile, sdkPath, timingsFrom } from "../sim/profile.ts";
+import { ciqHome, DEFAULT_DEVICE, deviceInstalled, formatButtons, formatTier, loadProfile, MEASURED_DEVICE, sdkPath, timingsFrom } from "../sim/profile.ts";
 import { hasPodman, linuxSimulator, missingLibraries } from "../tools/garmin-sim.ts";
 import { newApp } from "./new.ts";
 import { appDir, chooseDevice } from "./project.ts";
@@ -67,14 +67,14 @@ function checkDevices(ids: string[]): Check[] {
   const dir = join(ciqHome(), "Devices");
   if (!ids.length) return [fail("devices", `none in ${dir}`, "download your watches in Garmin's SDK Manager")];
   const checks = [ok("devices", `${ids.length} installed: ${ids.join(", ")}`)];
-  if (!ids.includes(DEFAULT_DEVICE)) checks.push(warn("devices", `${DEFAULT_DEVICE}, the measured watch, isn't installed`, `download ${DEFAULT_DEVICE} in Garmin's SDK Manager: its costs are the ones every timing uses`));
+  if (!ids.includes(MEASURED_DEVICE)) checks.push(warn("devices", `${MEASURED_DEVICE}, the measured watch, isn't installed`, `download ${MEASURED_DEVICE} in Garmin's SDK Manager: its costs are the ones every timing uses`));
   if (!existsSync(join(ciqHome(), "Fonts"))) checks.push(fail("fonts", `no ${join(ciqHome(), "Fonts")}`, "download the device fonts in Garmin's SDK Manager: mj draws text with them"));
-  else if (ids.includes(DEFAULT_DEVICE)) checks.push(checkTimings());
+  else if (ids.includes(MEASURED_DEVICE)) checks.push(checkTimings());
   return checks;
 }
 
 function checkTimings(): Check {
-  const profile = loadProfile(DEFAULT_DEVICE);
+  const profile = loadProfile(MEASURED_DEVICE);
   const notice = firmwareNotice(profile);
   return notice ? warn("timings", timingsFrom(profile), notice) : ok("timings", timingsFrom(profile));
 }

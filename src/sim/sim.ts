@@ -130,6 +130,8 @@ export interface SimOptions {
   profile?: Profile;
   deviceId?: string;
   ciq?: string; // emulate an older API level (firmware)
+  api?: ApiIndex;
+  apiSymbols?: Map<number, string>;
   randomSeed?: number; // where Math.rand starts until the app calls srand
   storageFile?: string; // persist Application.Storage across runs
   storage?: Record<string, unknown>;
@@ -301,9 +303,9 @@ export class Simulator implements SimHost {
     this.sys = opts.system ?? newAppSystem();
     this.prg = parsePrg(prgBytes);
     this.profile = opts.profile ?? loadProfile(opts.deviceId);
-    enrichPrg(this.prg, opts.prgPath ?? null, this.profile.id);
+    enrichPrg(this.prg, opts.prgPath ?? null, this.profile.id, opts.apiSymbols);
     if (this.profile.memSizes) Object.assign(this.mem, this.profile.memSizes);
-    this.api = loadApi();
+    this.api = opts.api ?? loadApi();
     this.ciq = opts.ciq ?? this.profile.ciqVersion;
     this.vm = new VM(this.prg);
     this.vm.host = this;

@@ -22,7 +22,7 @@ export interface NewApp {
 
 const MIN_API = "3.2.0";
 
-function className(name: string): string {
+export function className(name: string): string {
   const words = name.match(/[A-Za-z0-9]+/g) ?? [];
   const joined = words.map((w) => w[0]!.toUpperCase() + w.slice(1)).join("");
   if (!/^[A-Za-z]/.test(joined)) throw new Error(`"${name}" doesn't make a Monkey C class name: pass --name with a name that starts with a letter`);
@@ -399,22 +399,26 @@ export function nextRunCommand(cls: string, appType: AppType): { run: string; pe
   };
 }
 
-function agentsMd(cls: string, appType: AppType): string {
-  const cmds = nextRunCommand(cls, appType);
+interface AgentsPage { cls: string; type: string; prg: string; splitRelease: boolean; diagnostics: boolean; run: string; perf: string; perfSuite: boolean }
+
+export function agentsMd({ cls, type, prg, splitRelease, diagnostics, run, perf, perfSuite }: AgentsPage): string {
   return `# ${cls}
 
-A Garmin Connect IQ ${appType}, built and checked with mj (monkeyjump), a headless watch simulator. Before changing it, read the monkeyjump skill: \`skills/monkeyjump/SKILL.md\` in the folder \`mj version\` prints.
+A Garmin Connect IQ ${type}, built and checked with mj (monkeyjump), a headless watch simulator. Before changing it, read the monkeyjump skill: \`skills/monkeyjump/SKILL.md\` in the folder \`mj version\` prints.
 
-- Debug build: \`mj build .\`. Release build: \`mj build . --release\` (uses \`release.jungle\`, writes \`bin/release/${cls}.prg\`).
-- Run and look: \`${cmds.run}\`.
-- Time it: \`${cmds.perf}\`. Keep a gain with \`mj perf-suite perf.json --write\`.
-- Diagnostics (\`println\`, counters) go inside \`if (DIAGNOSTICS)\`, which the release build compiles out.
-`;
+- Debug build: \`mj build .\`. Release build: \`mj build . --release\` (${splitRelease ? "uses \`release.jungle\`, " : ""}writes \`${prg}\`).
+- Run and look: \`${run}\`.
+- Time it: \`${perf}\`.${perfSuite ? " Keep a gain with \`mj perf-suite perf.json --write\`." : ""}
+${diagnostics ? "- Diagnostics (\`println\`, counters) go inside \`if (DIAGNOSTICS)\`, which the release build compiles out.\n" : ""}`;
+}
+
+export function requireEmpty(dir: string) {
+  if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir} isn't empty: mj new makes a new app in an empty or missing folder`);
 }
 
 export function newApp(target: string, o: NewAppOptions = {}): NewApp {
   const dir = resolve(target);
-  if (existsSync(dir) && readdirSync(dir).length) throw new Error(`${dir} isn't empty: mj new makes a new app in an empty or missing folder`);
+  requireEmpty(dir);
   const rawType = o.type ?? "watchapp";
   const appType: AppType = (rawType as string) === "watch-app" ? "watchapp" : rawType;
   if (!["watchapp", "watchface", "datafield", "glance"].includes(appType)) {
@@ -436,7 +440,7 @@ export function newApp(target: string, o: NewAppOptions = {}): NewApp {
     ...sources(cls, appType),
     "perf.json": `${JSON.stringify({ prg: `bin/release/${cls}.prg`, baselines: "perf", scenarios: [perfScenario(appType)] }, null, 2)}\n`,
     ".gitignore": "bin/\nout/\n",
-    "AGENTS.md": agentsMd(cls, appType),
+    "AGENTS.md": agentsMd({ cls, type: appType, prg: `bin/release/${cls}.prg`, splitRelease: true, diagnostics: true, perfSuite: true, ...nextRunCommand(cls, appType) }),
     "CLAUDE.md": "@AGENTS.md\n",
   };
   for (const [path, content] of Object.entries(files)) {

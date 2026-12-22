@@ -3,7 +3,9 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
+import { harvestedApiSymbols } from "../src/prg/debugxml.ts";
 import { Session } from "../src/session.ts";
+import { loadApi } from "../src/api/apimir.ts";
 import type { NotificationLaunch } from "../src/toybox/background.ts";
 import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp } from "../src/web/bundle.ts";
@@ -146,4 +148,11 @@ test("DevTools knows what an app can be given", () => {
   expect(rest).toEqual({ heading: true, service: false, notifies: false });
   expect(knobs).toEqual(expect.arrayContaining(["heading", "profile.weight", "profile.birthYear", "heartRateZones", "history.heartRate"]));
   expect(knobs).not.toContain("history.stress");
+});
+
+test("opening an exported page leaves the API names of every other simulator alone", () => {
+  page("watchdata");
+  expect(harvestedApiSymbols().size).toBeGreaterThan(0);
+  expect([...harvestedApiSymbols().values()]).toContain("Toybox_Application");
+  expect(loadApi().scopes["Toybox.Graphics.Dc"]!.drawText!.signature).toContain(" as ");
 });

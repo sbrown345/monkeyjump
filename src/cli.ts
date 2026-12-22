@@ -30,6 +30,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
   mj new <dir> [--name Name] [--type watchapp|watchface|datafield|glance] [--device ID[,ID…]]
                                                  a new Connect IQ app: debug and release builds, a perf suite,
                                                  AGENTS.md for coding agents
+  mj new <dir> --from DEMO [--name Name]         your own copy of a demo: its name, class, app IDs and PRG are new
   mj build [dir] [--release] [--device ID] [--try] [--cold] [--typecheck 0-3]  compile with monkeyc; warm JVM after the first build
         [--jungle F.jungle] [--out F.prg]       pick the jungle file and where the PRG goes
                                                  (--try builds for an installed device missing from manifest.xml;
@@ -509,7 +510,18 @@ async function main() {
       return;
     }
     case "new": {
-      if (!pos[0]) throw new Error("usage: mj new <dir> [--name Name] [--type watchapp|watchface|datafield|glance] [--device ID[,ID…]]");
+      if (!pos[0]) throw new Error("usage: mj new <dir> [--name Name] [--type watchapp|watchface|datafield|glance] [--device ID[,ID…]] | mj new <dir> --from DEMO [--name Name]");
+      if (flags.from !== undefined) {
+        if (flags.type !== undefined || flags.device !== undefined) throw new Error("--from keeps the demo's type and watches: leave out --type and --device, and edit manifest.xml for other watches");
+        const { remixDemo } = await import("./app/remix.ts");
+        const app = remixDemo(pos[0], String(flags.from), flags.name as string | undefined);
+        if (json) return console.log(JSON.stringify(app, null, 2));
+        const at = relative(process.cwd(), app.dir) || ".";
+        console.log(`made ${app.title} from the ${app.from} demo in ${at}, with its own app IDs, for ${app.devices.join(", ")}`);
+        if (app.leftOut.length) console.log(`left in demos/${app.from}: ${app.leftOut.join(", ")} (scripts and source art that only run inside monkeyjump)`);
+        console.log(`\nnext:\n  cd ${at}\n  mj build .\n  mj run . "wait 2s; shot out/start.png"\n  mj web . out/${app.name}.html --build --release`);
+        return;
+      }
       const { newApp, nextRunCommand } = await import("./app/new.ts");
       const app = newApp(pos[0], {
         name: flags.name as string | undefined,

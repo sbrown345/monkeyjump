@@ -10,7 +10,7 @@ import { unpackApp, unzipWithin, type WebApp } from "../web/bundle.ts";
 import { Recorder } from "../web/debug/recorder.ts";
 import { frameText, type SavedTape } from "../web/debug/report.ts";
 import { OPEN_FONT, packWebApp } from "../web/export.ts";
-import { launcher } from "../web/launch.ts";
+import { bundledApi, launcher } from "../web/launch.ts";
 import { Deck, type Moment } from "../web/tape.ts";
 
 export interface ReplayOptions {
@@ -92,7 +92,7 @@ export function replayReport(path: string, { app: newer, atMs, draws, onPrint }:
     recorder?.detach();
     const [sim, ...others] = deck.sims;
     if (!sim) throw new Error(`${path} holds no recording`);
-    const options = { profile: sim.profile, ciq: app.info.ciq, logFile: false };
+    const options = { profile: sim.profile, ...bundledApi(app.info), ciq: app.info.ciq, logFile: false };
     const session = new Session(prgPath ?? ownPrg, options, sim);
     for (const other of others) session.peers.push(new Session(prgPath ?? ownPrg, options, other));
     for (const { sim: played } of [session, ...session.peers]) played.onPrint = undefined;

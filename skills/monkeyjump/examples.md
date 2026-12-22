@@ -4,6 +4,8 @@ monkeyjump's `demos/` folder holds complete apps, each written around what the f
 
 `mj version` prints mj's source folder, so with a checkout the demos are in its `demos/`. Otherwise read them on GitHub.
 
+To start from a whole demo, run `mj new <dir> --from <folder in demos/>`. It makes a copy that builds outside monkeyjump, with its own name and app IDs.
+
 | You want | Start from | Read |
 | --- | --- | --- |
 | An analog watch face that scales to the screen, with a dim low-power mode | [Station](https://github.com/sbrown345/monkeyjump/tree/main/demos/station) | `source/StationView.mc` |

@@ -1,7 +1,7 @@
 // Device profile: screen, limits and the cost table that turns work into
 // watch time. Hardware facts come from the SDK's device folder; costs come
 // from profiles/<device>.json, which `mj lab read` / `mj probe read` write
-// from runs on that watch. Only DEFAULT_DEVICE has one so far: other devices
+// from runs on that watch. Only MEASURED_DEVICE has one so far: other devices
 // borrow its costs and say so (Profile.costsFrom, Profile.gaps).
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -12,8 +12,9 @@ import { applyBoost, parseBoost, type Boost } from "./boost.ts";
 import type { FontSpec } from "../gfx/font.ts";
 import type { Packing } from "./resources.ts";
 
-// The watch every default points at, and the only one measured so far.
-export const DEFAULT_DEVICE = "fenix9pro51mm";
+// The only watch measured so far. A fork may change DEFAULT_DEVICE, but not whose costs others borrow.
+export const MEASURED_DEVICE = "fenix9pro51mm";
+export const DEFAULT_DEVICE: string = MEASURED_DEVICE;
 
 // The fenix 9 Pro keeps the current .TXT and one rotated .BAK.
 export const WATCH_LOG_FILE_KB = 64;
@@ -547,10 +548,10 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   const part = compiler.partNumbers?.[0];
   const fw = part?.firmwareVersion ?? 0;
   // Device facts (font heights, limits, heap sizes) come only from this
-  // device's own runs; costs fall back to DEFAULT_DEVICE's, labelled.
+  // device's own runs; costs fall back to MEASURED_DEVICE's, labelled.
   const cal = readCalibration(deviceId) ?? {};
-  const costsFrom = cal.costs ? deviceId : DEFAULT_DEVICE;
-  if (costsFrom !== deviceId) gaps.push(`it has no measured profile (profiles/${deviceId}.json), so timings use the ${DEFAULT_DEVICE}'s costs: treat fps and frame ms as guesses`);
+  const costsFrom = cal.costs ? deviceId : MEASURED_DEVICE;
+  if (costsFrom !== deviceId) gaps.push(`it has no measured profile (profiles/${deviceId}.json), so timings use the ${MEASURED_DEVICE}'s costs: treat fps and frame ms as guesses`);
   const source = costsFrom === deviceId ? cal : readCalibration(costsFrom);
   const measured = source?.costs;
   const costs = { ...COSTS };
@@ -570,8 +571,8 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     }
   }
   if (!costs["Gpu.frameStart"]) {
-    for (const [k, v] of Object.entries(readCalibration(DEFAULT_DEVICE)?.costs ?? {})) if (k.startsWith("Gpu.")) costs[k] = { ...(v as Cost), source: "estimate" };
-    gaps.push(`MJ Speed hasn't run on it, so the GPU's share of a frame uses the ${DEFAULT_DEVICE}'s costs`);
+    for (const [k, v] of Object.entries(readCalibration(MEASURED_DEVICE)?.costs ?? {})) if (k.startsWith("Gpu.")) costs[k] = { ...(v as Cost), source: "estimate" };
+    gaps.push(`MJ Speed hasn't run on it, so the GPU's share of a frame uses the ${MEASURED_DEVICE}'s costs`);
   }
   const { raw: plain, ...packed } = DECODE_COST;
   if (costs[plain]) for (const key of Object.values(packed)) costs[key] ??= { ...costs[plain], source: "estimate", note: "Extrapolated from the default bitmap packing until MJ Film measures this one." };

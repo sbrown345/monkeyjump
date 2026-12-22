@@ -9,4 +9,33 @@ monkeyjump is a personal project. Issues and pull requests are welcome, but I ma
 - **No Garmin files in the repo.** No SDK files, device files or fonts, and no game data from other apps.
 - **Measured numbers come from a watch.** Say which watch and firmware a timing is from.
 
-[AGENTS.md](AGENTS.md) has the setup and checks.
+[AGENTS.md](AGENTS.md) has the checks. The sections it marks as the owner's (landing on `main` and the plug-in routine for the watch) don't apply to a fork.
+
+## Checks
+
+Run `bunx tsc --noEmit -p .` and `bun run test` before you push. The tests need the Connect IQ SDK, because they build apps with it. CI has no SDK, so it runs the type check and only the tests that need no SDK. A green CI run doesn't mean the full suite passed.
+
+## Keep a fork up to date
+
+```sh
+git remote add upstream https://github.com/sbrown345/monkeyjump.git   # once
+git fetch upstream
+git merge upstream/main
+bun install
+```
+
+Merge rather than rebase, so you can push your fork's `main` without forcing it. Put new code in new files where you can: `README.md`, `src/cli.ts` and `test/comment-baseline.json` change often upstream. If the comment counts disagree after a merge, run `bun tools/comments.ts --write-baseline`.
+
+To change only an app, you don't need a fork. `mj new <dir> --from <demo>` makes a copy outside this repo.
+
+## Add a script step or a command
+
+There is no plugin system, so both are edits to core files.
+
+- **A script step** is a `case` in `src/session.ts`. If it changes the simulation, add its name to `JOURNALED` there, or checkpoints and replays skip it.
+- **A command** is a `case` in `src/cli.ts`. Put its code in its own file and import it there. Add new flags to `BOOLEAN_FLAGS` or `VALUE_FLAGS`.
+- For both, update `HELP` in `src/cli.ts` and the README's "Script steps" or "Commands". Add a test that runs it on a fixture. If agents should use it, add it to `skills/monkeyjump/` too.
+
+## Use another watch by default
+
+`--device ID` picks a watch for one command, and an app's manifest picks it for that app. To change the default everywhere, edit `DEFAULT_DEVICE` in `src/sim/profile.ts`. Leave `MEASURED_DEVICE` alone: it names the watch whose timings the others borrow. Some tests expect the original default and will fail.

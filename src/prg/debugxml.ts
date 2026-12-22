@@ -67,7 +67,7 @@ export function apiSymbols(deviceId: string): Map<number, string> {
   return m;
 }
 
-export function enrichPrg(prg: Prg, prgPath: string | null, deviceId: string) {
+export function enrichPrg(prg: Prg, prgPath: string | null, deviceId: string, bundled?: Map<number, string>) {
   const add = (id: number, name: string) => {
     if (!prg.symbols.has(id)) prg.symbols.set(id, name);
     if (!prg.symbolIds.has(name)) prg.symbolIds.set(name, id);
@@ -79,8 +79,8 @@ export function enrichPrg(prg: Prg, prgPath: string | null, deviceId: string) {
     if (prg.lines.length === 0) prg.lines = readLines(xml, prg);
     prg.locals = readLocals(xml, prg);
   }
-  for (const [id, name] of apiSymbols(deviceId)) add(id, name);
-  if (!prg.symbolIds.has("Toybox_Application")) for (const [id, name] of harvestedApiSymbols()) add(id, name);
+  for (const [id, name] of bundled ?? apiSymbols(deviceId)) add(id, name);
+  if (!bundled && !prg.symbolIds.has("Toybox_Application")) for (const [id, name] of harvestedApiSymbols()) add(id, name);
 }
 
 // The full API symbol table (including generated names like
@@ -94,10 +94,6 @@ import { DEFAULT_DEVICE, sdkPath } from "../sim/profile.ts";
 import { ensureDevKey } from "../build/keys.ts";
 
 let harvested: Map<number, string> | null = null;
-export function useApiSymbols(deviceId: string, symbols: Map<number, string>) {
-  apiCache.set(deviceId, symbols);
-  harvested = symbols;
-}
 export function harvestedApiSymbols(): Map<number, string> {
   if (harvested) return harvested;
   const sdk = sdkPath();

@@ -91,3 +91,42 @@ test("a manifest's commented-out watches don't count, and attributes may use eit
   expect(m?.products).toEqual([DEFAULT_DEVICE]);
   expect(m?.type).toBe("watch-app");
 });
+
+const manifestOf = (dir: string, file = "manifest.xml") => /id="([0-9a-f]{32})".*?entry="(\w+)"/.exec(readFileSync(join(dir, file), "utf8"))!.slice(1);
+const run = (cwd: string, ...args: string[]) => {
+  const r = Bun.spawnSync(["bun", CLI, ...args], { cwd });
+  return { code: r.exitCode, text: r.stdout.toString() + r.stderr.toString() };
+};
+
+test("mj new --from makes a demo into a separate app that builds, plays and exports outside the repo", () => {
+  const demo = join(import.meta.dir, "..", "demos", "firebridge"), copy = join(tmp, "ice-bridge");
+  const made = run(tmp, "new", copy, "--from", "firebridge");
+  expect(made.text).toContain("made Ice Bridge from the firebridge demo");
+  expect(made.text).toContain("bake.ts");
+  const ids = ["manifest.xml", "manifest-debug.xml"].map((f) => manifestOf(copy, f)[0]);
+  expect(new Set([...ids, ...["manifest.xml", "manifest-debug.xml"].map((f) => manifestOf(demo, f)[0])]).size).toBe(4);
+  expect(manifestOf(copy)[1]).toBe("IceBridgeApp");
+  expect(readFileSync(join(copy, "resources", "strings", "strings.xml"), "utf8")).toContain(">Ice Bridge Debug<");
+  expect(run(copy, "build", ".").text).toContain("IceBridge.prg");
+  expect(run(copy, "run", ".", "wait 1s; tap 330 280; wait 500ms; shot out/start.png", "--quiet").code).toBe(0);
+  expect(run(copy, "web", ".", "out/page.html", "--build", "--release").code).toBe(0);
+  expect(readFileSync(join(copy, "out", "page.html"), "utf8")).toContain("<title>Ice Bridge</title>");
+}, 180_000);
+
+test("a demo that borrows another demo's files brings them along", () => {
+  const copy = join(tmp, "harbour");
+  expect(run(tmp, "new", copy, "--from", "tilewind-3d", "--name", "Harbour Town").code).toBe(0);
+  expect(readFileSync(join(copy, "monkey.jungle"), "utf8")).not.toContain("../");
+  const built = run(copy, "build", ".");
+  expect(built.text).toContain("HarbourTown.prg");
+  expect(built.code).toBe(0);
+}, 120_000);
+
+test("mj new --from names the demos it can copy, and won't take --type or --device", () => {
+  const unknown = run(tmp, "new", join(tmp, "x"), "--from", "nosuchdemo");
+  expect(unknown.code).toBe(1);
+  expect(unknown.text).toContain("firebridge");
+  expect(run(tmp, "new", join(tmp, "x"), "--from", "firebridge", "--type", "watchface").text).toContain("keeps the demo's type");
+  expect(run(tmp, "new", join(tmp, "x"), "--from", "firebridge", "--name", "Fire & Ice").text).toContain("compiler refuses &");
+  expect(existsSync(join(tmp, "x"))).toBe(false);
+});

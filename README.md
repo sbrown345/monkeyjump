@@ -303,7 +303,7 @@ ln -sfn "$PWD/skills/monkeyjump" ~/.agents/skills/monkeyjump
 mj doctor
 ```
 
-`bun link` puts `mj` on your PATH (running this folder's source, so updates here reach every app at once). `skills/monkeyjump/` teaches coding agents the build/run/look loop, debugging, tests, watch performance, release builds, USB pushing and keeping secrets; agents using the skills CLI can also install it with `npx skills add sbrown345/monkeyjump`.
+`bun link` puts `mj` on your PATH (running this folder's source, so `git pull && bun install` here updates mj for every app). `skills/monkeyjump/` teaches coding agents the build/run/look loop, debugging, tests, watch performance, release builds, USB pushing and keeping secrets; agents using the skills CLI can also install it with `npx skills add sbrown345/monkeyjump`.
 
 The skill's first step runs `mj doctor` and walks the user through the remaining prerequisites: the SDK and device files from Garmin's SDK Manager (which need a Garmin account), Java, and libmtp for pushing to the watch.
 
@@ -342,6 +342,24 @@ docker run --rm -v "$PWD":/app -w /app mj-ciq sh -c 'mj build . && mj diff bin/A
 `mj doctor [app dir]` checks the setup first: Bun, the SDK, Java, the device files, the signing key, whether the `mj` on your PATH and the skill point at this checkout, Garmin's simulator, the USB link to the watch, and a build and run of a new app. Given an app (or run in its folder), it also checks the app's watches are installed, says which one mj will use and what mj can't model on it, and whether the app has a release build and a `DIAGNOSTICS` switch. Each problem comes with its fix, and it exits 1 if one stops mj working.
 
 **A new app.** `mj new trail-timer` makes a watch app that builds and runs straight away: a debug manifest and a release manifest with their own app IDs (`monkey.jungle` builds the debug one, `release.jungle` the release), a `DIAGNOSTICS` switch the release build compiles out, an App, View and Delegate that draw and take a button press, a launcher icon at the watch's size, a starter perf suite (`perf.json`), and an `AGENTS.md` that sends coding agents to the skill. `--name "Trail Timer"` sets the class names, `--type watchapp|watchface|datafield|glance` picks the starter template, and `--device fenix847mm,venu3` the watches it targets (the fenix 9 Pro by default). It prints the watch's hardware and the commands to run next.
+
+**Your own version of a demo.** `mj new ice-bridge --from firebridge` copies a demo into a folder of your own:
+
+```sh
+mj new ice-bridge --from firebridge
+cd ice-bridge
+mj build .
+mj run . "wait 2s; shot out/start.png"
+mj web . out/ice-bridge.html --build --release
+```
+
+The copy has its own name, main class, `.prg` name and app IDs, so it installs beside the original on a watch. `--name` sets a name other than the folder's. Then change what you like:
+
+- **Code** is in `source/`, and pictures, sounds and text are in `resources/`. Some demos draw their name in code, so search `source/` for it.
+- **The shared web page's** title, colours and button labels are in `web.json`. A demo without one gets the defaults ([all the settings](#play-an-app-in-a-browser-mj-web)).
+- **The watches it runs on** are listed in `manifest.xml` and `manifest-debug.xml`. Try one that isn't listed with `mj build . --device ID --try`. Some demos need features that other watches lack.
+
+The scripts that made a demo's art stay behind, because they only run inside monkeyjump. The command lists them. Keep `LICENSE-monkeyjump` with the copy. Tic-tac-toe needs two watches, and Convex sync can't be copied this way because it includes a server.
 
 **An app you already have.** Run mj in its folder:
 
@@ -685,6 +703,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 
 | Command | Use |
 | --- | --- |
+| `mj new <dir> --from DEMO [--name N]` | copy a demo as [your own app](#using-mj-with-your-app), with a new name and app IDs |
 | `mj new <dir> [--name N] [--type T] [--device ID,ID]` | scaffold a `watchapp`, `watchface`, `datafield`, or `glance` with debug/release jungles, `DIAGNOSTICS`, starter `perf.json`, and `AGENTS.md` |
 | `mj build [dir] [--release] [--cold] [--device ID] [--try] [--jungle F] [--out F.prg]` | compile; errors as `file:line`. `--jungle` picks a jungle file other than `monkey.jungle` and `--out` where the PRG goes, so a release build can have its own `release.jungle`, manifest and app ID. `--try` compiles for an installed `--device` not yet listed in `manifest.xml`. When monkeyc stops with "A critical error has occurred", the build lists any `new X({ :key => value }) has :member` line, a form that crashes Garmin's compiler. After the first build the compiler stays loaded (0.2–0.6 s a build against 1.2–3 s cold); `--cold` or `MJ_WARM=0` turns that off |
 | `mj run / shot / perf <prg\|dir> [script]` | run headless; `--timeline t.jsonl` writes the run's timeline, `--trace t.json` a [Chrome trace](#debugging-an-app), `--assume Fn=1ms` a [what-if](#profiling-app-code). A directory runs the newest `.prg` in its `bin/` without building, and mj warns (`[stale]`) when a source file is newer than it; `--build` compiles first. `--storage s.json` keeps `Application.Storage` in a file across runs, and `--seed s.json` only reads one. `--state`, `--web`, `--activity` (CSV/GPX), `--ble` (scripted BLE peripheral), `--peer` (ANT peers), `--glance`, and `--background` drive watch state, services, sensors, and other processes. Crashes exit 2; calling a Toybox API that mj doesn't implement prints `Not Implemented in mj` and exits 4 |
@@ -1307,7 +1326,7 @@ My biggest wish is for controls that feel as smooth as the graphics. I can run d
 
 [Watch graphics by example](docs/graphics.md) shows how to light a painting, move a camera and keep a character walking while scenery loads. Start with [Sunflower](demos/sunflower/README.md) for lighting or [Astra Camera](demos/astra-camera/README.md) for perspective. [Atelier Astra](demos/atelier-astra/README.md) combines live effects in three worlds. [Atelier Lab](demos/atelier-lab/README.md) isolates parallax and brush highlights.
 
-Every folder in `demos/` is a complete Connect IQ app to read and copy from. The skill's [examples page](skills/monkeyjump/examples.md) says which one to start from for each kind of view. The apps mj uses to measure the watch and test itself are in `lab/`.
+Every folder in `demos/` is a complete Connect IQ app to read, and [`mj new --from`](#using-mj-with-your-app) turns one into your own app. The skill's [examples page](skills/monkeyjump/examples.md) says which one to start from for each kind of view. The apps mj uses to measure the watch and test itself are in `lab/`.
 
 [Tic-tac-toe](demos/tictactoe) pairs [two watches over ANT](#two-watches-over-ant). The host broadcasts the board and the guest sends moves. Use `--peer` to play both sides in one script and capture both screens together.
 
@@ -1333,7 +1352,7 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the clean-room rule, and [AGENTS.md](AGENTS.md) for setup, checks and measuring a device profile (`profiles/<device>.json` from `mj lab push --device ID` / `mj lab read --device ID`).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the clean-room rule, keeping a fork up to date and adding a script step or command, and [AGENTS.md](AGENTS.md) for the checks and measuring a device profile (`profiles/<device>.json` from `mj lab push --device ID` / `mj lab read --device ID`).
 
 **Speeding up the simulator.** `bun tools/simspeed.ts` runs fixed workloads: MJ Probe's first 120 s (`--probe-seconds N`), its look pages, and the demos and fixtures with a few button presses. Add more devices with `--devices a,b`, and pick workloads by name with `--only TEXT`. For each workload it prints the time spent simulating and a digest of every screen, clock and log line. `--write FILE` saves the digests and times. `--check FILE` compares against a saved file and exits 1 on any changed output, so a speed-up must keep every pixel the same. Wall times on a busy machine vary up to 3× between runs. Compare old and new code by alternating runs, not by one pair.
 
@@ -1344,6 +1363,9 @@ The skill's first step walks an agent through `mj doctor`. Left: fetching the SD
 ## Layout
 
 ```
+src/cli.ts     commands, flags and help
+src/session.ts script steps
+src/app        mj new, mj doctor, an app's manifest and watch
 src/prg        PRG reader, debug-xml symbols, disassembler
 src/vm         values and the bytecode interpreter
 src/toybox     Lang, System/Math/Timer/Time/Sensor/Audio, Graphics, WatchUi/Application

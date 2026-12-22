@@ -1,12 +1,10 @@
 import { join } from "node:path";
-import { useApi } from "../api/apimir.ts";
-import { useApiSymbols } from "../prg/debugxml.ts";
 import type { Prg } from "../prg/reader.ts";
 import { ciqHome } from "../sim/profile.ts";
 import { Simulator } from "../sim/sim.ts";
 import { setWatch } from "../sim/watch.ts";
 import { launchFromNotification, type NotificationLaunch } from "../toybox/background.ts";
-import type { WebApp } from "./bundle.ts";
+import type { AppInfo, WebApp } from "./bundle.ts";
 
 export interface Visitor {
   epochS: number;
@@ -18,16 +16,17 @@ export interface Visitor {
 
 export type Launch = (visitor: Visitor, beside?: Simulator) => Simulator;
 
+export const bundledApi = (info: AppInfo) => ({ api: info.api, apiSymbols: new Map(info.apiSymbols) });
+
 export const pageFontDir = () => join(ciqHome(), "Fonts");
 
 export function launcher({ info, prg, fonts }: WebApp, fontDir: string, keepFont: (path: string, bytes: Uint8Array) => void, debug: Pick<Prg, "lines" | "locals"> | undefined = info.debug): Launch {
   const { profile } = info;
-  useApi(info.api);
-  useApiSymbols(profile.id, new Map(info.apiSymbols));
+  const api = bundledApi(info);
   for (const [name, bytes] of Object.entries(fonts)) keepFont(join(fontDir, name), bytes);
   for (const font of profile.fonts) font.file = join(fontDir, font.file);
   return ({ epochS, timezone, randomSeed, storage = info.storage, notification }, beside) => {
-    const sim = new Simulator(prg, { profile, ciq: info.ciq, storage, randomSeed, logFile: false });
+    const sim = new Simulator(prg, { profile, ...api, ciq: info.ciq, storage, randomSeed, logFile: false });
     if (debug) Object.assign(sim.prg, { lines: debug.lines, locals: debug.locals });
     sim.randomSalt = String(randomSeed);
     sim.epochS = epochS;
