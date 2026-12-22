@@ -107,7 +107,7 @@ export class LayersTab {
       if (!was) return;
       const dx = e.clientX - was.x, dy = e.clientY - was.y;
       const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
-      if (other) this.zoom *= Math.hypot(e.clientX - other.x, e.clientY - other.y) / Math.max(1, Math.hypot(was.x - other.x, was.y - other.y));
+      if (other) this.zoom = Math.max(0.15, Math.min(8, this.zoom * Math.hypot(e.clientX - other.x, e.clientY - other.y) / Math.max(1, Math.hypot(was.x - other.x, was.y - other.y))));
       else if (e.shiftKey || e.buttons & 6) this.pan = { x: this.pan.x + dx, y: this.pan.y + dy };
       else this.turn = { x: Math.max(-89, Math.min(89, this.turn.x - dy * 0.35)), y: this.turn.y + dx * 0.35 };
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });

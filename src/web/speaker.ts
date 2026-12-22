@@ -16,7 +16,7 @@ export class Speaker {
 
   wake() {
     this.ctx ??= new AudioContext();
-    if (this.ctx.state === "suspended") void this.ctx.resume();
+    if (this.ctx.state !== "running") void this.ctx.resume();
   }
 
   // Loudness is heard roughly as the square root of the gain, so squaring makes the slider's middle sound like half.

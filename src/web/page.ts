@@ -1,7 +1,7 @@
 import type { Simulator } from "../sim/sim.ts";
 import type { NotificationLaunch } from "../toybox/background.ts";
 import { agentTools, offerTools } from "./agent.ts";
-import { Clip, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
+import { Clip, homeScreenIcon, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { DebugPanel } from "./debug/debugger.ts";
 import { Gamepads } from "./gamepad.ts";
 import { readKnob } from "./knobs.ts";
@@ -10,6 +10,7 @@ import { WebLink } from "./link.ts";
 import { type Pose, Tilt } from "./motion.ts";
 import { openApp } from "./player.ts";
 import { recall, remember } from "./remember.ts";
+import { ScreenLight } from "./screen-light.ts";
 import { Seat } from "./seat.ts";
 import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
@@ -44,7 +45,7 @@ const { profile, kind } = info;
 const keys = pageKeys(info.keys);
 
 for (const [name, px] of [["--wide", profile.width], ["--tall", profile.height]] as const) document.documentElement.style.setProperty(name, String(px));
-byId("watch-name", HTMLSpanElement).textContent = profile.name;
+for (const name of document.querySelectorAll(".watch-name")) name.textContent = profile.name;
 const shop = document.querySelector<HTMLAnchorElement>("#links .shop");
 if (shop) shop.href = build.dataset.shop!;
 const device = byId("device", HTMLSelectElement);
@@ -73,6 +74,7 @@ const blankRoot = firstRoot.cloneNode(true) as HTMLElement;
 const menuHeldOn = profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn;
 const menuKey = info.menu ? (menuHeldOn === "esc" ? "back" : menuHeldOn) : undefined;
 const speaker = new Speaker();
+const screenLight = new ScreenLight();
 const seats: Seat[] = [];
 const sims = () => seats.map((s) => s.sim).filter(Boolean);
 const said: { atMs: number; text: string }[] = [];
@@ -112,7 +114,7 @@ function addSeat(root: HTMLElement): Seat {
     profile, title: info.title, controls: info.controls, keys: info.keys, menuKey,
     storageKey: number === 1 ? info.storageKey : `${info.storageKey}:${number}`,
     kind, act,
-    touched: (s) => { select(s); speaker.wake(); },
+    touched: select,
     restart,
     openFromGlance: (s) => restart(s),
   });
@@ -134,6 +136,7 @@ function opened(sim: Simulator, number: number) {
     console.log(from + line.text);
     debug?.print(sim, from, line);
   };
+  sim.onVibrate = (pattern) => { if (!deck.replaying && seats[number] === selected) navigator.vibrate?.(pattern); };
   sim.onWeb = (record) => { if (!deck.replaying) link?.hear(record); };
 }
 
@@ -233,7 +236,7 @@ function showSeats() {
   document.body.classList.toggle("two", two);
   second.ariaPressed = String(two);
   chooser.hidden = !two;
-  for (const id of ["choose-keys", "untried"]) byId(id, HTMLElement).hidden = !two;
+  for (const only of document.querySelectorAll<HTMLElement>("#choose-keys, .untried")) only.hidden = !two;
   for (const [i, seat] of seats.entries()) {
     seat.root.classList.toggle("selected", seat === selected);
     chooser.children[i]!.ariaPressed = String(seat === selected);
@@ -301,6 +304,7 @@ function tick(now: number) {
   if (deck.replaying) return;
   const leading = selected.down ? seats.find((s) => !s.down) : selected;
   pads.poll();
+  screenLight.update(!!leading);
   if (!leading) return pads.connected ? nextTick() : undefined;
   if (debug) startedAt += (now - tickedAt) * (debug.frozen ? 1 : 1 - debug.speed);
   const passedS = Math.min(MAX_LAG_MS, now - tickedAt) / 1000;
@@ -375,9 +379,10 @@ function afterRun(seat: Seat, stepping: boolean) {
 byId("sides", HTMLSpanElement).hidden = !profile.touch || "arrowleft" in info.keys || "arrowright" in info.keys;
 for (const hint of document.querySelectorAll<HTMLElement>("[data-shortcut]")) hint.hidden = hint.dataset.shortcut! in info.keys;
 byId("tilt-keys", HTMLSpanElement).hidden = !tiltControl;
-const touchHint = byId("touch", HTMLParagraphElement);
-touchHint.hidden = !profile.touch;
-touchHint.textContent = info.controls.touch ?? "Tap, hold or swipe the screen";
+for (const hint of document.querySelectorAll<HTMLElement>(".touch")) {
+  hint.hidden = !profile.touch;
+  hint.textContent = info.controls.touch ?? "Tap, hold or swipe the screen";
+}
 
 function name(button: HTMLButtonElement, text: string) {
   if (button.textContent !== text) button.textContent = text;
@@ -481,7 +486,7 @@ const releaseAll = () => {
   for (const seat of seats) seat.releaseAll();
 };
 addEventListener("blur", releaseAll);
-addEventListener("contextmenu", (e) => { if ((e as PointerEvent).pointerType !== "mouse") e.preventDefault(); });
+byId("page", HTMLDivElement).addEventListener("contextmenu", (e) => { if ((e as PointerEvent).pointerType !== "mouse") e.preventDefault(); });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   releaseAll();
@@ -510,12 +515,17 @@ function toggleExpand() {
 function toggleFullscreen() {
   if (!document.fullscreenEnabled) return;
   if (document.fullscreenElement) void document.exitFullscreen();
-  else document.documentElement.requestFullscreen().catch((e: unknown) => console.warn(e));
+  else document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch((e: unknown) => console.warn(e));
 }
 
 const SHORTCUTS: Record<string, () => void> = { m: toggleMute, e: toggleExpand, f: toggleFullscreen, p: picture, ...(Clip.supported && { r: () => void film() }), 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
 
 fullscreen.hidden = !document.fullscreenEnabled;
+byId("installs", HTMLParagraphElement).hidden = document.fullscreenEnabled || !matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: standalone)").matches;
+const more = byId("more", HTMLDivElement);
+for (const button of more.querySelectorAll("button")) button.addEventListener("click", () => { if (more.matches(":popover-open")) more.hidePopover(); });
+const icon = document.querySelector<HTMLImageElement>("#icon");
+if (icon) void homeScreenIcon(icon, look.background);
 document.addEventListener("fullscreenchange", fit);
 expand.addEventListener("click", toggleExpand);
 fullscreen.addEventListener("click", toggleFullscreen);
@@ -542,7 +552,8 @@ volume.addEventListener("input", () => setVolume(volume.valueAsNumber));
 // Focus left on the slider would take the arrow keys from the app.
 volume.addEventListener("pointerup", () => volume.blur());
 mute.addEventListener("click", toggleMute);
-for (const control of [mute, volume]) control.addEventListener("pointerdown", () => speaker.wake());
+// A finger allows sound when it lifts, and a mouse when it presses.
+for (const type of ["pointerdown", "pointerup", "touchend"]) addEventListener(type, () => { speaker.wake(); screenLight.extend(); }, true);
 
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, (e) => { if (e.isTrusted) playByAgent(false); }, true);
 if (info.webmcp) offerTools(agentTools({

@@ -397,6 +397,16 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
 
   const Att = vm.nativeModule("Toybox.Attention");
   let toneHeard = false;
+  const onOffMs = (profiles: Value) => {
+    const pattern: number[] = [];
+    for (const p of Array.isArray(profiles) ? profiles : []) {
+      const { a: duty, b: length } = ((p as MObj).nat ?? {}) as { a?: Value; b?: Value }, off = Number(duty) > 0 ? 0 : 1;
+      if (pattern.length % 2 === off) pattern.push(Number(length) || 0);
+      else if (pattern.length) pattern[pattern.length - 1]! += Number(length) || 0;
+      else pattern.push(0, Number(length) || 0);
+    }
+    return pattern;
+  };
   vm.defFns(Att, {
     playTone: (vm, _s, a) => {
       const t = A(a, 0);
@@ -409,8 +419,9 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       sim.note(`[tone] ${t instanceof MDict ? "profile" : vm.str(t)}${muted ? " (silent: the watch's tones setting is off)" : ""}`);
       return null;
     },
-    vibrate: () => {
+    vibrate: (_vm, _s, a) => {
       sim.charge("Attention.vibrate", sim.cost("Attention.vibrate"));
+      sim.onVibrate?.(onOffMs(A(a, 0)));
       return null;
     },
     backlight: (_vm, _s, a) => {

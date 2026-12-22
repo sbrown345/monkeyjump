@@ -1,6 +1,6 @@
 import type { Simulator } from "../../sim/sim.ts";
 import { isStr, MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, type Value } from "../../vm/values.ts";
-import { editInPlace, h } from "./dom.ts";
+import { editInPlace, h, onEdit } from "./dom.ts";
 import type { ProcessList } from "./processes.ts";
 import { modules, type Place, placesIn, readAs, text } from "./values.ts";
 
@@ -47,7 +47,7 @@ export class ObjectTree {
     const out = h("code"), box = h("div", { className: "kids" }), line = h("div", { className: "value" }, h("span", { textContent: place.name }), out);
     const row: Row = { ...place, root: h("div", {}, line, box), out, box, shown: null, holds: null, kids: null };
     line.addEventListener("click", (e) => { if (!(e.target instanceof HTMLInputElement)) this.toggle(row); });
-    out.addEventListener("dblclick", (e) => { e.stopPropagation(); this.edit(row); });
+    onEdit(out, (e) => { if (!row.set || this.opens(row.get())) return; e.stopPropagation(); this.edit(row); });
     return row;
   }
 

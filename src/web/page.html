@@ -16,11 +16,16 @@ and Roboto (Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0, Cop
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
 <meta name="theme-color" content="{{background}}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="{{title}}">
 {{tabIcon}}
 {{card}}
 <style>
 :root { --wide: {{width}}; --tall: {{height}}; {{theme}} --muted: color-mix(in srgb, var(--fg), var(--bg) 30%); --raised: color-mix(in srgb, var(--bg), var(--fg) 13%); --hover: color-mix(in srgb, var(--bg), var(--fg) 20%); }
 * { box-sizing: border-box; }
+html { touch-action: manipulation; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body {
   background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif;
@@ -38,6 +43,11 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 }
 #bar { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); }
 #icon { flex: none; width: 34px; height: 34px; margin-right: 4px; object-fit: contain; }
+#icon, #bar h1 { order: -2; }
+#links, #mute { order: -1; }
+#more { display: contents; color: inherit; }
+#loudness { display: contents; }
+#loudness span, .told, #bar #menu { display: none; }
 #bar h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 #bar button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: none; }
 #bar button:hover { background: var(--raised); }
@@ -65,7 +75,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #chooser button { min-height: 36px; padding: 0 18px; border-radius: 99px; background: none; }
 #chooser [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 #stage { grid-row: 3; position: relative; container: stage / size; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.seat { container: seat / size; }
+.seat { container: seat / size; touch-action: none; }
 .two .seat.selected .watch { outline: 3px solid var(--accent); outline-offset: 3px; }
 .play {
   --shape: calc(var(--wide) / var(--tall)); --most: 700px; --side: clamp(104px, 17cqw, 180px); --gap: clamp(12px, 2.4cqw, 28px); --case: clamp(8px, 2.2cqmin, 16px); --below: 0px;
@@ -138,10 +148,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 
 #hints { grid-row: 4; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; align-items: center; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 13px; text-align: center; }
 #hints p { margin: 0; }
-#about, #untried { flex-basis: 100%; }
-#untried { color: var(--accent); }
+#about, #hints .untried { flex-basis: 100%; }
+.untried { color: var(--accent); }
 #about:empty { display: none; }
-#about, #touch { color: var(--fg); font-size: 15px; }
+#about, #hints .touch { color: var(--fg); font-size: 15px; }
 #hints a { color: inherit; }
 
 .big :is(#hints, #links, #icon, #bar h1) { display: none; }
@@ -160,18 +170,54 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   #bar h1 { flex: 1 1 0; }
   #links { margin: 0; }
   body:not(.big) #bar::after { content: ""; order: 1; flex: 0 0 100%; }
-  body:not(.big) :is(#links, #mute, #volume, #picture, #record) { order: 2; }
+  body:not(.big) :is(#links, #mute) { order: 2; }
+  body:not(.big) :is(#volume, #picture, #record) { order: 3; }
+}
+@container page ((max-width: 480px) or (max-height: 480px)) {
+  body #bar { position: relative; z-index: 2; flex-wrap: nowrap; gap: 0; padding: calc(6px + env(safe-area-inset-top)) 6px 4px 14px; }
+  body #bar::after { display: none; }
+  #bar h1 { flex: 1 1 0; }
+  #bar #expand, :is(#debug, #second, #simulated) span { display: none; }
+  #bar #menu { display: grid; }
+  #bar #debug { width: 44px; padding: 0; background: none; }
+  body :is(#mute, #links, #volume, #picture, #record) { order: 0 !important; }
+  #more { position: fixed; inset: calc(58px + env(safe-area-inset-top)) calc(8px + var(--dock-right, 0px) + env(safe-area-inset-right)) auto auto; width: min(290px, 100vw - 16px); max-height: calc(100dvh - 74px - env(safe-area-inset-top)); display: none; overflow: hidden auto; margin: 0; padding: 8px; border: 1px solid color-mix(in srgb, var(--fg), transparent 82%); border-radius: 16px; background: var(--raised); box-shadow: 0 14px 40px #000b; }
+  #more:popover-open { display: grid; }
+  #more #links { flex-wrap: wrap; margin: 0; padding: 6px 8px; }
+  #more #links:empty { display: none; }
+  #more #links a { padding: 10px 15px; background: var(--hover); }
+  #more #links .get { background: var(--accent); }
+  #bar #more button { display: flex; gap: 14px; justify-content: flex-start; width: 100%; height: 48px; padding: 0 12px; }
+  #bar #more button:not([aria-pressed="true"]) { background: none; }
+  #more button::after { content: attr(aria-label); }
+  #more #record span { order: 1; }
+  #more #loudness { display: flex; gap: 14px; align-items: center; padding: 0 12px; }
+  #loudness span { display: block; }
+  #more #volume { flex: 1; min-width: 0; margin: 0; }
+  .told { display: grid; gap: 6px; padding: 10px 12px; border-top: 1px solid color-mix(in srgb, var(--fg), transparent 86%); color: var(--muted); font-size: 13px; }
+  .told p { margin: 0; }
+  .told p:empty { display: none; }
+  .told a { color: inherit; }
 }
 @container page (max-width: 480px) {
-  #bar { gap: 2px; }
-  #bar button { width: 40px; min-width: 40px; }
-  #volume { flex-basis: 80px; }
-  #bar :is(#debug, #second, #simulated) { padding: 0; background: none; }
-  :is(#debug, #second, #simulated) span { display: none; }
-  #simulate { top: auto; right: 0; bottom: 0; width: 100%; max-height: 55%; border-radius: 16px 16px 0 0; }
+  #hints .keys { display: none; }
+  #simulate.floating { top: auto; right: 0; bottom: 0; width: 100%; max-height: 55%; border-radius: 16px 16px 0 0; }
+}
+@container page (max-height: 480px) {
+  #hints { display: none; }
+}
+@container page (max-height: 480px) and (min-aspect-ratio: 4 / 3) {
+  body #bar { position: absolute; inset: 0 0 auto; background: none; pointer-events: none; }
+  #bar > * { pointer-events: auto; }
+  #bar h1 { max-width: calc(50% - 44cqh); }
+  #menu, #mute, #debug, #fullscreen { flex: none; }
+  #mute { margin-left: auto; }
+  .play { --below: 8px; }
+  .play .side { gap: 12px; padding-top: 44px; justify-items: center; }
+  .play .side > * { width: 100%; max-width: 150px; min-height: 60px; translate: none !important; }
+  .play .side > #tilt { width: 104px; min-height: 0; }
 }
 @container stage (max-aspect-ratio: 1 / 1) { .two .seat:not(.selected) { display: none; } .two .seat.selected .watch { outline: none; } }
-@container page (max-height: 480px) { #hints { display: none; } }
 @container page (min-aspect-ratio: 4 / 3) {
   .big:not(.two):has(.screen.round) #bar { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; opacity: .55; transition: opacity .2s; }
   .big:not(.two):has(.screen.round) #bar:is(:hover, :focus-within) { opacity: 1; }
@@ -180,26 +226,60 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 @container page (max-width: 900px) and (min-aspect-ratio: 4 / 3) { .big:not(.two):has(.screen.round) #volume { display: none; } }
 @container seat (max-aspect-ratio: 1 / 1) {
   .play {
-    --side: 0px; --gap: 12px; --below: 236px; --screen: min(var(--most), 100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
-    grid-template-columns: 1fr 1fr; gap: 20px 10px; padding: 0 12px;
+    --below: 176px; --screen: min(var(--most), 100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
+    grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 12px;
   }
-  .big .play { --screen: min(100cqw, (100cqh - var(--below)) * var(--shape)); padding: 0; }
-  .big .play .left { padding-left: 12px; }
-  .big .play .right { padding-right: 12px; }
-  .watch { grid-area: 1 / 1 / 2 / -1; justify-self: center; }
-  .play .side { grid-area: 2 / auto; align-self: start; justify-items: stretch; gap: 8px; }
-  .play .side > * { translate: none !important; }
-  .play .right:has(#tilt) { gap: 8px; }
-  #tilt { order: 1; justify-self: center; margin: -14px 0; scale: .8; }
-  .play .side:not(:has(> :not([hidden]))) { display: none; }
-  .big .play .side:not(:has(> :not([hidden]))) + .side { padding-left: 12px; }
-  .play .side:not(:has(> :not([hidden]))) + .side { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .play:has([data-key="light"]:not([hidden], .corner)) { --below: 232px; }
+  .play:has(#tilt) { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); }
+  .play .side { display: contents; }
+  .play [data-key] { width: 100%; min-width: 0; min-height: 66px; padding: 6px 10px; translate: none !important; }
+  .watch { grid-area: 1 / 1 / 2 / -1; justify-self: center; margin-bottom: 6px; }
+  [data-key="up"] { grid-area: 2 / 1; }
+  [data-key="down"] { grid-area: 3 / 1; }
+  [data-key="enter"] { grid-area: 2 / -2; }
+  [data-key="back"] { grid-area: 3 / -2; }
+  .play:has([data-key="up"][hidden]) { --below: 100px; }
+  .play:has([data-key="up"][hidden]) :is([data-key="enter"], [data-key="back"]) { grid-row: 2; }
+  .play:has([data-key="up"][hidden]) [data-key="enter"] { grid-column: 1; }
+  .play [data-key="light"] { grid-area: 4 / 1 / 5 / -1; min-height: 46px; }
+  .play [data-key="light"].corner { grid-area: 1 / 1; z-index: 1; place-self: start; width: auto; min-width: 60px; min-height: 40px; padding: 4px 12px; font-size: 13px; }
+  .corner small { display: none; }
+  #tilt { grid-area: 2 / 2 / 4 / 3; place-self: center; margin: -10px; scale: .85; }
+  .big .play { --screen: min(100cqw, (100cqh - var(--below)) * var(--shape)); }
+  .big .watch { margin-inline: -12px; }
 }
+@container seat (max-width: 480px) and (max-height: 480px) {
+  .play, .play:has([data-key]) { --below: 78px; --screen: min(100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape)); position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; padding: 0 12px; }
+  .play .side { display: contents; }
+  .play .watch { margin: 0 calc(50cqw - var(--screen) / 2 - var(--case) - 12px); }
+  .play .side > * { flex: 1 1 0; width: auto; min-width: 0; max-width: none; min-height: 52px; padding: 4px 6px; translate: none !important; font-size: 13px; line-height: 1.2; }
+  .play [data-key] small { display: none; }
+  .play [data-key] b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .play [data-key="light"].corner { position: absolute; top: 6px; left: 12px; min-width: 56px; min-height: 40px; }
+  .play .side > #tilt { flex: none; margin: -26px -14px; scale: .55; }
+}
+@media (max-width: 480px) {
+  #page { grid-template-rows: auto auto minmax(0, calc(100vw + 196px)) minmax(0, 1fr); padding-bottom: env(safe-area-inset-bottom); }
+  .two #page { grid-template-rows: auto auto minmax(0, calc(100vw + 196px)) minmax(66px, 1fr); }
+  #hints { container: hints / size; align-content: center; padding: 0 16px; }
+  @container hints (max-height: 124px) { #about, #hints p:last-child { display: none; } }
+  @container hints (max-height: 60px) { #hints .untried { display: none; } }
+  @container hints (max-height: 24px) { #hints .touch { display: none; } }
+}
+@media (max-height: 480px) { #page { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } }
+[data-tools="phone"] :is(#bar, #hints, #tilt) { display: none !important; }
+[data-tools="phone"] body #page { grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; padding-top: env(safe-area-inset-top); }
+[data-tools="phone"] .two .seat:not(.selected) { display: none; }
+[data-tools="phone"] .two .seat.selected .watch { outline: none; }
+[data-tools="phone"] .play .side { padding-top: 0; }
 @media (pointer: coarse) {
   .keys { display: none; }
   .spot[data-side="left"] { left: calc(var(--case) + 6px); translate: 0 -50%; }
   .spot[data-side="right"] { left: calc(var(--case) + var(--screen) - 6px); translate: -100% -50%; }
   .touched .spot { opacity: 0; }
+  .values :is(input:not([type="checkbox"], [type="range"]), select, textarea) { font-size: 16px; }
+  .values button { min-height: 40px; }
+  .values input[type="range"] { height: 32px; }
 }
 </style>
 </head>
@@ -208,25 +288,34 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   <div id="bar">
     {{icon}}
     <h1>{{title}}</h1>
-    <nav id="links">{{links}}</nav>
+    <div id="more" popover>
+      <nav id="links">{{links}}</nav>
+      <label id="loudness"><span>Volume</span><input id="volume" type="range" min="0" max="100" aria-label="Volume" title="Volume (- and +)"></label>
+      <button id="second" aria-pressed="false" aria-label="Second watch" title="Play on two watches" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5"/><circle cx="17" cy="12" r="4.5"/></svg>
+        <span>Second watch</span>
+      </button>
+      <button id="picture" aria-label="Screenshot" title="Save a picture of the watch (P)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><path d="M12 10a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4"/></svg>
+      </button>
+      <button id="record" aria-pressed="false" aria-label="Record a clip" title="Record a clip with sound (R)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17"/><circle class="off" cx="12" cy="12" r="4.5"/><path class="on" d="M7 7h10v10H7z"/></svg>
+        <span></span>
+      </button>
+      <button id="simulated" aria-pressed="false" aria-label="Simulate" title="Set what the watch measures and what the web answers" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4M9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4"/></svg>
+        <span>Simulate</span>
+      </button>
+      <div class="told">
+        <p>{{about}}</p>
+        <p class="touch"></p>
+        <p class="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
+        <p id="installs" hidden>To play without the browser's bars, choose Add to Home Screen in its share menu.</p>
+        <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
+      </div>
+    </div>
     <button id="mute" aria-pressed="false" aria-label="Mute" title="Mute (M)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="off" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="on" d="m17 9.5 5 5m0-5-5 5"/></svg>
-    </button>
-    <input id="volume" type="range" min="0" max="100" aria-label="Volume" title="Volume (- and +)">
-    <button id="second" aria-pressed="false" aria-label="Second watch" title="Play on two watches" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5"/><circle cx="17" cy="12" r="4.5"/></svg>
-      <span>Second watch</span>
-    </button>
-    <button id="picture" aria-label="Screenshot" title="Save a picture of the watch (P)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.5 8H20v11H4z"/><path d="M12 10a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4"/></svg>
-    </button>
-    <button id="record" aria-pressed="false" aria-label="Record a clip" title="Record a clip with sound (R)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17"/><circle class="off" cx="12" cy="12" r="4.5"/><path class="on" d="M7 7h10v10H7z"/></svg>
-      <span></span>
-    </button>
-    <button id="simulated" aria-pressed="false" aria-label="Simulate" title="Set what the watch measures and what the web answers" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4M9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4"/></svg>
-      <span>Simulate</span>
     </button>
     <button id="debug" aria-label="DevTools" title="DevTools" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>
@@ -237,6 +326,9 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     </button>
     <button id="fullscreen" aria-pressed="false" aria-label="Full screen" title="Full screen (F)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="on" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+    </button>
+    <button id="menu" popovertarget="more" aria-label="More" title="More">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h.01M12 12h.01M12 19h.01"/></svg>
     </button>
   </div>
   <div id="row">
@@ -268,10 +360,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   <p id="note" role="status" hidden></p>
   <div id="hints">
     <p id="about">{{about}}</p>
-    <p id="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
-    <p id="touch"></p>
+    <p class="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
+    <p class="touch"></p>
     <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
-    <p><span id="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
+    <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
   </div>
 </div>
 {{apps}}

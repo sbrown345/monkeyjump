@@ -1,4 +1,4 @@
-import { h, hue, ms } from "./dom.ts";
+import { h, hue, ms, onPanAndPinch } from "./dom.ts";
 import type { Shot, Span } from "./recorder.ts";
 import { type TimelineHooks, TimelineView } from "./timeline-view.ts";
 
@@ -19,17 +19,19 @@ export class TimeTab {
   private view = { from: 0, to: 1 };
 
   constructor(private hooks: TimelineHooks, openSource: (file: string, line: number) => void) {
-    this.flame.addEventListener("click", (e) => {
+    const tap = (e: MouseEvent) => {
       const hit = this.at(e), draw = hit?.draws[0], start = hit?.kind === "code" ? hooks.sim().prg.lines.find((l) => l.pc >= hit.pc) : draw;
       if (start) openSource(start.file, start.line);
-    });
+    };
     this.flame.addEventListener("pointermove", (e) => this.point(e));
-    this.flame.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      const at = this.view.from + (e.offsetX / this.flame.clientWidth) * (this.view.to - this.view.from), k = Math.exp(e.deltaY * 0.0015);
-      this.view = { from: Math.max(0, at - (at - this.view.from) * k), to: Math.min(1, at + (this.view.to - at) * k) };
+    const move = (atPx: number, k: number, slidePx: number) => {
+      const { from, to } = this.view, wide = to - from, perPx = wide / this.flame.clientWidth, at = from + atPx * perPx, span = Math.min(1, wide * k);
+      const start = Math.max(0, Math.min(1 - span, at - (at - from) * (span / wide) + slidePx * perPx));
+      this.view = { from: start, to: start + span };
       this.draw();
-    }, { passive: false });
+    };
+    this.flame.addEventListener("wheel", (e) => { e.preventDefault(); move(e.offsetX, Math.exp(e.deltaY * 0.0015), e.deltaX); }, { passive: false });
+    onPanAndPinch(this.flame, move, tap);
   }
 
   stopped() { this.timeline.study(); }
@@ -97,7 +99,7 @@ export class TimeTab {
       g.fillText(s.name, Math.max(0, x) + 4, s.depth * ROW + 13);
       g.restore();
     }
-    this.tip.textContent = `${ms(shot.to - shot.from)} on the watch, about. Point at a block for its time, click it for its code, scroll to zoom.`;
+    this.tip.textContent = `${ms(shot.to - shot.from)} on the watch, about. Point at a block for its time, click it for its code, scroll or pinch to zoom.`;
   }
 
   private blocks(): Span[] {

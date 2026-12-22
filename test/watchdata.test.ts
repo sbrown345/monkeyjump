@@ -59,6 +59,27 @@ class Field extends WatchUi.SimpleDataField { function initialize() { SimpleData
   expect({ label: lit(0.2, 0.35), value: lit(0.5, 0.65), above: lit(0, 0.15) }).toEqual({ label: true, value: true, above: false });
 });
 
+test("a vibration reaches the page as times on and off", async () => {
+  const dir = join(tmp, "buzz"), fixture = join(import.meta.dir, "..", "fixtures", "watchdata");
+  cpSync(fixture, dir, { recursive: true, filter: (from) => !/bin$|settings$/.test(from) });
+  writeFileSync(join(dir, "source", "WatchDataApp.mc"), `import Toybox.Application;
+import Toybox.Attention;
+class WatchDataApp extends Application.AppBase {
+  function initialize() { AppBase.initialize(); }
+  function onStart(state) {
+    Attention.vibrate([new Attention.VibeProfile(50, 100), new Attention.VibeProfile(100, 50), new Attention.VibeProfile(0, 80), new Attention.VibeProfile(25, 200)]);
+    Attention.vibrate([new Attention.VibeProfile(0, 30), new Attention.VibeProfile(50, 40)]);
+  }
+}`);
+  const built = await buildAsync(dir, {});
+  if (!built.ok) throw new Error(built.raw);
+  const { sim } = new Session(built.prg, { logFile: false }), felt: number[][] = [];
+  sim.onVibrate = (pattern) => felt.push(pattern);
+  sim.start();
+  sim.runFor(100);
+  expect(felt).toEqual([[150, 80, 200], [0, 30, 40]]);
+});
+
 test("a changed setting tells the app, and goes back to its default", () => {
   const { deck, printed, run } = page("watchdata");
   run(500);

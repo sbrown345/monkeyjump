@@ -54,6 +54,7 @@ export class ElementsTab {
 
   playing() {
     this.rewind.checked = false;
+    this.tools.overlay.highlight(null);
     this.point = null;
     this.applyRewind();
   }
@@ -118,6 +119,7 @@ export class ElementsTab {
     this.chosen = n.key;
     this.tools.selected = n.span?.self ?? (n.draw?.args.find((a) => typeof a === "object" && a !== null && !isStr(a)) as Value ?? null);
     this.paint(true);
+    if (this.tools.frozen()) this.tools.overlay.highlight(n.draws, n.draw?.call ?? n.span!.name);
   }
 
   private applyRewind() {
@@ -197,7 +199,7 @@ export class ElementsTab {
   }
 
   private paintSide(n: Node | null) {
-    if (!n) { this.side.replaceChildren(h("p", { className: "hint", textContent: "Choose a line on the left, or press the arrow button at the top left and point at the watch." })); return; }
+    if (!n) { this.side.replaceChildren(h("p", { className: "hint", textContent: "Choose a line, or press the arrow button at the top left and point at the watch." })); return; }
     const parts = n.draw ? this.drawSide(n.draw) : this.functionSide(n);
     this.side.replaceChildren(...parts);
   }

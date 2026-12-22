@@ -10,6 +10,8 @@ const RIM_PX = 3;
 const NO_POINTER = -1;
 const DOWN_SHORTCUT_MS = 600;
 const JOGGING_M_PER_S = 2.8;
+// A thumb rolls between these without lifting. Sliding onto BACK would leave the app by accident.
+const SLIDES_TO = new Set(["up", "down", "enter"]);
 
 export interface SeatOptions {
   profile: Profile;
@@ -262,13 +264,22 @@ export class Seat {
       element.dataset.cap = cap;
       names.append(element, " ");
     }
+    button.classList.toggle("corner", key === "light" && profile.round && !action && !holdAction);
     button.replaceChildren(line("b", action ?? name), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
+    let under = key;
     button.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       button.setPointerCapture(e.pointerId);
-      this.press(key);
+      this.press((under = key));
     });
-    for (const type of ["pointerup", "pointercancel"]) button.addEventListener(type, () => this.release(key));
+    button.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "mouse" || !button.hasPointerCapture(e.pointerId)) return;
+      const next = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-key]")?.dataset.key;
+      if (!next || next === under || !SLIDES_TO.has(next)) return;
+      this.release(under);
+      this.press((under = next));
+    });
+    for (const type of ["pointerup", "pointercancel"]) button.addEventListener(type, () => this.release(under));
   }
 
   private liftFinger() {

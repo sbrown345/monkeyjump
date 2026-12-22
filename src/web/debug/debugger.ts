@@ -33,7 +33,11 @@ const HELD_FOR_MS = 700;
 const LIVE_TREE_EVERY_MS = 250;
 const WORTH_TELLING_US = 100;
 const NARROWEST = 360;
+const TAP_PX = 6;
 const ROOM_FOR_WATCH = { right: 380, bottom: 260 };
+const PHONE = matchMedia("(pointer: coarse) and (max-width: 560px), (pointer: coarse) and (max-height: 560px)");
+const PHONE_SHARE = 0.55;
+const AFTER_TOUCH_MS = 500;
 const SAVED = "mj-devtools-dock";
 const TABS = { elements: "Elements", console: "Console", sources: "Sources", network: "Network", recorder: "Recorder", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests" } as const;
 type TabName = keyof typeof TABS;
@@ -94,6 +98,9 @@ export class DebugPanel {
   private tests: TestsTab;
   private history: HistoryTab;
   private everyFrame = false;
+  private touching = false;
+  private touchedAt = -Infinity;
+  private nav: HTMLElement;
   private track = new Track();
 
   constructor(private page: PageHooks) {
@@ -153,18 +160,26 @@ export class DebugPanel {
     this.freezeButton = iconButton("pause", "Pause or play (F8)", () => this.play());
     const dockAt = (side: Side) => iconButton(side, `Dock to the ${side}`, () => { this.dock.side = side; this.place(); });
     const edge = h("div", { className: "edge" });
+    this.nav = h("nav", {}, ...names.map((n) => this.tabs[n]));
     this.root = h("div", { id: "mj-devtools", hidden: true }, edge,
-      h("div", { className: "top" }, this.pickButton, h("nav", {}, ...names.map((n) => this.tabs[n])), h("span", { className: "gap" }), dockAt("bottom"), dockAt("right"), iconButton("close", "Close", () => this.toggle())),
+      h("div", { className: "top" }, this.pickButton, this.nav, h("span", { className: "gap" }), h("span", { className: "docks" }, dockAt("bottom"), dockAt("right")), iconButton("close", "Close", () => this.toggle())),
       h("div", { className: "second" }, this.freezeButton, iconButton("frame", "Next frame (F9)", () => this.next()), h("span", { className: "speeds" }, ...speeds), renderingMenu(overlay, () => overlay.show(tools.shot()))),
       h("main", {}, ...Object.values(this.bodies)));
     this.root.classList.toggle("round", round);
-    edge.addEventListener("pointerdown", (e) => edge.setPointerCapture(e.pointerId));
+    let pressed = { x: 0, y: 0 }, dragged = false;
+    edge.addEventListener("pointerdown", (e) => { edge.setPointerCapture(e.pointerId); pressed = { x: e.clientX, y: e.clientY }; dragged = false; });
     edge.addEventListener("pointermove", (e) => {
       if (!edge.hasPointerCapture(e.pointerId)) return;
-      if (this.side === "right") this.dock.right = innerWidth - e.clientX;
-      else this.dock.bottom = innerHeight - e.clientY;
+      dragged ||= Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > TAP_PX;
+      if (!dragged) return;
+      const { clientWidth, clientHeight } = document.documentElement;
+      if (this.side === "right") this.dock.right = clientWidth - e.clientX;
+      else this.dock.bottom = clientHeight - e.clientY;
       this.place();
     });
+    edge.addEventListener("pointerup", () => { if (PHONE.matches && !dragged) this.fill(); });
+    this.root.addEventListener("pointerdown", () => { this.touching = true; });
+    for (const type of ["pointerup", "touchend", "touchcancel"]) addEventListener(type, () => { if (this.touching) this.touchedAt = performance.now(); this.touching = false; });
     this.root.addEventListener("keydown", (e) => { if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && !/^F\d/.test(e.key)) e.stopPropagation(); });
     document.head.append(h("style", { textContent: css }));
     document.body.append(this.root);
@@ -283,24 +298,42 @@ export class DebugPanel {
   }
 
   // Until someone picks a side, a turned phone or a resized window moves the panel. A phone on its side is too short for both.
-  private get side(): Side { return this.dock.side ?? (innerWidth > innerHeight && (innerWidth > 1000 || innerHeight < 2 * ROOM_FOR_WATCH.bottom) ? "right" : "bottom"); }
+  private get side(): Side { if (PHONE.matches) return innerWidth > innerHeight ? "right" : "bottom"; return this.dock.side ?? (innerWidth > innerHeight && (innerWidth > 1000 || innerHeight < 2 * ROOM_FOR_WATCH.bottom) ? "right" : "bottom"); }
 
   private place() {
-    const { dock, side } = this, page = document.documentElement.style, right = side === "right";
-    const wide = Math.round(Math.max(NARROWEST, Math.min(innerWidth - ROOM_FOR_WATCH.right, dock.right ?? innerWidth * 0.55)));
-    const tall = Math.round(Math.max(180, Math.min(innerHeight - ROOM_FOR_WATCH.bottom, dock.bottom ?? innerHeight * 0.5)));
+    const { dock, side } = this, { clientWidth, clientHeight, style: page, dataset } = document.documentElement, right = side === "right", phone = PHONE.matches;
+    const room = phone ? { right: 0, bottom: 0 } : ROOM_FOR_WATCH;
+    const wide = Math.round(Math.max(NARROWEST, Math.min(clientWidth - room.right, dock.right ?? clientWidth * 0.55)));
+    const tall = Math.round(Math.max(180, Math.min(clientHeight - room.bottom, dock.bottom ?? clientHeight * (phone ? PHONE_SHARE : 0.5))));
+    if (this.on && phone) dataset.tools = "phone";
+    else delete dataset.tools;
     page.setProperty("--dock-right", this.on && right ? `${wide}px` : "0px");
     page.setProperty("--dock-bottom", this.on && !right ? `${tall}px` : "0px");
     this.root.dataset.side = side;
     try { localStorage.setItem(SAVED, JSON.stringify(dock)); } catch { /* a private page forgets the layout */ }
   }
 
+  // A tap on the handle gives a phone's whole screen to DevTools, and another brings the watch back.
+  private fill() {
+    const { dock } = this, side = this.side, { clientWidth, clientHeight } = document.documentElement, whole = side === "right" ? clientWidth : clientHeight;
+    if ((dock[side] ?? 0) >= whole) return this.halve();
+    dock[side] = whole;
+    this.place();
+  }
+
+  private halve() {
+    delete this.dock.right;
+    delete this.dock.bottom;
+    this.place();
+  }
+
   toggle() {
     this.root.hidden = this.on;
+    if (PHONE.matches) this.halve();
     this.place();
     this.pick(false);
     this.attach();
-    if (this.on) this.page.act("redraw");
+    if (this.on) { this.showTab(); this.page.act("redraw"); }
     else { this.freeze(false); this.speed = 1; this.tools.overlay.show(null); }
   }
 
@@ -346,6 +379,7 @@ export class DebugPanel {
     const { dock } = this;
     dock.tab = tab;
     for (const n of Object.keys(TABS) as TabName[]) { this.bodies[n].hidden = n !== tab; this.tabs[n].ariaPressed = String(n === tab); }
+    this.showTab();
     this.shown = -1;
     this.treeAt = 0;
     this.update();
@@ -354,8 +388,14 @@ export class DebugPanel {
     if (tab === "performance" && this.on) this.time.stopped();
   }
 
+  private showTab() {
+    const { nav } = this, on = this.tabs[this.dock.tab];
+    nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  }
+
   private pick(on: boolean) {
     if (on) this.freeze(true);
+    if (on && PHONE.matches) this.halve();
     this.tools.overlay.pick(on);
     this.pickButton.ariaPressed = String(on);
   }
@@ -398,7 +438,7 @@ export class DebugPanel {
     if (!recorder.latest || recorder.serial === this.shown) return;
     const shot = recorder.latest, now = performance.now();
     tools.overlay.show(shot);
-    if (dock.tab === "elements" && !this.frozen && now - this.treeAt < LIVE_TREE_EVERY_MS) return;
+    if (dock.tab === "elements" && !this.frozen && (this.touching || now - this.touchedAt < AFTER_TOUCH_MS || now - this.treeAt < LIVE_TREE_EVERY_MS)) return;
     this.treeAt = now;
     this.shown = recorder.serial;
     if (dock.tab === "elements") this.elements.show(shot);

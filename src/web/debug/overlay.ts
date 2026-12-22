@@ -33,8 +33,10 @@ export class Overlay {
       return [Math.floor(((e.clientX - box.left) / box.width) * this.canvas.width), Math.floor(((e.clientY - box.top) / box.height) * this.canvas.height)];
     };
     this.canvas.addEventListener("pointermove", (e) => hooks.hover(...at(e)));
-    this.canvas.addEventListener("pointerdown", (e) => { if (e.button === 0) hooks.pick(...at(e)); });
-    this.canvas.addEventListener("pointerleave", () => this.highlight(null));
+    // A finger hides what it points at, so it can slide to the right spot before it lifts.
+    this.canvas.addEventListener("pointerdown", (e) => { this.canvas.setPointerCapture(e.pointerId); hooks.hover(...at(e)); });
+    this.canvas.addEventListener("pointerup", (e) => { if (e.button === 0) hooks.pick(...at(e)); });
+    this.canvas.addEventListener("pointerleave", () => { if (this.picking) this.highlight(null); });
     this.follow(screen);
   }
 

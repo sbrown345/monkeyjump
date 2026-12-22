@@ -1,7 +1,7 @@
 import type { Profile } from "../../sim/profile.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import type { Told } from "../tape.ts";
-import { button, h, ms } from "./dom.ts";
+import { button, h, ms, onPanAndPinch } from "./dom.ts";
 import { type Cost, costsAgainst, type Past, slowest, type Turn, turns, type Usual, usual, waitingUs } from "./timeline.ts";
 
 const PARTS = [["callbacks", "Other callbacks", "#199e70"], ["code", "onUpdate's code", "#3987e5"], ["calls", "Its calls into the watch", "#d95926"], ["waiting", "Waiting for the GPU and screen", "#6b737c"]] as const;
@@ -53,22 +53,13 @@ export class TimelineView {
 
   constructor(private hooks: () => TimelineHooks) {
     const { near, all } = this;
-    near.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      const { from, to } = this.view, at = from + (e.offsetX / near.clientWidth) * (to - from), k = Math.exp(e.deltaY * 0.0015), slide = (e.deltaX / near.clientWidth) * (to - from);
+    const move = (atPx: number, k: number, slidePx: number) => {
+      const { from, to } = this.view, at = from + (atPx / near.clientWidth) * (to - from), slide = (slidePx / near.clientWidth) * (to - from);
       this.look({ from: at - (at - from) * k + slide, to: at + (to - at) * k + slide });
-    }, { passive: false });
-    let pressed = 0, moved = false;
-    near.addEventListener("pointerdown", (e) => { near.setPointerCapture(e.pointerId); pressed = e.offsetX; moved = false; });
-    near.addEventListener("pointermove", (e) => {
-      if (!near.hasPointerCapture(e.pointerId)) return this.point(e.offsetX, e.offsetY);
-      if (!moved && Math.abs(e.offsetX - pressed) < 4) return;
-      moved = true;
-      const by = ((pressed - e.offsetX) / near.clientWidth) * (this.view.to - this.view.from);
-      pressed = e.offsetX;
-      this.look({ from: this.view.from + by, to: this.view.to + by });
-    });
-    near.addEventListener("pointerup", (e) => { if (!moved) this.pick(this.under(e.offsetX), false); });
+    };
+    near.addEventListener("wheel", (e) => { e.preventDefault(); move(e.offsetX, Math.exp(e.deltaY * 0.0015), e.deltaX); }, { passive: false });
+    onPanAndPinch(near, move, (e) => this.pick(this.under(e.offsetX), false));
+    near.addEventListener("pointermove", (e) => { if (!near.hasPointerCapture(e.pointerId)) this.point(e.offsetX, e.offsetY); });
     near.addEventListener("pointerleave", () => { this.tip.textContent = ""; });
     const jump = (e: PointerEvent) => {
       const last = this.end, at = (e.offsetX / all.clientWidth) * last, half = (this.view.to - this.view.from) / 2;
@@ -127,7 +118,7 @@ export class TimelineView {
 
   private explain() {
     const { picked, usual: { us: usualUs } } = this, { sim } = this.hooks(), goTo = this.hooks().goTo();
-    if (!picked) { this.about.replaceChildren(h("h3", { textContent: "Pick a frame" }), h("p", { className: "hint", textContent: "Click a bar, or one of the slowest, to see what it spent its time on and to go back to it. Scroll to zoom, drag to move." })); return; }
+    if (!picked) { this.about.replaceChildren(h("h3", { textContent: "Pick a frame" }), h("p", { className: "hint", textContent: "Click a bar, or one of the slowest, to see what it spent its time on and to go back to it. Scroll or pinch to zoom, drag to move." })); return; }
     const { frame, us } = picked, n = frame?.n, here = n === sim().frameCount, costs = this.costs(picked), shown = costs.slice(0, COSTS_SHOWN), rest = costs.slice(COSTS_SHOWN);
     if (rest.length) shown.push({ what: `${rest.length} more`, us: rest.reduce((t, c) => t + c.us, 0), usualUs: rest.reduce((t, c) => t + c.usualUs, 0) });
     this.about.replaceChildren(

@@ -264,6 +264,7 @@ export class Simulator implements SimHost {
   private decodedImages = new DecodedImages();
   private buffersAtMost = 0; // pool bytes of live buffers when last counted: only a new buffer raises it
   onPrint?: (l: LogLine) => void;
+  onVibrate?: (onOffMs: number[]) => void;
   // Called after each frame is drawn (mj record captures the screen here).
   onFrame?: (startUs: number, endUs: number) => void;
   frameTrace?: FrameTrace;
@@ -1086,6 +1087,7 @@ export class Simulator implements SimHost {
     child.wallStartMs = this.wallStartMs;
     child.webLog = this.webLog;
     child.onWeb = this.onWeb;
+    child.onVibrate = this.onVibrate;
     child.onPrint = (l) => {
       const line = { ms: l.ms, text: `[${process}] ${l.text}` };
       this.log.push(line);

@@ -1,6 +1,7 @@
 const PICTURE_PX = 1080;
 const FILLS = 0.88;
 const RIM_PX = 14;
+const HOME_ICON_PX = 180;
 const FPS = 30;
 const BITS_PER_S = 8_000_000;
 // X takes at most 2 min 20 s from a free account.
@@ -52,6 +53,18 @@ export function download(file: File) {
   link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+// iOS fills a see-through icon with black and blurs a small one.
+export async function homeScreenIcon(icon: HTMLImageElement, background: string) {
+  await icon.decode();
+  const canvas = document.createElement("canvas"), g = canvas.getContext("2d")!, scale = (HOME_ICON_PX * 0.8) / Math.max(icon.naturalWidth, icon.naturalHeight), w = icon.naturalWidth * scale, h = icon.naturalHeight * scale;
+  canvas.width = canvas.height = HOME_ICON_PX;
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = background;
+  g.fillRect(0, 0, HOME_ICON_PX, HOME_ICON_PX);
+  g.drawImage(icon, (HOME_ICON_PX - w) / 2, (HOME_ICON_PX - h) / 2, w, h);
+  document.head.append(Object.assign(document.createElement("link"), { rel: "apple-touch-icon", href: canvas.toDataURL() }));
 }
 
 export async function takePicture(screens: HTMLCanvasElement[], look: Look): Promise<string> {

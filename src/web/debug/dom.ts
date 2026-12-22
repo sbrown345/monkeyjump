@@ -1,5 +1,7 @@
 import type { Canvas } from "../../gfx/canvas.ts";
 
+const DRAG_PX = 4;
+
 type Child = Node | string | null | undefined | false;
 
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<Omit<HTMLElementTagNameMap[K], "style">> & { style?: Partial<CSSStyleDeclaration> } = {}, ...children: Child[]): HTMLElementTagNameMap[K] {
@@ -7,6 +9,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<
   const e = document.createElement(tag);
   Object.assign(e, rest);
   if (style) Object.assign(e.style, style);
+  if (tag === "input") for (const name of ["autocapitalize", "autocorrect", "autocomplete"]) e.setAttribute(name, "off");
   for (const c of children) if (c) e.append(c);
   return e;
 }
@@ -47,6 +50,37 @@ export function iconButton(name: keyof typeof ICONS, title: string, click: (b: H
   b.ariaLabel = title;
   b.append(icon(name));
   return b;
+}
+
+// A double click, or one tap: nothing on a phone says a value can be tapped twice.
+export function onEdit(on: HTMLElement, edit: (e: MouseEvent) => void) {
+  let tapped = false;
+  on.addEventListener("pointerdown", (e) => { tapped = e.pointerType !== "mouse"; });
+  on.addEventListener("click", (e) => { if (tapped) edit(e); });
+  on.addEventListener("dblclick", (e) => { if (!tapped) edit(e); });
+}
+
+// Drags along with one finger or the mouse, and zooms about the middle of two fingers. A press that did neither is a tap.
+export function onPanAndPinch(on: HTMLElement, move: (atPx: number, zoom: number, slidePx: number) => void, tap: (e: PointerEvent) => void) {
+  const fingers = new Map<number, { x: number; y: number }>();
+  let moved = false;
+  const middle = () => { const all = [...fingers.values()]; return all.reduce((sum, f) => sum + f.x, 0) / all.length; };
+  const apart = () => { const [a, b] = [...fingers.values()]; return a && b ? Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) : 1; };
+  on.addEventListener("pointerdown", (e) => {
+    if (!fingers.size) moved = false;
+    on.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  });
+  on.addEventListener("pointermove", (e) => {
+    const was = fingers.get(e.pointerId);
+    if (!was || (!moved && fingers.size === 1 && Math.abs(e.offsetX - was.x) < DRAG_PX)) return;
+    moved = true;
+    const middleWas = middle(), apartWas = apart();
+    fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+    move(middle(), apartWas / apart(), middleWas - middle());
+  });
+  on.addEventListener("pointerup", (e) => { if (fingers.delete(e.pointerId) && !moved) tap(e); });
+  on.addEventListener("pointercancel", (e) => fingers.delete(e.pointerId));
 }
 
 export function pickFile(accept: string): Promise<File | undefined> {
