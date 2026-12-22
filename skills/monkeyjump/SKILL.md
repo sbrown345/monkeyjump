@@ -50,7 +50,7 @@ Script steps go in one string, separated by `;`: `wait 2s`, `press enter|up|down
 
 `mj record <app> out/x.png "<steps>" [--sheet out/sheet.png]` saves every frame as an animated PNG (and `--sheet` saves a contact sheet you can open directly as a single PNG; with `--peer`, watches render side by side). Use it for anything that moves.
 
-`mj web <app> out/x.html` exports the app as one web page anyone can play in a browser. Pass `--controls "up=Jump, hold up=Pause, touch=Tap to aim"` with what the app's inputs do, or players have to guess. Use a release build for a page to publish, and don't publish one made with `--garmin-fonts`. `--debug` adds DevTools to the page (draw calls, console, breakpoints, layers), with the app's whole source in it.
+`mj web <app> out/x.html` exports the app as one web page anyone can play in a browser. Pass `--controls "up=Jump, hold up=Pause, touch=Tap to aim"` with what the app's inputs do, or players have to guess, and `--get URL` with where to get the app. A `web.json` in the app's folder keeps both, with a description and colours. Use a release build for a page to publish, and don't publish one made with `--garmin-fonts`. `--debug` adds DevTools to the page (draw calls, console, breakpoints, layers), with the app's whole source in it.
 
 ## App types
 

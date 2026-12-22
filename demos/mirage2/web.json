@@ -1,0 +1,14 @@
+{
+  "title": "Mirage 2",
+  "about": "Six scenes of graphics tricks, from a stacked 3D island to a clockwork dragon.",
+  "controls": {
+    "up": "Previous scene",
+    "hold up": "Next scene",
+    "down": "Next scene",
+    "start": "Special",
+    "back": "Exit",
+    "touch": "Tap a side to steer, tap the middle for the special, swipe to change scene"
+  },
+  "background": "#14101c",
+  "accent": "#ff6fae"
+}

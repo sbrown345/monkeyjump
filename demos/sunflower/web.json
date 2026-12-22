@@ -1,0 +1,13 @@
+{
+  "title": "Sunflower",
+  "about": "A lamp circles a painting, and the raised paint catches its light.",
+  "controls": {
+    "up": "Light top left",
+    "down": "Light bottom right",
+    "start": "Flat or raised",
+    "back": "Exit",
+    "touch": "Tap near an edge to bring the light there"
+  },
+  "background": "#0d1424",
+  "accent": "#ffc53d"
+}

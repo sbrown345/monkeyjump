@@ -1,0 +1,14 @@
+{
+  "title": "Vitrine",
+  "about": "Textured 3D models on a turntable, lit by a moving light.",
+  "controls": {
+    "up": "Closer",
+    "hold up": "Drawing mode",
+    "down": "Farther",
+    "start": "Chest lid",
+    "back": "Exit",
+    "touch": "Drag to orbit, swipe for the next model, tap for outlines"
+  },
+  "background": "#141215",
+  "accent": "#e0a458"
+}

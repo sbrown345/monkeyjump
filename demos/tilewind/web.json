@@ -1,0 +1,14 @@
+{
+  "title": "Tilewind",
+  "about": "Walk and fly through a 3D valley drawn from tiles.",
+  "controls": {
+    "up": "Left",
+    "hold up": "Show the layers",
+    "down": "Right",
+    "start": "Go or jump",
+    "back": "Exit",
+    "touch": "Tap a side to turn, tap the middle to go, swipe up or down to change the time"
+  },
+  "background": "#0f1716",
+  "accent": "#8fd18a"
+}

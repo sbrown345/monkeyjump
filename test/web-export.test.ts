@@ -1,13 +1,15 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
 import { SECTION } from "../src/prg/reader.ts";
 import { Session } from "../src/session.ts";
+import { loadProfile } from "../src/sim/profile.ts";
 import type { Simulator } from "../src/sim/sim.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, type WebExportOptions } from "../src/web/export.ts";
+import { parseControls, readSettings, watchShop } from "../src/web/settings.ts";
 import { handlesMenu, type Player } from "../src/web/player.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -122,19 +124,48 @@ test("a font drawn as Roboto keeps the line height and digit width of Garmin's",
 });
 
 test("--url adds a link preview whose picture sits beside the page", async () => {
-  const { html, result } = await exported("basic", { url: "https://example.com/game" });
+  const { html, result } = await exported("basic", { page: { url: "https://example.com/game" } });
   expect(result.card).toBe(join(tmp, "basic.png"));
   expect(html).toContain('<meta property="og:image" content="https://example.com/game/basic.png">');
   expect(html).toContain('<meta name="twitter:card" content="summary_large_image">');
   expect(readFileSync(result.card!).readUInt32BE(16)).toBe(1200);
-  expect(exported("basic", { url: "example.com" })).rejects.toThrow("--url takes the page's web address");
 });
 
-test("--controls names what each input does, and only inputs the watch has", async () => {
-  const { packed } = await exported("basic", { controls: "up=Jump, Hold up = Pause, start=Fire, touch=Tap to aim" });
-  expect(unpackApp(packed).info.controls).toEqual({ up: "Jump", "hold up": "Pause", enter: "Fire", touch: "Tap to aim" });
-  expect(exported("basic", { controls: "jump" })).rejects.toThrow('--controls takes input=action pairs');
-  expect(exported("basic", { controls: "trigger=Fire" })).rejects.toThrow('--controls names "trigger"');
+test("--controls names what each input does, and only inputs the watch has", () => {
+  const profile = loadProfile();
+  expect(parseControls("up=Jump, Hold up = Pause, start=Fire, touch=Tap to aim", profile)).toEqual({ up: "Jump", "hold up": "Pause", enter: "Fire", touch: "Tap to aim" });
+  expect(() => parseControls("jump", profile)).toThrow("--controls takes input=action pairs");
+  expect(() => parseControls("trigger=Fire", profile)).toThrow('the controls name "trigger"');
+  expect(() => parseControls("up=Jump", { ...profile, buttons: [{ id: "enter" }] })).toThrow(`which ${profile.id} doesn't have`);
+});
+
+test("web.json sets the page's words, links and colours, and a flag beats it", () => {
+  const app = join(tmp, "app"), out = join(tmp, "own.html");
+  mkdirSync(join(app, "bin"), { recursive: true });
+  copyFileSync(prgs.basic!, join(app, "bin", "app.prg"));
+  writeFileSync(join(app, "web.json"), JSON.stringify({ title: "Own", about: "Jump <far>.", controls: { up: "Jump", start: "Fire" }, get: "https://github.com/a/b", links: [{ text: "Blog", url: "https://example.com/" }], background: "#ffffff" }));
+  const r = Bun.spawnSync(["bun", CLI, "web", app, out, "--controls", "up=Hop"], { cwd: ROOT });
+  expect(r.stderr.toString()).not.toContain("Error");
+  const html = readFileSync(out, "utf8");
+  for (const part of ["<title>Own</title>", "Jump &#60;far&#62;.", 'href="https://github.com/a/b"', "Get it on GitHub</a>", "Get the watch</a>", "Blog</a>", "--bg: #ffffff; --fg: #16181b"]) expect(html).toContain(part);
+  expect(unpackApp(/<script id="mj-app"[^>]*>([^<]+)</.exec(html)![1]!).info.controls).toEqual({ up: "Hop", enter: "Fire" });
+});
+
+test("web.json says what is wrong with it", () => {
+  const read = (settings: unknown) => () => {
+    const file = join(tmp, "bad.json");
+    writeFileSync(file, JSON.stringify(settings));
+    readSettings(file);
+  };
+  expect(read({ colour: "#ffffff" })).toThrow('"colour" isn\'t a setting');
+  expect(read({ accent: "red" })).toThrow('"accent" takes a colour');
+  expect(read({ get: "javascript:alert(1)" })).toThrow('"get" takes a web address');
+  expect(read({ controls: { trigger: "Fire" } })).toThrow('the controls name "trigger"');
+});
+
+test("the watch link searches Garmin's shop for the model alone", () => {
+  const query = (name: string) => new URL(watchShop(name)).searchParams.get("query");
+  expect(["fēnix® 9 Pro 51mm", "epix™ (Gen 2) / quatix® 7 Sapphire", "vívoactive® 5"].map(query)).toEqual(["fenix 9 Pro", "epix (Gen 2)", "vivoactive 5"]);
 });
 
 test("a page offers a menu only for an app that has one", () => {

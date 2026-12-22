@@ -15,34 +15,40 @@ and Roboto (Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0, Cop
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
+<meta name="theme-color" content="{{background}}">
 {{card}}
 <style>
+:root { {{theme}} --muted: color-mix(in srgb, var(--fg), var(--bg) 30%); --raised: color-mix(in srgb, var(--bg), var(--fg) 13%); --hover: color-mix(in srgb, var(--bg), var(--fg) 20%); }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body {
-  background: #111316; color: #e4e6ea; font: 15px/1.4 system-ui, sans-serif;
+  background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 [hidden] { display: none !important; }
 canvas { display: block; touch-action: none; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }
-button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #ff9a6b; outline-offset: 2px; }
-kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid #4b5159; border-radius: 4px; font: inherit; font-size: 12px; text-align: center; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid color-mix(in srgb, currentColor, transparent 65%); border-radius: 4px; font: inherit; font-size: 12px; text-align: center; }
 
 #page {
   position: relative; container: page / size; width: calc(100% - var(--dock-right, 0px)); height: calc(100vh - var(--dock-bottom, 0px)); height: calc(100dvh - var(--dock-bottom, 0px));
-  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, #23272d, #111316 70%);
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bg), var(--fg) 8%), var(--bg) 70%);
 }
 #bar { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); }
-#bar h1 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#bar h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 #bar button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: none; }
-#bar button:hover { background: #ffffff1a; }
+#bar button:hover { background: var(--raised); }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#bar #debug { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: #ffffff14; }
-#bar #debug:hover { background: #ffffff2b; }
-#mute[aria-pressed="true"] { background: #b8472a !important; color: #fff; }
+#bar #debug { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
+#bar #debug:hover { background: var(--hover); }
+#links { flex: 1 1 0; display: flex; gap: 8px; margin: 0 10px 0 14px; overflow-x: auto; scrollbar-width: none; }
+#links a { flex: none; padding: 7px 13px; border-radius: 99px; background: var(--raised); color: inherit; font-size: 14px; text-decoration: none; }
+#links a:hover { background: var(--hover); }
+#links .get { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#mute[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent); }
 [aria-pressed="true"] .off, [aria-pressed="false"] .on { display: none; }
-#volume { flex: 0 20 130px; min-width: 60px; height: 44px; margin: 0 8px 0 2px; accent-color: #ff9a6b; cursor: pointer; }
+#volume { flex: 0 20 130px; min-width: 60px; height: 44px; margin: 0 8px 0 2px; accent-color: var(--accent); cursor: pointer; }
 
 #stage { grid-row: 2; container: stage / size; }
 #play {
@@ -59,28 +65,34 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .watch:has(#screen.round) ~ .side { --lean: calc(var(--screen) * .025); }
 #play .left > :is(:first-child, :last-child) { translate: var(--lean, 0) 0; }
 #play .right > * { translate: calc(-1 * var(--lean, 0px)) 0; }
-[data-key] { min-width: 88px; max-width: 100%; min-height: 52px; padding: 7px 16px; border-radius: 14px; background: #2c3036; box-shadow: inset 0 1px 0 #ffffff14; touch-action: none; }
-[data-key]:hover { background: #383d45; }
-[data-key].down { background: #b8472a; color: #fff; }
+[data-key] { min-width: 88px; max-width: 100%; min-height: 52px; padding: 7px 16px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 1px 0 #ffffff14; touch-action: none; }
+[data-key]:hover { background: var(--hover); }
+[data-key].down { background: var(--accent); color: var(--on-accent); }
 [data-key] b, [data-key] small { display: block; overflow-wrap: anywhere; }
 [data-key] b { font-weight: 600; }
-[data-key] small { color: #b4b9c0; font-size: 12px; }
+[data-key] small { color: var(--muted); font-size: 12px; }
 [data-key].down small { color: inherit; }
 #message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
 
-#hints { grid-row: 3; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; align-items: center; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); color: #a3a8af; font-size: 13px; text-align: center; }
+#hints { grid-row: 3; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; align-items: center; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 13px; text-align: center; }
 #hints p { margin: 0; }
-#touch { color: #e4e6ea; font-size: 15px; }
+#about { flex-basis: 100%; }
+#about:empty { display: none; }
+#about, #touch { color: var(--fg); font-size: 15px; }
 #hints a { color: inherit; }
 
-.big #hints, .big #bar h1 { display: none; }
+.big #hints, .big #links, .big #bar h1 { display: none; }
 .big #bar { justify-content: flex-end; }
 .big #play { --most: 100cqw; --case: 0px; }
 .big .watch { box-shadow: none; }
-.big #page { background: #000; }
-.big [data-key]:not(.down) { background: #ffffff1c; }
+.big #page { --bg: #000; --fg: #f1f3f5; --muted: #b4b9c0; --raised: #1c1e21; --hover: #2b2e33; background: #000; color: var(--fg); }
 
-@container page (max-width: 480px) { #volume { flex-basis: 80px; } #bar #debug { padding: 0; background: none; } #debug span { display: none; } }
+@container page (max-width: 480px) { #bar { gap: 2px; } #bar button { width: 40px; min-width: 40px; } #volume { flex-basis: 80px; } #bar #debug { padding: 0; background: none; } #debug span { display: none; } }
+@container page (max-width: 760px) {
+  #bar { flex-wrap: wrap; }
+  #bar h1 { flex: 1 1 0; }
+  #links { order: 1; flex: 0 0 100%; margin: 0; }
+}
 @container page (max-height: 480px) { #hints { display: none; } }
 @container page (min-aspect-ratio: 4 / 3) {
   .big:has(#screen.round) #bar { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; opacity: .55; transition: opacity .2s; }
@@ -110,6 +122,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 <div id="page">
   <div id="bar">
     <h1>{{title}}</h1>
+    <nav id="links">{{links}}</nav>
     <button id="mute" aria-pressed="false" aria-label="Mute" title="Mute (M)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="off" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="on" d="m17 9.5 5 5m0-5-5 5"/></svg>
     </button>
@@ -143,6 +156,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     </div>
   </div>
   <div id="hints">
+    <p id="about">{{about}}</p>
     <p id="touch"></p>
     <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><kbd>E</kbd> expand &nbsp; <kbd>F</kbd> full screen &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>-</kbd> <kbd>+</kbd> volume</p>
     <p>{{watch}}, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>

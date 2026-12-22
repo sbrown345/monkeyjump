@@ -666,6 +666,24 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 - **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. `Hold: Menu` appears by itself when the app has an `onMenu`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a keyboard, `Enter`, `Space` or `Ctrl` is Start, `Esc` or `Backspace` is Back, and the up and down arrows are Up and Down. On a touch watch the left and right arrow keys hold the sides of the screen.
 - **Size and shape.** The page lays itself out for the watch it was exported for (`--device`): its screen's size and shape, and only the buttons it has. The Expand button, or `E`, fills the window with the screen, and Full screen, or `F`, the whole display. In full screen the browser keeps `Esc` for itself, so use `Backspace` for Back.
 - **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider at the top, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
+- **Where to get it.** The page links to the watch in Garmin's shop. `--get https://apps.garmin.com/…` adds a button to the app itself, in the Connect IQ store, on GitHub or anywhere else.
+- **Your own page.** Put a `web.json` in the app's folder and `mj web` uses it each time (`--page FILE` names another one, and a flag beats the file). Every setting is optional:
+
+  ```json
+  {
+    "title": "Firebridge",
+    "about": "A run-and-gun over a desert bridge.",
+    "controls": { "up": "Jump", "hold up": "Pause", "start": "Fire", "touch": "Tap to shoot" },
+    "get": "https://github.com/you/firebridge",
+    "watch": "https://www.garmin.com/…",
+    "links": [{ "text": "Made by me", "url": "https://example.com" }],
+    "background": "#17110f",
+    "accent": "#ff8a3d",
+    "url": "https://example.com/firebridge/"
+  }
+  ```
+
+  `about` is also the text of the link preview. `"watch": false` drops the shop link. Text turns dark on a light background. Controls for buttons a watch lacks are left out when you export for it.
 - **Sharing a link.** X and most chat apps don't host HTML, so host the page and post its address. `--url https://example.com/game/` adds the tags for a link preview and writes its picture, `game.png`, beside the page. The picture is the screen after `script`: `mj web demos/firebridge out/firebridge.html "wait 12s" --url https://example.com/firebridge.html`. `--name` sets the title.
 - **DevTools.** `--debug` adds a DevTools button, for seeing how an app makes its picture. The panel docks to the right or the bottom:
   - **Elements** lists every draw call of the frame under the function that made it. Point at something on the watch to find its call, change the call's numbers or colour, or untick it to see the frame without it.
