@@ -10,9 +10,6 @@ import { encodeWav } from "../sim/sound.ts";
 
 export const BURST_CELL_MS = 40000;
 export const BURST_LOAD_MS = 150;
-// Clips from MJ_RISK_AUDIO_DIR: copied in when the project is written, never
-// committed, since they may come from another app's licensed game data.
-export const BURST_AUDIO_DIR = process.env.MJ_RISK_AUDIO_DIR;
 const KEEP_AWAKE_IDLE_MS = 1500;
 // Plays owed when a slow frame ends are made back to back, as WristDoom does
 // with a shot and a door in one frame.
@@ -49,27 +46,25 @@ const noiseBurst = (seconds: number, seed: number) => {
   });
 };
 
-const wristDoomClips = (audioDir: string) => readdirSync(audioDir).filter((f) => /^ds.*\.wav$/.test(f)).sort();
+const suppliedClips = (audioDir: string) => readdirSync(audioDir).filter((f) => /^ds.*\.wav$/.test(f)).sort();
 
-export function burstAudioMissing(): string | undefined {
-  const audioDir = BURST_AUDIO_DIR;
-  if (audioDir === undefined) return "MJ_RISK_AUDIO_DIR is not set";
+function checkSuppliedAudio(audioDir: string): void {
   const missing = ["music.wav", "silence.wav"].filter((f) => !existsSync(join(audioDir, f)));
-  if (missing.length) return `${audioDir} has no ${missing.join(" or ")}`;
-  if (wristDoomClips(audioDir).length === 0) return `${audioDir} has no ds*.wav clips`;
-  return undefined;
+  if (existsSync(audioDir) && suppliedClips(audioDir).length === 0) missing.push("ds*.wav clips");
+  if (missing.length) throw new Error(`MJ_RISK_AUDIO_DIR (${audioDir}) has no ${missing.join(" or ")}. Fix the folder, or unset MJ_RISK_AUDIO_DIR to use generated sounds`);
 }
 
-// Without WristDoom's clips it writes stand-ins, so MJ Risk still builds.
-export function writeBurstAudio(dir: string): { clips: number; fromWristDoom: boolean } {
+export type BurstSounds = "generated" | "supplied";
+export interface BurstAudio { clips: number; sounds: BurstSounds }
+
+export function writeBurstAudio(dir: string, audioDir = process.env.MJ_RISK_AUDIO_DIR): BurstAudio {
+  if (audioDir) checkSuppliedAudio(audioDir);
   const out = join(dir, "resources", "audio");
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
-  const audioDir = BURST_AUDIO_DIR;
-  const fromWristDoom = audioDir !== undefined && burstAudioMissing() === undefined;
   let clips: string[];
-  if (fromWristDoom) {
-    clips = wristDoomClips(audioDir);
+  if (audioDir) {
+    clips = suppliedClips(audioDir);
     for (const f of [...clips, "music.wav", "silence.wav"]) copyFileSync(join(audioDir, f), join(out, f));
   } else {
     clips = Array.from({ length: 6 }, (_, i) => `clip${i}.wav`);
@@ -85,11 +80,32 @@ ${clips.map((f, i) => `        <audio id="Ab${i}" filename="${f}"/>`).join("\n")
     </audios>
 </resources>
 `);
-  return { clips: clips.length, fromWristDoom };
+  return { clips: clips.length, sounds: audioDir ? "supplied" : "generated" };
+}
+
+export interface BurstResult { cellsOk: number; of: number; crashedIn: string[]; survived: boolean }
+
+// Surviving one set of sounds says nothing about the other, and the watch
+// keeps one log across pushes, so each set gets its own result.
+export function burstResults(lines: string[]): Partial<Record<BurstSounds | "not logged", BurstResult>> {
+  const runs = new Map<BurstSounds | "not logged", string[]>();
+  let sounds: BurstSounds | "not logged" = "not logged";
+  for (const l of lines) {
+    if (!l.startsWith("#R audioBurst ")) continue;
+    if (l.startsWith("#R audioBurst clips=")) sounds = (/ sounds=(generated|supplied)\b/.exec(l)?.[1] as BurstSounds | undefined) ?? "not logged";
+    if (/^#R audioBurst (cell|reached|survived)/.test(l)) runs.set(sounds, [...(runs.get(sounds) ?? []), l]);
+  }
+  const names = burstCellNames();
+  return Object.fromEntries([...runs].map(([from, run]) => {
+    const cells = (re: RegExp) => run.flatMap((l) => { const m = re.exec(l); return m ? [Number(m[1])] : []; });
+    const begun = cells(/^#R audioBurst cell (\d+) begin/), ok = new Set(cells(/^#R audioBurst cell (\d+) ok/));
+    const crashed = [...new Set([...cells(/^#R audioBurst reached (\d+)/), ...begun.filter((c) => !ok.has(c) && c !== begun.at(-1))])];
+    return [from, { cellsOk: ok.size, of: names.length, crashedIn: crashed.map((c) => `${c} ${names[c]}`), survived: run.some((l) => l.startsWith("#R audioBurst survived")) }];
+  }));
 }
 
 // Members of MJ Risk's RiskView.
-export function burstSource(clips: number): string {
+export function burstSource({ clips, sounds }: BurstAudio): string {
   const col = <K extends keyof BurstCell>(k: K, f: (v: BurstCell[K]) => string) => `[${BURST_CELLS.map((c) => f(c[k])).join(", ")}]`;
   return `
     var mAb = false;
@@ -124,7 +140,7 @@ export function burstSource(clips: number): string {
         mAbStrip = Graphics.createBufferedBitmap({ :width => 64, :height => 128 }).get();
         var sdc = mAbStrip.getDc();
         for (var y = 0; y < 128; y += 8) { sdc.setColor(0x604020 + y * 0x010101, 0x000000); sdc.fillRectangle(0, y, 64, 4); }
-        System.println("#R audioBurst clips=" + mAbClips.size() + " cells=" + mAbNames.size() + " cellMs=${BURST_CELL_MS} from=" + from);
+        System.println("#R audioBurst clips=" + mAbClips.size() + " cells=" + mAbNames.size() + " cellMs=${BURST_CELL_MS} sounds=${sounds} from=" + from);
         mAbCell = from;
         abBegin();
         mAb = true;

@@ -2,9 +2,11 @@
 import Toybox.Activity;
 import Toybox.Application;
 import Toybox.Attention;
+import Toybox.Cryptography;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.ScanCode;
 import Toybox.Sensor;
 import Toybox.System;
 import Toybox.Time;
@@ -1597,14 +1599,14 @@ class RiskView extends WatchUi.View {
     var mAbHandler = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, false, false];
     var mAbGaps = [250,1800,400,2500,150,900];
     function audioBurst(from) {
-        var ids = [Rez.Audios.Ab0, Rez.Audios.Ab1, Rez.Audios.Ab2, Rez.Audios.Ab3, Rez.Audios.Ab4, Rez.Audios.Ab5, Rez.Audios.Ab6, Rez.Audios.Ab7, Rez.Audios.Ab8, Rez.Audios.Ab9, Rez.Audios.Ab10, Rez.Audios.Ab11, Rez.Audios.Ab12, Rez.Audios.Ab13, Rez.Audios.Ab14, Rez.Audios.Ab15, Rez.Audios.Ab16, Rez.Audios.Ab17, Rez.Audios.Ab18, Rez.Audios.Ab19, Rez.Audios.Ab20, Rez.Audios.Ab21, Rez.Audios.Ab22];
+        var ids = [Rez.Audios.Ab0, Rez.Audios.Ab1, Rez.Audios.Ab2, Rez.Audios.Ab3, Rez.Audios.Ab4, Rez.Audios.Ab5];
         for (var i = 0; i < ids.size(); i++) { mAbClips.add(Application.loadResource(ids[i])); }
         mAbMusic = Application.loadResource(Rez.Audios.AbMusic);
         mAbSilence = Application.loadResource(Rez.Audios.AbSilence);
         mAbStrip = Graphics.createBufferedBitmap({ :width => 64, :height => 128 }).get();
         var sdc = mAbStrip.getDc();
         for (var y = 0; y < 128; y += 8) { sdc.setColor(0x604020 + y * 0x010101, 0x000000); sdc.fillRectangle(0, y, 64, 4); }
-        System.println("#R audioBurst clips=" + mAbClips.size() + " cells=" + mAbNames.size() + " cellMs=40000 from=" + from);
+        System.println("#R audioBurst clips=" + mAbClips.size() + " cells=" + mAbNames.size() + " cellMs=40000 sounds=generated from=" + from);
         mAbCell = from;
         abBegin();
         mAb = true;

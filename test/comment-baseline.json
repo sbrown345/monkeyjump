@@ -94,7 +94,7 @@
     "src/prg/watchface-config.ts": 1,
     "src/probe/audio.ts": 9,
     "src/probe/audioapp.ts": 1,
-    "src/probe/burst.ts": 5,
+    "src/probe/burst.ts": 4,
     "src/probe/fit.ts": 61,
     "src/probe/gen.ts": 56,
     "src/probe/suites.ts": 38,

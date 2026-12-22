@@ -12,7 +12,7 @@ import { Canvas } from "../gfx/canvas.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../sim/profile.ts";
 import { rampSource, writeRamps } from "./dither.ts";
 import { writeFrames } from "./frames.ts";
-import { BURST_CELLS, burstSource, writeBurstAudio } from "./burst.ts";
+import { BURST_CELLS, type BurstAudio, type BurstSounds, burstSource, writeBurstAudio } from "./burst.ts";
 import { MUSIC_WAV_SECONDS, musicSample, PROBE_AUDIO_RATE, SFX_SECONDS, sfxSample } from "./audio.ts";
 import { TONE_COUNT, TONE_END, TONE_FIRST_MS, TONE_MARKER, TONE_SLOT_MS } from "./tones.ts";
 import { AA_COVERAGE_GRID, DOOMLIKE_PALETTE, LOOK_PAGES, AA_COVERAGE_PAGE, DITHER_PAGE, probeSuite, SPRITE_LOAD_GROUPS, WALL_SIZES, wallDrawableId, type LoopTest } from "./suites.ts";
@@ -1325,7 +1325,7 @@ const bigFrameFns = () =>
     return `    function frame${n}() {\n${vars}\n        return v0 + v${n - 1};\n    }`;
   }).join("\n");
 
-export function genRiskySource(clips: number, device: string = DEVICE): string {
+export function genRiskySource(audio: BurstAudio | undefined, device: string = DEVICE): string {
   const suite = probeSuite(device);
   const CX = Math.floor(suite.width / 2), S = Math.min(suite.width, suite.height);
   const sc = (n: number) => Math.round((n * S) / 466);
@@ -1470,7 +1470,7 @@ class RiskView extends WatchUi.View {
         }
     }
 ${bigFrameFns()}
-${suite.hasAudio ? burstSource(clips) : ""}
+${audio ? burstSource(audio) : ""}
     function memory() {
         for (var i = 0; i < 400; i++) {
             if (i % 8 == 0) {
@@ -1507,13 +1507,13 @@ class RiskApp extends Application.AppBase {
 `;
 }
 
-export function writeRiskyProject(device: string = DEVICE): { dir: string; standInAudio: boolean } {
+export function writeRiskyProject(device: string = DEVICE): { dir: string; sounds: BurstSounds | undefined } {
   const dir = RISKY_DIR;
   const suite = probeSuite(device);
   mkdirSync(join(dir, "source"), { recursive: true });
   writeCommonResources(dir, "MJ Risk");
-  const { clips, fromWristDoom } = suite.hasAudio ? writeBurstAudio(dir) : { clips: 0, fromWristDoom: false };
-  writeFileSync(join(dir, "source", "Risk.mc"), genRiskySource(clips, device));
+  const audio = suite.hasAudio ? writeBurstAudio(dir) : undefined;
+  writeFileSync(join(dir, "source", "Risk.mc"), genRiskySource(audio, device));
   writeFileSync(join(dir, "manifest.xml"), manifest("6d6a72697373794b9c1d2e3f40516273", "RiskApp", suite.hasAudio ? ["AudioOutput"] : [], device));
   writeFileSync(join(dir, "monkey.jungle"), "project.manifest = manifest.xml\nproject.typecheck = 0\n");
   writeFileSync(
@@ -1524,5 +1524,5 @@ export function writeRiskyProject(device: string = DEVICE): { dir: string; stand
 </resources>
 `,
   );
-  return { dir, standInAudio: suite.hasAudio && !fromWristDoom };
+  return { dir, sounds: audio?.sounds };
 }

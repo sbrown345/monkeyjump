@@ -5,7 +5,7 @@ import { deviceRun } from "../device/mtp.ts";
 import { Font } from "../gfx/font.ts";
 import { expandGridLines, fitCosts, kv, parseProbeLog, sameFirmware, type LoopResult, type OpCounts, type ProbeLog, type WatchFirmware } from "../probe/fit.ts";
 import { opClass } from "../sim/op-class.ts";
-import { burstAudioMissing, burstCellNames } from "../probe/burst.ts";
+import { burstResults } from "../probe/burst.ts";
 import { frameGroups } from "../probe/frames.ts";
 import { CARD_MS, OPS_BUDGET, PROBE_DIR, probeBuildId, RISKY, RISKY_DIR, ROOT, setProbeDevice, WATCHDOG_SHARE, writeProbeProject, writeRiskyProject } from "../probe/gen.ts";
 import { openProbe } from "../probe/open.ts";
@@ -472,14 +472,9 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
     }
     case "risky": {
       const what = pos[1] ?? "build";
-      const { standInAudio } = writeRiskyProject(device);
-      if (standInAudio) {
-        const why = `${burstAudioMissing()}, so audioBurst would play stand-in clips instead of WristDoom's and can't reproduce its crash. Set MJ_RISK_AUDIO_DIR to WristDoom's gen/resources/audio`;
-        if (what === "push" && !flags["stand-in-audio"]) throw new Error(`not pushing MJ Risk: ${why}, or pass --stand-in-audio.`);
-        console.warn(`[risky] ${why}.`);
-      }
+      const { sounds } = writeRiskyProject(device);
       compile(RISKY_DIR, RISKY_PRG, device);
-      console.log(`built ${RISKY_PRG}`);
+      console.log(`built ${RISKY_PRG}${sounds ? ` with ${sounds} sounds` : ""}`);
       if (what === "push") {
         const r = await deviceRun(["push", RISKY_PRG]);
         console.log(JSON.stringify(r, null, 2));
@@ -545,6 +540,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       const ciqLog = join(dirname(logPath), "CIQ_LOG.YML");
       const overflows = existsSync(ciqLog) ? stackOverflows(readFileSync(ciqLog, "utf8")) : [];
       const crashedNoLog = (t: string) => lines.some((l) => l.startsWith(`#R ${t} CRASHED`)) && !lines.some((l) => l.startsWith(`#R ${t} begin`));
+      const burst = burstResults(lines);
       const res: Record<string, unknown> = {
         watchdog: wdOk === null ? "not run" : wdTry !== wdOk ? { lastOkIterations: wdOk, failedAt: wdTry, opsPerIteration: round(opsPerIter), limitBetween: [Math.round(wdOk * opsPerIter), Math.round(wdTry! * opsPerIter)] } : { survived: wdOk },
         timers: tOk === null ? "not run" : { maxTimers: tOk, survived: lines.some((l) => l.startsWith("#R timers survived")) },
@@ -557,14 +553,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         })(),
         stackOverflows: overflows,
         memory: memUsed >= 0 ? { lastUsed: memUsed, logLost: crashedNoLog("memory") } : crashedNoLog("memory") ? "crashed, log lost" : "not run",
-        audioBurst: (() => {
-          const cells = (re: RegExp) => lines.flatMap((l) => { const m = re.exec(l); return m ? [Number(m[1])] : []; });
-          const begun = cells(/^#R audioBurst cell (\d+) begin/), ok = new Set(cells(/^#R audioBurst cell (\d+) ok/));
-          const crashed = [...new Set([...cells(/^#R audioBurst reached (\d+)/), ...begun.filter((c) => !ok.has(c) && c !== begun.at(-1))])];
-          if (!begun.length && !crashed.length) return "not run";
-          const names = burstCellNames();
-          return { cellsOk: ok.size, of: names.length, crashedIn: crashed.map((c) => `${c} ${names[c]}`), survived: lines.some((l) => l.startsWith("#R audioBurst survived")) };
-        })(),
+        audioBurst: Object.keys(burst).length ? burst : "not run",
         lines: lines.length,
       };
       console.log(JSON.stringify(res, null, 2));
@@ -598,7 +587,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       return;
     }
     default:
-      console.log("usage: mj probe build | push | read [log] | compare [log] | sim | cards | risky build|push [--stand-in-audio] | read-risky [log]");
+      console.log("usage: mj probe build | push | read [log] | compare [log] | sim | cards | risky build|push | read-risky [log]");
   }
 }
 
