@@ -78,7 +78,13 @@ const STARS = [
     [14.6, -2.2, 6.4],
     [-9.5, 0.0, 5.5]
 ] as Array<Array<Float>>;
-const ROUTE = [[1.6, -9.0], [0.4, -5.6], [-4.8, -2.4], [-8.6, -1.4], [-9.6, 2.4], [-6.0, 3.4], [-2.6, 6.6], [2.6, 7.4], [5.4, 3.2], [5.6, 0.0], [9.8, -2.2], [16.6, -2.2], [17.2, -0.6], [15.4, -2.6], [10.4, -2.4], [5.2, -3.4], [2.4, -7.0], [1.6, -12.0], [1.6, -18.4], [2.6, -18.6], [1.6, -14.0]] as Array<Array<Float>>;
+const ROUTE = [[1.6, -9.0], [0.4, -5.6], [-4.8, -2.4], [-8.6, -1.4], [-9.6, 2.4], [-6.0, 3.4], [-2.6, 6.6], [2.6, 7.4], [5.4, 3.2], [5.6, 0.0], [9.8, -2.2], [16.6, -2.2], [16.4, -1.0], [15.4, -2.6], [10.4, -2.4], [5.2, -3.4], [2.4, -7.0], [1.6, -12.0], [1.6, -18.4], [2.6, -18.6], [1.6, -14.0]] as Array<Array<Float>>;
+const MUD = [17.4, -2.2, 1.95] as Array<Float>;
+// Each pig's place, the way it looks and its size.
+const PIGS = [[18.3, -1.3, 4.3633, 1.0], [18.2, -3.3, 5.236, 0.88], [16.9, -3.5, 0.3491, 0.62]] as Array<Array<Float>>;
+const PIG_PIXELS = 64.0;
+const PIG_FOOT = 70;
+const PIG_POSES = 3;
 const START_X = 1.6;
 const START_Y = -12.8;
 
@@ -142,6 +148,10 @@ function heroes() as Array<ResourceId> {
     return [
     Rez.Drawables.Hero0x00, Rez.Drawables.Hero0x01, Rez.Drawables.Hero0x02, Rez.Drawables.Hero0x03, Rez.Drawables.Hero0x04, Rez.Drawables.Hero0x05, Rez.Drawables.Hero0x06, Rez.Drawables.Hero0x07, Rez.Drawables.Hero0x08, Rez.Drawables.Hero0x09, Rez.Drawables.Hero1x00, Rez.Drawables.Hero1x01, Rez.Drawables.Hero1x02, Rez.Drawables.Hero1x03, Rez.Drawables.Hero1x04, Rez.Drawables.Hero1x05, Rez.Drawables.Hero1x06, Rez.Drawables.Hero1x07, Rez.Drawables.Hero1x08, Rez.Drawables.Hero1x09, Rez.Drawables.Hero2x00, Rez.Drawables.Hero2x01, Rez.Drawables.Hero2x02, Rez.Drawables.Hero2x03, Rez.Drawables.Hero2x04, Rez.Drawables.Hero2x05, Rez.Drawables.Hero2x06, Rez.Drawables.Hero2x07, Rez.Drawables.Hero2x08, Rez.Drawables.Hero2x09, Rez.Drawables.Hero3x00, Rez.Drawables.Hero3x01, Rez.Drawables.Hero3x02, Rez.Drawables.Hero3x03, Rez.Drawables.Hero3x04, Rez.Drawables.Hero3x05, Rez.Drawables.Hero3x06, Rez.Drawables.Hero3x07, Rez.Drawables.Hero3x08, Rez.Drawables.Hero3x09, Rez.Drawables.Hero4x00, Rez.Drawables.Hero4x01, Rez.Drawables.Hero4x02, Rez.Drawables.Hero4x03, Rez.Drawables.Hero4x04, Rez.Drawables.Hero4x05, Rez.Drawables.Hero4x06, Rez.Drawables.Hero4x07, Rez.Drawables.Hero4x08, Rez.Drawables.Hero4x09
     ] as Array<ResourceId>;
+}
+
+function pigPictures() as Array<ResourceId> {
+    return [Rez.Drawables.Pig0x0, Rez.Drawables.Pig0x1, Rez.Drawables.Pig0x2, Rez.Drawables.Pig1x0, Rez.Drawables.Pig1x1, Rez.Drawables.Pig1x2, Rez.Drawables.Pig2x0, Rez.Drawables.Pig2x1, Rez.Drawables.Pig2x2, Rez.Drawables.Pig3x0, Rez.Drawables.Pig3x1, Rez.Drawables.Pig3x2, Rez.Drawables.Pig4x0, Rez.Drawables.Pig4x1, Rez.Drawables.Pig4x2] as Array<ResourceId>;
 }
 
 function starPictures() as Array<ResourceId> {

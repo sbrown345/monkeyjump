@@ -214,6 +214,7 @@ def main():
     write_resources(paints)
     print(len(T.strips(T.PLAN_NEAREST, T.PLAN_MIDDLE)) - 1, "near strips,", len(T.strips(T.PLAN_MIDDLE, T.PLAN_FARTHEST)) - 1, "far")
     write_hero()
+    write_post()
     x, y, w, h = places["floor"]
     grounds = [sheet[y + 2:y + 22, x + 2:x + 22].mean((0, 1)) / 255 * grass for sheet in sheets]
     write_town(things, places, sky, index, side, high, tiles, ground, roomy, grounds)
@@ -272,6 +273,17 @@ def write_hero():
         save_paint(folder / path.name, im[..., :3], im[..., 3])
         lines.append(f'    <bitmap id="Hero{path.stem.replace("-", "x")}" filename="{path.name}" automaticPalette="true" dithering="none"/>')
     (folder / "hero.xml").write_text("<drawables>\n" + "\n".join(lines) + "\n</drawables>\n")
+
+
+def write_post():
+    folder = RES / "post"
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = []
+    for path in sorted((T.OUT / "post").glob("*.png")):
+        im = np.asarray(Image.open(path).convert("RGBA")) / 255
+        save_paint(folder / path.name, im[..., :3], im[..., 3])
+        lines.append(f'    <bitmap id="{path.stem}" filename="{path.name}" automaticPalette="true" dithering="none"/>')
+    (folder / "post.xml").write_text("<drawables>\n" + "\n".join(lines) + "\n</drawables>\n")
 
 
 def put(sheet, x, y, picture):
@@ -365,6 +377,12 @@ const STARS = [
     {f([[float(x), float(y), 0.75] for x, y in T.STARS] + [[float(c) for c in p] for p in T.HIGH_STARS])[1:-1]}
 ] as Array<Array<Float>>;
 const ROUTE = {json.dumps([[float(x), float(y)] for x, y in T.ROUTE])} as Array<Array<Float>>;
+const MUD = {json.dumps([float(c) for c in T.MUD])} as Array<Float>;
+// Each pig's place, the way it looks and its size.
+const PIGS = {json.dumps([[float(x), float(y), round(math.radians(turn), 4), float(size)] for x, y, turn, size in T.PIGS])} as Array<Array<Float>>;
+const PIG_PIXELS = {T.PIG_PIXELS}.0;
+const PIG_FOOT = {T.PIG_FOOT};
+const PIG_POSES = {T.PIG_POSES};
 const START_X = {T.START[0]};
 const START_Y = {T.START[1]};
 
@@ -384,6 +402,10 @@ function heroes() as Array<ResourceId> {{
     return [
     {", ".join(f"Rez.Drawables.Hero{v}x{n:02d}" for v in range(5) for n in range(T.PIP_STEPS + 4))}
     ] as Array<ResourceId>;
+}}
+
+function pigPictures() as Array<ResourceId> {{
+    return [{", ".join(f"Rez.Drawables.Pig{v}x{n}" for v in range(5) for n in range(T.PIG_POSES))}] as Array<ResourceId>;
 }}
 
 function starPictures() as Array<ResourceId> {{
@@ -426,6 +448,7 @@ def rounds():
     out += [(x, y, 0.4 * s, 4.0 * s) for x, y, _, s in T.TREES]
     out += [(x, y, 0.4, 0.9) for x, y in T.BARRELS]
     out += [(x, y, 0.2, 2.6) for x, y in T.LANTERNS]
+    out += [(x, y, 0.45 * size, 0.78 * size) for x, y, _, size in T.PIGS]
     return out
 
 

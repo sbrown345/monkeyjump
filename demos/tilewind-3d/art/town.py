@@ -29,7 +29,7 @@ PAINTS = dict(
     timber=(0x7A4A2C, 0.22, 7, 9), plank=(0xA5673A, 0.20, 6, 8), dark=(0x4B3024, 0.15, 6, 6), red=(0xD9533A, 0.13, 5, 1), blue=(0x4C74C4, 0.13, 5, 1), green=(0x3FA57A, 0.10, 4, 1),
     stone=(0xB3A996, 0.16, 5, 1), slab=(0xDCC493, 0.10, 3, 1), mortar=(0x857A69, 0.12, 6, 1), iron=(0x39404E, 0.05, 6, 1), glass=(0xBFE2EE, 0.06, 2, 1), lamp=(0xFFF3D0, 0.0, 2, 1),
     grass=(0x7DBB45, 0.22, 1.4, 1), blade=(0x69B23C, 0.10, 3, 1), leaf=(0x4FA045, 0.16, 5, 1), leaf2=(0x86BF44, 0.16, 5, 1), bark=(0x7F5B3C, 0.2, 7, 5), sail=(0xFFF6E2, 0.04, 3, 1), water=(0x4FB4E4, 0.10, 4, 1), fall=(0xD5F2FF, 0.10, 6, 6),
-    pink=(0xFF7C9C, 0.05, 5, 1), yellow=(0xFFD84E, 0.05, 5, 1), violet=(0x9C78E0, 0.05, 5, 1), gold=(0xFFC94A, 0.04, 4, 1), earth=(0x7A5A3E, 0.2, 5, 1), white=(0xFFFFFF, 0.0, 1, 1),
+    pink=(0xFF7C9C, 0.05, 5, 1), yellow=(0xFFD84E, 0.05, 5, 1), violet=(0x9C78E0, 0.05, 5, 1), gold=(0xFFC94A, 0.04, 4, 1), earth=(0x7A5A3E, 0.2, 5, 1), mud=(0x5E3E26, 0.30, 2.6, 1), slop=(0x8A6138, 0.24, 6, 1), white=(0xFFFFFF, 0.0, 1, 1),
 )
 
 
@@ -537,7 +537,34 @@ def ground():
             for _ in range(4):
                 a = rng.uniform(0, 6.3)
                 kit.add("blade", [(x, y, 0.0), (x + 0.05, y + 0.04, 0.0), (x + 0.2 * math.cos(a), y + 0.2 * math.sin(a), 0.16)], [(0, 1, 2)], None, shade(0.7, 1.15))
+    mud(kit, *T.MUD)
     return kit.finish()
+
+
+def mud(kit, x, y, r):
+    """A wallow with a wavy edge, ripples, trotter prints and what is left of dinner."""
+    pick = random.Random(11)
+    n = 72
+    wave = lambda a: 1 + 0.07 * math.sin(3 * a + 1) + 0.05 * math.sin(5 * a + 2.2) + 0.025 * math.sin(11 * a)
+    ring = lambda q, z: [(x + q * r * wave(a) * math.cos(a), y + q * r * wave(a) * math.sin(a), z) for a in (2 * math.pi * k / n for k in range(n))]
+    band = [(k, (k + 1) % n, (k + 1) % n + n, k + n) for k in range(n)]
+    kit.add("mud", ring(1.06, 0.052) + ring(0.93, 0.1), band, None, 0.72, True)
+    kit.add("mud", ring(0.93, 0.1) + ring(0.84, 0.07), band, None, 1.25, True)
+    kit.add("mud", ring(0.84, 0.07), [tuple(range(n))])
+    for _ in range(26):
+        a, q = pick.uniform(0, 6.3), math.sqrt(pick.random()) * 1.35
+        kit.ball("mud", pick.uniform(0.1, 0.34), Move((x + q * math.cos(a), y + q * math.sin(a), 0.07)), (1.5, 1, 0.12), 0.12, pick.randrange(99), tint=pick.uniform(0.75, 1.5))
+    for _ in range(9):
+        a, q = pick.uniform(0, 6.3), math.sqrt(pick.random()) * 1.1
+        kit.ball("slop", pick.uniform(0.1, 0.22), Move((x + q * math.cos(a), y + q * math.sin(a), 0.09)), (1.3, 1, 0.14), 0.15, pick.randrange(99), tint=pick.uniform(0.9, 1.4))
+    for paint, size, squash in [("leaf2", 0.15, (1.3, 1, 0.25))] * 7 + [("red", 0.085, (1, 1, 0.8))] * 6 + [("yellow", 0.07, (2.6, 0.8, 0.7))] * 5 + [("sail", 0.08, (1.2, 1, 0.7))] * 4 + [("violet", 0.1, (1, 1, 0.8))] * 3:
+        a, q = pick.uniform(0, 6.3), 0.2 + math.sqrt(pick.random()) * 1.3
+        kit.ball(paint, size, Move((x + q * math.cos(a), y + q * math.sin(a), 0.12)) @ spin(pick.uniform(0, 180)), squash, 0.08, pick.randrange(99), 6, 9, pick.uniform(0.85, 1.1))
+    for _ in range(26):
+        a, q = pick.uniform(0, 6.3), pick.uniform(2.05, 3.0)
+        at = Move((x + q * math.cos(a), min(y + q * math.sin(a), -0.2), 0.053)) @ spin(pick.uniform(0, 360))
+        for side in (-1, 1):
+            kit.ball("mud", 0.055, at @ Move((0.045 * side, 0, 0)), (0.7, 1.5, 0.1), rings=4, sides=8)
 
 
 def flag(kit, x, y, w, d):

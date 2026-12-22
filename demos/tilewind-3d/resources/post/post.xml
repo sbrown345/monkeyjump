@@ -1,0 +1,18 @@
+<drawables>
+    <bitmap id="Letter" filename="Letter.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig0x0" filename="Pig0x0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig0x1" filename="Pig0x1.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig0x2" filename="Pig0x2.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig1x0" filename="Pig1x0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig1x1" filename="Pig1x1.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig1x2" filename="Pig1x2.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig2x0" filename="Pig2x0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig2x1" filename="Pig2x1.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig2x2" filename="Pig2x2.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig3x0" filename="Pig3x0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig3x1" filename="Pig3x1.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig3x2" filename="Pig3x2.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig4x0" filename="Pig4x0.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig4x1" filename="Pig4x1.png" automaticPalette="true" dithering="none"/>
+    <bitmap id="Pig4x2" filename="Pig4x2.png" automaticPalette="true" dithering="none"/>
+</drawables>
