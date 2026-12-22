@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { callPath, Debugger, pathCondition, render, resolvePath, setPath, type TimelineEntry } from "./sim/debug.ts";
 import { Canvas } from "./gfx/canvas.ts";
@@ -14,6 +14,7 @@ import { setWatch, watchJson } from "./sim/watch.ts";
 import { detectFindings, type Finding } from "./sim/findings.ts";
 import { burnIn } from "./sim/burnin.ts";
 import { Overdraw } from "./sim/overdraw.ts";
+import { isReleaseBuild, parsePrg } from "./prg/reader.ts";
 import type { Value } from "./vm/values.ts";
 import type { Assumption } from "./sim/assume.ts";
 
@@ -288,16 +289,12 @@ export class Session {
   static resolvePrg(target: string, release = false): string {
     const p = resolve(target);
     if (existsSync(p) && statSync(p).isFile()) return p;
-    // A project directory: newest .prg in bin/.
-    const bin = join(p, "bin", release ? "release" : "");
-    if (existsSync(bin)) {
-      const prgs = require("node:fs")
-        .readdirSync(bin)
-        .filter((f: string) => f.endsWith(".prg"))
-        .map((f: string) => join(bin, f))
-        .sort((a: string, b: string) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-      if (prgs.length) return prgs[0];
-    }
+    const prgs = [join(p, "bin"), ...(release ? [join(p, "bin", "release")] : [])]
+      .filter((dir) => existsSync(dir))
+      .flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".prg")).map((f) => join(dir, f)))
+      .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+    const newest = release ? prgs.find((prg) => isReleaseBuild(parsePrg(readFileSync(prg)))) : prgs[0];
+    if (newest) return newest;
     throw new Error(`no ${release ? "release " : ""}.prg at ${target} (build it first: mj build ${target}${release ? " --release" : ""})`);
   }
 

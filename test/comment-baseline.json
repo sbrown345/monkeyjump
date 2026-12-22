@@ -99,7 +99,7 @@
     "src/probe/gen.ts": 56,
     "src/probe/suites.ts": 38,
     "src/probe/tones.ts": 1,
-    "src/session.ts": 17,
+    "src/session.ts": 16,
     "src/sim/boost.ts": 1,
     "src/sim/burnin.ts": 3,
     "src/sim/debug.ts": 17,

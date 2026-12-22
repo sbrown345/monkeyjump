@@ -64,3 +64,15 @@ test("--build --release builds the release before timing it", () => {
   expect(r.code).toBe(0);
   expect(r.text).toContain("warning [release]");
 }, 120_000);
+
+test("mj web --release finds a release build of an app without a release.jungle, and not its debug build", () => {
+  const app = join(tmp, "one-jungle"), page = join(tmp, "one-jungle.html");
+  cpSync(join(ROOT, "fixtures", "basic"), app, { recursive: true, filter: (src) => !src.includes("/bin") });
+  expect(mj("build", app).code).toBe(0);
+  const refused = mj("web", app, page, "--release");
+  expect(refused.code).toBe(1);
+  expect(refused.text).toContain("no release .prg");
+  expect(mj("build", app, "--release").code).toBe(0);
+  expect(mj("web", app, page, "--release").code).toBe(0);
+  expect(existsSync(page)).toBe(true);
+}, 120_000);
