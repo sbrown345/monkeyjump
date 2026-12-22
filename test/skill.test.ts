@@ -74,3 +74,17 @@ test("every link to monkeyjump on GitHub names a path that exists", () => {
   );
   expect(missing).toEqual([]);
 });
+
+const anchors = (file: string) => new Set([...readFileSync(file, "utf8").replace(/^```[\s\S]*?^```/gm, "").matchAll(/^#+ (.+)$/gm)].map((m) => m[1]!.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s/g, "-")));
+
+test("every link in the README, AGENTS.md, CONTRIBUTING.md and the contributor skills resolves", () => {
+  const skills = join(".claude", "skills");
+  const files = ["README.md", "AGENTS.md", "CONTRIBUTING.md", ...readdirSync(join(ROOT, skills), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".md")).map((f) => join(skills, f))];
+  const broken = files.flatMap((file) =>
+    [...readFileSync(join(ROOT, file), "utf8").matchAll(/\]\(([^)#:\s]*)(?:#([^)\s]*))?\)/g)].filter(([, path, anchor]) => {
+      const target = path ? resolve(ROOT, dirname(file), path) : join(ROOT, file);
+      return !existsSync(target) || (anchor && target.endsWith(".md") && !anchors(target).has(anchor));
+    }).map(([link]) => `${file} -> ${link}`),
+  );
+  expect(broken).toEqual([]);
+});

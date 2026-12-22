@@ -1,6 +1,6 @@
 # Real watch
 
-A plugged-in watch is reachable over MTP. A user lists its apps and logs, pulls crash logs, and reads the lab checklist. This skill only reads from the watch. Installing, measuring and crash tests go through `mj lab` and `mj probe` when the user asks for them (AGENTS.md, "The real watch" and "Experiments that need the watch").
+A plugged-in watch is reachable over MTP. A user lists its apps and logs, pulls crash logs, and reads the lab checklist. This skill only reads from the watch. Installing, measuring and crash tests go through `mj lab` and `mj probe` when the user asks for them ([watch-experiments.md](../../develop-monkeyjump/watch-experiments.md)).
 
 ## Sub-features
 

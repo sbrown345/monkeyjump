@@ -22,7 +22,7 @@ Each file proves one thing a user of `mj` relies on. Read [../SKILL.md](../SKILL
 
 - Each recipe pairs a user action with the command and what to observe.
 - A recipe that can't run reports the command and the missing precondition, such as no SDK, no Garmin simulator or no watch. Don't report it as passed through another path.
-- These results use the default watch. When testing another device, build and run for the same `--device ID`. Check its profile before comparing dimensions, input or timing. For screen, colour, font or input changes, also run the "devices" tests in `test/sim.test.ts` (AGENTS.md, "Other devices").
+- These results use the default watch. When testing another device, build and run for the same `--device ID`. Check its profile before comparing dimensions, input or timing. For screen, colour, font or input changes, also run the "devices" tests in `test/sim.test.ts` ([develop-monkeyjump](../../develop-monkeyjump/SKILL.md), "Other devices").
 
 ## Feature file shape
 

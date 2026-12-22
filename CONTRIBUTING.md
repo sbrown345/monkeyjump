@@ -5,11 +5,11 @@ monkeyjump is a personal project. Issues and pull requests are welcome, but I ma
 ## Rules
 
 - **Clean room.** Never decompile, disassemble or inspect Garmin's JARs or binaries. Work only from public docs, compiled test output and black-box runs in Garmin's simulator or on a watch. A pull request that relies on anything else can't be merged.
-- **Garmin's simulator is the reference** for language behaviour. Pin a difference with a line in `fixtures/semantics`, as AGENTS.md describes.
+- **Garmin's simulator is the reference** for language behaviour. Pin a difference with a line in `fixtures/semantics`, as the [development guide](.claude/skills/develop-monkeyjump/SKILL.md) describes.
 - **No Garmin files in the repo.** No SDK files, device files or fonts, and no game data from other apps.
 - **Measured numbers come from a watch.** Say which watch and firmware a timing is from.
 
-[AGENTS.md](AGENTS.md) has the checks. The sections it marks as the owner's (landing on `main` and the plug-in routine for the watch) don't apply to a fork.
+[AGENTS.md](AGENTS.md) has the rules for every change, and the [development guide](.claude/skills/develop-monkeyjump/SKILL.md) says what to read for each kind of task. Both are written for coding agents, but they work for people too. AGENTS.md's "Landing work" steps are for this repo, not for a fork.
 
 ## Checks
 

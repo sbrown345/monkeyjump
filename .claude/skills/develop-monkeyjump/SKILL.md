@@ -1,0 +1,54 @@
+---
+name: develop-monkeyjump
+description: How to change monkeyjump itself, the simulator and the mj CLI. Use when adding a command or script step, changing the VM or language behaviour, supporting another watch, changing drawing costs or perf findings, measuring the real watch (mj lab, mj probe), and before landing a big change.
+---
+
+# Develop monkeyjump
+
+AGENTS.md has the rules for every session. This skill has the rest. Read only the rows that apply to your task.
+
+| Task | Read |
+| --- | --- |
+| Find where something lives | README.md, "Layout". Don't read the whole README. |
+| Add a script step or a command | [CONTRIBUTING.md](../../../CONTRIBUTING.md), "Add a script step or a command" |
+| Change the VM or language behaviour | "Language behaviour" below, then [garmin-diff.md](../verify-monkeyjump/features/garmin-diff.md) |
+| Change screen, colour, fonts, input or timings, or support another watch | "Other devices" below |
+| Change a drawing cost, a perf finding or a drawing technique | "Drawing performance" below |
+| Measure the real watch, or react to `OLD TIMINGS` | [watch-experiments.md](watch-experiments.md) |
+| Work on a demo, a fixture or a generated watch app | [the app skill](../../../skills/monkeyjump/SKILL.md). Read its `mj` as `bun src/cli.ts`. App agents read it too, so put rules for apps there. |
+| Prove a change works | [verify-monkeyjump](../verify-monkeyjump/SKILL.md) |
+| Clean up comments | [delete-comment](../delete-comment/SKILL.md) |
+| Land a new or changed command, step, default, file format, setup or web page | [big-changes.md](big-changes.md) |
+
+## Checks
+
+- tsconfig is strict plus `noUncheckedIndexedAccess`, `noUnusedLocals` and friends, over `src`, `test` and `tools`.
+- `test/types.test.ts` counts each explicit `any` against `test/any-baseline.json`. Use `unknown` and narrow it, or a real type.
+- Use `bun run test` for the full suite, and `bun test --timeout 30000 <file>` for one file. Most tests build apps with the Connect IQ SDK and need its `--timeout 30000`, because Bun applies `setDefaultTimeout` from a preload to the first test file only.
+- `test/comments.test.ts` counts comments against `test/comment-baseline.json`. A file that gains one raises its baseline in the same change, and a file that loses one lowers it: `bun tools/comments.ts --write-baseline`.
+- Comments in `src/probe/gen.ts`'s templates and in `src/lab/benches.ts` change the probe's build id. Change them only together with a probe rebuild.
+
+## Language behaviour
+
+- Garmin's simulator is the reference. Add a line to `fixtures/semantics`, build it, run `bun src/cli.ts diff fixtures/semantics/bin/Sem.prg`, and save Garmin's output (the `garmin` lines that `--json` prints) to its `expected-garmin.txt`.
+- `bun src/cli.ts fuzz` hunts for differences with random programs and writes `out/fuzz/<seed>/findings.json`. Confirm a finding with a small program in Garmin's simulator before you change the VM, then add a line for it to `fixtures/semantics`.
+- After changing the VM, rerun `bun src/cli.ts fuzz watch`, so the watch's fuzz stage carries Garmin's checksums.
+- Garmin's simulator runs one app at a time. Don't run `mj fuzz`, `mj diff` or `mj lab read` side by side. They wait on one lock, `mj-garmin-lock` in `os.tmpdir()`, that every worktree shares.
+
+## Other devices
+
+Only the watch named by `MEASURED_DEVICE` in `src/sim/profile.ts` has been measured, but any SDK device id loads with `--device ID` and has to keep working.
+
+- Name the default device only through `DEFAULT_DEVICE`, and the watch whose costs others borrow through `MEASURED_DEVICE`. A test fails if a device id appears as a string in `src/`, `tools/` or `test/` outside `profile.ts`.
+- Measured numbers belong in `profiles/<device>.json`, written by `mj lab read` or `mj probe read` from that watch ([what the fields mean](../../../profiles/README.md)). A device without one borrows the measured watch's costs. The sim warns (`[device]`) and labels `perf` with `costsFrom`. Don't present those timings as predictions for that watch.
+- A behaviour measured on the fenix 9 Pro (input timings, lifecycle, hazards) stays in code, with a comment that names the watch and the profile key. Don't copy the number, because a refit changes it. Move it into the profile once a second watch measures something different.
+- A change to screen, colour, fonts or input runs the "devices" tests in `test/sim.test.ts`. Check language behaviour on another device with `mj diff <prg> --device ID`.
+- To compare text drawing with Garmin's simulator, run `bun tools/fontdiff.ts --device ID`. It draws `fixtures/fontsheet` in both and writes to `out/fontdiff/<device>/`.
+- The generated watch apps (MJ Probe, MJ FuzzWatch, the benches) lay out for 466x466. Port them when a second watch gets measured.
+
+## Drawing performance
+
+- [WATCH-PERF.md](../../../WATCH-PERF.md) is what the fenix 9 Pro measured, and the techniques under test. Read it before suggesting a drawing technique, and update it when a probe run settles one.
+- Every figure there and in README.md names its firmware. A newer result replaces the old figure.
+- After a refit, `test/timing-docs.test.ts` fails until both name the new firmware and build. Check their figures against the profile before you change those lines.
+- [perf.md](../../../skills/monkeyjump/perf.md) has the loop for speeding up an app. If a finding is wrong for this watch, fix the detector in `src/sim/findings.ts` with a test.
