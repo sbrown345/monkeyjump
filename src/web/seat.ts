@@ -1,6 +1,7 @@
 import { roundSpans } from "../gfx/canvas.ts";
 import { hasButton, type Profile } from "../sim/profile.ts";
 import { type Simulator, type SwipeDirection, valueToJson } from "../sim/sim.ts";
+import type { MObj } from "../vm/values.ts";
 import type { AppKind } from "./app-facts.ts";
 import { capOf, capsFor, fingerAt, isButton, isSwipe, type KeyMap, type KeyTarget, menuButton, placeOf, SIDES, type Spot } from "./keys.ts";
 import { recall, remember } from "./remember.ts";
@@ -10,6 +11,7 @@ const RIM_PX = 3;
 const NO_POINTER = -1;
 const DOWN_SHORTCUT_MS = 600;
 const JOGGING_M_PER_S = 2.8;
+const ENTER_MEANT_FOR_THE_APP_MS = 600;
 // A thumb rolls between these without lifting. Sliding onto BACK would leave the app by accident.
 const SLIDES_TO = new Set(["up", "down", "enter"]);
 
@@ -69,6 +71,10 @@ export class Seat {
   readonly screen: HTMLCanvasElement;
   sim!: Simulator;
   private message: HTMLButtonElement;
+  private form: HTMLFormElement;
+  private input: HTMLInputElement;
+  private asking: MObj | null = null;
+  private askedAtMs = 0;
   private context: CanvasRenderingContext2D;
   private drawn = -1;
   private savedWrites = 0;
@@ -82,6 +88,8 @@ export class Seat {
     const { profile } = options;
     this.screen = root.querySelector<HTMLCanvasElement>(".screen")!;
     this.message = root.querySelector<HTMLButtonElement>(".message")!;
+    this.form = root.querySelector<HTMLFormElement>(".typing")!;
+    this.input = this.form.querySelector("input")!;
     this.context = this.screen.getContext("2d")!;
     this.screen.width = profile.width;
     this.screen.height = profile.height;
@@ -91,6 +99,7 @@ export class Seat {
     for (const button of root.querySelectorAll<HTMLButtonElement>("[data-key]")) this.wire(button);
     this.labelScreen();
     this.listen();
+    this.listenForText();
   }
 
   get down() { return !this.message.hidden; }
@@ -106,6 +115,8 @@ export class Seat {
     this.finger = null;
     for (const button of this.root.querySelectorAll("[data-key].down")) button.classList.remove("down");
     this.message.hidden = true;
+    this.form.hidden = true;
+    this.asking = null;
     this.sim = sim;
     this.drawn = -1;
     this.savedWrites = 0;
@@ -135,6 +146,7 @@ export class Seat {
   }
 
   paintIfDrawn(always: boolean): boolean {
+    this.askForText();
     if (!always && this.sim.frameCount === this.drawn) return false;
     this.drawn = this.sim.frameCount;
     if (this.drawn > 0) this.loaded();
@@ -321,11 +333,41 @@ export class Seat {
     return [on(e.clientX, box.left, box.width, profile.width), on(e.clientY, box.top, box.height, profile.height)];
   }
 
-  private typeText() {
-    if (!this.sim.views.at(-1)?.view.nat?.textPicker) return false;
-    const text = prompt(this.options.title);
-    if (text !== null) this.act("type", text);
+  private askForText() {
+    const top = this.sim.views.at(-1)?.view, picker = top?.nat?.textPicker ? top : null;
+    if (picker === this.asking) return;
+    this.asking = picker;
+    this.form.hidden = picker === null;
+    if (picker === null) return;
+    this.askedAtMs = performance.now();
+    this.input.value = picker.nat.initial;
+    this.focusText();
+  }
+
+  focusText(): boolean {
+    if (this.form.hidden) return false;
+    if (!this.root.matches(".two .seat:not(.selected)")) this.input.focus();
     return true;
+  }
+
+  private listenForText() {
+    const { form, input } = this;
+    const cancel = () => { this.press("back"); this.release("back"); };
+    let heldFromBefore = true;
+    input.addEventListener("focus", () => { heldFromBefore = true; });
+    form.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      heldFromBefore &&= e.repeat;
+      const forTheApp = e.key === "Enter" && performance.now() - this.askedAtMs < ENTER_MEANT_FOR_THE_APP_MS;
+      if (heldFromBefore || forTheApp) return e.preventDefault();
+      if (e.key === "Escape") cancel();
+    });
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      form.hidden = true;
+      this.act("type", input.value);
+    });
+    form.querySelector<HTMLButtonElement>("[type=button]")!.addEventListener("click", cancel);
   }
 
   private listen() {
@@ -334,7 +376,7 @@ export class Seat {
       if (e.button !== 0) return;
       if (this.showsGlance) return this.options.openFromGlance(this);
       if (this.sim.sleeping) this.act("wake");
-      if (this.finger !== null || !this.options.profile.touch || this.typeText()) return;
+      if (this.finger !== null || !this.options.profile.touch) return;
       this.liftKeys();
       screen.setPointerCapture(e.pointerId);
       this.finger = e.pointerId;

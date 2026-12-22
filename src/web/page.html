@@ -118,6 +118,11 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 @keyframes appear { from { opacity: 0; } }
 @keyframes turn { to { transform: rotate(1turn); } }
 .message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
+.typing { position: absolute; inset: var(--case); display: grid; gap: calc(var(--screen) * .05); align-content: center; padding: 12%; border-radius: inherit; background: #000; color: #fff; }
+.typing input { width: 100%; min-width: 0; padding: .4em .6em; border: 1px solid #ffffff4d; border-radius: 12px; background: #1c1f24; color: inherit; font: inherit; font-size: max(16px, calc(var(--screen) * .06)); text-align: center; -webkit-user-select: text; user-select: text; }
+.typing div { display: flex; gap: 10px; justify-content: center; }
+.typing button { min-height: 44px; padding: 0 18px; border-radius: 99px; background: #33383f; }
+.typing button:last-child { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 #tilt { border-radius: 16px; }
 #tilt::after { content: "Tilt"; position: absolute; translate: 0 54px; color: var(--muted); font-size: 12px; pointer-events: none; }
@@ -372,6 +377,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
             <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="arc" cx="50" cy="50" r="46" pathLength="100"/></svg>
             <span>0%</span>
           </div>
+          <form class="typing" autocomplete="off" hidden>
+            <input type="text" aria-label="Text for {{title}}" enterkeyhint="done" autocapitalize="off" spellcheck="false">
+            <div><button type="button">Cancel</button><button>Done</button></div>
+          </form>
           <button class="message" hidden></button>
         </div>
         <div class="side left">

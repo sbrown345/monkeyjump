@@ -540,6 +540,7 @@ document.addEventListener("keydown", (e) => {
   // Ctrl is Start, so the watch's other keys have to work while it's down. Ctrl with a letter stays the browser's.
   const browserShortcut = e.ctrlKey && (key.length === 1 || !target);
   if (browserShortcut || e.metaKey || e.altKey) return;
+  if (e.key.length === 1 && selected.focusText()) return;
   keyboard.press(key, true);
   if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.closest("#bar, #row, #simulate")) return;
   const shortcut = own ? undefined : SHORTCUTS[key];
