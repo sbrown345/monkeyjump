@@ -170,7 +170,7 @@ def sprites():
     return [
         dict(name="round", wide=4.4, tall=4.6, parts=["tree-round"], at=fine("round"), px=30),
         dict(name="tall", wide=2.4, tall=5.4, parts=["tree-tall"], at=fine("tall"), px=30),
-        dict(name="barrel", wide=1.0, tall=1.0, parts=["barrel"], at=[(x, y, 1) for x, y in BARRELS], px=48, foot=0.35),
+        dict(name="barrel", wide=1.0, tall=1.0, parts=["barrel"], at=[(x, y, 1) for x, y in BARRELS], px=48, foot=0.35, until=16),
         dict(name="lantern", wide=0.9, tall=2.7, parts=["lantern"], at=[(x, y, 1) for x, y in LANTERNS], px=48),
         dict(name="fountain", wide=4.2, tall=3.3, parts=["fountain"], at=[(0, 0, 1)], px=44, foot=1.8),
     ]

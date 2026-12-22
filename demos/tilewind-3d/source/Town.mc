@@ -19,6 +19,8 @@ const NOT_SEEN = 1000.0;
 // The screen's half width over its focal length, and the same turned into what a thing's radius adds.
 const VIEW_SLOPE = 0.73;
 const LIST_SLOPE = 0.9;
+// Metres of room round what is listed, for the steps until the next list.
+const LIST_SPARE = 1.0;
 const SORT_BY = 256;
 // Places are kept in one number each: 11 bits east, 11 north and the radius, in sixteenths of a metre.
 const PLACE_UNIT = 16.0;
@@ -94,6 +96,8 @@ class Town {
     private var mStanding as Array<Array<Float>> = [] as Array<Array<Float>>;
     // For each face or shape: what it is, its numbers, its pictures and their width and height. Else a star or Pip.
     private var mList as Array<Array<Float> or Array<Picture> or Number> = [] as Array<Array<Float> or Array<Picture> or Number>;
+    private var mOrder as Array<Number> = [] as Array<Number>;
+    private var mLead as Float = 0.0;
     private var mLarge as Array<Face> = [] as Array<Face>;
     private var mReach as Float = LARGE_REACH;
     private var mFrame as Number = 1;
@@ -125,7 +129,7 @@ class Town {
         var sprites = book["sprites"] as Array<Array<Number>>;
         for (var i = 0; i < sprites.size(); i++) {
             var p = sprites[i];
-            shapes.add(new Face(p[0], 1, p[1], p[2], true, p.slice(5, 9), [] as Array<Float>, true, 99));
+            shapes.add(new Face(p[0], 1, p[1], p[2], true, p.slice(5, 9), [] as Array<Float>, true, p[10]));
         }
         var standing = book["standing"] as Array<Array<Numeric>>;
         for (var i = 0; i < standing.size(); i++) {
@@ -224,21 +228,23 @@ class Town {
     // Lists what the camera sees, farthest first. Little of that changes from one frame to the next.
     // It looks a little to the side the camera turns to, by `lead`.
     function list(eye as Eye, lead as Float) as Void {
-        mFrame++;
-        mWantedFar = NOT_SEEN;
-        wanted = null;
-        if (mReach < LARGE_REACH) { mReach += 0.06; }
+        sort(eye, lead);
+        pick(eye);
+    }
+
+    // The first half of listing, a frame before the second so that neither frame is a long one.
+    function sort(eye as Eye, lead as Float) as Void {
+        mLead = lead;
         var s = Math.sin(eye.heading + lead).toFloat();
         var c = Math.cos(eye.heading + lead).toFloat();
-        var x = eye.x;
-        var y = eye.y;
-        var z = eye.z;
-        var west = (x + PLACE_HALF) * PLACE_UNIT;
-        var south = (y + PLACE_HALF) * PLACE_UNIT;
+        var west = (eye.x + PLACE_HALF) * PLACE_UNIT;
+        var south = (eye.y + PLACE_HALF) * PLACE_UNIT;
         var places = mPlaces;
         var count = places.size();
         var things = mFaces.size();
         var stars = things + mStanding.size();
+        // Until the next list the view turns on, so a fast turn needs to see farther round.
+        var slope = LIST_SLOPE + lead.abs();
         var order = [] as Array<Number>;
         for (var i = 0; i < count; i++) {
             var place = places[i];
@@ -248,7 +254,7 @@ class Town {
             var ahead = dx * s + dy * c + radius;
             if (ahead < 0) { continue; }
             var aside = dx * c - dy * s;
-            var edge = ahead * LIST_SLOPE + radius;
+            var edge = ahead * slope + radius;
             if (aside > edge || aside < -edge) { continue; }
             if (i >= stars && (ahead > STAR_FARTHEST || taken[i - stars])) { continue; }
             order.add(Math.sqrt(dx * dx + dy * dy).toNumber() * SORT_BY + i);
@@ -257,6 +263,26 @@ class Town {
         var dy = (mPip.y + PLACE_HALF) * PLACE_UNIT - south;
         order.add(Math.sqrt(dx * dx + dy * dy).toNumber() * SORT_BY + count);
         order.sort(null);
+        mOrder = order;
+    }
+
+    // The second half: the faces of what was sorted.
+    function pick(eye as Eye) as Void {
+        mFrame++;
+        mWantedFar = NOT_SEEN;
+        wanted = null;
+        if (mReach < LARGE_REACH) { mReach += 0.06; }
+        var s = Math.sin(eye.heading + mLead).toFloat();
+        var c = Math.cos(eye.heading + mLead).toFloat();
+        var slope = LIST_SLOPE + mLead.abs();
+        var x = eye.x;
+        var y = eye.y;
+        var z = eye.z;
+        var places = mPlaces;
+        var count = places.size();
+        var things = mFaces.size();
+        var stars = things + mStanding.size();
+        var order = mOrder;
         var out = [] as Array<Array<Float> or Array<Picture> or Number>;
         for (var k = order.size() - 1; k >= 0; k--) {
             var i = order[k] % SORT_BY;
@@ -275,10 +301,29 @@ class Town {
                     var until = face.until;
                     if (until < 0 ? far <= -until : far > until) { continue; }
                     if (g[0] * x + g[1] * y + g[2] * z < g[3] && !face.both) { continue; }
-                    add(out, g.size() == WALL_SIZE ? WALL : SLOPE, g, pictures(face, far));
+                    if (g.size() != WALL_SIZE) {
+                        add(out, SLOPE, g, pictures(face, far));
+                        continue;
+                    }
+                    var px = g[4] - x;
+                    var py = g[5] - y;
+                    var ahead = px * s + py * c + LIST_SPARE;
+                    var aside = px * c - py * s;
+                    px = g[7];
+                    py = g[8];
+                    var last = ahead + px * s + py * c;
+                    if (ahead < 0 && last < 0) { continue; }
+                    if (ahead > 0 && last > 0) {
+                        var asideLast = aside + px * c - py * s;
+                        var edge = ahead * slope + LIST_SPARE;
+                        var edgeLast = last * slope + LIST_SPARE;
+                        if ((aside > edge && asideLast > edgeLast) || (aside < -edge && asideLast < -edgeLast)) { continue; }
+                    }
+                    add(out, WALL, g, pictures(face, far));
                 }
             } else if (i < stars) {
                 var stand = mStanding[i - things];
+                if (far > shapes[stand[SHAPE_KIND].toNumber()].until) { continue; }
                 add(out, SHAPE, stand, pictures(shapes[stand[SHAPE_KIND].toNumber()], far));
             } else {
                 out.add(i < count ? i - stars : PIP);
@@ -333,12 +378,15 @@ class Town {
                 var ahead = dx * s + dy * c;
                 if (ahead < 0.6) { continue; }
                 var metre = FOCAL / ahead;
+                var across = middle + (dx * c - dy * s) * metre;
+                var half = g[3] * metre / 2;
+                if (across < -half || across - half > width) { continue; }
                 var tall = g[4] * metre;
                 var scale = tall / high;
                 var foot = horizon + z * metre;
                 if (g[5] > 0 && ahead > g[5] + 1) { foot = horizon + z * FOCAL / (ahead - g[5]); }
                 six[0] = scale;
-                six[2] = middle + (dx * c - dy * s) * metre - wide * scale / 2;
+                six[2] = across - wide * scale / 2;
                 six[3] = 0.0;
                 six[5] = horizon + z * metre - tall;
                 six[4] = (foot - six[5]) / high;
@@ -389,17 +437,10 @@ class Town {
                 if (k > 0 && (x0 > 0 || x1 > 0) && (x0 < width || x1 < width)) {
                     r = x1 - x0;
                     if (r > 0.3 || r < -0.3) {
-                        six[0] = r / wide;
-                        six[2] = x0;
-                        six[3] = (y1 - y0) / wide;
-                        six[4] = (y2 - y0) / high;
-                        six[5] = y0;
-                        matrix.setMatrix(six);
+                        r /= wide;
+                        matrix.setMatrix([r, 0.0, x0, (y1 - y0) / wide, (y2 - y0) / high, y0]);
                         dc.drawBitmap2(0, 0, pieces[2 * k - 2], look);
-                        six[3] = (y3 - y2) / wide;
-                        six[4] = (y3 - y1) / high;
-                        six[5] = y1 + y2 - y3;
-                        matrix.setMatrix(six);
+                        matrix.setMatrix([r, 0.0, x0, (y3 - y2) / wide, (y3 - y1) / high, y1 + y2 - y3]);
                         dc.drawBitmap2(0, 0, pieces[2 * k - 1], look);
                     }
                 }

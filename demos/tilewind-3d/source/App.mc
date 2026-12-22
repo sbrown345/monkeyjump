@@ -14,6 +14,7 @@ const MAX_STEP_MS = 70;
 const LOAD_MS = 60;
 // Parts of the screen's width and height where one touch zone ends and the next begins.
 const SKY_PART = 0.17;
+const TURN_TOP = 0.42;
 const PIP_TOP = 0.52;
 const PIP_LOW = 0.82;
 const SIDE_PART = 0.33;
@@ -50,13 +51,16 @@ class TownView extends WatchUi.View {
 
     private function zones(width as Number, height as Number) as Array<WatchUi.Drawable> {
         var sky = (height * SKY_PART).toNumber();
+        var turn = (height * TURN_TOP).toNumber();
         var top = (height * PIP_TOP).toNumber();
         var low = (height * PIP_LOW).toNumber();
         var side = (width * SIDE_PART).toNumber();
         return [
             zone("sky", 0, 0, width, sky),
-            zone("stick", 0, sky, side, height - sky),
-            zone("stick", width - side, sky, side, height - sky),
+            zone("stick", 0, sky, side, turn - sky),
+            zone("stick", width - side, sky, side, turn - sky),
+            zone("stick", 0, turn, side, height - turn),
+            zone("stick", width - side, turn, side, height - turn),
             zone("stick", side, sky, width - 2 * side, top - sky),
             zone("leap", side, top, width - 2 * side, low - top),
             zone("stick", side, low, width - 2 * side, height - low)
@@ -70,6 +74,11 @@ class TownView extends WatchUi.View {
     function onShow() as Void {
         mLast = 0;
         WatchUi.requestUpdate();
+    }
+
+    function onHide() as Void {
+        var w = walk;
+        if (w != null) { w.letGoOfAll(); }
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
@@ -138,25 +147,36 @@ class TownInput extends WatchUi.BehaviorDelegate {
         mTall = settings.screenHeight;
     }
 
-    function onKey(event as WatchUi.KeyEvent) as Boolean {
+    function onKeyPressed(event as WatchUi.KeyEvent) as Boolean {
         var w = mView.walk;
         var key = event.getKey();
         if (w == null) { return false; }
         if (key == WatchUi.KEY_ENTER) {
-            w.pressGo();
+            w.leap();
         } else if (key == WatchUi.KEY_UP) {
-            w.pressSide(-1);
+            w.pressPush(1);
         } else if (key == WatchUi.KEY_DOWN) {
-            w.pressSide(1);
+            w.pressPush(-1);
         } else {
             return false;
         }
         return true;
     }
 
-    function onMenu() as Boolean {
+    function onKeyReleased(event as WatchUi.KeyEvent) as Boolean {
         var w = mView.walk;
-        if (w != null) { w.leap(); }
+        var key = event.getKey();
+        // A long hold of UP ends as KEY_MENU.
+        if (w == null || (key != WatchUi.KEY_UP && key != WatchUi.KEY_DOWN && key != WatchUi.KEY_MENU)) { return false; }
+        w.releasePush();
+        return true;
+    }
+
+    function onKey(event as WatchUi.KeyEvent) as Boolean {
+        return event.getKey() != WatchUi.KEY_ESC;
+    }
+
+    function onMenu() as Boolean {
         return true;
     }
 

@@ -7,13 +7,23 @@ import Toybox.System;
 const RUN_SPEED = 3.3;
 const FLY_SPEED = 4.6;
 const TURN_RATE = 9.0;
-const STICK_FULL = 90.0;
-const STICK_LEAST = 22.0;
-const PRESS_TURN = HALF_TURN / 6;
+const BACK_SPEED = 1.6;
+// Radians a second, and how long a turn takes to get to that.
+const STEER_RATE = 2.2;
+const STEER_MS = 110.0;
+// Pixels from the stick's middle that do nothing, and that do the most.
+const STICK_LEAST = 20.0;
+const STICK_FULL = 130.0;
+const STICK_FORWARD = 60.0;
+// A press shorter than this keeps Pip walking.
+const TAP_MS = 300;
+const TIPS = ["UP TO WALK", "SIDES TO TURN", "START TO LEAP"];
+const TIP_MS = 2500;
 const EASE_MS = 120.0;
 const STEP_UP = 0.5;
 // Where Pip can't go straight on, the way slips along what is there, at these angles.
-const SLIPS = [0.0, 0.6, -0.6, 1.2, -1.2];
+const SLIPS = [0.0, 0.6, -0.6, 1.2, -1.2, 1.6, -1.6];
+const SLIP_LEAST = 0.35;
 
 const LEAP = 6.2;
 const FLAP = 4.4;
@@ -29,6 +39,8 @@ const EYE_CLOSEST = 1.7;
 const EYE_SINK = 0.45;
 const EYE_CLEAR = 0.5;
 const EYE_STEPS = [0.5, 0.65, 0.8, 1.0];
+// How hard the camera swings round behind Pip.
+const FOLLOW_RATE = 6.0;
 const HORIZON_HIGH = 110.0;
 
 const STAR_REACH = 0.9;
@@ -37,17 +49,22 @@ const IDLE_MS = 25000;
 const STOP_REACH = 1.0;
 const WORK_MS = 5;
 // Seconds ahead that the list of what is seen has to last.
-const LIST_LEAD = 0.13;
+const LIST_LEAD = 0.17;
 
 class Walk {
     var world as World;
     var eye as Eye = new Eye();
     private var mPip as Pip;
     private var mScore as Label;
-    private var mStickX as Float = 0.0;
-    private var mStickY as Float = 0.0;
-    private var mHeld as Boolean = false;
+    // From -1 to 1: how far the finger is to the right, and forward.
+    private var mStickTurn as Float = 0.0;
+    private var mStickPush as Float = 0.0;
+    // Forward or back while a key is down, and for how long it has been.
+    private var mKeyPush as Number = 0;
+    private var mKeyMs as Number = 0;
     private var mGoing as Boolean = false;
+    private var mSteer as Float = 0.0;
+    private var mTip as Number = 0;
     private var mAim as Float = 0.0;
     private var mSpeed as Float = 0.0;
     private var mRise as Float = 0.0;
@@ -85,37 +102,53 @@ class Walk {
         if (touring) {
             touring = false;
             mGoing = false;
-            mAim = mPip.facing;
+            mSpeed = 0.0;
         }
         mIdle = 0;
     }
 
-    function pressGo() as Void {
+    function pressPush(way as Number) as Void {
         touch();
-        mGoing = !mGoing;
-        mAim = mPip.facing;
+        mKeyPush = way;
+        mKeyMs = 0;
     }
 
-    function pressSide(way as Number) as Void {
-        touch();
-        mAim += way * PRESS_TURN;
+    function releasePush() as Void {
+        if (mKeyPush == 0) { return; }
+        mGoing = mKeyPush > 0 && mKeyMs < TAP_MS && !mGoing;
+        mKeyPush = 0;
     }
 
-    // A finger this far to the right of and above the stick's middle.
+    // A finger this far to the right of and above the stick's middle. To the side it turns, above it walks, and between
+    // them it does both.
     function hold(x as Numeric, y as Numeric) as Void {
         touch();
-        mGoing = false;
-        mHeld = true;
-        mStickX = x.toFloat();
-        mStickY = y.toFloat();
+        var aside = x.abs().toFloat();
+        var turn = part((aside - STICK_LEAST) / (STICK_FULL - STICK_LEAST));
+        mStickTurn = x < 0 ? -turn : turn;
+        mStickPush = y > 0 ? part((y - aside / 2) / STICK_FORWARD) : -part((-y - aside / 2 - STICK_LEAST) / STICK_FORWARD);
+    }
+
+    private function part(of as Numeric) as Float {
+        return of < 0 ? 0.0 : of > 1 ? 1.0 : of.toFloat();
     }
 
     function letGo() as Void {
-        if (mHeld) { mAim = mPip.facing; }
-        mHeld = false;
+        mStickTurn = 0.0;
+        mStickPush = 0.0;
+    }
+
+    // Nothing says so when a key comes up while another app has the screen.
+    function letGoOfAll() as Void {
+        letGo();
+        mKeyPush = 0;
     }
 
     function leap() as Void {
+        if (touring) {
+            touch();
+            return;
+        }
         touch();
         jump();
     }
@@ -132,36 +165,36 @@ class Walk {
 
     function advance(ms as Number) as Void {
         var pip = mPip;
+        var t = ms / 1000.0;
         var push = 0.0;
         if (touring) {
             push = tour();
-        } else if (mHeld) {
-            var long = Math.sqrt(mStickX * mStickX + mStickY * mStickY);
-            if (long > STICK_LEAST) {
-                push = long > STICK_FULL ? 1.0 : (long / STICK_FULL).toFloat();
-                mAim = eye.heading + Math.atan2(mStickX, mStickY).toFloat();
-            }
-        } else if (mGoing) {
-            push = 1.0;
+            var off = within(mAim - pip.facing);
+            var most = TURN_RATE * t;
+            pip.facing = within(pip.facing + (off > most ? most : off < -most ? -most : off));
+        } else {
+            mKeyMs += ms;
+            mTip += ms;
+            push = mStickPush != 0 ? mStickPush : mKeyPush != 0 ? mKeyPush.toFloat() : mGoing ? 1.0 : 0.0;
+            mSteer = (mSteer + (mStickTurn - mSteer) * (ms < STEER_MS ? ms / STEER_MS : 1.0)).toFloat();
+            pip.facing = within(pip.facing + mSteer * STEER_RATE * t);
         }
-        mIdle = push > 0 || mUp ? 0 : mIdle + ms;
+        mIdle = push != 0 || mStickTurn != 0 || mUp ? 0 : mIdle + ms;
         if (mIdle > IDLE_MS && !touring) { joinTour(); }
-        var t = ms / 1000.0;
-        var off = within(mAim - pip.facing);
-        var most = TURN_RATE * t;
-        pip.facing = within(pip.facing + (off > most ? most : off < -most ? -most : off)).toFloat();
-        mSpeed += (push * (mUp ? FLY_SPEED : RUN_SPEED) - mSpeed) * (ms < EASE_MS ? ms / EASE_MS : 1.0);
+        mSpeed += (push * (push < 0 ? BACK_SPEED : mUp ? FLY_SPEED : RUN_SPEED) - mSpeed) * (ms < EASE_MS ? ms / EASE_MS : 1.0);
         mSpeed = mSpeed.toFloat();
         go(mSpeed * t);
         fall(t);
-        pip.advance(ms, mSpeed, mUp, mFlying);
+        pip.advance(ms, mSpeed.abs(), mUp, mFlying);
         gather();
         look(ms);
         world.floor.follow(eye);
-        // One frame in five lists what is seen, and two paint.
+        // Of five frames two list what is seen, and two paint.
         mTurn = (mTurn + 1) % 5;
         if (mTurn == 0) {
-            world.town.list(eye, mSpin * LIST_LEAD);
+            world.town.sort(eye, mSpin * LIST_LEAD);
+        } else if (mTurn == 1) {
+            world.town.pick(eye);
         } else if (mTurn % 2 == 0) {
             world.shop.work(WORK_MS);
         }
@@ -175,11 +208,12 @@ class Walk {
     }
 
     private function go(far as Float) as Void {
-        if (far < 0.002) { return; }
+        if (far.abs() < 0.002) { return; }
         var pip = mPip;
         for (var i = 0; i < SLIPS.size(); i++) {
             var way = pip.facing + SLIPS[i];
-            var part = far * Math.cos(SLIPS[i]);
+            var part = Math.cos(SLIPS[i]);
+            part = far * (part < SLIP_LEAST ? SLIP_LEAST : part);
             var x = (pip.x + Math.sin(way) * part).toFloat();
             var y = (pip.y + Math.cos(way) * part).toFloat();
             if (world.ground(x, y) <= pip.z + STEP_UP) {
@@ -220,8 +254,7 @@ class Walk {
         var pip = mPip;
         var off = within(pip.facing - eye.heading);
         var pull = Math.sin(off) * (off.abs() > 2.6 ? 0.4 : 1.0);
-        var rate = mHeld ? 1.5 : 3.0;
-        mSpin = mSpeed > 0.3 || !mHeld ? (pull * rate).toFloat() : 0.0;
+        mSpin = (pull * (touring ? 3.0 : FOLLOW_RATE)).toFloat();
         eye.turn(within(eye.heading + mSpin * ms / 1000));
         mHigh += (pip.z - mHigh) * (ms < 180 ? ms / 180.0 : 1.0);
         var z = mHigh + EYE_ABOVE;
@@ -320,7 +353,7 @@ class Walk {
         world.floor.draw(dc, eye);
         sky.drift(dc, eye.heading, 0, PETALS_BEHIND);
         world.town.draw(dc, eye);
-        mScore.draw(dc, world.width / 2, world.height - 40, touring ? "PRESS START" : mStars + " / " + STARS.size());
+        mScore.draw(dc, world.width / 2, world.height - 40, touring ? "PRESS START" : mTip < TIPS.size() * TIP_MS ? TIPS[mTip / TIP_MS] : mStars + " / " + STARS.size());
         sky.drift(dc, eye.heading, PETALS_BEHIND, PETALS_ALL);
     }
 }

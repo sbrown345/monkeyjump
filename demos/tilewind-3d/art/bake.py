@@ -298,7 +298,7 @@ def write_town(things, places, sky, index, side, high, tiles, ground, roomy, gro
     round_ = []
     for s in T.sprites():
         name = f"sprite-{s['name']}"
-        round_.append([index[name], round(s["wide"] * s["px"]), round(s["tall"] * s["px"]), s["wide"], s["tall"], *places[name], s.get("foot", 0)])
+        round_.append([index[name], round(s["wide"] * s["px"]), round(s["tall"] * s["px"]), s["wide"], s["tall"], *places[name], s.get("foot", 0), s.get("until", 99)])
     standing = [[k, round(x, 3), round(y, 3), scale] for k, s in enumerate(T.sprites()) for x, y, scale in s["at"]]
     (RES / "town").mkdir(parents=True, exist_ok=True)
     (RES / "town" / "town.json").write_text(json.dumps(dict(things=town, sprites=round_, standing=standing, tiles=tiles, ground=packed(ground), roomy=packed(roomy)), separators=(",", ":")))
@@ -395,10 +395,12 @@ def farthest(face):
     thing, part = face["name"].split("-", 1)
     if thing.startswith("arch"):
         return -T.SIMPLE if part.endswith("whole") else T.SIMPLE
+    if thing.startswith("bunting"):
+        return 16
     if part in ("goods", "counter-east", "counter-west", "top") or (thing.startswith("planter") and part in ("east", "west")) or (part == "back" and thing.startswith("stall")):
         return T.SIMPLE
     size = math.sqrt(math.dist(face["u"], (0, 0, 0)) * math.dist(face["v"], (0, 0, 0)))
-    return round(min(T.FOCAL * size / 17, 99))
+    return round(min(T.FOCAL * size / 22, 99))
 
 
 def solids():

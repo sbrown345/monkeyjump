@@ -6,10 +6,11 @@ It tours itself from launch. Press anything to take over. After 25 seconds of st
 
 | Control | What it does |
 | --- | --- |
-| START | Walk, or stop |
-| UP or DOWN | Turn 30° left or right |
-| Hold a finger on the screen | Walk that way from Pip, faster the farther the finger is |
-| Tap Pip, or hold UP | Leap. Do it again in the air to fly |
+| UP | Tap to walk or stop. Held, it walks until you let go |
+| Hold a finger on the left or right | Turn, walking or standing |
+| Hold a finger above Pip | Walk, and turn as well when it is to one side |
+| DOWN, or a finger at the bottom | Back up |
+| START, or tap Pip | Leap. Do it again in the air to fly |
 | Tap the sky | The next hour: day, golden hour, dusk, night, dawn |
 | BACK | Leave |
 
@@ -33,14 +34,18 @@ Blender photographs each wall, roof and tree straight on, and keeps the colour o
 
 `mj` predicts these times for the release build on the fēnix 9 Pro 51 mm, firmware 8.26, over the last 60 frames of each script. **They haven't been checked on the watch.**
 
-| Scene | fps | p50 | p95 |
-| --- | --- | --- | --- |
-| The tour, square | 17.2 | 56.6 ms | 78.3 ms |
-| Walking, square | 16.1 | 55.8 ms | 83.6 ms |
-| Flying over the roofs | 20.6 | 48.1 ms | 68.8 ms |
-| Standing still | 16.7 | 54.9 ms | 80.7 ms |
+| Scene | Script | fps | p50 | p95 |
+| --- | --- | --- | --- | --- |
+| The tour | `wait 40s` | 17.8 | 56.0 ms | 70.1 ms |
+| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.6 | 43.1 ms | 58.7 ms |
+| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.7 | 64.9 ms | 90.8 ms |
+| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.4 | 76.3 ms | 129.7 ms |
+| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 16.1 | 60.2 ms | 82.6 ms |
+| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.5 | 74.8 ms | 107.7 ms |
 
-The town was meant to reach 20 fps on foot and doesn't. Bytecode takes about half of each frame, and the strips of the floor the largest part of the rest.
+The town was meant to reach 20 fps on foot and does so only where few houses are in view. Bytecode takes about half of each frame, and the strips of the floor the largest part of the rest.
+
+A sliding finger costs about 36 ms a frame in the watch's own firmware (`drag.event`, measured on firmware 7.22), whatever the app does with it. Turning is smoothest with a finger that rests at the side.
 
 Drawing comes first in `onUpdate` and the game's logic after it, so that the GPU can work on the picture meanwhile. It starts on a list of commands when the list is full, and petals fill it up: a list holds ten anti-aliased circles or 143 bitmaps. Without the petals `mj` predicts about 1.6 fps less. This rests on the model fitted to MJ Speed's runs, and the trick itself hasn't been timed on the watch.
 

@@ -2,12 +2,12 @@
   "title": "Tilewind 3D",
   "about": "Walk and fly anywhere in a small 3D town, by day or by lamplight.",
   "controls": {
-    "up": "Turn left",
-    "hold up": "Leap, again to fly",
-    "down": "Turn right",
-    "start": "Walk or stop",
+    "up": "Walk",
+    "hold up": "Walk while held",
+    "down": "Back up",
+    "start": "Leap, again to fly",
     "back": "Exit",
-    "touch": "Hold a finger to walk that way, tap Pip to leap and fly, tap the sky for the next hour"
+    "touch": "Hold a side (or ← →) to turn, hold above Pip to walk, tap Pip to leap and fly, tap the sky for the next hour"
   },
   "background": "#101a2c",
   "accent": "#f0693c"
