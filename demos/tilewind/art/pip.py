@@ -10,9 +10,9 @@ import bpy
 from mathutils import Matrix, Vector
 
 OUT = Path(__file__).resolve().parents[3] / "out" / "tilewind"
-LEVEL = json.loads((OUT / "level.json").read_text())
+LEVEL = json.loads((OUT / "level.json").read_text()) if __name__ == "__main__" else None
 CELL = 64
-COLORS = dict(skin=0xF2C894, poncho=0xF05A2C, band=0xFFD25A, boots=0x5B3A2A, leaf=0x7BD640, stem=0x4B9A3A, pants=0x3C5A8C, hood=0x8A5630, star=0xFFD23C, rim=0xFFF6B8)
+COLORS = dict(skin=0xF2C894, poncho=0xF05A2C, band=0xFFD25A, boots=0x5B3A2A, leaf=0x7BD640, stem=0x4B9A3A, pants=0x3C5A8C, hood=0x8A5630, star=0xFFD23C, rim=0xFFF6B8, eye=0x2A1A20)
 FOOT_ROW = 58
 
 
@@ -78,6 +78,8 @@ def pip(stride=0.0, lift=0.0, bob=0.0, arms=0.0, spread=0.0, body=Matrix(), sway
     lathe("band", [(0.318, 0.055), (0.302, 0.105)], cloak @ Matrix.Diagonal((1.02, 1.02, 1, 1)), wave=hem)
     head = at @ T((0, 0.02, 0.91)) @ R(-sway * 0.3, "X")
     ball("skin", 0.225, head, (1.05, 1, 0.95))
+    for side in (-1, 1):
+        ball("eye", 0.036, head @ T((0.085 * side, 0.213, -0.01)), (0.8, 0.5, 1.5))
     ball("hood", 0.24, head @ T((0, -0.035, 0.03)), (1.05, 0.98, 0.98))
     lathe("band", [(0.255, 0), (0.255, 0.05)], head @ T((0, -0.02, -0.06)))
     limb("stem", (0, 0, 0.2), (0.0, -0.02, 0.36), 0.03, 0.022, head)
@@ -157,11 +159,12 @@ def setup():
     return scene
 
 
-scene = setup()
-(OUT / "sprites").mkdir(exist_ok=True)
-for name, pose in POSES.items():
-    for obj in [o for o in scene.collection.all_objects if o.type == "MESH"]:
-        bpy.data.objects.remove(obj)
-    pose()
-    scene.render.filepath = str(OUT / "sprites" / f"{name}.png")
-    bpy.ops.render.render(write_still=True)
+if __name__ == "__main__":
+    scene = setup()
+    (OUT / "sprites").mkdir(exist_ok=True)
+    for name, pose in POSES.items():
+        for obj in [o for o in scene.collection.all_objects if o.type == "MESH"]:
+            bpy.data.objects.remove(obj)
+        pose()
+        scene.render.filepath = str(OUT / "sprites" / f"{name}.png")
+        bpy.ops.render.render(write_still=True)
