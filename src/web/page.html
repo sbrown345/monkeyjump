@@ -38,6 +38,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #bar button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: none; }
 #bar button:hover { background: #ffffff1a; }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#bar #debug { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: #ffffff14; }
+#bar #debug:hover { background: #ffffff2b; }
 #mute[aria-pressed="true"] { background: #b8472a !important; color: #fff; }
 [aria-pressed="true"] .off, [aria-pressed="false"] .on { display: none; }
 #volume { flex: 0 20 130px; min-width: 60px; height: 44px; margin: 0 8px 0 2px; accent-color: #ff9a6b; cursor: pointer; }
@@ -78,7 +80,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .big #page { background: #000; }
 .big [data-key]:not(.down) { background: #ffffff1c; }
 
-@container page (max-width: 480px) { #volume { flex-basis: 80px; } }
+@container page (max-width: 480px) { #volume { flex-basis: 80px; } #bar #debug { padding: 0; background: none; } #debug span { display: none; } }
 @container page (max-height: 480px) { #hints { display: none; } }
 @container page (min-aspect-ratio: 4 / 3) {
   .big:has(#screen.round) #bar { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; opacity: .55; transition: opacity .2s; }
@@ -114,6 +116,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <input id="volume" type="range" min="0" max="100" aria-label="Volume" title="Volume (- and +)">
     <button id="debug" aria-label="DevTools" title="DevTools" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>
+      <span>DevTools</span>
     </button>
     <button id="expand" aria-pressed="false" aria-label="Expand" title="Expand (E)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="on" d="M13 5v6h6M13 11l7-7M11 19v-6H5M11 13l-7 7"/></svg>

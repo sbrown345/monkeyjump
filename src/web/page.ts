@@ -1,3 +1,4 @@
+import { roundSpans } from "../gfx/canvas.ts";
 import { hasButton } from "../sim/profile.ts";
 import { type Finger, type Simulator, valueToJson } from "../sim/sim.ts";
 import { DebugPanel } from "./debug/debugger.ts";
@@ -5,10 +6,11 @@ import { openApp } from "./player.ts";
 import { Speaker } from "./speaker.ts";
 
 const KEYS: Record<string, string> = {
-  ArrowUp: "up", ArrowDown: "down", Enter: "enter", " ": "enter", ArrowRight: "enter", Escape: "back", Backspace: "back", ArrowLeft: "back", l: "light",
+  ArrowUp: "up", ArrowDown: "down", Enter: "enter", " ": "enter", Control: "enter", ArrowRight: "enter", Escape: "back", Backspace: "back", ArrowLeft: "back", l: "light",
 };
-const KEY_CAPS: Record<string, string> = { light: "L", up: "↑", down: "↓", enter: "Enter", back: "Esc" };
+const KEY_CAPS: Record<string, string[]> = { light: ["L"], up: ["↑"], down: ["↓"], enter: ["Enter", "Ctrl"], back: ["Esc", "Backspace"] };
 const SCREEN_SIDES: Record<string, number> = { ArrowLeft: 0.2, ArrowRight: 0.8 };
+const RIM_PX = 3;
 const FRAME_BUDGET_MS = 24;
 const MAX_LAG_MS = 250;
 const STEP_AT_MOST_US = 500_000;
@@ -83,6 +85,29 @@ let tickedAt = performance.now();
 byId("debug", HTMLButtonElement).hidden = !debug;
 byId("debug", HTMLButtonElement).addEventListener("click", () => debug?.toggle());
 
+// The simulator blacks out the pixels outside a round screen. Enlarged, that staircase shows inside the page's smooth
+// edge, so each pixel just outside takes the colour of the nearest one inside.
+function rimPixels(w: number, h: number): { at: number; from: number }[] {
+  const spans = roundSpans(w, h), rim: { at: number; from: number }[] = [];
+  const inside = (x: number, y: number) => x >= spans[y * 2]! && x < spans[y * 2 + 1]!;
+  const cx = (w - 1) / 2, cy = (h - 1) / 2;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const away = Math.hypot(x - cx, y - cy);
+      if (inside(x, y) || away > w / 2 + RIM_PX) continue;
+      for (let r = away; r > 0; r -= 0.5) {
+        const nx = Math.round(cx + ((x - cx) * r) / away), ny = Math.round(cy + ((y - cy) * r) / away);
+        if (!inside(nx, ny)) continue;
+        rim.push({ at: y * w + x, from: ny * w + nx });
+        break;
+      }
+    }
+  }
+  return rim;
+}
+
+const rim = profile.round ? rimPixels(profile.width, profile.height) : [];
+
 function paint() {
   const { px } = sim.screenshot();
   const image = context.createImageData(profile.width, profile.height);
@@ -91,6 +116,7 @@ function paint() {
     const c = px[i]!;
     out[i] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >>> 16) & 255);
   }
+  for (const { at, from } of rim) out[at] = out[from]!;
   context.putImageData(image, 0, 0);
 }
 
@@ -209,9 +235,8 @@ function label(button: HTMLElement, key: string) {
   const action = info.controls[key];
   const menuButton = profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn;
   const holdAction = info.controls[`hold ${key}`] ?? (key === (menuButton === "esc" ? "back" : menuButton) ? "Menu" : undefined);
-  const cap = line("kbd", KEY_CAPS[key]!, "keys");
   const names = line("small", action ? `${name} ` : "");
-  names.append(cap);
+  for (const cap of KEY_CAPS[key]!) names.append(line("kbd", cap, "keys"), " ");
   button.replaceChildren(line("b", action ?? name), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
 }
 
@@ -231,7 +256,9 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-key]"))
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  // Ctrl is Start, so the watch's other keys have to work while it's down. Ctrl with a letter stays the browser's.
+  const browserShortcut = e.ctrlKey && (e.key.length === 1 || !(e.key in KEYS));
+  if (browserShortcut || e.metaKey || e.altKey) return;
   if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLButtonElement && bar.contains(e.target)) return;
   const shortcut = SHORTCUTS[e.key.toLowerCase()];
   if (shortcut) return e.repeat ? undefined : shortcut();
@@ -302,7 +329,7 @@ function fit() {
   expand.hidden = full;
   fullscreen.ariaPressed = String(full);
   // The browser keeps Esc for itself in full screen.
-  document.querySelector(`[data-key="back"] kbd`)!.textContent = full ? "Backspace" : KEY_CAPS.back!;
+  document.querySelector<HTMLElement>(`[data-key="back"] kbd`)!.hidden = full;
 }
 
 function toggleExpand() {
