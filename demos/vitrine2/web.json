@@ -3,7 +3,7 @@
   "about": "Six treasures rendered in Blender share one table, one camera and one lamp.",
   "controls": {
     "up": "Closer",
-    "hold up": "Debug menu: stats, mesh, more objects, place the lamp",
+    "hold up": "Debug menu",
     "down": "Farther",
     "start": "Change the light",
     "back": "Exit",

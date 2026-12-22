@@ -2,9 +2,9 @@
   "title": "Duat",
   "about": "A first-person tomb crawler with keyed doors, secret walls and three kinds of demon.",
   "controls": {
-    "up": "Forward",
+    "up": "Walk forward",
     "hold up": "Pause",
-    "down": "Back",
+    "down": "Walk back",
     "start": "Strike",
     "back": "Pause",
     "touch": "Tap a side to turn, tap the middle to strike, drag to look"

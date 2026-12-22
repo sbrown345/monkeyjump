@@ -5,9 +5,9 @@
     "up": "Previous scene",
     "hold up": "Next scene",
     "down": "Next scene",
-    "start": "Special",
+    "start": "Special move",
     "back": "Exit",
-    "touch": "Tap a side to steer, tap the middle for the special, swipe to change scene"
+    "touch": "Tap a side to steer, tap the middle for the special move: fire, nitro, ripples, dragon breath or a new view"
   },
   "background": "#14101c",
   "accent": "#ff6fae"

@@ -2,9 +2,9 @@
   "title": "Tilewind",
   "about": "Walk and fly through a 3D valley drawn from tiles.",
   "controls": {
-    "up": "Left",
+    "up": "Turn left",
     "hold up": "Show the layers",
-    "down": "Right",
+    "down": "Turn right",
     "start": "Go or jump",
     "back": "Exit",
     "touch": "Tap a side to turn, tap the middle to go, swipe up or down to change the time"

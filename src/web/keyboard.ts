@@ -19,7 +19,8 @@ const ROWS: [key: string, width: number][][] = [
   [["control", 1.5], ["alt", 1.5], [" ", 9], ["alt", 1.5], ["control", 1.5]],
 ];
 const WIDE = 15, BESIDE = WIDE + 0.5;
-const ARROWS: [key: string, column: number, row: number][] = [["arrowup", 1, 3], ["arrowleft", 0, 4], ["arrowdown", 1, 4], ["arrowright", 2, 4]];
+const ARROW_WIDE = 1.5;
+const ARROWS: [key: string, place: number, row: number][] = [["arrowup", 1, 3], ["arrowleft", 0, 4], ["arrowdown", 1, 4], ["arrowright", 2, 4]];
 const BLANK = ["tab", "caps", "alt"];
 const SHIFTED: Record<string, string> = { _: "-", "+": "=" };
 const BUTTONS: Record<string, string> = { light: "Light", up: "Up", down: "Down", enter: "Start", back: "Back" };
@@ -53,7 +54,7 @@ export class Keyboard {
         let column = 0;
         return keys.map(([name, width]) => key(name, width, (column += width) - width, row));
       }),
-      ...ARROWS.map(([name, column, row]) => key(name, 1, BESIDE + column, row)),
+      ...ARROWS.map(([name, place, row]) => key(name, ARROW_WIDE, BESIDE + place * ARROW_WIDE, row)),
     );
   }
 

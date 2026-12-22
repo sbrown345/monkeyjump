@@ -512,8 +512,9 @@ function drawKeyboard() {
 
 function fitKeyboard() {
   const { clientWidth, clientHeight } = byId("page", HTMLDivElement), fits = ({ width, height }: { width: number; height: number }) => clientWidth >= width && clientHeight >= height;
-  const offered = !matchMedia("(pointer: coarse)").matches && fits(PAGE_FOR_KEYBOARD);
-  const shown = offered && recall(KEYBOARD_KEY, (saved) => saved === "shown", fits(PAGE_FOR_KEYBOARD_AND_FULL_WATCH));
+  const offered = kind !== "face" && !matchMedia("(pointer: coarse)").matches && fits(PAGE_FOR_KEYBOARD);
+  const named = Object.keys({ ...info.controls, ...info.keys }).length > 0;
+  const shown = offered && recall(KEYBOARD_KEY, (saved) => saved === "shown", named && fits(PAGE_FOR_KEYBOARD_AND_FULL_WATCH));
   keyboard.root.hidden = !shown;
   keyboardSwitch.hidden = !offered;
   keyboardSwitch.textContent = shown ? "Hide the keyboard" : "Show the keyboard";
