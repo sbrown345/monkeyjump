@@ -58,7 +58,7 @@ Drawing comes first in `onUpdate` and the game's logic after it, so that the GPU
 ## What to know
 
 - **Memory.** The buffers peak at 6.1 of the watch's 8 MB graphics pool in `mj`, over a 100-second tour and a flight. The watch once restarted with 85% of the pool locked, and an earlier build of this app, which reached 88%, closed on it without an error (firmware 8.26). Whether that was the cause isn't known. Garmin's simulator has 3 MB, so there the app stops while it loads. A town cut down to fit runs there, with pale boxes round the trees and lamps, because that simulator multiplies clear pixels by its own rule.
-- **Seams.** A thin dark line shows along the diagonal of a wall in `mj`, where the edge of one triangle fades out. Right over a roof, a faint tuft a few pixels high can show on the ridge where two columns meet. How the watch blends such an edge hasn't been measured.
+- **Seams.** A thin dark line shows along the diagonal of a wall in `mj`, where the edge of one triangle fades out. Right over a roof, a faint tuft up to about 30 pixels high can show on the ridge where two columns meet. How the watch blends such an edge hasn't been measured.
 - **Under another app.** The watch suspends an app that another one covers, with its graphics memory. After 1.5 seconds the town gives its memory back, and it loads again with Pip where it was. If there is too little memory, it waits instead of stopping.
 - **Held buttons.** The watch has its own shortcuts on held buttons and on pairs of them, and those cover the game. So a tap is enough for every button here.
 - **Size.** The release PRG is 7.7 MB, most of it paint.
