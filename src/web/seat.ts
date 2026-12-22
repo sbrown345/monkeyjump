@@ -1,8 +1,8 @@
 import { roundSpans } from "../gfx/canvas.ts";
 import { hasButton, type Profile } from "../sim/profile.ts";
-import { type Simulator, valueToJson } from "../sim/sim.ts";
+import { type Simulator, type SwipeDirection, valueToJson } from "../sim/sim.ts";
 import type { AppKind } from "./app-facts.ts";
-import { capOf, capsFor, fingerAt, isButton, type KeyMap, type KeyTarget, menuButton, SIDES, type Spot } from "./keys.ts";
+import { capOf, capsFor, fingerAt, isButton, isSwipe, type KeyMap, type KeyTarget, menuButton, placeOf, SIDES, type Spot } from "./keys.ts";
 import { recall, remember } from "./remember.ts";
 import type { Action } from "./tape.ts";
 
@@ -97,7 +97,7 @@ export class Seat {
 
   private act(...action: Action) {
     const { suspended } = this.sim, [kind] = action;
-    if (suspended && (kind === "press" || kind === "touch")) this.options.act(this, "uncover");
+    if (suspended && (kind === "press" || kind === "touch" || kind === "swipe")) this.options.act(this, "uncover");
     else this.options.act(this, ...action);
   }
 
@@ -200,6 +200,7 @@ export class Seat {
 
   keyDown(key: string, target: KeyTarget) {
     if (isButton(target)) return this.pressBy(key, target.button);
+    if (isSwipe(target)) return this.swipe(target.swipe);
     const { menu, picker, textPicker } = this.sim.views.at(-1)?.view.nat ?? {};
     if (!this.options.profile.touch || this.showsGlance || menu || picker || textPicker) {
       const button = menuButton(target);
@@ -209,6 +210,7 @@ export class Seat {
     this.spots.delete(key);
     this.spots.set(key, target);
     this.placeFinger();
+    if (target.liftsAtOnce) this.keyUp(key);
   }
 
   keyUp(key: string) {
@@ -216,6 +218,12 @@ export class Seat {
     const button = this.pressedBy.get(key);
     this.pressedBy.delete(key);
     if (button !== undefined) this.release(button);
+  }
+
+  private swipe(way: SwipeDirection) {
+    if (this.finger !== null || this.down || this.showsGlance) return;
+    this.liftKeys();
+    this.act("swipe", way);
   }
 
   private pressBy(key: string, button: string) {
@@ -245,10 +253,10 @@ export class Seat {
     const { controls, icons, keys, profile } = this.options;
     if (!profile.touch) return;
     const places = new Map<string, { spot: Spot; name: string; icon?: string; keys: string[] }>();
-    for (const [side, spot] of Object.entries(SIDES)) if (controls[side] || icons[side]) places.set(JSON.stringify(spot), { spot, name: controls[side] ?? "", icon: icons[side], keys: [] });
+    for (const [side, spot] of Object.entries(SIDES)) if (controls[side] || icons[side]) places.set(side, { spot, name: controls[side] ?? "", icon: icons[side], keys: [] });
     for (const [key, target] of Object.entries(keys)) {
-      if (isButton(target)) continue;
-      const id = JSON.stringify(target), place = places.get(id) ?? { spot: target, name: "", keys: [] };
+      if (isButton(target) || isSwipe(target)) continue;
+      const id = placeOf(target), place = places.get(id) ?? { spot: target, name: "", keys: [] };
       place.keys.push(key);
       places.set(id, place);
     }

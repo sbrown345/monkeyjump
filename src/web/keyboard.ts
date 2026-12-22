@@ -1,6 +1,6 @@
 import { hasButton, type Profile } from "../sim/profile.ts";
 import { h } from "./debug/dom.ts";
-import { capOf, isButton, type KeyMap, type KeyTarget, SIDES } from "./keys.ts";
+import { capOf, isButton, isSwipe, type KeyMap, type KeyTarget, placeOf, SIDES } from "./keys.ts";
 
 export interface KeyLabel {
   text: string;
@@ -25,16 +25,17 @@ const BLANK = ["tab", "caps", "alt"];
 const SHIFTED: Record<string, string> = { _: "-", "+": "=" };
 const BUTTONS: Record<string, string> = { light: "Light", up: "Up", down: "Down", enter: "Start", back: "Back" };
 
-function placeOf(target: KeyTarget): string {
-  if (isButton(target)) return target.button;
-  return Object.keys(SIDES).find((name) => SIDES[name]!.x === target.x && SIDES[name]!.y === target.y) ?? "";
+function plainName(target: KeyTarget, place: string): string {
+  if (isButton(target)) return BUTTONS[place] ?? place;
+  if (isSwipe(target)) return `Swipe ${target.swipe}`;
+  return place in SIDES ? `Touch ${place}` : "Touch";
 }
 
 export function keyLabels(profile: Profile, keys: KeyMap, controls: Record<string, string>, icons: Record<string, string>): KeyLabels {
   const works = (target: KeyTarget) => (isButton(target) ? hasButton(profile, target.button) : profile.touch);
   return Object.fromEntries(Object.entries(keys).filter(([, target]) => works(target)).map(([key, target]) => {
     const place = placeOf(target), icon = icons[place];
-    return [key, { text: controls[place] ?? BUTTONS[place] ?? `Touch ${place}`.trim(), ...(icon && { icon }) }];
+    return [key, { text: controls[place] ?? plainName(target, place), ...(icon && { icon }) }];
   }));
 }
 

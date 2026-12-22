@@ -24,7 +24,7 @@ import { unpackApp, unpackAside } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, packWebApp, type WebExportOptions } from "../src/web/export.ts";
 import { faceKnobs, KNOBS, knobsFor, readKnob, settingOf, travel, turnKnob } from "../src/web/knobs.ts";
 import { keyLabels } from "../src/web/keyboard.ts";
-import { capsFor, fingerAt, pageKeys, readKeyTarget, SIDES } from "../src/web/keys.ts";
+import { capsFor, fingerAt, pageKeys, placeOf, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
 import { ownRoutes, parseControls, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
@@ -317,6 +317,16 @@ test("two sides held make a corner, the newest side wins, and an exact spot stay
   expect(fingerAt([left, top, right])).toEqual([0.8, 0.15]);
   expect(fingerAt([right, readKeyTarget("20% 70%") as { x: number; y: number }])).toEqual([0.2, 0.7]);
   for (const x of [left.x!, right.x!]) for (const y of [SIDES.top!.y!, SIDES.bottom!.y!]) expect(Math.hypot(x - 0.5, y - 0.5)).toBeLessThan(0.5);
+});
+
+test("a key can tap or swipe, and the page's controls name a swipe", () => {
+  expect(["tap left", "Tap 20% 70%", "swipe up"].map(readKeyTarget)).toEqual([{ x: 0.2, liftsAtOnce: true }, { x: 0.2, y: 0.7, liftsAtOnce: true }, { swipe: "up" }]);
+  expect(["left", "tap left", "20% 70%", "swipe up", "start"].map((text) => placeOf(readKeyTarget(text)))).toEqual(["left", "left", "20% 70%", "swipe up", "enter"]);
+  expect(() => readKeyTarget("tap start")).toThrow("a place on the screen");
+  expect(() => readKeyTarget("swipe away")).toThrow('"swipe left"');
+  expect(parseControls("swipe up=Rise", loadProfile())).toEqual({ "swipe up": "Rise" });
+  const labels = keyLabels(loadProfile(), { l: { swipe: "left" }, i: { swipe: "up" } }, { "swipe up": "Rise" }, {});
+  expect(labels).toEqual({ l: { text: "Swipe left" }, i: { text: "Rise" } });
 });
 
 test("Ctrl is no Start beside letter keys, because the browser closes the tab on Ctrl and W", () => {

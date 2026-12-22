@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
 import type { AppKind } from "./app-facts.ts";
-import { type KeyMap, readKeyName, readKeyTarget, isButton, SIDES, WATCH_BUTTONS } from "./keys.ts";
+import { type KeyMap, placeOf, readKeyName, readKeyTarget, isButton, SIDES, WATCH_BUTTONS } from "./keys.ts";
 import { loadRoutesFile } from "../sim/phone.ts";
 import { formatButtons, hasButton, type Profile } from "../sim/profile.ts";
 
@@ -67,12 +67,13 @@ export function pictureUrl(settingsFile: string, picture: string): string {
   return `data:image/${type};base64,${bytes.toString("base64")}`;
 }
 
-const isTouch = (input: string) => input === "touch" || Object.hasOwn(SIDES, input);
+const isTouch = (input: string) => input === "touch" || input.startsWith("swipe ") || Object.hasOwn(SIDES, input);
 
 function inputName(input: string): string {
+  if (/^\s*swipe\s/i.test(input)) return placeOf(readKeyTarget(input));
   const [, hold, name = ""] = /^\s*(hold\s+)?(\w+)\s*$/i.exec(input) ?? [];
   const key = name.toLowerCase() === "start" ? "enter" : name.toLowerCase();
-  if (isTouch(key) ? hold : !WATCH_BUTTONS.includes(key)) throw new Error(`the controls name "${input.trim()}": use light, up, down, start or back, any of them after "hold", or touch, left, right, top or bottom`);
+  if (isTouch(key) ? hold : !WATCH_BUTTONS.includes(key)) throw new Error(`the controls name "${input.trim()}": use light, up, down, start or back, any of them after "hold", or touch, left, right, top, bottom, or a swipe such as "swipe left"`);
   return hold ? `hold ${key}` : key;
 }
 

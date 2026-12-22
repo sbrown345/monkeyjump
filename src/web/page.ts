@@ -3,10 +3,11 @@ import type { NotificationLaunch } from "../toybox/background.ts";
 import { agentTools, offerTools } from "./agent.ts";
 import { Clip, homeScreenIcon, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { DebugPanel } from "./debug/debugger.ts";
+import { h } from "./debug/dom.ts";
 import { Gamepads } from "./gamepad.ts";
 import { readKnob } from "./knobs.ts";
 import type { Visitor } from "./launch.ts";
-import { type KeyTarget, pageKeys, SIDES } from "./keys.ts";
+import { capOf, isSwipe, type KeyTarget, pageKeys, SIDES } from "./keys.ts";
 import { Keyboard, keyLabels } from "./keyboard.ts";
 import { WebLink } from "./link.ts";
 import { type Pose, Tilt } from "./motion.ts";
@@ -431,6 +432,7 @@ function afterRun(seat: Seat, stepping: boolean) {
 
 byId("sides", HTMLSpanElement).hidden = !profile.touch || "arrowleft" in info.keys || "arrowright" in info.keys;
 for (const hint of document.querySelectorAll<HTMLElement>("[data-shortcut]")) hint.hidden = hint.dataset.shortcut! in info.keys;
+byId("sides", HTMLSpanElement).before(...Object.entries(info.keys).filter(([, target]) => isSwipe(target)).map(([key]) => h("span", {}, h("kbd", { textContent: capOf(key) }), ` ${labels[key]?.text} \u00a0 `)));
 byId("tilt-keys", HTMLSpanElement).hidden = !tiltControl;
 for (const hint of document.querySelectorAll<HTMLElement>(".touch")) {
   hint.hidden = !profile.touch;

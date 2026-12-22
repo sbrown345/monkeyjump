@@ -2,7 +2,7 @@ import type { ActivitySample } from "../sim/activity.ts";
 import type { MotionSample } from "../sim/motion-file.ts";
 import { type HttpRequest, type HttpResult, Phone, type PhoneOptions } from "../sim/phone.ts";
 import { runBackground } from "../sim/processes.ts";
-import { type Finger, jsonToValue, type Simulator } from "../sim/sim.ts";
+import { type Finger, jsonToValue, type Simulator, type SwipeDirection } from "../sim/sim.ts";
 import { answerNotification } from "../toybox/background.ts";
 import { evaluate } from "./debug/values.ts";
 import { travel, turnKnob } from "./knobs.ts";
@@ -23,7 +23,7 @@ function saved(res: HttpResult): SavedReply {
 export type Action =
   | ["open", Visitor] | ["glance"] | ["start"] | ["leave"] | ["close"]
   | ["press", key: string] | ["release", key: string, atUs?: number]
-  | ["touch", x: number, y: number] | ["move", x: number, y: number] | ["lift"]
+  | ["touch", x: number, y: number] | ["move", x: number, y: number] | ["lift"] | ["swipe", SwipeDirection]
   | ["type", text: string] | ["sleep"] | ["wake"] | ["timer", Parameters<Simulator["activityTimer"]>[0]]
   | ["tilt", x: number, y: number, z: number] | ["heading", radians: number] | ["travel", seconds: number]
   | ["motion", MotionSample[]] | ["activity", ActivitySample[]] | ["cover"] | ["uncover"] | ["service"]
@@ -203,6 +203,7 @@ export class Deck {
         watch.finger?.lift();
         watch.finger = null;
         return;
+      case "swipe": return sim.swipe(action[1]);
       case "type": return sim.typeText(action[1]);
       case "sleep": return sim.enterSleep();
       case "wake": return sim.exitSleep();

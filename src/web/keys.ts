@@ -1,11 +1,14 @@
+import type { SwipeDirection } from "../sim/sim.ts";
+
 export const WATCH_BUTTONS = ["light", "up", "down", "enter", "back"];
 
 export interface Spot {
   x?: number;
   y?: number;
+  liftsAtOnce?: true;
 }
 
-export type KeyTarget = { button: string } | Spot;
+export type KeyTarget = { button: string } | { swipe: SwipeDirection } | Spot;
 export type KeyMap = Record<string, KeyTarget>;
 
 export const SIDES: Record<string, Spot> = { left: { x: 0.2 }, right: { x: 0.8 }, top: { y: 0.15 }, bottom: { y: 0.85 } };
@@ -21,6 +24,7 @@ const CAPS_SHOWN = 2;
 export const capOf = (key: string) => CAPS[key] ?? key.toUpperCase();
 
 export const isButton = (target: KeyTarget): target is { button: string } => "button" in target;
+export const isSwipe = (target: KeyTarget): target is { swipe: SwipeDirection } => "swipe" in target;
 
 export function readKeyName(name: string): string {
   const key = name.length > 1 ? name.trim().toLowerCase() : name.toLowerCase(), found = NAMED[key] ?? key;
@@ -29,13 +33,28 @@ export function readKeyName(name: string): string {
 }
 
 export function readKeyTarget(text: string): KeyTarget {
+  const tapped = /^\s*tap\s+(.+)$/i.exec(text)?.[1];
+  if (tapped) {
+    const target = readKeyTarget(tapped);
+    if (isButton(target) || isSwipe(target)) throw new Error(`the keys give "${text}": tap goes before a place on the screen, such as "tap left"`);
+    return { ...target, liftsAtOnce: true };
+  }
   const name = text.trim().toLowerCase(), button = name === "start" ? "enter" : name;
   if (Object.hasOwn(SIDES, name)) return SIDES[name]!;
   if (WATCH_BUTTONS.includes(button)) return { button };
   if (name === "middle") return { x: 0.5, y: 0.5 };
+  const swipe = /^swipe\s+(up|down|left|right)$/.exec(name)?.[1];
+  if (swipe) return { swipe: swipe as SwipeDirection };
   const [, x, y] = /^(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/.exec(name) ?? [];
-  if (x === undefined || Number(x) > 100 || Number(y) > 100) throw new Error(`the keys give "${text}": use ${Object.keys(SIDES).join(", ")}, middle, a spot such as "20% 70%", or a watch button (light, up, down, start, back)`);
+  if (x === undefined || Number(x) > 100 || Number(y) > 100) throw new Error(`the keys give "${text}": use ${Object.keys(SIDES).join(", ")}, middle, a spot such as "20% 70%", a tap such as "tap left", a swipe such as "swipe left", or a watch button (light, up, down, start, back)`);
   return { x: Number(x) / 100, y: Number(y) / 100 };
+}
+
+export function placeOf(target: KeyTarget): string {
+  if (isButton(target)) return target.button;
+  if (isSwipe(target)) return `swipe ${target.swipe}`;
+  const { x, y } = target, percent = (part = 0.5) => `${Number((part * 100).toFixed(2))}%`;
+  return Object.keys(SIDES).find((name) => SIDES[name]!.x === x && SIDES[name]!.y === y) ?? `${percent(x)} ${percent(y)}`;
 }
 
 // A browser closes its tab on Ctrl and W, whatever the page says, so Ctrl is no Start beside letters.
