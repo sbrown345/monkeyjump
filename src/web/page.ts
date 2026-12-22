@@ -2,7 +2,7 @@ import { roundSpans } from "../gfx/canvas.ts";
 import { hasButton } from "../sim/profile.ts";
 import { type Finger, type Simulator, valueToJson } from "../sim/sim.ts";
 import { DebugPanel } from "./debug/debugger.ts";
-import { openApp } from "./player.ts";
+import { handlesMenu, openApp } from "./player.ts";
 import { Speaker } from "./speaker.ts";
 
 const KEYS: Record<string, string> = {
@@ -230,18 +230,22 @@ function line(tag: string, text: string, className = "") {
   return element;
 }
 
+const menuHeldOn = profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn;
+const menuKey = handlesMenu(sim) ? (menuHeldOn === "esc" ? "back" : menuHeldOn) : undefined;
+
 function label(button: HTMLElement, key: string) {
   const name = button.textContent!;
   const action = info.controls[key];
-  const menuButton = profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn;
-  const holdAction = info.controls[`hold ${key}`] ?? (key === (menuButton === "esc" ? "back" : menuButton) ? "Menu" : undefined);
+  const holdAction = info.controls[`hold ${key}`] ?? (key === menuKey ? "Menu" : undefined);
   const names = line("small", action ? `${name} ` : "");
   for (const cap of KEY_CAPS[key]!) names.append(line("kbd", cap, "keys"), " ");
   button.replaceChildren(line("b", action ?? name), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
 }
 
-byId("touch", HTMLParagraphElement).hidden = !profile.touch;
-byId("touch-action", HTMLSpanElement).textContent = info.controls.touch ?? "Tap, hold or swipe the screen";
+byId("sides", HTMLSpanElement).hidden = !profile.touch;
+const touchHint = byId("touch", HTMLParagraphElement);
+touchHint.hidden = !profile.touch;
+touchHint.textContent = info.controls.touch ?? "Tap, hold or swipe the screen";
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-key]")) {
   const key = button.dataset.key!;

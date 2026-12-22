@@ -20,6 +20,10 @@ export interface Player {
   launch(visitor: Visitor): Simulator;
 }
 
+export function handlesMenu({ prg, vm }: Simulator): boolean {
+  return [...prg.classdefs.values()].some((c) => c.fields.some((f) => vm.symName(f.sym) === "onMenu"));
+}
+
 export function openApp(packed: string): Player {
   const { info, prg, fonts } = unpackApp(packed);
   const { profile } = info;

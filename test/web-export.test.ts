@@ -8,7 +8,7 @@ import { Session } from "../src/session.ts";
 import type { Simulator } from "../src/sim/sim.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, type WebExportOptions } from "../src/web/export.ts";
-import type { Player } from "../src/web/player.ts";
+import { handlesMenu, type Player } from "../src/web/player.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const CLI = join(ROOT, "src", "cli.ts");
@@ -135,6 +135,11 @@ test("--controls names what each input does, and only inputs the watch has", asy
   expect(unpackApp(packed).info.controls).toEqual({ up: "Jump", "hold up": "Pause", enter: "Fire", touch: "Tap to aim" });
   expect(exported("basic", { controls: "jump" })).rejects.toThrow('--controls takes input=action pairs');
   expect(exported("basic", { controls: "trigger=Fire" })).rejects.toThrow('--controls names "trigger"');
+});
+
+test("a page offers a menu only for an app that has one", () => {
+  const offers = (name: string) => handlesMenu(new Session(prgs[name]!, { logFile: false }).sim);
+  expect({ textpicker: offers("textpicker"), zones: offers("zones") }).toEqual({ textpicker: true, zones: false });
 });
 
 test("mj web refuses a flag the page can't honour", () => {
