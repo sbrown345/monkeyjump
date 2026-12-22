@@ -1,5 +1,6 @@
 import { hasButton } from "../sim/profile.ts";
 import { type Finger, type Simulator, valueToJson } from "../sim/sim.ts";
+import { DebugPanel } from "./debug/debugger.ts";
 import { openApp } from "./player.ts";
 import { Speaker } from "./speaker.ts";
 
@@ -10,6 +11,7 @@ const KEY_CAPS: Record<string, string> = { light: "L", up: "↑", down: "↓", e
 const SCREEN_SIDES: Record<string, number> = { ArrowLeft: 0.2, ArrowRight: 0.8 };
 const FRAME_BUDGET_MS = 24;
 const MAX_LAG_MS = 250;
+const STEP_AT_MOST_US = 500_000;
 const DOWN_SHORTCUT_MS = 600;
 const VOLUME_KEY = "mj-volume";
 const FIRST_VOLUME = 50;
@@ -63,15 +65,23 @@ function launch(): Simulator {
     storage: recall(info.storageKey, (saved) => JSON.parse(saved) as Record<string, unknown>, info.storage),
   });
   next.onPrint = ({ text }) => console.log(text);
+  debug?.hear(next);
   next.start();
   return next;
 }
 
+const debug = info.debug && new DebugPanel(screen, profile.round, () => sim, info.debug.files);
 const speaker = new Speaker();
 let sim = launch();
 let startedAt = performance.now();
 let drawn = -1;
 let savedWrites = 0;
+let tickedAt = performance.now();
+byId("debug", HTMLButtonElement).hidden = !debug;
+byId("debug", HTMLButtonElement).addEventListener("click", (e) => {
+  (e.currentTarget as HTMLButtonElement).blur();
+  debug?.toggle();
+});
 
 function paint() {
   const { px } = sim.screenshot();
@@ -91,18 +101,34 @@ function show(text: string) {
 
 function tick(now: number) {
   if (!message.hidden) return;
+  if (debug) startedAt += (now - tickedAt) * (debug.frozen ? 1 : 1 - debug.speed);
+  tickedAt = now;
+  if (debug?.frozen) {
+    if (debug.steps > 0) {
+      debug.steps--;
+      const from = sim.frameCount;
+      sim.runUntil(sim.clock + STEP_AT_MOST_US, () => sim.frameCount > from || !!debug.paused);
+      startedAt = now - sim.clock / 1000;
+      paint();
+      debug.update();
+    }
+    requestAnimationFrame(tick);
+    return;
+  }
   if (now - startedAt - sim.clock / 1000 > MAX_LAG_MS) startedAt = now - sim.clock / 1000;
   const deadline = performance.now() + FRAME_BUDGET_MS;
   try {
-    sim.runUntil((now - startedAt) * 1000, () => performance.now() > deadline);
+    sim.runUntil((now - startedAt) * 1000, () => performance.now() > deadline || !!debug?.frozen);
   } catch (e) {
     console.error(e);
     show(`The simulator stopped: ${e instanceof Error ? e.message : String(e)}\n\nTap to restart`);
     return;
   }
+  if (debug?.paused) debug.update();
   if (sim.frameCount !== drawn) {
     drawn = sim.frameCount;
     paint();
+    debug?.update();
   }
   speaker.play(sim);
   sim.log.length = 0;
@@ -114,6 +140,7 @@ function tick(now: number) {
   if (sim.crash) {
     for (const w of sim.warnings) console.warn(`[${w.kind}] ${w.text}`);
     console.error(sim.crash);
+    debug?.crashed();
     show(`${info.title} crashed\n${sim.crash.kind}\n${sim.crash.detail}\n\nTap to restart`);
   } else if (sim.exited) show(`${info.title} closed\n\nTap to open it again`);
   else requestAnimationFrame(tick);
@@ -127,6 +154,7 @@ function restart() {
   startedAt = performance.now();
   drawn = -1;
   savedWrites = 0;
+  debug?.attach();
   requestAnimationFrame(tick);
 }
 
@@ -234,7 +262,7 @@ function typeText() {
 
 screen.addEventListener("pointerdown", (e) => {
   speaker.wake();
-  if (finger || !profile.touch || typeText()) return;
+  if (e.button !== 0 || finger || !profile.touch || typeText()) return;
   releaseSides();
   screen.setPointerCapture(e.pointerId);
   finger = { id: e.pointerId, touch: sim.touchDown(...pointAt(e)) };
@@ -250,7 +278,7 @@ for (const type of ["pointerup", "pointercancel"] as const) {
   });
 }
 
-addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("contextmenu", (e) => { if ((e as PointerEvent).pointerType !== "mouse") e.preventDefault(); });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     releaseAll();

@@ -32,6 +32,7 @@ export function openApp(packed: string): Player {
     info,
     launch({ epochS, timezone, randomSeed, storage = info.storage }) {
       const sim = new Simulator(prg, { profile, ciq: info.ciq, storage, randomSeed, logFile: false });
+      if (info.debug) Object.assign(sim.prg, { lines: info.debug.lines, locals: info.debug.locals });
       sim.randomSalt = String(randomSeed);
       sim.epochS = epochS;
       setWatch(sim, "timezone", timezone);

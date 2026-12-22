@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { ApiIndex } from "../api/apimir.ts";
+import type { LineEntry, LocalVar } from "../prg/reader.ts";
 import type { Profile } from "../sim/profile.ts";
 
 export interface AppInfo {
@@ -12,6 +13,7 @@ export interface AppInfo {
   ciq?: string;
   storage?: Record<string, unknown>;
   watch?: [key: string, value: string][];
+  debug?: { files: Record<string, string>; lines: LineEntry[]; locals: LocalVar[] };
 }
 
 export interface WebApp {

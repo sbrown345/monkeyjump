@@ -7,7 +7,7 @@ import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
 import { isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
 import { ciqHome, type FontEntry, formatButtons, hasButton, type Profile } from "../sim/profile.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { packApp } from "./bundle.ts";
+import { type AppInfo, packApp } from "./bundle.ts";
 
 const CARD = { width: 1200, height: 630, background: 0xff15171a, bezel: 0xff2a2d31, bezelPx: 14 };
 const PAGE_BUTTONS = ["light", "up", "down", "enter", "back"];
@@ -19,6 +19,7 @@ const PRIVATE_SECTIONS: number[] = [SECTION.DEBUG, SECTION.PC_TO_LINE_NUM, SECTI
 export interface WebExportOptions {
   title: string;
   controls?: string;
+  debug?: boolean;
   url?: string;
   garminFonts?: boolean;
   ciq?: string;
@@ -96,6 +97,25 @@ function chooseFonts(sim: Simulator, keepGarmin: boolean) {
   return { system, embedded, standIns: [...standIns].map(([font, drawnWith]) => ({ font, drawnWith })), garminFonts: [...garminFonts] };
 }
 
+function shortNames(paths: string[]): Map<string, string> {
+  const parts = new Map(paths.map((path) => [path, path.split(/[\\/]/)]));
+  return new Map(paths.map((path) => {
+    let depth = 1;
+    const name = (p: string) => parts.get(p)!.slice(-depth).join("/");
+    while (paths.some((other) => other !== path && name(other) === name(path))) depth++;
+    return [path, name(path)];
+  }));
+}
+
+function sources(prg: Prg): AppInfo["debug"] {
+  const names = shortNames([...new Set(prg.lines.map((l) => l.file))]);
+  return {
+    files: Object.fromEntries([...names].filter(([path]) => path.endsWith(".mc") && existsSync(path)).map(([path, name]) => [name, readFileSync(path, "utf8")])),
+    lines: prg.lines.map((l) => ({ ...l, file: names.get(l.file)! })),
+    locals: prg.locals,
+  };
+}
+
 export async function browserScript(entry: string): Promise<string> {
   const standIn = (name: string) => join(import.meta.dir, "node", `${name}.ts`);
   const built = await Bun.build({
@@ -160,6 +180,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
       ciq: o.ciq,
       storage: o.storage,
       watch: o.watch,
+      ...(o.debug && { debug: sources(prg) }),
     },
   });
   return { app, standIns, garminFonts };

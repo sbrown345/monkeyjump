@@ -370,7 +370,7 @@ export function render(vm: VM | null, v: Value, depth = 1): string {
   return String(v);
 }
 
-function parseValues(vm: VM, text: string): Value[] {
+export function parseValues(vm: VM, text: string): Value[] {
   let p = 0;
   const fail = (): never => {
     throw new Error(`can't read "${text.slice(p)}" as a value (numbers, 1.5, 2.5d, 7l, "text", true, false, null, :sym, [arrays])`);

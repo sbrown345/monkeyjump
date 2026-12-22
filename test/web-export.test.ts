@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
@@ -95,6 +95,17 @@ test("a page to publish has no source path, signature or Garmin font", async () 
   expect(Object.keys(app.fonts).filter((f) => !f.startsWith("Roboto"))).toEqual([]);
   expect(result.standIns.length).toBeGreaterThan(0);
   expect(html).toContain("<title>Tom &#38; &#34;Jo&#34;</title>");
+});
+
+test("only --debug puts the app's source in the page, without the folders it came from", async () => {
+  expect(unpackApp((await exported("basic")).packed).info.debug).toBeUndefined();
+  const { info } = unpackApp((await exported("basic", { debug: true })).packed);
+  const { files, lines: places, locals } = info.debug!;
+  const source = readdirSync(join(ROOT, "fixtures", "basic", "source")).filter((f) => f.endsWith(".mc"));
+  for (const name of source) expect(files[name]).toBe(readFileSync(join(ROOT, "fixtures", "basic", "source", name), "utf8"));
+  expect(places.some((l) => l.file === source[0])).toBe(true);
+  expect(locals.length).toBeGreaterThan(0);
+  expect([ROOT, homedir()].filter((secret) => JSON.stringify(info).includes(secret))).toEqual([]);
 });
 
 test("a font drawn as Roboto keeps the line height and digit width of Garmin's", async () => {

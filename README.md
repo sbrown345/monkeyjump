@@ -666,6 +666,13 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 - **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a touch watch the left and right arrow keys hold the sides of the screen.
 - **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider under the watch, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
 - **Sharing a link.** X and most chat apps don't host HTML, so host the page and post its address. `--url https://example.com/game/` adds the tags for a link preview and writes its picture, `game.png`, beside the page. The picture is the screen after `script`: `mj web demos/firebridge out/firebridge.html "wait 12s" --url https://example.com/firebridge.html`. `--name` sets the title.
+- **DevTools.** `--debug` adds a DevTools button, for seeing how an app makes its picture. The panel docks to the right or the bottom:
+  - **Elements** lists every draw call of the frame under the function that made it. Point at something on the watch to find its call, change the call's numbers or colour, or untick it to see the frame without it.
+  - **Console** shows what the app prints, and reads, sets and calls its objects by path (`view.mLevel = 3`).
+  - **Sources** has the code with each line's drawing cost, and breakpoints. A stopped frame steps forwards and backwards (F10, F11), and the watch shows the picture so far.
+  - **Performance**, **Memory**, **Layers** and **Application** show where the frame's time went, every bitmap in graphics memory, the frame pulled apart in 3D, and the app's live objects and storage.
+
+  The bar pauses the app (F8), draws one frame (F9) and slows the watch down. The page then holds the app's whole source, so don't publish it unless the source is public. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API.
 - **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
 - **Not in a page.** Web requests, the phone, ANT, BLE, the microphone and tilt. An app sees a watch with no phone, lying flat.
@@ -1172,7 +1179,7 @@ src/vm         values and the bytecode interpreter
 src/toybox     Lang, System/Math/Timer/Time/Sensor/Audio, Graphics, WatchUi/Application
 src/gfx        canvas, PNG, rasteriser, TTF text
 src/sim        simulator (clock, events, input, frames), device profile, resources
-src/web        the page mj web exports, and stand-ins for Node's modules in it
+src/web        the page mj web exports, its DevTools (debug/), and stand-ins for Node's modules in it
 src/lint       static checks          src/device   MTP          src/tools   diff, probe CLI
 src/probe      probe suites, app generator, fit
 skills/monkeyjump  the agent skill for working on an app with mj

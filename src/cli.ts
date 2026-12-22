@@ -50,7 +50,8 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  adds a link preview and writes its picture, the screen after
                                                  script. --seed, --state and --ciq set the watch up as for run.
                                                  Garmin's own fonts are drawn as Roboto; --garmin-fonts keeps
-                                                 them, for a page you don't publish
+                                                 them, for a page you don't publish. --debug adds DevTools
+                                                 to the page, with the app's source in it
   mj perf <app.prg|dir> [script]                 run, then print frame-time breakdown
     --budget MS                                  exit 1 if frame p95 is over MS watch ms
   mj prof <app.prg|dir> [script] [--by fn|line|op] [--top N] [--frames N | --measure STEPS] [--json]
@@ -209,7 +210,7 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
   process.exit(1);
 }
 
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts"]);
+const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug"]);
 const VALUE_FLAGS = new Set(["activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
 
 function parseArgs(argv: string[]) {
@@ -387,7 +388,7 @@ function versionLine(): string {
 const APP_COMMANDS = new Set(["build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
 const RUNS_A_PRG = new Set(["run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
-const WEB_FLAGS = new Set(["name", "controls", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
+const WEB_FLAGS = new Set(["name", "controls", "debug", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -572,7 +573,7 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--url https://…]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--url https://…] [--debug]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const prgPath = (await buildFlag(pos[0], device, flags)) ?? Session.resolvePrg(pos[0]);
@@ -591,6 +592,7 @@ async function main() {
         controls: flags.controls === undefined ? undefined : String(flags.controls),
         url: flags.url === undefined ? undefined : String(flags.url),
         garminFonts: !!flags["garmin-fonts"],
+        debug: !!flags.debug,
         ciq,
         storage,
         watch,
