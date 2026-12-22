@@ -2,6 +2,7 @@ import type { Canvas } from "../../gfx/canvas.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import type { HeldBitmap } from "./bitmaps.ts";
 import { button, h, hue, kb, paintPixels } from "./dom.ts";
+import { PaletteView } from "./palette.ts";
 import type { Shot } from "./recorder.ts";
 
 interface Tile {
@@ -21,12 +22,14 @@ export class MemoryTab {
   readonly body = h("div", { className: "memory" }, h("div", {}, this.head, this.meter), this.wall, this.big);
   private tiles = new Map<Canvas, Tile>();
   private shape = "";
+  private palette: PaletteView | null = null;
 
   constructor(private sim: () => Simulator, private held: () => Map<Canvas, HeldBitmap>, private buildOf: (canvas: Canvas) => (() => void) | null) {
-    this.big.addEventListener("click", () => { this.big.hidden = true; });
+    this.big.addEventListener("click", () => { this.big.hidden = true; this.palette = null; });
   }
 
   show(shot: Shot | null) {
+    this.palette?.refresh();
     const held = this.held(), pool = this.sim().profile.graphicsPool;
     const groups = new Map<string, HeldBitmap[]>();
     for (const b of held.values()) groups.set(b.holder, [...(groups.get(b.holder) ?? []), b]);
@@ -70,13 +73,15 @@ export class MemoryTab {
   }
 
   private enlarge({ nat, holder, at, bytes }: HeldBitmap) {
-    const picture = h("canvas"), { canvas } = nat, build = this.buildOf(canvas);
-    paintPixels(picture, canvas);
-    const fit = Math.min(12, (innerWidth * 0.8) / canvas.w, (innerHeight * 0.65) / canvas.h);
+    const { canvas } = nat, build = this.buildOf(canvas);
+    this.palette = nat.palette ? new PaletteView(nat) : null;
+    const picture = this.palette?.picture ?? h("canvas");
+    if (!this.palette) paintPixels(picture, canvas);
+    const fit = Math.min(12, (innerWidth * 0.8) / canvas.w, (innerHeight * (this.palette ? 0.5 : 0.65)) / canvas.h);
     Object.assign(picture.style, { width: `${canvas.w * fit}px`, height: `${canvas.h * fit}px` });
     this.big.replaceChildren(picture, h("h3", { textContent: `${holder}${at}` }),
       h("p", { textContent: `${canvas.w}×${canvas.h}, ${kb(bytes)}, ${nat.kind === "buffered" ? "a buffer the app made" : "a picture from its resources"}${nat.paletted ? `, ${nat.palette ? `${nat.palette.length}-colour palette` : "with a palette"}` : ""}` }),
-      nat.palette ? h("div", { className: "palette" }, ...nat.palette.slice(0, 256).map((c) => h("i", { style: { background: `rgb(${(c >>> 16) & 255} ${(c >>> 8) & 255} ${c & 255} / ${(c >>> 24) / 255})` } }))) : "",
+      this.palette?.body ?? "",
       build ? button("See how it was built this frame", build) : "");
     this.big.hidden = false;
   }

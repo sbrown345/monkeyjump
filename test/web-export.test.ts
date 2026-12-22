@@ -4,7 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadApi, signatureArity } from "../src/api/apimir.ts";
 import { buildAsync } from "../src/build/build.ts";
-import { type Canvas, decodePNG } from "../src/gfx/canvas.ts";
+import { Canvas, decodePNG } from "../src/gfx/canvas.ts";
 import { Font } from "../src/gfx/font.ts";
 import { SECTION } from "../src/prg/reader.ts";
 import { Session } from "../src/session.ts";
@@ -13,9 +13,11 @@ import { type HttpRequest, type HttpResult, Phone } from "../src/sim/phone.ts";
 import type { Simulator } from "../src/sim/sim.ts";
 import { runUnitTests } from "../src/tools/test.ts";
 import { runTest, testNames, type TestResult } from "../src/tools/unit-tests.ts";
+import type { BitmapNat } from "../src/toybox/graphics.ts";
 import { storageKey, storedKey } from "../src/toybox/ui.ts";
 import { MChar, MFloat, MLong } from "../src/vm/values.ts";
 import { typeName } from "../src/web/debug/objects.ts";
+import { markOnly, pixelNumbers } from "../src/web/debug/palette.ts";
 import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, packWebApp, type WebExportOptions } from "../src/web/export.ts";
@@ -503,4 +505,18 @@ test("in a menu a live finger scrolls by dragging and picks the row it taps", ()
   });
   expect(sim.menuState()?.focus).toBe(1);
   expect(heard(() => sim.touchDown(width / 2, centre).lift())).toEqual(["menu second"]);
+});
+
+test("DevTools finds the number stored in each pixel, and marks only one number's pixels", () => {
+  const red = 0xffff0000, blue = 0xff0000ff, clear = 0, stray = 0xff123456;
+  const canvas = new Canvas(5, 1, true);
+  canvas.px.set([red, blue, red, clear, stray]);
+  const nat: BitmapNat = { canvas, kind: "buffered", paletted: true, palette: [clear, red, blue, red] };
+  expect([...pixelNumbers(nat)]).toEqual([1, 2, 1, 0, -1]);
+  expect([...markOnly(canvas.px, pixelNumbers(nat), 1)]).toEqual([0xffffe14d, 0x260000ff, 0xffffe14d, clear, 0x26123456]);
+
+  const sameColourTwoNumbers = [1, 2, 3, 0, 0];
+  nat.indices = Uint8Array.from(sameColourTwoNumbers);
+  nat.indicesVersion = canvas.version;
+  expect([...pixelNumbers(nat)]).toEqual(sameColourTwoNumbers);
 });
