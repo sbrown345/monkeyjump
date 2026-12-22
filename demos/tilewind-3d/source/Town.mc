@@ -15,6 +15,7 @@ const IN_THE_WAY = 2.8;
 // Faces narrower than this are left out nearer than that.
 const NARROW = 2.0;
 const BRUSH = 1.0;
+const NO_HEAD = -1;
 const NOT_SEEN = 1000.0;
 // The screen's half width over its focal length, and the same turned into what a thing's radius adds.
 const VIEW_SLOPE = 0.73;
@@ -92,6 +93,8 @@ class Town {
     private var mPip as Pip;
     private var mPlaces as Array<Number> = [] as Array<Number>;
     private var mFaces as Array<Array<Face>> = [] as Array<Array<Face>>;
+    // The thing whose distance says which of this one's faces are left out. The parts of an arch change to its simple picture together.
+    private var mHeads as Array<Number> = [] as Array<Number>;
     // Which shape, where it stands, how wide and how tall, and how far its foot reaches forward from its middle.
     private var mStanding as Array<Array<Float>> = [] as Array<Array<Float>>;
     // For each face or shape: what it is, its numbers, its pictures and their width and height. Else a star or Pip.
@@ -124,6 +127,7 @@ class Town {
                 own.add(new Face(f[0], f[1], f[2], f[3], f[4] == 1, f.slice(5, 9), plane(f.slice(9, 18) as Array<Float>), false, f[18]));
             }
             mFaces.add(own);
+            mHeads.add(thing[4] as Number);
             faces.addAll(own);
         }
         var sprites = book["sprites"] as Array<Array<Number>>;
@@ -295,11 +299,19 @@ class Town {
             if (i < things) {
                 var own = mFaces[i];
                 far -= (places[i] >> 22) / PLACE_UNIT;
+                var head = mHeads[i];
+                var reach = far;
+                if (head != NO_HEAD) {
+                    var place = places[head];
+                    var dx = (place & 2047) / PLACE_UNIT - PLACE_HALF - x;
+                    var dy = (place >> 11 & 2047) / PLACE_UNIT - PLACE_HALF - y;
+                    reach = Math.sqrt(dx * dx + dy * dy).toFloat() - (place >> 22) / PLACE_UNIT;
+                }
                 for (var f = 0; f < own.size(); f++) {
                     var face = own[f];
                     var g = face.shape;
                     var until = face.until;
-                    if (until < 0 ? far <= -until : far > until) { continue; }
+                    if (until < 0 ? reach <= -until : reach > until) { continue; }
                     if (g[0] * x + g[1] * y + g[2] * z < g[3] && !face.both) { continue; }
                     if (g.size() != WALL_SIZE) {
                         add(out, SLOPE, g, pictures(face, far));

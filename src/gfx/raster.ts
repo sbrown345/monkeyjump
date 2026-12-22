@@ -1372,12 +1372,10 @@ function blitScaledBilinearOverFloor(): number {
         ca = c00 >>> 24;
         cr = (c00 >>> 16) & 255; cg = (c00 >>> 8) & 255; cb = c00 & 255;
       } else {
-        const fk = fx[k]!, ik = 1 - fk;
-        ca = Math.round(((c00 >>> 24) * ik + (c10 >>> 24) * fk) * iv + ((c01 >>> 24) * ik + (c11 >>> 24) * fk) * fv);
+        const cut = lerpCut(c00, c10, c01, c11, fx[k]!, fv);
+        ca = cut >>> 24;
         if (ca === 0) continue;
-        cb = Math.round(((c00 & 255) * ik + (c10 & 255) * fk) * iv + ((c01 & 255) * ik + (c11 & 255) * fk) * fv);
-        cg = Math.round((((c00 >>> 8) & 255) * ik + ((c10 >>> 8) & 255) * fk) * iv + (((c01 >>> 8) & 255) * ik + ((c11 >>> 8) & 255) * fk) * fv);
-        cr = Math.round((((c00 >>> 16) & 255) * ik + ((c10 >>> 16) & 255) * fk) * iv + (((c01 >>> 16) & 255) * ik + ((c11 >>> 16) & 255) * fk) * fv);
+        cr = (cut >>> 16) & 255; cg = (cut >>> 8) & 255; cb = cut & 255;
       }
       drawn++;
       const i = dRow + k;
@@ -1424,12 +1422,10 @@ function blitScaledBilinearOverRound(): number {
         ca = c00 >>> 24;
         cr = (c00 >>> 16) & 255; cg = (c00 >>> 8) & 255; cb = c00 & 255;
       } else {
-        const fk = fx[k]!, ik = 1 - fk;
-        ca = Math.round(((c00 >>> 24) * ik + (c10 >>> 24) * fk) * iv + ((c01 >>> 24) * ik + (c11 >>> 24) * fk) * fv);
+        const cut = lerpCut(c00, c10, c01, c11, fx[k]!, fv);
+        ca = cut >>> 24;
         if (ca === 0) continue;
-        cb = Math.round(((c00 & 255) * ik + (c10 & 255) * fk) * iv + ((c01 & 255) * ik + (c11 & 255) * fk) * fv);
-        cg = Math.round((((c00 >>> 8) & 255) * ik + ((c10 >>> 8) & 255) * fk) * iv + (((c01 >>> 8) & 255) * ik + ((c11 >>> 8) & 255) * fk) * fv);
-        cr = Math.round((((c00 >>> 16) & 255) * ik + ((c10 >>> 16) & 255) * fk) * iv + (((c01 >>> 16) & 255) * ik + ((c11 >>> 16) & 255) * fk) * fv);
+        cr = (cut >>> 16) & 255; cg = (cut >>> 8) & 255; cb = cut & 255;
       }
       drawn++;
       const i = dRow + k;
@@ -1450,7 +1446,7 @@ function blitScaledBilinearGlobalAlpha(): number {
   for (let y = minY; y <= maxY; y++) {
     const v = id * (y + 0.5 - oty);
     if (v < sy || v >= syEnd) continue;
-    const bv = v - 0.5, fy = bv < 0 ? -1 : bv | 0, fv = bv - fy, iv = 1 - fv;
+    const bv = v - 0.5, fy = bv < 0 ? -1 : bv | 0, fv = bv - fy;
     const ra = (fy < sy ? sy : fy > y1 ? y1 : fy) * srcW;
     const rb = (fy + 1 < sy ? sy : fy + 1 > y1 ? y1 : fy + 1) * srcW;
     const dRow = y * w + minX;
@@ -1463,13 +1459,10 @@ function blitScaledBilinearGlobalAlpha(): number {
         ca = sAlpha ? c00 >>> 24 : 255;
         cr = (c00 >>> 16) & 255; cg = (c00 >>> 8) & 255; cb = c00 & 255;
       } else {
-        const fk = fx[k]!, ik = 1 - fk;
-        if (!sAlpha || ((c00 & c10 & c01 & c11) >>> 24) === 255) ca = 255;
-        else ca = Math.round(((c00 >>> 24) * ik + (c10 >>> 24) * fk) * iv + ((c01 >>> 24) * ik + (c11 >>> 24) * fk) * fv);
+        const mix = lerp4Fast(c00, c10, c01, c11, fx[k]!, fv, sAlpha);
+        ca = mix >>> 24;
         if (ca === 0) continue;
-        cb = Math.round(((c00 & 255) * ik + (c10 & 255) * fk) * iv + ((c01 & 255) * ik + (c11 & 255) * fk) * fv);
-        cg = Math.round((((c00 >>> 8) & 255) * ik + ((c10 >>> 8) & 255) * fk) * iv + (((c01 >>> 8) & 255) * ik + ((c11 >>> 8) & 255) * fk) * fv);
-        cr = Math.round((((c00 >>> 16) & 255) * ik + ((c10 >>> 16) & 255) * fk) * iv + (((c01 >>> 16) & 255) * ik + ((c11 >>> 16) & 255) * fk) * fv);
+        cr = (mix >>> 16) & 255; cg = (mix >>> 8) & 255; cb = mix & 255;
       }
       const sa = (ca / 255) * ga;
       if (sa <= 0) continue;
@@ -1733,12 +1726,10 @@ function blitRotBilinearOverFloor(): number {
         ca = c00 >>> 24;
         cr = (c00 >>> 16) & 255; cg = (c00 >>> 8) & 255; cb = c00 & 255;
       } else {
-        const tx0 = bu - fx0, ty0 = bv - fy0, ix0 = 1 - tx0, iy0 = 1 - ty0;
-        ca = Math.round(((c00 >>> 24) * ix0 + (c10 >>> 24) * tx0) * iy0 + ((c01 >>> 24) * ix0 + (c11 >>> 24) * tx0) * ty0);
+        const cut = lerpCut(c00, c10, c01, c11, bu - fx0, bv - fy0);
+        ca = cut >>> 24;
         if (ca === 0) continue;
-        cb = Math.round(((c00 & 255) * ix0 + (c10 & 255) * tx0) * iy0 + ((c01 & 255) * ix0 + (c11 & 255) * tx0) * ty0);
-        cg = Math.round((((c00 >>> 8) & 255) * ix0 + ((c10 >>> 8) & 255) * tx0) * iy0 + (((c01 >>> 8) & 255) * ix0 + ((c11 >>> 8) & 255) * tx0) * ty0);
-        cr = Math.round((((c00 >>> 16) & 255) * ix0 + ((c10 >>> 16) & 255) * tx0) * iy0 + (((c01 >>> 16) & 255) * ix0 + ((c11 >>> 16) & 255) * tx0) * ty0);
+        cr = (cut >>> 16) & 255; cg = (cut >>> 8) & 255; cb = cut & 255;
       }
       drawn++;
       const i = dRow + x;
@@ -1787,12 +1778,10 @@ function blitRotBilinearOverRound(): number {
         ca = c00 >>> 24;
         cr = (c00 >>> 16) & 255; cg = (c00 >>> 8) & 255; cb = c00 & 255;
       } else {
-        const tx0 = bu - fx0, ty0 = bv - fy0, ix0 = 1 - tx0, iy0 = 1 - ty0;
-        ca = Math.round(((c00 >>> 24) * ix0 + (c10 >>> 24) * tx0) * iy0 + ((c01 >>> 24) * ix0 + (c11 >>> 24) * tx0) * ty0);
+        const cut = lerpCut(c00, c10, c01, c11, bu - fx0, bv - fy0);
+        ca = cut >>> 24;
         if (ca === 0) continue;
-        cb = Math.round(((c00 & 255) * ix0 + (c10 & 255) * tx0) * iy0 + ((c01 & 255) * ix0 + (c11 & 255) * tx0) * ty0);
-        cg = Math.round((((c00 >>> 8) & 255) * ix0 + ((c10 >>> 8) & 255) * tx0) * iy0 + (((c01 >>> 8) & 255) * ix0 + ((c11 >>> 8) & 255) * tx0) * ty0);
-        cr = Math.round((((c00 >>> 16) & 255) * ix0 + ((c10 >>> 16) & 255) * tx0) * iy0 + (((c01 >>> 16) & 255) * ix0 + ((c11 >>> 16) & 255) * tx0) * ty0);
+        cr = (cut >>> 16) & 255; cg = (cut >>> 8) & 255; cb = cut & 255;
       }
       drawn++;
       const i = dRow + x;
@@ -1828,13 +1817,10 @@ function blitRotBilinearGlobalAlpha(): number {
         ca = sAlpha ? c00 >>> 24 : 255;
         cr = (c00 >>> 16) & 255; cg = (c00 >>> 8) & 255; cb = c00 & 255;
       } else {
-        const tx0 = bu - fx0, ty0 = bv - fy0, ix0 = 1 - tx0, iy0 = 1 - ty0;
-        if (!sAlpha || ((c00 & c10 & c01 & c11) >>> 24) === 255) ca = 255;
-        else ca = Math.round(((c00 >>> 24) * ix0 + (c10 >>> 24) * tx0) * iy0 + ((c01 >>> 24) * ix0 + (c11 >>> 24) * tx0) * ty0);
+        const mix = lerp4Fast(c00, c10, c01, c11, bu - fx0, bv - fy0, sAlpha);
+        ca = mix >>> 24;
         if (ca === 0) continue;
-        cb = Math.round(((c00 & 255) * ix0 + (c10 & 255) * tx0) * iy0 + ((c01 & 255) * ix0 + (c11 & 255) * tx0) * ty0);
-        cg = Math.round((((c00 >>> 8) & 255) * ix0 + ((c10 >>> 8) & 255) * tx0) * iy0 + (((c01 >>> 8) & 255) * ix0 + ((c11 >>> 8) & 255) * tx0) * ty0);
-        cr = Math.round((((c00 >>> 16) & 255) * ix0 + ((c10 >>> 16) & 255) * tx0) * iy0 + (((c01 >>> 16) & 255) * ix0 + ((c11 >>> 16) & 255) * tx0) * ty0);
+        cr = (mix >>> 16) & 255; cg = (mix >>> 8) & 255; cb = mix & 255;
       }
       const sa = (ca / 255) * ga;
       if (sa <= 0) continue;
@@ -1934,13 +1920,26 @@ function sampleBilinear(s: Canvas, u: number, v: number, x0: number, y0: number,
   return lerp4(s.px[ra + xa]!, s.px[ra + xb]!, s.px[rb + xa]!, s.px[rb + xb]!, u - fx, v - fy);
 }
 
+// Texels count by their alpha, so a clear one lends no colour: Garmin's simulator draws no dark rim round a cut-out.
+function lerpCut(c00: number, c10: number, c01: number, c11: number, tx: number, ty: number): number {
+  const ix = 1 - tx, iy = 1 - ty;
+  const w00 = (c00 >>> 24) * ix * iy, w10 = (c10 >>> 24) * tx * iy, w01 = (c01 >>> 24) * ix * ty, w11 = (c11 >>> 24) * tx * ty;
+  const alpha = w00 + w10 + w01 + w11;
+  const a = Math.round(alpha);
+  if (a === 0) return 0;
+  const b = Math.round(((c00 & 255) * w00 + (c10 & 255) * w10 + (c01 & 255) * w01 + (c11 & 255) * w11) / alpha);
+  const g = Math.round((((c00 >>> 8) & 255) * w00 + ((c10 >>> 8) & 255) * w10 + ((c01 >>> 8) & 255) * w01 + ((c11 >>> 8) & 255) * w11) / alpha);
+  const r = Math.round((((c00 >>> 16) & 255) * w00 + ((c10 >>> 16) & 255) * w10 + ((c01 >>> 16) & 255) * w01 + ((c11 >>> 16) & 255) * w11) / alpha);
+  return ((a << 24) | (r << 16) | (g << 8) | b) >>> 0;
+}
+
 function lerp4Fast(c00: number, c10: number, c01: number, c11: number, tx: number, ty: number, sAlpha: boolean): number {
+  if (sAlpha && ((c00 & c10 & c01 & c11) >>> 24) !== 255) return lerpCut(c00, c10, c01, c11, tx, ty);
   const ix = 1 - tx, iy = 1 - ty;
   const b = Math.round(((c00 & 255) * ix + (c10 & 255) * tx) * iy + ((c01 & 255) * ix + (c11 & 255) * tx) * ty);
   const g = Math.round((((c00 >>> 8) & 255) * ix + ((c10 >>> 8) & 255) * tx) * iy + (((c01 >>> 8) & 255) * ix + ((c11 >>> 8) & 255) * tx) * ty);
   const r = Math.round((((c00 >>> 16) & 255) * ix + ((c10 >>> 16) & 255) * tx) * iy + (((c01 >>> 16) & 255) * ix + ((c11 >>> 16) & 255) * tx) * ty);
-  const a = sAlpha ? Math.round(((c00 >>> 24) * ix + (c10 >>> 24) * tx) * iy + ((c01 >>> 24) * ix + (c11 >>> 24) * tx) * ty) : 255;
-  return ((a << 24) | (r << 16) | (g << 8) | b) >>> 0;
+  return (0xff000000 | (r << 16) | (g << 8) | b) >>> 0;
 }
 
 function lerp4(c00: number, c10: number, c01: number, c11: number, tx: number, ty: number): number {

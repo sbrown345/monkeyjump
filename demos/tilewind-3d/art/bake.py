@@ -294,7 +294,9 @@ def write_town(things, places, sky, index, side, high, tiles, ground, roomy, gro
         faces = []
         for f in t["faces"]:
             faces.append([index[f["name"]], f["columns"], f["cell"], f["high"], int(f["both"]), *places[f["name"]], *r(f["o"]), *r(f["u"]), *r(f["v"]), farthest(f)])
-        town.append([round(t["x"], 3), round(t["y"], 3), round(far, 3), faces])
+        arch = t["faces"][0]["name"].split("-")[0]
+        head = next((k for k, other in enumerate(things) if other["faces"][0]["name"].startswith(f"{arch}-span")), -1)
+        town.append([round(t["x"], 3), round(t["y"], 3), round(far, 3), faces, head])
     round_ = []
     for s in T.sprites():
         name = f"sprite-{s['name']}"

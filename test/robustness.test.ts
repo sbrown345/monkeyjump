@@ -70,6 +70,17 @@ test("a texture's offset is the point of the bitmap that lands on the shape's co
   expect([...dst.px]).toEqual([0xff000000, 0xff000006, 0xff000007, 0xff000000]);
 });
 
+test("smoothing leaves no dark rim round a cut-out", () => {
+  const src = new Canvas(2, 1, true);
+  src.px.set([0xffffffff, 0x00000000]);
+  for (const turn of [0, 0.25]) {
+    const dst = new Canvas(16, 8);
+    dst.px.fill(0xffffffff);
+    blit(new Raster(dst), src, 0, 0, { m: [8, turn, turn, 8, 0, 0], bilinear: true });
+    expect(new Set(dst.px)).toEqual(new Set([0xffffffff]));
+  }
+});
+
 test("--wall-clock keeps an app that redraws continuously to real time", () => {
   const dir = join(import.meta.dir, "..", "demos", "raycrawl");
   const prg = join(dir, "bin", "Ray.prg");

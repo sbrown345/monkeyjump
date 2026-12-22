@@ -36,12 +36,12 @@ Blender photographs each wall, roof and tree straight on, and keeps the colour o
 
 | Scene | Script | fps | p50 | p95 |
 | --- | --- | --- | --- | --- |
-| The tour | `wait 40s` | 17.2 | 56.0 ms | 74.1 ms |
-| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.4 | 44.0 ms | 61.0 ms |
-| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.7 | 65.9 ms | 85.9 ms |
-| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.4 | 76.3 ms | 129.7 ms |
-| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 16.0 | 61.1 ms | 80.2 ms |
-| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.2 | 75.7 ms | 109.6 ms |
+| The tour | `wait 40s` | 16.6 | 59.6 ms | 76.6 ms |
+| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.9 | 42.6 ms | 60.1 ms |
+| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.6 | 65.9 ms | 86.5 ms |
+| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.4 | 76.3 ms | 130.7 ms |
+| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 15.9 | 61.1 ms | 80.2 ms |
+| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.2 | 75.6 ms | 110.6 ms |
 
 The town was meant to reach 20 fps on foot and does so only where few houses are in view. Bytecode takes about half of each frame, and the strips of the floor the largest part of the rest.
 
