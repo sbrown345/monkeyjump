@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { ApiIndex } from "../api/apimir.ts";
+import type { Finding } from "../lint/lint.ts";
 import type { LineEntry, LocalVar } from "../prg/reader.ts";
 import type { PhoneOptions } from "../sim/phone.ts";
 import type { Profile } from "../sim/profile.ts";
@@ -10,6 +11,7 @@ interface DebugInfo {
   files: Record<string, string>;
   lines: LineEntry[];
   locals: LocalVar[];
+  lint: Finding[];
   tests?: { lines: LineEntry[]; run: boolean };
 }
 

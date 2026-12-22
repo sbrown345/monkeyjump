@@ -60,6 +60,9 @@ const HAZARDS: Record<string, { rule: string; severity: Finding["severity"]; mes
   },
 };
 
+// The compiler's name for a private member: <globals/Shop/<>mTown>.
+const PRIVATE_NAME = /<globals\/[^<>]*<>([^<>]+)>/g;
+
 interface LintOptions {
   ciq: string;
   device?: string;
@@ -180,7 +183,8 @@ export function lintReport(prg: Prg, opts: LintOptions): { findings: Finding[]; 
   const perf = lintPerformance(prg, functions, profile, where);
   out.push(...lintStack(functions, profile, where, opts.stackReport ?? false), ...perf);
   const rank = { error: 0, warn: 1, info: 2 };
-  return { findings: groupInfoFindings(out).sort((a, b) => rank[a.severity] - rank[b.severity]), perf };
+  const findings = groupInfoFindings(out).map((f) => ({ ...f, message: f.message.replace(PRIVATE_NAME, "$1") }));
+  return { findings: findings.sort((a, b) => rank[a.severity] - rank[b.severity]), perf };
 }
 
 function whereFor(prg: Prg): (pc: number) => string {

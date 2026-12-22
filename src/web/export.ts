@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { Canvas } from "../gfx/canvas.ts";
 import { Font } from "../gfx/font.ts";
 import { blit, Raster, ring } from "../gfx/raster.ts";
+import { lint } from "../lint/lint.ts";
 import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
 import { isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
 import { ciqHome, type FontEntry } from "../sim/profile.ts";
@@ -104,13 +105,15 @@ function shortNames(paths: string[]): Map<string, string> {
   }));
 }
 
-function sources(prg: Prg, tests: WebExportOptions["tests"]): AppInfo["debug"] {
+function debugInfo({ prg, profile }: Simulator, { tests, ciq = profile.ciqVersion }: WebExportOptions): AppInfo["debug"] {
   const names = shortNames([...new Set([...prg.lines, ...(tests?.prg.lines ?? [])].map((l) => l.file))]);
   const named = (lines: Prg["lines"]) => lines.map((l) => ({ ...l, file: names.get(l.file)! }));
+  const lines = named(prg.lines);
   return {
     files: Object.fromEntries([...names].filter(([path]) => path.endsWith(".mc") && existsSync(path)).map(([path, name]) => [name, readFileSync(path, "utf8")])),
-    lines: named(prg.lines),
+    lines,
     locals: prg.locals,
+    lint: lint({ ...prg, lines }, { ciq, profile }),
     ...(tests && { tests: { lines: named(tests.prg.lines), run: tests.run } }),
   };
 }
@@ -204,7 +207,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       storage: o.storage,
       watch: o.watch,
       ...(o.link && { link: selfContained(o.link) }),
-      ...(o.debug && { debug: sources(prg, o.tests) }),
+      ...(o.debug && { debug: debugInfo(sim, o) }),
     },
   });
   return { app, watches, hiddenTilt: facts.tilt && !tiltControl, standIns, garminFonts };

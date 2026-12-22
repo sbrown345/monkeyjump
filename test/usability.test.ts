@@ -6,6 +6,7 @@ import { encodePNG } from "../src/gfx/canvas.ts";
 import { buildCold } from "../src/build/build.ts";
 import { newApp } from "../src/app/new.ts";
 import { Session } from "../src/session.ts";
+import { watchBurnIn } from "../src/sim/burnin.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 
 const CLI = join(import.meta.dir, "..", "src", "cli.ts");
@@ -41,6 +42,10 @@ test("mj new --type watchface builds, ticks minutes, sleeps/wakes, checks burnin
   expect(burnin.minutes).toBe(4);
   expect(burnin.maxLitPct).toBeGreaterThan(0);
   expect(burnin.maxLitPct).toBeLessThan(20);
+  s.run("sleep");
+  const { minutesLit, ...again } = [...watchBurnIn(s.sim, 4)].at(-1)!;
+  expect(Math.max(...new Set(minutesLit))).toBe(again.maxConsecutiveMinutes);
+  s.run("wake");
   expect(s.sim.watch.is24Hour).toBe(false);
   expect(s.sim.sleeping).toBe(false);
 }, 60_000);

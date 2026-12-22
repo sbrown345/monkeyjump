@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
+import { lint } from "../src/lint/lint.ts";
 import { Session } from "../src/session.ts";
 import type { FrameRec } from "../src/sim/sim.ts";
 import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
@@ -16,12 +17,13 @@ import type { Value } from "../src/vm/values.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-devtools-test-"));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
-let packed = "", info: AppInfo;
+let packed = "", info: AppInfo, prg = "";
 
 beforeAll(async () => {
   const built = await buildAsync(join(import.meta.dir, "..", "fixtures", "basic"), {});
   if (!built.ok) throw new Error(built.raw);
-  packed = packWebApp(new Session(built.prg, { logFile: false }).sim, { title: "basic", debug: true, garminFonts: true }).app;
+  prg = built.prg!;
+  packed = packWebApp(new Session(prg, { logFile: false }).sim, { title: "basic", debug: true, garminFonts: true }).app;
   info = unpackApp(packed).info;
 }, 120_000);
 
@@ -94,6 +96,13 @@ test("a value is read as Monkey C would work it out", () => {
   expect(evaluate(sim, "view.frames = n * 6", scope)).toBe(42);
   expect(evaluate(sim, "view.frames", scope)).toBe(42);
   expect(pathTo(sim, "nowhere")).toBeUndefined();
+});
+
+test("the page carries what mj lint finds, with places its own files can open", () => {
+  const { sim } = new Session(prg, { logFile: false }), { files, lint: found } = info.debug!, told = lint(sim.prg, { ciq: sim.profile.ciqVersion, profile: sim.profile });
+  expect(found.length).toBeGreaterThan(5);
+  expect(found.map((f) => [f.severity, f.rule, f.message])).toEqual(told.map((f) => [f.severity, f.rule, f.message]));
+  for (const { at } of found) for (const place of at?.split(", ") ?? []) expect(files).toHaveProperty([place.split(":")[0]!]);
 });
 
 const frame = (n: number, startUs: number, us: number, nativeUs: Record<string, number> = {}): FrameRec => ({ n, startUs, us, end: startUs + us, bytecodeUs: us - Object.values(nativeUs).reduce((a, b) => a + b, 0), nativeUs, ops: 0 });

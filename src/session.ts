@@ -12,6 +12,7 @@ import { parseMotion } from "./sim/motion-file.ts";
 import type { FrameTrace } from "./sim/frame-trace.ts";
 import { setWatch, watchJson } from "./sim/watch.ts";
 import { detectFindings, type Finding } from "./sim/findings.ts";
+import { burnIn } from "./sim/burnin.ts";
 import { Overdraw } from "./sim/overdraw.ts";
 import type { Value } from "./vm/values.ts";
 import type { Assumption } from "./sim/assume.ts";
@@ -581,54 +582,8 @@ export class Session {
         sim.runFor(50);
         return { state: sim.activity.state, timerMs: Math.round(sim.activity.timerMs), distanceM: Math.round(sim.activity.distanceM * 10) / 10 };
       }
-      case "burnin": {
-        const ms = stepDuration(a[0] ?? "10m");
-        const minutes = Math.max(1, Math.round(ms / 60_000));
-        const { width: w, height: h, round } = sim.profile;
-        const cx = (w - 1) / 2, cy = (h - 1) / 2, r2 = (Math.min(w, h) / 2) ** 2;
-        const mask = new Uint8Array(w * h);
-        let visible = 0;
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            if (!round || (x - cx) ** 2 + (y - cy) ** 2 <= r2) {
-              mask[y * w + x] = 1;
-              visible++;
-            }
-          }
-        }
-        const streak = new Uint16Array(w * h);
-        let maxStreak = 0, maxLit = 0, sumLit = 0;
-        const sampleScreen = () => {
-          const px = sim.screenshot().px;
-          let lit = 0;
-          for (let i = 0; i < px.length; i++) {
-            if (!mask[i]) continue;
-            if ((px[i]! & 0x00ffffff) !== 0) {
-              lit++;
-              const s = ++streak[i]!;
-              if (s > maxStreak) maxStreak = s;
-            } else {
-              streak[i] = 0;
-            }
-          }
-          const pct = (lit / Math.max(1, visible)) * 100;
-          if (pct > maxLit) maxLit = pct;
-          sumLit += pct;
-        };
-        sampleScreen();
-        for (let m = 1; m < minutes && !sim.crash && !sim.exited; m++) {
-          sim.runFor(60_000);
-          sampleScreen();
-        }
-        const samples = Math.max(1, minutes);
-        return {
-          minutes: samples,
-          maxLitPct: Math.round(maxLit * 100) / 100,
-          avgLitPct: Math.round((sumLit / samples) * 100) / 100,
-          maxConsecutiveMinutes: maxStreak,
-          ok: maxLit <= 10 && maxStreak <= 3,
-        };
-      }
+      case "burnin":
+        return burnIn(sim, Math.max(1, Math.round(stepDuration(a[0] ?? "10m") / 60_000)));
       case "expect":
         return this.expect(rest);
       case "background": {

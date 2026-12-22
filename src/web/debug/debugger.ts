@@ -6,6 +6,7 @@ import type { Seat } from "../seat.ts";
 import type { Action, Deck, Entry, Moment } from "../tape.ts";
 import { type HeldBitmap, heldBitmaps } from "./bitmaps.ts";
 import { download, fileName } from "../capture.ts";
+import { ChecksTab } from "./checks.ts";
 import { ConsoleTab } from "./console.ts";
 import css from "./debugger.css" with { type: "text" };
 import { button, h, iconButton } from "./dom.ts";
@@ -39,7 +40,7 @@ const PHONE = matchMedia("(pointer: coarse) and (max-width: 560px), (pointer: co
 const PHONE_SHARE = 0.55;
 const AFTER_TOUCH_MS = 500;
 const SAVED = "mj-devtools-dock";
-const TABS = { elements: "Elements", console: "Console", sources: "Sources", network: "Network", recorder: "Recorder", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests" } as const;
+const TABS = { elements: "Elements", console: "Console", sources: "Sources", network: "Network", recorder: "Recorder", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests", checks: "Checks" } as const;
 type TabName = keyof typeof TABS;
 
 export interface PageHooks {
@@ -55,6 +56,7 @@ export interface PageHooks {
   network: HTMLElement | undefined;
   sensors: SensorHooks;
   freshTest: (() => Simulator) | undefined;
+  sleepingFace: (() => Simulator) | undefined;
 }
 
 type Side = "right" | "bottom";
@@ -96,6 +98,7 @@ export class DebugPanel {
   private storage: StorageTab;
   private sensors: SensorsTab;
   private tests: TestsTab;
+  private checks: ChecksTab;
   private history: HistoryTab;
   private everyFrame = false;
   private touching = false;
@@ -104,7 +107,7 @@ export class DebugPanel {
   private track = new Track();
 
   constructor(private page: PageHooks) {
-    const { info, deck, network } = page, { round } = info.profile, { files } = info.debug!, sim = () => this.sim();
+    const { info, deck, network } = page, { round } = info.profile, { files, lint } = info.debug!, sim = () => this.sim();
     const stepper = new Stepper(() => this.recorder?.drawnSoFar ?? 0, () => this.freeze(true));
     const overlay = new Overlay(page.seat().screen, round, {
       hover: (x, y) => { const d = this.elements.pickAt(x, y); overlay.highlight(d && [d], d ? `${d.fn} ${d.call}` : ""); },
@@ -143,13 +146,14 @@ export class DebugPanel {
     });
     this.sensors = new SensorsTab(sim, page.sensors);
     this.tests = new TestsTab(page.freshTest, tools.openSource);
+    this.checks = new ChecksTab({ lint, files: Object.keys(files), sleepingFace: page.sleepingFace, openSource: tools.openSource });
     this.history = new HistoryTab({
       tape: () => deck.tape, before: () => deck.before, now: () => deck.now, packed: page.packed, screen: () => page.seat().screen, goTo: page.goTo, freeze: () => this.freeze(true),
       keepLater: () => { const first = deck.sim(0); if (first) this.track.keep(first); }, forgetLater: () => this.track.forget(),
       isExact: () => this.recorder?.latest?.frame === sim().frameCount,
       save: (wrong) => this.save(wrong), text: (wrong) => this.report(wrong),
     });
-    this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body, storage: this.storage.body, sensors: this.sensors.body, network: h("div", { className: "network values" }, network), recorder: this.history.body, tests: this.tests.body };
+    this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body, storage: this.storage.body, sensors: this.sensors.body, network: h("div", { className: "network values" }, network), recorder: this.history.body, tests: this.tests.body, checks: this.checks.body };
     const names = Object.keys(TABS) as TabName[];
     this.tabs = Object.fromEntries(names.map((n) => [n, button(TABS[n], () => this.go(n))])) as Record<TabName, HTMLButtonElement>;
     this.tabs.network.hidden = !network;

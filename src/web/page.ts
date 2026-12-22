@@ -5,6 +5,7 @@ import { Clip, homeScreenIcon, LONGEST_CLIP_S, type Look, takePicture } from "./
 import { DebugPanel } from "./debug/debugger.ts";
 import { Gamepads } from "./gamepad.ts";
 import { readKnob } from "./knobs.ts";
+import type { Visitor } from "./launch.ts";
 import { type KeyTarget, pageKeys, SIDES } from "./keys.ts";
 import { WebLink } from "./link.ts";
 import { type Pose, Tilt } from "./motion.ts";
@@ -27,6 +28,8 @@ const TILT_PX = 104;
 const MARK_EVERY_US = 500_000;
 const KEEP_LINES = 200;
 const HIDDEN_SLICE_MS = 500;
+const FACE_AWAKE_MS = 1000;
+const SLEEP_DRAW_MS = 50;
 const VOLUME_STEPS: Record<string, number> = { "-": -10, _: -10, "=": 10, "+": 10 };
 
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -99,6 +102,7 @@ const debug = info.debug && new DebugPanel({
   network: link?.body,
   sensors: { profile, tilt, reads: info.tilt, readsHeading: info.heading, turn: (deg) => simulate.turn("heading", String(deg)), play: (samples) => act(selected, "motion", samples), screen: () => selected.screen, values: simulate.root },
   freshTest: player.forTests,
+  sleepingFace: kind === "face" && profile.display === "amoled" ? sleepingFace : undefined,
 });
 let startedAt = 0;
 let tickedAt = performance.now();
@@ -140,15 +144,23 @@ function opened(sim: Simulator, number: number) {
   sim.onWeb = (record) => { if (!deck.replaying) link?.hear(record); };
 }
 
+function visitor(epochS = Date.now() / 1000): Visitor {
+  return { epochS, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, randomSeed: Math.floor(Math.random() * 0x7fffffff) };
+}
+
+function sleepingFace(): Simulator {
+  const sim = player.launch({ ...visitor(selected.sim.timeS()), storage: selected.storageNow() });
+  sim.watch = structuredClone(selected.sim.watch);
+  sim.start();
+  sim.runFor(FACE_AWAKE_MS);
+  sim.enterSleep();
+  sim.runFor(SLEEP_DRAW_MS);
+  return sim;
+}
+
 function launch(seat: Seat, storage = seat.stored(info.storage), notification?: NotificationLaunch) {
   const again = !!seat.sim;
-  act(seat, "open", {
-    epochS: Date.now() / 1000,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    randomSeed: Math.floor(Math.random() * 0x7fffffff),
-    ...(storage && { storage }),
-    ...(notification && { notification }),
-  });
+  act(seat, "open", { ...visitor(), ...(storage && { storage }), ...(notification && { notification }) });
   if (again) debug?.startedAgain(seats.indexOf(seat) ? "2: " : "");
   simulate.apply(seat.sim, (...action) => act(seat, ...action));
   if (link) act(seat, "phone", link.phone);
