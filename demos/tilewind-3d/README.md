@@ -8,6 +8,10 @@ Walk and fly anywhere in a small 3D town on the fēnix 9 Pro 51 mm. [Tilewind To
 
 It tours itself from launch. Press anything to take over. After 25 seconds of standing still, the tour goes on. There are 23 stars, and 8 of them are up among the roofs.
 
+![All 23 stars circle Pip at night, and fireworks go up behind the clock tower](../../assets/tilewind-3d-stars.png)
+
+Find them all and they fly round Pip, night falls, and fireworks go up over the town with the time you took. One star stays with Pip afterwards. While it lasts, `mj` predicts 11.3 fps (firmware 8.26), measured like the scenes under [Speed](#speed). The code is `source/Finale.mc`.
+
 | Control | What it does |
 | --- | --- |
 | UP | Tap to walk or stop. Held, it walks until you let go |
@@ -42,12 +46,12 @@ Blender photographs each wall, roof and tree straight on, and keeps the colour o
 
 | Scene | Script | fps | p50 | p95 |
 | --- | --- | --- | --- | --- |
-| The tour | `wait 40s` | 16.2 | 60.1 ms | 80.6 ms |
-| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.6 | 43.1 ms | 63.2 ms |
-| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.5 | 65.5 ms | 91.9 ms |
-| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.4 | 76.8 ms | 130.3 ms |
-| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 15.8 | 61.3 ms | 81.1 ms |
-| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.0 | 76.7 ms | 111.6 ms |
+| The tour | `wait 40s` | 15.9 | 61.1 ms | 81.7 ms |
+| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.6 | 43.2 ms | 64.7 ms |
+| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.4 | 66.2 ms | 92.5 ms |
+| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.3 | 77.4 ms | 130.9 ms |
+| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 15.8 | 60.4 ms | 81.0 ms |
+| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.0 | 77.0 ms | 112.3 ms |
 
 The town was meant to reach 20 fps on foot and does so only where few houses are in view. Bytecode takes about half of each frame, and the strips of the floor the largest part of the rest.
 

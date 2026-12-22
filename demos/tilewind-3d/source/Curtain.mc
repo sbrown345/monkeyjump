@@ -43,7 +43,7 @@ class Curtain {
             mClosing = false;
             shut = true;
             mClock = 0;
-            mWalk.world.shop.nextHour();
+            mWalk.world.shop.turnTo(mWalk.nextHour());
         }
         if (mClock < CLOSE_MS) {
             var part = mClock.toFloat() / CLOSE_MS;
@@ -52,7 +52,7 @@ class Curtain {
             dc.setColor(CURTAIN, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(thick);
             dc.drawCircle(middle, middle, hole + thick / 2);
-        } else if (mWalk.touring && mClock > TOUR_HOUR_MS) {
+        } else if (mWalk.finale.wantsNight() || (mWalk.touring && mClock > TOUR_HOUR_MS)) {
             close();
         }
     }

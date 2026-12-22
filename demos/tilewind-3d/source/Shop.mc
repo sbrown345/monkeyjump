@@ -58,8 +58,8 @@ class Shop {
         mTown = null;
     }
 
-    function nextHour() as Void {
-        hour = (hour + 1) % LIGHT_HOURS;
+    function turnTo(next as Number) as Void {
+        hour = next;
         shine();
         (mTown as Town).fade();
         mFace = null;

@@ -63,8 +63,9 @@ class Pause {
     var stars as Number;
     var taken as Array<Boolean>;
     var touring as Boolean;
+    var played as Number;
 
-    function initialize(walk as Walk, found as Number) {
+    function initialize(walk as Walk, found as Number, ms as Number) {
         var world = walk.world;
         x = world.pip.x;
         y = world.pip.y;
@@ -74,12 +75,14 @@ class Pause {
         stars = found;
         taken = world.town.taken;
         touring = walk.touring;
+        played = ms;
     }
 }
 
 class Walk {
     var world as World;
     var eye as Eye = new Eye();
+    var finale as Finale;
     private var mPip as Pip;
     private var mScore as Label;
     // From -1 to 1: how far the finger is to the right, and forward.
@@ -105,6 +108,7 @@ class Walk {
     private var mStop as Number = 0;
     private var mIdle as Number = 0;
     private var mStars as Number = 0;
+    private var mPlayed as Number = 0;
     private var mSpin as Float = 0.0;
     private var mTurn as Number = 0;
     private var mPiece as Number = 0;
@@ -122,9 +126,11 @@ class Walk {
             mStars = before.stars;
             place.town.taken = before.taken;
             touring = before.touring;
+            mPlayed = before.played;
             mTip = TIPS.size() * TIP_MS;
             mHigh = before.z;
         }
+        finale = new Finale(mStars == STARS.size());
         eye.turn(mPip.facing);
         look(1000);
         place.town.list(eye, 0.0);
@@ -133,12 +139,16 @@ class Walk {
     }
 
     function pause() as Pause {
-        return new Pause(self, mStars);
+        return new Pause(self, mStars, mPlayed);
     }
 
     function report() as String {
         return "at=" + mPip.x.format("%.1f") + "," + mPip.y.format("%.1f") + "," + mPip.z.format("%.1f") + " way=" + Math.toDegrees(eye.heading).format("%d")
             + " large=" + world.town.bytes / 1024 + "K hour=" + world.shop.hour + " stars=" + mStars;
+    }
+
+    function nextHour() as Number {
+        return finale.wantsNight() ? FIREWORK_HOUR : (world.shop.hour + 1) % LIGHT_HOURS;
     }
 
     // True for a second press soon after the first.
@@ -229,6 +239,7 @@ class Walk {
             pip.facing = within(pip.facing + (off > most ? most : off < -most ? -most : off));
         } else {
             mKeyMs += ms;
+            if (!finale.won) { mPlayed += ms; }
             mTip += ms;
             mLeaving -= mLeaving > ms ? ms : mLeaving;
             mStepsBack -= mStepsBack > ms ? ms : mStepsBack;
@@ -245,6 +256,7 @@ class Walk {
         pip.advance(ms, mSpeed.abs(), mUp, mFlying);
         gather();
         look(ms);
+        finale.advance(ms, eye.heading, world.shop.hour);
         world.floor.follow(eye);
         // Of five frames two list what is seen, and two paint.
         mTurn = (mTurn + 1) % 5;
@@ -349,7 +361,9 @@ class Walk {
                 taken[i] = true;
                 mStars++;
                 pip.sparkle();
-                if (!touring && Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(40, 60)] as Array<Attention.VibeProfile>); }
+                if (mStars == taken.size()) {
+                    finale.start(mPlayed);
+                } else if (!touring && Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(40, 60)] as Array<Attention.VibeProfile>); }
             }
         }
     }
@@ -407,10 +421,13 @@ class Walk {
     function draw(dc as Graphics.Dc) as Void {
         var sky = world.sky;
         sky.draw(dc, eye);
+        finale.draw(dc, eye);
         world.floor.draw(dc, eye);
         sky.drift(dc, eye.heading, 0, PETALS_BEHIND);
+        mPip.stars(finale);
         world.town.draw(dc, eye);
-        mScore.draw(dc, world.width / 2, world.height - 40, touring ? "PRESS START" : mLeaving > 0 ? "AGAIN TO LEAVE" : mTip < TIPS.size() * TIP_MS ? TIPS[mTip / TIP_MS] : mStars + " / " + STARS.size());
+        var title = finale.title();
+        mScore.draw(dc, world.width / 2, world.height - 40, touring && title == null ? "PRESS START" : mLeaving > 0 ? "AGAIN TO LEAVE" : title != null ? title : mTip < TIPS.size() * TIP_MS ? TIPS[mTip / TIP_MS] : mStars + " / " + STARS.size());
         sky.drift(dc, eye.heading, PETALS_BEHIND, PETALS_ALL);
     }
 }

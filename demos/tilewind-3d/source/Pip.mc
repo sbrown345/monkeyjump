@@ -13,6 +13,12 @@ const STAR_SIDE = 88;
 const STAR_POSES = 6;
 const STAR_FOOT = 84;
 const SPARK_MS = 420;
+// The stars that fly round Pip in the end: metres from the middle, metres above the feet, and their size.
+const RING_WIDE = 1.15;
+const RING_HIGH = 0.75;
+const RING_WAVE = 0.5;
+const RING_SCALE = 0.4;
+const KEPT_HIGH = 1.55;
 
 class Pip {
     var x as Float = START_X;
@@ -33,6 +39,9 @@ class Pip {
     private var mClock as Number = 0;
     private var mPose as Number = POSE_IDLE;
     private var mSpark as Number = SPARK_MS;
+    private var mRing as Number = 0;
+    private var mOpen as Float = 0.0;
+    private var mKept as Boolean = false;
 
     function initialize(shop as Shop) {
         mShop = shop;
@@ -50,6 +59,12 @@ class Pip {
 
     function sparkle() as Void {
         mSpark = 0;
+    }
+
+    function stars(finale as Finale) as Void {
+        mRing = finale.ring();
+        mOpen = finale.open();
+        mKept = finale.won && mRing == 0;
     }
 
     function advance(ms as Number, speed as Float, up as Boolean, flying as Boolean) as Void {
@@ -99,7 +114,10 @@ class Pip {
         var scale = (metre / FOCAL * PIP_AWAY).toFloat();
         mMatrix.setMatrix([mirrored ? -scale : scale, 0.0, across + (mirrored ? scale : -scale) * PIP_WIDE / 2, 0.0, scale, eye.horizon + (eye.z - z) * metre - PIP_FOOT * scale]);
         mLook[:tintColor] = mShop.tint;
+        if (mRing > 0) { drawRing(dc, eye, ahead, across, true); }
         dc.drawBitmap2(0, 0, picture(turn * HERO_POSES + mPose), mLook);
+        if (mRing > 0) { drawRing(dc, eye, ahead, across, false); }
+        if (mKept) { drawSmall(dc, eye, ahead, across, 0.0, 0.0, KEPT_HIGH, mClock / 110); }
         if (mSpark < SPARK_MS) { drawSparks(dc, across, eye.horizon + (eye.z - z - 0.6) * metre); }
     }
 
@@ -115,6 +133,36 @@ class Pip {
         var up = at[2] - 0.4 + Math.sin(clock / 260.0 + which) * 0.1;
         mStarMatrix.setMatrix([scale, 0.0, middle + (dx * c - dy * s) * metre - STAR_SIDE / 2 * scale, 0.0, scale, (horizon + (z - up) * metre - STAR_FOOT * scale).toFloat()]);
         dc.drawBitmap2(0, 0, mStars[(clock / 110 + which) % STAR_POSES], mStarLook);
+    }
+
+    // The half of the ring behind Pip, or the one before.
+    private function drawRing(dc as Graphics.Dc, eye as Eye, ahead as Float, across as Numeric, behind as Boolean) as Void {
+        var count = mRing;
+        var step = FULL_TURN / count;
+        var stepSin = Math.sin(step).toFloat();
+        var stepCos = Math.cos(step).toFloat();
+        var s = Math.sin(mClock / 700.0).toFloat();
+        var c = Math.cos(mClock / 700.0).toFloat();
+        var wide = RING_WIDE * mOpen;
+        var turn = mClock / 110;
+        for (var i = 0; i < count; i++) {
+            if (c > 0 == behind) { drawSmall(dc, eye, ahead, across, s * wide, c * wide, RING_HIGH + s * c * RING_WAVE, turn + i); }
+            var next = s * stepCos + c * stepSin;
+            c = c * stepCos - s * stepSin;
+            s = next;
+        }
+    }
+
+    // `across` is where Pip is on the screen, and the star is moved over by how much nearer or farther it is.
+    private function drawSmall(dc as Graphics.Dc, eye as Eye, ahead as Float, across as Numeric, right as Float, back as Float, up as Float, turn as Number) as Void {
+        var far = ahead + back;
+        if (far < 0.8) { return; }
+        var scale = PIP_AWAY * RING_SCALE / far;
+        var half = STAR_SIDE / 2 * scale;
+        var metre = FOCAL / far;
+        var middle = dc.getWidth() / 2;
+        mStarMatrix.setMatrix([scale, 0.0, middle + (across - middle) * ahead / far + right * metre - half, 0.0, scale, eye.horizon + (eye.z - z - up) * metre - half] as Six);
+        dc.drawBitmap2(0, 0, mStars[turn % STAR_POSES], mStarLook);
     }
 
     private function drawSparks(dc as Graphics.Dc, across as Numeric, down as Numeric) as Void {
