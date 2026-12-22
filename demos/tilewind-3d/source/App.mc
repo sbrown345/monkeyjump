@@ -2,6 +2,7 @@ import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 (:debug)
@@ -12,6 +13,9 @@ const DIAGNOSTICS = false;
 const LOG_MS = 2000;
 const MAX_STEP_MS = 70;
 const LOAD_MS = 60;
+// A message covers the game for less than this, and then nothing has to load again.
+const COVERED_MS = 1500;
+const RETRY_MS = 500;
 // Parts of the screen's width and height where one touch zone ends and the next begins.
 const SKY_PART = 0.17;
 const TURN_TOP = 0.42;
@@ -21,12 +25,20 @@ const SIDE_PART = 0.33;
 const STICK_PART = 0.68;
 
 class Town3dApp extends Application.AppBase {
+    private var mView as TownView?;
+
     function initialize() {
         AppBase.initialize();
     }
 
+    function onStop(state as Dictionary?) as Void {
+        var view = mView;
+        if (view != null) { view.pack(); }
+    }
+
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
         var view = new TownView();
+        mView = view;
         return [view, new TownInput(view)];
     }
 }
@@ -36,6 +48,10 @@ class TownView extends WatchUi.View {
     var curtain as Curtain?;
     private var mWorld as World?;
     private var mShown as Boolean = false;
+    private var mPause as Pause?;
+    private var mCovered as Timer.Timer = new Timer.Timer();
+    private var mRetryAt as Number = 0;
+    private var mWaiting as Boolean = false;
     private var mLast as Number = 0;
     private var mFrames as Number = 0;
     private var mFrom as Number = 0;
@@ -72,21 +88,47 @@ class TownView extends WatchUi.View {
     }
 
     function onShow() as Void {
-        mLast = 0;
+        mCovered.stop();
+        mLast = System.getTimer();
         WatchUi.requestUpdate();
     }
 
     function onHide() as Void {
         var w = walk;
         if (w != null) { w.letGoOfAll(); }
+        mCovered.start(method(:pack), COVERED_MS, false);
+    }
+
+    // Gives back the graphics memory. An app under another one keeps it otherwise, and there is too little for a second
+    // copy of this one, which is what opening it from the list of apps then starts.
+    function pack() as Void {
+        mCovered.stop();
+        var w = walk;
+        if (w != null) { mPause = w.pause(); }
+        walk = null;
+        curtain = null;
+        var world = mWorld;
+        if (world != null) { world.shop.close(); }
+        mWorld = null;
+        mShown = false;
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
+        try {
+            frame(dc);
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            pack();
+            mWaiting = true;
+            mRetryAt = System.getTimer() + RETRY_MS;
+        }
+        WatchUi.requestUpdate();
+    }
+
+    private function frame(dc as Graphics.Dc) as Void {
         var w = walk;
         var c = curtain;
         if (w == null || c == null) {
             load(dc);
-            WatchUi.requestUpdate();
             return;
         }
         var now = System.getTimer();
@@ -97,13 +139,15 @@ class TownView extends WatchUi.View {
         c.draw(dc, step);
         if (!c.shut) { w.advance(step > MAX_STEP_MS ? MAX_STEP_MS : step); }
         if (DIAGNOSTICS) { log(now, w); }
-        WatchUi.requestUpdate();
     }
 
     private function load(dc as Graphics.Dc) as Void {
         var world = mWorld;
-        if (world == null && mShown) {
-            world = new World(dc.getWidth(), dc.getHeight());
+        var before = mPause;
+        if (world == null && mShown && System.getTimer() >= mRetryAt) {
+            checkRoom();
+            world = new World(dc.getWidth(), dc.getHeight(), before == null ? 0 : before.hour);
+            mWaiting = false;
             mWorld = world;
         }
         mShown = true;
@@ -111,14 +155,15 @@ class TownView extends WatchUi.View {
         var middle = dc.getWidth() / 2;
         dc.setColor(0xFFE9A8, 0x142440);
         dc.clear();
-        dc.drawText(middle, middle - 24, Graphics.FONT_SMALL, "TILEWIND 3D", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(middle, middle - 24, Graphics.FONT_SMALL, mWaiting ? "WAITING FOR MEMORY" : "TILEWIND 3D", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.setColor(0x2C4470, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(middle - 90, middle + 20, 180, 8);
         dc.setColor(0xF0693C, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(middle - 90, middle + 20, 180 * part, 8);
         if (world != null && part >= 1.0) {
             mLast = System.getTimer();
-            var w = new Walk(world);
+            var w = new Walk(world, before);
+            mPause = null;
             walk = w;
             curtain = new Curtain(w);
         }

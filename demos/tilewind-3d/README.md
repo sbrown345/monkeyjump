@@ -9,7 +9,8 @@ It tours itself from launch. Press anything to take over. After 25 seconds of st
 | UP | Tap to walk or stop. Held, it walks until you let go |
 | Hold a finger on the left or right | Turn, walking or standing |
 | Hold a finger above Pip | Walk, and turn as well when it is to one side |
-| DOWN, or a finger at the bottom | Back up |
+| DOWN | A few steps back |
+| Hold a finger at the bottom | Back up |
 | START, or tap Pip | Leap. Do it again in the air to fly |
 | Tap the sky | The next hour: day, golden hour, dusk, night, dawn |
 | BACK | Leave |
@@ -23,7 +24,7 @@ The watch has no 3D calls. It can stretch, turn and shear a bitmap, and everythi
 - **Walls and roofs.** A sheared bitmap is a parallelogram, and a wall seen at an angle isn't one. So each wall is cut into columns, and each column into two triangles. A triangle's three corners fix one exact shear.
 - **The floor.** The paving in front of the camera is turned into a buffer as if seen from above. 36 strips of that buffer, each at its own scale, lay it out to the horizon. Below the camera the paving is kept at 48 pixels to a metre in a patch that moves along, and beyond it at 20.
 - **Trees, lanterns and the fountain** look the same from every side, so they are pictures that stand upright.
-- **Near and far.** Every face has a small picture in memory. Within 9 m it gets a sharp one, painted a little in every frame, and the farthest make room when they pass 900 KB.
+- **Near and far.** Every face has a small picture in memory. Within 9 m it gets a sharp one, painted a little in every frame, and the farthest make room when they pass 700 KB.
 - **The distance.** Hills, sea and clouds are one picture all the way round.
 
 ## Light
@@ -36,12 +37,12 @@ Blender photographs each wall, roof and tree straight on, and keeps the colour o
 
 | Scene | Script | fps | p50 | p95 |
 | --- | --- | --- | --- | --- |
-| The tour | `wait 40s` | 16.6 | 59.6 ms | 76.6 ms |
-| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.9 | 42.6 ms | 60.1 ms |
-| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.6 | 65.9 ms | 86.5 ms |
-| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.4 | 76.3 ms | 130.7 ms |
-| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 15.9 | 61.1 ms | 80.2 ms |
-| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.2 | 75.6 ms | 110.6 ms |
+| The tour | `wait 40s` | 17.2 | 57.1 ms | 75.1 ms |
+| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.8 | 43.3 ms | 58.5 ms |
+| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.6 | 66.0 ms | 86.6 ms |
+| Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.3 | 76.4 ms | 130.7 ms |
+| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 15.8 | 61.3 ms | 79.3 ms |
+| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.2 | 75.7 ms | 110.7 ms |
 
 The town was meant to reach 20 fps on foot and does so only where few houses are in view. Bytecode takes about half of each frame, and the strips of the floor the largest part of the rest.
 
@@ -51,8 +52,10 @@ Drawing comes first in `onUpdate` and the game's logic after it, so that the GPU
 
 ## What to know
 
-- **Memory.** The buffers stay under 85% of the watch's 8 MB graphics pool. Above that, `mj` warns that drawing a resource may restart the watch. Garmin's simulator has 3 MB, so there the app stops while it loads. A town cut down to fit runs there, with pale boxes round the trees and lamps, because that simulator multiplies clear pixels by its own rule.
+- **Memory.** The buffers peak at 6.1 of the watch's 8 MB graphics pool in `mj`, over a 100-second tour and a flight. The watch once restarted with 85% of the pool locked, and an earlier build of this app, which reached 88%, closed on it without an error (firmware 8.26). Whether that was the cause isn't known. Garmin's simulator has 3 MB, so there the app stops while it loads. A town cut down to fit runs there, with pale boxes round the trees and lamps, because that simulator multiplies clear pixels by its own rule.
 - **Seams.** A thin dark line shows along the diagonal of a wall in `mj`, where the edge of one triangle fades out. How the watch blends such an edge hasn't been measured.
+- **Under another app.** The watch suspends an app that another one covers, with its graphics memory. After 1.5 seconds the town gives its memory back, and it loads again with Pip where it was. If there is too little memory, it waits instead of stopping.
+- **Held buttons.** The watch has its own shortcuts on held buttons and on pairs of them, and those cover the game. So a tap is enough for every button here.
 - **Size.** The release PRG is 7.7 MB, most of it paint.
 
 ## Build

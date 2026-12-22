@@ -7,6 +7,7 @@ const PATCH_AHEAD = 4.0;
 // Above this the camera sees more floor than the fine patch covers.
 const PATCH_HIGHEST = 2.5;
 const NOTHING = -1;
+const PLAN_HIGH = NEAR_ROWS + FAR_ROWS;
 
 // The whole floor is a map of 20 pixels to a metre. Around the camera a patch of it is kept much finer.
 class Floor {
@@ -41,7 +42,7 @@ class Floor {
         mMapDc = mMap.getDc();
         mPatch = newPicture(TILE_PIXELS * PATCH_TILES, TILE_PIXELS * PATCH_TILES);
         mPatchDc = mPatch.getDc();
-        mPlan = newPicture(PLAN_WIDE, NEAR_ROWS + FAR_ROWS);
+        mPlan = newPicture(PLAN_WIDE, PLAN_HIGH);
         mPlanDc = mPlan.getDc();
         mLook = {:transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR};
         mSlice = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 1, :bitmapHeight => 1, :transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR};
@@ -98,12 +99,8 @@ class Floor {
         if (west == mWest && north == mNorth) { return; }
         var right = mWest == NOTHING ? PATCH_TILES : west - mWest;
         var down = mWest == NOTHING ? PATCH_TILES : north - mNorth;
-        // The old one goes at once: two of these all the time are more than the graphics pool has room for.
-        var patch = newPicture(TILE_PIXELS * PATCH_TILES, TILE_PIXELS * PATCH_TILES);
-        var dc = patch.getDc();
-        if (right.abs() < PATCH_TILES && down.abs() < PATCH_TILES) { dc.drawBitmap(-right * TILE_PIXELS, -down * TILE_PIXELS, mPatch); }
-        mPatch = patch;
-        mPatchDc = dc;
+        if (right.abs() < PATCH_TILES && down.abs() < PATCH_TILES) { shift(right * TILE_PIXELS, down * TILE_PIXELS); }
+        var dc = mPatchDc;
         mWest = west;
         mNorth = north;
         mSharp = false;
@@ -135,6 +132,26 @@ class Floor {
         }
         mHeld = held;
         mHeldStamps = stamps;
+    }
+
+    // Moves what is on the patch to the left and up. It goes by way of the plan, which is drawn anew after this, because
+    // a second patch for a moment fills the graphics pool to where the watch closes apps.
+    private function shift(left as Number, up as Number) as Void {
+        var side = TILE_PIXELS * PATCH_TILES;
+        var wide = side - left.abs();
+        var high = side - up.abs();
+        for (var j = 0; j < high; j += PLAN_HIGH) {
+            var part = high - j < PLAN_HIGH ? high - j : PLAN_HIGH;
+            var y = up >= 0 ? j : side - j - part;
+            for (var i = 0; i < wide; i += PLAN_WIDE) {
+                var across = wide - i < PLAN_WIDE ? wide - i : PLAN_WIDE;
+                var x = left >= 0 ? i : side - i - across;
+                mPlanDc.drawBitmap(-x - left, -y - up, mPatch);
+                mPatchDc.setClip(x, y, across, part);
+                mPatchDc.drawBitmap(x, y, mPlan);
+            }
+        }
+        mPatchDc.clearClip();
     }
 
     // Paints the tile of the patch that most needs it. False when all are sharp.
@@ -172,7 +189,7 @@ class Floor {
     function plan(eye as Eye) as Void {
         var plan = mPlanDc;
         plan.setColor(mShop.grass, mShop.grass);
-        plan.fillRectangle(0, 0, PLAN_WIDE, NEAR_ROWS + FAR_ROWS);
+        plan.fillRectangle(0, 0, PLAN_WIDE, PLAN_HIGH);
         if (eye.z < PATCH_HIGHEST) {
             plan.setClip(0, 0, PLAN_WIDE, NEAR_ROWS);
             place(eye, NEAR_SCALE, PLAN_MIDDLE * NEAR_SCALE[1], FLOOR_FINE, mWest * TILE_METRES - FLOOR_HALF, FLOOR_HALF - mNorth * TILE_METRES);

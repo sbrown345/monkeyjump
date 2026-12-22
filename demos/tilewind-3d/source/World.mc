@@ -11,6 +11,17 @@ function newPicture(width as Number, height as Number) as Picture {
     return Graphics.createBufferedBitmap({:width => width, :height => height, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Picture;
 }
 
+// As much graphics memory as the town ever takes.
+const ROOM_SIDE = 800;
+const ROOM_PICTURES = 5;
+
+// Throws when there isn't room for all of the town. In a pool that is nearly full a bitmap can fail to decode after
+// onUpdate, and then nothing can catch it (seen in Garmin's simulator).
+function checkRoom() as Void {
+    var all = [] as Array<Picture>;
+    for (var i = 0; i < ROOM_PICTURES; i++) { all.add(newPicture(ROOM_SIDE, ROOM_SIDE)); }
+}
+
 // Higher than anything can fly, so that nobody leaves the map.
 const OUTSIDE = 15.0;
 
@@ -25,13 +36,13 @@ class World {
     private var mGround as ByteArray;
     private var mRoomy as ByteArray;
 
-    function initialize(wide as Number, tall as Number) {
+    function initialize(wide as Number, tall as Number, hour as Number) {
         width = wide;
         height = tall;
         var book = WatchUi.loadResource(Rez.JsonData.Town) as Dictionary;
         mGround = unpack(book["ground"] as String);
         mRoomy = unpack(book["roomy"] as String);
-        shop = new Shop();
+        shop = new Shop(hour);
         floor = new Floor(wide, tall, shop, book["tiles"] as Array<Number>);
         sky = new Sky(wide, tall, shop);
         pip = new Pip(shop);

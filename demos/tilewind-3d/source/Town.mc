@@ -7,7 +7,7 @@ const CLOSEST = 0.3;
 const LARGE_REACH = 9.0;
 // Full-size pictures wait until everything in view has a small one.
 const LARGE_AFTER = 100.0;
-const LARGE_BYTES = 900000;
+const LARGE_BYTES = 700000;
 // A bitmap of more pixels than this takes ten times as long to set up for a draw (Dc.bitmapSource).
 const SMALL_PIXELS = 4096;
 // Things with a smaller radius than this are left out while the camera is in them.

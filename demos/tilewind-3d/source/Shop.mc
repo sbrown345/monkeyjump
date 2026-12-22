@@ -9,7 +9,7 @@ const TEMP_SIDE = 200;
 class Shop {
     // Goes up when the light changes. What was painted under an older one is stale.
     var stamp as Number = 0;
-    var hour as Number = 0;
+    var hour as Number;
     var tint as Number = HERO_TINT[0];
     var grass as Number = GRASS[0];
     var paints as Array<ResourceId> = $.paints();
@@ -36,7 +36,8 @@ class Shop {
     private var mPart as Number = 0;
     private var mPieces as Array<Picture> = [] as Array<Picture>;
 
-    function initialize() {
+    function initialize(start as Number) {
+        hour = start;
         mSlice = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 1, :bitmapHeight => 1, :transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR};
         mWhole = {:transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR};
         shine();
@@ -46,6 +47,13 @@ class Shop {
         mFloor = floor;
         mSky = sky;
         mTown = town;
+    }
+
+    // Floor, sky and town hold on to the shop. Unless it lets go of them, all their pictures outlive the last use of them.
+    function close() as Void {
+        mFloor = null;
+        mSky = null;
+        mTown = null;
     }
 
     function nextHour() as Void {

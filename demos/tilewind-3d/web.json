@@ -4,7 +4,7 @@
   "controls": {
     "up": "Walk",
     "hold up": "Walk while held",
-    "down": "Back up",
+    "down": "Step back",
     "start": "Leap, again to fly",
     "back": "Exit",
     "touch": "Hold a side (or ← →) to turn, hold above Pip to walk, tap Pip to leap and fly, tap the sky for the next hour"

@@ -17,6 +17,7 @@ const STICK_FULL = 130.0;
 const STICK_FORWARD = 60.0;
 // A press shorter than this keeps Pip walking.
 const TAP_MS = 300;
+const STEPS_BACK_MS = 700;
 const TIPS = ["UP TO WALK", "SIDES TO TURN", "START TO LEAP"];
 const TIP_MS = 2500;
 const EASE_MS = 120.0;
@@ -51,6 +52,30 @@ const WORK_MS = 5;
 // Seconds ahead that the list of what is seen has to last.
 const LIST_LEAD = 0.17;
 
+// What is left of a walk while another app has the screen.
+class Pause {
+    var x as Float;
+    var y as Float;
+    var z as Float;
+    var facing as Float;
+    var hour as Number;
+    var stars as Number;
+    var taken as Array<Boolean>;
+    var touring as Boolean;
+
+    function initialize(walk as Walk, found as Number) {
+        var world = walk.world;
+        x = world.pip.x;
+        y = world.pip.y;
+        z = world.pip.z;
+        facing = world.pip.facing;
+        hour = world.shop.hour;
+        stars = found;
+        taken = world.town.taken;
+        touring = walk.touring;
+    }
+}
+
 class Walk {
     var world as World;
     var eye as Eye = new Eye();
@@ -62,6 +87,7 @@ class Walk {
     // Forward or back while a key is down, and for how long it has been.
     private var mKeyPush as Number = 0;
     private var mKeyMs as Number = 0;
+    private var mStepsBack as Number = 0;
     private var mGoing as Boolean = false;
     private var mSteer as Float = 0.0;
     private var mTip as Number = 0;
@@ -82,15 +108,30 @@ class Walk {
     private var mPiece as Number = 0;
     private var mLooking as Number = 0;
 
-    function initialize(place as World) {
+    function initialize(place as World, before as Pause?) {
         world = place;
         mPip = place.pip;
         mScore = new Label(place.width / 2);
-        eye.turn(0.0);
+        if (before != null) {
+            mPip.x = before.x;
+            mPip.y = before.y;
+            mPip.z = before.z;
+            mPip.facing = before.facing;
+            mStars = before.stars;
+            place.town.taken = before.taken;
+            touring = before.touring;
+            mTip = TIPS.size() * TIP_MS;
+            mHigh = before.z;
+        }
+        eye.turn(mPip.facing);
         look(1000);
         place.town.list(eye, 0.0);
         place.floor.follow(eye);
         place.floor.plan(eye);
+    }
+
+    function pause() as Pause {
+        return new Pause(self, mStars);
     }
 
     function report() as String {
@@ -115,7 +156,9 @@ class Walk {
 
     function releasePush() as Void {
         if (mKeyPush == 0) { return; }
-        mGoing = mKeyPush > 0 && mKeyMs < TAP_MS && !mGoing;
+        var tap = mKeyMs < TAP_MS;
+        mStepsBack = tap && mKeyPush < 0 ? STEPS_BACK_MS : 0;
+        mGoing = tap && mKeyPush > 0 && !mGoing;
         mKeyPush = 0;
     }
 
@@ -175,7 +218,8 @@ class Walk {
         } else {
             mKeyMs += ms;
             mTip += ms;
-            push = mStickPush != 0 ? mStickPush : mKeyPush != 0 ? mKeyPush.toFloat() : mGoing ? 1.0 : 0.0;
+            mStepsBack -= mStepsBack > ms ? ms : mStepsBack;
+            push = mStickPush != 0 ? mStickPush : mKeyPush != 0 ? mKeyPush.toFloat() : mStepsBack > 0 ? -1.0 : mGoing ? 1.0 : 0.0;
             mSteer = (mSteer + (mStickTurn - mSteer) * (ms < STEER_MS ? ms / STEER_MS : 1.0)).toFloat();
             pip.facing = within(pip.facing + mSteer * STEER_RATE * t);
         }
