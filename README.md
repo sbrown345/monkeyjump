@@ -9,13 +9,9 @@
 
 monkeyjump is an independent project, not affiliated with or endorsed by Garmin ([details](#license)).
 
-<a href="https://github.com/sbrown345/wristwolf"><img src="assets/wristwolf.png" align="right" width="156" alt="WristWolf in mj. A door slides open on the first floor, revealing a guard on patrol."></a>
-
 The games and watch apps here are experiments. I built them to see how far I could push Connect IQ, and some are rough around the edges.
 
 **[WristWolf](https://github.com/sbrown345/wristwolf)** is my port of Wolfenstein 3-D. Running down a corridor felt smooth on my wrist, even though the game draws every wall with [2D tools](#what-the-watch-can-do). I'm still working out [the controls](#more-ways-to-control-a-game). You hold START to walk and drag a finger across the screen to turn. `mj` can estimate how long that turn takes to draw. I have to play it on the watch to tell whether it feels right.
-
-<br clear="right">
 
 <p align="center">
   <a href="assets/tilewind-3d.mp4"><picture>
@@ -280,17 +276,16 @@ Some project links below require repository access. All the clips live here.
 
 ### Classic 90s PC engine ports *(bring your own game data)*
 
-These six screenshots come from `mj`. WristQuake and WristDuke each have a separate **Play** build. That’s the version shown here. Their default builds replay demos.
+WristQuake and WristDuke each have a separate **Play** build, linked here. Their default builds replay demos.
 
-| [WristDoom](https://github.com/sbrown345/wristdoom) | [WristQuake Play](https://github.com/sbrown345/wristquake#play-e1m1) | [WristWolf](https://github.com/sbrown345/wristwolf) |
-| :---: | :---: | :---: |
-| ![The courtyard seen from the Hangar in Doom](assets/wristdoom.png) | ![The shotgun points down the first bridge in the Slipgate Complex](assets/wristquake.png) | ![A guard crosses the corridor as a door opens on Floor 1](assets/wristwolf.png) |
-| Play all nine maps of Doom’s first episode. **It can run slowly, and aiming while walking still feels awkward.** | Walk, turn and fire in the Slipgate Complex (E1M1). The prototype runs QuakeC translated to Monkey C at build time. | Explore all ten floors of the Wolfenstein 3-D shareware episode. **I’m still working out the [controls](https://github.com/sbrown345/wristwolf#controls).** |
-
-| [WristDuke Play](https://github.com/sbrown345/wristduke#play-e1l1) | [WristROTT](https://github.com/sbrown345/wristrott) | [WristDark](https://github.com/sbrown345/wristdark) |
-| :---: | :---: | :---: |
-| ![Duke looks across the rooftop fence at the city lights](assets/wristduke.png) | ![The fortress courtyard under a stormy sky in Rise of the Triad](assets/wristrott.png) | ![The attic seen from behind the desk in Alone in the Dark](assets/wristdark.png) |
-| Walk the rooftop in Hollywood Holocaust (E1L1). **Play can feel slow and the controls are rough.** The replay can stutter too. | Fight through the first shareware level of Rise of the Triad, with four-storey walls, floating platforms, jump pads and see-through grates. | Search the attic in the 1992 Alone in the Dark demo. Fixed cameras and foreground masks let the 3D characters walk behind furniture. |
+| Project | What it is |
+| --- | --- |
+| [WristDoom](https://github.com/sbrown345/wristdoom) | Play all nine maps of Doom’s first episode. **It can run slowly, and aiming while walking still feels awkward.** |
+| [WristQuake Play](https://github.com/sbrown345/wristquake#play-e1m1) | Walk, turn and fire in the Slipgate Complex (E1M1). The prototype runs QuakeC translated to Monkey C at build time. |
+| [WristWolf](https://github.com/sbrown345/wristwolf) | Explore all ten floors of the Wolfenstein 3-D shareware episode. **I’m still working out the [controls](https://github.com/sbrown345/wristwolf#controls).** |
+| [WristDuke Play](https://github.com/sbrown345/wristduke#play-e1l1) | Walk the rooftop in Hollywood Holocaust (E1L1). **Play can feel slow and the controls are rough.** The replay can stutter too. |
+| [WristROTT](https://github.com/sbrown345/wristrott) | Fight through the first shareware level of Rise of the Triad, with four-storey walls, floating platforms, jump pads and see-through grates. |
+| [WristDark](https://github.com/sbrown345/wristdark) | Search the attic in the 1992 Alone in the Dark demo. Fixed cameras and foreground masks let the 3D characters walk behind furniture. |
 
 [WristDoom](https://github.com/sbrown345/wristdoom) uses a custom BSP renderer and precomputed visibility. I checked it frame by frame against Chocolate Doom. [WristWolf draws the walls one column at a time](https://github.com/sbrown345/wristwolf/blob/main/source/Render.mc).
 
@@ -1332,4 +1327,4 @@ MIT, see [LICENSE](LICENSE).
 
 Garmin, Connect IQ, fēnix and Monkey C are trademarks of Garmin Ltd. or its subsidiaries. monkeyjump is an independent project, not affiliated with or endorsed by Garmin. It needs Garmin's Connect IQ SDK, installed separately under Garmin's own licence, and includes none of it.
 
-Doom, Quake, Wolfenstein 3-D, Duke Nukem 3D, Rise of the Triad and Alone in the Dark, and the game art in their screenshots, belong to their respective owners. The MIT licence doesn't cover that art. The ports are unofficial fan projects, not affiliated with or endorsed by those owners, and this repo includes no game data.
+Doom, Quake, Wolfenstein 3-D, Duke Nukem 3D, Rise of the Triad and Alone in the Dark belong to their respective owners. The ports are unofficial fan projects, not affiliated with or endorsed by those owners, and this repo includes none of their art or game data.
