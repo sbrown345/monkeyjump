@@ -143,7 +143,11 @@ The separate swipe and ENTER test reached 40.73 ms at p95. The walking check fol
 
 ## Build and verify
 
-Run from the repository root. The checked-in resources and generated Monkey C tables are enough to build and record the app. The verification scripts write the commands, logs and pictures to `out/visuals/atelier-astra/`.
+Run from the repository root. The checked-in resources and generated Monkey C tables are enough to build and record the app.
+
+**A clean build is slow.** It takes roughly 20 minutes and 13 to 16 GB of memory, because Garmin's compiler has to pack all the artwork. I measured that on a 32-core Linux machine with 125 GB of memory that was busy with other builds, so yours may differ.
+
+The verification scripts write the commands, logs and pictures to `out/visuals/atelier-astra/`.
 
 ```sh
 bun src/cli.ts build demos/atelier-astra --typecheck 3

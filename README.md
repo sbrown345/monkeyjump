@@ -120,7 +120,7 @@ UP wraps from the first scene to **Slipstream**. The tap banks the ship to the l
 
 The [tunnel renderer](demos/afterglow/source/effects/Slipstream.mc) draws the gates from back to front. It switches to a larger texture as each gate gets closer. Try changing the switch at `if (i == 5)`, then rebuild and replay the same turn. Compare the distant edges in the screenshot and the frame times in `perf`.
 
-In my run of the script above, Afterglow drew 69 frames in 2.59 seconds of simulated watch time. Across the last 60 frames, `perf` attributed 1.31 ms per frame to `Dc.drawBitmap2` and 19.64 ms to `Gpu.afterUpdate`. Timing only the calls inside `onUpdate` would miss most of the work.
+In my run of the script above, Afterglow drew 71 frames in 2.59 seconds of simulated watch time. Across the last 60 frames, `perf` attributed 1.25 ms per frame to `Dc.drawBitmap2` and 19.41 ms to `Gpu.afterUpdate`. Timing only the calls inside `onUpdate` would miss most of the work.
 
 These are **simulated times** using the fēnix 9 Pro profile for firmware 8.26. The label `measured` means a [probe](#measuring-the-real-watch-mj-probe) timed that operation on the watch. If the change mostly affects costs marked `estimate`, try it on hardware before drawing conclusions.
 
@@ -994,7 +994,7 @@ export default {
 The probe is a Connect IQ app generated from `src/probe/suites.ts`. It measures the watch and writes the results into `profiles/fenix9pro51mm.json`, which the simulator loads.
 
 1. `mj probe push` builds MJ Probe, installs it over MTP, checks the copy byte for byte, and creates `LOGS/MJPROBE.TXT` so println output is kept.
-2. On the watch, open **MJ Probe**. It starts by itself after 2 s and takes about two minutes. It beeps a few times, vibrates twice and ends with eight test cards.
+2. On the watch, open **MJ Probe**. It starts by itself after 5 s and takes about two minutes. It beeps a few times, vibrates twice and ends with eight test cards.
 3. Plug in and run `mj probe read`. `mj probe compare` then lists watch against simulator, test by test, and marks anything more than 1.5× off.
 
 `probe read` only fits a run that reached `#I done` (`--partial` overrides) and ignores loop rows timed under 20 ms. After a firmware update it refuses `--partial` and lists the profile keys the run didn't measure again: they keep the old firmware's numbers, and the profile marks each with `olderFirmware` until a later run replaces it. [profiles/README.md](profiles/README.md) explains every field. Without a log path it pulls `MJPROBE.TXT` from the watch and stops if that fails, rather than fitting an older copy. Each build prints a build id in its `#I start` line. `probe push` keeps a copy of what it pushed in `out/probe-pushed/`, and `read` fits against whichever local build matches the log (or `--prg <file>`). `probe build` compiles into `probe/bin/stage/` and only replaces `MJProbe.prg` once the build passes the simulator's watchdog check.

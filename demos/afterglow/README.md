@@ -51,11 +51,13 @@ bun src/cli.ts perf demos/afterglow/bin/release/Afterglow.prg \
   'press down; press down; wait 500ms; press enter; wait 950ms' --budget 33.3
 ```
 
-In Monkeyjump the first release prototype with 56 beads had a late button release. Caching the navigation strip and spacing 44 beads around each curve cleared that finding. In five alternating runs of the script above, the last 60 frames had the same p50 and p95 in each run of each build.
+In Monkeyjump the first release prototype with 56 beads had a late button release. Caching the navigation strip and spacing 44 beads around each curve cleared that finding. In five alternating runs of the script above, the last 60 frames had the same p50 and p95 in each run of each build. These timings come from an older version of mj, so compare the two rows with each other only.
 
 | Release | Watch time per run | Frames per run | p50 | p95 |
 | --- | ---: | ---: | ---: | ---: |
 | Prototype | 2223 ms | 76 | 24.56 ms | 26.45 ms |
 | Cached navigation and 44 beads | 2247 ms | 85 | 21.70 ms | 21.70 ms |
 
-In a separate line profile of the first 25 frames after START, the sphere draw line fell from 11.07 to 8.70 ms per frame. The profiles covered 614.03 and 542.50 ms of simulated watch time. The final run reached the simulator's frame floor. These are predictions for the 51 mm model. Afterglow has yet to be timed on hardware.
+In a separate line profile of the first 25 frames after START, the sphere draw line fell from 11.07 to 8.70 ms per frame. The profiles covered 614.03 and 542.50 ms of simulated watch time. The final run reached the simulator's frame floor.
+
+mj has since learned from watch logs that a frame costs more after `onUpdate` returns. On its timings for firmware 8.26, the same script on the release build takes 2444 ms and draws 72 frames, with a p50 and p95 of 27.55 ms. These are predictions for the 51 mm model. Afterglow has yet to be timed on hardware.
