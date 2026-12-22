@@ -41,7 +41,7 @@ const PHONE = matchMedia("(pointer: coarse) and (max-width: 560px), (pointer: co
 const PHONE_SHARE = 0.55;
 const AFTER_TOUCH_MS = 500;
 const SAVED = "mj-devtools-dock";
-const TABS = { elements: "Elements", console: "Console", sources: "Sources", network: "Network", recorder: "Recorder", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests", checks: "Checks" } as const;
+const TABS = { elements: "Elements", layers: "Layers", console: "Console", sources: "Sources", network: "Network", recorder: "Recorder", performance: "Performance", memory: "Memory", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests", checks: "Checks" } as const;
 type TabName = keyof typeof TABS | `app:${string}`;
 type PerTab<T> = Record<keyof typeof TABS, T> & Record<TabName, T | undefined>;
 
