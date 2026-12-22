@@ -1,11 +1,12 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8 } from "fflate";
 import { parsePrg } from "../prg/reader.ts";
 import { Session } from "../session.ts";
+import type { PhoneOptions } from "../sim/phone.ts";
 import { useFontDir } from "../toybox/graphics.ts";
-import { unpackApp, type WebApp } from "../web/bundle.ts";
+import { unpackApp, unzipWithin, type WebApp } from "../web/bundle.ts";
 import { Recorder } from "../web/debug/recorder.ts";
 import { frameText, type SavedTape } from "../web/debug/report.ts";
 import { OPEN_FONT, packWebApp } from "../web/export.ts";
@@ -31,9 +32,9 @@ export interface Replayed {
 }
 
 function readReport(path: string): { app: WebApp; saved: SavedTape } {
-  let files: ReturnType<typeof unzipSync>;
+  let files: ReturnType<typeof unzipWithin>;
   try {
-    files = unzipSync(new Uint8Array(readFileSync(path)));
+    files = unzipWithin(new Uint8Array(readFileSync(path)));
   } catch (e) {
     throw new Error(`${path} isn't a report from a page's DevTools: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -41,7 +42,17 @@ function readReport(path: string): { app: WebApp; saved: SavedTape } {
   if (!tape || !app) throw new Error(`${path} isn't a report from a page's DevTools: it has no ${tape ? "app.zip" : "tape.json"}`);
   const saved = JSON.parse(strFromU8(tape)) as SavedTape;
   if (saved.mj !== 1) throw new Error(`${path} was written by a newer mj`);
-  return { app: unpackApp(Buffer.from(app).toString("base64")), saved };
+  const report = { app: unpackApp(Buffer.from(app).toString("base64")), saved };
+  checkNames(path, report);
+  return report;
+}
+
+// A report can come from a stranger. The page only ever writes plain names, and replies that hold their own bytes.
+function checkNames(path: string, { app: { info, fonts }, saved }: { app: WebApp; saved: SavedTape }) {
+  const names = [info.profile.id, ...Object.keys(fonts), ...info.profile.fonts.map((f) => f.file)], odd = names.find((name) => !/^[\w -][\w .-]*$/.test(name));
+  if (odd !== undefined) throw new Error(`${path} can't be trusted: it names the file ${JSON.stringify(odd)}`);
+  const phones = [info.link, ...saved.tape.map(([, , , what, options]) => (what === "phone" ? options as PhoneOptions | null : null))];
+  if (phones.some((phone) => phone?.routesDir !== undefined || phone?.routes?.some((r) => r.file !== undefined))) throw new Error(`${path} can't be trusted: it answers a web request with a file from your disk`);
 }
 
 // The new build is packed as mj web would pack it, so it gets the same stand-in fonts as the page.

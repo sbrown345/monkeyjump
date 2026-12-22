@@ -285,11 +285,11 @@ export class Session {
     return cp;
   }
 
-  static resolvePrg(target: string): string {
+  static resolvePrg(target: string, release = false): string {
     const p = resolve(target);
     if (existsSync(p) && statSync(p).isFile()) return p;
     // A project directory: newest .prg in bin/.
-    const bin = join(p, "bin");
+    const bin = join(p, "bin", release ? "release" : "");
     if (existsSync(bin)) {
       const prgs = require("node:fs")
         .readdirSync(bin)
@@ -298,7 +298,7 @@ export class Session {
         .sort((a: string, b: string) => statSync(b).mtimeMs - statSync(a).mtimeMs);
       if (prgs.length) return prgs[0];
     }
-    throw new Error(`no .prg at ${target} (build it first: mj build ${target})`);
+    throw new Error(`no ${release ? "release " : ""}.prg at ${target} (build it first: mj build ${target}${release ? " --release" : ""})`);
   }
 
   start() {

@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadApi, signatureArity } from "../src/api/apimir.ts";
 import { buildAsync } from "../src/build/build.ts";
 import { type Canvas, decodePNG } from "../src/gfx/canvas.ts";
 import { Font } from "../src/gfx/font.ts";
@@ -21,7 +22,7 @@ import { browserScript, exportWeb, packWebApp, type WebExportOptions } from "../
 import { faceKnobs, KNOBS, knobsFor, readKnob, settingOf, travel, turnKnob } from "../src/web/knobs.ts";
 import { capsFor, fingerAt, pageKeys, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
-import { parseControls, readSettings, watchShop } from "../src/web/settings.ts";
+import { ownRoutes, parseControls, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -385,6 +386,33 @@ test("a page carries its mocked web replies, files included, without the folder 
   let body = "";
   new Phone(link!).send({ method: "GET", url: "https://example.com/a", headers: {}, body: null }, (reply) => { if (reply.ok) body = new TextDecoder().decode(reply.body); });
   expect(body).toBe("bytes");
+});
+
+test("an app's own web.json can only put files from its folder in the page", () => {
+  const app = mkdtempSync(join(tmp, "routes-")), settings = join(app, "web.json"), outside = join(tmp, "outside.json");
+  const routes = (name: string, file: string) => { writeFileSync(join(app, name), JSON.stringify([{ url: "https://example.com/", file }])); return name; };
+  writeFileSync(join(app, "reply.txt"), "hello");
+  writeFileSync(outside, "[]");
+  symlinkSync(outside, join(app, "link.json"));
+  expect(ownRoutes(settings, routes("good.json", "reply.txt"))).toEndWith("good.json");
+  for (const bad of ["../outside.json", outside, "link.json", routes("bad.json", "../outside.json")]) expect(() => ownRoutes(settings, bad)).toThrow("outside the app's folder");
+});
+
+test("the page carries the licence of everything in it, and none of the SDK's declarations", async () => {
+  const { html, packed } = await exported("basic"), { api } = unpackApp(packed).info, words = (text: string) => text.replace(/\s+/g, " ").trim(), all = words(html);
+  const { dependencies } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { dependencies: Record<string, string> };
+  for (const name of Object.keys(dependencies)) {
+    const licence = join(ROOT, "node_modules", name, "LICENSE");
+    if (name !== "zod" && existsSync(licence)) expect(all).toContain(words(readFileSync(licence, "utf8")));
+  }
+  expect(all).toContain(words(readFileSync(join(ROOT, "LICENSE"), "utf8")));
+  expect(html.trimEnd()).toEndWith("-->\n</body>\n</html>");
+  const signatures = Object.entries(api.scopes).flatMap(([scope, members]) => Object.values(members).flatMap((m) => (m.signature === undefined ? [] : [[scope, m.signature] as const])));
+  expect(signatures.length).toBeGreaterThan(1000);
+  expect(signatures.filter(([scope, s]) => scope !== "Toybox.Graphics.Dc" && !/^\((_(, _)*)?\)$/.test(s))).toEqual([]);
+  const { scopes } = loadApi();
+  for (const [scope, members] of Object.entries(api.scopes)) for (const [name, m] of Object.entries(members)) if (m.signature) expect([scope, name, signatureArity(m.signature)]).toEqual([scope, name, signatureArity(scopes[scope]![name]!.signature!)]);
+  expect(api.scopes["Toybox.Graphics.Dc"]!.drawLine!.signature).toBe("(x1, y1, x2, y2)");
 });
 
 test("a reply the browser fetches reaches the app when it arrives", () => {

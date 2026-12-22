@@ -1,6 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { dirname, resolve, sep } from "node:path";
 import type { AppKind } from "./app-facts.ts";
 import { type KeyMap, readKeyName, readKeyTarget, isButton, SIDES, WATCH_BUTTONS } from "./keys.ts";
+import { loadRoutesFile } from "../sim/phone.ts";
 import { formatButtons, hasButton, type Profile } from "../sim/profile.ts";
 
 export const SETTINGS_FILE = "web.json";
@@ -37,6 +39,15 @@ export function webAddress(name: string, text: string): string {
   const url = URL.parse(text);
   if (!url || !/^https?:$/.test(url.protocol)) throw new Error(`${name} takes a web address, such as https://example.com/game/ (got ${text})`);
   return url.href;
+}
+
+// Exporting someone else's app mustn't put files of yours in the page.
+export function ownRoutes(settingsFile: string, routes: string): string {
+  const folder = realpathSync(dirname(settingsFile)), path = resolve(folder, routes);
+  const check = (file: string) => { if (!realpathSync(file).startsWith(folder + sep)) throw new Error(`${settingsFile} asks for ${file}, which is outside the app's folder. If you want it in the page, pass --web ${path}`); };
+  check(path);
+  for (const { file } of loadRoutesFile(path).routes ?? []) if (file !== undefined) check(resolve(dirname(path), file));
+  return path;
 }
 
 const isTouch = (input: string) => input === "touch" || Object.hasOwn(SIDES, input);

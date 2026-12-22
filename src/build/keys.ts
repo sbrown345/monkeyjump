@@ -3,9 +3,8 @@
 // signer to the watch: an app update signed by a fresh per-checkout key
 // lost the key the app kept in Application.Storage (2026-12-06).
 
-import { createHash, createPrivateKey } from "node:crypto";
-import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { createHash, createPrivateKey, generateKeyPairSync } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -19,14 +18,8 @@ export function ensureDevKey(): string {
   }
   if (existsSync(USER_KEY)) return USER_KEY;
   mkdirSync(join(homedir(), ".monkeyjump"), { recursive: true, mode: 0o700 });
-  const pem = `${USER_KEY}.${process.pid}.pem`;
-  try {
-    execFileSync("openssl", ["genrsa", "-out", pem, "4096"], { stdio: "pipe" });
-    execFileSync("openssl", ["pkcs8", "-topk8", "-inform", "PEM", "-outform", "DER", "-in", pem, "-out", USER_KEY, "-nocrypt"], { stdio: "pipe" });
-  } finally {
-    rmSync(pem, { force: true });
-  }
-  chmodSync(USER_KEY, 0o600);
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 4096, privateKeyEncoding: { type: "pkcs8", format: "der" }, publicKeyEncoding: { type: "spki", format: "der" } });
+  writeFileSync(USER_KEY, privateKey, { mode: 0o600 });
   console.error(`mj: made a new signing key ${keySigner(USER_KEY)} at ${USER_KEY}. Apps already on a watch were signed with another key: copy that key here (or set CIQ_KEY) before pushing updates to them.`);
   return USER_KEY;
 }

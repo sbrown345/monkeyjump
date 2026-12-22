@@ -61,4 +61,4 @@ function onlyInMj(): never {
   throw new Error("a web page has no signing key");
 }
 
-export { onlyInMj as createPrivateKey, onlyInMj as randomUUID };
+export { onlyInMj as createPrivateKey, onlyInMj as generateKeyPairSync, onlyInMj as randomUUID };

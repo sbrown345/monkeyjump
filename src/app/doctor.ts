@@ -83,7 +83,6 @@ function checkKey(): Check {
   const chosen = process.env.CIQ_KEY;
   if (chosen) return existsSync(chosen) ? ok("signing key", `${chosen} (CIQ_KEY)`) : fail("signing key", `CIQ_KEY names ${chosen}, which doesn't exist`, "point CIQ_KEY at your developer key, or unset it");
   if (existsSync(USER_KEY)) return ok("signing key", USER_KEY);
-  if (!run("openssl", "version").ok) return fail("signing key", `no ${USER_KEY}, and openssl isn't installed to make one`, "install openssl, or copy your developer key there");
   return warn("signing key", `no ${USER_KEY} yet: the first build makes one`, "if a watch already has apps you pushed from another computer, copy that computer's key here first, or their stored data is lost on the next push");
 }
 

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { type ApiIndex, signatureArity } from "../api/apimir.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { Font } from "../gfx/font.ts";
 import { blit, Raster, ring } from "../gfx/raster.ts";
@@ -14,6 +15,7 @@ import { type AppInfo, packApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
 import { controlsOn, DEFAULT_THEME, keysOn, pageLinks, type PageSettings, readableOn, watchShop } from "./settings.ts";
 
+export const LICENCES = readFileSync(join(import.meta.dir, "licenses.txt"), "utf8");
 const CARD = { width: 1200, height: 630, background: 0xff15171a, bezel: 0xff2a2d31, bezelPx: 14 };
 const DIGITS = "0123456789";
 // Google's Roboto, under the Apache licence. The other fonts Garmin installs are Garmin's, or changed by it.
@@ -40,6 +42,8 @@ export interface WebExportResult {
   bytes: number;
   card?: string;
   watches?: 1 | 2;
+  sourceFiles: number;
+  routes: number;
   hiddenTilt: boolean;
   standIns: { font: string; drawnWith: string }[];
   garminFonts: string[];
@@ -179,6 +183,17 @@ function watchesFor(sim: Simulator, asked: 1 | 2 | undefined): 1 | 2 | undefined
   return undefined;
 }
 
+// The simulator needs how many parameters a call takes, and DevTools the names of a drawing call's. The rest of the
+// SDK's declaration stays out of the page.
+function withoutDeclarations(api: ApiIndex): ApiIndex {
+  const outline = (scope: string, signature: string) => {
+    const count = signatureArity(signature) ?? 0, names = [...signature.matchAll(/[(,]\s*(\w+) as /g)].map((m) => m[1]!);
+    return `(${(scope === "Toybox.Graphics.Dc" && names.length === count ? names : Array(count).fill("_")).join(", ")})`;
+  };
+  const scopes = Object.entries(api.scopes).map(([scope, members]) => [scope, Object.fromEntries(Object.entries(members).map(([name, m]) => [name, m.signature === undefined ? m : { ...m, signature: outline(scope, m.signature) }]))]);
+  return { ...api, scopes: Object.fromEntries(scopes) };
+}
+
 export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "") {
   const { prg, profile } = sim;
   const watches = watchesFor(sim, o.page?.watches);
@@ -187,6 +202,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
   if (tiltControl && !facts.tilt) throw new Error("the page has no use for a tilt control: this app doesn't read the accelerometer");
   const keys = keysOn(profile, o.page?.keys ?? {}), tilting = tiltControl ? Object.keys(keys).filter((key) => "wasd".includes(key)) : [];
   if (tilting.length) throw new Error(`W, A, S and D tilt the watch on this page, so its keys can't use ${tilting.map(capOf).join(", ")}: choose others, or leave out "tilt"`);
+  const debug = o.debug ? debugInfo(sim, o) : undefined;
   const app = packApp({
     prg: publicPrg(prg),
     tests: o.debug && o.tests ? publicPrg(o.tests.prg) : undefined,
@@ -201,16 +217,16 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       tiltControl,
       webmcp: o.page?.webmcp ?? !!o.debug,
       profile: { ...profile, fonts: system },
-      api: sim.api,
+      api: withoutDeclarations(sim.api),
       apiSymbols: [...(isReleaseBuild(prg) ? harvestedApiSymbols() : []), ...apiSymbols(profile.id)],
       ciq: o.ciq,
       storage: o.storage,
       watch: o.watch,
       ...(o.link && { link: selfContained(o.link) }),
-      ...(o.debug && { debug: debugInfo(sim, o) }),
+      ...(debug && { debug }),
     },
   });
-  return { app, watches, hiddenTilt: facts.tilt && !tiltControl, standIns, garminFonts };
+  return { app, watches, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, standIns, garminFonts };
 }
 
 function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number): string {
@@ -246,12 +262,13 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     background,
     theme: `--bg: ${background}; --fg: ${readableOn(background)}; --accent: ${accent}; --on-accent: ${readableOn(accent)};`,
     apps: builds.map(appScript).join("\n"),
+    licences: LICENCES,
     script: inlineScript(await browserScript("page.ts")),
   };
   const html = readFileSync(join(import.meta.dir, "page.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]!);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, html);
   if (address) writeFileSync(cardPath, cardImage(sim).toPNG());
-  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), devices: builds.map((b) => ({ id: b.sim.profile.id, name: b.sim.profile.name, bytes: b.app.length })), ...(first.watches && { watches: first.watches }), hiddenTilt: first.hiddenTilt,
+  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), devices: builds.map((b) => ({ id: b.sim.profile.id, name: b.sim.profile.name, bytes: b.app.length })), ...(first.watches && { watches: first.watches }), sourceFiles: first.sourceFiles, routes: o.link?.routes?.length ?? 0, hiddenTilt: first.hiddenTilt,
     standIns: [...new Map(builds.flatMap((b) => b.standIns).map((s) => [`${s.font} ${s.drawnWith}`, s])).values()], garminFonts: [...new Set(builds.flatMap((b) => b.garminFonts))] };
 }

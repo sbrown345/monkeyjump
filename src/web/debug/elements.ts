@@ -231,7 +231,7 @@ export class ElementsTab {
 
   private drawSide(d: Draw): HTMLElement[] {
     const { tools } = this, sim = tools.sim(), edit = tools.edits.get(d.site), screen = this.shot!.screen.draws;
-    const signature = sim.api.scopes["Toybox.Graphics.Dc"]?.[d.call]?.signature ?? "", names = [...(/\((.*)\)/.exec(signature)?.[1] ?? "").matchAll(/(?:^|, )(\w+) as /g)].map((m) => m[1]!);
+    const signature = sim.api.scopes["Toybox.Graphics.Dc"]?.[d.call]?.signature ?? "", names = signature.slice(1, -1).split(", ").filter((name) => name !== "_");
     const line = h("div", { className: "code" }), source = tools.files.get(d.file)?.[d.line - 1]?.trim();
     if (source) code(source, line);
     const on = h("input", { type: "checkbox", checked: !d.off, title: "Untick to stop this line drawing (H)" });
@@ -240,7 +240,7 @@ export class ElementsTab {
     const props = d.args.map((a, i): HTMLElement => {
       const typed = typeof a === "number" || isStr(a) || (typeof a === "object" && a !== null && "v" in a && typeof a.v === "number");
       const v = this.value(this.argText(d, a), typeof a === "number" ? "number" : isStr(a) ? "string" : "", typed ? (t) => { try { const now = readAs(sim, t, a); this.change(d, (e) => { e.args.set(i, now); }); } catch {} } : undefined);
-      return h("div", { className: edit?.args.has(i) ? "changed" : "" }, h("i", { className: "prop", textContent: names[i] ?? `arg ${i + 1}` }), ": ", v);
+      return h("div", { className: edit?.args.has(i) ? "changed" : "" }, h("i", { className: "prop", textContent: names[i] || `arg ${i + 1}` }), ": ", v);
     });
     const { style } = d, state: HTMLElement[] = [];
     if (style.colour !== null) {

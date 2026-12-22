@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { join } from "node:path";
 import { buildAsync } from "../../src/build/build.ts";
 import { Session } from "../../src/session.ts";
-import { browserScript, inlineScript, packWebApp } from "../../src/web/export.ts";
+import { browserScript, inlineScript, LICENCES, packWebApp } from "../../src/web/export.ts";
 import { openGuide } from "./guide-player.ts";
 
 const root = import.meta.dir;
@@ -40,6 +40,7 @@ const values: Record<string, string> = {
   assets: JSON.stringify(Object.fromEntries(assets)),
   width: String(sim.profile.width),
   height: String(sim.profile.height),
+  licences: LICENCES,
   script: inlineScript(await browserScript(join(root, "guide-page.js"))),
 };
 const template = await Bun.file(join(root, "guide.html")).text();

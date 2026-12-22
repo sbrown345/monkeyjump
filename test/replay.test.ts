@@ -7,7 +7,7 @@ import { Session } from "../src/session.ts";
 import type { PhoneOptions } from "../src/sim/phone.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
 import { replayReport } from "../src/tools/replay.ts";
-import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
+import { type AppInfo, packApp, unpackApp, type WebApp } from "../src/web/bundle.ts";
 import { reportZip } from "../src/web/debug/report.ts";
 import { packWebApp } from "../src/web/export.ts";
 import { launcher } from "../src/web/launch.ts";
@@ -109,6 +109,18 @@ test("mj replay runs steps on the replayed state, and refuses a file that isn't 
   expect(good.text).toContain("the screen matched the page at all 5 checks");
   expect([good.code, Bun.file(shot).size > 0]).toEqual([0, true]);
   expect([bad.code, bad.text.includes("isn't a report")]).toEqual([1, true]);
+});
+
+test("a report can't name files outside the replay, or answer a request with one", () => {
+  const send = (name: string, change: (app: WebApp, tape: Entry[]) => void) => {
+    const it = playBasic(), app = unpackApp(it.packed), tape = structuredClone(it.deck.tape);
+    change(app, tape);
+    return () => replayReport(save(name, { ...it, info: app.info, packed: packApp(app) }, tape));
+  };
+  expect(send("font", (app) => { app.fonts["../../out.ttf"] = new Uint8Array(4); })).toThrow('it names the file "../../out.ttf"');
+  expect(send("profile", ({ info }) => { info.profile.fonts[0]!.file = "/etc/hostname"; })).toThrow('it names the file "/etc/hostname"');
+  expect(send("device", ({ info }) => { info.profile.id = "../secret"; })).toThrow('it names the file "../secret"');
+  expect(send("tape", (_, tape) => { tape.splice(1, 0, [0, 0, 0, "phone", { routes: [{ url: "*", file: "/etc/hostname" }] }]); })).toThrow("with a file from your disk");
 });
 
 test("a web reply that came over the network is in the recording, so a replay needs none", async () => {

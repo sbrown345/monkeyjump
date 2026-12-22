@@ -1,4 +1,4 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, type Unzipped, unzipSync, zipSync } from "fflate";
 import type { ApiIndex } from "../api/apimir.ts";
 import type { Finding } from "../lint/lint.ts";
 import type { LineEntry, LocalVar } from "../prg/reader.ts";
@@ -45,8 +45,19 @@ export function packApp({ info, prg, tests, fonts }: WebApp): string {
   return Buffer.from(zipSync(files, { level: 9, mtime: "1980-01-01T00:00:00" })).toString("base64");
 }
 
+const UNPACKED_AT_MOST = 256 << 20;
+
+export function unzipWithin(zip: Uint8Array): Unzipped {
+  let bytes = 0;
+  return unzipSync(zip, { filter: ({ originalSize }) => {
+    bytes += originalSize;
+    if (bytes > UNPACKED_AT_MOST) throw new Error(`it unpacks to more than ${UNPACKED_AT_MOST >> 20} MB`);
+    return true;
+  } });
+}
+
 export function unpackApp(base64: string): WebApp {
-  const files = unzipSync(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+  const files = unzipWithin(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
   const fonts = Object.fromEntries(Object.entries(files).filter(([name]) => name.startsWith("fonts/")).map(([name, bytes]) => [name.slice("fonts/".length), bytes]));
   return { info: JSON.parse(strFromU8(files["app.json"]!)) as AppInfo, prg: files["app.prg"]!, tests: files["tests.prg"], fonts };
 }
