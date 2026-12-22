@@ -329,6 +329,13 @@ class World {
         }
     }
 
+    // Puts a place the camera has left behind back in view.
+    function lookBack(x as Number, y as Number) as Void {
+        if (x >= camX + 50) { return; }
+        camX = x < HERO_AHEAD ? 0 : x - HERO_AHEAD;
+        camY = clampY(y - HERO_BELOW);
+    }
+
     // M.U.M.'s hall is wider than the screen, so there the camera also goes back.
     function arenaLeft() as Number {
         return level.width - (level.number == BOSS_MUM ? 940 : SCREEN_W);

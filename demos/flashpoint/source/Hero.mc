@@ -10,6 +10,7 @@ const SECOND_JUMP_SPEED = -360;
 const COYOTE_MS = 110;
 const JUMP_BUFFER_MS = 140;
 const STEP_UP = 20;
+const PLANT_MS = 600;
 const SHOT_SPEED = 960;
 const BURST = 5;
 
@@ -65,6 +66,8 @@ class Hero {
     private var mDownMs as Number = 0;
     private var mSafeX as Number;
     private var mSafeY as Number;
+    // Back from a hole he stands still for a moment, or a held button would run him straight into it again.
+    private var mPlantMs as Number = 0;
     private var mBurst as Number = 0;
     private var mGapMs as Number = 0;
     private var mAim as Number = AIM_LEVEL;
@@ -91,7 +94,13 @@ class Hero {
         mWorld = null;
     }
 
+    // The ride ends over the first floor of the level, and that's where a missed landing leads back to.
     function leaveRide() as Void {
+        var level = (mWorld as World).level;
+        var px = (mWorld as World).camX + 50;
+        while (px < level.width && !level.firm(px, level.surface(px, 0))) { px += 16; }
+        mSafeX = px << 4;
+        mSafeY = level.surface(px, 0) << 4;
         mRiding = false;
         grounded = false;
         mVy = -330;
@@ -142,6 +151,10 @@ class Hero {
             mDownMs -= ms;
             bits = 0;
             if (mDownMs <= 0) { rise(world); }
+        }
+        if (mPlantMs > 0) {
+            mPlantMs -= ms;
+            bits &= ~(HELD_LEFT | HELD_RIGHT);
         }
         mWay = (bits & HELD_LEFT) != 0 ? -1 : (bits & HELD_RIGHT) != 0 ? 1 : 0;
         if ((bits & TAP_JUMP) != 0) { mWantMs = JUMP_BUFFER_MS; }
@@ -203,7 +216,7 @@ class Hero {
                 y = row << 4;
                 mAirMs = 0;
                 mJumps = 0;
-                if (world.level.groundAt(px) != NO_FLOOR && world.level.groundAt(px - 24) != NO_FLOOR && world.level.groundAt(px + 24) != NO_FLOOR) {
+                if (world.level.firm(px, row)) {
                     mSafeX = x;
                     mSafeY = y;
                 }
@@ -242,25 +255,20 @@ class Hero {
         world.sound.play(SOUND_JUMP);
     }
 
-    // Down a hole: it costs a hit, and the hero is back where the ground last was. When the camera has
-    // left that behind, it's the first ground still in view, or the hole would take every life.
+    // Down a hole: it costs a hit, and the hero is back where he last had floor on both sides. The view goes
+    // back with him: a spot picked further on might have nothing under it, and the hole would take every life.
     private function drown(world as World) as Void {
-        var row = mSafeY >> 4;
-        if (mSafeX >> 4 < world.camX + 50) {
-            mSafeX = (world.camX + 50) << 4;
-            row = NO_FLOOR;
-            while (row == NO_FLOOR) {
-                mSafeX += 16 << 4;
-                row = world.level.surface((mSafeX >> 4) + 24, world.camY + 90);
-            }
-            mSafeX += 24 << 4;
-        }
         x = mSafeX;
-        y = (row - 60) << 4;
+        y = mSafeY;
         mVy = 0;
+        grounded = true;
+        mJumps = 0;
+        mAirMs = 0;
+        mPlantMs = PLANT_MS;
         mSafeMs = 0;
+        world.lookBack(x >> 4, y >> 4);
         hurt();
-        world.hud.popup("MIND THE GAP", x >> 4, (y >> 4) - 50, world.clock);
+        world.hud.popup("MIND THE GAP", x >> 4, (y >> 4) - 110, world.clock);
     }
 
     function hurt() as Void {
@@ -434,6 +442,8 @@ class Hero {
     function draw(dc as Graphics.Dc, camX as Number, camY as Number) as Void {
         var world = mWorld as World;
         var px = (x >> 4) - camX;
+        // The frame that takes the view back to him is still drawn from where it was.
+        if (px < -SIDE_SPAN) { return; }
         var py = (y >> 4) - camY;
         var art = world.art;
         var lit = world.stage.side[(px + SIDE_SPAN) >> 5];

@@ -161,6 +161,15 @@ class Level {
         return NO_FLOOR;
     }
 
+    // Whether this floor goes on for a step to either side. A lift never counts.
+    function firm(x as Number, row as Number) as Boolean {
+        if (row == NO_FLOOR) { return false; }
+        for (var at = x - 24; at <= x + 24; at += 24) {
+            if (surface(at, row - STEP_UP) > row + STEP_UP) { return false; }
+        }
+        return true;
+    }
+
     function groundAt(x as Number) as Number {
         var column = x < 0 ? 0 : x >> 4;
         return ground[column < ground.size() ? column : ground.size() - 1];

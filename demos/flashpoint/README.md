@@ -24,7 +24,7 @@ mj web demos/flashpoint flashpoint.html --build --release --name "MJ Flashpoint"
   --controls "touch=Hold the left or right side of the screen to run, up=Jump, hold up=Pause, start=Fire, back=Grenade, down=Swap weapon"
 ```
 
-Dash has six flames of health and three lives. Kills in quick succession raise a multiplier, up to 8. The five-round rifle never runs out, and the other four weapons are picked up along the way: a spreadsheet (spread gun), a laser pointer, a hot take (flamethrower) and push notifications (rockets). Finishing a level pays extra for time, health and taking no hits. The eight best scores keep their initials.
+Dash has six flames of health and three lives. Falling down a hole costs a flame and puts him back where he last stood. Kills in quick succession raise a multiplier, up to 8. The five-round rifle never runs out, and the other four weapons are picked up along the way: a spreadsheet (spread gun), a laser pointer, a hot take (flamethrower) and push notifications (rockets). Finishing a level pays extra for time, health and taking no hits. The eight best scores keep their initials.
 
 | Mission | Where | How you travel | Boss |
 | --- | --- | --- | --- |
