@@ -34,7 +34,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 
 #page {
   position: relative; container: page / size; width: calc(100% - var(--dock-right, 0px)); height: calc(100vh - var(--dock-bottom, 0px)); height: calc(100dvh - var(--dock-bottom, 0px));
-  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bg), var(--fg) 8%), var(--bg) 70%);
+  display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bg), var(--fg) 8%), var(--bg) 70%);
 }
 #bar { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); }
 #icon { flex: none; width: 34px; height: 34px; margin-right: 4px; object-fit: contain; }
@@ -42,31 +42,36 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #bar button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: none; }
 #bar button:hover { background: var(--raised); }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#bar #debug { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
-#bar #debug:hover { background: var(--hover); }
+#bar :is(#debug, #second) { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
+#bar :is(#debug, #second):hover { background: var(--hover); }
 #links { flex: 1 1 0; display: flex; gap: 8px; margin: 0 10px 0 14px; overflow-x: auto; scrollbar-width: none; }
 #links a { flex: none; padding: 7px 13px; border-radius: 99px; background: var(--raised); color: inherit; font-size: 14px; text-decoration: none; }
 #links a:hover { background: var(--hover); }
 #links .get { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-#mute[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent); }
+#bar :is(#mute, #second)[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent); }
 [aria-pressed="true"] .off, [aria-pressed="false"] .on { display: none; }
 #volume { flex: 0 20 130px; min-width: 60px; height: 44px; margin: 0 8px 0 2px; accent-color: var(--accent); cursor: pointer; }
 
-#stage { grid-row: 2; container: stage / size; }
-#play {
+#chooser { grid-row: 2; justify-self: center; display: flex; gap: 4px; margin: 2px 0 6px; padding: 4px; border-radius: 99px; background: var(--raised); }
+#chooser button { min-height: 36px; padding: 0 18px; border-radius: 99px; background: none; }
+#chooser [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+#stage { grid-row: 3; container: stage / size; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.seat { container: seat / size; }
+.two .seat.selected .watch { outline: 3px solid var(--accent); outline-offset: 3px; }
+.play {
   --shape: calc({{width}} / {{height}}); --most: 700px; --side: clamp(104px, 17cqw, 180px); --gap: clamp(12px, 2.4cqw, 28px); --case: clamp(8px, 2.2cqmin, 16px); --below: 0px;
   --screen: min(var(--most), 100cqw - 2 * (var(--side) + var(--gap) + var(--case)), (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
   height: 100%; display: grid; grid-template-columns: minmax(var(--side), 1fr) auto minmax(var(--side), 1fr); gap: var(--gap); align-content: center; align-items: center;
 }
 .watch { grid-area: 1 / 2; position: relative; padding: var(--case); border-radius: calc(var(--screen) * .06 + var(--case)); background: linear-gradient(145deg, #4a4f57, #24272c 45%, #1b1d21); box-shadow: 0 18px 50px #0009, inset 0 0 0 1px #ffffff14; }
-#screen { width: var(--screen); height: auto; border-radius: calc(var(--screen) * .06); background: #000; }
-#screen.round, .watch:has(#screen.round) { border-radius: 50% !important; }
-#play .side { display: grid; gap: calc(var(--screen) * .15); }
-#play .left { grid-area: 1 / 1; justify-items: end; }
-#play .right { grid-area: 1 / 3; justify-items: start; gap: calc(var(--screen) * .3); }
-.watch:has(#screen.round) ~ .side { --lean: calc(var(--screen) * .025); }
-#play .left > :is(:first-child, :last-child) { translate: var(--lean, 0) 0; }
-#play .right > * { translate: calc(-1 * var(--lean, 0px)) 0; }
+.screen { width: var(--screen); height: auto; border-radius: calc(var(--screen) * .06); background: #000; }
+.screen.round, .watch:has(.screen.round) { border-radius: 50% !important; }
+.play .side { display: grid; gap: calc(var(--screen) * .15); }
+.play .left { grid-area: 1 / 1; justify-items: end; }
+.play .right { grid-area: 1 / 3; justify-items: start; gap: calc(var(--screen) * .3); }
+.watch:has(.screen.round) ~ .side { --lean: calc(var(--screen) * .025); }
+.play .left > :is(:first-child, :last-child) { translate: var(--lean, 0) 0; }
+.play .right > * { translate: calc(-1 * var(--lean, 0px)) 0; }
 [data-key] { min-width: 88px; max-width: 100%; min-height: 52px; padding: 7px 16px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 1px 0 #ffffff14; touch-action: none; }
 [data-key]:hover { background: var(--hover); }
 [data-key].down { background: var(--accent); color: var(--on-accent); }
@@ -74,57 +79,58 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 [data-key] b { font-weight: 600; }
 [data-key] small { color: var(--muted); font-size: 12px; }
 [data-key].down small { color: inherit; }
-#message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
+.message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
 
-#hints { grid-row: 3; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; align-items: center; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 13px; text-align: center; }
+#hints { grid-row: 4; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; align-items: center; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 13px; text-align: center; }
 #hints p { margin: 0; }
-#about { flex-basis: 100%; }
+#about, #untried { flex-basis: 100%; }
+#untried { color: var(--accent); }
 #about:empty { display: none; }
 #about, #touch { color: var(--fg); font-size: 15px; }
 #hints a { color: inherit; }
 
 .big #hints, .big #links, .big #icon, .big #bar h1 { display: none; }
 .big #bar { justify-content: flex-end; }
-.big #play { --most: 100cqw; --case: 0px; }
+.big .play { --most: 100cqw; --case: 0px; }
 .big .watch { box-shadow: none; }
 .big #page { --bg: #000; --fg: #f1f3f5; --muted: #b4b9c0; --raised: #1c1e21; --hover: #2b2e33; background: #000; color: var(--fg); }
 
 @container page (max-width: 760px) {
   #bar { flex-wrap: wrap; }
   #bar h1 { flex: 1 1 0; }
-  #links { order: 1; flex: 0 0 100%; margin: 0; }
+  #links { margin: 0; }
+  body:not(.big) #bar::after { content: ""; order: 1; flex: 0 0 100%; }
+  body:not(.big) :is(#links, #mute, #volume) { order: 2; }
 }
 @container page (max-width: 480px) {
   #bar { gap: 2px; }
   #bar button { width: 40px; min-width: 40px; }
   #volume { flex-basis: 80px; }
-  #bar #debug { padding: 0; background: none; }
-  #debug span { display: none; }
-  #bar h1 { flex-basis: calc(100% - 180px); }
-  #links { flex: 1 1 140px; }
-  body:not(.big) :is(#mute, #volume) { order: 1; }
+  #bar :is(#debug, #second) { padding: 0; background: none; }
+  :is(#debug, #second) span { display: none; }
 }
+@container stage (max-aspect-ratio: 1 / 1) { .two .seat:not(.selected) { display: none; } .two .seat.selected .watch { outline: none; } }
 @container page (max-height: 480px) { #hints { display: none; } }
 @container page (min-aspect-ratio: 4 / 3) {
-  .big:has(#screen.round) #bar { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; opacity: .55; transition: opacity .2s; }
-  .big:has(#screen.round) #bar:is(:hover, :focus-within) { opacity: 1; }
-  .big:has(#screen.round) #volume { flex-basis: 90px; }
+  .big:not(.two):has(.screen.round) #bar { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; opacity: .55; transition: opacity .2s; }
+  .big:not(.two):has(.screen.round) #bar:is(:hover, :focus-within) { opacity: 1; }
+  .big:not(.two):has(.screen.round) #volume { flex-basis: 90px; }
 }
-@container page (max-width: 900px) and (min-aspect-ratio: 4 / 3) { .big:has(#screen.round) #volume { display: none; } }
-@container stage (max-aspect-ratio: 1 / 1) {
-  #play {
+@container page (max-width: 900px) and (min-aspect-ratio: 4 / 3) { .big:not(.two):has(.screen.round) #volume { display: none; } }
+@container seat (max-aspect-ratio: 1 / 1) {
+  .play {
     --side: 0px; --gap: 12px; --below: 236px; --screen: min(var(--most), 100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
     grid-template-columns: 1fr 1fr; gap: 20px 10px; padding: 0 12px;
   }
-  .big #play { --screen: min(100cqw, (100cqh - var(--below)) * var(--shape)); padding: 0; }
-  .big #play .left { padding-left: 12px; }
-  .big #play .right { padding-right: 12px; }
+  .big .play { --screen: min(100cqw, (100cqh - var(--below)) * var(--shape)); padding: 0; }
+  .big .play .left { padding-left: 12px; }
+  .big .play .right { padding-right: 12px; }
   .watch { grid-area: 1 / 1 / 2 / -1; justify-self: center; }
-  #play .side { grid-area: 2 / auto; align-self: start; justify-items: stretch; gap: 8px; }
-  #play .side > * { translate: none !important; }
-  #play .side:not(:has(> :not([hidden]))) { display: none; }
-  .big #play .side:not(:has(> :not([hidden]))) + .side { padding-left: 12px; }
-  #play .side:not(:has(> :not([hidden]))) + .side { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .play .side { grid-area: 2 / auto; align-self: start; justify-items: stretch; gap: 8px; }
+  .play .side > * { translate: none !important; }
+  .play .side:not(:has(> :not([hidden]))) { display: none; }
+  .big .play .side:not(:has(> :not([hidden]))) + .side { padding-left: 12px; }
+  .play .side:not(:has(> :not([hidden]))) + .side { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: 1fr; }
 }
 @media (pointer: coarse) { .keys { display: none; } }
 </style>
@@ -139,6 +145,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="off" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="on" d="m17 9.5 5 5m0-5-5 5"/></svg>
     </button>
     <input id="volume" type="range" min="0" max="100" aria-label="Volume" title="Volume (- and +)">
+    <button id="second" aria-pressed="false" aria-label="Second watch" title="Play on two watches" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="12" r="4.5"/><circle cx="17" cy="12" r="4.5"/></svg>
+      <span>Second watch</span>
+    </button>
     <button id="debug" aria-label="DevTools" title="DevTools" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>
       <span>DevTools</span>
@@ -150,27 +160,31 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="on" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
     </button>
   </div>
+  <nav id="chooser" aria-label="The watch the keys go to" hidden><button>Watch 1</button><button>Watch 2</button></nav>
   <div id="stage">
-    <div id="play">
-      <div class="watch">
-        <canvas id="screen" aria-label="{{title}} on a watch"></canvas>
-        <button id="message" hidden></button>
-      </div>
-      <div class="side left">
-        <button data-key="light">Light</button>
-        <button data-key="up">Up</button>
-        <button data-key="down">Down</button>
-      </div>
-      <div class="side right">
-        <button data-key="enter">Start</button>
-        <button data-key="back">Back</button>
+    <div class="seat">
+      <div class="play">
+        <div class="watch">
+          <canvas class="screen" aria-label="{{title}} on a watch"></canvas>
+          <button class="message" hidden></button>
+        </div>
+        <div class="side left">
+          <button data-key="light">Light</button>
+          <button data-key="up">Up</button>
+          <button data-key="down">Down</button>
+        </div>
+        <div class="side right">
+          <button data-key="enter">Start</button>
+          <button data-key="back">Back</button>
+        </div>
       </div>
     </div>
   </div>
   <div id="hints">
     <p id="about">{{about}}</p>
+    <p id="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
     <p id="touch"></p>
-    <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><kbd>E</kbd> expand &nbsp; <kbd>F</kbd> full screen &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>-</kbd> <kbd>+</kbd> volume</p>
+    <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><kbd>E</kbd> expand &nbsp; <kbd>F</kbd> full screen &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>-</kbd> <kbd>+</kbd> volume</p>
     <p>{{watch}}, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
   </div>
 </div>

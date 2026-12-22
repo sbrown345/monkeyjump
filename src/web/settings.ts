@@ -20,6 +20,12 @@ export interface PageSettings {
   background?: string;
   accent?: string;
   url?: string;
+  watches?: 1 | 2;
+}
+
+export function watchCount(name: string, value: unknown): 1 | 2 {
+  if (value !== 1 && value !== 2) throw new Error(`${name} takes 1 or 2`);
+  return value;
 }
 
 export function webAddress(name: string, text: string): string {
@@ -83,6 +89,7 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown) => PageSe
   background: (v) => colour("background", v),
   accent: (v) => colour("accent", v),
   url: (v) => webAddress('"url"', text("url", v)),
+  watches: (v) => watchCount('"watches"', v),
 };
 
 export function readSettings(file: string): PageSettings {

@@ -20,6 +20,7 @@ export class Overlay {
   private pill: HTMLElement;
   private lit: { draws: Draw[]; name: string } | null = null;
   private shot: Shot | null = null;
+  private resized = new ResizeObserver(() => this.fit());
   private meter: () => { fps: number; us: number[] } = () => ({ fps: 0, us: [] });
 
   constructor(private screen: HTMLCanvasElement, round: boolean, hooks: { hover(x: number, y: number): void; pick(x: number, y: number): void; play(): void; next(): void; meter(): { fps: number; us: number[] } }) {
@@ -28,7 +29,6 @@ export class Overlay {
     this.canvas.height = screen.height;
     if (round) this.canvas.style.borderRadius = "50%";
     this.pill = h("div", { className: "mj-paused", hidden: true }, "Paused", iconButton("play", "Play (F8)", hooks.play), iconButton("frame", "Next frame (F9)", hooks.next));
-    screen.parentElement!.append(this.canvas, this.tip, this.pill);
     const at = (e: PointerEvent): [number, number] => {
       const box = this.canvas.getBoundingClientRect();
       return [Math.floor(((e.clientX - box.left) / box.width) * screen.width), Math.floor(((e.clientY - box.top) / box.height) * screen.height)];
@@ -36,7 +36,14 @@ export class Overlay {
     this.canvas.addEventListener("pointermove", (e) => hooks.hover(...at(e)));
     this.canvas.addEventListener("pointerdown", (e) => { if (e.button === 0) hooks.pick(...at(e)); });
     this.canvas.addEventListener("pointerleave", () => this.highlight(null));
-    new ResizeObserver(() => this.fit()).observe(screen);
+    this.follow(screen);
+  }
+
+  follow(screen: HTMLCanvasElement) {
+    this.resized.unobserve(this.screen);
+    this.screen = screen;
+    screen.parentElement!.append(this.canvas, this.tip, this.pill);
+    this.resized.observe(screen);
   }
 
   private fit() {

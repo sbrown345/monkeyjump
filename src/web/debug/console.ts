@@ -16,7 +16,7 @@ export class ConsoleTab {
   private history: string[] = [];
   private back = 0;
   private last: { text: string; row: HTMLElement; count: number } | null = null;
-  private warned = 0;
+  private warned = new WeakMap<Simulator, number>();
   private chosen = 0;
 
   constructor(private tools: Tools) {
@@ -29,22 +29,20 @@ export class ConsoleTab {
 
   private clear() { this.list.replaceChildren(); this.last = null; }
 
-  hear(sim: Simulator) {
-    if (this.list.childElementCount) this.add("answer", "The app started again.");
-    this.warned = 0;
+  hear(sim: Simulator, from: string, again: boolean) {
+    if (again) this.add("answer", `${from}The app started again.`);
     const before = sim.onPrint;
     sim.onPrint = (line) => {
       before?.(line);
       const at = sim.vm.frames.at(-1), place = at && lineFor(sim.prg, at.pc);
-      this.add("log", line.text, place ? { file: place.file, line: place.line } : undefined, line.ms);
+      this.add("log", from + line.text, place ? { file: place.file, line: place.line } : undefined, line.ms);
     };
   }
 
   update(sim: Simulator) {
-    for (; this.warned < sim.reportedWarnings.length; this.warned++) {
-      const w = sim.reportedWarnings[this.warned]!;
-      this.add("warning", w.text, undefined, w.ms);
-    }
+    const { reportedWarnings } = sim;
+    for (const w of reportedWarnings.slice(this.warned.get(sim) ?? 0)) this.add("warning", w.text, undefined, w.ms);
+    this.warned.set(sim, reportedWarnings.length);
   }
 
   crashed(sim: Simulator) {

@@ -12,10 +12,11 @@ import type { Simulator } from "../src/sim/sim.ts";
 import { storageKey, storedKey } from "../src/toybox/ui.ts";
 import { MChar, MFloat, MLong } from "../src/vm/values.ts";
 import { typeName } from "../src/web/debug/objects.ts";
+import { handlesMenu } from "../src/web/app-facts.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, type WebExportOptions } from "../src/web/export.ts";
 import { parseControls, readSettings, watchShop } from "../src/web/settings.ts";
-import { handlesMenu, type Player } from "../src/web/player.ts";
+import type { Player } from "../src/web/player.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const CLI = join(ROOT, "src", "cli.ts");
@@ -25,8 +26,8 @@ const prgs: Record<string, string> = {};
 let openApp: (packed: string) => Player;
 
 beforeAll(async () => {
-  for (const name of ["basic", "semantics", "zones", "textpicker", "processes"]) {
-    const r = await buildAsync(join(ROOT, "fixtures", name), {});
+  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "tictactoe"]) {
+    const r = await buildAsync(join(ROOT, name === "tictactoe" ? "demos" : "fixtures", name), {});
     if (!r.ok) throw new Error(r.raw);
     prgs[name] = r.prg;
   }
@@ -150,6 +151,38 @@ test("a font drawn as Roboto keeps the line height and digit width of Garmin's",
 test("a glyph whose strokes overlap has no hole where they cross", () => {
   const { alpha, w, h } = new Font({ file: join(ciqHome(), "Fonts", "Roboto-Medium.ttf"), emPx: 90 }).glyph("+".codePointAt(0)!);
   expect(alpha![(h >> 1) * w + (w >> 1)]).toBe(255);
+});
+
+test("two watches in a page play each other over ANT, and one that leaves is missed", async () => {
+  const { packed, result } = await exported("tictactoe", { page: { watches: 2 } });
+  expect(result.watches).toBe(2);
+  const player = openApp(packed), visitor = { epochS: 1.8e9, timezone: "UTC", randomSeed: SEED };
+  const host = player.launch(visitor);
+  host.start();
+  host.runFor(3000);
+  const guest = player.launch(visitor, host);
+  host.group = guest.group = [host, guest];
+  guest.start();
+  expect(guest.timeS()).toBe(host.timeS());
+  host.keyDown("enter")();
+  guest.keyDown("down")();
+  host.runFor(2000);
+  host.touchDown(232, 243).lift();
+  host.runFor(1000);
+  expect(lines(host)).toContain("O joined");
+  expect(lines(guest)).toContain("joined X");
+  const cross = (sim: Simulator) => sim.screenshot().px[243 * sim.profile.width + 232]! & 0xffffff;
+  expect(cross(host)).toBeGreaterThan(0);
+  expect(cross(guest)).toBe(cross(host));
+  host.air.leave(host);
+  host.runFor(5000);
+  expect(lines(guest)).toContain("lost X, looking again");
+});
+
+test("a page offers a second watch only for an app that uses ANT", async () => {
+  expect((await exported("basic")).result.watches).toBeUndefined();
+  expect((await exported("tictactoe")).result.watches).toBe(1);
+  expect(exported("basic", { page: { watches: 2 } })).rejects.toThrow("Ant permission");
 });
 
 test("--url adds a link preview whose picture sits beside the page", async () => {

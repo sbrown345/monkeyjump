@@ -67,6 +67,15 @@ export interface AntChannel {
 // shares one, and a run without peers has one to itself.
 export class AntAir {
   channels: AntChannel[] = [];
+
+  leave(sim: Simulator) {
+    for (const c of this.channels) {
+      if (c.sim !== sim) continue;
+      c.open = false;
+      c.generation++;
+    }
+    this.channels = this.channels.filter((c) => c.sim !== sim);
+  }
 }
 
 const periodUs = (c: Config) => Math.round((c.messagePeriod / 32768) * 1e6);

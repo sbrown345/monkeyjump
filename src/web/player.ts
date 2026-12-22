@@ -17,11 +17,7 @@ export interface Visitor {
 
 export interface Player {
   info: AppInfo;
-  launch(visitor: Visitor): Simulator;
-}
-
-export function handlesMenu({ prg, vm }: Simulator): boolean {
-  return [...prg.classdefs.values()].some((c) => c.fields.some((f) => vm.symName(f.sym) === "onMenu"));
+  launch(visitor: Visitor, beside?: Simulator): Simulator;
 }
 
 export function openApp(packed: string): Player {
@@ -34,11 +30,12 @@ export function openApp(packed: string): Player {
   for (const font of profile.fonts) font.file = join(fontDir, font.file);
   return {
     info,
-    launch({ epochS, timezone, randomSeed, storage = info.storage }) {
+    launch({ epochS, timezone, randomSeed, storage = info.storage }, beside) {
       const sim = new Simulator(prg, { profile, ciq: info.ciq, storage, randomSeed, logFile: false });
       if (info.debug) Object.assign(sim.prg, { lines: info.debug.lines, locals: info.debug.locals });
       sim.randomSalt = String(randomSeed);
       sim.epochS = epochS;
+      if (beside) Object.assign(sim, { air: beside.air, clock: beside.clock, epochS: beside.epochS });
       setWatch(sim, "timezone", timezone);
       for (const [key, value] of info.watch ?? []) setWatch(sim, key, value);
       return sim;

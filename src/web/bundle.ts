@@ -7,6 +7,8 @@ export interface AppInfo {
   title: string;
   controls: Record<string, string>;
   storageKey: string;
+  menu: boolean;
+  watches?: 1 | 2;
   profile: Profile;
   api: ApiIndex;
   apiSymbols: [number, string][];

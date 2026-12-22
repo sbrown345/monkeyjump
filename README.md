@@ -598,7 +598,10 @@ One recording is measured (8 kHz mono LPCM, `:windowSize` 8000, on a fenix 9 Pro
 
 [![White selects a queen move in Rooklight while Black waits on the other simulated watch.](assets/rooklight-ant.png)](assets/rooklight-ant.mp4)
 
-[Watch Scholar’s mate on two watches (42-second MP4)](assets/rooklight-ant.mp4). White hosts a table and Black joins it. Follow the taps and notation as each move reaches the other board. Both watches run the release build of Rooklight in `mj`. The physical ANT connection still needs a test on two watches.
+[Watch Scholar’s mate on two watches (42-second MP4)](assets/rooklight-ant.mp4). White hosts a table and Black joins it. Follow the taps and notation as each move reaches the other board. Both watches run the release build of Rooklight in `mj`.
+
+> [!WARNING]
+> Multiplayer has only ever run in the simulator. Nobody has tried it on two real watches yet, so expect surprises with pairing, range, dropped messages and timing.
 
 `--peer APP` runs another watch beside the first, and the two share an ANT radio, so apps that talk over `Ant.GenericChannel` can be tested against each other. Repeat it for more watches. A step goes to the first watch unless it starts with the watch's number: `2: press down` presses DOWN on the second. `shot` puts every watch side by side, watch 1 on the left; `2: shot b.png` takes one watch alone. Each watch prints its log lines with its number, and the run fails if any watch crashes.
 
@@ -684,6 +687,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 - **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. `Hold: Menu` appears by itself when the app has an `onMenu`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a touch watch the left and right arrow keys hold the sides of the screen.
 - **Icon.** The app's launcher icon sits beside the title and on the browser tab.
 - **Size and shape.** The page lays itself out for the watch it was exported for (`--device`): its screen's size and shape, and only the buttons it has. The Expand button, or `E`, fills the window with the screen, and Full screen, or `F`, the whole display. In full screen the browser keeps `Esc` for itself, so use `Backspace` for Back.
+- **Two watches.** An app with the `Ant` permission gets a **Second watch** button, so you can play both sides of [a game over ANT](#two-watches-over-ant) on one page. `--watches 2`, or `"watches": 2` in `web.json`, opens with both. The keyboard goes to the watch you last touched, or press `1` or `2`. A phone held upright shows one watch at a time. Each keeps its own storage, and the sound is the chosen watch's. Both watches are in the same browser, so two people can't play from two computers. **Nobody has tried ANT multiplayer on two real watches yet**, and the page says so.
 - **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider at the top, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
 - **Where to get it.** The page links to the watch in Garmin's shop. `--get https://apps.garmin.com/…` adds a button to the app itself, in the Connect IQ store, on GitHub or anywhere else.
 - **Your own page.** Put a `web.json` in the app's folder and `mj web` uses it each time (`--page FILE` names another one, and a flag beats the file). Every setting is optional:
@@ -698,6 +702,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
     "links": [{ "text": "Made by me", "url": "https://example.com" }],
     "background": "#17110f",
     "accent": "#ff8a3d",
+    "watches": 1,
     "url": "https://example.com/firebridge/"
   }
   ```
@@ -714,7 +719,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   The bar pauses the app (F8), draws one frame (F9) and slows the watch down. The page then holds the app's whole source, so don't publish it unless the source is public. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API.
 - **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
-- **Not in a page.** Web requests, the phone, ANT, BLE, the microphone and tilt. An app sees a watch with no phone, lying flat.
+- **Not in a page.** Web requests, the phone, ANT sensors, BLE, the microphone and tilt. An app sees a watch with no phone, lying flat.
 - **App types.** A watch app, a watch face and a data field all run. A background service runs when its temporal event falls due, while the page is open and the app hasn't closed. There is no way yet to show a glance, to put a watch face to sleep or to start a data field's activity timer, and a watch face is redrawn only on the minute or when it asks, where an awake watch redraws it every second.
 
 ### Is it in the SDK, on the watch, in mj? `mj has`

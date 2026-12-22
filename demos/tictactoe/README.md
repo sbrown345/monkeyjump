@@ -2,6 +2,9 @@
 
 Noughts and crosses for two watches over ANT. One watch hosts and plays X; the other joins and plays O. Play with a tap on a cell, or move the highlight with UP and DOWN and press START. The host starts a new round with START when one ends.
 
+> [!WARNING]
+> This has only been played on simulated watches. Nobody has tried it on two real ones yet.
+
 ## What to read
 
 - [`source/GameChannel.mc`](source/GameChannel.mc): the host opens a master `Ant.GenericChannel` with a random device number, and the guest opens a slave channel with device number 0, which pairs with any host on the same device type, frequency and network.
@@ -16,4 +19,6 @@ T=demos/tictactoe/bin/TicTacToe.prg
 mj run $T --peer $T "wait 500ms; press enter; 2: press down; wait 1s; tap 232 243; wait 600ms; 2: tap 163 174; wait 600ms; tap 301 174; wait 600ms; 2: tap 232 174; wait 600ms; tap 163 312; wait 600ms; shot out/ttt.png"
 ```
 
-Watch 1 hosts and watch 2 joins, and X wins down the diagonal. The screenshot shows both watches.
+To play both sides in a browser, run `mj web demos/tictactoe out/tictactoe.html` and open the page.
+
+In the script above, watch 1 hosts and watch 2 joins, and X wins down the diagonal. The screenshot shows both watches.

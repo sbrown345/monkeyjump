@@ -52,7 +52,9 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  adds a link preview and writes its picture, the screen after
                                                  script. --seed, --state and --ciq set the watch up as for run.
                                                  Garmin's own fonts are drawn as Roboto; --garmin-fonts keeps
-                                                 them, for a page you don't publish. --debug adds DevTools
+                                                 them, for a page you don't publish. An app that uses ANT gets
+                                                 a button for a second watch, and --watches 2 opens with both.
+                                                 --debug adds DevTools
                                                  to the page, with the app's source in it
   mj perf <app.prg|dir> [script]                 run, then print frame-time breakdown
     --budget MS                                  exit 1 if frame p95 is over MS watch ms
@@ -213,7 +215,7 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug"]);
-const VALUE_FLAGS = new Set(["activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
+const VALUE_FLAGS = new Set(["watches", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -390,7 +392,7 @@ function versionLine(): string {
 const APP_COMMANDS = new Set(["build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
 const RUNS_A_PRG = new Set(["run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
-const WEB_FLAGS = new Set(["name", "controls", "get", "page", "debug", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
+const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "debug", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -575,7 +577,7 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--debug]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--debug]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const prgPath = (await buildFlag(pos[0], device, flags)) ?? Session.resolvePrg(pos[0]);
@@ -589,13 +591,14 @@ async function main() {
         process.exit(2);
       }
       const { exportWeb } = await import("./web/export.ts");
-      const { parseControls, readSettings, SETTINGS_FILE, webAddress } = await import("./web/settings.ts");
+      const { parseControls, readSettings, SETTINGS_FILE, watchCount, webAddress } = await import("./web/settings.ts");
       const own = join(resolve(pos[0]), SETTINGS_FILE);
       const saved = flags.page !== undefined ? readSettings(resolve(String(flags.page))) : existsSync(own) ? readSettings(own) : {};
       const chosen = {
         ...saved,
         ...(flags.get !== undefined && { get: webAddress("--get", String(flags.get)) }),
         ...(flags.url !== undefined && { url: webAddress("--url", String(flags.url)) }),
+        ...(flags.watches !== undefined && { watches: watchCount("--watches", Number(flags.watches)) }),
         controls: { ...saved.controls, ...(flags.controls !== undefined && parseControls(String(flags.controls), s.sim.profile)) },
       };
       const page = await exportWeb(s.sim, pos[1]!, {
@@ -611,6 +614,7 @@ async function main() {
       else {
         console.log(`wrote ${page.path} (${(page.bytes / 1e6).toFixed(1)} MB)`);
         if (page.card) console.log(`wrote ${page.card}, the link preview: host it beside the page`);
+        if (page.watches) console.log("warning: the page can link two watches over a simulated ANT radio, which nobody has compared with two real watches");
         for (const f of page.standIns) console.log(`${f.font} is Garmin's, so the page draws it with ${f.drawnWith} (text keeps its height, and digits their width)`);
         if (page.garminFonts.length) console.log(`the page contains Garmin's ${page.garminFonts.join(", ")}: Garmin's SDK licence forbids hosting its files, so keep this page to yourself`);
       }

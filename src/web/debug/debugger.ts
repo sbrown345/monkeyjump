@@ -124,7 +124,7 @@ export class DebugPanel {
   get paused() { return this.tools.stepper.paused; }
   get on() { return !this.root.hidden; }
 
-  hear(sim: Simulator) { this.heard = true; this.console.hear(sim); }
+  hear(sim: Simulator, from: string, again: boolean) { this.heard = true; this.console.hear(sim, from, again); }
 
   private key(e: KeyboardEvent) {
     if (!this.on || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -155,6 +155,11 @@ export class DebugPanel {
     this.attach();
     if (this.on) this.sim().requestUpdate("requestUpdate");
     else { this.freeze(false); this.speed = 1; this.tools.overlay.show(null); }
+  }
+
+  follow(screen: HTMLCanvasElement) {
+    this.tools.overlay.follow(screen);
+    this.restarted();
   }
 
   restarted() {

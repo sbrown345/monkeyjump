@@ -7,6 +7,7 @@ import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
 import { isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
 import { ciqHome, type FontEntry } from "../sim/profile.ts";
 import type { Simulator } from "../sim/sim.ts";
+import { handlesMenu, usesAnt } from "./app-facts.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
 import { controlsOn, DEFAULT_THEME, pageLinks, type PageSettings, readableOn } from "./settings.ts";
 
@@ -30,6 +31,7 @@ export interface WebExportResult {
   path: string;
   bytes: number;
   card?: string;
+  watches?: 1 | 2;
   standIns: { font: string; drawnWith: string }[];
   garminFonts: string[];
 }
@@ -154,8 +156,15 @@ function cardAddress(page: string, image: string): { page: string; image: string
   return { page: url.href, image: new URL(encodeURIComponent(image), url).href };
 }
 
+function watchesFor(sim: Simulator, asked: 1 | 2 | undefined): 1 | 2 | undefined {
+  if (usesAnt(sim)) return asked ?? 1;
+  if (asked === 2) throw new Error("two watches in a page talk over ANT, and this app doesn't have the Ant permission");
+  return undefined;
+}
+
 export function packWebApp(sim: Simulator, o: WebExportOptions) {
   const { prg, profile } = sim;
+  const watches = watchesFor(sim, o.page?.watches);
   const { system, embedded, standIns, garminFonts } = chooseFonts(sim, !!o.garminFonts);
   const app = packApp({
     prg: publicPrg(prg),
@@ -164,6 +173,8 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
       title: o.title,
       controls: controlsOn(profile, o.page?.controls ?? {}),
       storageKey: `mj:${prg.entryPoints[0]?.uuid ?? o.title}`,
+      menu: handlesMenu(sim),
+      watches,
       profile: { ...profile, fonts: system },
       api: sim.api,
       apiSymbols: [...(isReleaseBuild(prg) ? harvestedApiSymbols() : []), ...apiSymbols(profile.id)],
@@ -173,13 +184,13 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
       ...(o.debug && { debug: sources(prg) }),
     },
   });
-  return { app, standIns, garminFonts };
+  return { app, watches, standIns, garminFonts };
 }
 
 export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions): Promise<WebExportResult> {
   const { profile } = sim, { page = {} } = o;
   const path = resolve(out);
-  const { app, standIns, garminFonts } = packWebApp(sim, o);
+  const { app, watches, standIns, garminFonts } = packWebApp(sim, o);
   const cardPath = path.replace(/\.html?$/i, "") + ".png";
   const address = page.url === undefined ? undefined : cardAddress(page.url, basename(cardPath));
   const card = address && [
@@ -207,5 +218,5 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, html);
   if (address) writeFileSync(cardPath, cardImage(sim).toPNG());
-  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), standIns, garminFonts };
+  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), ...(watches && { watches }), standIns, garminFonts };
 }
