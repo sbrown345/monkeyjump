@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ciqHome } from "../sim/profile.ts";
-import { codePc, type LineEntry, type LocalVar, type Prg } from "./reader.ts";
+import { codePc, type LineEntry, type LocalVar, type Prg, VT } from "./reader.ts";
 
 const unescape = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 
@@ -81,6 +81,21 @@ export function enrichPrg(prg: Prg, prgPath: string | null, deviceId: string, bu
   }
   for (const [id, name] of bundled ?? apiSymbols(deviceId)) add(id, name);
   if (!bundled && !prg.symbolIds.has("Toybox_Application")) for (const [id, name] of harvestedApiSymbols()) add(id, name);
+  nameModules(prg, add);
+}
+
+// A release PRG alone doesn't name "globals/Rez", but the field that holds it in "globals" is the API's own symbol Rez.
+function nameModules(prg: Prg, add: (id: number, name: string) => void) {
+  const modules = new Map([...prg.classdefs.values()].filter((c) => c.moduleSym).map((c) => [c.moduleSym, c]));
+  const named = new Set([prg.symbolIds.get("globals") ?? 0]);
+  for (const id of named) {
+    for (const f of modules.get(id)?.fields ?? []) {
+      const name = prg.symbols.get(f.sym);
+      if (f.type !== VT.MODULE || name === undefined) continue;
+      add(f.value, `${prg.symbols.get(id)}/${name}`);
+      named.add(f.value);
+    }
+  }
 }
 
 // The full API symbol table (including generated names like

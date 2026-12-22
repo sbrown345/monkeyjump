@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
@@ -39,3 +39,19 @@ test("device push names the build and points a debug one at the skill", () => {
   expect(buildNote(debug).note).toContain("skills/monkeyjump/release-build.md");
   expect(buildNote(join(temp, "missing.prg"))).toEqual({});
 });
+
+test("a release PRG on its own fills a constant list of resources, as an exported page needs", () => {
+  const app = join(temp, "list"), built = join(temp, "list.prg"), alone = join(temp, "alone.prg");
+  cpSync(fixture, app, { recursive: true, filter: (path) => !path.includes("/bin") });
+  writeFileSync(join(app, "source", "List.mc"), "const RESOURCES = [Rez.Strings.AppName];\nfunction firstResource() as Toybox.Lang.String { return Toybox.Application.loadResource(RESOURCES[0]) as Toybox.Lang.String; }\n");
+  expect(buildCold(app, { out: built, release: true }).errors).toEqual([]);
+  copyFileSync(built, alone);
+  const [named, bare] = [built, alone].map((prg) => {
+    const session = new Session(prg, {});
+    session.start();
+    const { vm } = session.sim;
+    return [...vm.globals.members.values()].flatMap((v) => (Array.isArray(v) && v.length ? [v.map((x) => typeof x)] : []));
+  });
+  expect(named).toEqual([["number"]]);
+  expect(bare).toEqual(named);
+}, 120_000);

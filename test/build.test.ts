@@ -80,3 +80,16 @@ test("lint lets an app build Position.Location values without Positioning, and w
     rmSync(dir, { recursive: true, force: true });
   }
 }, 120_000);
+
+test("an expression three thousand terms long compiles", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-long-"));
+  try {
+    cpSync(join(import.meta.dir, "..", "fixtures", "arity"), dir, { recursive: true, filter: (p) => !p.includes("/bin") });
+    writeFileSync(join(dir, "source", "Long.mc"), `function long(n as Toybox.Lang.Number) as Toybox.Lang.Number { return ${Array(3000).fill("n").join(" + ")}; }\n`);
+    const built = buildCold(dir, { out: join(dir, "bin", "A.prg") });
+    expect(built.raw).not.toContain("StackOverflowError");
+    expect(built.ok).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);

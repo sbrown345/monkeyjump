@@ -16,6 +16,8 @@ import { dirname, join } from "node:path";
 
 const CACHE = join(import.meta.dir, "..", "..", ".cache");
 const SOURCE = join(import.meta.dir, "MonkeycDaemon.java");
+// monkeyc recurses down a long expression, and Java's 1 MB default overflows on the largest apps.
+export const JAVA_STACK = "-Xss64m";
 const BUILD_TIMEOUT_MS = 5 * 60_000;
 // A socket path must fit sun_path: 104 bytes on macOS, 108 on Linux.
 const MAX_SOCKET_PATH = 100;
@@ -26,7 +28,7 @@ export function warmEnabled(): boolean {
 
 /** Socket path for this SDK and this daemon source, so an SDK or daemon update gets a fresh JVM. */
 export function socketPath(sdk: string): string {
-  const h = createHash("sha1").update(sdk).update(readFileSync(SOURCE)).digest("hex").slice(0, 10);
+  const h = createHash("sha1").update(sdk).update(readFileSync(SOURCE)).update(JAVA_STACK).digest("hex").slice(0, 10);
   const name = `mc-${h}.sock`;
   const inCache = join(CACHE, name);
   return inCache.length <= MAX_SOCKET_PATH ? inCache : join("/tmp", `mj-${process.getuid?.() ?? "user"}`, name);
@@ -82,6 +84,7 @@ function startDaemon(sdk: string, sock: string): void {
       "java",
       [
         "-Xms1g",
+        JAVA_STACK,
         "-Dfile.encoding=UTF-8",
         "-Dapple.awt.UIElement=true",
         "-Djava.security.manager=allow",

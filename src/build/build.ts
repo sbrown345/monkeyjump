@@ -8,7 +8,7 @@ import { builtForFile, manifestPath } from "../app/project.ts";
 import { basename, join, resolve } from "node:path";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
 import { ensureDevKey } from "./keys.ts";
-import { monkeycWarm } from "./warm.ts";
+import { JAVA_STACK, monkeycWarm } from "./warm.ts";
 
 export type BuildResult = ({ ok: true; prg: string } | { ok: false; prg?: undefined }) & {
   ms: number;
@@ -148,7 +148,7 @@ function newHasSites(dir: string): Diag[] {
 }
 
 function cold(p: Prepared, javaHeap?: string): { status: number | null; raw: string } {
-  const env = javaHeap ? { ...process.env, JAVA_TOOL_OPTIONS: `${process.env.JAVA_TOOL_OPTIONS ?? ""} -Xmx${javaHeap}`.trim() } : process.env;
+  const env = { ...process.env, JDK_JAVA_OPTIONS: `${JAVA_STACK} ${process.env.JDK_JAVA_OPTIONS ?? ""}`.trim(), ...(javaHeap && { JAVA_TOOL_OPTIONS: `${process.env.JAVA_TOOL_OPTIONS ?? ""} -Xmx${javaHeap}`.trim() }) };
   const r = spawnSync(join(sdkPath(), "bin", "monkeyc"), p.args, { cwd: p.dir, encoding: "utf8", env, maxBuffer: 256 * 2 ** 20 });
   return { status: r.status, raw: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
