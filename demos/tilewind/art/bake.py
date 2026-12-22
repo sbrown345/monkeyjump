@@ -36,8 +36,8 @@ def save(image, path):
     saver.submit(image.save, path, optimize=True)
 
 
-def fresh(name):
-    folder = RES / name
+def fresh(name, res=RES):
+    folder = res / name
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     return folder
@@ -60,8 +60,8 @@ def packed(c):
     return int(r << 16 | g << 8 | b)
 
 
-def bake_font(library):
-    folder = fresh("fonts")
+def bake_font(library, res=RES):
+    folder = fresh("fonts", res)
     count, high, wide = library.shape
     rows = -(-count // FONT_COLUMNS)
     sheet = np.zeros((rows * FONT_COLUMNS, high, wide), np.uint8)
@@ -85,13 +85,15 @@ def trim(row, start, blank):
     return chr(ord("A") + int(start + inked[0])) + "".join(chr(LETTERS[n]) for n in row[inked[0]:inked[-1] + 1])
 
 
+SWATCHES = '<palette disableTransparency="true">' + "".join("<color>%02x%02x%02x</color>" % index_colour(i) for i in range(256)) + "</palette>"
+
+
 def bake_pictures(base, where, motion, blank):
     folder = fresh("pictures")
     count = len(base)
     shown = T.seen(T.WIDE, T.HIGH, C.VIEW)
     widths = shown.sum(1)
     starts = (shown.shape[1] - widths) // 2
-    swatches = "".join("<color>%02x%02x%02x</color>" % index_colour(i) for i in range(256))
     chunks = -(-count // PER_CHUNK)
     colours = np.array([index_colour(i) for i in range(256)], np.uint8)
     drawables, books = [], []
@@ -110,7 +112,7 @@ def bake_pictures(base, where, motion, blank):
             facts.append([round(v) for v in (zoom * 4096, dx * 16, dy * 16, m["foot"][0] * 2, m["foot"][1] * 2, m["foot"][2])] + [v for s in m["stars"] for v in s])
         save(Image.fromarray(colours[sheet]), folder / f"p{c:03d}.png")
         (folder / f"p{c:03d}.json").write_text(json.dumps([texts, facts], ensure_ascii=False, separators=(",", ":")))
-        drawables.append(f'    <bitmap id="P{c:03d}" filename="p{c:03d}.png" dithering="none"><palette disableTransparency="true">{swatches}</palette></bitmap>')
+        drawables.append(f'    <bitmap id="P{c:03d}" filename="p{c:03d}.png" dithering="none">{SWATCHES}</bitmap>')
         books.append(f'    <jsonData id="T{c:03d}" filename="p{c:03d}.json"/>')
     (folder / "pictures.xml").write_text("<resources>\n<drawables>\n" + "\n".join(drawables) + "\n</drawables>\n<jsonDataResources>\n" + "\n".join(books) + "\n</jsonDataResources>\n</resources>\n")
     return chunks, glyphs / count
@@ -141,7 +143,7 @@ def bake_sprites():
         around = solid.copy()
         for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
             around |= np.roll(solid, step, axis)
-        rgb = np.rint(cell[..., :3] / 255 * 9 + (C.THRESHOLD[:size, :size, None] - 0.5) * 0.6) / 9 * 255
+        rgb = np.rint(cell[..., :3] / 255 * 9 + (C.threshold((size, size))[..., None] - 0.5) * 0.6) / 9 * 255
         out = np.zeros((size, size, 4), np.uint8)
         out[solid, :3] = np.clip(rgb[solid], 0, 255)
         out[around & ~solid, :3] = (28, 24, 44)
@@ -165,6 +167,11 @@ def bake_icon(sheet, base, ink, motion):
     crop.resize((60, 60), 1).save(RES / "sprites" / "icon.png", optimize=True)
 
 
+def cycles():
+    """Runs of palette entries that turn: where each starts and how long it is."""
+    return [[P.INDEX["water", 0, 0], P.WATER_PHASES], [P.INDEX["water", 1, 0], P.WATER_PHASES], [P.INDEX["fall", 0], P.FALL_PHASES], [P.INDEX["pad", 0], P.PAD_PHASES]]
+
+
 def bake_code(chunks):
     level = C.LEVEL
     names = list(level["nodes"])
@@ -176,7 +183,6 @@ def bake_code(chunks):
         back = next((k for k, o in enumerate(edges) if (o["a"], o["b"]) == (e["b"], e["a"]) and not e["fly"] and not o["fly"]), -1)
         rows.append([names.index(e["a"]), names.index(e["b"]), turn(e["leave"]), turn(e["arrive"]), e["first"], e["count"], int(e["fly"]), back])
     spots = [[s["edge"], s["at"], -1 if s["back"] is None else s["back"], int(s["high"]), round(s["side"] * 100)] for s in stars]
-    cycles = [[P.INDEX["water", 0, 0], P.WATER_PHASES], [P.INDEX["water", 1, 0], P.WATER_PHASES], [P.INDEX["fall", 0], P.FALL_PHASES], [P.INDEX["pad", 0], P.PAD_PHASES]]
     fields = lambda kind, names: "\n".join(f"const {kind}_{n} = {k};" for k, n in enumerate(names))
     mc = lambda v: json.dumps(v).replace("], [", "],\n    [")
     refs = lambda kind, letter: ",\n    ".join(", ".join(f"Rez.{kind}.{letter}{c:03d}" for c in range(a, min(a + 8, chunks))) for a in range(0, chunks, 8))
@@ -202,7 +208,7 @@ const LANE_UNITS = 100.0;
 const STARS = [
     {mc(spots)[1:-1]}
 ] as Array<Array<Number>>;
-const PALETTE_CYCLES = {json.dumps(cycles)} as Array<Array<Number>>;
+const PALETTE_CYCLES = {json.dumps(cycles())} as Array<Array<Number>>;
 
 function pictureSheets() as Array<ResourceId> {{
     return [

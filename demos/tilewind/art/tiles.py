@@ -54,9 +54,11 @@ def nearest(points, centres, step=8192):
     return torch.cat(best), torch.cat(far).clamp(min=0)
 
 
-def learn(ink, wide, high, count):
+def learn(tiles, count):
+    """A library of `count` tiles, and which of them stands in for each of `tiles`."""
     torch.manual_seed(1)
-    tiles = torch.from_numpy(cut(ink, wide, high)).cuda()
+    _, high, wide = tiles.shape
+    tiles = torch.from_numpy(tiles).cuda()
     key = (tiles.flatten(1).double() * torch.rand(wide * high, dtype=torch.float64, device="cuda")).sum(1)
     _, back, times = torch.unique(key, return_inverse=True, return_counts=True)
     first = torch.empty(len(times), dtype=torch.long, device="cuda")
@@ -100,12 +102,12 @@ if __name__ == "__main__":
     if "compare" in sys.argv:
         shown = seen(4, 4, ink.shape[1])
         for wide, high in ((12, 12), (12, 16), (16, 16), (16, 8), (20, 8), (24, 8)):
-            library, where = learn(ink, wide, high, POOL_BYTES // glyph_bytes(high))
+            library, where = learn(cut(ink, wide, high), POOL_BYTES // glyph_bytes(high))
             again = rebuild(library, where, len(ink), ink.shape[1])
             off = np.abs(blurred(again) - blurred(ink))[:, shown]
             print(f"tile {wide}x{high}  library {len(library):5}  glyphs {seen(wide, high, ink.shape[1]).sum():3}  rows {ink.shape[1] // high}  "
                   f"wrong pixels {(again != ink).mean():.3f}  tone error {off.mean():.4f} p99 {np.percentile(off, 99):.3f}  maps {len(where) * 3 / 1e6:.2f} MB", flush=True)
     else:
-        library, where = learn(ink, WIDE, HIGH, POOL_BYTES // glyph_bytes(HIGH))
+        library, where = learn(cut(ink, WIDE, HIGH), POOL_BYTES // glyph_bytes(HIGH))
         np.savez_compressed(OUT / "tiles.npz", library=library, where=where.reshape(len(ink), -1).astype(np.uint16))
         print(len(library), "tiles", where.shape)

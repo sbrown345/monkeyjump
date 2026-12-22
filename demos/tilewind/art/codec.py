@@ -29,8 +29,6 @@ MATERIALS = ["sky", "terrain", "water", "fall", "foam", "leaf", "leaf2", "pine",
              "window", "lamp", "iron", "cave", "crystalA", "crystalB", "crystalC", "cloud", "pad", "flowerA", "flowerB", "sail", "stripe", "island", "beacon"]
 M = {n: i for i, n in enumerate(MATERIALS)}
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
-THRESHOLD = np.tile((BAYER + 0.5) / 16, (VIEW // 4, VIEW // 4))
-BLOCK_THRESHOLD = np.kron(np.tile((BAYER + 0.5) / 16, (VIEW // BLOCK // 4 + 1,) * 2)[:VIEW // BLOCK, :VIEW // BLOCK], np.ones((BLOCK, BLOCK)))
 
 DATA = dict(np.load(OUT / "world.npz"))
 LEVEL = json.loads((OUT / "level.json").read_text())
@@ -44,6 +42,13 @@ INK = P.ink_colour(REFERENCE_HOUR)
 def grid(values, x, y):
     at = np.stack([(y + W.EXTENT) / W.CELL, (x + W.EXTENT) / W.CELL])
     return map_coordinates(values, at, order=1, mode="nearest")
+
+
+def threshold(shape, coarse=1):
+    """An ordered dither for a picture of this shape, in steps of `coarse` pixels."""
+    high, wide = shape
+    y, x = np.arange(high) // coarse % 4, np.arange(wide) // coarse % 4
+    return (BAYER[np.ix_(y, x)] + 0.5) / 16
 
 
 def noise(x, y):
@@ -75,9 +80,9 @@ STARS = STARS[(P.sky_bin(np.degrees(np.arcsin(STARS[:, 2]))) == P.STAR_BIN) & (S
 SUN_AZIMUTH = np.array([0.0, -1.0])
 
 
-def classify(frame, pos, normal, mat, direct, ao):
-    """For every pixel its palette entry, its colour in reference light and how much light reaches it."""
-    d = rays(frame)
+def classify(frame, d, pos, normal, mat, direct, ao):
+    """For every pixel its palette entry, its colour in reference light and how much light reaches it. `d` is where each pixel looks."""
+    fine = threshold(mat.shape)
     eye = np.array(frame["pos"])
     depth = np.linalg.norm(pos - eye, axis=-1)
     depth[mat == 0] = 1e4
@@ -92,7 +97,7 @@ def classify(frame, pos, normal, mat, direct, ao):
 
     elevation = np.degrees(np.arcsin(np.clip(d[..., 2], -1, 1)))
     k = P.sky_bin(elevation)
-    lean = d[..., 0] + 0.3 * (BLOCK_THRESHOLD - 0.5)
+    lean = d[..., 0] + 0.3 * (threshold(mat.shape, BLOCK) - 0.5)
     side = (np.abs(lean) > 0.35).astype(int)
     sky = np.array([[P.INDEX["sky", a, b] for b in range(2)] for a in range(P.SKY_BINS)])[k, side]
     for s in range(P.SUN_SPOTS):
@@ -139,13 +144,13 @@ def classify(frame, pos, normal, mat, direct, ao):
     for lx, ly, lz, reach in lamps:
         q = np.sqrt((x - lx) ** 2 + (y - ly) ** 2 + (z - lz) ** 2)
         glow = np.maximum(glow, np.clip(1.25 - q / reach, 0, 1))
-    glow = glow + 0.10 * (THRESHOLD - 0.5)
+    glow = glow + 0.10 * (fine - 0.5)
     for name in P.LAMPLIT:
         first = P.INDEX["lit", name, 0]
         mine = (entries >= first) & (entries < first + len(P.bins(P.NORMALS[name]))) & (mat != 0) & (glow > 0.28)
         entries[mine] = np.where(glow[mine] > 0.62, P.INDEX["lamp", name, 0], P.INDEX["lamp", name, 1])
 
-    far = (depth > 44 + 5 * (THRESHOLD - 0.5)) & ~miss
+    far = (depth > 44 + 5 * (fine - 0.5)) & ~miss
     for name, members in (("grassA", ("grassA", "grassB")), ("leaf", ("leaf", "leaf2", "pine")), ("rock", ("rock", "sand", "stone")), ("cloud", ("cloud", "foam", "sail"))):
         for member in members:
             first = P.INDEX["lit", member, 0]
@@ -169,7 +174,7 @@ def classify(frame, pos, normal, mat, direct, ao):
         e = np.where(shallow, P.INDEX["water", 0, 0], P.INDEX["water", 1, 0]) + p
         q = depth[wet]
         for limit, name in ((34, 0), (70, 1), (150, 2)):
-            e = np.where(q + 14 * (THRESHOLD[wet] - 0.5) > limit, P.INDEX["sea", name], e)
+            e = np.where(q + 14 * (fine[wet] - 0.5) > limit, P.INDEX["sea", name], e)
         e = np.where((shore < 0.32 + 0.12 * noise(wx * 3, wy * 3)) & ~brook & (q < 60), P.INDEX["lit", "foam", 0], e)
         entries[wet] = e
         light[wet] = 0.62 + 0.38 * reaches[wet]
@@ -231,11 +236,12 @@ def classify(frame, pos, normal, mat, direct, ao):
     return entries, colour, light
 
 
-def encode(entries, colour, light):
-    """The best single material for each block, then the ink that brings every pixel nearest its colour."""
+def encode(entries, colour, light, faintest=0.1):
+    """The best single material for each block, then the ink that brings every pixel nearest its colour. Leaves out ink fainter than `faintest`."""
     target = INK + (colour - INK) * light[..., None]
-    n = VIEW // BLOCK
-    cut = lambda a: a.reshape(n, BLOCK, n, BLOCK, -1).swapaxes(1, 2).reshape(n * n, BLOCK * BLOCK, -1)
+    high, wide = entries.shape
+    down, across = high // BLOCK, wide // BLOCK
+    cut = lambda a: a.reshape(down, BLOCK, across, BLOCK, -1).swapaxes(1, 2).reshape(down * across, BLOCK * BLOCK, -1)
     options, wanted = cut(entries)[..., 0], cut(target)
     span = TABLE[options] - INK
     a = 1 - np.einsum("bpc,bkc->bkp", wanted - INK, span) / np.maximum((span ** 2).sum(-1), 1)[..., None]
@@ -243,11 +249,11 @@ def encode(entries, colour, light):
     made = INK + span[:, :, None] * (1 - a[..., None])
     error = ((made - wanted[:, None]) ** 2).sum((-1, -2))
     best = error.argmin(1)
-    rows = np.arange(n * n)
-    base = options[rows, best].reshape(n, n).astype(np.uint8)
-    ink = a[rows, best].reshape(n, n, BLOCK, BLOCK).swapaxes(1, 2).reshape(VIEW, VIEW)
-    ink = np.where(ink < 0.1, 0, np.rint(ink * 9) / 9)
-    return base, np.floor(ink * 3 + THRESHOLD * 0.999).astype(np.uint8).clip(0, 3)
+    rows = np.arange(down * across)
+    base = options[rows, best].reshape(down, across).astype(np.uint8)
+    ink = a[rows, best].reshape(down, across, BLOCK, BLOCK).swapaxes(1, 2).reshape(high, wide)
+    ink = np.where(ink < faintest, 0, np.rint(ink * 9) / 9)
+    return base, np.floor(ink * 3 + threshold(entries.shape) * 0.999).astype(np.uint8).clip(0, 3)
 
 
 def project(frame, points):
@@ -333,7 +339,7 @@ def stars_in(frame, depth):
 def layers(i):
     frame = LEVEL["frames"][i]
     pos, normal, mat, direct, ao = read(OUT / "raw" / f"{i:04d}.exr")
-    base, ink = encode(*classify(frame, pos, normal, mat, direct, ao))
+    base, ink = encode(*classify(frame, rays(frame), pos, normal, mat, direct, ao))
     depth = np.where(mat == 0, 1e4, np.linalg.norm(pos - frame["pos"], axis=-1))
     foot, ahead = project(frame, frame["player"])
     return base, ink, dict(motion=motion(i, pos, mat), foot=(*foot, W.FOCAL / ahead), stars=stars_in(frame, depth))

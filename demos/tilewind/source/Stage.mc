@@ -7,7 +7,6 @@ const CANVASES = 3;
 const ROWS = VIEW_SIDE / TILE_HIGH;
 // Text in a bitmap font lands one pixel below the place it is given.
 const TEXT_TOP = -1;
-const PIXEL = 2;
 const PEEL_ALL = 0;
 const PEEL_COLOUR = 1;
 const PEEL_INK = 2;

@@ -20,6 +20,7 @@ monkeyjump's `demos/` folder holds complete apps, each written around what the f
 | Sprite stacking, Mode 7 floor and ceiling, wave reflections, road hills, a jointed boss, palette-cycled water | [MJ Mirage 2](https://github.com/sbrown345/monkeyjump/tree/main/demos/mirage2) | its README |
 | Side-scrolling run-and-gun with ≤64×64 partial-alpha sprites, tap-to-shoot, layered explosions and A/B ping-pong WAV SFX | [MJ Firebridge](https://github.com/sbrown345/monkeyjump/tree/main/demos/firebridge) | `source/FirebridgeScene.mc`, `bake.ts` |
 | Walking and flying through a Blender level from pre-rendered keyframes: a tile library kept as a font, a colour layer relit by its palette, zooming and sliding between pictures | [MJ Tilewind](https://github.com/sbrown345/monkeyjump/tree/main/demos/tilewind) | its README, then `source/Stage.mc` and `art/codec.py` |
+| Walking freely through a pre-rendered 3D place: a 360° panorama per spot, bent by a depth mesh to hide the change from one to the next | [MJ Tilewind Town](https://github.com/sbrown345/monkeyjump/tree/main/demos/tilewind-town) | its README, then `source/Stage.mc` and `source/Ring.mc` |
 | Two watches playing a game over ANT | [Tic-tac-toe](https://github.com/sbrown345/monkeyjump/tree/main/demos/tictactoe) | `source/GameChannel.mc`, `source/TicTacToeView.mc` and the README’s `--peer` replay |
 | Pairing a watch with a backend and syncing both ways | [convex-sync](https://github.com/sbrown345/monkeyjump/tree/main/demos/convex-sync) | its README, then [watch-security.md](watch-security.md) |
 

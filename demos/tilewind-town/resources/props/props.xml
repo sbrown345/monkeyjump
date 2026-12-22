@@ -1,0 +1,5 @@
+<drawables>
+    <bitmap id="LanternPost" filename="post.png" dithering="none"/>
+    <bitmap id="LanternGlass" filename="glass.png" dithering="none"/>
+    <bitmap id="TownIcon" filename="icon.png"/>
+</drawables>

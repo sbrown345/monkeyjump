@@ -6,6 +6,7 @@ blender -b --factory-startup --python demos/tilewind/art/scene.py -- frames SHAR
 blender -b --factory-startup --python demos/tilewind/art/scene.py -- still NAME map|FRAME,FRAME [size]
 
 `camera` pulls the camera of each keyframe in front of whatever blocks its view of Pip, and deletes the passes that went stale.
+It also writes lights.json, where the lamps and crystals are.
 `frames` writes material, position, normal and light passes to out/tilewind/raw/NNNN.exr.
 """
 import json
@@ -529,7 +530,6 @@ def build(preview=False):
     cam.data.clip_end = 700
     bpy.context.collection.objects.link(cam)
     bpy.context.scene.camera = cam
-    (OUT / "lights.json").write_text(json.dumps(lights))
     return cam
 
 
@@ -595,6 +595,21 @@ def cycles(size, samples):
     return scene
 
 
+def passes(scene):
+    """Writes what the codec reads: one sample point a pixel for the shapes, and light without bounces."""
+    scene.cycles.pixel_filter_type = "BOX"
+    scene.cycles.filter_width = 0.01
+    scene.cycles.max_bounces = 0
+    layer = bpy.context.view_layer
+    for name in ("position", "normal", "material_index", "ambient_occlusion", "diffuse_direct"):
+        setattr(layer, f"use_pass_{name}", True)
+    layer.use_pass_combined = False
+    scene.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
+    scene.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
+    scene.render.image_settings.color_depth = "32"
+    scene.render.image_settings.exr_codec = "ZIP"
+
+
 if __name__ == "__main__":
     mode = ARGS[0]
     if mode == "save":
@@ -604,6 +619,7 @@ if __name__ == "__main__":
     elif mode == "camera":
         build()
         clear_view()
+        (OUT / "lights.json").write_text(json.dumps(lights))
     elif mode == "still":
         cam = build(preview=True)
         scene = cycles(int(ARGS[3]) if len(ARGS) > 3 else 480, 48)
@@ -625,17 +641,7 @@ if __name__ == "__main__":
         every = int(ARGS[3]) if len(ARGS) > 3 else 1
         cam = build()
         scene = cycles(LEVEL["view"], 24)
-        scene.cycles.pixel_filter_type = "BOX"
-        scene.cycles.filter_width = 0.01
-        scene.cycles.max_bounces = 0
-        layer = bpy.context.view_layer
-        for name in ("position", "normal", "material_index", "ambient_occlusion", "diffuse_direct"):
-            setattr(layer, f"use_pass_{name}", True)
-        layer.use_pass_combined = False
-        scene.render.image_settings.media_type = "MULTI_LAYER_IMAGE"
-        scene.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
-        scene.render.image_settings.color_depth = "32"
-        scene.render.image_settings.exr_codec = "ZIP"
+        passes(scene)
         (OUT / "raw").mkdir(exist_ok=True)
         for i in range(0, len(LEVEL["frames"]), every):
             path = OUT / "raw" / f"{i:04d}.exr"

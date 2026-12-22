@@ -9,6 +9,7 @@ const NODE_PICTURES = YAWS * 7;
 const WALK_MS = 100;
 const FLY_MS = 95;
 const TURN_MS = 95;
+const CYCLE_MS = 110;
 const ABOUT_MS = 260;
 const LOOK_AHEAD = 7;
 const ROWS_WAITING = 8;
@@ -27,7 +28,7 @@ enum Goal {
 }
 
 class Trip {
-    var daylight as Daylight = new Daylight();
+    var daylight as Daylight = new Daylight(CYCLE_MS);
     var stage as Stage;
     var pip as Pip = new Pip();
     private var mSigns as Signs;
