@@ -7,6 +7,7 @@ import { Gamepads } from "./gamepad.ts";
 import { readKnob } from "./knobs.ts";
 import type { Visitor } from "./launch.ts";
 import { type KeyTarget, pageKeys, SIDES } from "./keys.ts";
+import { Keyboard, keyLabels } from "./keyboard.ts";
 import { WebLink } from "./link.ts";
 import { type Pose, Tilt } from "./motion.ts";
 import { fromBase64 } from "./bundle.ts";
@@ -24,6 +25,9 @@ const MAX_LAG_MS = 250;
 const STEP_AT_MOST_US = 500_000;
 const VOLUME_KEY = "mj-volume";
 const FIRST_VOLUME = 50;
+const KEYBOARD_KEY = "mj-keyboard";
+const PAGE_FOR_KEYBOARD_AND_FULL_WATCH = { width: 900, height: 1130 };
+const PAGE_FOR_KEYBOARD = { width: 700, height: 600 };
 const NOTE_MS = 6000;
 const TILT_PX = 104;
 const MARK_EVERY_US = 500_000;
@@ -110,6 +114,10 @@ let pose: Pose | null = null;
 const tilt = new Tilt((next) => { pose = next; lie(selected); });
 const tiltControl = info.tiltControl ? new TiltView(TILT_PX, profile.round, profile.width / profile.height, { turn: (by) => tilt.dragBy(by), end: () => tilt.letGo() }) : null;
 if (tiltControl) tiltControl.root.id = "tilt";
+const labels = keyLabels(profile, keys, info.controls, info.icons ?? {});
+const keyboard = new Keyboard();
+const keyboardSwitch = byId("show-keyboard", HTMLButtonElement);
+keyboardSwitch.before(keyboard.root);
 let selected = addSeat(firstRoot);
 const debug = info.debug && new DebugPanel({
   info, packed, deck, said,
@@ -281,6 +289,7 @@ function showSeats() {
   second.ariaPressed = String(two);
   chooser.hidden = !two;
   for (const only of document.querySelectorAll<HTMLElement>("#choose-keys, .untried")) only.hidden = !two;
+  drawKeyboard();
   for (const [i, seat] of seats.entries()) {
     seat.root.classList.toggle("selected", seat === selected);
     chooser.children[i]!.ariaPressed = String(seat === selected);
@@ -491,6 +500,32 @@ record.addEventListener("click", () => void film());
 byId("picture", HTMLButtonElement).addEventListener("click", picture);
 byId("restart", HTMLButtonElement).addEventListener("click", () => restartByHand(selected));
 
+function drawKeyboard() {
+  keyboard.show(labels, {
+    p: "Picture", e: "Expand", m: "Mute", "-": "Quieter", "=": "Louder",
+    ...(Clip.supported && { r: "Record" }),
+    ...(document.fullscreenEnabled && { f: "Full screen" }),
+    ...(tiltControl && { w: "Tilt", a: "Tilt", s: "Tilt", d: "Tilt" }),
+    ...(seats.length > 1 && { 1: "Watch 1", 2: "Watch 2" }),
+  });
+}
+
+function fitKeyboard() {
+  const { clientWidth, clientHeight } = byId("page", HTMLDivElement), fits = ({ width, height }: { width: number; height: number }) => clientWidth >= width && clientHeight >= height;
+  const offered = !matchMedia("(pointer: coarse)").matches && fits(PAGE_FOR_KEYBOARD);
+  const shown = offered && recall(KEYBOARD_KEY, (saved) => saved === "shown", fits(PAGE_FOR_KEYBOARD_AND_FULL_WATCH));
+  keyboard.root.hidden = !shown;
+  keyboardSwitch.hidden = !offered;
+  keyboardSwitch.textContent = shown ? "Hide the keyboard" : "Show the keyboard";
+}
+
+keyboardSwitch.addEventListener("click", () => {
+  remember(KEYBOARD_KEY, () => (keyboard.root.hidden ? "shown" : "hidden"));
+  fitKeyboard();
+  keyboardSwitch.blur();
+});
+new ResizeObserver(fitKeyboard).observe(byId("page", HTMLDivElement));
+
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target !== volume && e.target.matches("input, textarea, select");
 
 document.addEventListener("keydown", (e) => {
@@ -499,6 +534,7 @@ document.addEventListener("keydown", (e) => {
   // Ctrl is Start, so the watch's other keys have to work while it's down. Ctrl with a letter stays the browser's.
   const browserShortcut = e.ctrlKey && (key.length === 1 || !target);
   if (browserShortcut || e.metaKey || e.altKey) return;
+  keyboard.press(key, true);
   if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.closest("#bar, #row, #simulate")) return;
   const shortcut = own ? undefined : SHORTCUTS[key];
   if (shortcut) return e.repeat ? undefined : shortcut();
@@ -514,6 +550,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("keyup", (e) => {
   const key = e.key.toLowerCase();
   tilt.key(key, false);
+  keyboard.press(key, false);
   selected.keyUp(key);
 });
 
@@ -533,6 +570,7 @@ const pads = new Gamepads({
 });
 
 const releaseAll = () => {
+  keyboard.releaseAll();
   tilt.release();
   for (const seat of seats) seat.releaseAll();
 };

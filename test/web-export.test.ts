@@ -22,6 +22,7 @@ import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp, unpackAside } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, packWebApp, type WebExportOptions } from "../src/web/export.ts";
 import { faceKnobs, KNOBS, knobsFor, readKnob, settingOf, travel, turnKnob } from "../src/web/knobs.ts";
+import { keyLabels } from "../src/web/keyboard.ts";
 import { capsFor, fingerAt, pageKeys, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
 import { ownRoutes, parseControls, readSettings, watchShop } from "../src/web/settings.ts";
@@ -310,6 +311,14 @@ test("the watch link searches Garmin's shop for the model alone", () => {
 test("a page offers a menu only for an app that has one", () => {
   const offers = (name: string) => appFacts(new Session(prgs[name]!, { logFile: false }).sim).menu;
   expect({ textpicker: offers("textpicker"), zones: offers("zones") }).toEqual({ textpicker: true, zones: false });
+});
+
+test("the keyboard names what each key does, and leaves out what the watch can't do", () => {
+  const profile = loadProfile(), own = { a: readKeyTarget("left"), k: readKeyTarget("down"), m: readKeyTarget("middle"), t: readKeyTarget("20% 70%") };
+  const labels = keyLabels(profile, pageKeys(own), { left: "Run", down: "Grenade" }, { down: "data:grenade" });
+  expect(labels).toMatchObject({ a: { text: "Run" }, arrowleft: { text: "Run" }, arrowright: { text: "Touch right" }, k: { text: "Grenade", icon: "data:grenade" }, arrowdown: { text: "Grenade" }, enter: { text: "Start" }, m: { text: "Touch" }, t: { text: "Touch" } });
+  const plain = keyLabels({ ...profile, touch: false, buttons: profile.buttons.filter(({ id }) => id !== "up") }, pageKeys({}), {}, {});
+  expect(Object.keys(plain).sort()).toEqual([" ", "arrowdown", "backspace", "control", "enter", "escape"]);
 });
 
 test("web.json puts a picture on a button or a side of the screen, from the app's own folder", async () => {

@@ -163,6 +163,17 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #about:empty { display: none; }
 #about, #hints .touch { color: var(--fg); font-size: 15px; }
 #hints a { color: inherit; }
+#hints:has(#keyboard:not([hidden])) .keys { display: none; }
+#show-keyboard { padding: 3px 12px; border-radius: 99px; background: var(--raised); }
+#show-keyboard:hover { background: var(--hover); }
+#keyboard { display: grid; grid-template: repeat(5, 48px) / repeat(74, minmax(0, 1fr)); width: min(960px, 100%); margin: 4px calc(50% - min(480px, 50%)); }
+#keyboard div { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: end; margin: 2px; padding: 0 1px 3px; overflow: hidden; border-radius: 6px; background: color-mix(in srgb, var(--bg), var(--fg) 7%); font-size: 11px; line-height: 1.05; }
+#keyboard kbd { position: absolute; top: 3px; left: 5px; min-width: 0; padding: 0; border: 0; font-size: 11px; line-height: 1.2; opacity: .65; }
+#keyboard span { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; hyphens: auto; }
+#keyboard img { position: absolute; top: 3px; right: 4px; height: 15px; max-width: 24px; object-fit: contain; }
+#keyboard .used { background: color-mix(in srgb, var(--bg), var(--accent) 42%); box-shadow: inset 0 0 0 1px var(--accent); color: var(--fg); font-weight: 600; letter-spacing: -.02em; }
+#keyboard .used kbd { font-weight: 400; opacity: .9; }
+#keyboard .down { background: var(--accent); color: var(--on-accent); }
 
 .big :is(#hints, #links, #icon, #bar h1) { display: none; }
 .big #bar { justify-content: flex-end; }
@@ -380,6 +391,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <p class="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
     <p class="touch"></p>
     <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys" hidden><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
+    <button id="show-keyboard" hidden></button>
     <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
   </div>
 </div>
