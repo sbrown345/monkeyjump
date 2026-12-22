@@ -11,6 +11,7 @@ import { ApplicationTab } from "./objects.ts";
 import { Overlay, renderingMenu } from "./overlay.ts";
 import { type Edit, Recorder } from "./recorder.ts";
 import { SourcesTab } from "./sources.ts";
+import { StorageTab, type StorageHooks } from "./storage.ts";
 import { Stepper } from "./stepper.ts";
 import { TimeTab } from "./time.ts";
 import type { Tools } from "./tools.ts";
@@ -20,7 +21,7 @@ const LIVE_TREE_EVERY_MS = 250;
 const NARROWEST = 360;
 const ROOM_FOR_WATCH = { right: 380, bottom: 260 };
 const SAVED = "mj-devtools";
-const TABS = { elements: "Elements", console: "Console", sources: "Sources", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application" } as const;
+const TABS = { elements: "Elements", console: "Console", sources: "Sources", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage" } as const;
 type TabName = keyof typeof TABS;
 type Side = "right" | "bottom";
 interface Dock { side: Side; right: number; bottom: number; tab: TabName }
@@ -59,8 +60,9 @@ export class DebugPanel {
   private memory: MemoryTab;
   private layers: LayersTab;
   private application: ApplicationTab;
+  private storage: StorageTab;
 
-  constructor(screen: HTMLCanvasElement, round: boolean, private sim: () => Simulator, files: Record<string, string>) {
+  constructor(screen: HTMLCanvasElement, round: boolean, private sim: () => Simulator, files: Record<string, string>, page: StorageHooks) {
     const stepper = new Stepper(() => this.recorder?.drawnSoFar ?? 0, () => this.freeze(true));
     const overlay = new Overlay(screen, round, {
       hover: (x, y) => { const d = this.elements.pickAt(x, y); overlay.highlight(d && [d], d ? `${d.fn} ${d.call}` : ""); },
@@ -88,7 +90,8 @@ export class DebugPanel {
     this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null));
     this.layers = new LayersTab(round, { freeze: tools.freeze, held: tools.held, source: (file) => tools.files.get(file), openSource: tools.openSource, hover: (draws, name) => overlay.highlight(draws, name) });
     this.application = new ApplicationTab(sim, tools.redraw);
-    this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body };
+    this.storage = new StorageTab(sim, { save: page.save, restart: () => { this.freeze(false); page.restart(); } });
+    this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body, storage: this.storage.body };
     const names = Object.keys(TABS) as TabName[];
     this.tabs = Object.fromEntries(names.map((n) => [n, button(TABS[n], () => this.go(n))])) as Record<TabName, HTMLButtonElement>;
     const speeds = ([["1×", 1], ["¼×", 1 / 4], ["1/20×", 1 / 20]] as const).map(([text, speed]) => button(text, (b) => { this.speed = speed; for (const other of speeds) other.ariaPressed = String(other === b); this.freeze(false); }, "How fast the watch's clock runs"));
@@ -239,5 +242,6 @@ export class DebugPanel {
     if (!this.on) return;
     if (this.dock.tab === "memory") this.memory.show(this.recorder?.latest ?? null);
     if (this.dock.tab === "application") this.application.show();
+    if (this.dock.tab === "storage") this.storage.show();
   }
 }

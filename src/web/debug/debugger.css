@@ -97,6 +97,20 @@
 #mj-devtools .kids { margin-left: 9px; border-left: 1px solid #3c4043; }
 #mj-devtools .application { overflow: auto; padding: 0 12px 16px; }
 
+#mj-devtools .storage { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#mj-devtools .storage .tools input { flex: 1; min-width: 90px; }
+#mj-devtools .storage .rows { overflow: auto; }
+#mj-devtools .storage .head, #mj-devtools .storage .item { display: grid; grid-template-columns: minmax(80px, 1fr) 92px minmax(0, 2.4fr) 60px 28px; align-items: start; padding: 2px 6px 2px 12px; border-bottom: 1px solid #2e3134; }
+#mj-devtools .storage .head { position: sticky; top: 0; z-index: 1; background: #282828; color: #9aa0a6; }
+#mj-devtools .storage .item > span { padding-top: 1px; overflow-wrap: anywhere; color: #9aa0a6; }
+#mj-devtools .storage .item > .key { margin: 0; padding-left: 0; border: 0; color: #7cd5f1; user-select: text; }
+#mj-devtools .storage .item:hover { background: #ffffff0d; }
+#mj-devtools .storage .item button { padding: 1px 4px; opacity: .5; }
+#mj-devtools .storage .item button:hover { opacity: 1; }
+#mj-devtools .storage .add { display: flex; gap: 6px; margin: 0; padding: 7px 12px; border-top: 1px solid #3c4043; }
+#mj-devtools .storage .add input { flex: 1; min-width: 0; }
+#mj-devtools .storage .add input + input { flex: 2.4; }
+
 #mj-devtools .console { display: flex; flex-direction: column; }
 #mj-devtools .messages { flex: 1; overflow: auto; }
 #mj-devtools .message { display: flex; gap: 8px; align-items: baseline; padding: 2px 10px; border-bottom: 1px solid #2e3134; font: 12px/1.5 ui-monospace, monospace; }

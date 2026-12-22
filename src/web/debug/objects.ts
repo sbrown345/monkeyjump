@@ -1,6 +1,6 @@
 import { parseValues, render } from "../../sim/debug.ts";
 import type { Simulator } from "../../sim/sim.ts";
-import { type Fn, isFn, isStr, MClass, MDict, MFloat, MMethod, MModule, MObj, type Value } from "../../vm/values.ts";
+import { type Fn, isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, type Value } from "../../vm/values.ts";
 import { editInPlace, h, plain } from "./dom.ts";
 
 interface Place {
@@ -133,6 +133,17 @@ interface Row extends Place {
   kids: Row[] | null;
 }
 
+export function typeName(v: Value): string {
+  if (v === null) return "null";
+  if (isStr(v)) return "String";
+  if (typeof v === "number") return "Number";
+  if (typeof v === "boolean") return "Boolean";
+  if (v instanceof Uint8Array) return "ByteArray";
+  if (Array.isArray(v)) return `Array (${v.length})`;
+  if (v instanceof MDict) return `Dictionary (${v.size})`;
+  return v instanceof MFloat ? "Float" : v instanceof MLong ? "Long" : v instanceof MDouble ? "Double" : v instanceof MChar ? "Char" : "Object";
+}
+
 const kindOf = (v: Value) => (v === null ? "null" : isStr(v) ? "string" : typeof v === "number" || v instanceof MFloat ? "number" : typeof v === "boolean" ? "boolean" : "object");
 
 export class ObjectTree {
@@ -202,23 +213,18 @@ export class ObjectTree {
 
 export class ApplicationTab {
   private objects: ObjectTree;
-  private saved: ObjectTree;
   readonly body: HTMLElement;
   private of: Simulator | null = null;
-  private savedKeys = "";
 
   constructor(private sim: () => Simulator, changed: () => void) {
     this.objects = new ObjectTree(sim, changed);
-    this.saved = new ObjectTree(sim, changed);
-    const none = h("p", { className: "hint", textContent: "The app has saved nothing." });
-    this.body = h("div", { className: "application" }, h("h3", { textContent: "Objects" }), this.objects.body, h("h3", { textContent: "Storage" }), this.saved.body, none);
+    this.body = h("div", { className: "application" }, h("h3", { textContent: "Objects" }), this.objects.body);
   }
 
   show() {
     const sim = this.sim();
     if (sim !== this.of) {
       this.of = sim;
-      this.savedKeys = "";
       this.objects.set([
         { name: "view", get: () => sim.views.at(-1)?.view ?? null },
         { name: "delegate", get: () => sim.views.at(-1)?.delegate ?? null },
@@ -226,13 +232,6 @@ export class ApplicationTab {
         ...modules(sim).map((m) => ({ name: m.name, get: () => m })),
       ], ["view"]);
     }
-    const keys = [...sim.storage.keys()].join("\n");
-    if (keys !== this.savedKeys) {
-      this.savedKeys = keys;
-      this.saved.set([...sim.storage.keys()].map((k) => ({ name: k, get: () => sim.storage.get(k) ?? null, set: (v) => { sim.storage.set(k, v); } })));
-    }
-    (this.body.lastElementChild as HTMLElement).hidden = keys !== "";
     this.objects.refresh();
-    this.saved.refresh();
   }
 }

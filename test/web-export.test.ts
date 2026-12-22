@@ -7,6 +7,9 @@ import { SECTION } from "../src/prg/reader.ts";
 import { Session } from "../src/session.ts";
 import { loadProfile } from "../src/sim/profile.ts";
 import type { Simulator } from "../src/sim/sim.ts";
+import { storageKey, storedKey } from "../src/toybox/ui.ts";
+import { MChar, MFloat, MLong } from "../src/vm/values.ts";
+import { typeName } from "../src/web/debug/objects.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, type WebExportOptions } from "../src/web/export.ts";
 import { parseControls, readSettings, watchShop } from "../src/web/settings.ts";
@@ -161,6 +164,13 @@ test("web.json says what is wrong with it", () => {
   expect(read({ accent: "red" })).toThrow('"accent" takes a colour');
   expect(read({ get: "javascript:alert(1)" })).toThrow('"get" takes a web address');
   expect(read({ controls: { trigger: "Fire" } })).toThrow('the controls name "trigger"');
+});
+
+test("a storage key reads back as the value it was saved under", () => {
+  const vm = new Session(prgs.basic!, { logFile: false }).sim.vm;
+  const keys = [7, -3, true, "best", "#7", "prop:x", "\\", new MLong(5n), new MFloat(1.5), new MChar(65)];
+  expect(keys.map((k) => vm.str(storedKey(storageKey(k)!)))).toEqual(keys.map((k) => vm.str(k)));
+  expect(keys.map((k) => typeName(storedKey(storageKey(k)!)))).toEqual(keys.map(typeName));
 });
 
 test("the watch link searches Garmin's shop for the model alone", () => {

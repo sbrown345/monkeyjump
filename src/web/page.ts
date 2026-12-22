@@ -58,16 +58,18 @@ function remember(key: string, text: () => string) {
   }
 }
 
+const storageNow = () => Object.fromEntries([...sim.storage].map(([k, v]) => [k, valueToJson(v)]));
+
 function saveStorage() {
-  remember(info.storageKey, () => JSON.stringify(Object.fromEntries([...sim.storage].map(([k, v]) => [k, valueToJson(v)]))));
+  remember(info.storageKey, () => JSON.stringify(storageNow()));
 }
 
-function launch(): Simulator {
+function launch(storage?: Record<string, unknown>): Simulator {
   const next = player.launch({
     epochS: Date.now() / 1000,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     randomSeed: Date.now() & 0x7fffffff,
-    storage: recall(info.storageKey, (saved) => JSON.parse(saved) as Record<string, unknown>, info.storage),
+    storage: storage ?? recall(info.storageKey, (saved) => JSON.parse(saved) as Record<string, unknown>, info.storage),
   });
   next.onPrint = ({ text }) => console.log(text);
   debug?.hear(next);
@@ -75,13 +77,14 @@ function launch(): Simulator {
   return next;
 }
 
-const debug = info.debug && new DebugPanel(screen, profile.round, () => sim, info.debug.files);
+const debug = info.debug && new DebugPanel(screen, profile.round, () => sim, info.debug.files, { save: saveStorage, restart });
 const speaker = new Speaker();
 let sim = launch();
 let startedAt = performance.now();
 let drawn = -1;
 let savedWrites = 0;
 let tickedAt = performance.now();
+let ticking = 0;
 byId("debug", HTMLButtonElement).hidden = !debug;
 byId("debug", HTMLButtonElement).addEventListener("click", () => debug?.toggle());
 
@@ -125,6 +128,11 @@ function show(text: string) {
   message.hidden = false;
 }
 
+function nextTick() {
+  cancelAnimationFrame(ticking);
+  ticking = requestAnimationFrame(tick);
+}
+
 function tick(now: number) {
   if (!message.hidden) return;
   if (debug) startedAt += (now - tickedAt) * (debug.frozen ? 1 : 1 - debug.speed);
@@ -138,7 +146,7 @@ function tick(now: number) {
       paint();
       debug.update();
     }
-    requestAnimationFrame(tick);
+    nextTick();
     return;
   }
   if (now - startedAt - sim.clock / 1000 > MAX_LAG_MS) startedAt = now - sim.clock / 1000;
@@ -169,19 +177,19 @@ function tick(now: number) {
     debug?.crashed();
     show(`${info.title} crashed\n${sim.crash.kind}\n${sim.crash.detail}\n\nTap to restart`);
   } else if (sim.exited) show(`${info.title} closed\n\nTap to open it again`);
-  else requestAnimationFrame(tick);
+  else nextTick();
 }
 
 function restart() {
   speaker.halt();
   releaseAll();
   message.hidden = true;
-  sim = launch();
+  sim = launch(storageNow());
   startedAt = performance.now();
   drawn = -1;
   savedWrites = 0;
   debug?.attach();
-  requestAnimationFrame(tick);
+  nextTick();
 }
 
 const buttonFor = (key: string) => document.querySelector(`[data-key="${key}"]`);
@@ -379,4 +387,4 @@ volume.addEventListener("pointerup", () => volume.blur());
 mute.addEventListener("click", toggleMute);
 for (const control of [mute, volume]) control.addEventListener("pointerdown", () => speaker.wake());
 
-requestAnimationFrame(tick);
+nextTick();

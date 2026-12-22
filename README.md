@@ -689,7 +689,8 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - **Elements** lists every draw call of the frame under the function that made it. Point at something on the watch to find its call, change the call's numbers or colour, or untick it to see the frame without it.
   - **Console** shows what the app prints, and reads, sets and calls its objects by path (`view.mLevel = 3`).
   - **Sources** has the code with each line's drawing cost, and breakpoints. A stopped frame steps forwards and backwards (F10, F11), and the watch shows the picture so far.
-  - **Performance**, **Memory**, **Layers** and **Application** show where the frame's time went, every bitmap in graphics memory, the frame pulled apart in 3D, and the app's live objects and storage.
+  - **Performance**, **Memory**, **Layers** and **Application** show where the frame's time went, every bitmap in graphics memory, the frame pulled apart in 3D, and the app's live objects.
+  - **Storage** is a table of what the app saved and its settings. Change, add or delete a value, clear it all, copy it as JSON for `--seed`, or restart the app with it.
 
   The bar pauses the app (F8), draws one frame (F9) and slows the watch down. The page then holds the app's whole source, so don't publish it unless the source is public. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API.

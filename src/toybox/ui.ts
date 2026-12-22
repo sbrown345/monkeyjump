@@ -901,6 +901,16 @@ export function storageKey(k: Value): string | undefined {
   return undefined;
 }
 
+export function storedKey(key: string): Value {
+  const [, tag, rest = ""] = /^(#|[bclf]:|\\)(.*)$/s.exec(key) ?? [];
+  if (tag === "#") return Number(rest);
+  if (tag === "b:") return rest === "true";
+  if (tag === "c:") return new MChar(Number(rest));
+  if (tag === "l:") return new MLong(BigInt(rest));
+  if (tag === "f:") return new MFloat(Number(rest));
+  return tag ? rest : key;
+}
+
 function checkStorable(vm: VM, v: Value, depth = 0) {
   if (depth > 32) vm.throwException("Toybox.Lang.UnexpectedTypeException", "nested too deep");
   if (v === null || typeof v === "number" || isStr(v) || typeof v === "boolean" || v instanceof Uint8Array) return;
