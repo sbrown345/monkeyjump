@@ -21,7 +21,6 @@ export interface PageSettings {
   accent?: string;
   url?: string;
   watches?: 1 | 2;
-  debug?: boolean;
 }
 
 export function watchCount(name: string, value: unknown): 1 | 2 {
@@ -91,10 +90,6 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown) => PageSe
   accent: (v) => colour("accent", v),
   url: (v) => webAddress('"url"', text("url", v)),
   watches: (v) => watchCount('"watches"', v),
-  debug: (v) => {
-    if (typeof v !== "boolean") throw new Error('"debug" takes true or false');
-    return v;
-  },
 };
 
 export function readSettings(file: string): PageSettings {

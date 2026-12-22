@@ -105,7 +105,7 @@ test("a page to publish has no source path, signature or Garmin font", async () 
   expect(html).toContain("<title>Tom &#38; &#34;Jo&#34;</title>");
 });
 
-test("only DevTools puts the app's source in the page, without the folders it came from", async () => {
+test("only --debug puts the app's source in the page, without the folders it came from", async () => {
   expect(unpackApp((await exported("basic")).packed).info.debug).toBeUndefined();
   const { info } = unpackApp((await exported("basic", { debug: true })).packed);
   const { files, lines: places, locals } = info.debug!;
@@ -183,20 +183,6 @@ test("a page offers a second watch only for an app that uses ANT", async () => {
   expect((await exported("basic")).result.watches).toBeUndefined();
   expect((await exported("tictactoe")).result.watches).toBe(1);
   expect(exported("basic", { page: { watches: 2 } })).rejects.toThrow("Ant permission");
-});
-
-test("mj web adds DevTools unless --no-debug or web.json says not to", () => {
-  const page = join(tmp, "devtools.json"), out = join(tmp, "devtools.html");
-  const hasSource = (...flags: string[]) => {
-    expect(Bun.spawnSync(["bun", CLI, "web", prgs.basic!, out, "--page", page, ...flags], { cwd: ROOT }).exitCode).toBe(0);
-    return unpackApp(/<script id="mj-app"[^>]*>([^<]+)</.exec(readFileSync(out, "utf8"))![1]!).info.debug !== undefined;
-  };
-  writeFileSync(page, "{}");
-  expect(hasSource()).toBe(true);
-  expect(hasSource("--no-debug")).toBe(false);
-  writeFileSync(page, '{ "debug": false }');
-  expect(hasSource()).toBe(false);
-  expect(hasSource("--debug")).toBe(true);
 });
 
 test("--url adds a link preview whose picture sits beside the page", async () => {
