@@ -142,7 +142,7 @@
     "src/web/app-facts.ts": 1,
     "src/web/capture.ts": 2,
     "src/web/debug/console.ts": 1,
-    "src/web/debug/debugger.ts": 2,
+    "src/web/debug/debugger.ts": 3,
     "src/web/debug/history.ts": 4,
     "src/web/debug/overlay.ts": 1,
     "src/web/debug/pins.ts": 1,

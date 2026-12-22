@@ -32,7 +32,7 @@ const LIVE_TREE_EVERY_MS = 250;
 const WORTH_TELLING_US = 100;
 const NARROWEST = 360;
 const ROOM_FOR_WATCH = { right: 380, bottom: 260 };
-const SAVED = "mj-devtools";
+const SAVED = "mj-devtools-dock";
 const TABS = { elements: "Elements", console: "Console", sources: "Sources", network: "Network", recorder: "Recorder", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests" } as const;
 type TabName = keyof typeof TABS;
 
@@ -52,10 +52,10 @@ export interface PageHooks {
 }
 
 type Side = "right" | "bottom";
-interface Dock { side: Side; right: number; bottom: number; tab: TabName }
+interface Dock { side?: Side; right?: number; bottom?: number; tab: TabName }
 
 function savedDock(): Dock {
-  const usual: Dock = { side: innerWidth > 1000 ? "right" : "bottom", right: Math.round(innerWidth * 0.55), bottom: Math.round(innerHeight * 0.5), tab: "elements" };
+  const usual: Dock = { tab: "elements" };
   try {
     const saved = { ...usual, ...JSON.parse(localStorage.getItem(SAVED) ?? "{}") as Partial<Dock> };
     return saved.tab in TABS ? saved : usual;
@@ -155,7 +155,7 @@ export class DebugPanel {
     edge.addEventListener("pointerdown", (e) => edge.setPointerCapture(e.pointerId));
     edge.addEventListener("pointermove", (e) => {
       if (!edge.hasPointerCapture(e.pointerId)) return;
-      if (this.dock.side === "right") this.dock.right = innerWidth - e.clientX;
+      if (this.side === "right") this.dock.right = innerWidth - e.clientX;
       else this.dock.bottom = innerHeight - e.clientY;
       this.place();
     });
@@ -276,13 +276,16 @@ export class DebugPanel {
     e.preventDefault();
   }
 
+  // Until someone picks a side, a turned phone or a resized window moves the panel. A phone on its side is too short for both.
+  private get side(): Side { return this.dock.side ?? (innerWidth > innerHeight && (innerWidth > 1000 || innerHeight < 2 * ROOM_FOR_WATCH.bottom) ? "right" : "bottom"); }
+
   private place() {
-    const { dock } = this, page = document.documentElement.style, right = dock.side === "right";
-    dock.right = Math.round(Math.max(NARROWEST, Math.min(innerWidth - ROOM_FOR_WATCH.right, dock.right)));
-    dock.bottom = Math.round(Math.max(180, Math.min(innerHeight - ROOM_FOR_WATCH.bottom, dock.bottom)));
-    page.setProperty("--dock-right", this.on && right ? `${dock.right}px` : "0px");
-    page.setProperty("--dock-bottom", this.on && !right ? `${dock.bottom}px` : "0px");
-    this.root.dataset.side = dock.side;
+    const { dock, side } = this, page = document.documentElement.style, right = side === "right";
+    const wide = Math.round(Math.max(NARROWEST, Math.min(innerWidth - ROOM_FOR_WATCH.right, dock.right ?? innerWidth * 0.55)));
+    const tall = Math.round(Math.max(180, Math.min(innerHeight - ROOM_FOR_WATCH.bottom, dock.bottom ?? innerHeight * 0.5)));
+    page.setProperty("--dock-right", this.on && right ? `${wide}px` : "0px");
+    page.setProperty("--dock-bottom", this.on && !right ? `${tall}px` : "0px");
+    this.root.dataset.side = side;
     try { localStorage.setItem(SAVED, JSON.stringify(dock)); } catch { /* a private page forgets the layout */ }
   }
 
