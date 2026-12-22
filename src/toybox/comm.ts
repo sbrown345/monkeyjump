@@ -243,6 +243,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
   };
 
   const pending = new Set<Pending>();
+  sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauthCb, sim.lte?.onUpdate ?? null]);
   const deliver = (p: Pending, o: Outcome) => {
     pending.delete(p);
     if (p.cb === null) return;
@@ -595,30 +596,30 @@ export function installCommunications(vm: VM, sim: Simulator) {
       const listener = a[2] ?? null;
       if (!sim.phone) {
         noPhone("transmit", null, null);
-        if (listener instanceof MObj) sim.schedule(sim.clock + NO_PHONE_DELAY_US, "transmit", () => sim.callback("onError", () => sim.invoke(listener, "onError", [])));
+        if (listener instanceof MObj) sim.schedule(sim.clock + NO_PHONE_DELAY_US, "transmit", () => sim.callback("onError", () => sim.invoke(listener, "onError", [])), listener);
         return null;
       }
       warnOnce("transmit", "transmit: the message goes to the phone and onComplete runs; no companion app reads it in the simulator");
       record("transmit", "", 0, 0, "phone");
-      if (listener instanceof MObj) sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "transmit", () => sim.callback("onComplete", () => sim.invoke(listener, "onComplete", [])));
+      if (listener instanceof MObj) sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "transmit", () => sim.callback("onComplete", () => sim.invoke(listener, "onComplete", [])), listener);
       return null;
     },
     checkWifiConnection: (_vm, _s, a) => {
       const cb = a[0] ?? null;
-      if (cb !== null) sim.schedule(sim.clock, "wifi check", () => sim.callback("checkWifiConnection", () => vm.callValue(cb, [symDict({ wifiAvailable: false, errorCode: WIFI_NO_ACCESS_POINTS })])));
+      if (cb !== null) sim.schedule(sim.clock, "wifi check", () => sim.callback("checkWifiConnection", () => vm.callValue(cb, [symDict({ wifiAvailable: false, errorCode: WIFI_NO_ACCESS_POINTS })])), cb);
       return null;
     },
     checkLteConnection: (_vm, _s, a) => {
       const cb = a[0] ?? null;
       const up = sim.lte?.state === "connected";
-      if (cb !== null) sim.schedule(sim.clock, "lte check", () => sim.callback("checkLteConnection", () => vm.callValue(cb, [symDict({ lteAvailable: up, errorCode: up ? null : lteCode() })])));
+      if (cb !== null) sim.schedule(sim.clock, "lte check", () => sim.callback("checkLteConnection", () => vm.callValue(cb, [symDict({ lteAvailable: up, errorCode: up ? null : lteCode() })])), cb);
       return null;
     },
     enableConnection: (_vm, _s, a) => {
       const cb = opt(a[0] ?? null, "updateCallback");
       const lte = sim.lte;
       if (!lte) {
-        if (cb !== null) sim.schedule(sim.clock, "lte update", () => sim.callback("enableConnection", () => vm.callValue(cb, [symDict({ type: CONNECTION_TYPE_LTE, connected: false, errorCode: LTE.OFF })])));
+        if (cb !== null) sim.schedule(sim.clock, "lte update", () => sim.callback("enableConnection", () => vm.callValue(cb, [symDict({ type: CONNECTION_TYPE_LTE, connected: false, errorCode: LTE.OFF })])), cb);
         return null;
       }
       lte.onUpdate = cb;
@@ -662,7 +663,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
     const cb = sim.lte?.onUpdate ?? null;
     if (cb === null) return;
     const up = sim.lte?.state === "connected";
-    sim.schedule(sim.clock, "lte update", () => sim.callback("enableConnection", () => vm.callValue(cb, [symDict({ type: CONNECTION_TYPE_LTE, connected: up, errorCode: up ? null : lteCode() })])));
+    sim.schedule(sim.clock, "lte update", () => sim.callback("enableConnection", () => vm.callValue(cb, [symDict({ type: CONNECTION_TYPE_LTE, connected: up, errorCode: up ? null : lteCode() })])), cb);
   }
   function dropLte(why: string) {
     sim.lte!.state = "standby";

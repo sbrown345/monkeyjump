@@ -162,6 +162,8 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     session: 0,
   };
 
+  sim.nativeHolders.push(() => [cap.callbacks]);
+
   const deliver = (session: number, samples: number, last: boolean) => {
     const f = cap.format!;
     const src = micPcm() ?? { rate: f.hz, samples: new Float32Array(0) };
@@ -334,7 +336,7 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
       st.asked = true;
       sim.callback("onReadyForData", () => sim.invoke(src, "onReadyForData", [st.size - st.buffered]));
     };
-    sim.schedule(sim.now(), "audio stream", ask);
+    sim.schedule(sim.now(), "audio stream", ask, src);
     const tick = () => {
       if (sim.audio.playing !== rec) return;
       if (st.format === null && st.buffered > 0 && st.head === 0) throw new VmError("Unsupported", "StreamingAudioSource: no :format and the stream doesn't start with a WAV header mj can read");
@@ -356,9 +358,9 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
         sim.note("[audio] stream ran dry: playback waits for append");
       } else if (st.buffered > 0) dry = false;
       if (!st.ended && !st.asked && st.buffered <= st.size / 2) ask();
-      sim.schedule(sim.now() + STREAM_TICK_US, "audio stream", tick);
+      sim.schedule(sim.now() + STREAM_TICK_US, "audio stream", tick, src);
     };
-    sim.schedule(sim.now() + STREAM_TICK_US, "audio stream", tick);
+    sim.schedule(sim.now() + STREAM_TICK_US, "audio stream", tick, src);
     sim.note(`[audio] play stream (${st.size} B buffer)`);
   };
 

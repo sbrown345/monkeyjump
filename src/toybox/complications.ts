@@ -114,6 +114,7 @@ export function installComplications(vm: VM, sim: Simulator) {
     return o;
   };
   let changed: Value = null;
+  sim.nativeHolders.push(() => [changed]);
   let subscribed: MObj[] = [];
   const deliver = (id: MObj) =>
     sim.schedule(sim.now(), "complication changed", () => {

@@ -49,6 +49,7 @@ export const OP_GETFIELDK_PRIM = 77;
 OP_NAMES[OP_GETFIELDK_PRIM] = "getfieldkprim";
 export const OP_COUNT = OP_GETFIELDK_PRIM + 1;
 export const DEFAULT_FRAME_SLOTS = 2.4;
+export const MAX_BORN = 50_000;
 const isPrim = (v: unknown) => typeof v === "number" || typeof v === "boolean" || v instanceof MFloat || v instanceof MLong || v instanceof MDouble || v instanceof MChar;
 
 // A fatal Connect IQ error (crashes the app on the watch; not catchable).
@@ -151,6 +152,7 @@ export class VM {
   host: SimHost | null = null;
   longShift: LongShiftRule = "halves";
   lastObjectId = 0;
+  born: MObj[] = []; // since the last leak check, which empties it
   // Breakpoints: hit(pc) runs before the instruction at any of these pcs.
   // null when none are set, so the loop pays one null check per opcode.
   breaks: { pcs: Set<number>; hit: (pc: number) => void } | null = null;
@@ -581,6 +583,7 @@ export class VM {
   newObject(cls: MClass): MObj {
     this.host?.onAlloc?.(64);
     const o = new MObj(cls, ++this.lastObjectId);
+    if (this.born.length < MAX_BORN) this.born.push(o);
     const chain: MClass[] = [];
     for (let c: MClass | null = cls; c; c = c.parent) chain.unshift(c);
     for (const c of chain) this.refuse(c, c.name);

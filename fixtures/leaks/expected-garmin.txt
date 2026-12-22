@@ -1,0 +1,16 @@
+nothing kept=false
+pair kept=true
+itself kept=true
+own method kept=true
+through an Array kept=true
+through a Dictionary kept=true
+weak link kept=false
+broken link kept=false
+stopped timer kept=false
+page kept=false
+page and delegate kept=false
+page holds its delegate kept=true
+page holds its own method kept=true
+closed scenes ran out of graphics memory=false
+dropped scenes ran out of graphics memory=true
+done

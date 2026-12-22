@@ -89,6 +89,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
   const DelCls = vm.nativeClass(P + "BleDelegate");
 
   let delegate: MObj | null = null;
+  sim.nativeHolders.push(() => [delegate]);
   const paired: MObj[] = [];
   const devicesBySpec = new Map<BleDeviceSpec, MObj>();
 

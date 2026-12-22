@@ -99,8 +99,7 @@ class TownView extends WatchUi.View {
         mCovered.start(method(:pack), COVERED_MS, false);
     }
 
-    // Gives back the graphics memory. An app under another one keeps it otherwise, and there is too little for a second
-    // copy of this one, which is what opening it from the list of apps then starts.
+    // Gives back the graphics memory, which an app under another one keeps otherwise (the watch never calls its onStop).
     function pack() as Void {
         mCovered.stop();
         var w = walk;

@@ -25,6 +25,7 @@ Paths start at `app`, `view` (the top view), `delegate`, `$` (globals) or a modu
 - Get to a slow-to-reach state once, `checkpoint` it to a file, and start each later run with `restore`.
 - `call` and `set` are for poking at state. They don't prove a fix, because a user can't do either. Prove the fix with the input a user would give.
 - Storage across launches: `--storage out/s.json` keeps `Application.Storage` between runs, and the `relaunch` step reopens the app with it. Crashes that only happen on the second launch show up this way.
+- A black screen or a crash on the second level, or the second time a screen opens: look for `warning [leak]` in `mj run`'s output, and at `mj perf`'s memory lines ([perf.md](perf.md#graphics-memory-that-never-comes-back)).
 - Older firmware: `--ciq 5.2.0` hides newer APIs, as an older watch would.
 
 ## In a page's DevTools

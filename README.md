@@ -344,6 +344,16 @@ mj perf bin/release/App.prg "wait 2s" --budget 33.3
 
 `mj run` and `mj perf` report `log-budget` when the app prints more than the 128 KB the fēnix 9 Pro keeps. The warning gives the run's UTF-8 byte count, including newlines. The start would be lost on the watch. Use `--no-log-file` to simulate a watch without the app's log file.
 
+**Memory an app can't get back.** Monkey C counts references and never collects a circle of them, so two objects that point at each other stay in memory after the app drops them, with every buffer they hold. mj keeps such memory taken, as Garmin's simulator does, and `mj run` names the circle:
+
+```text
+warning [leak] Pip.mShop -> Shop.mTown -> Town.mPip -> Pip: the app dropped these, but they still refer to each other, so 63 KB of app memory and 2231 KB of graphics memory can't be freed until the app closes.
+```
+
+[`fixtures/leaks`](fixtures/leaks/source/LeakApp.mc) runs 15 cases against [Garmin's simulator](fixtures/leaks/expected-garmin.txt). A popped view leaks when it holds its delegate and the delegate holds it, or when it keeps `method(:x)` of itself in a field. `weak()`, a field set to null and a stopped timer don't leak. mj looks when a callback has ended, so it can miss a circle built and dropped between two looks if it is made only of Arrays and Dictionaries, and it reports a leak once it reaches 1% of the app's memory.
+
+mj also reports a `hazard` when BufferedBitmaps fill 85% of the graphics pool, and when an app that `suspend` covered kept over half of it. `mj perf` prints the pool's peak, and how much of the app's memory and of the pool leaked.
+
 When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, mj reports a `hazard` at load. It names the resource and both sizes. [MJ Film](WATCH-PERF.md#compresstrue-noise-ends-the-app) crashed drawing noise packed this way. mj still draws compressed images as grey placeholders.
 
 **Another watch.** `mj build` reads the app's manifest: it builds for the fenix 9 Pro when the manifest lists it, otherwise the first watch listed, and says so (`[device] venu3, the first watch in manifest.xml`). Each build writes the watch it was for beside the PRG (`<App>.prg.mj.json`), and `run`, `shot`, `record`, `perf`, `prof`, `lint` and `diff` simulate that watch, so a PRG never runs on a screen it wasn't built for. `--device ID` picks any watch whose device files are installed (Garmin's SDK Manager downloads them; `mj doctor` lists them). What carries over to another watch:
@@ -1282,7 +1292,7 @@ src/web        the page mj web exports, its DevTools (debug/), and stand-ins for
 src/lint       static checks          src/device   MTP          src/tools   diff, probe CLI
 src/probe      probe suites, app generator, fit
 skills/monkeyjump  the agent skill for working on an app with mj
-fixtures/      basic (language self-test), hazards (every watch trap in one app)
+fixtures/      basic (language self-test), hazards (every watch trap in one app), leaks (what frees memory)
 tools/mtp.py   libmtp front end
 ```
 

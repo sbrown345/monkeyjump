@@ -146,6 +146,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
         if (id >= 0) vm.setMember(o, id, v);
       };
       const total = sim.memoryLimit(), used = sim.memoryUsed();
+      sim.leakCheckDue = true;
       set("totalMemory", total);
       set("usedMemory", used);
       set("freeMemory", total - used);
@@ -700,9 +701,9 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
           sim.callback("onPosition", () => vm.callValue(listener, [positionInfo(vm)]));
           if (type === LOCATION_ONE_SHOT) return;
         }
-        sim.schedule(sim.now() + GPS_PERIOD_US, "position", tick);
+        sim.schedule(sim.now() + GPS_PERIOD_US, "position", tick, listener);
       };
-      sim.schedule(sim.now() + GPS_PERIOD_US, "position", tick);
+      sim.schedule(sim.now() + GPS_PERIOD_US, "position", tick, listener);
       return null;
     },
     getInfo: (vm) => positionInfo(vm),

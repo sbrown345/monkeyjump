@@ -107,3 +107,14 @@ The PRG column is that one test image. Flat art packs far smaller in the last fo
 **The graphics pool holds about 8 MB of decoded pixels** (Garmin's simulator gives it 3 MB). Bitmaps you drop stay decoded there and reload in 4-13 ms, until something else needs the room. Bitmaps you hold aren't safe either: past 8 MB the watch evicts them, and the next draw decodes them again. mj does the same and warns (`perf`, "decoded again"). So add up what one scene draws, keep it under 8 MB, and load and draw it once behind a title or loading screen. A `BufferedBitmap` that doesn't fit throws `Graphics.OutOfGraphicsMemoryException`, which you can catch.
 
 **Never fill the pool with locked buffers and then draw a bitmap that isn't decoded yet.** It restarted the watch itself, not only the app (firmware 7.22, once, with 85% of the pool in buffers held with `.get()`). Nothing catches that. mj warns (`hazard`) from 85% on. Drop buffers first, or hold their `BufferedBitmapReference` without `.get()`.
+
+### Graphics memory that never comes back
+
+Tilewind 3D played fine, then opened to a black screen on the watch: out of graphics memory. An app that makes more than about 2 MB of buffers needs all of this:
+
+- **Break every circle before you drop it.** Monkey C counts references, so a `World` and a `Shop` that point at each other are never freed, nor is any buffer they hold. The next load then runs out. Give the owner a `close()` that sets those fields to null, or let the child hold its parent with `weak()`. A view that keeps its delegate, or `method(:tick)` of itself in a field, leaks the same way when it is popped. mj warns (`leak`) and names the circle.
+- **Load it twice in one run.** A leak shows at the second load. Script leaving the level and entering it again, and end with `expect no warning /still refer to each other/`.
+- **Free big buffers in `onStop`, and a second or two after `onHide`.** The watch never calls `onStop` on an app that another one covers. Start a one-shot timer in `onHide`, stop it in `onShow`, and rebuild what is missing there.
+- **Keep the pool's peak under about 75%.** `mj perf` prints it. mj warns (`hazard`) from 85%.
+- **Catch `Graphics.OutOfGraphicsMemoryException` around loading**, free what you have, show a message and try again half a second later. Uncaught, it ends the app. In Garmin's simulator an almost full pool can also fail a bitmap's decode after `onUpdate` returns, where nothing catches it. So make and drop buffers as big as the whole load before you start it, and wait if that throws.
+- **Garmin's simulator has a 3 MB pool.** To check a bigger app there, build a cut-down copy with its own app id and PRG name.

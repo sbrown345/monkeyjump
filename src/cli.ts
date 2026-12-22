@@ -390,7 +390,10 @@ function printPerf(p: any, costs: Record<string, Cost> = COSTS) {
   console.log(`  timings from ${timingsFrom(p)}`);
   console.log(`  fps ${p.fps}   frame ms p50 ${p.frameMs.p50}  p95 ${p.frameMs.p95}  max ${p.frameMs.max}`);
   console.log(`  ops/frame ${p.opsPerFrame}   worst frame ${p.watchdog.worstFrameOps} of ${p.watchdog.limit} watchdog`);
-  console.log(`  memory ~${Math.round(p.memory.usedApprox / 1024)} KB of ${Math.round(p.memory.limit / 1024)} KB`);
+  const leaked = (bytes: number) => (bytes ? `, ${Math.ceil(bytes / 1024)} KB of it leaked` : "");
+  console.log(`  memory ~${Math.round(p.memory.usedApprox / 1024)} KB of ${Math.round(p.memory.limit / 1024)} KB${leaked(p.memory.leaked)}`);
+  const pool = p.graphicsPool;
+  if (pool.peak && pool.limit) console.log(`  graphics pool peak ${(pool.peak / 1048576).toFixed(1)} of ${(pool.limit / 1048576).toFixed(1)} MB${leaked(pool.leaked)}`);
   console.log(`  ms per frame:`);
   for (const [k, v] of Object.entries(p.msPerFrame)) {
     const cost = k === "bytecode" ? costs["op.simple"] ?? costs.bytecode : costBehind(costs, k);

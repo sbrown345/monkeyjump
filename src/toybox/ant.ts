@@ -319,6 +319,7 @@ export function installAnt(vm: VM, sim: Simulator) {
       };
       (self as MObj).nat = { ant: c };
       air().channels.push(c);
+      sim.nativeHolders.push(() => [c.obj, c.listener, c.burstListener]);
       return null;
     },
     setDeviceConfig: (_vm, self, a) => {

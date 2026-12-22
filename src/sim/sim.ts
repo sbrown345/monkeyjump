@@ -28,7 +28,7 @@ import { drawActionMenu, drawTextPicker, installUi } from "../toybox/ui.ts";
 import { installTest } from "../toybox/test.ts";
 import { installDevice } from "../toybox/device.ts";
 import { installBackground } from "../toybox/background.ts";
-import { McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
+import { MAX_BORN, McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
 import { isFn, isStr, MClass, MMethod, MObj, MSym, newBytes, newStr, type Fn, type Value } from "../vm/values.ts";
 import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, WATCH_LOG_KB, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
@@ -37,6 +37,7 @@ import { DecodedImages } from "./pool.ts";
 import { Resources } from "./resources.ts";
 import { propertyDefaults } from "./settings.ts";
 import type { Debugger } from "./debug.ts";
+import { LeakFinder } from "./leaks.ts";
 import { codeRows } from "./prof.ts";
 import type { SoundEvent } from "./sound.ts";
 import type { FrameTrace } from "./frame-trace.ts";
@@ -117,6 +118,7 @@ interface PendingEvent {
   seq: number;
   run: () => void;
   label: string;
+  holds: Value;
 }
 
 export interface SimOptions {
@@ -160,6 +162,9 @@ export interface Warning {
 
 // The share of the pool MJ Speed had locked on the fenix 9 Pro when drawing bitmaps restarted the watch.
 const LOCKED_POOL_RISK = 0.85;
+const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1);
+const PRIVATE_NAME = /^<.*<>(.*)>$/; // the compiler's name for a private field: <globals/Shop/<>mTown>
+const LEAK_WORTH_SAYING = 0.01; // of the app's memory limit
 
 // A colour apps never draw, marking pixels onUpdate left alone on a screen that keeps nothing.
 const UNDRAWN = 0xfe000000;
@@ -1199,7 +1204,10 @@ export class Simulator implements SimHost {
     for (const op of ops) {
       if (op.kind === "push" || op.kind === "switch") {
         this.hideShown();
-        if (op.kind === "switch") this.views.pop();
+        if (op.kind === "switch") {
+          this.views.pop();
+          this.leakCheckDue = true;
+        }
         const page = op.view.nat?.viewLoop ? viewLoopPage(this, op.view) : null;
         if (op.view.nat?.viewLoop && !page) continue;
         const entry = page ? { ...page, loop: op.view, loopDelegate: op.delegate } : { view: op.view, delegate: op.delegate };
@@ -1209,6 +1217,7 @@ export class Simulator implements SimHost {
       } else {
         const top = this.views.pop();
         if (!top) continue;
+        this.leakCheckDue = true;
         this.debug?.view("pop", top.view);
         if (top.view === this.shown) this.hideShown();
         if (this.pending?.view === top.view && this.pending.fromPush) {
@@ -1265,6 +1274,11 @@ export class Simulator implements SimHost {
   }
 
   resumeApp() {
+    const { pool, referenceOnly } = this.walk(undefined, []);
+    const locked = pool - referenceOnly;
+    if (!this.exited && !this.shown && locked > this.poolCapacity() / 2) {
+      this.warn("hazard", `The app kept ${megabytes(locked)} of the ${megabytes(this.poolCapacity())} MB graphics pool while another app covered it. On the fenix 9 Pro a covered app gets onHide, never onStop, and keeps its buffers and timers. Tilewind 3D came back to a black screen, out of graphics memory (firmware 8.26); whether apps share the pool isn't measured. Free big buffers a second or two after onHide and rebuild them in onShow.`);
+    }
     const top = this.views[this.views.length - 1];
     if (this.exited || this.shown || !top) return;
     this.pending = { view: top.view, layout: false, fromPush: false };
@@ -1412,8 +1426,9 @@ export class Simulator implements SimHost {
     this.onFrame?.(t0, this.clock);
   }
 
-  schedule(atUs: number, label: string, run: () => void): PendingEvent {
-    const event = { at: atUs, seq: this.seq++, run, label };
+  // holds: the callback or listener run will call, so the leak check knows it is in use.
+  schedule(atUs: number, label: string, run: () => void, holds: Value = null): PendingEvent {
+    const event = { at: atUs, seq: this.seq++, run, label, holds };
     this.events.push(event);
     return event;
   }
@@ -1564,9 +1579,52 @@ export class Simulator implements SimHost {
     }
   }
 
+  // Callbacks and listeners a native keeps outside the app's own objects.
+  nativeHolders: (() => Iterable<Value>)[] = [];
+  leakedPool = 0;
+  leakedHeap = 0;
+  private leaks = new LeakFinder((id) => this.vm.symName(id).replace(PRIVATE_NAME, "$1"));
+  private warnedPoolNearlyFull = false;
+  private warnedLockedDraw = false;
+  private leakedBy = new Map<string, number>();
+  leakCheckDue = false;
+
+  private *held(): Generator<Value> {
+    for (const [v] of this.roots()) yield v;
+    for (const e of this.events) yield e.holds;
+    for (const holder of this.nativeHolders) yield* holder();
+    for (const q of this.queued) if (q.kind !== "pop") yield* [q.view, q.delegate];
+    for (const v of this.views) yield* [v.loop ?? null, v.loopDelegate ?? null];
+    yield* [this.shown, this.pending?.view ?? null, this.launchState];
+  }
+
+  checkLeaks() {
+    this.leakCheckDue = false;
+    const kept = this.leaks.kept.size;
+    const found = this.leaks.check(this.held(), this.vm.born.splice(0));
+    if (this.leaks.kept.size === kept && !found.length) return;
+    const all = this.walk(undefined, []);
+    const without = this.walk(undefined, [], new Set());
+    this.leakedHeap = all.heap - without.heap;
+    this.leakedPool = all.pool - all.referenceOnly - (without.pool - without.referenceOnly);
+    for (const { cycle, objects } of found) {
+      const more = this.walk(undefined, [], new Set(objects));
+      const heap = more.heap - without.heap, pool = more.pool - more.referenceOnly - (without.pool - without.referenceOnly);
+      const before = this.leakedBy.get(cycle) ?? 0;
+      const total = before + heap + pool;
+      this.leakedBy.set(cycle, total);
+      const worthSaying = this.memoryLimit() * LEAK_WORTH_SAYING;
+      if (before >= worthSaying || total < worthSaying) continue;
+      const lost = `${Math.ceil(heap / 1024)} KB of app memory${pool ? ` and ${Math.ceil(pool / 1024)} KB of graphics memory` : ""}`;
+      this.warn("leak", `${cycle}: the app dropped these, but they still refer to each other, so ${lost} can't be freed until the app closes. Monkey C counts references and never collects a circle. Set one of those fields to null before dropping them, or hold one side with weak().`);
+    }
+  }
+
   private memEvents = 0;
   private checkMemory() {
-    if (++this.memEvents % 64 !== 0) return;
+    const due = ++this.memEvents % 64 === 0;
+    if (due || this.leakCheckDue || this.vm.born.length >= MAX_BORN) this.checkLeaks();
+    if (!due) return;
     const limit = this.memoryLimit();
     const used = this.memoryUsed();
     if (used > limit && !this.crash) {
@@ -1609,6 +1667,12 @@ export class Simulator implements SimHost {
     this.buffersAtMost = pool;
     this.decodedImages.shrinkTo(this.poolCapacity() - pool);
     this.bufferedPeak = Math.max(this.bufferedPeak, pool);
+    this.leakCheckDue = true;
+    const locked = pool - referenceOnly;
+    if (locked >= this.poolCapacity() * LOCKED_POOL_RISK && !this.warnedPoolNearlyFull) {
+      this.warnedPoolNearlyFull = true;
+      this.warn("hazard", `BufferedBitmaps hold ${megabytes(locked)} of the ${megabytes(this.poolCapacity())} MB graphics pool at ${this.vm.where()}. A real fenix 9 Pro restarted, the watch and not only the app, drawing bitmaps with 85% of it held (once, firmware 7.22). Free buffers before making new ones, or make them smaller.`);
+    }
     this.checkPool(pool + this.frameImageBytes);
     return true;
   }
@@ -1620,10 +1684,11 @@ export class Simulator implements SimHost {
       this.decodedImages.shrinkTo(this.poolCapacity() - this.buffersAtMost, image);
     }
     const nearlyFull = this.poolCapacity() * LOCKED_POOL_RISK;
-    if (state !== "cached" && this.buffersAtMost >= nearlyFull) {
+    if (state !== "cached" && this.buffersAtMost >= nearlyFull && !this.warnedLockedDraw) {
       const { pool, referenceOnly } = this.walk(undefined, []);
       const locked = pool - referenceOnly;
-      if (locked >= nearlyFull) this.warn("hazard", `a ${image.w}x${image.h} bitmap drawn at ${this.vm.where()} decodes into a graphics pool where locked BufferedBitmaps hold ${locked} of ${this.poolCapacity()} bytes: a real fenix 9 Pro (firmware 7.22) restarted, the watch and not only the app, when MJ Speed drew three resource bitmaps with 85% of the pool locked. It happened once and nothing between that and an empty pool was tested. Drop buffers (or keep only their BufferedBitmapReference) before drawing a bitmap that isn't decoded yet.`);
+      this.warnedLockedDraw = locked >= nearlyFull;
+      if (this.warnedLockedDraw) this.warn("hazard", `a ${image.w}x${image.h} bitmap drawn at ${this.vm.where()} decodes into a graphics pool where locked BufferedBitmaps hold ${locked} of ${this.poolCapacity()} bytes: a real fenix 9 Pro (firmware 7.22) restarted, the watch and not only the app, when MJ Speed drew three resource bitmaps with 85% of the pool locked. It happened once and nothing between that and an empty pool was tested. Drop buffers (or keep only their BufferedBitmapReference) before drawing a bitmap that isn't decoded yet.`);
     }
     return state;
   }
@@ -1644,7 +1709,30 @@ export class Simulator implements SimHost {
     if (this.profile.graphicsPool && live > this.profile.graphicsPool) this.warn("memory", `graphics pool use ~${live} bytes of live bitmaps exceeds ${this.profile.graphicsPool}`);
   }
 
-  private walk(by: Map<string, number> | undefined, extraRoots: MObj[]): { heap: number; pool: number; referenceOnly: number } {
+  private *roots(): Generator<[Value, string]> {
+    const vm = this.vm;
+    for (const m of vm.moduleByOffset.values()) for (const [k, v] of m.members) if (!isFn(v)) yield [v, `${m.path}.${vm.symName(k)}`];
+    for (const c of vm.classByOffset.values()) for (const [k, v] of c.members) if (!isFn(v)) yield [v, `${c.name}.${vm.symName(k)}`];
+    yield [this.app, "app"];
+    yield [this.service, "service"];
+    yield [this.notificationCallback, "notifications"];
+    for (const v of this.views) {
+      yield [v.view, "view"];
+      yield [v.delegate, "delegate"];
+    }
+    for (const t of this.timers) {
+      yield [t.obj, "timers"];
+      yield [t.cb, "timers"];
+    }
+    yield [this.sensor.listener?.cb ?? null, "sensor"];
+    yield [this.audio.handler, "audio"];
+    for (const fr of vm.frames) {
+      for (const v of fr.locals) yield [v, "stack"];
+      for (const v of fr.st) yield [v, "stack"];
+    }
+  }
+
+  private walk(by: Map<string, number> | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number } {
     const seen = new Set<object>();
     const held = new Map<object, number>(), referenced = new Map<object, number>();
     const charge = (n: { canvas?: object; poolBytes?: number } | undefined, by: Map<object, number>) => {
@@ -1660,26 +1748,9 @@ export class Simulator implements SimHost {
       stack.push(v);
       if (by) labels.push(l);
     };
-    for (const m of vm.moduleByOffset.values()) for (const [k, v] of m.members) if (!isFn(v)) push(v, `${m.path}.${vm.symName(k)}`);
-    for (const c of vm.classByOffset.values()) for (const [k, v] of c.members) if (!isFn(v)) push(v, `${c.name}.${vm.symName(k)}`);
-    push(this.app, "app");
-    push(this.service, "service");
-    push(this.notificationCallback, "notifications");
-    for (const v of this.views) {
-      push(v.view, "view");
-      push(v.delegate, "delegate");
-    }
-    for (const t of this.timers) {
-      push(t.obj, "timers");
-      push(t.cb, "timers");
-    }
-    push(this.sensor.listener?.cb, "sensor");
-    push(this.audio.handler, "audio");
-    for (const fr of vm.frames) {
-      for (const v of fr.locals) push(v, "stack");
-      for (const v of fr.st) push(v, "stack");
-    }
+    for (const [v, from] of this.roots()) push(v, from);
     for (const v of extraRoots) push(v, "new");
+    for (const v of leaked) push(v, "leaked");
     let before = 0;
     while (stack.length) {
       if (by) {
@@ -2258,7 +2329,8 @@ export class Simulator implements SimHost {
       opsPerFrame: Math.round(ops / n),
       msPerFrame: breakdown,
       watchdog: { limit: this.vm.watchdogOpsPerCallback, worstFrameOps: Math.max(0, ...fr.map((f) => f.ops)) },
-      memory: { usedApprox: this.memoryUsed(), limit: this.memoryLimit() },
+      memory: { usedApprox: this.memoryUsed(), limit: this.memoryLimit(), leaked: this.leakedHeap },
+      graphicsPool: { peak: this.graphicsPoolPeak, limit: this.profile.graphicsPool, leaked: this.leakedPool },
     };
   }
 
