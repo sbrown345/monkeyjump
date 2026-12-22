@@ -42,6 +42,7 @@ export interface VerifyReport {
   findings: VerifyFinding[];
   setup: string;
   peers: number;
+  boost: string | undefined;
   seed: number;
   wallMs: number;
 }
@@ -96,7 +97,7 @@ export async function verify(o: VerifyOptions): Promise<VerifyReport> {
   const budgetMs = (o.secs ?? 30) * 1000;
   const seed = o.seed ?? 1;
   const pool = await Pool.start(o.jobs ?? Math.max(1, availableParallelism() >> 1), {
-    prg: o.prg, opts: o.sim, specFile: o.specFile, actions: o.actions, inputs, codeSize: prg.code.length,
+    prg: o.prg, opts: o.sim, specFile: o.specFile, actions: o.actions, inputs, codeSize: prg.code.length, boost: process.env.MJ_BOOST,
   });
 
   const bySignature = new Map<string, Found & { times: number }>();
@@ -181,6 +182,7 @@ export async function verify(o: VerifyOptions): Promise<VerifyReport> {
       peak: reached.reduce<Peak | undefined>((most, r) => higher(most, r.peak), undefined),
       setup: splitSteps(spec.setup ?? "wait 500ms").join("; "),
       peers: spec.peers ?? 0,
+      boost: process.env.MJ_BOOST,
       wallMs: performance.now() - t0,
     };
   } finally {
@@ -200,14 +202,14 @@ export function specFor(target: string, flag: string | undefined): string | unde
 export function printVerify(r: VerifyReport, prg: string, out: string) {
   const app = relative(process.cwd(), prg) || prg;
   const { search, walks, coverage } = r;
-  console.log(`search: ${search.states} states over ${search.paths} paths, every input order up to ${search.depth} steps${search.complete ? "; no new states are left" : ""}`);
+  console.log(`search: ${search.states} states over ${search.paths} paths, every input order up to ${search.depth} steps${search.complete && search.states ? "; no new states are left" : ""}`);
   console.log(`walks:  ${walks.count} random walks, ${walks.steps} steps (seed ${r.seed})`);
   console.log(`code:   ${coverage.reached} of ${coverage.functions} functions ran${coverage.missed.length ? `; not reached: ${coverage.missed.slice(0, 8).join(", ")}${coverage.missed.length > 8 ? ` and ${coverage.missed.length - 8} more` : ""}` : ""}`);
   if (r.peak) console.log(`peak:   ${r.peak.ops} of ${r.peak.watchdog} watchdog bytecodes in one ${r.peak.callback}, ~${Math.round(r.peak.bytes / 1024)} of ${Math.round(r.peak.memory / 1024)} KB${r.peak.pool ? `, ${(r.peak.pool / 1048576).toFixed(1)} of ${(r.peak.poolLimit / 1048576).toFixed(1)} MB of graphics memory` : ""}`);
   for (const f of r.findings) {
     console.log(`\n${f.kind}  ${f.title}${f.where ? `\n  at ${f.where}` : ""}`);
     console.log(`  seen ${f.times}x, ${f.steps.length} steps (shrunk from ${f.shrunkFrom})${f.reproduced ? "" : ", NOT reproduced on replay"}`);
-    console.log(`  mj run ${app} --no-log-file${` --peer ${app}`.repeat(r.peers)} "${[r.setup, ...f.steps].join("; ")}"`);
+    console.log(`  mj run ${app} --no-log-file${r.boost ? ` --boost ${r.boost}` : ""}${` --peer ${app}`.repeat(r.peers)} "${[r.setup, ...f.steps].join("; ")}"`);
   }
   const count = (k: FailureKind) => r.findings.filter((f) => f.kind === k).length;
   console.log(`\n${r.ok ? "no crash, broken invariant or leak found" : "FAILED"}: ${ORDER.map((k) => `${count(k)} ${k}`).join(", ")} in ${(r.wallMs / 1000).toFixed(1)} s; ${out}`);

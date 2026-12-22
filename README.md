@@ -44,7 +44,7 @@ The games assemble each frame as you play. **[Tilewind 3D](demos/tilewind-3d)** 
 
 Open a preview for the full-size MP4. I recorded these [projects](#built-with-monkeyjump) in `mj`, with the zoom locked and camera shake off for Polarity.
 
-[Run the demo](#quick-start) · [Share a game as a web page](#share-it-with-someone-who-has-no-watch) · [Watch graphics by example](docs/graphics.md) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [Starwake and more videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Check the accuracy](#how-accurate-is-it)
+[Run the demo](#quick-start) · [Share a game as a web page](#share-it-with-someone-who-has-no-watch) · [Watch graphics by example](docs/graphics.md) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [Starwake and more videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Look for crashes](docs/verify.md) · [Check the accuracy](#how-accurate-is-it)
 
 ## Share it with someone who has no watch
 
@@ -919,9 +919,9 @@ export default {
 };
 ```
 
-**What a clean run means.** It is a proof only when the search line ends in "no new states are left", and then only for the inputs it tried, on `mj`'s model of the watch. Two states count as one when the app's own data is the same, so a bug that depends on the clock, the random seed or a timer's phase can hide. For most apps the states never run out, and a clean run means that nothing turned up in the time given. The `code` line names the functions that never ran.
+**A clean run is a proof only when it says "no new states are left"**, and then only for the inputs it tried, on `mj`'s model of the watch. For most apps it means that nothing turned up in the time given. [Formal verification of watch apps](docs/verify.md) says how the search works, what it can miss, how to run it with less memory, and what could come next.
 
-A verifier is also only as strict as the simulator under it. `fixtures/contracts` calls the drawing API with values at the edge (-1, 0, 0.5, 5000, NaN) in Garmin's simulator, and `test/contracts.test.ts` holds `mj` to the same answers. `bun tools/contracts.ts` collects them again.
+`fixtures/contracts` calls the drawing API with values at the edge (-1, 0, 0.5, 5000, NaN) in Garmin's simulator, and `test/contracts.test.ts` holds `mj` to the same answers. `bun tools/contracts.ts` collects them again.
 
 ## Measuring the real watch: `mj probe`
 

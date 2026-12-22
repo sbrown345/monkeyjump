@@ -1,4 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
@@ -43,6 +45,20 @@ test("memory an app can never get back fails the run", async () => {
   const r = await verify({ prg: leaks.prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["wait 3s"], depth: 2, walkLength: 0 });
   expect(r.findings.some((f) => f.kind === "leak" && f.title.startsWith("Page.delegate -> PageDelegate.page -> Page"))).toBe(true);
   expect(r.ok).toBe(false);
+});
+
+test("--boost reaches the runs and the script that repeats a finding", () => {
+  const r = Bun.spawnSync(["bun", join(import.meta.dir, "..", "src", "cli.ts"), "verify", prg, "--spec", specFor(APP, undefined)!, "--boost", "pool=3M", "--secs", "3", "--jobs", "2", "--json", "--out", join(tmpdir(), "mj-verify-boost.json")]);
+  const report = JSON.parse(r.stdout.toString()) as VerifyReport;
+  expect(report.boost).toBe("pool=3M");
+  expect(report.peak?.poolLimit).toBe(3 * 1048576);
+});
+
+test("a rule sees an object by its class", async () => {
+  const specFile = join(mkdtempSync(join(tmpdir(), "mj-verify-")), "spec.ts");
+  writeFileSync(specFile, `export default { invariants: { "a view is there": (read) => read("view").$class === "VaultView" } };`);
+  const r = await run({ actions: ["press up"], specFile, walkLength: 0 });
+  expect(r.findings).toEqual([]);
 });
 
 test("an app that stops drawing is reported and doesn't fail the run", async () => {

@@ -4,6 +4,7 @@ import { resolvePath } from "../sim/debug.ts";
 import { readable } from "../sim/processes.ts";
 import { nanPath } from "./verify-state.ts";
 import { valueToJson, type CrashInfo, type SimOptions, type Simulator } from "../sim/sim.ts";
+import { MObj } from "../vm/values.ts";
 
 export type Read = (path: string) => unknown;
 
@@ -166,7 +167,8 @@ export class Run {
     const to = /^(\d+):\s*(.*)$/.exec(path);
     const session = to ? [this.session, ...this.session.peers][Number(to[1]) - 1] : this.session;
     if (!session) throw new Error(`no watch ${to![1]} in this run`);
-    return readable(valueToJson(resolvePath(session.sim, to ? to[2]! : path)));
+    const value = resolvePath(session.sim, to ? to[2]! : path);
+    return value instanceof MObj ? { $class: value.cls.name } : readable(valueToJson(value));
   }
 
   private cover(): boolean {

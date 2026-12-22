@@ -12,6 +12,7 @@ export interface WorkerInit {
   actions?: string[];
   inputs: InputDevice;
   codeSize: number;
+  boost: string | undefined;
 }
 
 export type Job =
@@ -111,6 +112,7 @@ if (!Bun.isMainThread) {
   self.onmessage = async (ev: MessageEvent<{ init: WorkerInit } | { job: Job }>) => {
     if ("init" in ev.data) {
       init = ev.data.init;
+      if (init.boost) process.env.MJ_BOOST = init.boost;
       const spec = await loadSpec(init.specFile, init.actions);
       target = { prg: init.prg, opts: init.opts, spec, setup: splitSteps(spec.setup ?? "wait 500ms") };
       covered = new Uint8Array(init.codeSize);
