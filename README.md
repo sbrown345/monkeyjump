@@ -2,7 +2,10 @@
 
 # monkeyjump
 
-**Replay, test and profile Garmin Connect IQ apps from the command line.** Monkeyjump (`mj`) runs the `.prg` file Garmin's compiler produces and estimates frame time on a watch.
+**A tool for coding agents to build Garmin watch apps, games in particular, and for sharing them with people who don't have the watch.**
+
+- **Build.** Monkeyjump (`mj`) runs the `.prg` file Garmin's compiler produces, with no watch and no window. An agent can press the buttons, look at the screen, check the score and see how long each frame would take on the watch. [Give yours a game to build](#build-a-game-with-a-coding-agent).
+- **Share.** `mj web` turns the app into one web page that anyone can play in a browser, on a computer or a phone. [See how](#share-it-with-someone-who-has-no-watch).
 
 monkeyjump is an independent project, not affiliated with or endorsed by Garmin ([details](#license)).
 
@@ -40,7 +43,22 @@ The games assemble each frame as you play. **Polarity** layers fighter sprites a
 
 Open a preview for the full-size MP4. I recorded these [projects](#built-with-monkeyjump) in `mj`, with the zoom locked and camera shake off for Polarity.
 
-[Run the demo](#quick-start) · [Watch graphics by example](docs/graphics.md) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [Starwake and more videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Check the accuracy](#how-accurate-is-it)
+[Run the demo](#quick-start) · [Share a game as a web page](#share-it-with-someone-who-has-no-watch) · [Watch graphics by example](docs/graphics.md) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [Starwake and more videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Check the accuracy](#how-accurate-is-it)
+
+## Share it with someone who has no watch
+
+```sh
+bun src/cli.ts build demos/firebridge --release
+bun src/cli.ts web demos/firebridge out/firebridge.html --release
+```
+
+That writes a single HTML file with the game inside. Send the file to a friend with a computer, or put it on any web host and send the link. It plays with touch, mouse or keyboard, has sound, and runs at the speed `mj` estimates for the watch. The page can carry your own title, colours and controls, and a link to where people can get the app.
+
+[<img src="assets/web-devtools.webp" alt="Firebridge playing in a browser, paused in a boss fight, with DevTools beside it listing every draw call of the frame and its cost.">](#play-an-app-in-a-browser-mj-web)
+
+Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, point at anything on the watch to find the code that drew it, change it, step through the source, or look at what the app has saved. That page holds the app's source, so keep it for people you'd show the code to.
+
+[Everything `mj web` can do](#play-an-app-in-a-browser-mj-web)
 
 ## Why I built it
 
@@ -661,9 +679,9 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 
 `mj web Game.prg game.html` writes one self-contained HTML file with the PRG and mj's simulator in it. Open it from disk, or put it on any web host (GitHub Pages, itch.io, Netlify). It runs the PRG's real bytecode at the watch's estimated speed, so a game that manages 25 fps on the watch does the same in the page. A plain page is about 1.3 MB plus the PRG.
 
-- **Input.** Tap, hold, drag and swipe the screen, press the on-screen buttons, or use the keyboard: arrows for UP and DOWN, Enter for START, Esc for BACK, L for LIGHT, M or a held UP for the menu. How far and how long separates a tap from a hold, a drag or a swipe is a guess; the watch's limits aren't measured. A held DOWN stays in the app, where the watch would open its own shortcut.
+- **Input.** Tap, hold, drag and swipe the screen, press the on-screen buttons, or use the keyboard: the up and down arrows for UP and DOWN, `Enter`, `Space` or `Ctrl` for START, `Esc` or `Backspace` for BACK, `L` for LIGHT, and a held UP for the menu. How far and how long separates a tap from a hold, a drag or a swipe is a guess; the watch's limits aren't measured. A held DOWN stays in the app, where the watch would open its own shortcut.
 - **State.** `Application.Storage` is kept in the visitor's browser. The clock and time zone are the visitor's, unless `--state` sets them. `--seed` gives a first visit its storage, and `--ciq` works as for `run`.
-- **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. `Hold: Menu` appears by itself when the app has an `onMenu`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a keyboard, `Enter`, `Space` or `Ctrl` is Start, `Esc` or `Backspace` is Back, and the up and down arrows are Up and Down. On a touch watch the left and right arrow keys hold the sides of the screen.
+- **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. `Hold: Menu` appears by itself when the app has an `onMenu`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a touch watch the left and right arrow keys hold the sides of the screen.
 - **Size and shape.** The page lays itself out for the watch it was exported for (`--device`): its screen's size and shape, and only the buttons it has. The Expand button, or `E`, fills the window with the screen, and Full screen, or `F`, the whole display. In full screen the browser keeps `Esc` for itself, so use `Backspace` for Back.
 - **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider at the top, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
 - **Where to get it.** The page links to the watch in Garmin's shop. `--get https://apps.garmin.com/…` adds a button to the app itself, in the Connect IQ store, on GitHub or anywhere else.
@@ -1176,6 +1194,8 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 
 ## Not done yet
 
+- HDR and wide colour on `mj web` pages. The watch's AMOLED may show stronger colours and brighter highlights than the page does. Nobody has measured the panel, so the page keeps to standard sRGB for now.
+- Colour banding in off-screen buffers. `mj` cuts colours to the screen's 16 bits when they reach the screen, but keeps full colour in buffers that the watch may store in 16 bits, so fades built there may look smoother than on the watch. A screenshot of [MJ Probe's page 22](#watch-experiments-in-one-place-mj-lab) will settle it.
 - Background events other than temporal ones, a glance's own input delegate and theme, and watch-face 1 Hz `onPartialUpdate` / power-budget enforcement. You can already script [GPS, weather and complications](#watch-state), watch-face minute ticks / `sleep` / `wake` / `burnin`, data-field 1 Hz `compute()` with `--activity` CSV/GPX replay and `timer` steps, and BLE peripherals with `--ble`. Activity recording sessions run, but they don't write FIT files.
 - Measured costs for any watch other than the fenix 9 Pro. Other watches borrow its costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), labelled as estimates until measured with `mj lab push --device ID`.
 - Values left on the operand stack during a call don't count toward the stack limit (fitted from two recursions that pass only their arguments).
