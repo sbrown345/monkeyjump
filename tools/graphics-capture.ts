@@ -96,7 +96,7 @@ const STEPS = 48;
 const turn = (i: number, n = STEPS) => (i / n) * 2 * Math.PI;
 
 function sunflower() {
-  const variants: Record<string, string[]> = { raised: [], torch: ["shade", "shine"], shade: ["shine", "spot"], shine: ["shade", "spot"] };
+  const variants: Record<string, string[]> = { raised: [], torch: ["shade", "shine"], shade: ["shine", "spot"], shine: ["shade", "spot"], lit: ["spot"] };
   for (const [name, off] of Object.entries(variants)) {
     const app = new App("sunflower/bin/release/Impasto.prg", "Painting", "until view.ready == true 5s; tap 76 115; frames 60");
     if (name === "raised") {
@@ -113,15 +113,17 @@ function sunflower() {
     clip.save();
   }
   const numbers = new App("sunflower/bin/release/Impasto.prg", "Painting", "until view.ready == true 5s; tap 76 115; frames 60");
-  const shading = new Clip("sunflower-palette");
+  const shading = new Clip("sunflower-palette"), glints = new Clip("sunflower-glints");
   for (let i = 0; i < STEPS; i++) {
     numbers.set("until", 0);
     numbers.float("angle", turn(i) - 2.4);
     numbers.step();
     shading.add(bitmapOf(numbers.get("shade")).canvas);
+    glints.add(bitmapOf(numbers.get("shine")).canvas);
     shading.notes.push(numbers.list("diffuse").map(scalar));
   }
   shading.save();
+  glints.save();
 }
 
 function camera() {
@@ -161,6 +163,21 @@ function camera() {
   strips.app.set("showHero", false);
   strips.app.record(tinted, STEPS, (i) => orbit(strips.app, i));
   tinted.save();
+
+  const stretch = open();
+  stretch.app.set("showHero", false);
+  for (const [side, index] of [["left", 2], ["right", 3]] as const) {
+    const gate = new Clip("camera-gate-" + side);
+    gate.add(bitmapOf(stretch.art[index]!).canvas);
+    gate.save();
+  }
+  const moving = new Clip("camera-stretch");
+  stretch.app.record(moving, STEPS, (i) => {
+    const at: [number, number, number] = [3 * Math.sin(turn(i)), 4.1 + 0.95 * Math.sin(turn(i) + 0.9), 11.5];
+    moving.notes.push(at);
+    place(stretch.app, ...at);
+  });
+  moving.save();
 
   const groups: Record<string, number[]> = { floor: Array.from({ length: 38 }, (_, i) => i).filter(isFloor), far: [4, 5], gates: [2, 3], middle: [6, 7, 8], near: [9] };
   const back = new Clip("camera-layer-back");

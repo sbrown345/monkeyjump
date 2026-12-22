@@ -521,7 +521,63 @@ def how_slices():
     save("how-slices", frames, 110)
 
 
-FIGURES = [thumbnails, light_compare, light_ridges, light_recipe, camera_parallax, camera_layers, camera_floor, walk_loading, walk_effects, walk_rain, lab_layers, lab_paint, how_numbers, how_font, how_font_light, how_slices]
+def how_blend():
+    box, side = (150, 45, 290, 185), 252
+    frames = []
+    for i in range(0, 48, 2):
+        image, draw = card(1200, 640)
+        rows = [
+            (36, "\u00d7", ["sunflower-flat", "sunflower-palette", "sunflower-shade"], "Multiply", "White changes nothing.\nGrey makes it darker."),
+            (334, "+", ["sunflower-shade", "sunflower-glints", "sunflower-lit"], "Add", "Black changes nothing.\nLight makes it brighter."),
+        ]
+        for y, sign, sources, title, detail in rows:
+            for k, source in enumerate(sources):
+                put(image, tile(frame(source, 0 if source == "sunflower-flat" else i), box, side, side), 32 + k * 302, y)
+            words(draw, 309, y + side / 2, sign, 46, GOLD, True, "mm")
+            words(draw, 611, y + side / 2, "=", 46, GOLD, True, "mm")
+            words(draw, 912, y + 66, title, 38, GOLD, True, "la")
+            words(draw, 912, y + 124, detail, 24, TEXT, anchor="la")
+        frames.append(image)
+    save("how-blend", frames, 150)
+
+
+def how_stretch():
+    gates = [("left", -4.78, 0, PINK, (0.69, 1), 28, 316, (0, 184)), ("right", 4.78, 464, CYAN, (0, 0.33), 908, 620, (326, 184))]
+    w, h = 264, 396
+    zoom = w / 140
+    frames = []
+    for i, (eye, height, distance) in enumerate(clip("camera-stretch")[1]["notes"]):
+        image, draw = card(1200, 540)
+        focal = 410 / distance
+        ox, oy, scale = 233 + eye * focal, 233 + (2.35 - height) * focal, focal * 11.5 / 480
+        scene = frame("camera-stretch", i)
+        for side, place, column, colour, (start, stop), stored, live, (cx, cy) in gates:
+            gate = frame("camera-gate-" + side)
+            u0, v0, u1, v1 = gate.getchannel("A").getbbox()
+            u0, u1 = round(u0 + (u1 - u0) * start), round(u0 + (u1 - u0) * stop)
+            arch = gate.crop((u0, v0, u1, v1))
+            fit = min((w - 40) / arch.width, (h - 40) / arch.height)
+            aw, ah = round(arch.width * fit), round(arch.height * fit)
+            x, y = stored + (w - aw) // 2, 24 + (h - ah) // 2
+            draw.rectangle((x - 5, y - 5, x + aw + 4, y + ah + 4), fill=PANEL, outline=colour, width=5)
+            put(image, arch.resize((aw, ah), Image.Resampling.LANCZOS), x, y)
+            wide, lean = scale * (1 - 0.76 * eye / place), scale * (height - 4.1) / place
+            view = scene.convert("RGB").crop((cx, cy, cx + 140, cy + 210)).resize((w * 2, h * 2), Image.Resampling.LANCZOS)
+            corners = []
+            for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1)):
+                offset = u + column - 384
+                corners.append(((ox + offset * wide - 0.24 * eye * focal - cx) * zoom * 2, (oy + offset * lean + (v + 29.04348) * scale - cy) * zoom * 2))
+            ImageDraw.Draw(view).line([*corners, *corners[:2]], fill=colour, width=10, joint="curve")
+            put(image, tile(view, (0, 0, w * 2, h * 2), w, h), live, 24)
+            words(draw, stored + w / 2, 438, "Stored picture", 31, bold=True)
+            words(draw, stored + w / 2, 482, "never changes", 27, CYAN)
+        words(draw, 600, 438, "On the watch as the camera moves", 31, bold=True)
+        words(draw, 600, 482, "stretched and slanted every frame", 27, GOLD)
+        frames.append(image)
+    save("how-stretch", frames, 85)
+
+
+FIGURES = [thumbnails, light_compare, light_ridges, light_recipe, camera_parallax, camera_layers, camera_floor, walk_loading, walk_effects, walk_rain, lab_layers, lab_paint, how_numbers, how_font, how_font_light, how_slices, how_blend, how_stretch]
 for figure in FIGURES:
     if len(sys.argv) == 1 or figure.__name__ in sys.argv[1:]:
         figure()

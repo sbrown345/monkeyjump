@@ -118,11 +118,24 @@ This is Sunflower's shading. Each number stands for a direction the paint can fa
 
 ### 2. Darken and brighten
 
-A stamp doesn't have to cover what is under it. With `BLEND_MODE_MULTIPLY` it darkens the picture below, which makes shade. With `BLEND_MODE_ADDITIVE` it brightens the picture, which makes glints and light beams. The [Sunflower steps](#move-a-light) show the shade going on first and the glints after it.
+A stamp doesn't have to cover what is under it. It can mix with it instead.
+
+![Two sums made of pictures. Petals multiplied by a grey shading picture get darker grooves. Adding a black picture with thin bright lines gives them glints.](../assets/graphics/how-blend.webp)
+
+- **`BLEND_MODE_MULTIPLY` makes shade.** Where the stamp is white, the picture below stays the same. Where it is grey, the picture gets darker.
+- **`BLEND_MODE_ADDITIVE` makes light.** Where the stamp is black, the picture below stays the same. Where it is bright, the picture gets brighter.
+
+Sunflower does both, one after the other. Atelier Astra multiplies to lay down the sun's shadows and adds to make its coloured beams.
 
 ### 3. Stretch and slant
 
-`drawBitmap2` can move, resize and slant a picture while stamping it. The [cathedral floor](#move-the-camera) is 26 of these stamps. Each strip is stretched a little differently, and together they look like one floor in perspective.
+`drawBitmap2` can move, resize and slant a picture while stamping it. The app gives it six numbers that say where the picture should land.
+
+![Two stored pictures of an arch at the sides. In the middle, the same arches on the watch grow wider, narrower and tilt as the camera moves.](../assets/graphics/how-stretch.webp)
+
+The app stores one flat picture of each gate. As the camera moves right, the left gate turns to face you, so the app widens it. The right gate turns edge-on, so the app squeezes it. The gates also tilt as the camera rises and drops. The coloured outlines were added to show the shape of each stamp.
+
+The [cathedral floor](#move-the-camera) uses the same command 26 times. Each strip lands a little differently, and together they look like one floor in perspective.
 
 ### 4. Cut a stamp into slices
 
