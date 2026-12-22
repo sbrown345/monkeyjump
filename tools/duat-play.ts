@@ -42,24 +42,35 @@ function path(from: Cell, to: Cell): Cell[] | null {
   return null;
 }
 
-function staticLos(x0: number, y0: number, x1: number, y1: number) {
-  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 4);
+function cellsOf(chars: string): Cell[] {
+  const out: Cell[] = [];
+  for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (chars.includes(at(x, y))) out.push([x, y]);
+  return out;
+}
+
+const DOOR_ORDER = new Map(cellsOf("|GL").map(([x, y], i) => [`${x},${y}`, i]));
+const doorOpen = (x: number, y: number) => num(`view.mWorld.mDOpen[${DOOR_ORDER.get(`${x},${y}`)}]`);
+function inSight(x0: number, y0: number, x1: number, y1: number) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 32);
   for (let i = 1; i < n; i++) {
     const x = Math.floor(x0 + ((x1 - x0) * i) / n), y = Math.floor(y0 + ((y1 - y0) * i) / n);
     const c = at(x, y);
     if (solid(x, y) && !BLOCK.has(c)) return false;
-    if ("|GL".includes(c)) return false;
+    if ("|GL".includes(c) && doorOpen(x, y) < 0.6) return false;
   }
   return true;
 }
 
-type Goal = { name: string; cell: Cell; face?: number; push?: [Cell, Cell]; walkInto?: boolean };
+type Supplies = { ammo: number; hp: number; steps: number };
+const ON_THE_WAY: Supplies = { ammo: 6, hp: 70, steps: 12 };
+const BEFORE_A_BIG_ROOM: Supplies = { ammo: 30, hp: 100, steps: Infinity };
+type Goal = { name: string; cell: Cell; supplies?: Supplies; face?: number; push?: [Cell, Cell]; walkInto?: boolean };
 const GOALS: Goal[] = [
   { name: "secret wall", cell: [11, 26], face: Math.PI, push: [[10, 26], [8, 26]] },
   { name: "sun disc", cell: [2, 28] },
   { name: "ankh key", cell: [3, 2] },
-  { name: "scarab key", cell: [9, 7] },
-  { name: "portal", cell: [30, 4], face: 0, walkInto: true },
+  { name: "scarab key", cell: [9, 7], supplies: BEFORE_A_BIG_ROOM },
+  { name: "portal", cell: [30, 4], supplies: BEFORE_A_BIG_ROOM, face: 0, walkInto: true },
 ];
 
 const prg = process.argv[2] ?? join(ROOT, "demos/duat/bin/Duat.prg");
@@ -132,10 +143,11 @@ function face(target: number) {
 let kills = 0;
 function fight(): boolean {
   const px = num("view.mWorld.mPx"), py = num("view.mWorld.mPy");
+  const swordOnly = num("view.mWorld.mAmmo") === 0;
   const foes = enemies()
     .filter((e) => e.st < 5)
     .map((e) => ({ ...e, d: Math.hypot(e.x - px, e.y - py) }))
-    .filter((e) => e.d < (e.st >= 2 ? 11 : 7) && staticLos(px, py, e.x, e.y))
+    .filter((e) => e.d < (swordOnly ? 1.5 : e.st >= 2 ? 11 : 7) && inSight(px, py, e.x, e.y))
     .sort((a, b) => a.d - b.d);
   const foe = foes[0];
   if (!foe) return false;
@@ -161,25 +173,21 @@ function itemLive(c: Cell) {
   return /live=true/.test(String(s.step(`inspect view.mWorld.mItem[${c[1] * lv.w + c[0]}]`)));
 }
 
-function cellsOf(chars: string): Cell[] {
-  const out: Cell[] = [];
-  for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) if (chars.includes(at(x, y))) out.push([x, y]);
-  return out;
-}
 const HEALTH = cellsOf("hHz");
 const AMMO = cellsOf("o");
 
-function detour(here: Cell): Goal | null {
+function detour(here: Cell, least: Supplies): Goal | null {
   const hp = num("view.mWorld.mHp"), ammo = num("view.mWorld.mAmmo");
-  const want = ammo < 6 ? AMMO : hp < 70 ? HEALTH : null;
-  if (!want) return null;
-  let best: { c: Cell; n: number } | null = null;
-  for (const c of want) {
-    const p = path(here, c);
-    if (!p || p.length > 12 || (best && p.length >= best.n) || !itemLive(c)) continue;
-    best = { c, n: p.length };
+  for (const [name, cells] of [["ammo", ammo < least.ammo ? AMMO : []], ["health", hp < least.hp ? HEALTH : []]] as const) {
+    let best: { c: Cell; n: number } | null = null;
+    for (const c of cells) {
+      const p = path(here, c);
+      if (!p || p.length > least.steps || (best && p.length >= best.n) || !itemLive(c)) continue;
+      best = { c, n: p.length };
+    }
+    if (best) return { name, cell: best.c };
   }
-  return best ? { name: want === HEALTH ? "health" : "ammo", cell: best.c } : null;
+  return null;
 }
 
 let shotFight = false;
@@ -196,7 +204,7 @@ function walkTo(goal: Goal): boolean {
     }
     const px = num("view.mWorld.mPx"), py = num("view.mWorld.mPy");
     const here: Cell = [Math.floor(px), Math.floor(py)];
-    const d = detour(here);
+    const d = detour(here, main.supplies ?? ON_THE_WAY);
     if (d && d.cell.join() !== goal.cell.join()) note(`detour for ${d.name} at ${d.cell}`);
     goal = d ?? main;
     if (here[0] === goal.cell[0] && here[1] === goal.cell[1] && Math.hypot(px - goal.cell[0] - 0.5, py - goal.cell[1] - 0.5) < 0.3) return true;
