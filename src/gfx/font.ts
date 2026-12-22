@@ -134,6 +134,7 @@ export class Font {
         contours.map((c) => c.map((v, i) => (i % 2 ? v - oy : v - ox))),
         { color: 0xffffffff },
         true,
+        "non-zero",
       );
       alpha = new Uint8Array(w * h);
       const mpx = mask.px;

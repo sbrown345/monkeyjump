@@ -1,5 +1,5 @@
 // Software rasteriser behind Graphics.Dc. Shapes become polygon contours,
-// filled with an even-odd scanline filler.
+// filled with a scanline filler: even-odd, or non-zero winding for glyphs.
 
 import { Canvas, type Argb, type QuantCache } from "./canvas.ts";
 
@@ -22,6 +22,7 @@ export interface Clip {
 }
 
 export type Contour = number[]; // flat [x0,y0,x1,y1,...]
+export type FillRule = "even-odd" | "non-zero";
 
 // The fenix 9 Pro shades an anti-aliased pixel by how many of these 8 points,
 // in 64ths of the pixel, fall inside (MJ Probe f51d88cf3d, look page 20;
@@ -416,7 +417,7 @@ export class Raster {
     for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) this.plot(xx, yy, this.paintAt(p, xx, yy, x0, y0));
   }
 
-  fill(contours: Contour[], p: Paint, aa = this.aa) {
+  fill(contours: Contour[], p: Paint, aa = this.aa, rule: FillRule = "even-odd") {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let edgeCount = 0;
     for (let ci = 0; ci < contours.length; ci++) {
@@ -439,7 +440,8 @@ export class Raster {
     const hits = this.hits;
     const span = this.solidSpan(p);
     const cv = this.cv, px = cv.px, cw = cv.w, q = this.quant, owner = cv.owner;
-    const useEdges = edgeCount > 8;
+    const useEdges = rule === "even-odd" && edgeCount > 8;
+    const crossingsAt = rule === "even-odd" ? crossings : windingCrossings;
     const nEdges = useEdges ? buildEdges(contours, y0, y1) : 0;
     if (!aa) {
       const solidAlpha = span === null && !p.tex && this.blend === BLEND.SOURCE_OVER && !cv.hasAlpha && !owner && (p.color >>> 24) > 0;
@@ -447,7 +449,7 @@ export class Raster {
       for (let y = y0; y < y1; y++) {
         xs.length = 0;
         if (useEdges) crossingsFromEdges(nEdges, y + 0.5, xs);
-        else crossings(contours, y + 0.5, xs);
+        else crossingsAt(contours, y + 0.5, xs);
         for (let k = 0; k + 1 < xs.length; k += 2) {
           const xa = Math.max(cl.x0, Math.ceil(xs[k]! - 0.5));
           const xb = Math.min(cl.xEnd, Math.ceil(xs[k + 1]! - 0.5));
@@ -488,7 +490,7 @@ export class Raster {
         const grp = AA_BY_ROW[r]!;
         xs.length = 0;
         if (useEdges) crossingsFromActive(nActive, y + grp.sy, xs);
-        else crossings(contours, y + grp.sy, xs);
+        else crossingsAt(contours, y + grp.sy, xs);
         const sxs = grp.sxs;
         for (let si = 0; si < sxs.length; si++) {
           const sx = sxs[si]!;
@@ -519,6 +521,23 @@ export class Raster {
       }
       hits[hi] = 0;
     }
+  }
+}
+
+function windingCrossings(contours: Contour[], y: number, out: number[]) {
+  const edges: { x: number; turn: 1 | -1 }[] = [];
+  for (const c of contours) {
+    for (let i = 0, j = c.length - 2; i < c.length; j = i, i += 2) {
+      const x0 = c[j]!, y0 = c[j + 1]!, x1 = c[i]!, y1 = c[i + 1]!;
+      if (y0 <= y !== y1 <= y) edges.push({ x: x0 + ((y - y0) * (x1 - x0)) / (y1 - y0), turn: y1 > y0 ? 1 : -1 });
+    }
+  }
+  edges.sort((a, b) => a.x - b.x);
+  let winding = 0;
+  for (const { x, turn } of edges) {
+    const outside = winding === 0;
+    winding += turn;
+    if (outside || winding === 0) out.push(x);
   }
 }
 
