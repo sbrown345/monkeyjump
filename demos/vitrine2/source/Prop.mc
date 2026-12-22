@@ -14,7 +14,7 @@ const OVERLAP = 3;
 
 typedef CellLook as {
     :bitmapX as Number, :bitmapY as Number, :bitmapWidth as Number, :bitmapHeight as Number,
-    :transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode
+    :transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode, :tintColor as Graphics.ColorType
 };
 
 // One thing on the table: the nearest picture of it, relit by its palette and bent towards the camera.
@@ -29,6 +29,11 @@ class Prop {
     var screenY as Float = 0.0;
     // How far the picture on show is from the best one, in steps between pictures.
     var stale as Float = 99.0;
+    // The left and back corner of the shadow on the table, and how much of the table a pixel of it covers.
+    var shadowX as Float = 0.0;
+    var shadowY as Float = 0.0;
+    var shadowPart as Float;
+    private var mLampStep as Number = 0;
     private var mSpin as Float;
     private var mScale as Float = 1.0;
     private var mUnit as Float;
@@ -46,7 +51,7 @@ class Prop {
     private var mIndexColours as Array<Number>;
     private var mPlain as Array<Number>;
     private var mMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
-    private var mLook as { :transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode };
+    private var mLook as { :transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode, :tintColor as Graphics.ColorType };
     private var mCellLook as CellLook;
     private var mAcross as Array<Float>;
     private var mDown as Array<Float>;
@@ -59,6 +64,7 @@ class Prop {
         mSpin = place[4];
         z = kind.height * size;
         mUnit = size * kind.half * 2 / kind.side;
+        shadowPart = 2 * kind.half * size * SHADOW_GROWTH / SHADOW_SIDE;
         mIndexColours = indexColours;
         mPlain = indexColours.slice(null, null);
         mPlain[0] = Graphics.COLOR_TRANSPARENT;
@@ -69,8 +75,8 @@ class Prop {
         var many = (kind.cells + 1) * (kind.cells + 1);
         mAcross = new Array<Float>[many];
         mDown = new Array<Float>[many];
-        mLook = {:transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR};
-        mCellLook = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 0, :bitmapHeight => 0, :transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR};
+        mLook = {:transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR, :tintColor => Graphics.COLOR_WHITE};
+        mCellLook = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 0, :bitmapHeight => 0, :transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR, :tintColor => Graphics.COLOR_WHITE};
     }
 
     // Puts the prop on the screen, seen from this yaw and pitch, and finds the picture nearest to that.
@@ -90,8 +96,7 @@ class Prop {
             var off = (turn < 0 ? -turn : turn) / TURN_STEP;
             var also = (tilt < 0 ? -tilt : tilt) / TILT_STEP;
             // Past the first and last rows there is no nearer picture to change to.
-            if (pitch < PITCHES[0] || pitch > PITCHES[PITCHES.size() - 1]) { also = 0.0; }
-            if (also > off) { off = also; }
+            if (also > off && pitch >= PITCHES[0] && pitch <= PITCHES[PITCHES.size() - 1]) { off = also; }
             stale = off - 0.5 - STICKY;
             if (stale <= 0) { return; }
         }
@@ -135,11 +140,20 @@ class Prop {
         mTable = null;
     }
 
-    // Repaints under a lamp in this direction. False when that changes nothing.
-    function light(lamp as Float, plain as Boolean) as Boolean {
+    // Turns the lamp this way round the prop, and dims it.
+    function aim(lamp as Float, tint as Graphics.ColorType) as Void {
+        var reach = shadowPart * SHADOW_SIDE / 2;
+        shadowX = (x - Math.sin(lamp) * SHADOW_REACH * size - reach).toFloat();
+        shadowY = (y + Math.cos(lamp) * SHADOW_REACH * size + reach).toFloat();
+        mLook[:tintColor] = tint;
+        mCellLook[:tintColor] = tint;
         var part = (lamp - mSpin) / FULL_TURN;
-        var step = ((part - Math.floor(part)) * STEPS).toNumber() % STEPS;
-        var table = plain ? mPlain : kind.tables[step];
+        mLampStep = ((part - Math.floor(part)) * STEPS).toNumber() % STEPS;
+    }
+
+    // Repaints under the lamp. False when that changes nothing.
+    function light(plain as Boolean) as Boolean {
+        var table = plain ? mPlain : kind.tables[mLampStep];
         if (table == mTable || mShown == NOWHERE) { return false; }
         mTable = table;
         mNumbers.setPalette(table);

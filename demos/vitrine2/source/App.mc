@@ -10,6 +10,8 @@ const DIAGNOSTICS = true;
 (:release)
 const DIAGNOSTICS = false;
 
+const LAMP_YAW = -0.6;
+const START_PITCH = 0.46;
 const TURN_RATE = 0.35;
 const PAUSE_MS = 3000;
 const LABEL_MS = 1600;
@@ -29,8 +31,11 @@ const FLICK_MS = 120;
 const EDGE_PART = 0.19;
 // A finger on an edge that slides this far drags the table instead.
 const SLIDE = 36;
-const PITCH_LOW = 0.16;
-const PITCH_HIGH = 0.9;
+const PITCH_LOW = 0.06;
+const PITCH_HIGH = 1.2;
+const STATS_MS = 500;
+const STATS_HIGH = 76;
+const STATS_WIDE = 330;
 const ZOOM_LOW = 0.85;
 const ZOOM_HIGH = 2.6;
 const ZOOM_STEP = 1.25;
@@ -51,13 +56,12 @@ class Vitrine2View extends WatchUi.View {
     private var mScene as Scene?;
     private var mReady as Boolean = false;
     private var mYaw as Float = 0.45;
-    private var mPitch as Float = 0.46;
+    private var mPitch as Float = START_PITCH;
     private var mZoom as Float = WIDE_ZOOM;
     private var mZoomTo as Float = WIDE_ZOOM;
     private var mAt as Array<Float> = [REST[0], REST[1], REST[2]] as Array<Float>;
     private var mGoal as Array<Float> = REST;
     private var mChosen as Prop?;
-    private var mLamp as Float = -0.6;
     private var mLast as Number = 0;
     private var mTurnFrom as Number = 0;
     private var mSpin as Float = TURN_RATE;
@@ -73,13 +77,21 @@ class Vitrine2View extends WatchUi.View {
     private var mHeld as Boolean = false;
     private var mFrames as Number = 0;
     private var mLogged as Number = 0;
+    private var mStats as Graphics.BufferedBitmap?;
+    private var mSwapsLogged as Number = 0;
+    private var mCounted as Number = 0;
+    private var mCountFrom as Number = 0;
+    private var mSwapsFrom as Number = 0;
+    private var mEdges as Array<WatchUi.Drawable> = [] as Array<WatchUi.Drawable>;
+    var placing as Boolean = false;
 
     function initialize() { View.initialize(); }
 
     function onLayout(dc as Graphics.Dc) as Void {
         if (mScene == null) { mScene = new Scene(dc.getWidth(), dc.getHeight()); }
         // Never drawn. A finger resting on one costs nothing, while one that slides costs the watch more than the scene does.
-        setLayout(edges(dc.getWidth(), dc.getHeight()));
+        mEdges = edges(dc.getWidth(), dc.getHeight());
+        setLayout(mEdges);
     }
 
     private function edges(width as Number, height as Number) as Array<WatchUi.Drawable> {
@@ -117,12 +129,35 @@ class Vitrine2View extends WatchUi.View {
         say(MOODS[scene.mood]);
     }
 
-    function peel() as Void {
+    function openMenu() as Void {
         if (!mReady) { return; }
-        var scene = mScene as Scene;
-        scene.peel();
-        say((["Finished", "Mesh", "Numbers"] as Array<String>)[scene.peeled]);
+        letGo();
+        WatchUi.pushView(new DebugMenu(self, mScene as Scene), new DebugMenuInput(self, mScene as Scene), WatchUi.SLIDE_LEFT);
     }
+
+    function crowd(many as Number) as Void {
+        mChosen = null;
+        mGoal = REST;
+        mZoomTo = WIDE_ZOOM;
+        (mScene as Scene).crowd(many);
+    }
+
+    // A tap hangs the lamp over the table while this is on.
+    function placeLamp(on as Boolean) as Void {
+        placing = on;
+        // An edge keeps the taps on it to itself.
+        setLayout(on ? [] as Array<WatchUi.Drawable> : mEdges);
+        (mScene as Scene).hang(on ? [-0.2, -0.75] as Array<Float> : null);
+        if (on) { say("Tap to move the lamp"); }
+    }
+
+    function showStats(on as Boolean) as Void {
+        mStats = on ? Graphics.createBufferedBitmap({:width => STATS_WIDE, :height => STATS_HIGH}).get() as Graphics.BufferedBitmap : null;
+        mCounted = 0;
+        mCountFrom = 0;
+    }
+
+    function showsStats() as Boolean { return mStats != null; }
 
     function zoom(by as Float) as Void {
         mZoomTo *= by;
@@ -133,7 +168,13 @@ class Vitrine2View extends WatchUi.View {
     // Goes up to the prop under the finger, or back out.
     function choose(x as Number, y as Number) as Void {
         if (!mReady) { return; }
-        var prop = (mScene as Scene).find(x, y);
+        var scene = mScene as Scene;
+        if (placing) {
+            var at = scene.under(x, y);
+            if (at != null) { scene.hang(at); }
+            return;
+        }
+        var prop = scene.find(x, y);
         if (prop == null || prop == mChosen) {
             mChosen = null;
             mGoal = REST;
@@ -191,7 +232,7 @@ class Vitrine2View extends WatchUi.View {
     function pose(yaw as Float, pitch as Float, lamp as Float) as Void {
         mYaw = yaw;
         mPitch = pitch;
-        mLamp = lamp;
+        (mScene as Scene).swing(lamp);
         mHeld = true;
     }
 
@@ -220,13 +261,38 @@ class Vitrine2View extends WatchUi.View {
         mLast = now;
         move(now, (ms > MAX_STEP_MS ? MAX_STEP_MS : ms) / 1000.0);
         scene.look(mYaw, mPitch, mAt, mZoom);
-        scene.build(mLamp);
-        scene.draw(dc, mLamp);
+        scene.build();
+        scene.draw(dc);
+        drawStats(dc, now, scene);
         if (now < mLabelUntil) {
             dc.drawBitmap((dc.getWidth() - LABEL_WIDE) / 2, dc.getHeight() * 17 / 20 - LABEL_HIGH / 2, mLabel as Graphics.BufferedBitmap);
         }
         if (DIAGNOSTICS) { log(now, scene); }
         WatchUi.requestUpdate();
+    }
+
+    private function drawStats(dc as Graphics.Dc, now as Number, scene as Scene) as Void {
+        var board = mStats;
+        if (board == null) { return; }
+        if (mCountFrom == 0) {
+            mCountFrom = now;
+            mSwapsFrom = scene.swaps;
+        } else {
+            mCounted++;
+        }
+        var ms = now - mCountFrom;
+        if (ms >= STATS_MS && mCounted > 0) {
+            var on = board.getDc();
+            on.setColor(0xA8E8C0, Graphics.COLOR_TRANSPARENT);
+            on.clear();
+            var frame = ms.toFloat() / mCounted;
+            on.drawText(STATS_WIDE / 2, 0, Graphics.FONT_XTINY, (1000 / frame).format("%.1f") + " fps, " + frame.format("%.1f") + " ms", Graphics.TEXT_JUSTIFY_CENTER);
+            on.drawText(STATS_WIDE / 2, STATS_HIGH / 2, Graphics.FONT_XTINY, scene.props.size() + " objects, " + (scene.swaps - mSwapsFrom) * 1000 / ms + " swaps/s", Graphics.TEXT_JUSTIFY_CENTER);
+            mCounted = 0;
+            mCountFrom = now;
+            mSwapsFrom = scene.swaps;
+        }
+        dc.drawBitmap((dc.getWidth() - STATS_WIDE) / 2, dc.getHeight() / 14, board);
     }
 
     private function drawLoading(dc as Graphics.Dc, part as Float) as Void {
@@ -269,8 +335,8 @@ class Vitrine2View extends WatchUi.View {
     private function log(now as Number, scene as Scene) as Void {
         mFrames++;
         if (now - mLogged < LOG_MS) { return; }
-        System.println("#V frame=" + ((now - mLogged) / mFrames) + " swaps=" + scene.swaps + " free=" + System.getSystemStats().freeMemory);
-        scene.swaps = 0;
+        System.println("#V frame=" + ((now - mLogged) / mFrames) + " swaps=" + (scene.swaps - mSwapsLogged) + " free=" + System.getSystemStats().freeMemory);
+        mSwapsLogged = scene.swaps;
         mFrames = 0;
         mLogged = now;
     }
@@ -299,7 +365,7 @@ class Vitrine2Input extends WatchUi.BehaviorDelegate {
     }
 
     function onMenu() as Boolean {
-        mView.peel();
+        mView.openMenu();
         return true;
     }
 

@@ -4,7 +4,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[3] / "out" / "vitrine2"
 YAWS = 36
-PITCHES = [14, 30, 46]
+PITCHES = [6, 18, 30, 42, 54, 66]
 LIGHTS = 16
 DISTANCE = 7.0
 # Height of the centre each prop turns about, half the width of its picture there, pixels a side and mesh cells a side.

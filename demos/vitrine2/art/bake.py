@@ -246,7 +246,10 @@ if __name__ == "__main__":
     blob = np.zeros((64, 64, 4), np.uint8)
     blob[..., 3] = np.clip((1 - r) * 1.5, 0, 0.8) * 255
     Image.fromarray(blob).save(RES / "views" / "shadow.png")
-    (RES / "views" / "views.xml").write_text(f'<resources>\n<drawables>\n{drawables}\n    <bitmap id="Table" filename="table.png" automaticPalette="false"/>\n    <bitmap id="Shadow" filename="shadow.png" automaticPalette="false" packingFormat="png"/>\n    <bitmap id="LauncherIcon" filename="icon.png"/>\n</drawables>\n<jsonDataResources>\n{data}\n</jsonDataResources>\n</resources>\n')
+    glow = np.full((64, 64, 4), 255, np.uint8)
+    glow[..., 3] = np.clip(1 - r, 0, 1) ** 1.6 * 200
+    Image.fromarray(glow).save(RES / "views" / "glow.png")
+    (RES / "views" / "views.xml").write_text(f'<resources>\n<drawables>\n{drawables}\n    <bitmap id="Table" filename="table.png" automaticPalette="false"/>\n    <bitmap id="Shadow" filename="shadow.png" automaticPalette="false" packingFormat="png"/>\n    <bitmap id="Glow" filename="glow.png" automaticPalette="false" packingFormat="png"/>\n    <bitmap id="LauncherIcon" filename="icon.png"/>\n</drawables>\n<jsonDataResources>\n{data}\n</jsonDataResources>\n</resources>\n')
     icon = Image.open(O.OUT / "still-chest.png").convert("RGBA")
     icon.resize((60, 60), 1).save(RES / "views" / "icon.png")
     refs = lambda prop: ",\n        ".join(", ".join(f"Rez.Drawables.{O.name(prop, r, k).replace('-', '_')}" for k in range(a, a + 6)) for r in range(len(O.PITCHES)) for a in range(0, O.YAWS, 6))
