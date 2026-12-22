@@ -24,7 +24,7 @@ A side-scrolling run-and-gun demo for the Garmin fēnix 9 Pro (`466×466` round 
 
 ## Build & Profile
 
-The packed sprites and 16 kHz WAV clips are already checked into `resources/`, so you can build and profile straight away (use `bun demos/firebridge/bake.ts` only when repacking raw sprite sheets in `out/firebridge-raw/`):
+The packed sprites and 16 kHz WAV clips are already checked into `resources/`, so you can build and profile straight away (use `bun demos/firebridge/bake.ts` only when repacking raw sprite sheets in `out/firebridge-raw/`, which aren't in the repo):
 
 ```sh
 bun demos/firebridge/build.ts

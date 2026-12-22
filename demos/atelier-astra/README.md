@@ -53,7 +53,7 @@ You can walk around the paved court and onto the near end of each of the four br
 
 **The other two are in [Atelier Lab](../atelier-lab/README.md)**, a separate app. Its pagoda scene moves four depth layers at different speeds for a small camera sway. The astrolabe has a movable split between the original and oil paint. Tap **3x detail** and then **Oil paint** to see just the brush marks. The watch animates eight groups of highlights across 6,400 marks.
 
-**Other ideas from the wider list remain separate.** The earlier local `demos/atelier/` prototype explored building a fresh view on the watch, a mirrored camera showing hidden scenery, shadows that climb walls, rising tides, soft 3D splats and live bloom. Astra uses prepared camera views, reflected scenery, floor-only contact shadows and bloom baked into the artwork. It also leaves out focus pulls, heat haze and simulated cloth.
+**Other ideas from the wider list remain separate.** An earlier prototype, which isn't in this repo, explored building a fresh view on the watch, a mirrored camera showing hidden scenery, shadows that climb walls, rising tides, soft 3D splats and live bloom. Astra uses prepared camera views, reflected scenery, floor-only contact shadows and bloom baked into the artwork. It also leaves out focus pulls, heat haze and simulated cloth.
 
 ## From Blender to the watch
 
@@ -150,14 +150,14 @@ bun src/cli.ts build demos/atelier-astra --typecheck 3
 bun src/cli.ts build demos/atelier-astra --release --typecheck 3
 bun demos/atelier-astra/check-palettes.ts
 bun demos/atelier-astra/check-walk.ts
-PATH="/opt/homebrew/bin:$PATH" bun demos/atelier-astra/verify.ts walk
+bun demos/atelier-astra/verify.ts walk
 bun src/cli.ts prof demos/atelier-astra/bin/release/AtelierAstra.prg "frames 56; tap 330 360" --frames 30 --by fn
 bun demos/atelier-astra/verify.ts gesture
 bun demos/atelier-astra/verify.ts 1
 bun demos/atelier-astra/verify.ts transitions
 bun demos/atelier-astra/verify.ts effects
-PATH="/opt/homebrew/bin:$PATH" bun demos/atelier-astra/verify.ts tour
-PATH="/opt/homebrew/bin:$PATH" bun demos/atelier-astra/verify.ts water
+bun demos/atelier-astra/verify.ts tour
+bun demos/atelier-astra/verify.ts water
 ```
 
 With FFmpeg on PATH, `walk` records `astra-tap-walk.mp4` with a mid-walk change of direction, a walk onto the bridge and a trip around the central structure. The `effects` command records `astra-effects.mp4` and saves four screenshots per world. Look for the suffixes `-sun`, `-rain`, `-seal` and `-reverse`. The older `tour` command saves 12 simulator screenshots, `astra-cycles-sheet.png` and `astra-cycles-tour.mp4`. The 16.3-second water recording, `astra-water-ripple.mp4`, cuts between the settled side and overhead views in each world. FFmpeg samples these recordings at 60 fps and preserves the duration of each app frame. To create the lighting sheet, use Python with Pillow and the supplemental Arial and Georgia fonts on macOS. The first row uses Monkeyjump screenshots. The lower rows enlarge the actual relit character buffer before scaling and foreground clipping. Left and right refer to the world as seen from the front.
@@ -179,7 +179,7 @@ Run the following after changing the geometry, sunlight samples, camera or sprit
 bun demos/atelier-astra/bake.ts
 for scene in 0 1 2 hero
 do
-  PATH="/opt/homebrew/bin:$PATH" blender -b --factory-startup --python-exit-code 1 -P demos/atelier-astra/cycles.py -- "$scene"
+  blender -b --factory-startup --python-exit-code 1 -P demos/atelier-astra/cycles.py -- "$scene"
 done
 out/astra/venv/bin/python demos/atelier-astra/grade.py
 out/astra/venv/bin/python demos/atelier-astra/grade.py hero

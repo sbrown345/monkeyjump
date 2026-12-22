@@ -68,7 +68,7 @@ When someone gives you a report `.zip` from a page's DevTools, read its `REPORT.
 
 ## Fingers and buttons
 
-**Build a game's controls from presses on the screen and button taps.** They are the only inputs that keep a busy game near its full frame rate on the fenix 9 Pro (firmware 7.22), and the ones the owner liked after trying every kind on the watch:
+**Build a game's controls from presses on the screen and button taps.** They are the only inputs that keep a busy game near its full frame rate on the fenix 9 Pro (firmware 7.22), and the ones mj's author liked after trying every kind on the watch:
 
 | Input | Use it for |
 |---|---|

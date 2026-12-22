@@ -1350,7 +1350,7 @@ My biggest wish is for controls that feel as smooth as the graphics. In a first-
 
 ### Catching mistakes at build time
 
-- **Warn about `==` between strings.** Garmin's simulator reports [`"ab" == "ab"`](fixtures/semantics/source/SemApp.mc#L255) as [false](fixtures/semantics/expected-garmin.txt#L92). [`mj run` warns](src/sim/sim.ts) when equal text fails a reference comparison. Use `.equals()` for text.
+- **Warn about `==` between strings.** Garmin's simulator reports [`"ab" == "ab"`](fixtures/semantics/source/SemApp.mc#L275) as [false](fixtures/semantics/expected-garmin.txt#L93). [`mj run` warns](src/sim/sim.ts) when equal text fails a reference comparison. Use `.equals()` for text.
 - **Warn about reachable `System.println` in a release.** WristQuake shipped its frame stats and prints despite having a release build. Each print with a log file costs [about 6 ms](#other-peoples-apps). [`mj build --release` and `mj lint`](skills/monkeyjump/release-build.md#check-it) show the call path and line.
 - **Check Toybox argument counts even with type checking off.** [18 calls](#how-accurate-is-it) stopped the app in Garmin's simulator, including `sort()` without its comparator argument. [mj's `arity` check](src/lint/arity.ts) uses the SDK signatures.
 - **Warn about slow calls reachable from `onUpdate`.** [MJ Probe measured](#what-the-probe-runs-found) 91 ms for `Sensor.getInfo()`, 22 ms for `System.getDeviceSettings()` and 19 ms for `Storage.setValue()`. [`mj lint`](#stack-and-loop-checks) flags sensor reads and follows frame code into helpers that read settings or use storage.
