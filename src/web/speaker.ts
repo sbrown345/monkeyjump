@@ -3,23 +3,26 @@ import { decodeWav, mixSoundtrack, type Pcm, type SoundEvent } from "../sim/soun
 import { dynamicClipPcm } from "../toybox/audio.ts";
 
 const TONE_RATE = 22050;
+const FADE_S = 0.015;
 
 // Plays what the app sends to Audio.Output and Attention. Browsers keep it silent until the first touch or key.
 export class Speaker {
   private ctx: AudioContext | null = null;
+  private gain: GainNode | null = null;
   private source: AudioBufferSourceNode | null = null;
   private clips = new Map<number, Promise<AudioBuffer | null>>();
   private latest = 0;
-  muted = false;
+  private level = 1;
 
   wake() {
     this.ctx ??= new AudioContext();
     if (this.ctx.state === "suspended") void this.ctx.resume();
   }
 
-  setMuted(muted: boolean) {
-    this.muted = muted;
-    if (muted) this.halt();
+  // Loudness is heard roughly as the square root of the gain, so squaring makes the slider's middle sound like half.
+  setVolume(volume: number) {
+    this.level = volume ** 2;
+    if (this.ctx && this.gain) this.gain.gain.setTargetAtTime(this.level, this.ctx.currentTime, FADE_S);
   }
 
   play(sim: Simulator) {
@@ -38,10 +41,18 @@ export class Speaker {
     this.source = null;
   }
 
+  private output(ctx: AudioContext): GainNode {
+    if (!this.gain) {
+      this.gain = new GainNode(ctx, { gain: this.level });
+      this.gain.connect(ctx.destination);
+    }
+    return this.gain;
+  }
+
   private start(ctx: AudioContext, buffer: AudioBuffer, fromS = 0): AudioBufferSourceNode {
     const node = ctx.createBufferSource();
     node.buffer = buffer;
-    node.connect(ctx.destination);
+    node.connect(this.output(ctx));
     node.start(0, fromS);
     return node;
   }
@@ -54,14 +65,14 @@ export class Speaker {
 
   private tone(event: Extract<SoundEvent, { kind: "tone" }>) {
     const ctx = this.ctx;
-    if (!ctx || this.muted || event.muted) return;
+    if (!ctx || event.muted) return;
     const ms = event.notes.reduce((sum, n) => sum + n.ms, 0);
     this.start(ctx, this.buffer(ctx, { rate: TONE_RATE, samples: mixSoundtrack([{ ...event, atUs: 0 }], 0, ms * 1000, () => null, TONE_RATE) }));
   }
 
   private async clip(sim: Simulator, sym: number, fromS: number) {
     const ctx = this.ctx;
-    if (!ctx || this.muted) return;
+    if (!ctx) return;
     const turn = this.latest;
     let decoded = this.clips.get(sym);
     if (!decoded) this.clips.set(sym, (decoded = this.decode(ctx, sim, sym)));

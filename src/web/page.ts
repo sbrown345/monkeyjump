@@ -4,11 +4,14 @@ import { openApp } from "./player.ts";
 import { Speaker } from "./speaker.ts";
 
 const KEYS: Record<string, string> = {
-  ArrowUp: "up", ArrowDown: "down", Enter: "enter", " ": "enter", ArrowRight: "enter", Escape: "back", Backspace: "back", ArrowLeft: "back", l: "light", m: "menu",
+  ArrowUp: "up", ArrowDown: "down", Enter: "enter", " ": "enter", ArrowRight: "enter", Escape: "back", Backspace: "back", ArrowLeft: "back", l: "light",
 };
 const FRAME_BUDGET_MS = 24;
 const MAX_LAG_MS = 250;
 const DOWN_SHORTCUT_MS = 600;
+const VOLUME_KEY = "mj-volume";
+const FIRST_VOLUME = 50;
+const VOLUME_STEPS: Record<string, number> = { "-": -10, _: -10, "=": 10, "+": 10 };
 
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   const element = document.getElementById(id);
@@ -22,27 +25,32 @@ const { profile } = info;
 
 const screen = byId("screen", HTMLCanvasElement);
 const message = byId("message", HTMLButtonElement);
-const sound = byId("sound", HTMLButtonElement);
+const mute = byId("mute", HTMLButtonElement);
+const volume = byId("volume", HTMLInputElement);
 const context = screen.getContext("2d")!;
 screen.width = profile.width;
 screen.height = profile.height;
 screen.classList.toggle("round", profile.round);
 
-function savedStorage(): Record<string, unknown> | undefined {
+function recall<T>(key: string, read: (saved: string) => T, otherwise: T): T {
   try {
-    const saved = localStorage.getItem(info.storageKey);
-    return saved === null ? info.storage : (JSON.parse(saved) as Record<string, unknown>);
+    const saved = localStorage.getItem(key);
+    return saved === null ? otherwise : read(saved);
   } catch {
-    return info.storage;
+    return otherwise;
+  }
+}
+
+function remember(key: string, text: () => string) {
+  try {
+    localStorage.setItem(key, text());
+  } catch {
+    // A sandboxed or private page has no localStorage; the app still runs.
   }
 }
 
 function saveStorage() {
-  try {
-    localStorage.setItem(info.storageKey, JSON.stringify(Object.fromEntries([...sim.storage].map(([k, v]) => [k, valueToJson(v)]))));
-  } catch {
-    // A sandboxed or private page has no localStorage; the app still runs.
-  }
+  remember(info.storageKey, () => JSON.stringify(Object.fromEntries([...sim.storage].map(([k, v]) => [k, valueToJson(v)]))));
 }
 
 function launch(): Simulator {
@@ -50,7 +58,7 @@ function launch(): Simulator {
     epochS: Date.now() / 1000,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     randomSeed: Date.now() & 0x7fffffff,
-    storage: savedStorage(),
+    storage: recall(info.storageKey, (saved) => JSON.parse(saved) as Record<string, unknown>, info.storage),
   });
   next.onPrint = ({ text }) => console.log(text);
   next.start();
@@ -152,8 +160,12 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-key]"))
 }
 
 document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() === "m" && !e.repeat) return toggleMute();
+  const step = VOLUME_STEPS[e.key];
+  if (step) return setVolume(volume.valueAsNumber + step);
   const key = KEYS[e.key];
-  if (!key || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!key || (e.target === volume && e.key.startsWith("Arrow"))) return;
   if (!message.hidden && e.key === "Enter") return;
   e.preventDefault();
   if (!e.repeat) press(key);
@@ -206,10 +218,27 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 message.addEventListener("click", restart);
-sound.addEventListener("click", () => {
-  speaker.wake();
-  speaker.setMuted(!speaker.muted);
-  sound.textContent = speaker.muted ? "Sound off" : "Sound on";
-});
+
+let audibleVolume = FIRST_VOLUME;
+
+function setVolume(percent: number) {
+  volume.valueAsNumber = percent;
+  const now = volume.valueAsNumber;
+  if (now > 0) audibleVolume = now;
+  speaker.setVolume(now / 100);
+  mute.setAttribute("aria-pressed", String(now === 0));
+  remember(VOLUME_KEY, () => String(now));
+}
+
+function toggleMute() {
+  setVolume(volume.valueAsNumber > 0 ? 0 : audibleVolume);
+}
+
+setVolume(recall(VOLUME_KEY, Number, FIRST_VOLUME));
+volume.addEventListener("input", () => setVolume(volume.valueAsNumber));
+// Focus left on the slider would take the arrow keys from the app.
+volume.addEventListener("pointerup", () => volume.blur());
+mute.addEventListener("click", toggleMute);
+for (const control of [mute, volume]) control.addEventListener("pointerdown", () => speaker.wake());
 
 requestAnimationFrame(tick);
