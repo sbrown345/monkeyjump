@@ -187,6 +187,7 @@ function watchesFor(sim: Simulator, asked: 1 | 2 | undefined): 1 | 2 | undefined
 // SDK's declaration stays out of the page.
 function withoutDeclarations(api: ApiIndex): ApiIndex {
   const outline = (scope: string, signature: string) => {
+    if (/^\([\w, ]*\)$/.test(signature)) return signature; // from a page that this process has opened
     const count = signatureArity(signature) ?? 0, names = [...signature.matchAll(/[(,]\s*(\w+) as /g)].map((m) => m[1]!);
     return `(${(scope === "Toybox.Graphics.Dc" && names.length === count ? names : Array(count).fill("_")).join(", ")})`;
   };
