@@ -11,7 +11,7 @@ interface DebugInfo {
   files: Record<string, string>;
   lines: LineEntry[];
   locals: LocalVar[];
-  lint: Finding[];
+  lint?: Finding[];
   tests?: { lines: LineEntry[]; run: boolean };
 }
 

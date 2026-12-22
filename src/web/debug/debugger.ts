@@ -157,7 +157,9 @@ export class DebugPanel {
     const names = Object.keys(TABS) as TabName[];
     this.tabs = Object.fromEntries(names.map((n) => [n, button(TABS[n], () => this.go(n))])) as Record<TabName, HTMLButtonElement>;
     this.tabs.network.hidden = !network;
-    if (!network && this.dock.tab === "network") this.dock.tab = "elements";
+    this.tabs.tests.hidden = !lint && !page.freshTest;
+    this.tabs.checks.hidden = !lint && !page.sleepingFace;
+    if (this.tabs[this.dock.tab].hidden) this.dock.tab = "elements";
     const speeds = ([["1×", 1], ["¼×", 1 / 4], ["1/20×", 1 / 20]] as const).map(([text, speed]) => button(text, (b) => { this.speed = speed; for (const other of speeds) other.ariaPressed = String(other === b); this.freeze(false); }, "How fast the watch's clock runs"));
     speeds[0]!.ariaPressed = "true";
     this.pickButton = iconButton("pick", "Point at something on the watch to inspect it", () => this.pick(!overlay.picking));

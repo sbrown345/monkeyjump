@@ -68,7 +68,7 @@ That writes a single HTML file with the game inside. Send the file to a friend w
 
 [<img src="assets/web-devtools.webp" alt="Firebridge playing in a browser, paused in a boss fight, with DevTools beside it listing every draw call of the frame and its cost.">](#play-an-app-in-a-browser-mj-web)
 
-Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, point at anything on the watch to find the code that drew it, change it, step through the source, or look at what the app has saved. When something looks wrong, go back to that moment and [save a report](#send-an-agent-what-you-saw-mj-replay) that an agent can play again. That page holds the app's source, so keep it for people you'd show the code to.
+Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, point at anything on the watch to find the code that drew it, change it, step through the source, or look at what the app has saved. When something looks wrong, go back to that moment and [save a report](#send-an-agent-what-you-saw-mj-replay) that an agent can play again. That page holds the app's source, so keep it for people you'd show the code to, or add `--no-source`.
 
 [Everything `mj web` can do](#play-an-app-in-a-browser-mj-web) · [Pages made with it: my games, worlds and watch faces](https://sbrown345.github.io/watch-games/)
 
@@ -756,6 +756,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - The watch feels one finger, so two sides held together touch the corner between them. The finger is lifted and put down again each time, never slid.
   - Your keys win over the page's own, such as `L` for LIGHT and `E` for Expand. With letters in the list, `Ctrl` stops being START, because the browser closes the tab on `Ctrl` and `W`.
   - `W` `A` `S` `D` can't be both keys and the tilt.
+- **Loading.** A ring on the watch's screen shows how much of the page has arrived, then spins until the app draws. If the download breaks off, the page says so.
 - **Icon.** The app's launcher icon sits beside the title and on the browser tab.
 - **Size and shape.** The page lays itself out for the watch it was exported for (`--device`): its screen's size and shape, and only the buttons it has. The Expand button, or `E`, fills the window with the screen, and Full screen, or `F`, the whole display. In full screen the browser keeps `Esc` for itself, so use `Backspace` for Back.
 - **On a phone.** Held upright, the watch fills the width with the buttons under your thumbs. On its side, they sit left and right of the watch. The rest is behind the **⋮** button: volume, screenshot, recording, Simulate, the second watch and your links.
@@ -821,7 +822,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - **Tests** runs the app's `(:test)` functions, each in a fresh simulator as `mj test` does, and links a failure to its line. The tests are in the page when you export the app's folder. `--tests` turns DevTools on and runs them as soon as the page opens.
   - **Checks** lists what [`mj lint`](#stack-and-loop-checks) found in the build, each with a link to its line. For a watch face on an AMOLED watch it also checks **burn-in**: a copy of the face sleeps for 10 minutes, an hour or a day, and the parts that stayed lit for over 3 minutes in a row are marked in red. The face you are playing carries on undisturbed. [The rule](#script-steps) depends on the watch.
 
-  The bar pauses the app (F8), draws one frame (F9) and slows the watch down. With `--debug` or `--tests` the page holds the app's whole source, so don't publish it unless the source is public. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
+  The bar pauses the app (F8), draws one frame (F9) and slows the watch down. With `--debug` or `--tests` the page holds the app's whole source, so don't publish it unless the source is public. `--debug --no-source` makes a page to publish: the code, the tests and the lint findings stay out, and the rest of DevTools works. Export a release build with it, which cuts the names of functions and fields. File names, line numbers and local variable names stay in. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API, but not the SDK's declarations.
 - **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
 - **Licences.** The page ends with the licences of the software and the font in it. Keep them there when you host it.

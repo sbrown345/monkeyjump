@@ -26,6 +26,7 @@ export interface WebExportOptions {
   title: string;
   page?: PageSettings;
   debug?: boolean;
+  noSource?: boolean;
   tests?: { prg: Prg; run: boolean };
   link?: PhoneOptions;
   garminFonts?: boolean;
@@ -109,15 +110,15 @@ function shortNames(paths: string[]): Map<string, string> {
   }));
 }
 
-function debugInfo({ prg, profile }: Simulator, { tests, ciq = profile.ciqVersion }: WebExportOptions): AppInfo["debug"] {
+function debugInfo({ prg, profile }: Simulator, { tests, noSource, ciq = profile.ciqVersion }: WebExportOptions): AppInfo["debug"] {
   const names = shortNames([...new Set([...prg.lines, ...(tests?.prg.lines ?? [])].map((l) => l.file))]);
   const named = (lines: Prg["lines"]) => lines.map((l) => ({ ...l, file: names.get(l.file)! }));
   const lines = named(prg.lines);
   return {
-    files: Object.fromEntries([...names].filter(([path]) => path.endsWith(".mc") && existsSync(path)).map(([path, name]) => [name, readFileSync(path, "utf8")])),
+    files: Object.fromEntries([...names].filter(([path]) => !noSource && path.endsWith(".mc") && existsSync(path)).map(([path, name]) => [name, readFileSync(path, "utf8")])),
     lines,
     locals: prg.locals,
-    lint: lint({ ...prg, lines }, { ciq, profile }),
+    ...(!noSource && { lint: lint({ ...prg, lines }, { ciq, profile }) }),
     ...(tests && { tests: { lines: named(tests.prg.lines), run: tests.run } }),
   };
 }
@@ -248,7 +249,7 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     ["og:url", address.page], ["og:image", address.image], ["og:image:width", CARD.width], ["og:image:height", CARD.height],
   ].map(([property, content]) => `<meta property="${property}" content="${escapeHtml(String(content))}">`).concat('<meta name="twitter:card" content="summary_large_image">').join("\n");
   const { background, accent } = { ...DEFAULT_THEME, ...page };
-  const icon = iconUrl(sim);
+  const icon = iconUrl(sim), script = inlineScript(await browserScript("page.ts"));
   const values: Record<string, string> = {
     title: escapeHtml(o.title),
     description: escapeHtml(page.about ?? `Play ${o.title}, a Garmin watch app, in your browser.`),
@@ -257,14 +258,16 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     icon: icon ? `<img id="icon" src="${icon}" alt="">` : "",
     width: String(profile.width),
     height: String(profile.height),
+    round: profile.round ? " round" : "",
     watch: escapeHtml(profile.name),
     about: escapeHtml(page.about ?? ""),
     links: pageLinks(page, profile).map(({ text, url }) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"${url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : ""}>${escapeHtml(text)}</a>`).join(""),
     background,
     theme: `--bg: ${background}; --fg: ${readableOn(background)}; --accent: ${accent}; --on-accent: ${readableOn(accent)};`,
+    size: String(builds.reduce((sum, b) => sum + b.app.length, script.length)),
     apps: builds.map(appScript).join("\n"),
     licences: LICENCES,
-    script: inlineScript(await browserScript("page.ts")),
+    script,
   };
   const html = readFileSync(join(import.meta.dir, "page.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]!);
   mkdirSync(dirname(path), { recursive: true });

@@ -30,6 +30,7 @@ const KEEP_LINES = 200;
 const HIDDEN_SLICE_MS = 500;
 const FACE_AWAKE_MS = 1000;
 const SLEEP_DRAW_MS = 50;
+const STARTING_DRAWN_WITHIN_MS = 200;
 const VOLUME_STEPS: Record<string, number> = { "-": -10, _: -10, "=": 10, "+": 10 };
 
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -38,10 +39,22 @@ function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   return element;
 }
 
+// Unpacking a big app freezes the page for a second or more. The spinner keeps turning if it was drawn before that.
+function showStarting() {
+  const loading = document.querySelector(".loading")!;
+  loading.classList.add("starting");
+  loading.querySelector("span")!.textContent = "Starting";
+  return new Promise<void>((done) => {
+    requestAnimationFrame(() => setTimeout(done));
+    setTimeout(done, STARTING_DRAWN_WITHIN_MS);
+  });
+}
+
 const builds = [...document.querySelectorAll<HTMLScriptElement>("script.mj-app")];
 const askedFor = new URLSearchParams(location.hash.slice(1)).get("watch");
 const build = builds.find((b) => b.dataset.device === askedFor) ?? builds[0]!;
 const packed = build.text;
+await showStarting();
 const player = openApp(packed);
 const { info } = player;
 const { profile, kind } = info;

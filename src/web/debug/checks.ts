@@ -11,7 +11,7 @@ const minutesText = (n: number) => `${n} minute${n === 1 ? "" : "s"}`;
 const nextFrame = () => new Promise((done) => setTimeout(done));
 
 export interface CheckHooks {
-  lint: Finding[];
+  lint: Finding[] | undefined;
   files: string[];
   // A copy of the face as it is now, on a watch of its own, so the one being played goes on undisturbed.
   sleepingFace: (() => Simulator) | undefined;
@@ -29,7 +29,7 @@ export class ChecksTab {
   private turn = 0;
 
   constructor(private hooks: CheckHooks) {
-    this.body = h("div", { className: "checks" }, hooks.sleepingFace && this.burnIn(hooks.sleepingFace), this.lint());
+    this.body = h("div", { className: "checks" }, hooks.sleepingFace && this.burnIn(hooks.sleepingFace), hooks.lint && this.lint(hooks.lint));
   }
 
   private burnIn(sleepingFace: () => Simulator): HTMLElement {
@@ -67,8 +67,8 @@ export class ChecksTab {
     }
   }
 
-  private lint(): HTMLElement {
-    const { lint } = this.hooks, rules = new Map<string, Finding[]>();
+  private lint(lint: Finding[]): HTMLElement {
+    const rules = new Map<string, Finding[]>();
     for (const f of lint) rules.set(f.rule, [...(rules.get(f.rule) ?? []), f]);
     const count = (severity: Finding["severity"], name: string) => { const n = lint.filter((f) => f.severity === severity).length; return n ? [`${n} ${name}${n === 1 ? "" : "s"}`] : []; };
     return h("section", {}, h("h3", {}, "Lint", h("small", { textContent: [...count("error", "error"), ...count("warn", "warning"), ...count("info", "note")].join(", ") || "Nothing found" })),

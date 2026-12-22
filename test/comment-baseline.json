@@ -166,7 +166,7 @@
     "src/web/link.ts": 3,
     "src/web/motion.ts": 4,
     "src/web/node/zlib.ts": 1,
-    "src/web/page.ts": 10,
+    "src/web/page.ts": 11,
     "src/web/remember.ts": 1,
     "src/web/screen-light.ts": 1,
     "src/web/seat.ts": 6,

@@ -170,16 +170,16 @@ export function agentTools({ info, said, debug, others, seat, advance, begin, ha
         return { draws: frameText(seat().sim, debug.shot, input.x === undefined ? null : { x: numberIn(input, "x"), y: numberIn(input, "y") }) };
       },
     },
-    {
+    ...(Object.keys(files).length ? [{
       name: "read_source", description: `Reads the app's Monkey C. Files: ${Object.keys(files).join(", ")}`,
       inputSchema: schema({ file: string("One of the files"), from: number("First line"), to: number("Last line") }, ["file"]), annotations: { ...debugging, readOnlyHint: true },
-      execute: async (input) => {
+      execute: async (input: Record<string, unknown>) => {
         const text = files[textIn(input, "file")];
         if (text === undefined) throw new Error(`the files are ${Object.keys(files).join(", ")}`);
         const lines = text.split("\n"), from = Math.max(1, numberIn(input, "from", 1)), to = Math.min(lines.length, numberIn(input, "to", lines.length));
         return { source: lines.slice(from - 1, to).map((l, i) => `${from + i} ${l}`).join("\n") };
       },
-    },
+    }] : []),
     {
       name: "go_back", description: "Goes back some frames, or to a frame by its number, by playing the recording again from the start. The app then carries on from there.",
       inputSchema: schema({ frames: number("How many frames, 1 unless given"), toFrame: number("The frame to go to instead, such as one from slow_frames") }), annotations: debugging,

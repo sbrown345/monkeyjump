@@ -99,7 +99,7 @@ test("a value is read as Monkey C would work it out", () => {
 });
 
 test("the page carries what mj lint finds, with places its own files can open", () => {
-  const { sim } = new Session(prg, { logFile: false }), { files, lint: found } = info.debug!, told = lint(sim.prg, { ciq: sim.profile.ciqVersion, profile: sim.profile });
+  const { sim } = new Session(prg, { logFile: false }), { files, lint: found = [] } = info.debug!, told = lint(sim.prg, { ciq: sim.profile.ciqVersion, profile: sim.profile });
   expect(found.length).toBeGreaterThan(5);
   expect(found.map((f) => [f.severity, f.rule, f.message])).toEqual(told.map((f) => [f.severity, f.rule, f.message]));
   for (const { at } of found) for (const place of at?.split(", ") ?? []) expect(files).toHaveProperty([place.split(":")[0]!]);

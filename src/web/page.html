@@ -105,6 +105,16 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .spot:not([data-side=""]) { background: #24272c; box-shadow: 0 0 0 1px #ffffff2e; }
 .spot.used { opacity: .3; }
 .spot.down[data-side] { opacity: 1; background: var(--accent); color: var(--on-accent); }
+.loading { position: absolute; inset: var(--case); display: grid; place-items: center; border-radius: inherit; color: #fff; animation: appear .2s .15s both; }
+.loading > * { grid-area: 1 / 1; }
+.loading svg { width: 38%; rotate: -90deg; fill: none; stroke: #ffffff2b; stroke-width: 5; stroke-linecap: round; }
+.loading .arc { stroke: var(--accent); stroke-dasharray: var(--got, 0) 100; transition: stroke-dasharray 1.2s ease-out; }
+.loading span { max-width: 70%; font-size: max(13px, calc(var(--screen) * .038)); font-variant-numeric: tabular-nums; text-align: center; }
+.loading.starting svg { animation: turn 1s linear infinite; }
+.loading.starting .arc { stroke-dasharray: 25 100; transition: none; }
+.loading.failed svg { display: none; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes turn { to { transform: rotate(1turn); } }
 .message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
 
 #tilt { border-radius: 16px; }
@@ -343,7 +353,11 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <div class="seat">
       <div class="play">
         <div class="watch">
-          <canvas class="screen" aria-label="{{title}} on a watch"></canvas>
+          <canvas class="screen{{round}}" width="{{width}}" height="{{height}}" aria-label="{{title}} on a watch"></canvas>
+          <div class="loading" role="progressbar" aria-label="Loading {{title}}">
+            <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="arc" cx="50" cy="50" r="46" pathLength="100"/></svg>
+            <span>0%</span>
+          </div>
           <button class="message" hidden></button>
         </div>
         <div class="side left">
@@ -363,10 +377,31 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <p id="about">{{about}}</p>
     <p class="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
     <p class="touch"></p>
-    <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
+    <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys" hidden><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
     <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
   </div>
 </div>
+<script>
+{
+  const size = {{size}}, before = document.scripts.length, loading = document.querySelector(".loading"), text = loading.querySelector("span");
+  const waiting = () => loading.isConnected && !loading.matches(".starting, .failed");
+  const fail = (why) => { loading.className = "loading failed"; text.textContent = why; };
+  const arrived = () => [...document.scripts].slice(before).flatMap((script) => [...script.childNodes]).reduce((sum, node) => sum + node.length, 0);
+  const show = () => {
+    if (!waiting()) return clearInterval(timer);
+    const percent = Math.min(100, Math.floor(arrived() / size * 100));
+    loading.style.setProperty("--got", percent);
+    loading.ariaValueNow = percent;
+    text.textContent = `${percent}%`;
+  };
+  const timer = setInterval(show, 100);
+  addEventListener("DOMContentLoaded", () => {
+    if (!waiting()) return;
+    fail("The download stopped. Reload the page to try again.");
+  });
+  addEventListener("error", (e) => { if (loading.isConnected && e.message) fail(`This didn't start: ${e.message}`); });
+}
+</script>
 {{apps}}
 <script type="module">{{script}}</script>
 <!--

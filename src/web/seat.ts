@@ -105,9 +105,12 @@ export class Seat {
   }
 
   show(text: string) {
+    this.loaded();
     this.message.textContent = text;
     this.message.hidden = false;
   }
+
+  private loaded() { this.root.querySelector(".loading")?.remove(); }
 
   storageNow() { return Object.fromEntries([...this.sim.storage].map(([k, v]) => [k, valueToJson(v)])); }
 
@@ -127,6 +130,7 @@ export class Seat {
   paintIfDrawn(always: boolean): boolean {
     if (!always && this.sim.frameCount === this.drawn) return false;
     this.drawn = this.sim.frameCount;
+    if (this.drawn > 0) this.loaded();
     this.paint();
     return true;
   }

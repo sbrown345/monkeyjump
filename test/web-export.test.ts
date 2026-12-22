@@ -125,6 +125,21 @@ test("only --debug puts the app's source in the page, without the folders it cam
   expect([ROOT, homedir()].filter((secret) => JSON.stringify(info).includes(secret))).toEqual([]);
 });
 
+test("--no-source keeps DevTools and leaves out the code and the tests", async () => {
+  const { packed, result } = await exported("basic", { debug: true, noSource: true });
+  const { info, tests } = unpackApp(packed);
+  expect({ files: info.debug!.files, lint: info.debug!.lint, sourceFiles: result.sourceFiles, tests }).toEqual({ files: {}, lint: undefined, sourceFiles: 0, tests: undefined });
+  expect(info.debug!.lines.length).toBeGreaterThan(0);
+  const cli = (...flags: string[]) => Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), "web", prgs.basic!, join(tmpdir(), "never.html"), ...flags]).stderr.toString();
+  expect(cli("--no-source")).toContain("--no-source goes with --debug");
+  expect(cli("--debug", "--tests", "--no-source")).toContain("not with --tests");
+});
+
+test("the loading ring counts everything that arrives after it", async () => {
+  const { html } = await exported("basic"), [ring, ...after] = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
+  expect(Number(/size = (\d+)/.exec(ring!)![1])).toBe(after.reduce((sum, text) => sum + text.length, 0));
+});
+
 test("the page and its browser tab show the app's launcher icon", async () => {
   const { html } = await exported("processes");
   const source = decodePNG(readFileSync(join(ROOT, "fixtures", "processes", "resources", "drawables", "icon.png")));

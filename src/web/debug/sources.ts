@@ -63,6 +63,7 @@ export class SourcesTab {
     this.listBreaks();
     const first = [...tools.files.keys()].find((f) => /App\.mc$/.test(f)) ?? [...tools.files.keys()][0];
     if (first) this.load(first);
+    else { this.find.hidden = true; this.page.append(h("p", { className: "hint", textContent: "This page was made without the app's source. You can still step through a frame and see its calls and variables." })); }
   }
 
   private list() {
@@ -90,7 +91,7 @@ export class SourcesTab {
       number.addEventListener("click", () => { this.toggle(file, i + 1); });
       return { root: h("div", { className: "line" }, number, cost, code, values), cost, values };
     });
-    this.page.replaceChildren(...this.lines.map((l) => l.root));
+    if (this.lines.length) this.page.replaceChildren(...this.lines.map((l) => l.root));
     this.marks();
     this.costs(this.tools.shot());
     this.list();
@@ -99,7 +100,7 @@ export class SourcesTab {
   open(file: string, line: number) {
     if (file !== this.file) this.load(file);
     const at = this.lines[line - 1];
-    if (!at) return;
+    if (!at) { this.name.textContent = `${file}:${line}`; return; }
     requestAnimationFrame(() => at.root.scrollIntoView({ block: "center" }));
     at.root.classList.remove("found");
     void at.root.offsetWidth;
