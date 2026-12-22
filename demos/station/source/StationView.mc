@@ -11,8 +11,8 @@ const GILT = 0xC8A050;
 const GILT_LIGHT = 0xF0D488;
 const GILT_DEEP = 0x6E5020;
 const SIGNAL_RED = 0xD8261C;
-const SLEEP_IVORY = 0x7A7264;
-const SLEEP_GILT = 0x5C4620;
+const SLEEP_IVORY = 0xB8AC96;
+const SLEEP_GILT = 0x8A6A30;
 
 class StationView extends WatchUi.WatchFace {
     var mSleep = false;
@@ -22,7 +22,6 @@ class StationView extends WatchUi.WatchFace {
     var mDateFont as Graphics.FontType = Graphics.FONT_SMALL;
     var mSmallFont as Graphics.FontType = Graphics.FONT_XTINY;
     var mTicks as Array<Array<Graphics.Point2D> > = [];
-    var mSleepTicks as Array<Array<Graphics.Point2D> > = [];
     var mFacets as Array<Array<Graphics.Point2D> > = [];
     var mFacetColors as Array<Number> = [];
     var mStarX = 0;
@@ -45,12 +44,10 @@ class StationView extends WatchUi.WatchFace {
         if (small != null) { mSmallFont = small; }
 
         mTicks = [];
-        mSleepTicks = [];
         for (var i = 0; i < 60; i++) {
             var a = i * Math.PI / 30.0;
             if (i % 5 == 0) {
                 mTicks.add(radial(a, r * 0.745, r * 0.93, r * 0.024));
-                mSleepTicks.add(radial(a, r * 0.80, r * 0.93, r * 0.008));
             } else {
                 mTicks.add(radial(a, r * 0.875, r * 0.93, r * 0.0065));
             }
@@ -108,8 +105,17 @@ class StationView extends WatchUi.WatchFace {
         var hourAngle = ((hour % 12) * 60 + min) * Math.PI / 360.0;
         var minuteAngle = (min * 60 + sec) * Math.PI / 1800.0;
 
+        mCx = dc.getWidth() / 2;
+        mCy = dc.getHeight() / 2;
         if (mSleep) {
-            drawSleep(dc, weekday, day, hourAngle, minuteAngle);
+            if (!System.getDeviceSettings().requiresBurnInProtection) {
+                drawSleep(dc, weekday, day, 0.34, hourAngle, minuteAngle);
+                return;
+            }
+            var minute = Time.now().value() / 60;
+            moveCentre(minute);
+            drawSleep(dc, weekday, day, minute / 2 % 2 == 0 ? 0.34 : -0.34, hourAngle, minuteAngle);
+            restRows(dc, minute % 2);
             return;
         }
 
@@ -197,20 +203,29 @@ class StationView extends WatchUi.WatchFace {
         dc.fillCircle(mCx, mCy, r * 0.026);
     }
 
-    function drawSleep(dc as Graphics.Dc, weekday as String, day as String, hourAngle as Float, minuteAngle as Float) as Void {
+    // 17 and 19 share no factor, so the dial stands in 323 different places before it repeats one.
+    function moveCentre(minute as Number) as Void {
+        mCx += minute * 5 % 17 - 8;
+        mCy += minute * 9 % 19 - 9;
+    }
+
+    function restRows(dc as Graphics.Dc, first as Number) as Void {
+        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+        for (var y = first; y < dc.getHeight(); y += 2) {
+            dc.fillRectangle(0, y, dc.getWidth(), 1);
+        }
+    }
+
+    function drawSleep(dc as Graphics.Dc, weekday as String, day as String, dateY as Float, hourAngle as Float, minuteAngle as Float) as Void {
         var r = mR;
         dc.setColor(SLEEP_GILT, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < mSleepTicks.size(); i++) {
-            dc.fillPolygon(mSleepTicks[i]);
+        for (var i = 0; i < 12; i++) {
+            dc.fillPolygon(handShape(i * Math.PI / 6.0, r * 0.80, r * 0.93, r * 0.008, r * 0.008));
         }
-        drawDate(dc, weekday, day, mCy + mR * 0.34, SLEEP_GILT, SLEEP_IVORY);
+        drawDate(dc, weekday, day, mCy + mR * dateY, SLEEP_GILT, SLEEP_IVORY);
         dc.setPenWidth(2);
-        sleepHand(dc, handShape(hourAngle, -r * 0.13, r * 0.53, r * 0.046, r * 0.036));
-        sleepHand(dc, handShape(minuteAngle, -r * 0.15, r * 0.86, r * 0.036, r * 0.024));
-        dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(mCx, mCy, r * 0.03);
-        dc.setColor(SLEEP_GILT, Graphics.COLOR_TRANSPARENT);
-        dc.drawCircle(mCx, mCy, r * 0.03);
+        sleepHand(dc, handShape(hourAngle, r * 0.12, r * 0.53, r * 0.046, r * 0.036));
+        sleepHand(dc, handShape(minuteAngle, r * 0.12, r * 0.86, r * 0.036, r * 0.024));
     }
 
     function radial(a as Float, r0 as Float, r1 as Float, half as Float) as Array<Graphics.Point2D> {

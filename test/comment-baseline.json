@@ -4,6 +4,7 @@
     "demos/convex-sync/watch/source/SyncApp.mc": 1,
     "demos/lantern-camera/source/Lantern.mc": 1,
     "demos/raycrawl/source/RayCrawl.mc": 25,
+    "demos/station/source/StationView.mc": 1,
     "demos/tictactoe/source/GameChannel.mc": 1,
     "demos/tictactoe/source/TicTacToeDelegate.mc": 1,
     "demos/tilewind-3d/source/App.mc": 8,
