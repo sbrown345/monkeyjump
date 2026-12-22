@@ -779,6 +779,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - `--phone` lets the page send the other requests over the visitor's network, and the panel has a switch for it. A browser allows that only for servers that accept requests from web pages (CORS).
   - With neither, the page starts with no phone connected, and requests fail with -104 as they do on the watch.
 - **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider at the top, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
+- **Microphone.** `--mic voice.wav` puts a recording in the page, and `Audio.Capture` hears it [as it does in `mj run`](#microphone-and-streamed-audio), from the beginning at each `start()`. The page never asks for the visitor's microphone. Without `--mic` the app records silence, and `mj web` says so. The whole WAV goes in as it is, tags included, and anyone with the page can take it out.
 - **Where to get it.** The page links to the watch in Garmin's shop. `--get https://apps.garmin.com/…` adds a button to the app itself, in the Connect IQ store, on GitHub or anywhere else.
 - **Your own page.** Put a `web.json` in the app's folder and `mj web` uses it each time (`--page FILE` names another one, and a flag beats the file). Every setting is optional:
 
@@ -831,7 +832,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API, but not the SDK's declarations.
 - **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
 - **Licences.** The page ends with the licences of the software and the font in it. Keep them there when you host it.
-- **Not in a page.** ANT sensors, BLE, the microphone, the watch's own LTE and a companion phone app.
+- **Not in a page.** ANT sensors, BLE, the visitor's own microphone, the watch's own LTE and a companion phone app.
 - **App types.** A watch app, a watch face and a data field all run.
   - A **watch face** is redrawn every second, with a button to put it to sleep. Asleep, it is redrawn every minute until you wake it with the button, a key or a tap.
   - For a **data field**, START runs and pauses the activity and BACK marks a lap, as in an activity on the watch. If no speed is set, starting turns GPS on and sets 2.8 m/s, a slow run, so distance grows.

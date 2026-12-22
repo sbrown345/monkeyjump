@@ -20,13 +20,15 @@ export const bundledApi = (info: AppInfo) => ({ api: info.api, apiSymbols: new M
 
 export const pageFontDir = () => join(ciqHome(), "Fonts");
 
-export function launcher({ info, prg, fonts }: WebApp, fontDir: string, keepFont: (path: string, bytes: Uint8Array) => void, debug: Pick<Prg, "lines" | "locals"> | undefined = info.debug): Launch {
+export function launcher({ info, prg, micWav, fonts }: WebApp, fontDir: string, keepFile: (path: string, bytes: Uint8Array) => void, debug: Pick<Prg, "lines" | "locals"> | undefined = info.debug): Launch {
   const { profile } = info;
   const api = bundledApi(info);
-  for (const [name, bytes] of Object.entries(fonts)) keepFont(join(fontDir, name), bytes);
+  for (const [name, bytes] of Object.entries(fonts)) keepFile(join(fontDir, name), bytes);
+  const mic = micWav && join(fontDir, "mic.wav");
+  if (mic) keepFile(mic, micWav);
   for (const font of profile.fonts) font.file = join(fontDir, font.file);
   return ({ epochS, timezone, randomSeed, storage = info.storage, notification }, beside) => {
-    const sim = new Simulator(prg, { profile, ...api, ciq: info.ciq, storage, randomSeed, logFile: false });
+    const sim = new Simulator(prg, { profile, ...api, ciq: info.ciq, storage, mic, randomSeed, logFile: false });
     if (debug) Object.assign(sim.prg, { lines: debug.lines, locals: debug.locals });
     sim.randomSalt = String(randomSeed);
     sim.epochS = epochS;

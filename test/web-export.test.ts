@@ -11,6 +11,7 @@ import { Session } from "../src/session.ts";
 import { ciqHome, loadProfile } from "../src/sim/profile.ts";
 import { type HttpRequest, type HttpResult, Phone } from "../src/sim/phone.ts";
 import type { Simulator } from "../src/sim/sim.ts";
+import { encodeWav } from "../src/sim/sound.ts";
 import { runUnitTests } from "../src/tools/test.ts";
 import { runTest, testNames, type TestResult } from "../src/tools/unit-tests.ts";
 import type { BitmapNat } from "../src/toybox/graphics.ts";
@@ -36,7 +37,7 @@ const prgs: Record<string, string> = {};
 let openApp: (packed: string) => Player;
 
 beforeAll(async () => {
-  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "complications", "web", "hazards", "tictactoe"]) {
+  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "complications", "web", "hazards", "voice", "tictactoe"]) {
     const r = await buildAsync(join(ROOT, name === "tictactoe" ? "demos" : "fixtures", name), {});
     if (!r.ok) throw new Error(r.raw);
     prgs[name] = r.prg;
@@ -97,6 +98,37 @@ test("the page draws the same pixels at the same watch time as mj", async () => 
   expect(page.clock).toBe(mj.clock);
   expect(page.frameCount).toBe(mj.frameCount);
   expect(Buffer.compare(Buffer.from(page.screenshot().px.buffer), Buffer.from(mj.screenshot().px.buffer))).toBe(0);
+});
+
+test("--mic puts a recording in the page, and the app hears it as in mj, after a restart too", async () => {
+  const mic = join(tmp, "mic.wav");
+  writeFileSync(mic, encodeWav(Float32Array.from({ length: 32000 }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / 16000)), 16000));
+  const heardOverLte = (sim: Simulator) => {
+    sim.lte = { net: new Phone({ routes: [{ url: "https://voice.test/up", json: { ok: true } }] }), state: "standby", lastUseUs: 0, onUpdate: null };
+    sim.start();
+    sim.runFor(6000);
+    return lines(sim).filter((l) => l.startsWith("data "));
+  };
+  const inMj = heardOverLte(new Session(prgs.voice!, { logFile: false, mic }).sim);
+  const { packed, result } = await exported("voice", { mic }), player = openApp(packed);
+  const open = (p: Player) => p.launch({ epochS: 0, timezone: "UTC", randomSeed: SEED });
+  expect(inMj.length).toBeGreaterThan(1);
+  expect(inMj.every((l) => Number(l.split(" ")[3]) > 16000)).toBe(true);
+  expect(heardOverLte(open(player))).toEqual(inMj);
+  expect(heardOverLte(open(player))).toEqual(inMj);
+  expect(result.microphone).toBe("recording");
+
+  const without = await exported("voice");
+  expect(without.result.microphone).toBe("silent");
+  expect(heardOverLte(open(openApp(without.packed))).every((l) => l.includes(" peak 0 "))).toBe(true);
+});
+
+test("--mic stops the export when the app can't record or the file can't be read", async () => {
+  const text = join(tmp, "not-a.wav");
+  writeFileSync(text, "hello");
+  await expect(exported("voice", { mic: text })).rejects.toThrow("not a PCM WAV file");
+  await expect(exported("voice", { mic: join(tmp, "missing.wav") })).rejects.toThrow("there is no");
+  await expect(exported("basic", { mic: text })).rejects.toThrow("AudioInput permission");
 });
 
 test("a page to publish has no source path, signature or Garmin font", async () => {

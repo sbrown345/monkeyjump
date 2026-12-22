@@ -62,7 +62,7 @@ function otherBuild(old: WebApp, prgPath: string): WebApp {
   if (was !== is) throw new Error(`${prgPath} is another app: its id is ${is}, and the report's is ${was}`);
   const garminFonts = Object.keys(old.fonts).some((name) => !OPEN_FONT.test(name));
   const fresh = unpackApp(packWebApp(sim, { title: info.title, debug: true, garminFonts, ciq: info.ciq, storage: info.storage, watch: info.watch }).app);
-  return { ...fresh, info: { ...fresh.info, profile: { ...info.profile, fonts: fresh.info.profile.fonts } } };
+  return { ...fresh, micWav: old.micWav, info: { ...fresh.info, profile: { ...info.profile, fonts: fresh.info.profile.fonts } } };
 }
 
 export function replayReport(path: string, { app: newer, atMs, draws, onPrint }: ReplayOptions = {}): Replayed {

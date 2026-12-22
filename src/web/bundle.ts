@@ -38,11 +38,12 @@ export interface WebApp {
   info: AppInfo;
   prg: Uint8Array;
   tests?: Uint8Array;
+  micWav?: Uint8Array;
   fonts: Record<string, Uint8Array>;
 }
 
-export function packApp({ info, prg, tests, fonts }: WebApp): string {
-  const files = { "app.json": strToU8(JSON.stringify(info)), "app.prg": prg, ...(tests && { "tests.prg": tests }), ...Object.fromEntries(Object.entries(fonts).map(([name, bytes]) => [`fonts/${name}`, bytes])) };
+export function packApp({ info, prg, tests, micWav, fonts }: WebApp): string {
+  const files = { "app.json": strToU8(JSON.stringify(info)), "app.prg": prg, ...(tests && { "tests.prg": tests }), ...(micWav && { "mic.wav": micWav }), ...Object.fromEntries(Object.entries(fonts).map(([name, bytes]) => [`fonts/${name}`, bytes])) };
   return Buffer.from(zipSync(files, { level: 9, mtime: "1980-01-01T00:00:00" })).toString("base64");
 }
 
@@ -74,5 +75,5 @@ export function unpackAside(zip: Uint8Array): Promise<WebApp> {
 
 function appIn(files: Unzipped): WebApp {
   const fonts = Object.fromEntries(Object.entries(files).filter(([name]) => name.startsWith("fonts/")).map(([name, bytes]) => [name.slice("fonts/".length), bytes]));
-  return { info: JSON.parse(strFromU8(files["app.json"]!)) as AppInfo, prg: files["app.prg"]!, tests: files["tests.prg"], fonts };
+  return { info: JSON.parse(strFromU8(files["app.json"]!)) as AppInfo, prg: files["app.prg"]!, tests: files["tests.prg"], micWav: files["mic.wav"], fonts };
 }

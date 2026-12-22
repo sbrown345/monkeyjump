@@ -10,6 +10,7 @@ import { isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
 import { ciqHome, type FontEntry } from "../sim/profile.ts";
 import type { PhoneOptions } from "../sim/phone.ts";
 import type { Simulator } from "../sim/sim.ts";
+import { decodeWav } from "../sim/sound.ts";
 import { appFacts, usesAnt } from "./app-facts.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
@@ -33,6 +34,7 @@ export interface WebExportOptions {
   garminFonts?: boolean;
   ciq?: string;
   storage?: Record<string, unknown>;
+  mic?: string;
   watch?: [key: string, value: string][];
 }
 
@@ -48,6 +50,7 @@ export interface WebExportResult {
   sourceFiles: number;
   routes: number;
   hiddenTilt: boolean;
+  microphone?: "recording" | "silent";
   standIns: { font: string; drawnWith: string }[];
   garminFonts: string[];
 }
@@ -129,6 +132,15 @@ function selfContained({ routesDir, ...link }: PhoneOptions): PhoneOptions {
   return { ...link, routes: link.routes?.map(({ file, ...route }) => (file === undefined ? route : { ...route, contentType: route.contentType ?? "application/octet-stream", base64: readFileSync(resolve(routesDir ?? ".", file)).toString("base64") })) };
 }
 
+function micRecording(sim: Simulator, file: string | undefined): Uint8Array | undefined {
+  if (file === undefined) return undefined;
+  if (!sim.hasPermission("AudioInput")) throw new Error("--mic: this app doesn't have the AudioInput permission, so it can't record");
+  if (!existsSync(file)) throw new Error(`--mic: there is no ${file}`);
+  const wav = readFileSync(file);
+  if (!decodeWav(wav)) throw new Error(`--mic ${file}: not a PCM WAV file mj can read (8 or 16-bit)`);
+  return wav;
+}
+
 export async function browserScript(entry: string): Promise<string> {
   const standIn = (name: string) => join(import.meta.dir, "node", `${name}.ts`);
   const built = await Bun.build({
@@ -206,10 +218,12 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
   if (tiltControl && !facts.tilt) throw new Error("the page has no use for a tilt control: this app doesn't read the accelerometer");
   const keys = keysOn(profile, o.page?.keys ?? {}), tilting = tiltControl ? Object.keys(keys).filter((key) => "wasd".includes(key)) : [];
   if (tilting.length) throw new Error(`W, A, S and D tilt the watch on this page, so its keys can't use ${tilting.map(capOf).join(", ")}: choose others, or leave out "tilt"`);
+  const micWav = micRecording(sim, o.mic);
   const debug = o.debug ? debugInfo(sim, o) : undefined;
   const app = packApp({
     prg: publicPrg(prg),
     tests: o.debug && o.tests ? publicPrg(o.tests.prg) : undefined,
+    micWav,
     fonts: embedded,
     info: {
       title: o.title,
@@ -231,7 +245,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       ...(debug && { debug }),
     },
   });
-  return { app, watches, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, standIns, garminFonts };
+  return { app, watches, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, ...(sim.hasPermission("AudioInput") && { microphone: micWav ? "recording" as const : "silent" as const }), standIns, garminFonts };
 }
 
 function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number, split = false): string {
@@ -283,6 +297,6 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
   writeFileSync(path, html);
   for (const { path: file, zip } of beside) writeFileSync(file, zip);
   if (address) writeFileSync(cardPath, cardImage(sim).toPNG());
-  return { path, bytes: Buffer.byteLength(html), beside: beside.map((b) => b.path), ...(address && { card: cardPath }), devices: builds.map((b) => ({ id: b.sim.profile.id, name: b.sim.profile.name, bytes: b.app.length })), ...(first.watches && { watches: first.watches }), sourceFiles: first.sourceFiles, routes: o.link?.routes?.length ?? 0, hiddenTilt: first.hiddenTilt,
+  return { path, bytes: Buffer.byteLength(html), beside: beside.map((b) => b.path), ...(address && { card: cardPath }), devices: builds.map((b) => ({ id: b.sim.profile.id, name: b.sim.profile.name, bytes: b.app.length })), ...(first.watches && { watches: first.watches }), sourceFiles: first.sourceFiles, routes: o.link?.routes?.length ?? 0, hiddenTilt: first.hiddenTilt, ...(first.microphone && { microphone: first.microphone }),
     standIns: [...new Map(builds.flatMap((b) => b.standIns).map((s) => [`${s.font} ${s.drawnWith}`, s])).values()], garminFonts: [...new Set(builds.flatMap((b) => b.garminFonts))] };
 }

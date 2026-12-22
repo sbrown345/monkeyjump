@@ -52,7 +52,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  app can be had. web.json in the app's folder, or --page FILE,
                                                  keeps these with a description, links and colours. --url PAGE
                                                  adds a link preview and writes its picture, the screen after
-                                                 script. --seed, --state and --ciq set the watch up as for run.
+                                                 script. --seed, --state, --mic and --ciq work as for run.
                                                  Garmin's own fonts are drawn as Roboto; --garmin-fonts keeps
                                                  them, for a page you don't publish. An app that uses ANT gets
                                                  a button for a second watch, and --watches 2 opens with both.
@@ -449,7 +449,7 @@ const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf"
 const RUNS_A_PRG = new Set(["verify", "run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
 const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "device"]);
-const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
+const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "mic", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -646,7 +646,7 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--tilt] [--split] [--debug [--no-source]] [--tests] [--webmcp|--no-webmcp] [--device ID[,ID…] [--try]]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--mic voice.wav] [--tilt] [--split] [--debug [--no-source]] [--tests] [--webmcp|--no-webmcp] [--device ID[,ID…] [--try]]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const built = devices.length > 1 || flags.try ? await buildEach(pos[0], devices.length ? devices : [device], { release: !!flags.release, tryDevice: !!flags.try }) : null;
@@ -658,9 +658,9 @@ async function main() {
       const own = join(resolve(pos[0]), SETTINGS_FILE), page = flags.page !== undefined ? resolve(String(flags.page)) : existsSync(own) ? own : undefined;
       const saved = page ? readSettings(page) : {};
       if (page && saved.web && flags.web === undefined) flags.web = ownRoutes(page, saved.web);
-      const { ciq, storage, watch, phone } = appFlags(flags);
+      const { ciq, storage, watch, phone, mic } = appFlags(flags);
       const play = (id: string, prg: string, script: string) => {
-        const s = new Session(prg, { deviceId: id, ciq, storage, watch, phone }).start();
+        const s = new Session(prg, { deviceId: id, ciq, storage, watch, phone, mic }).start();
         s.run(script);
         if (!s.sim.crash) return s;
         console.error(`${built ? `on ${id}: ` : ""}${formatCrash(s.sim.crash)}`);
@@ -694,6 +694,7 @@ async function main() {
         link: phone,
         ciq,
         storage,
+        mic,
         watch,
       }, more);
       if (json) console.log(JSON.stringify(made, null, 2));
@@ -703,6 +704,8 @@ async function main() {
         for (const file of made.beside) console.log(`wrote ${file}, the app: host it beside the page. The page can't read it when opened from disk`);
         if (made.card) console.log(`wrote ${made.card}, the link preview: host it beside the page`);
         if (phone?.routes?.length) console.log(`the page answers ${phone.routes.length} web ${phone.routes.length === 1 ? "address" : "addresses"} from your routes file, and anyone with the page can read those replies`);
+        if (made.microphone === "recording") console.log("the page's microphone hears your --mic recording, and anyone with the page can take that file out of it");
+        if (made.microphone === "silent") console.log("the app can record, and the page's microphone hears silence: --mic voice.wav gives it a recording");
         if (made.sourceFiles) console.log(`the page holds your source code (${made.sourceFiles} ${made.sourceFiles === 1 ? "file" : "files"}) for its DevTools: for a page to publish, add --no-source, or leave out --debug and --tests`);
         if (made.hiddenTilt && !flags.debug) console.log("the app reads the accelerometer: --tilt puts a tilt control on the page, and --debug has one in DevTools");
         if (made.watches) console.log("warning: the page can link two watches over a simulated ANT radio, which nobody has compared with two real watches");
