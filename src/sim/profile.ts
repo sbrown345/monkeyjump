@@ -6,7 +6,7 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { cmpVersion } from "../api/apimir.ts";
 import { applyBoost, parseBoost, type Boost } from "./boost.ts";
 import type { FontSpec } from "../gfx/font.ts";
@@ -257,7 +257,11 @@ export function ciqHome(): string {
 export function sdkPath(): string {
   if (process.env.CIQ_SDK) return process.env.CIQ_SDK.replace(/\/$/, "");
   const cfg = join(ciqHome(), "current-sdk.cfg");
-  if (existsSync(cfg)) return readFileSync(cfg, "utf8").trim().replace(/\/$/, "");
+  if (existsSync(cfg)) {
+    const path = readFileSync(cfg, "utf8").trim().replace(/\/$/, "");
+    // SDK Manager writes the whole path, which is wrong once the folder is copied into a container.
+    return existsSync(path) ? path : join(ciqHome(), "Sdks", basename(path));
+  }
   throw new Error("Connect IQ SDK not found: set CIQ_SDK");
 }
 

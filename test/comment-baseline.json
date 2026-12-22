@@ -105,7 +105,7 @@
     "src/sim/phone.ts": 2,
     "src/sim/pool.ts": 1,
     "src/sim/processes.ts": 6,
-    "src/sim/profile.ts": 24,
+    "src/sim/profile.ts": 25,
     "src/sim/resources.ts": 12,
     "src/sim/settings.ts": 1,
     "src/sim/sim.ts": 89,
