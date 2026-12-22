@@ -56,6 +56,8 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  them, for a page you don't publish. An app that uses ANT gets
                                                  a button for a second watch, and --watches 2 opens with both.
                                                  --tilt puts a tilt control beside the watch.
+                                                 --device ID,ID… builds the app for each of them and adds
+                                                 a menu to pick one (--try for one manifest.xml lacks).
                                                  --web F.json puts canned web replies in the page, and
                                                  --phone lets it use the visitor's network. --debug adds
                                                  DevTools to the page, with the app's source and its
@@ -223,6 +225,18 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
   if (!b.errors.length) console.error(b.raw);
   console.error("mj: --build failed");
   process.exit(1);
+}
+
+async function buildEach(target: string, devices: string[], how: { release: boolean; tryDevice: boolean }): Promise<Record<string, string>> {
+  if (!existsSync(join(target, "monkey.jungle"))) throw new Error(`--device with more than one watch needs the app's folder, because a PRG is built for one watch (${target} has no monkey.jungle)`);
+  const dir = mkdtempSync(join(tmpdir(), "mj-web-")), prgs: Record<string, string> = {};
+  process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
+  for (const device of devices) {
+    const b = await buildAsync(target, { ...how, device, out: join(dir, `${device}.prg`) });
+    if (!b.ok) throw new Error(`${target} didn't build for ${device}:\n${b.errors.map((e) => `${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}`).join("\n") || b.raw}${how.tryDevice ? "" : "\n(--try builds for a watch that manifest.xml doesn't list)"}`);
+    prgs[device] = b.prg;
+  }
+  return prgs;
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "tests", "tilt", "webmcp", "no-webmcp", "draws"]);
@@ -400,7 +414,7 @@ function versionLine(): string {
   return `monkeyjump ${version} ${commit}${dirty} ${root}`;
 }
 
-async function testBuild(target: string, device: string, wanted: boolean): Promise<Prg | undefined> {
+async function testBuild(target: string, device: string, wanted: boolean, tryDevice: boolean): Promise<Prg | undefined> {
   const project = existsSync(join(target, "monkey.jungle"));
   const marked = project && [...new Bun.Glob("**/*.mc").scanSync({ cwd: target })].some((file) => /\(\s*:test\s*\)/.test(readFileSync(join(target, file), "utf8")));
   if (!marked) {
@@ -408,7 +422,7 @@ async function testBuild(target: string, device: string, wanted: boolean): Promi
     return undefined;
   }
   const dir = mkdtempSync(join(tmpdir(), "mj-web-tests-"));
-  const built = await buildAsync(target, { device, out: join(dir, "tests.prg"), extraArgs: ["--unit-test"] });
+  const built = await buildAsync(target, { device, out: join(dir, "tests.prg"), extraArgs: ["--unit-test"], tryDevice });
   const prg = built.ok ? new Session(built.prg, { deviceId: device }).sim.prg : undefined;
   rmSync(dir, { recursive: true, force: true });
   if (prg) return prg;
@@ -422,7 +436,7 @@ const APP_COMMANDS = new Set(["build", "run", "shot", "record", "perf", "prof", 
 const RUNS_A_PRG = new Set(["run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
 const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "device"]);
-const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
+const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -446,9 +460,10 @@ async function main() {
   }
   const json = !!flags.json;
   const target = APP_COMMANDS.has(cmd ?? "") ? pos[0] ?? "." : undefined;
-  const choice = chooseDevice(target, flags.device as string | undefined, {
+  const devices = cmd === "web" && typeof flags.device === "string" ? [...new Set(flags.device.split(",").map((d) => d.trim()).filter(Boolean))] : [];
+  const choice = chooseDevice(target, devices[0] ?? (flags.device as string | undefined), {
     jungle: typeof flags.jungle === "string" ? resolve(flags.jungle) : flags.release && target !== undefined ? releaseJungle(target) : undefined,
-    prg: target !== undefined && RUNS_A_PRG.has(cmd ?? "") && !flags.build ? existingPrg(target) : undefined,
+    prg: target !== undefined && RUNS_A_PRG.has(cmd ?? "") && !flags.build && devices.length < 2 ? existingPrg(target) : undefined,
   });
   const device = choice.device;
   const note = deviceNote(choice);
@@ -607,24 +622,32 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--tilt] [--debug] [--tests] [--webmcp|--no-webmcp]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--tilt] [--debug] [--tests] [--webmcp|--no-webmcp] [--device ID[,ID…] [--try]]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
-      const prgPath = (await buildFlag(pos[0], device, flags)) ?? Session.resolvePrg(pos[0]);
-      const stale = flags.build ? null : staleSource(pos[0], prgPath);
+      const built = devices.length > 1 || flags.try ? await buildEach(pos[0], devices.length ? devices : [device], { release: !!flags.release, tryDevice: !!flags.try }) : null;
+      const prgPath = built?.[device] ?? (await buildFlag(pos[0], device, flags)) ?? Session.resolvePrg(pos[0]);
+      const stale = built || flags.build ? null : staleSource(pos[0], prgPath);
       if (stale) console.error(`warning [stale] ${stale} is newer than ${prgPath}: this exports the old build (mj build ${pos[0]}, or pass --build)`);
       const { parseControls, readSettings, SETTINGS_FILE, watchCount, webAddress } = await import("./web/settings.ts");
       const own = join(resolve(pos[0]), SETTINGS_FILE), page = flags.page !== undefined ? resolve(String(flags.page)) : existsSync(own) ? own : undefined;
       const saved = page ? readSettings(page) : {};
       if (page && saved.web && flags.web === undefined) flags.web = resolve(dirname(page), saved.web);
       const { ciq, storage, watch, phone } = appFlags(flags);
-      const s = new Session(prgPath, { deviceId: device, ciq, storage, watch, phone }).start();
-      s.run(pos.slice(2).join(" ") || "wait 1s");
-      if (s.sim.crash) {
-        console.error(formatCrash(s.sim.crash));
+      const play = (id: string, prg: string, script: string) => {
+        const s = new Session(prg, { deviceId: id, ciq, storage, watch, phone }).start();
+        s.run(script);
+        if (!s.sim.crash) return s;
+        console.error(`${built ? `on ${id}: ` : ""}${formatCrash(s.sim.crash)}`);
         process.exit(2);
-      }
-      const tests = flags.debug || flags.tests ? await testBuild(pos[0], device, !!flags.tests) : undefined;
+      };
+      const s = play(device, prgPath, pos.slice(2).join(" ") || "wait 1s"), others = devices.slice(1).map((id) => play(id, built![id]!, "wait 1s").sim);
+      const testsFor = async (id: string) => {
+        const prg = flags.debug || flags.tests ? await testBuild(pos[0]!, id, !!flags.tests, !!flags.try) : undefined;
+        return prg && { prg, run: !!flags.tests };
+      };
+      const tests = await testsFor(device), more = [];
+      for (const sim of others) more.push({ sim, tests: await testsFor(sim.profile.id) });
       const { exportWeb } = await import("./web/export.ts");
       const chosen = {
         ...saved,
@@ -633,22 +656,23 @@ async function main() {
         ...(flags.watches !== undefined && { watches: watchCount("--watches", Number(flags.watches)) }),
         ...(flags.tilt && { tilt: true }),
         ...((flags.webmcp || flags["no-webmcp"]) && { webmcp: !flags["no-webmcp"] }),
-        controls: { ...saved.controls, ...(flags.controls !== undefined && parseControls(String(flags.controls), s.sim.profile)) },
+        controls: { ...saved.controls, ...(flags.controls !== undefined && parseControls(String(flags.controls), ...[s.sim, ...others].map((sim) => sim.profile))) },
       };
       const made = await exportWeb(s.sim, pos[1]!, {
-        title: typeof flags.name === "string" ? flags.name : saved.title ?? basename(prgPath).replace(/\.prg$/i, ""),
+        title: typeof flags.name === "string" ? flags.name : saved.title ?? basename(built ? resolve(pos[0]) : prgPath).replace(/\.prg$/i, ""),
         page: chosen,
         garminFonts: !!flags["garmin-fonts"],
         debug: !!flags.debug || !!flags.tests,
-        tests: tests ? { prg: tests, run: !!flags.tests } : undefined,
+        tests,
         link: phone,
         ciq,
         storage,
         watch,
-      });
+      }, more);
       if (json) console.log(JSON.stringify(made, null, 2));
       else {
         console.log(`wrote ${made.path} (${(made.bytes / 1e6).toFixed(1)} MB)`);
+        if (others.length) console.log(`it plays on ${made.devices.map((d) => `${d.name} (${(d.bytes / 1e6).toFixed(1)} MB)`).join(", ")}: its menu picks one, and #watch=${others[0]!.profile.id} in the address opens on that one`);
         if (made.card) console.log(`wrote ${made.card}, the link preview: host it beside the page`);
         if (phone?.routes?.length) console.log(`the page answers ${phone.routes.length} web ${phone.routes.length === 1 ? "address" : "addresses"} from your routes file, and anyone with the page can read those replies`);
         if (made.hiddenTilt && !flags.debug) console.log("the app reads the accelerometer: --tilt puts a tilt control on the page, and --debug has one in DevTools");

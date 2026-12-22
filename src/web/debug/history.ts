@@ -17,10 +17,13 @@ export interface HistoryHooks {
   screen(): HTMLCanvasElement;
   goTo(tape: Entry[], end: Moment, stopAtFrame?: number): Promise<void>;
   freeze(): void;
+  keepLater(): void;
+  forgetLater(): void;
   save(wrong: string): Promise<void>;
   text(wrong: string): string;
 }
 
+interface Recording { tape: Entry[]; end: Moment }
 interface Thumb { at: Moment; root: HTMLElement }
 
 // The player's inputs are always being kept. This tab shows them and goes back to any moment by playing them again.
@@ -34,15 +37,18 @@ export class HistoryTab {
   private thumbs: Thumb[] = [];
   private everyNth = 1;
   private marks = 0;
-  private whole: Entry[] | null = null;
+  private whole: Recording | null = null;
   private listed: Entry[] | null = null;
   private listedLength = 0;
   private cut = 0;
+  private told: Told[] = [];
+  private toldOf: Entry[] | null = null;
+  private toldLength = 0;
   private going = false;
 
   constructor(private hooks: HistoryHooks) {
     const file = h("input", { type: "file", accept: ".zip", hidden: true });
-    file.addEventListener("change", () => { const [zip] = file.files ?? []; if (zip) void this.open(zip); file.value = ""; });
+    file.addEventListener("change", () => { const [zip] = file.files ?? []; if (zip) void this.openZip(zip); file.value = ""; });
     this.body = h("div", { className: "recording" },
       h("div", { className: "report" },
         this.wrong,
@@ -77,6 +83,7 @@ export class HistoryTab {
   private trim() {
     if (this.whole && this.hooks.tape().length === this.cut) return;
     this.whole = null;
+    this.hooks.forgetLater();
     const { clockUs } = this.hooks.now(), late = this.thumbs.filter((thumb) => thumb.at.clockUs > clockUs);
     if (!late.length) return;
     for (const { root } of late) root.remove();
@@ -94,14 +101,14 @@ export class HistoryTab {
 
   show() {
     this.trim();
-    const tape = this.whole ?? this.hooks.tape(), now = this.hooks.now();
+    const { tape } = this.recording, now = this.hooks.now();
     this.sum.textContent = `${(now.clockUs / 1e6).toFixed(1)} s and frame ${now.frame}. Click a picture or an input to go back to it.`;
     this.earlier.hidden = !this.hooks.before();
     for (const { at, root } of this.thumbs) root.classList.toggle("later", at.clockUs > now.clockUs);
     if (tape === this.listed && tape.length === this.listedLength) return;
     this.listed = tape;
     this.listedLength = tape.length;
-    const told = tell(tape), low = this.list.scrollTop + this.list.clientHeight > this.list.scrollHeight - 30;
+    const told = this.inputs(), low = this.list.scrollTop + this.list.clientHeight > this.list.scrollHeight - 30;
     this.list.replaceChildren(...told.slice(-SHOWN_INPUTS).map((t) => this.row(t)));
     if (low) this.list.scrollTop = this.list.scrollHeight;
   }
@@ -118,37 +125,54 @@ export class HistoryTab {
     return row;
   }
 
-  private goTo(at: Moment) { return this.go((this.whole ?? this.hooks.tape()).slice(0, at.entries), at); }
+  private get recording(): Recording { return this.whole ?? { tape: this.hooks.tape(), end: this.hooks.now() }; }
+
+  inputs(): Told[] {
+    const { tape } = this.recording;
+    if (tape !== this.toldOf || tape.length !== this.toldLength) { this.told = tell(tape); this.toldOf = tape; this.toldLength = tape.length; }
+    return this.told;
+  }
+
+  private goTo(at: Moment) { return this.go({ tape: this.recording.tape.slice(0, at.entries), end: at }); }
+
+  async toFrame(frame: number) {
+    await this.go(this.recording, frame);
+  }
 
   async back(frames = 1) {
-    const now = this.hooks.now();
-    if (now.frame > frames) await this.go(this.hooks.tape().slice(), now, now.frame - frames);
+    const { frame } = this.hooks.now();
+    if (frame > frames) await this.toFrame(frame - frames);
   }
 
   private async launchBefore() {
     const before = this.hooks.before();
     if (!before) return;
-    this.whole = before.tape;
-    await this.go(before.tape, before.end);
+    await this.open(before);
   }
 
-  private async go(tape: Entry[], end: Moment, stopAtFrame?: number) {
+  private async open(recording: Recording) {
+    this.hooks.forgetLater();
+    this.whole = recording;
+    await this.go(recording, undefined, true);
+  }
+
+  private async go({ tape, end }: Recording, stopAtFrame?: number, another = false) {
     if (this.going) return;
     this.going = true;
-    const whole = this.whole ?? this.hooks.tape().slice();
+    const { recording } = this, whole = { ...recording, tape: recording.tape.slice() };
+    if (!another) this.hooks.keepLater();
     try { await this.hooks.goTo(tape, end, stopAtFrame); } finally { this.going = false; }
     this.whole = whole;
     this.cut = this.hooks.tape().length;
     this.show();
   }
 
-  private async open(zip: File) {
+  private async openZip(zip: File) {
     try {
       const files = unzipSync(new Uint8Array(await zip.arrayBuffer())), saved = JSON.parse(strFromU8(files["tape.json"] ?? new Uint8Array())) as SavedTape;
       const app = files["app.zip"]!, mine = Uint8Array.from(atob(this.hooks.packed), (c) => c.charCodeAt(0));
       if (app.length !== mine.length || app.some((b, i) => b !== mine[i])) throw new Error("it is from another build of the app. Use `mj replay` for it");
-      this.whole = saved.tape;
-      await this.go(saved.tape, saved.end);
+      await this.open(saved);
     } catch (e) {
       this.sum.textContent = `Can't open ${zip.name}: ${e instanceof Error ? e.message : String(e)}`;
     }

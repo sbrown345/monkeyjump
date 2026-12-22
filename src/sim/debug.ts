@@ -438,7 +438,7 @@ export function parseValues(vm: VM, text: string): Value[] {
 const num = (v: Value): number | null =>
   typeof v === "number" ? v : v instanceof MFloat || v instanceof MDouble ? v.v : v instanceof MLong ? Number(v.v) : v instanceof MChar ? v.c : null;
 
-function compare(a: Value, op: Op, b: Value): boolean {
+export function compare(a: Value, op: Op, b: Value): boolean {
   const x = num(a), y = num(b);
   let c: number;
   if (x !== null && y !== null) c = x === y ? 0 : x < y ? -1 : 1;

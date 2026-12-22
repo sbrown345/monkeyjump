@@ -47,12 +47,12 @@ function inputName(input: string): string {
 
 const isOn = (profile: Profile, input: string) => (input === "touch" ? profile.touch : hasButton(profile, input.replace("hold ", "")));
 
-export function parseControls(text: string, profile: Profile): Record<string, string> {
+export function parseControls(text: string, ...profiles: Profile[]): Record<string, string> {
   return Object.fromEntries(text.split(",").map((entry) => {
     const [, input, action] = /^([^=]+)=\s*(.*\S)\s*$/.exec(entry) ?? [];
     if (!input || !action) throw new Error(`--controls takes input=action pairs, such as "up=Jump, hold up=Pause, touch=Tap to aim" (got "${entry.trim()}")`);
     const name = inputName(input);
-    if (!isOn(profile, name)) throw new Error(`the controls name "${input.trim()}", which ${profile.id} doesn't have (buttons: ${formatButtons(profile.buttons)}${profile.touch ? "; and touch" : ""})`);
+    if (!profiles.some((profile) => isOn(profile, name))) throw new Error(`the controls name "${input.trim()}", which ${profiles.map(({ id, buttons, touch }) => `${id} doesn't have (buttons: ${formatButtons(buttons)}${touch ? "; and touch" : ""})`).join(", and ")}`);
     return [name, action];
   }));
 }

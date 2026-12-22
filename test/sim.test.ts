@@ -18,6 +18,7 @@ import { FrameTrace, type DrawDetails } from "../src/sim/frame-trace.ts";
 import { PerfTrace } from "../src/sim/perf-trace.ts";
 import { decodeWav, mixSoundtrack, type Pcm } from "../src/sim/sound.ts";
 import { ciqHome, DEFAULT_DEVICE, loadProfile, timingsFrom, type Cost } from "../src/sim/profile.ts";
+import { unpackApp } from "../src/web/bundle.ts";
 import { sprintf } from "../src/toybox/lang.ts";
 import { opClass } from "../src/sim/op-class.ts";
 import { genProbeSource, probeBuildId } from "../src/probe/gen.ts";
@@ -767,6 +768,29 @@ describe("devices", () => {
       expect(profOut.out).toContain("buttons: enter, back (hold back: menu)");
     } finally {
       rmSync(app, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  test("mj web puts a build for each watch in one page, each with its own screen and saved data", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mj-watches-")), app = join(dir, "Two");
+    try {
+      const mj = (...args: string[]) => {
+        const r = Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), ...args], { cwd: dir });
+        return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+      };
+      expect(mj("new", app, "--device", "venu3s,fenix7x").code).toBe(0);
+      const missing = mj("web", app, "x.html", "--device", "venu3s,fenix843mm");
+      expect([missing.code, missing.err]).toEqual([1, expect.stringContaining("didn't build for fenix843mm")]);
+      const made = mj("web", app, "two.html", "--device", "venu3s, fenix7x,fenix843mm", "--try", "--controls", "up=Jump", "--json");
+      expect((JSON.parse(made.out) as { devices: { id: string }[] }).devices.map((d) => d.id)).toEqual(["venu3s", "fenix7x", "fenix843mm"]);
+      const builds = [...readFileSync(join(dir, "two.html"), "utf8").matchAll(/<script id="mj-app[^"]*" class="mj-app" data-device="(\w+)"[^>]*>([^<]+)</g)].map(([, id, app]) => ({ id, info: unpackApp(app!).info }));
+      expect(builds.map(({ id, info }) => [id, info.profile.id, info.profile.width, info.controls.up])).toEqual([["venu3s", "venu3s", 390, undefined], ["fenix7x", "fenix7x", 280, "Jump"], ["fenix843mm", "fenix843mm", 416, "Jump"]]);
+      expect(new Set(builds.map((b) => b.info.storageKey)).size).toBe(3);
+      expect(existsSync(join(app, "bin"))).toBe(false);
+      const prg = mj("web", join(ROOT, "fixtures", "basic", "bin", "Basic.prg"), "x.html", "--device", "venu3s,fenix7x");
+      expect(prg.err).toContain("a PRG is built for one watch");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   }, 120_000);
 

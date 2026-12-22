@@ -8,6 +8,9 @@ const PRESS_MS = 80;
 const THEN_MS = 500;
 const LONGEST_MS = 600_000;
 const DRAG_STEP_MS = 16;
+const MOST_SLOW = 30;
+const MOST_STEPS = 1000;
+const STEPS = ["over", "into", "out", "back", "breakpoint"] as const;
 
 type Input = Record<string, unknown>;
 interface Annotations { readOnlyHint?: boolean; untrustedContentHint?: boolean; debugging?: boolean }
@@ -32,6 +35,7 @@ export interface AgentHooks {
   info: AppInfo;
   said: Said[];
   debug: DebugPanel | undefined;
+  others: { name: string; open: string }[];
   seat(): Seat;
   advance(ms: number): Promise<void>;
   begin(): void;
@@ -59,7 +63,7 @@ function textIn(input: Input, key: string, otherwise?: string): string {
 
 const msIn = (input: Input, key: string, otherwise?: number) => Math.max(0, Math.min(LONGEST_MS, numberIn(input, key, otherwise)));
 
-export function agentTools({ info, said, debug, seat, advance, begin, handBack, restart, turn, read }: AgentHooks): AgentTool[] {
+export function agentTools({ info, said, debug, others, seat, advance, begin, handBack, restart, turn, read }: AgentHooks): AgentTool[] {
   const { profile, controls, title } = info, { width, height } = profile;
   const buttons = Object.keys(KEY_CAPS).filter((key) => hasButton(profile, key));
   let heardMs = -1;
@@ -71,11 +75,12 @@ export function agentTools({ info, said, debug, seat, advance, begin, handBack, 
       ...(printed.length && { printed }),
       ...(sim.crash && { crashed: `${sim.crash.kind}: ${sim.crash.detail}`, stack: sim.crash.stack }),
       ...(sim.exited && { closed: true }),
-      ...(debug?.paused && { stoppedAtBreakpoint: true }),
+      ...(debug?.stopped && { stoppedOnALine: debug.stopped }),
     };
   };
   const play = (how: (input: Input) => Promise<void> | void) => async (input: Input) => {
     begin();
+    debug?.resume();
     await how(input);
     return status();
   };
@@ -86,7 +91,7 @@ export function agentTools({ info, said, debug, seat, advance, begin, handBack, 
       name: "watch_status",
       description: `What ${title} is doing on the simulated ${profile.name}: time, frame, open views, new printed lines, a crash. While you use the other tools the watch's clock stands still between calls.`,
       inputSchema: schema({}), annotations: { readOnlyHint: true, untrustedContentHint: true },
-      execute: async () => ({ app: title, watch: profile.name, screen: { width, height, round: profile.round, touch: profile.touch }, buttons: Object.fromEntries(buttons.map((b) => [b, controls[b] ?? ""])), simulated: read(), ...status() }),
+      execute: async () => ({ app: title, watch: profile.name, screen: { width, height, round: profile.round, touch: profile.touch }, buttons: Object.fromEntries(buttons.map((b) => [b, controls[b] ?? ""])), simulated: read(), ...(others.length && { otherWatches: others }), ...status() }),
     },
     {
       name: "press_button",
@@ -175,9 +180,42 @@ export function agentTools({ info, said, debug, seat, advance, begin, handBack, 
       },
     },
     {
-      name: "go_back", description: "Goes back some frames, by playing the recording again from the start. The app then carries on from there.",
-      inputSchema: schema({ frames: number("How many frames, 1 unless given") }), annotations: debugging,
-      execute: play((input) => debug.back(Math.max(1, Math.round(numberIn(input, "frames", 1))))),
+      name: "go_back", description: "Goes back some frames, or to a frame by its number, by playing the recording again from the start. The app then carries on from there.",
+      inputSchema: schema({ frames: number("How many frames, 1 unless given"), toFrame: number("The frame to go to instead, such as one from slow_frames") }), annotations: debugging,
+      execute: play((input) => (input.toFrame === undefined ? debug.back(Math.max(1, Math.round(numberIn(input, "frames", 1)))) : debug.toFrame(Math.max(1, Math.round(numberIn(input, "toFrame")))))),
+    },
+    {
+      name: "slow_frames", description: "Finds stutters: the slowest frames since the app opened, what each spent over the usual frame, and the input before it. Timer and input callbacks that ran just before a frame count as part of it.",
+      inputSchema: schema({ count: number("How many, 5 unless given") }), annotations: { ...debugging, readOnlyHint: true },
+      execute: async (input) => { begin(); return debug.slow(Math.max(1, Math.min(MOST_SLOW, Math.round(numberIn(input, "count", 5))))); },
+    },
+    {
+      name: "break_at", description: "Stops the app at a line of its source. The next press_button, wait or other playing tool comes back early, with the line, the calls and the variables. Playing on lets it run again. Returns all breakpoints with how often each was reached.",
+      inputSchema: schema({ file: string("One of read_source's files"), line: number("The line. If no code runs there, the next one that does"), when: string("Stop only if this is true as the line is about to run, such as mLevel == 3 && i > 10. It reads locals, fields and lists, with .size() and .length(), and can't call the app's methods"), remove: { type: "boolean", description: "Take the breakpoint away" } }, ["file", "line"]), annotations: debugging,
+      execute: async (input) => { begin(); debug.stopAt(textIn(input, "file"), numberIn(input, "line"), input.remove === true ? null : textIn(input, "when", "")); return { breakpoints: debug.breakpoints }; },
+    },
+    {
+      name: "watch_values", description: "Pins values to read at every line while the app is stopped at one. evaluate reads an object as it was after the callback, so use this to see a field change line by line. Replaces the ones pinned before.",
+      inputSchema: schema({ values: { type: "array", items: { type: "string" }, description: "Such as mLevel, mFoes.size() or mX - mCameraX" } }, ["values"]), annotations: debugging,
+      execute: async (input) => {
+        const { values } = input;
+        if (!Array.isArray(values) || !values.every((v) => typeof v === "string")) throw new Error('"values" takes a list of texts');
+        begin();
+        return { values: debug.pin(values), ...status() };
+      },
+    },
+    {
+      name: "step", description: "While stopped on a line, moves through the lines that callback ran, forwards or backwards.",
+      inputSchema: schema({ how: { type: "string", enum: STEPS, description: "over, into and out of calls, back a line, or on to the next breakpoint in the same callback" }, times: number("How many times, 1 unless given") }, ["how"]), annotations: debugging,
+      execute: async (input) => {
+        const how = STEPS.find((s) => s === input.how), times = Math.max(1, Math.min(MOST_STEPS, Math.round(numberIn(input, "times", 1))));
+        if (!how) throw new Error(`"how" takes ${STEPS.join(", ")}`);
+        if (!debug.paused) throw new Error("the app isn't stopped on a line: use break_at, then play on");
+        begin();
+        let moved = 0;
+        while (moved < times && debug.step(how)) moved++;
+        return { ...(moved < times && { note: how === "back" ? "that is the first line the callback ran" : how === "breakpoint" ? "no more breakpoints in this callback: play on" : "that is the end of the callback: play on" }), ...status() };
+      },
     },
     {
       name: "bug_report", description: "A report of the frame now on the screen: what the player did, what the app printed, every draw call and the app's objects.",

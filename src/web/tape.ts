@@ -1,6 +1,6 @@
 import { type HttpRequest, type HttpResult, Phone, type PhoneOptions } from "../sim/phone.ts";
 import { type Finger, jsonToValue, type Simulator } from "../sim/sim.ts";
-import { evaluate } from "./debug/objects.ts";
+import { evaluate } from "./debug/values.ts";
 import { travel, turnKnob } from "./knobs.ts";
 import type { Launch, Visitor } from "./launch.ts";
 

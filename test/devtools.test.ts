@@ -1,0 +1,124 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildAsync } from "../src/build/build.ts";
+import { Session } from "../src/session.ts";
+import type { FrameRec } from "../src/sim/sim.ts";
+import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
+import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
+import { CODE, costsAgainst, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
+import { evaluate, pathTo, reading, text } from "../src/web/debug/values.ts";
+import { packWebApp } from "../src/web/export.ts";
+import { launcher } from "../src/web/launch.ts";
+import { Deck, screenHash } from "../src/web/tape.ts";
+import type { Value } from "../src/vm/values.ts";
+
+const tmp = mkdtempSync(join(tmpdir(), "mj-devtools-test-"));
+const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
+let packed = "", info: AppInfo;
+
+beforeAll(async () => {
+  const built = await buildAsync(join(import.meta.dir, "..", "fixtures", "basic"), {});
+  if (!built.ok) throw new Error(built.raw);
+  packed = packWebApp(new Session(built.prg, { logFile: false }).sim, { title: "basic", debug: true, garminFonts: true }).app;
+  info = unpackApp(packed).info;
+}, 120_000);
+
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+const lineOf = (code: string) => {
+  const [file, source] = Object.entries(info.debug!.files)[0]!, line = source.split("\n").findIndex((l) => l.includes(code)) + 1;
+  if (!line) throw new Error(`no line has ${code}`);
+  return [file, line] as const;
+};
+
+function open(watch: (stepper: Stepper) => void = () => {}) {
+  const deck = new Deck(launcher(unpackApp(packed), mkdtempSync(join(tmp, "fonts-")), writeFileSync)), track = new Track();
+  let paused = 0;
+  const stepper = new Stepper(() => 0, () => { paused++; });
+  deck.act(0, "open", VISITOR);
+  const sim = deck.sim(0)!;
+  track.hear(sim, (label) => stepper.ended(sim, label));
+  stepper.attach(sim);
+  watch(stepper);
+  deck.act(0, "start");
+  const run = (ms: number) => deck.run(0, sim.clock + ms * 1000, () => stepper.paused);
+  return { deck, sim, stepper, track, run, pauses: () => paused };
+}
+
+test("a breakpoint with a condition stops at the first line where it is true, and reads pinned values there", () => {
+  const { sim, stepper, run } = open((s) => { s.stopAt(s.firstCodeAt(...lineOf("frames++;"))!, "frames % 4 == 3 && frames > 3"); s.pins = [pinOf("frames"), pinOf("frames * 2 + 1"), pinOf("nope")]; });
+  run(3000);
+  expect(stepper.paused).toBe(true);
+  expect(stepper.breakpoints.values().next().value).toMatchObject({ reached: 8, wrong: "" });
+  const pinned = () => [...stepper.step!.pinned.values()];
+  expect(pinned()).toEqual([{ value: 7 }, { value: 15 }, { wrong: "nope is not defined here" }]);
+  // The callback has ended by now, so the object itself has moved on.
+  expect(evaluate(sim, "frames", stepper.scope(0))).toBe(8);
+  expect(stepper.over()).toBe(true);
+  expect(pinned()[0]).toEqual({ value: 8 });
+  expect(stepper.back()).toBe(true);
+  expect(pinned()[0]).toEqual({ value: 7 });
+  expect(stepper.toBreakpoint()).toBe(false);
+});
+
+test("a condition that can't be read says so, and doesn't stop the app", () => {
+  const { stepper, run, pauses } = open((s) => s.stopAt(s.firstCodeAt(...lineOf("frames++;"))!, "mGone.size() > 2"));
+  run(1000);
+  expect(pauses()).toBe(0);
+  expect([...stepper.breakpoints.values()][0]).toMatchObject({ wrong: "mGone is not defined here" });
+  for (const [when, wrong] of [["frames = 3", "use == to compare"], ["frames >", "something is missing at the end"], ["bump(2) > 1", "can't call a method"], ["(frames", "a ) is missing"]] as const) {
+    expect(() => stepper.stopAt("BasicApp.mc:1", when)).toThrow(wrong);
+  }
+});
+
+test("watching an app line by line changes neither its state nor its timing", () => {
+  const plain = open(), watched = open((s) => { s.stopAt(s.firstCodeAt(...lineOf("frames++;"))!, "frames * 2l < 0 || frames + 0.5 < 0"); s.pins = [pinOf("frames / 3.0"), pinOf("lastKey + frames")]; });
+  for (const it of [plain, watched]) { it.run(400); it.deck.act(0, "press", "enter"); it.run(100); it.deck.act(0, "release", "enter"); it.run(900); }
+  expect(watched.pauses()).toBe(0);
+  const state = ({ sim }: typeof plain) => [sim.clock, sim.ticks, sim.frameCount, sim.vm.ops, screenHash(sim), sim.log];
+  expect(state(watched)).toEqual(state(plain));
+});
+
+test("a value is read as Monkey C would work it out", () => {
+  const { sim, run } = open();
+  run(350);
+  const scope = new Map<string, Value>([["n", 7], ["list", [4, 5, 6]], ["none", null]]);
+  const read = (source: string) => text(sim, reading(source)(sim, scope));
+  expect(["n / 2", "n / 2.0", "-n + 1", "n & 3 == 3", "1 + 2 * 3", "(1 + 2) * 3", "0xff", "1 << 4", "\"n=\" + n"].map(read)).toEqual(["3", "3.5", "-6", "true", "7", "9", "255", "16", "\"n=7\""]);
+  expect(["list.size()", "list[n - 5]", "list[0] == 4 and !(n < 3)", "none != null && none.x > 1", "none == null or none.x > 1", "view.lastKey.length()"].map(read)).toEqual(["3", "6", "true", "false", "true", "4"]);
+  expect(read("view.frames")).toBe(read("frames"));
+  expect(() => read("list[3]")).toThrow("outside its 3 items");
+  expect(() => read("none.x")).toThrow("none is null");
+  expect(evaluate(sim, "view.frames = n * 6", scope)).toBe(42);
+  expect(evaluate(sim, "view.frames", scope)).toBe(42);
+  expect(pathTo(sim, "nowhere")).toBeUndefined();
+});
+
+const frame = (n: number, startUs: number, us: number, nativeUs: Record<string, number> = {}): FrameRec => ({ n, startUs, us, end: startUs + us, bytecodeUs: us - Object.values(nativeUs).reduce((a, b) => a + b, 0), nativeUs, ops: 0 });
+
+test("the timeline counts a callback that held a frame up as part of it, and leaves one after a rest alone", () => {
+  const all = turns({ frames: [frame(1, 0, 20_000), frame(2, 90_000, 20_000)], runs: [{ label: "timer", startUs: 40_000, us: 5000 }, { label: "onKey", startUs: 60_000, us: 30_000 }, { label: "timer", startUs: 110_000, us: 1000 }] });
+  expect(all.map((t) => [t.frame?.n ?? 0, t.fromUs, t.us, t.runs.map((r) => r.label)])).toEqual([[1, 0, 20_000, []], [0, 40_000, 5000, ["timer"]], [2, 60_000, 50_000, ["onKey"]], [0, 110_000, 1000, ["timer"]]]);
+});
+
+test("a slow frame names what it spent over the usual", () => {
+  const frames = Array.from({ length: 9 }, (_, i) => frame(i + 1, i * 100_000, i === 6 ? 70_000 : 20_000, { "Dc.drawText": i === 6 ? 52_000 : 2000, "Gpu.afterUpdate": 5000, ...(i === 6 && { "Dc.clear": 1000 }) })), all = turns({ frames, runs: [] }), normal = usual(all), [worst] = slowest(all, 1);
+  expect(normal.us).toBe(20_000);
+  expect(worst!.frame!.n).toBe(7);
+  expect(costsAgainst(worst!, normal)).toEqual([{ what: "Dc.drawText", us: 52_000, usualUs: 2000 }, { what: "Dc.clear", us: 1000, usualUs: 0 }, { what: "waiting for the GPU", us: 5000, usualUs: 5000 }, { what: CODE, us: 12_000, usualUs: 13_000 }]);
+});
+
+test("going back keeps the frames that came later in the timeline until the app plays on", () => {
+  const { deck, sim, track, run } = open();
+  run(1500);
+  const frames = sim.frameCount, tape = deck.tape, end = deck.now;
+  track.keep(sim);
+  for (const _ of deck.replay(tape, end, () => (deck.sim(0)?.frameCount ?? 0) >= 5));
+  const now = deck.sim(0)!;
+  expect(now.frameCount).toBe(5);
+  expect(track.of(now, true).frames.map((f) => f.n)).toEqual(Array.from({ length: frames }, (_, i) => i + 1));
+  track.forget();
+  expect(track.of(now, true).frames.length).toBe(5);
+});

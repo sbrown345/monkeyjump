@@ -12,7 +12,7 @@ import { ElementsTab } from "./elements.ts";
 import { HistoryTab } from "./history.ts";
 import { LayersTab } from "./layers.ts";
 import { MemoryTab } from "./memory.ts";
-import { ApplicationTab, text } from "./objects.ts";
+import { ApplicationTab } from "./objects.ts";
 import { Overlay, renderingMenu } from "./overlay.ts";
 import { type Edit, Recorder } from "./recorder.ts";
 import { type ReportOf, reportText, reportZip, type Said } from "./report.ts";
@@ -22,10 +22,14 @@ import { StorageTab } from "./storage.ts";
 import { Stepper } from "./stepper.ts";
 import { TestsTab } from "./tests.ts";
 import { TimeTab } from "./time.ts";
+import { guessed } from "./timeline-view.ts";
+import { costsAgainst, slowest, Track, turns, usual } from "./timeline.ts";
 import type { Tools } from "./tools.ts";
+import { missingName, pathTo, text } from "./values.ts";
 
 const HELD_FOR_MS = 700;
 const LIVE_TREE_EVERY_MS = 250;
+const WORTH_TELLING_US = 100;
 const NARROWEST = 360;
 const ROOM_FOR_WATCH = { right: 380, bottom: 260 };
 const SAVED = "mj-devtools";
@@ -88,6 +92,7 @@ export class DebugPanel {
   private tests: TestsTab;
   private history: HistoryTab;
   private everyFrame = false;
+  private track = new Track();
 
   constructor(private page: PageHooks) {
     const { info, deck, network } = page, { round } = info.profile, { files } = info.debug!, sim = () => this.sim();
@@ -114,8 +119,11 @@ export class DebugPanel {
     const { tools } = this;
     this.elements = new ElementsTab(tools);
     this.console = new ConsoleTab(tools);
-    this.sources = new SourcesTab(tools);
-    this.time = new TimeTab(sim, tools.openSource);
+    this.sources = new SourcesTab(tools, `${info.storageKey}:watch`);
+    this.time = new TimeTab({
+      sim, past: () => this.past(), inputs: () => this.history.inputs(),
+      goTo: () => (deck.sim(0) === sim() ? (frame) => this.history.toFrame(frame) : null),
+    }, tools.openSource);
     this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null));
     this.layers = new LayersTab(round, { freeze: tools.freeze, held: tools.held, source: (file) => tools.files.get(file), openSource: tools.openSource, hover: (draws, name) => overlay.highlight(draws, name) });
     this.application = new ApplicationTab(sim, (what) => { page.act("by hand", what); tools.redraw(); });
@@ -124,6 +132,7 @@ export class DebugPanel {
     this.tests = new TestsTab(page.freshTest, tools.openSource);
     this.history = new HistoryTab({
       tape: () => deck.tape, before: () => deck.before, now: () => deck.now, packed: page.packed, screen: () => page.seat().screen, goTo: page.goTo, freeze: () => this.freeze(true),
+      keepLater: () => { const first = deck.sim(0); if (first) this.track.keep(first); }, forgetLater: () => this.track.forget(),
       isExact: () => this.recorder?.latest?.frame === sim().frameCount,
       save: (wrong) => this.save(wrong), text: (wrong) => this.report(wrong),
     });
@@ -165,7 +174,9 @@ export class DebugPanel {
   private sim() { return this.page.seat().sim; }
 
   print(sim: Simulator, from: string, line: LogLine) { this.console.print(sim, from, line); }
-  startedAgain(from: string) { this.console.startedAgain(from); }
+  opened(sim: Simulator) { this.track.hear(sim, (label) => this.tools.stepper.ended(sim, label)); }
+  startedAgain(from: string) { this.console.startedAgain(from); if (!from) this.track.forget(); }
+  private past() { const sim = this.sim(); return this.track.of(sim, sim === this.page.deck.sim(0)); }
   marked() { this.history.marked(); }
 
   // The shot has to be of the last frame played, however long it stayed on the screen, so this records every one.
@@ -188,6 +199,53 @@ export class DebugPanel {
   evaluate(source: string) { return text(this.sim(), this.console.evaluate(source), 2); }
   exact() { return this.history.exact(); }
   back(frames: number) { return this.history.back(frames); }
+  toFrame(frame: number) { return this.history.toFrame(frame); }
+  resume() { if (this.paused) this.freeze(false); }
+  get stopped() { return this.sources.stopped(); }
+
+  stopAt(file: string, line: number, when: string | null) {
+    const { stepper } = this.tools;
+    this.open("sources");
+    const place = stepper.firstCodeAt(file, line);
+    if (!place) throw new Error(`no code runs at ${file}:${line} or after it. The files are ${[...this.tools.files.keys()].join(", ")}`);
+    if (when === null) stepper.remove(place); else stepper.stopAt(place, when);
+    this.sources.listBreaks();
+    if (when !== null) this.sources.open(file, Number(place.split(":")[1]));
+  }
+
+  get breakpoints() { return [...this.tools.stepper.breakpoints].map(([at, { when, reached, wrong }]) => ({ at, ...(when && { when }), reached, ...(wrong && { didNotStop: wrong }) })); }
+  
+  pin(sources: string[]) {
+    this.open("sources");
+    this.sources.pin(sources);
+    return Object.fromEntries(sources.map((source) => {
+      try { return [source, this.evaluate(source)]; } catch (e) {
+        const wrong = e instanceof Error ? e.message : String(e), name = missingName(wrong), path = name && pathTo(this.sim(), name);
+        return [source, `<${wrong}${path ? `. While it plays, read ${path}` : ""}>`];
+      }
+    }));
+  }
+
+  step(how: "over" | "into" | "out" | "back" | "breakpoint"): boolean {
+    const { stepper } = this.tools, moved = how === "breakpoint" ? stepper.toBreakpoint() : stepper[how]();
+    if (moved) this.sources.showStep();
+    return moved;
+  }
+
+  slow(count: number) {
+    const all = turns(this.past()), normal = usual(all), inputs = this.history.inputs(), guess = guessed(this.sim().profile), round = (us: number) => Math.round(us / 100) / 10;
+    return {
+      ...(guess && { note: guess }), frames: all.filter((t) => t.frame).length, usualMs: round(normal.us),
+      slowest: slowest(all, count).map((turn) => {
+        const before = inputs.findLast((i) => i.atMs * 1000 <= turn.fromUs);
+        return {
+          ...(turn.frame && { frame: turn.frame.n }), atMs: Math.round(turn.fromUs / 1000), ms: round(turn.us),
+          spent: costsAgainst(turn, normal).filter((c) => c.us >= WORTH_TELLING_US).slice(0, 5).map(({ what, us, usualUs }) => `${what} ${round(us)} ms, usually ${round(usualUs)}`),
+          ...(before && { inputBefore: `${before.what} at ${Math.round(before.atMs)} ms` }),
+        };
+      }),
+    };
+  }
 
   private of(wrong: string): ReportOf {
     const { info, deck, said } = this.page;
@@ -284,6 +342,7 @@ export class DebugPanel {
     this.update();
     this.tick();
     if (tab === "recorder" && this.on) this.history.toNow();
+    if (tab === "performance" && this.on) this.time.stopped();
   }
 
   private pick(on: boolean) {
@@ -345,6 +404,8 @@ export class DebugPanel {
     if (!this.on || this.page.deck.replaying) return;
     this.console.update(this.sim());
     if (this.dock.tab === "recorder") this.history.show();
+    if (this.dock.tab === "sources") this.sources.live();
+    if (this.dock.tab === "performance") this.time.show(this.recorder?.latest ?? null);
     if (this.dock.tab === "memory") this.memory.show(this.recorder?.latest ?? null);
     if (this.dock.tab === "application") this.application.show();
     if (this.dock.tab === "storage") this.storage.show();

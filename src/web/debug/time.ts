@@ -1,28 +1,26 @@
-import type { Simulator } from "../../sim/sim.ts";
 import { h, hue, ms } from "./dom.ts";
 import type { Shot, Span } from "./recorder.ts";
+import { type TimelineHooks, TimelineView } from "./timeline-view.ts";
 
 const ROW = 19;
-const HISTORY = 160;
 const WAITING = "Waiting for the GPU and the screen";
-const AFTER_THE_CODE = ["Gpu.afterUpdate", "framePresent"];
 
 export class TimeTab {
+  private timeline: TimelineView = new TimelineView(() => this.hooks);
   private flame = h("canvas", { className: "flame" });
-  private history = h("canvas", { className: "history" });
-  private legend = h("div", { className: "sum" });
+  private inside = h("h3");
   private tip = h("div", { className: "sum" });
   private cpu = h("div");
   private gpu = h("div");
-  readonly body = h("div", { className: "time" }, h("h3", { textContent: "The last frames" }), this.legend, this.history,
-    h("h3", { textContent: "Inside this frame" }), this.tip, h("div", { className: "scroll" }, this.flame), 
+  readonly body = h("div", { className: "time" }, this.timeline.body,
+    this.inside, this.tip, h("div", { className: "scroll" }, this.flame),
     h("div", { className: "tables" }, h("div", {}, h("h3", { textContent: "The processor, by function" }), this.cpu), h("div", {}, h("h3", { textContent: "The GPU, by line of code" }), this.gpu)));
   private shot: Shot | null = null;
   private view = { from: 0, to: 1 };
 
-  constructor(private sim: () => Simulator, openSource: (file: string, line: number) => void) {
+  constructor(private hooks: TimelineHooks, openSource: (file: string, line: number) => void) {
     this.flame.addEventListener("click", (e) => {
-      const hit = this.at(e), draw = hit?.draws[0], start = hit?.kind === "code" ? this.sim().prg.lines.find((l) => l.pc >= hit.pc) : draw;
+      const hit = this.at(e), draw = hit?.draws[0], start = hit?.kind === "code" ? hooks.sim().prg.lines.find((l) => l.pc >= hit.pc) : draw;
       if (start) openSource(start.file, start.line);
     });
     this.flame.addEventListener("pointermove", (e) => this.point(e));
@@ -34,10 +32,13 @@ export class TimeTab {
     }, { passive: false });
   }
 
+  stopped() { this.timeline.study(); }
+
   show(shot: Shot | null) {
-    this.showHistory();
+    this.timeline.show();
     if (!shot || shot === this.shot) return;
     this.shot = shot;
+    this.inside.textContent = `Inside frame ${shot.frame}`;
     this.draw();
     const gpu = new Map<string, { us: number; calls: number }>();
     for (const d of shot.screen.draws) {
@@ -70,33 +71,6 @@ export class TimeTab {
 
   private colour(name: string, kind: Span["kind"]) {
     return kind === "code" ? `hsl(${hue(name.split(".")[0]!)} 55% 55%)` : kind === "draw" ? "#ff9a6b" : "#7d8590";
-  }
-
-  private showHistory() {
-    const c = this.history, frames = this.sim().frames.slice(-HISTORY), w = (c.width = c.clientWidth || 800), hgt = (c.height = 90), g = c.getContext("2d")!;
-    const most = Math.max(50_000, ...frames.map((f) => f.us)), each = w / HISTORY;
-    frames.forEach((f, i) => {
-      let y = hgt;
-      const waiting = AFTER_THE_CODE.reduce((t, k) => t + (f.nativeUs[k] ?? 0), 0);
-      for (const [us, colour] of [[f.bytecodeUs, "#58a6d6"], [Math.max(0, f.us - f.bytecodeUs - waiting), "#ff9a6b"], [waiting, "#4a525b"]] as const) {
-        const tall = (us / most) * hgt;
-        g.fillStyle = colour;
-        g.fillRect(i * each, y - tall, Math.max(1, each - 1), tall);
-        y -= tall;
-      }
-    });
-    g.font = "11px system-ui";
-    for (const [us, text] of [[33_333, "30 fps"], [16_667, "60 fps"]] as const) {
-      const y = hgt - (us / most) * hgt;
-      g.fillStyle = "#ffffff99";
-      g.fillRect(0, y, w, 1);
-      g.fillStyle = "#15171a";
-      g.fillRect(0, y - 7, 40, 14);
-      g.fillStyle = "#fff";
-      g.fillText(text, 4, y + 4);
-    }
-    const last = frames.at(-1);
-    if (last) this.legend.textContent = `${ms(last.us)} for the newest. Blue is the app's own code, orange is its calls into the watch, grey is waiting for the GPU and the screen.`;
   }
 
   private draw() {

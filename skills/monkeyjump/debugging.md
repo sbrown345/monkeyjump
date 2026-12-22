@@ -27,6 +27,15 @@ Paths start at `app`, `view` (the top view), `delegate`, `$` (globals) or a modu
 - Storage across launches: `--storage out/s.json` keeps `Application.Storage` between runs, and the `relaunch` step reopens the app with it. Crashes that only happen on the second launch show up this way.
 - Older firmware: `--ciq 5.2.0` hides newer APIs, as an older watch would.
 
+## In a page's DevTools
+
+An agent that can drive a browser can debug a running app in an `mj web --debug` page through `window.mj`, one call at a time, with the watch's clock stopped in between:
+
+- **A stutter.** `await mj.slow_frames({ count: 5 })` names the slowest frames, what each spent over the usual one, and the input before it. `await mj.go_back({ toFrame: 224 })` returns to one, then `mj.frame_draws()` lists its draw calls.
+- **A wrong value.** `await mj.break_at({ file: "Game.mc", line: 120, when: "i == 3 && mHp < 0" })`, then `mj.wait({ ms: 5000 })`. It comes back early with the line, the calls and the variables. `mj.watch_values({ values: ["mHp", "mX - mCameraX"] })` reads those at every line, and `mj.step({ how: "over" })` or `"back"` moves through the lines the callback ran. `evaluate` shows objects as they were after the callback, so use `watch_values` to see a field change.
+
+`mj run` does the same without a browser: `break Game.mc:120 if view.mHp < 0`, `timeline on`, `--trace`.
+
 ## A report from a page
 
 DevTools in an `mj web --debug` page records every input. Its **Recorder** tab saves a zip: `REPORT.md` (what the player did and said, the frame's draw calls, the app's objects), `screen.png`, and the recording.

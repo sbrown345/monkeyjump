@@ -3,7 +3,8 @@ import { isStr, MDict, type Value } from "../../vm/values.ts";
 import { colour as code } from "./highlight.ts";
 import { button, css, editInPlace, h, ms, paintPixels, thumbOf } from "./dom.ts";
 import { bitmapName } from "./layers.ts";
-import { ObjectTree, placesIn, readAs, text } from "./objects.ts";
+import { ObjectTree } from "./objects.ts";
+import { placesIn, readAs, text } from "./values.ts";
 import type { Draw, Edit, Shot, Span } from "./recorder.ts";
 import type { Tools } from "./tools.ts";
 

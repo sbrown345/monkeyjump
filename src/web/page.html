@@ -19,7 +19,7 @@ and Roboto (Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0, Cop
 {{tabIcon}}
 {{card}}
 <style>
-:root { {{theme}} --muted: color-mix(in srgb, var(--fg), var(--bg) 30%); --raised: color-mix(in srgb, var(--bg), var(--fg) 13%); --hover: color-mix(in srgb, var(--bg), var(--fg) 20%); }
+:root { --wide: {{width}}; --tall: {{height}}; {{theme}} --muted: color-mix(in srgb, var(--fg), var(--bg) 30%); --raised: color-mix(in srgb, var(--bg), var(--fg) 13%); --hover: color-mix(in srgb, var(--bg), var(--fg) 20%); }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body {
@@ -58,7 +58,9 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #row { grid-row: 2; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 #row:has(> :not([hidden])) { padding: 2px 12px 6px; }
 #row > button { min-height: 40px; padding: 0 18px; border-radius: 99px; background: var(--raised); }
-#row > button:hover { background: var(--hover); }
+#device { min-height: 40px; max-width: 100%; padding: 0 14px; border: 0; border-radius: 99px; background: var(--raised); color: inherit; font: inherit; cursor: pointer; }
+#device option { background: var(--bg); color: var(--fg); }
+#row > :is(button, select):hover { background: var(--hover); }
 #chooser { display: flex; gap: 4px; padding: 4px; border-radius: 99px; background: var(--raised); }
 #chooser button { min-height: 36px; padding: 0 18px; border-radius: 99px; background: none; }
 #chooser [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
@@ -66,7 +68,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .seat { container: seat / size; }
 .two .seat.selected .watch { outline: 3px solid var(--accent); outline-offset: 3px; }
 .play {
-  --shape: calc({{width}} / {{height}}); --most: 700px; --side: clamp(104px, 17cqw, 180px); --gap: clamp(12px, 2.4cqw, 28px); --case: clamp(8px, 2.2cqmin, 16px); --below: 0px;
+  --shape: calc(var(--wide) / var(--tall)); --most: 700px; --side: clamp(104px, 17cqw, 180px); --gap: clamp(12px, 2.4cqw, 28px); --case: clamp(8px, 2.2cqmin, 16px); --below: 0px;
   --screen: min(var(--most), 100cqw - 2 * (var(--side) + var(--gap) + var(--case)), (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
   height: 100%; display: grid; grid-template-columns: minmax(var(--side), 1fr) auto minmax(var(--side), 1fr); gap: var(--gap); align-content: center; align-items: center;
 }
@@ -220,6 +222,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   </div>
   <div id="row">
     <nav id="chooser" aria-label="The watch the keys go to" hidden><button>Watch 1</button><button>Watch 2</button></nav>
+    <select id="device" aria-label="Watch" title="Play on another watch. The app starts again" hidden></select>
     <button id="sleep" title="A watch face sleeps when nobody looks at it" hidden>Sleep</button>
     <button id="glance" title="The app's line in the watch's glance list" hidden>Glance</button>
     <button id="motion" hidden>Tilt with the phone</button>
@@ -249,10 +252,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <p id="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
     <p id="touch"></p>
     <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><kbd>P</kbd> picture &nbsp; <kbd>R</kbd> record &nbsp; <kbd>E</kbd> expand &nbsp; <kbd>F</kbd> full screen &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>-</kbd> <kbd>+</kbd> volume</p>
-    <p>{{watch}}, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
+    <p><span id="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
   </div>
 </div>
-<script id="mj-app" type="application/zip;base64">{{app}}</script>
+{{apps}}
 <script type="module">{{script}}</script>
 </body>
 </html>

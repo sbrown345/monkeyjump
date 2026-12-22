@@ -10,7 +10,7 @@ import type { PhoneOptions } from "../sim/phone.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { appFacts, usesAnt } from "./app-facts.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
-import { controlsOn, DEFAULT_THEME, pageLinks, type PageSettings, readableOn } from "./settings.ts";
+import { controlsOn, DEFAULT_THEME, pageLinks, type PageSettings, readableOn, watchShop } from "./settings.ts";
 
 const CARD = { width: 1200, height: 630, background: 0xff15171a, bezel: 0xff2a2d31, bezelPx: 14 };
 const DIGITS = "0123456789";
@@ -30,8 +30,11 @@ export interface WebExportOptions {
   watch?: [key: string, value: string][];
 }
 
+export interface AnotherWatch { sim: Simulator; tests?: WebExportOptions["tests"] }
+
 export interface WebExportResult {
   path: string;
+  devices: { id: string; name: string; bytes: number }[];
   bytes: number;
   card?: string;
   watches?: 1 | 2;
@@ -172,7 +175,7 @@ function watchesFor(sim: Simulator, asked: 1 | 2 | undefined): 1 | 2 | undefined
   return undefined;
 }
 
-export function packWebApp(sim: Simulator, o: WebExportOptions) {
+export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "") {
   const { prg, profile } = sim;
   const watches = watchesFor(sim, o.page?.watches);
   const { system, embedded, standIns, garminFonts } = chooseFonts(sim, !!o.garminFonts);
@@ -185,7 +188,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
     info: {
       title: o.title,
       controls: controlsOn(profile, facts.kind, o.page?.controls ?? {}),
-      storageKey: `mj:${prg.entryPoints[0]?.uuid ?? o.title}`,
+      storageKey: `mj:${prg.entryPoints[0]?.uuid ?? o.title}${savedApart}`,
       ...facts,
       watches,
       tiltControl,
@@ -203,10 +206,18 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
   return { app, watches, hiddenTilt: facts.tilt && !tiltControl, standIns, garminFonts };
 }
 
-export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions): Promise<WebExportResult> {
+function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number): string {
+  const about = { device: profile.id, name: profile.name, shop: watchShop(profile.name) };
+  return `<script id="mj-app${i ? `-${i + 1}` : ""}" class="mj-app" ${Object.entries(about).map(([key, value]) => `data-${key}="${escapeHtml(value)}"`).join(" ")} type="application/zip;base64">${app}</script>`;
+}
+
+export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions, others: AnotherWatch[] = []): Promise<WebExportResult> {
   const { profile } = sim, { page = {} } = o;
   const path = resolve(out);
-  const { app, watches, hiddenTilt, standIns, garminFonts } = packWebApp(sim, o);
+  const { app, ...first } = packWebApp(sim, o);
+  // Two watches' screens differ, so what an app saved about one may not fit the other.
+  const more = others.map(({ sim: other, tests }) => ({ sim: other, ...packWebApp(other, { ...o, tests }, `@${other.profile.id}`) }));
+  const builds = [{ sim, app, ...first }, ...more];
   const cardPath = path.replace(/\.html?$/i, "") + ".png";
   const address = page.url === undefined ? undefined : cardAddress(page.url, basename(cardPath));
   const card = address && [
@@ -224,15 +235,16 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     height: String(profile.height),
     watch: escapeHtml(profile.name),
     about: escapeHtml(page.about ?? ""),
-    links: pageLinks(page, profile).map(({ text, url }) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"${url === page.get ? ' class="get"' : ""}>${escapeHtml(text)}</a>`).join(""),
+    links: pageLinks(page, profile).map(({ text, url }) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"${url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : ""}>${escapeHtml(text)}</a>`).join(""),
     background,
     theme: `--bg: ${background}; --fg: ${readableOn(background)}; --accent: ${accent}; --on-accent: ${readableOn(accent)};`,
-    app,
+    apps: builds.map(appScript).join("\n"),
     script: inlineScript(await browserScript("page.ts")),
   };
   const html = readFileSync(join(import.meta.dir, "page.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]!);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, html);
   if (address) writeFileSync(cardPath, cardImage(sim).toPNG());
-  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), ...(watches && { watches }), hiddenTilt, standIns, garminFonts };
+  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), devices: builds.map((b) => ({ id: b.sim.profile.id, name: b.sim.profile.name, bytes: b.app.length })), ...(first.watches && { watches: first.watches }), hiddenTilt: first.hiddenTilt,
+    standIns: [...new Map(builds.flatMap((b) => b.standIns).map((s) => [`${s.font} ${s.drawnWith}`, s])).values()], garminFonts: [...new Set(builds.flatMap((b) => b.garminFonts))] };
 }

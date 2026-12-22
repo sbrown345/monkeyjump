@@ -4,7 +4,7 @@ import { MObj, type Value } from "../../vm/values.ts";
 import type { AppInfo } from "../bundle.ts";
 import { type Entry, type Moment, tell } from "../tape.ts";
 import { ms } from "./dom.ts";
-import { placesIn, text } from "./objects.ts";
+import { placesIn, text } from "./values.ts";
 import type { Draw, Shot } from "./recorder.ts";
 
 const LAST_INPUTS = 60;

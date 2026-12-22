@@ -35,10 +35,23 @@ function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   return element;
 }
 
-const packed = byId("mj-app", HTMLScriptElement).text;
+const builds = [...document.querySelectorAll<HTMLScriptElement>("script.mj-app")];
+const askedFor = new URLSearchParams(location.hash.slice(1)).get("watch");
+const build = builds.find((b) => b.dataset.device === askedFor) ?? builds[0]!;
+const packed = build.text;
 const player = openApp(packed);
 const { info } = player;
 const { profile, kind } = info;
+
+for (const [name, px] of [["--wide", profile.width], ["--tall", profile.height]] as const) document.documentElement.style.setProperty(name, String(px));
+byId("watch-name", HTMLSpanElement).textContent = profile.name;
+const shop = document.querySelector<HTMLAnchorElement>("#links .shop");
+if (shop) shop.href = build.dataset.shop!;
+const device = byId("device", HTMLSelectElement);
+device.hidden = builds.length < 2;
+device.append(...builds.map((b) => new Option(b.dataset.name, b.dataset.device, false, b === build)));
+device.addEventListener("change", () => { location.hash = String(new URLSearchParams({ watch: device.value })); });
+addEventListener("hashchange", () => location.reload());
 
 const mute = byId("mute", HTMLButtonElement);
 const volume = byId("volume", HTMLInputElement);
@@ -110,6 +123,7 @@ function addSeat(root: HTMLElement): Seat {
 function opened(sim: Simulator, number: number) {
   while (seats.length <= number) addSeat(stage.appendChild(blankRoot.cloneNode(true) as HTMLElement));
   seats[number]!.use(sim);
+  debug?.opened(sim);
   if (sim.process === "glance") return;
   const from = number ? `${number + 1}: ` : "";
   if (!number) said.length = 0;
@@ -164,7 +178,9 @@ async function goTo(tape: Entry[], end: Moment, stopAtFrame = Infinity): Promise
   cancelAnimationFrame(ticking);
   let caught = false;
   const last = Math.min(stopAtFrame, end.frame || Infinity);
-  const drawn = () => deck.sim(0)?.frameCount ?? 0;
+  // A glance's frames count from 1 again.
+  const opened = tape.findLastIndex(([seat, , , what]) => seat === 0 && (what === "open" || what === "glance"));
+  const drawn = () => (deck.tape.length > opened ? deck.sim(0)?.frameCount ?? 0 : 0);
   const stop = () => {
     // DevTools needs to see the last frame being drawn, so it starts watching one before.
     if (!caught && drawn() >= last - 1) { caught = true; debug?.watchNextFrame(); }
@@ -529,6 +545,7 @@ for (const control of [mute, volume]) control.addEventListener("pointerdown", ()
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, (e) => { if (e.isTrusted) playByAgent(false); }, true);
 if (info.webmcp) offerTools(agentTools({
   info, said, debug,
+  others: builds.filter((b) => b !== build).map((b) => ({ name: b.dataset.name!, open: `#watch=${b.dataset.device}` })),
   seat: () => selected,
   advance,
   begin: () => playByAgent(true),
