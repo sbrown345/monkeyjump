@@ -31,6 +31,9 @@ const screen = byId("screen", HTMLCanvasElement);
 const message = byId("message", HTMLButtonElement);
 const mute = byId("mute", HTMLButtonElement);
 const volume = byId("volume", HTMLInputElement);
+const expand = byId("expand", HTMLButtonElement);
+const fullscreen = byId("fullscreen", HTMLButtonElement);
+const bar = byId("bar", HTMLDivElement);
 const context = screen.getContext("2d")!;
 screen.width = profile.width;
 screen.height = profile.height;
@@ -78,10 +81,7 @@ let drawn = -1;
 let savedWrites = 0;
 let tickedAt = performance.now();
 byId("debug", HTMLButtonElement).hidden = !debug;
-byId("debug", HTMLButtonElement).addEventListener("click", (e) => {
-  (e.currentTarget as HTMLButtonElement).blur();
-  debug?.toggle();
-});
+byId("debug", HTMLButtonElement).addEventListener("click", () => debug?.toggle());
 
 function paint() {
   const { px } = sim.screenshot();
@@ -148,7 +148,7 @@ function tick(now: number) {
 
 function restart() {
   speaker.halt();
-  held.clear();
+  releaseAll();
   message.hidden = true;
   sim = launch();
   startedAt = performance.now();
@@ -158,6 +158,7 @@ function restart() {
   requestAnimationFrame(tick);
 }
 
+const buttonFor = (key: string) => document.querySelector(`[data-key="${key}"]`);
 const held = new Map<string, (atUs?: number) => void>();
 
 function press(key: string) {
@@ -166,12 +167,14 @@ function press(key: string) {
   const pressedUs = sim.clock;
   const release = sim.keyDown(key);
   // On the watch a held DOWN leaves the app for the watch's own shortcut. Here it stays, so it hears the release.
+  buttonFor(key)?.classList.add("down");
   held.set(key, key === "down" ? () => release(Math.min(sim.clock, pressedUs + (DOWN_SHORTCUT_MS - 1) * 1000)) : release);
 }
 
 function release(key: string) {
   held.get(key)?.();
   held.delete(key);
+  buttonFor(key)?.classList.remove("down");
 }
 
 function releaseAll() {
@@ -205,7 +208,7 @@ function label(button: HTMLElement, key: string) {
   const name = button.textContent!;
   const action = info.controls[key];
   const menuButton = profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn;
-  const holdAction = info.controls[`hold ${key}`] ?? (key === menuButton ? "Menu" : undefined);
+  const holdAction = info.controls[`hold ${key}`] ?? (key === (menuButton === "esc" ? "back" : menuButton) ? "Menu" : undefined);
   const cap = line("kbd", KEY_CAPS[key]!, "keys");
   const names = line("small", action ? `${name} ` : "");
   names.append(cap);
@@ -229,7 +232,9 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-key]"))
 
 document.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key.toLowerCase() === "m" && !e.repeat) return toggleMute();
+  if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLButtonElement && bar.contains(e.target)) return;
+  const shortcut = SHORTCUTS[e.key.toLowerCase()];
+  if (shortcut) return e.repeat ? undefined : shortcut();
   const step = VOLUME_STEPS[e.key];
   if (step) return setVolume(volume.valueAsNumber + step);
   const key = KEYS[e.key];
@@ -287,6 +292,39 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 message.addEventListener("click", restart);
+
+let expanded = false;
+
+function fit() {
+  const full = document.fullscreenElement !== null;
+  document.body.classList.toggle("big", expanded || full);
+  expand.ariaPressed = String(expanded);
+  expand.hidden = full;
+  fullscreen.ariaPressed = String(full);
+  // The browser keeps Esc for itself in full screen.
+  document.querySelector(`[data-key="back"] kbd`)!.textContent = full ? "Backspace" : KEY_CAPS.back!;
+}
+
+function toggleExpand() {
+  if (document.fullscreenElement) return;
+  expanded = !expanded;
+  fit();
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenEnabled) return;
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch((e: unknown) => console.warn(e));
+}
+
+const SHORTCUTS: Record<string, () => void> = { m: toggleMute, e: toggleExpand, f: toggleFullscreen };
+
+fullscreen.hidden = !document.fullscreenEnabled;
+document.addEventListener("fullscreenchange", fit);
+expand.addEventListener("click", toggleExpand);
+fullscreen.addEventListener("click", toggleFullscreen);
+// A mouse click leaves focus on the button, where Enter and Space would press it again instead of the watch's Start.
+bar.addEventListener("click", (e) => { if (e.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); });
 
 let audibleVolume = FIRST_VOLUME;
 

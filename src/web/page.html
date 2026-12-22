@@ -18,79 +18,133 @@ and Roboto (Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0, Cop
 {{card}}
 <style>
 * { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; overscroll-behavior: none; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body {
-  height: calc(100% - var(--dock-bottom, 0px)); display: grid; grid-template-rows: 1fr auto; min-height: calc(100dvh - var(--dock-bottom, 0px)); padding: 16px calc(16px + var(--dock-right, 0px)) 16px 16px;
-  background: #15171a; color: #d7dade; font: 15px/1.4 system-ui, sans-serif;
+  background: #111316; color: #e4e6ea; font: 15px/1.4 system-ui, sans-serif;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
-main { display: grid; grid-template-columns: auto auto auto; gap: 20px; align-content: center; justify-content: center; align-items: center; }
-.watch { position: relative; padding: 14px; background: #2a2d31; border-radius: 24px; }
-.watch:has(.round) { border-radius: 50%; }
-canvas { display: block; width: min(calc({{width}} * 1px), calc((100vw - var(--dock-right, 0px)) * .58), calc((100dvh - var(--dock-bottom, 0px) - 210px) * {{width}} / {{height}})); height: auto; background: #000; border-radius: 12px; touch-action: none; }
-canvas.round { border-radius: 50%; }
-.side { display: grid; gap: 14px; }
-button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 [hidden] { display: none !important; }
-[data-key] { min-width: 76px; min-height: 52px; padding: 6px 14px; border-radius: 10px; background: #2f3338; touch-action: none; }
-[data-key] b, [data-key] small { display: block; }
+canvas { display: block; touch-action: none; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #ff9a6b; outline-offset: 2px; }
+kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid #4b5159; border-radius: 4px; font: inherit; font-size: 12px; text-align: center; }
+
+#page {
+  position: relative; container: page / size; width: calc(100% - var(--dock-right, 0px)); height: calc(100vh - var(--dock-bottom, 0px)); height: calc(100dvh - var(--dock-bottom, 0px));
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, #23272d, #111316 70%);
+}
+#bar { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); }
+#bar h1 { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+#bar button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: none; }
+#bar button:hover { background: #ffffff1a; }
+#bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#mute[aria-pressed="true"] { background: #b8472a !important; color: #fff; }
+[aria-pressed="true"] .off, [aria-pressed="false"] .on { display: none; }
+#volume { flex: 0 20 130px; min-width: 60px; height: 44px; margin: 0 8px 0 2px; accent-color: #ff9a6b; cursor: pointer; }
+
+#stage { grid-row: 2; container: stage / size; }
+#play {
+  --shape: calc({{width}} / {{height}}); --most: 700px; --side: clamp(104px, 17cqw, 180px); --gap: clamp(12px, 2.4cqw, 28px); --case: clamp(8px, 2.2cqmin, 16px); --below: 0px;
+  --screen: min(var(--most), 100cqw - 2 * (var(--side) + var(--gap) + var(--case)), (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
+  height: 100%; display: grid; grid-template-columns: minmax(var(--side), 1fr) auto minmax(var(--side), 1fr); gap: var(--gap); align-content: center; align-items: center;
+}
+.watch { grid-area: 1 / 2; position: relative; padding: var(--case); border-radius: calc(var(--screen) * .06 + var(--case)); background: linear-gradient(145deg, #4a4f57, #24272c 45%, #1b1d21); box-shadow: 0 18px 50px #0009, inset 0 0 0 1px #ffffff14; }
+#screen { width: var(--screen); height: auto; border-radius: calc(var(--screen) * .06); background: #000; }
+#screen.round, .watch:has(#screen.round) { border-radius: 50% !important; }
+#play .side { display: grid; gap: calc(var(--screen) * .15); }
+#play .left { grid-area: 1 / 1; justify-items: end; }
+#play .right { grid-area: 1 / 3; justify-items: start; gap: calc(var(--screen) * .3); }
+.watch:has(#screen.round) ~ .side { --lean: calc(var(--screen) * .025); }
+#play .left > :is(:first-child, :last-child) { translate: var(--lean, 0) 0; }
+#play .right > * { translate: calc(-1 * var(--lean, 0px)) 0; }
+[data-key] { min-width: 88px; max-width: 100%; min-height: 52px; padding: 7px 16px; border-radius: 14px; background: #2c3036; box-shadow: inset 0 1px 0 #ffffff14; touch-action: none; }
+[data-key]:hover { background: #383d45; }
+[data-key].down { background: #b8472a; color: #fff; }
+[data-key] b, [data-key] small { display: block; overflow-wrap: anywhere; }
+[data-key] b { font-weight: 600; }
 [data-key] small { color: #b4b9c0; font-size: 12px; }
-[data-key]:active small { color: inherit; }
-kbd { padding: 0 5px; border: 1px solid #5b6169; border-radius: 4px; font: inherit; font-size: 12px; }
-#debug { padding: 9px 14px; border-radius: 10px; background: #2f3338; color: #d7dade; font-size: 15px; }
-#touch { flex-basis: 100%; margin: 0 0 8px; color: #d7dade; font-size: 15px; text-align: center; }
-[data-key]:active { background: #b8472a; color: #fff; }
-button:focus-visible, a:focus-visible { outline: 2px solid #ff9a6b; outline-offset: 2px; }
-#message { position: absolute; inset: 14px; padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
-footer { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: center; align-items: center; color: #a3a8af; font-size: 13px; }
-footer a { color: inherit; }
-.sound { flex-basis: 100%; display: flex; justify-content: center; align-items: center; gap: 16px; }
-#mute { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 116px; height: 44px; padding: 0 14px; border-radius: 10px; background: #2f3338; color: #d7dade; font-size: 15px; }
-#mute[aria-pressed="true"] { background: #b8472a; color: #fff; }
-#mute svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#mute[aria-pressed="true"] .waves, #mute[aria-pressed="false"] .cross { display: none; }
-#volume { width: min(220px, 60vw); height: 44px; margin: 0; accent-color: #ff9a6b; cursor: pointer; }
-@media (max-width: 720px) and (orientation: portrait) {
-  body { padding: 12px; }
-  main { grid-template-columns: 1fr 1fr; gap: 24px 12px; }
-  .watch { grid-column: 1 / -1; grid-row: 1; justify-self: center; padding: 10px; }
-  #message { inset: 10px; }
-  canvas { width: min(calc({{width}} * 1px), calc(100vw - 44px), calc((100dvh - 450px) * {{width}} / {{height}})); }
-  .side { align-self: start; gap: 10px; }
-  [data-key] { width: 100%; }
+[data-key].down small { color: inherit; }
+#message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
+
+#hints { grid-row: 3; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; align-items: center; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); color: #a3a8af; font-size: 13px; text-align: center; }
+#hints p { margin: 0; }
+#touch { color: #e4e6ea; font-size: 15px; }
+#hints a { color: inherit; }
+
+.big #hints, .big #bar h1 { display: none; }
+.big #bar { justify-content: flex-end; }
+.big #play { --most: 100cqw; --case: 0px; }
+.big .watch { box-shadow: none; }
+.big #page { background: #000; }
+.big [data-key]:not(.down) { background: #ffffff1c; }
+
+@container page (max-width: 480px) { #volume { flex-basis: 80px; } }
+@container page (max-height: 480px) { #hints { display: none; } }
+@container page (min-aspect-ratio: 4 / 3) {
+  .big:has(#screen.round) #bar { position: absolute; z-index: 1; top: 0; right: 0; padding-left: 0; opacity: .55; transition: opacity .2s; }
+  .big:has(#screen.round) #bar:is(:hover, :focus-within) { opacity: 1; }
+  .big:has(#screen.round) #volume { flex-basis: 90px; }
+}
+@container page (max-width: 900px) and (min-aspect-ratio: 4 / 3) { .big:has(#screen.round) #volume { display: none; } }
+@container stage (max-aspect-ratio: 1 / 1) {
+  #play {
+    --side: 0px; --gap: 12px; --below: 236px; --screen: min(var(--most), 100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
+    grid-template-columns: 1fr 1fr; gap: 20px 10px; padding: 0 12px;
+  }
+  .big #play { --screen: min(100cqw, (100cqh - var(--below)) * var(--shape)); padding: 0; }
+  .big #play .left { padding-left: 12px; }
+  .big #play .right { padding-right: 12px; }
+  .watch { grid-area: 1 / 1 / 2 / -1; justify-self: center; }
+  #play .side { grid-area: 2 / auto; align-self: start; justify-items: stretch; gap: 8px; }
+  #play .side > * { translate: none !important; }
+  #play .side:not(:has(> :not([hidden]))) { display: none; }
+  .big #play .side:not(:has(> :not([hidden]))) + .side { padding-left: 12px; }
+  #play .side:not(:has(> :not([hidden]))) + .side { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: 1fr; }
 }
 @media (pointer: coarse) { .keys { display: none; } }
 </style>
 </head>
 <body>
-<main>
-  <div class="side">
-    <button data-key="light">Light</button>
-    <button data-key="up">Up</button>
-    <button data-key="down">Down</button>
-  </div>
-  <div class="watch">
-    <canvas id="screen" aria-label="{{title}} on a watch"></canvas>
-    <button id="message" hidden></button>
-  </div>
-  <div class="side">
-    <button data-key="enter">Start</button>
-    <button data-key="back">Back</button>
-  </div>
-</main>
-<footer>
-  <button id="debug" hidden>DevTools</button>
-  <p id="touch"><span id="touch-action"></span> <span class="keys">(or hold <kbd>←</kbd> <kbd>→</kbd>)</span></p>
-  <div class="sound">
-    <button id="mute" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="cross" d="m17 9.5 5 5m0-5-5 5"/></svg>
-      <span class="waves">Mute</span><span class="cross">Muted</span>
+<div id="page">
+  <div id="bar">
+    <h1>{{title}}</h1>
+    <button id="mute" aria-pressed="false" aria-label="Mute" title="Mute (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="off" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="on" d="m17 9.5 5 5m0-5-5 5"/></svg>
     </button>
-    <input id="volume" type="range" min="0" max="100" aria-label="Volume">
+    <input id="volume" type="range" min="0" max="100" aria-label="Volume" title="Volume (- and +)">
+    <button id="debug" aria-label="DevTools" title="DevTools" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>
+    </button>
+    <button id="expand" aria-pressed="false" aria-label="Expand" title="Expand (E)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="on" d="M13 5v6h6M13 11l7-7M11 19v-6H5M11 13l-7 7"/></svg>
+    </button>
+    <button id="fullscreen" aria-pressed="false" aria-label="Full screen" title="Full screen (F)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="on" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>
+    </button>
   </div>
-  <span class="keys"><kbd>M</kbd> mutes, <kbd>-</kbd> and <kbd>+</kbd> change the volume</span>
-  <span>{{watch}}, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></span>
-</footer>
+  <div id="stage">
+    <div id="play">
+      <div class="watch">
+        <canvas id="screen" aria-label="{{title}} on a watch"></canvas>
+        <button id="message" hidden></button>
+      </div>
+      <div class="side left">
+        <button data-key="light">Light</button>
+        <button data-key="up">Up</button>
+        <button data-key="down">Down</button>
+      </div>
+      <div class="side right">
+        <button data-key="enter">Start</button>
+        <button data-key="back">Back</button>
+      </div>
+    </div>
+  </div>
+  <div id="hints">
+    <p id="touch"><span id="touch-action"></span> <span class="keys">(or hold <kbd>←</kbd> <kbd>→</kbd>)</span></p>
+    <p class="keys"><kbd>E</kbd> expand &nbsp; <kbd>F</kbd> full screen &nbsp; <kbd>M</kbd> mute &nbsp; <kbd>-</kbd> <kbd>+</kbd> volume</p>
+    <p>{{watch}}, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
+  </div>
+</div>
 <script id="mj-app" type="application/zip;base64">{{app}}</script>
 <script type="module">{{script}}</script>
 </body>
