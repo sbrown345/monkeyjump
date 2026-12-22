@@ -359,7 +359,7 @@ The copy has its own name, main class, `.prg` name and app IDs, so it installs b
 - **The shared web page's** title, colours and button labels are in `web.json`. A demo without one gets the defaults ([all the settings](#play-an-app-in-a-browser-mj-web)).
 - **The watches it runs on** are listed in `manifest.xml` and `manifest-debug.xml`. Try one that isn't listed with `mj build . --device ID --try`. Some demos need features that other watches lack.
 
-The scripts that made a demo's art stay behind, because they only run inside monkeyjump. The command lists them. Keep `LICENSE-monkeyjump` with the copy. Tic-tac-toe needs two watches, and Convex sync can't be copied this way because it includes a server.
+To change the art, edit the pictures in `resources/` and keep their size and transparency. The scripts that made a demo's art stay behind, because they only run inside monkeyjump. The command lists them. Keep `LICENSE-monkeyjump` with the copy. Tic-tac-toe needs two watches, and Convex sync can't be copied this way because it includes a server.
 
 **An app you already have.** Run mj in its folder:
 

@@ -15,10 +15,24 @@ monkeyjump is a personal project. Issues and pull requests are welcome, but I ma
 
 Run `bunx tsc --noEmit -p .` and `bun run test` before you push. The tests need the Connect IQ SDK, because they build apps with it. CI has no SDK, so it runs the type check and only the tests that need no SDK. A green CI run doesn't mean the full suite passed.
 
-## Keep a fork up to date
+## Turn a clone into a fork
+
+If you cloned this repo directly, you can commit but not push. Fork it on GitHub, then point your clone at the fork:
 
 ```sh
-git remote add upstream https://github.com/sbrown345/monkeyjump.git   # once
+git remote rename origin upstream
+git remote add origin https://github.com/YOU/monkeyjump.git
+git push -u origin HEAD
+```
+
+To offer a change back, open a pull request from your fork.
+
+## Keep a fork up to date
+
+If your clone has no `upstream` remote yet, add it first. Then fetch and merge:
+
+```sh
+git remote add upstream https://github.com/sbrown345/monkeyjump.git
 git fetch upstream
 git merge upstream/main
 bun install
@@ -32,7 +46,7 @@ To change only an app, you don't need a fork. `mj new <dir> --from <demo>` makes
 
 There is no plugin system, so both are edits to core files.
 
-- **A script step** is a `case` in `src/session.ts`. If it changes the simulation, add its name to `JOURNALED` there, or checkpoints and replays skip it.
+- **A script step** is a `case` in `src/session.ts`. If it changes the simulation, add its name to `JOURNALED` there, or checkpoints and replays skip it. If it writes files too, journal it as a plain `wait`, as `overdraw` does, or a restored checkpoint writes the files again.
 - **A command** is a `case` in `src/cli.ts`. Put its code in its own file and import it there. Add new flags to `BOOLEAN_FLAGS` or `VALUE_FLAGS`.
 - For both, update `HELP` in `src/cli.ts` and the README's "Script steps" or "Commands". Add a test that runs it on a fixture. If agents should use it, add it to `skills/monkeyjump/` too.
 

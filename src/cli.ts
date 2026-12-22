@@ -45,7 +45,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  plays the animation and sound together.
                                                  --from 9s starts the recording at that watch time
                                                  --sheet out.png also writes a contact sheet of frames
-  mj web <app.prg|dir> <out.html> [script]       export the app as one web page that plays it in a browser
+  mj web <app.prg|dir> <out.html> [script] [--build --release]  export the app as one web page that plays it in a browser
                                                  (touch, keyboard and sound). --name sets its title. --controls
                                                  "up=Jump, hold up=Pause, touch=Tap to aim" labels its
                                                  buttons with what they do. --get URL links to where the
@@ -155,7 +155,8 @@ then .field and [index], e.g. view.mScore, $.gTrace, Util.bump):
 run options:
   --for 3s            run this long after the script: 3s, 500ms, 2m or plain seconds (default 1s with no script)
   --ciq 5.2.0         emulate older watch firmware (API level); missing APIs vanish
-  --storage s.json    persist Application.Storage across runs (catches crash-on-relaunch)
+  --storage s.json    persist Application.Storage across runs (catches crash-on-relaunch);
+                      a script's end doesn't close the app: finish with close to test saving on exit
   --seed s.json       start with this Application.Storage; the file is only read
   --build             compile the app directory first (mj warns when its .prg is older than its sources)
   --glance            run the app's glance instead of the app: the screen is the glance's box

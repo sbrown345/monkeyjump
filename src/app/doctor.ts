@@ -105,6 +105,7 @@ function checkPath(): Check {
 }
 
 function checkSkill(): Check {
+  const inProject = [".claude", ".agents"].map((dir) => join(process.cwd(), dir, "skills", "monkeyjump")).find(existsSync);
   const dirs = [join(homedir(), ".claude", "skills"), join(homedir(), ".agents", "skills")];
   const want = join(ROOT, "skills", "monkeyjump");
   const links = dirs.map((dir) => ({ dir, link: join(dir, "monkeyjump"), target: realpath(join(dir, "monkeyjump")) }));
@@ -115,6 +116,7 @@ function checkSkill(): Check {
     const fix = wrong.map((l) => `mkdir -p "${l.dir}" && ln -sfn "${want}" "${l.link}"`).join(" && ");
     return warn("skill", wrong.map((l) => `${l.link} -> ${l.target}, not this checkout`).join("; "), fix);
   }
+  if (inProject) return ok("skill", `${inProject}, for this project only`);
   const fix = `mkdir -p ${dirs.map((d) => `"${d}"`).join(" ")} && ${links.map((l) => `ln -sfn "${want}" "${l.link}"`).join(" && ")}`;
   return warn("skill", `no monkeyjump skill in ~/.claude/skills or ~/.agents/skills, so agents in other repos don't know mj`, fix);
 }
@@ -206,7 +208,7 @@ function checkApp(target: string): Check[] {
 
 export async function doctor(app?: string): Promise<Check[]> {
   const installed = installedWatches();
-  const checks = [ok("bun", Bun.version), checkDeps(), checkSdk(), checkJava(), ...checkDevices(installed), checkKey(), checkPath(), checkSkill(), checkGarminSimulator(), checkWatchLink()];
+  const checks = [ok("bun", Bun.version), checkDeps(), checkSdk(), checkJava(), ...checkDevices(installed), checkPath(), checkSkill(), checkGarminSimulator(), checkWatchLink()];
   if (!checks.some((c) => c.status === "fail")) checks.push(await checkSmoke(installed));
-  return [...checks, ...checkApp(app ?? ".")];
+  return [...checks, checkKey(), ...checkApp(app ?? ".")];
 }

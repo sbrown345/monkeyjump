@@ -94,3 +94,7 @@ test("npx skills add offers app makers only the app skill", () => {
   const offered = readdirSync(contributor).filter((d) => !/^---\n[\s\S]*?^metadata:\n  internal: true$[\s\S]*?^---$/m.test(readFileSync(join(contributor, d, "SKILL.md"), "utf8")));
   expect(offered).toEqual([]);
 });
+
+test("the app skill links to nothing outside its folder by path, so it works when installed on its own", () => {
+  expect(pages.flatMap(({ file, text }) => [...text.matchAll(/\]\((\.\.\/[^)]*)\)/g)].map((m) => `${file} -> ${m[1]}`))).toEqual([]);
+});
