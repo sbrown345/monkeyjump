@@ -1,18 +1,24 @@
 import type { Canvas } from "../../gfx/canvas.ts";
-import type { Simulator } from "../../sim/sim.ts";
+import type { LogLine, Simulator } from "../../sim/sim.ts";
+import type { AppInfo } from "../bundle.ts";
+import type { Seat } from "../seat.ts";
+import type { Action, Deck, Entry, Moment } from "../tape.ts";
 import { type HeldBitmap, heldBitmaps } from "./bitmaps.ts";
+import { download, fileName } from "../capture.ts";
 import { ConsoleTab } from "./console.ts";
 import css from "./debugger.css" with { type: "text" };
 import { button, h, iconButton } from "./dom.ts";
 import { ElementsTab } from "./elements.ts";
+import { HistoryTab } from "./history.ts";
 import { LayersTab } from "./layers.ts";
 import { MemoryTab } from "./memory.ts";
-import { ApplicationTab } from "./objects.ts";
+import { ApplicationTab, text } from "./objects.ts";
 import { Overlay, renderingMenu } from "./overlay.ts";
 import { type Edit, Recorder } from "./recorder.ts";
+import { type ReportOf, reportText, reportZip, type Said } from "./report.ts";
 import { type SensorHooks, SensorsTab } from "./sensors.ts";
 import { SourcesTab } from "./sources.ts";
-import { StorageTab, type StorageHooks } from "./storage.ts";
+import { StorageTab } from "./storage.ts";
 import { Stepper } from "./stepper.ts";
 import { TestsTab } from "./tests.ts";
 import { TimeTab } from "./time.ts";
@@ -23,8 +29,24 @@ const LIVE_TREE_EVERY_MS = 250;
 const NARROWEST = 360;
 const ROOM_FOR_WATCH = { right: 380, bottom: 260 };
 const SAVED = "mj-devtools";
-const TABS = { elements: "Elements", console: "Console", sources: "Sources", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests" } as const;
+const TABS = { elements: "Elements", console: "Console", sources: "Sources", network: "Network", recorder: "Recorder", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests" } as const;
 type TabName = keyof typeof TABS;
+
+export interface PageHooks {
+  info: AppInfo;
+  packed: string;
+  deck: Deck;
+  said: Said[];
+  seat(): Seat;
+  screens(): HTMLCanvasElement[];
+  act(...action: Action): unknown;
+  restart(): void;
+  goTo(tape: Entry[], end: Moment, stopAtFrame?: number): Promise<void>;
+  network: HTMLElement | undefined;
+  sensors: SensorHooks;
+  freshTest: (() => Simulator) | undefined;
+}
+
 type Side = "right" | "bottom";
 interface Dock { side: Side; right: number; bottom: number; tab: TabName }
 
@@ -47,7 +69,6 @@ export class DebugPanel {
   private shown = -1;
   private treeAt = 0;
   private stepping = false;
-  private heard = false;
   private dock = savedDock();
   private tabs: Record<TabName, HTMLButtonElement>;
   private bodies: Record<TabName, HTMLElement>;
@@ -65,10 +86,13 @@ export class DebugPanel {
   private storage: StorageTab;
   private sensors: SensorsTab;
   private tests: TestsTab;
+  private history: HistoryTab;
+  private everyFrame = false;
 
-  constructor(screen: HTMLCanvasElement, round: boolean, private sim: () => Simulator, files: Record<string, string>, page: StorageHooks, sensing: SensorHooks, freshTest: (() => Simulator) | undefined) {
+  constructor(private page: PageHooks) {
+    const { info, deck, network } = page, { round } = info.profile, { files } = info.debug!, sim = () => this.sim();
     const stepper = new Stepper(() => this.recorder?.drawnSoFar ?? 0, () => this.freeze(true));
-    const overlay = new Overlay(screen, round, {
+    const overlay = new Overlay(page.seat().screen, round, {
       hover: (x, y) => { const d = this.elements.pickAt(x, y); overlay.highlight(d && [d], d ? `${d.fn} ${d.call}` : ""); },
       pick: (x, y) => { this.pick(false); this.go("elements"); this.elements.choosePoint(x, y); },
       play: () => this.play(),
@@ -82,7 +106,8 @@ export class DebugPanel {
       held: () => this.bitmaps(),
       frozen: () => this.frozen,
       freeze: (on) => this.freeze(on),
-      redraw: () => { if (this.frozen) this.next(); else this.sim().requestUpdate("requestUpdate"); },
+      redraw: () => { if (this.frozen) this.next(); else page.act("redraw"); },
+      act: page.act,
       openSource: (file, line) => { this.go("sources"); this.sources.open(file, line); },
       openLayers: (canvas) => { this.layers.open(canvas); this.go("layers"); },
     };
@@ -93,13 +118,20 @@ export class DebugPanel {
     this.time = new TimeTab(sim, tools.openSource);
     this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null));
     this.layers = new LayersTab(round, { freeze: tools.freeze, held: tools.held, source: (file) => tools.files.get(file), openSource: tools.openSource, hover: (draws, name) => overlay.highlight(draws, name) });
-    this.application = new ApplicationTab(sim, tools.redraw);
-    this.storage = new StorageTab(sim, { save: page.save, restart: page.restart });
-    this.sensors = new SensorsTab(sim, sensing);
-    this.tests = new TestsTab(freshTest, tools.openSource);
-    this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body, storage: this.storage.body, sensors: this.sensors.body, tests: this.tests.body };
+    this.application = new ApplicationTab(sim, (what) => { page.act("by hand", what); tools.redraw(); });
+    this.storage = new StorageTab(sim, { save: () => { page.act("storage", page.seat().storageNow()); page.seat().save(); }, restart: page.restart });
+    this.sensors = new SensorsTab(sim, page.sensors);
+    this.tests = new TestsTab(page.freshTest, tools.openSource);
+    this.history = new HistoryTab({
+      tape: () => deck.tape, before: () => deck.before, now: () => deck.now, packed: page.packed, screen: () => page.seat().screen, goTo: page.goTo, freeze: () => this.freeze(true),
+      isExact: () => this.recorder?.latest?.frame === sim().frameCount,
+      save: (wrong) => this.save(wrong), text: (wrong) => this.report(wrong),
+    });
+    this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body, storage: this.storage.body, sensors: this.sensors.body, network: h("div", { className: "network values" }, network), recorder: this.history.body, tests: this.tests.body };
     const names = Object.keys(TABS) as TabName[];
     this.tabs = Object.fromEntries(names.map((n) => [n, button(TABS[n], () => this.go(n))])) as Record<TabName, HTMLButtonElement>;
+    this.tabs.network.hidden = !network;
+    if (!network && this.dock.tab === "network") this.dock.tab = "elements";
     const speeds = ([["1×", 1], ["¼×", 1 / 4], ["1/20×", 1 / 20]] as const).map(([text, speed]) => button(text, (b) => { this.speed = speed; for (const other of speeds) other.ariaPressed = String(other === b); this.freeze(false); }, "How fast the watch's clock runs"));
     speeds[0]!.ariaPressed = "true";
     this.pickButton = iconButton("pick", "Point at something on the watch to inspect it", () => this.pick(!overlay.picking));
@@ -118,7 +150,7 @@ export class DebugPanel {
       else this.dock.bottom = innerHeight - e.clientY;
       this.place();
     });
-    this.root.addEventListener("keydown", (e) => { if (e.target instanceof HTMLInputElement && !/^F\d/.test(e.key)) e.stopPropagation(); });
+    this.root.addEventListener("keydown", (e) => { if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && !/^F\d/.test(e.key)) e.stopPropagation(); });
     document.head.append(h("style", { textContent: css }));
     document.body.append(this.root);
     addEventListener("resize", () => this.place());
@@ -130,7 +162,49 @@ export class DebugPanel {
   get paused() { return this.tools.stepper.paused; }
   get on() { return !this.root.hidden; }
 
-  hear(sim: Simulator, from: string, again: boolean) { this.heard = true; this.console.hear(sim, from, again); }
+  private sim() { return this.page.seat().sim; }
+
+  print(sim: Simulator, from: string, line: LogLine) { this.console.print(sim, from, line); }
+  startedAgain(from: string) { this.console.startedAgain(from); }
+  marked() { this.history.marked(); }
+
+  // The shot has to be of the last frame played, however long it stayed on the screen, so this records every one.
+  watchNextFrame() {
+    this.everyFrame = true;
+    this.attach(true);
+  }
+
+  rewinding(far: number) { this.history.busy(far); }
+
+  rewound() {
+    if (!this.everyFrame) this.attach();
+    this.everyFrame = false;
+    this.steps = 0;
+    this.freeze(true);
+    this.shown = -1;
+  }
+
+  get shot() { return this.recorder?.latest ?? null; }
+  evaluate(source: string) { return text(this.sim(), this.console.evaluate(source), 2); }
+  exact() { return this.history.exact(); }
+  back(frames: number) { return this.history.back(frames); }
+
+  private of(wrong: string): ReportOf {
+    const { info, deck, said } = this.page;
+    return { info, sim: this.sim(), tape: deck.tape, end: deck.now, said, shot: this.shot, spot: this.elements.spot, wrong };
+  }
+
+  private get reportName() { return fileName(`${this.page.info.title} report`, "zip"); }
+
+  report(wrong: string) { return reportText(this.of(wrong)); }
+
+  private async save(wrong: string) {
+    const pngs = await Promise.all(this.page.screens().map(async (screen) => {
+      const png = await new Promise<Blob | null>((done) => screen.toBlob(done, "image/png"));
+      return new Uint8Array(await (png ?? new Blob()).arrayBuffer());
+    }));
+    download(new File([Uint8Array.from(reportZip(this.of(wrong), this.reportName, this.page.packed, pngs))], this.reportName, { type: "application/zip" }));
+  }
 
   private key(e: KeyboardEvent) {
     if (!this.on || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -159,7 +233,7 @@ export class DebugPanel {
     this.place();
     this.pick(false);
     this.attach();
-    if (this.on) this.sim().requestUpdate("requestUpdate");
+    if (this.on) this.page.act("redraw");
     else { this.freeze(false); this.speed = 1; this.tools.overlay.show(null); }
   }
 
@@ -186,10 +260,10 @@ export class DebugPanel {
     this.attach();
   }
 
-  private attach() {
+  private attach(watch = this.on) {
     this.recorder?.detach();
     this.tools.stepper.detach();
-    this.recorder = this.on ? new Recorder(this.sim(), this.tools.edits, () => this.tools.stepper.armed) : null;
+    this.recorder = watch ? new Recorder(this.sim(), this.tools.edits, () => this.everyFrame || this.tools.stepper.armed) : null;
     if (this.on) this.tools.stepper.attach(this.sim());
     this.shown = -1;
     this.held = null;
@@ -209,6 +283,7 @@ export class DebugPanel {
     this.treeAt = 0;
     this.update();
     this.tick();
+    if (tab === "recorder" && this.on) this.history.toNow();
   }
 
   private pick(on: boolean) {
@@ -240,7 +315,7 @@ export class DebugPanel {
     this.freeze(true);
     this.steps++;
     if (this.recorder) this.recorder.wanted = true;
-    this.sim().requestUpdate("requestUpdate");
+    this.page.act("redraw");
   }
 
   update() {
@@ -267,8 +342,9 @@ export class DebugPanel {
   crashed() { this.console.crashed(this.sim()); if (this.on) this.go("console"); }
 
   private tick() {
-    if (this.heard) this.console.update(this.sim());
-    if (!this.on) return;
+    if (!this.on || this.page.deck.replaying) return;
+    this.console.update(this.sim());
+    if (this.dock.tab === "recorder") this.history.show();
     if (this.dock.tab === "memory") this.memory.show(this.recorder?.latest ?? null);
     if (this.dock.tab === "application") this.application.show();
     if (this.dock.tab === "storage") this.storage.show();

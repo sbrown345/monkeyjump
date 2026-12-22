@@ -1,8 +1,9 @@
 import type { Simulator } from "../sim/sim.ts";
+import { agentTools, offerTools } from "./agent.ts";
 import { Clip, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { DebugPanel } from "./debug/debugger.ts";
 import { Gamepads } from "./gamepad.ts";
-import { travel } from "./knobs.ts";
+import { readKnob } from "./knobs.ts";
 import { WebLink } from "./link.ts";
 import { type Pose, Tilt } from "./motion.ts";
 import { openApp } from "./player.ts";
@@ -10,6 +11,7 @@ import { recall, remember } from "./remember.ts";
 import { SCREEN_SIDES, Seat } from "./seat.ts";
 import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
+import { type Action, Deck, type Entry, type Moment } from "./tape.ts";
 import { TiltView } from "./tilt-view.ts";
 
 const KEYS: Record<string, string> = {
@@ -22,6 +24,9 @@ const VOLUME_KEY = "mj-volume";
 const FIRST_VOLUME = 50;
 const NOTE_MS = 6000;
 const TILT_PX = 104;
+const MARK_EVERY_US = 500_000;
+const KEEP_LINES = 200;
+const HIDDEN_SLICE_MS = 500;
 const VOLUME_STEPS: Record<string, number> = { "-": -10, _: -10, "=": 10, "+": 10 };
 
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -30,7 +35,8 @@ function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   return element;
 }
 
-const player = openApp(byId("mj-app", HTMLScriptElement).text);
+const packed = byId("mj-app", HTMLScriptElement).text;
+const player = openApp(packed);
 const { info } = player;
 const { profile, kind } = info;
 
@@ -56,17 +62,33 @@ const menuKey = info.menu ? (menuHeldOn === "esc" ? "back" : menuHeldOn) : undef
 const speaker = new Speaker();
 const seats: Seat[] = [];
 const sims = () => seats.map((s) => s.sim).filter(Boolean);
-const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web) : null;
-const simulate = new SimulatePanel(info.knobs, sims, link, info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
+const said: { atMs: number; text: string }[] = [];
+const travelled = new WeakMap<Simulator, number>();
+const deck = new Deck(player.launch, { opened, fetch: (req) => link!.fetch(req) }, !!info.debug);
+const act = (seat: Seat, ...action: Action) => (deck.replaying ? undefined : deck.act(seats.indexOf(seat), ...action));
+const actOnAll = (...action: Action) => { for (const seat of seats) if (seat.sim) act(seat, ...action); };
+const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, (phone) => actOnAll("phone", phone)) : null;
+const simulate = new SimulatePanel(info.knobs, sims, actOnAll, info.debug ? undefined : link?.body, info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
 let pose: Pose | null = null;
-const tilt = new Tilt((next) => { pose = next; lie(selected.sim); });
+const tilt = new Tilt((next) => { pose = next; lie(selected); });
 const tiltControl = info.tiltControl ? new TiltView(TILT_PX, profile.round, profile.width / profile.height, { turn: (by) => tilt.dragBy(by), end: () => tilt.letGo() }) : null;
 if (tiltControl) tiltControl.root.id = "tilt";
 let selected = addSeat(firstRoot);
-const debug = info.debug && new DebugPanel(selected.screen, profile.round, () => selected.sim, info.debug.files, { save: () => selected.save(), restart: () => restart(selected) }, { profile, tilt, reads: info.tilt, screen: () => selected.screen, values: simulate.root }, player.forTests);
+const debug = info.debug && new DebugPanel({
+  info, packed, deck, said,
+  seat: () => selected,
+  screens: () => screens(),
+  act: (...action) => act(selected, ...action),
+  restart: () => restart(selected),
+  goTo,
+  network: link?.body,
+  sensors: { profile, tilt, reads: info.tilt, screen: () => selected.screen, values: simulate.root },
+  freshTest: player.forTests,
+});
 let startedAt = 0;
 let tickedAt = performance.now();
 let ticking = 0;
+let agentPlays = false;
 launch(selected);
 byId("debug", HTMLButtonElement).hidden = !debug;
 byId("debug", HTMLButtonElement).addEventListener("click", () => debug?.toggle());
@@ -76,7 +98,7 @@ function addSeat(root: HTMLElement): Seat {
   const seat = new Seat(root, {
     profile, title: info.title, controls: info.controls, menuKey,
     storageKey: number === 1 ? info.storageKey : `${info.storageKey}:${number}`,
-    kind,
+    kind, act,
     touched: (s) => { select(s); speaker.wake(); },
     restart,
     openFromGlance: (s) => restart(s),
@@ -85,51 +107,94 @@ function addSeat(root: HTMLElement): Seat {
   return seat;
 }
 
+function opened(sim: Simulator, number: number) {
+  while (seats.length <= number) addSeat(stage.appendChild(blankRoot.cloneNode(true) as HTMLElement));
+  seats[number]!.use(sim);
+  if (sim.process === "glance") return;
+  const from = number ? `${number + 1}: ` : "";
+  if (!number) said.length = 0;
+  sim.onPrint = (line) => {
+    said.push({ atMs: line.ms, text: from + line.text });
+    if (said.length > KEEP_LINES) said.shift();
+    if (deck.replaying) return;
+    console.log(from + line.text);
+    debug?.print(sim, from, line);
+  };
+  sim.onWeb = (record) => { if (!deck.replaying) link?.hear(record); };
+}
+
 function launch(seat: Seat, storage = seat.stored(info.storage)) {
-  const old: Simulator | undefined = seat.sim, number = seats.indexOf(seat) + 1, from = number > 1 ? `${number}: ` : "";
-  old?.air.leave(old);
-  const sim = player.launch({
+  const again = !!seat.sim;
+  act(seat, "open", {
     epochS: Date.now() / 1000,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     randomSeed: Math.floor(Math.random() * 0x7fffffff),
-    storage,
-  }, seats.find((s) => s !== seat)?.sim);
-  sim.onPrint = ({ text }) => console.log(from + text);
-  simulate.apply(sim);
-  link?.attach(sim);
-  debug?.hear(sim, from, !!old);
-  seat.use(sim);
-  lie(sim);
-  runTogether();
-  sim.start();
-  startedAt = performance.now() - sim.clock / 1000;
+    ...(storage && { storage }),
+  });
+  if (again) debug?.startedAgain(seats.indexOf(seat) ? "2: " : "");
+  simulate.apply(seat.sim, (...action) => act(seat, ...action));
+  if (link) act(seat, "phone", link.phone);
+  lie(seat);
+  act(seat, "start");
+  startedAt = performance.now() - seat.sim.clock / 1000;
 }
 
-function lie(sim: Simulator) {
+function lie(seat: Seat) {
   if (!pose) return;
-  sim.tiltTo(pose.accel);
-  if (pose.heading !== undefined) sim.sensor.heading = pose.heading;
+  act(seat, "tilt", ...pose.accel);
+  if (pose.heading !== undefined) act(seat, "heading", pose.heading);
 }
 
 function showGlance(seat: Seat) {
-  const app = seat.sim;
+  if (deck.replaying) return;
   speaker.halt();
-  if (!app.exited && !app.crash) app.stopApp();
-  const sim = app.spawn("glance");
-  seat.use(sim);
-  runTogether();
-  sim.start();
+  seat.releaseAll();
+  act(seat, "glance");
+  act(seat, "start");
   debug?.restarted();
-  startedAt = performance.now() - sim.clock / 1000;
+  startedAt = performance.now() - seat.sim.clock / 1000;
   nextTick();
 }
 
-function runTogether() {
-  const sims = seats.map((s) => s.sim);
-  for (const sim of sims) sim.group = sims.length > 1 ? sims : null;
+// Plays the tape again from the start, up to a moment or an earlier frame, and stops the watch there.
+async function goTo(tape: Entry[], end: Moment, stopAtFrame = Infinity): Promise<void> {
+  if (deck.replaying) return;
+  speaker.halt();
+  tilt.release();
+  cancelAnimationFrame(ticking);
+  let caught = false;
+  const last = Math.min(stopAtFrame, end.frame || Infinity);
+  const drawn = () => deck.sim(0)?.frameCount ?? 0;
+  const stop = () => {
+    // DevTools needs to see the last frame being drawn, so it starts watching one before.
+    if (!caught && drawn() >= last - 1) { caught = true; debug?.watchNextFrame(); }
+    return drawn() >= stopAtFrame;
+  };
+  for (const far of deck.replay(tape, end, stop)) {
+    debug?.rewinding(far);
+    await new Promise((done) => setTimeout(done));
+  }
+  while (seats.length > deck.sims.length) dropSecond();
+  // An input in the list says when it was, not in which frame, so the first time through only finds the frame.
+  if (!caught && drawn() > 0) return goTo(tape, { ...end, frame: drawn() });
+  deck.resume();
+  for (const seat of seats) { seat.sim.sounds.length = 0; seat.save(); }
+  startedAt = performance.now() - seats[0]!.sim.clock / 1000;
+  markedUs = seats[0]!.sim.clock;
+  showSeats();
+  debug?.rewound();
+  for (const seat of seats) afterRun(seat, true);
+  nextTick();
+}
+
+function dropSecond() {
+  const other = seats.pop()!;
+  if (selected === other) selected = seats[0]!;
+  other.root.remove();
 }
 
 function restart(seat: Seat) {
+  if (deck.replaying) return;
   speaker.halt();
   launch(seat, seat.storageNow());
   if (seat === selected) debug?.restarted();
@@ -159,16 +224,15 @@ function showSeats() {
 }
 
 function toggleSecond() {
+  if (deck.replaying) return;
   const [first, other] = seats;
   if (clip) void film();
   if (other) {
     select(first!);
     other.releaseAll();
     other.save();
-    other.sim.air.leave(other.sim);
-    other.root.remove();
-    seats.pop();
-    runTogether();
+    act(other, "close");
+    dropSecond();
   } else {
     const root = blankRoot.cloneNode(true) as HTMLElement;
     stage.append(root);
@@ -190,17 +254,34 @@ function nextTick() {
 
 function stepFrame(sim: Simulator, now: number) {
   const from = sim.frameCount;
-  sim.runUntil(sim.clock + STEP_AT_MOST_US, () => sim.frameCount > from || !!debug?.paused);
+  deck.run(sims().indexOf(sim), sim.clock + STEP_AT_MOST_US, () => sim.frameCount > from || !!debug?.paused);
   startedAt = now - sim.clock / 1000;
 }
 
 function play(sim: Simulator, now: number) {
   if (now - startedAt - sim.clock / 1000 > MAX_LAG_MS) startedAt = now - sim.clock / 1000;
   const deadline = performance.now() + FRAME_BUDGET_MS;
-  sim.runUntil((now - startedAt) * 1000, () => performance.now() > deadline || !!debug?.frozen);
+  deck.run(sims().indexOf(sim), (now - startedAt) * 1000, () => performance.now() > deadline || !!debug?.frozen);
+}
+
+function moveOn(seat: Seat) {
+  const { sim } = seat, second = Math.floor(sim.clock / 1e6), passed = second - (travelled.get(sim) ?? second);
+  travelled.set(sim, second);
+  if (passed > 0 && sim.watch.gps && sim.watch.speed) act(seat, "travel", passed);
+}
+
+let markedUs = 0;
+
+function mark() {
+  const { clock } = seats[0]!.sim;
+  if (!debug || seats[0]!.down || (clock >= markedUs && clock - markedUs < MARK_EVERY_US)) return;
+  markedUs = clock;
+  deck.mark();
+  debug.marked();
 }
 
 function tick(now: number) {
+  if (deck.replaying) return;
   const leading = selected.down ? seats.find((s) => !s.down) : selected;
   pads.poll();
   if (!leading) return pads.connected ? nextTick() : undefined;
@@ -208,6 +289,7 @@ function tick(now: number) {
   const passedS = Math.min(MAX_LAG_MS, now - tickedAt) / 1000;
   tickedAt = now;
   tilt.step(passedS);
+  if (agentPlays) { startedAt = now - leading.sim.clock / 1000; debug?.frame(); return nextTick(); }
   const stepping = !!debug?.frozen;
   if (stepping) debug?.frame();
   if (debug && stepping) {
@@ -222,14 +304,38 @@ function tick(now: number) {
     for (const seat of seats) seat.show(`The simulator stopped: ${e instanceof Error ? e.message : String(e)}\n\nTap to restart`);
     return;
   }
-  if (debug?.paused) debug.update();
-  for (const seat of seats) if (!seat.down) afterRun(seat, stepping);
-  if (!stepping) for (const sim of sims()) travel(sim, passedS);
+  settle(stepping);
   tiltControl?.show(tilt.now, selected.screen, now);
   debug?.frame();
   showMode();
   if (clip) filming(clip);
   nextTick();
+}
+
+function settle(stepping: boolean) {
+  if (debug?.paused) debug.update();
+  for (const seat of seats) if (!seat.down) afterRun(seat, stepping);
+  if (!stepping) for (const seat of seats) if (!seat.down) moveOn(seat);
+  mark();
+}
+
+// Runs the watch as fast as it goes, for an agent. A hidden tab gets no animation frames, and only one timer a second.
+async function advance(ms: number) {
+  const untilUs = selected.sim.clock + ms * 1000;
+  while (!selected.down && !debug?.paused && selected.sim.clock < untilUs) {
+    const slice = performance.now() + (document.hidden ? HIDDEN_SLICE_MS : FRAME_BUDGET_MS);
+    deck.run(seats.indexOf(selected), untilUs, () => performance.now() > slice || !!debug?.paused);
+    settle(false);
+    await new Promise((done) => setTimeout(done));
+  }
+}
+
+function playByAgent(on: boolean) {
+  if (agentPlays === on) return;
+  agentPlays = on;
+  startedAt = performance.now() - selected.sim.clock / 1000;
+  speaker.halt();
+  tell(on ? "An agent is playing. The watch waits between its moves. Press a key or click to take over." : "");
 }
 
 function afterRun(seat: Seat, stepping: boolean) {
@@ -246,7 +352,7 @@ function afterRun(seat: Seat, stepping: boolean) {
     if (chosen) debug?.crashed();
     seat.show(`${info.title} crashed\n${sim.crash.kind}\n${sim.crash.detail}\n\nTap to restart`);
   } else if (sim.exited) seat.show(`${info.title} closed\n\nTap to open it again`);
-  if (seat.down) sim.air.leave(sim);
+  if (seat.down) act(seat, "leave");
 }
 
 byId("sides", HTMLSpanElement).hidden = !profile.touch;
@@ -266,7 +372,7 @@ function showMode() {
 }
 
 sleep.hidden = kind !== "face";
-sleep.addEventListener("click", () => { if (selected.sim.sleeping) selected.sim.exitSleep(); else selected.sim.enterSleep(); });
+sleep.addEventListener("click", () => { act(selected, selected.sim.sleeping ? "wake" : "sleep"); });
 glance.addEventListener("click", () => { if (selected.showsGlance) restart(selected); else showGlance(selected); });
 motion.hidden = !tiltControl || !matchMedia("(pointer: coarse)").matches;
 motion.addEventListener("click", async () => {
@@ -419,6 +525,18 @@ volume.addEventListener("input", () => setVolume(volume.valueAsNumber));
 volume.addEventListener("pointerup", () => volume.blur());
 mute.addEventListener("click", toggleMute);
 for (const control of [mute, volume]) control.addEventListener("pointerdown", () => speaker.wake());
+
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, (e) => { if (e.isTrusted) playByAgent(false); }, true);
+if (info.webmcp) offerTools(agentTools({
+  info, said, debug,
+  seat: () => selected,
+  advance,
+  begin: () => playByAgent(true),
+  handBack: () => { debug?.restarted(); playByAgent(false); },
+  restart: () => restart(selected),
+  turn: (key, value) => simulate.turn(key, value),
+  read: () => Object.fromEntries(info.knobs.map((key) => [key, readKnob(selected.sim, key)])),
+}));
 
 if (info.watches === 2) toggleSecond();
 else showSeats();

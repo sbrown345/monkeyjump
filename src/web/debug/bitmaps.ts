@@ -3,7 +3,7 @@ import { surfaceBytes } from "../../sim/pool.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import type { BitmapNat } from "../../toybox/graphics.ts";
 import { isFn, MClass, MDict, MMethod, MModule, MObj, type Value } from "../../vm/values.ts";
-import { plain } from "./dom.ts";
+import { plain } from "../../sim/debug.ts";
 
 export interface HeldBitmap {
   nat: BitmapNat;

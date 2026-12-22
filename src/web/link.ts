@@ -1,5 +1,4 @@
-import { type HttpMethod, type HttpRequest, type HttpResult, Phone, type PhoneOptions, type WebRoute } from "../sim/phone.ts";
-import type { Simulator } from "../sim/sim.ts";
+import type { HttpMethod, HttpRequest, HttpResult, PhoneOptions, WebRecord, WebRoute } from "../sim/phone.ts";
 import { button, h, iconButton } from "./debug/dom.ts";
 import { recall, remember } from "./remember.ts";
 
@@ -35,8 +34,6 @@ function isJson(text: string) {
 export class WebLink {
   readonly body = h("section", { className: "link" });
   private saved: Saved;
-  private options: PhoneOptions;
-  private sims = new Set<Simulator>();
   private seen: Seen[] = [];
   private replies = new Map<string, Reply>();
   private seenList = h("div", { className: "requests" });
@@ -44,9 +41,8 @@ export class WebLink {
   private phoneSwitch = h("input", { type: "checkbox" });
   private liveSwitch = h("input", { type: "checkbox" });
 
-  constructor(private exported: PhoneOptions | undefined, private storageKey: string, usesWeb: boolean) {
+  constructor(private exported: PhoneOptions | undefined, private storageKey: string, usesWeb: boolean, private plug: (phone: PhoneOptions | null) => void) {
     this.saved = this.recalled();
-    this.options = { ...exported, fetch: (req) => this.fetch(req) };
     this.phoneSwitch.addEventListener("change", () => this.connect(this.phoneSwitch.checked));
     this.liveSwitch.addEventListener("change", () => { this.saved.live = this.liveSwitch.checked; if (this.saved.live) this.connect(true); else this.changed(); });
     this.body.append(h("h3", { textContent: "Phone and web" }), h("label", { className: "switch" }, "Phone connected", this.phoneSwitch));
@@ -59,16 +55,14 @@ export class WebLink {
         button("Copy as routes.json", async (b) => { b.textContent = await this.copy(); setTimeout(() => { b.textContent = "Copy as routes.json"; }, 1500); }, "The file mj's --web flag reads"),
         button("Undo my changes", () => { this.forget(); }, "Back to the replies the page came with")),
       h("h4", { textContent: "Requests" }), this.seenList);
-    this.changed(false);
+    this.showSwitches();
     this.listMocks();
     this.listSeen();
   }
 
-  attach(sim: Simulator) {
-    for (const old of this.sims) if (old.exited || old.crash) this.sims.delete(old);
-    this.sims.add(sim);
-    sim.phone = this.saved.on ? new Phone(this.options) : null;
-    sim.onWeb = ({ op, url, code, from }) => this.hear({ method: op.replace(/^make(Web|Image)Request ?/, "") || "GET", url, code, from, count: 1 });
+  get phone(): PhoneOptions | null {
+    const { exported, saved } = this;
+    return saved.on ? structuredClone({ ...exported, routes: saved.routes, live: saved.live }) : null;
   }
 
   private fresh(): Saved {
@@ -90,19 +84,21 @@ export class WebLink {
   private connect(on: boolean) {
     this.saved.on = on;
     this.changed();
-    for (const sim of this.sims) sim.phone = on ? new Phone(this.options) : null;
     this.listSeen();
   }
 
-  private changed(keep = true) {
-    this.options.routes = this.saved.routes;
-    this.options.live = this.saved.live;
-    this.phoneSwitch.checked = this.saved.on;
-    this.liveSwitch.checked = this.saved.live;
-    if (keep) remember(this.storageKey, () => JSON.stringify(this.saved));
+  private changed() {
+    this.showSwitches();
+    remember(this.storageKey, () => JSON.stringify(this.saved));
+    this.plug(this.phone);
   }
 
-  private async fetch({ url, method, headers, body }: HttpRequest): Promise<HttpResult> {
+  private showSwitches() {
+    this.phoneSwitch.checked = this.saved.on;
+    this.liveSwitch.checked = this.saved.live;
+  }
+
+  async fetch({ url, method, headers, body }: HttpRequest): Promise<HttpResult> {
     try {
       const reply = await fetch(url, { method, headers, body: body && Uint8Array.from(body), credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(TIMED_OUT_MS) });
       const bytes = new Uint8Array(await reply.arrayBuffer()), contentType = reply.headers.get("content-type") ?? "";
@@ -113,7 +109,8 @@ export class WebLink {
     }
   }
 
-  private hear(record: Seen) {
+  hear({ op, url, code, from }: WebRecord) {
+    const record: Seen = { method: op.replace(/^make(Web|Image)Request ?/, "") || "GET", url, code, from, count: 1 };
     const same = this.seen.findIndex((s) => s.method === record.method && s.url === record.url);
     if (same >= 0) record.count += this.seen.splice(same, 1)[0]!.count;
     this.seen.unshift(record);
@@ -182,7 +179,7 @@ export class WebLink {
   }
 
   private async copy() {
-    const { allowHttp, oauth } = this.options, file = { routes: this.saved.routes, ...(allowHttp && { allowHttp }), ...(oauth && { oauth }) };
+    const { allowHttp, oauth } = this.exported ?? {}, file = { routes: this.saved.routes, ...(allowHttp && { allowHttp }), ...(oauth && { oauth }) };
     try {
       // A page on plain http has no navigator.clipboard.
       await navigator.clipboard.writeText(JSON.stringify(file, null, 2));

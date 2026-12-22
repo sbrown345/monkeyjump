@@ -59,7 +59,14 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  --web F.json puts canned web replies in the page, and
                                                  --phone lets it use the visitor's network. --debug adds
                                                  DevTools to the page, with the app's source and its
-                                                 (:test) functions in it; --tests also runs them at once
+                                                 (:test) functions in it; --tests also runs them at once.
+                                                 --webmcp offers the page's controls to an AI agent as
+                                                 WebMCP tools (on with --debug; --no-webmcp leaves them out)
+  mj replay <report.zip> [script]                play a report saved in a page's DevTools again, to the same
+                                                 frame, then run the script's steps there
+    --app <dir|prg> [--build]                    give the same inputs to this build, to check a fix
+    --at 3s                                      stop there instead of at the end
+    --draws                                      list every draw call of the last frame
   mj perf <app.prg|dir> [script]                 run, then print frame-time breakdown
     --budget MS                                  exit 1 if frame p95 is over MS watch ms
   mj prof <app.prg|dir> [script] [--by fn|line|op] [--top N] [--frames N | --measure STEPS] [--json]
@@ -218,8 +225,8 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
   process.exit(1);
 }
 
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "tests", "tilt"]);
-const VALUE_FLAGS = new Set(["watches", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
+const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "tests", "tilt", "webmcp", "no-webmcp", "draws"]);
+const VALUE_FLAGS = new Set(["at", "watches", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -414,7 +421,8 @@ async function testBuild(target: string, device: string, wanted: boolean): Promi
 const APP_COMMANDS = new Set(["build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
 const RUNS_A_PRG = new Set(["run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
-const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "tests", "tilt", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
+const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "device"]);
+const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -599,7 +607,7 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--tilt] [--debug] [--tests]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--tilt] [--debug] [--tests] [--webmcp|--no-webmcp]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const prgPath = (await buildFlag(pos[0], device, flags)) ?? Session.resolvePrg(pos[0]);
@@ -624,6 +632,7 @@ async function main() {
         ...(flags.url !== undefined && { url: webAddress("--url", String(flags.url)) }),
         ...(flags.watches !== undefined && { watches: watchCount("--watches", Number(flags.watches)) }),
         ...(flags.tilt && { tilt: true }),
+        ...((flags.webmcp || flags["no-webmcp"]) && { webmcp: !flags["no-webmcp"] }),
         controls: { ...saved.controls, ...(flags.controls !== undefined && parseControls(String(flags.controls), s.sim.profile)) },
       };
       const made = await exportWeb(s.sim, pos[1]!, {
@@ -648,6 +657,45 @@ async function main() {
         if (made.garminFonts.length) console.log(`the page contains Garmin's ${made.garminFonts.join(", ")}: Garmin's SDK licence forbids hosting its files, so keep this page to yourself`);
       }
       return;
+    }
+    case "replay": {
+      const unsupported = Object.keys(flags).filter((f) => !REPLAY_FLAGS.has(f));
+      if (!pos[0] || unsupported.length) throw new Error("usage: mj replay <report.zip> [script] [--app dir|prg [--build]] [--at 3s] [--draws] [--json]");
+      const { replayReport } = await import("./tools/replay.ts");
+      const newer = typeof flags.app === "string" ? flags.app : undefined;
+      if (flags.app !== undefined && !newer) throw new Error("--app takes the app's folder or .prg");
+      const built = newer && await buildFlag(newer, device, flags), prgPath = newer && (built || Session.resolvePrg(newer));
+      const stale = newer && prgPath && !built ? staleSource(newer, prgPath) : null;
+      if (stale) console.error(`warning [stale] ${stale} is newer than ${prgPath}: this replays on the old build (mj build ${newer}, or pass --build)`);
+      const quiet = json || !!flags.quiet;
+      const r = replayReport(pos[0], {
+        app: prgPath, atMs: flags.at === undefined ? undefined : parseDuration(String(flags.at)), draws: !!flags.draws,
+        ...(!quiet && { onPrint: (watch, ms, text) => console.log(`[${ms.toFixed(1).padStart(8)} ms] ${watch ? `${watch + 1}: ` : ""}${text}`) }),
+      });
+      process.on("exit", () => r.dispose());
+      const { session: s, checks } = r, seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
+      const ended = s.status();
+      let results: StepResult[], failed: StepError | null = null;
+      try {
+        results = s.run(pos.slice(1).join(" "));
+      } catch (e) {
+        if (!(e instanceof StepError)) throw e;
+        results = e.results;
+        failed = e;
+      }
+      const steps = results.filter((x) => x.output !== null && x.output !== undefined);
+      if (json) console.log(JSON.stringify({ app: r.saved.app, device: r.saved.device, build: r.build, replayed: ended, checks, ...(failed && { error: failed.message }), steps, shots: s.shots, status: s.status(), log: s.sim.log, warnings: s.sim.warnings, ...(r.draws && { draws: r.draws }) }, null, 1));
+      else {
+        console.log(`replayed ${r.saved.app} on ${newer ? r.build : "the report's own build"}: ${seconds(r.reachedMs)}, frame ${ended.frames}, on ${ended.views.join(" > ") || "no view"}`);
+        if (checks?.of) console.log(checks.firstOtherMs === undefined ? `the screen matched the page at all ${checks.of} checks` : `warning: the screen first differs from the page's at ${seconds(checks.firstOtherMs)} (${checks.same} of ${checks.of} checks match), so this may not be the player's frame`);
+        if (r.reachedMs < r.stoppedAtMs) console.log(`the app stopped before the recording's end at ${seconds(r.stoppedAtMs)}`);
+        for (const { step, output } of steps) if (!step.startsWith("log")) console.log(`> ${step}: ${typeof output === "string" ? output : JSON.stringify(output)}`);
+        for (const w of s.sim.warnings) console.log(`warning [${w.kind}] ${w.text}`);
+        if (s.sim.crash) console.log("\n" + formatCrash(s.sim.crash));
+        if (r.draws) console.log("\n" + r.draws);
+      }
+      if (failed) console.error(`mj: ${failed.message}`);
+      process.exit(failed ? 1 : s.sim.crash ? s.sim.crash.kind === "Not Implemented in mj" ? 4 : 2 : 0);
     }
     case "run":
     case "shot":

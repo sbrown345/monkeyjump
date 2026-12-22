@@ -1,12 +1,14 @@
 import { roundSpans } from "../gfx/canvas.ts";
 import { hasButton, type Profile } from "../sim/profile.ts";
-import { type Finger, type Simulator, valueToJson } from "../sim/sim.ts";
+import { type Simulator, valueToJson } from "../sim/sim.ts";
 import type { AppKind } from "./app-facts.ts";
 import { recall, remember } from "./remember.ts";
+import type { Action } from "./tape.ts";
 
-const KEY_CAPS: Record<string, string[]> = { light: ["L"], up: ["↑"], down: ["↓"], enter: ["Enter", "Ctrl"], back: ["Esc", "Backspace"] };
+export const KEY_CAPS: Record<string, string[]> = { light: ["L"], up: ["↑"], down: ["↓"], enter: ["Enter", "Ctrl"], back: ["Esc", "Backspace"] };
 export const SCREEN_SIDES: Record<string, number> = { ArrowLeft: 0.2, ArrowRight: 0.8 };
 const RIM_PX = 3;
+const NO_POINTER = -1;
 const DOWN_SHORTCUT_MS = 600;
 const JOGGING_M_PER_S = 2.8;
 
@@ -17,6 +19,7 @@ export interface SeatOptions {
   menuKey: string | undefined;
   storageKey: string;
   kind: AppKind;
+  act(seat: Seat, ...action: Action): void;
   touched(seat: Seat): void;
   restart(seat: Seat): void;
   openFromGlance(seat: Seat): void;
@@ -60,8 +63,8 @@ export class Seat {
   private context: CanvasRenderingContext2D;
   private drawn = -1;
   private savedWrites = 0;
-  private held = new Map<string, (atUs?: number) => void>();
-  private finger: { id: number; touch: Finger } | null = null;
+  private held = new Map<string, () => void>();
+  private finger: number | null = null;
 
   constructor(readonly root: HTMLElement, private options: SeatOptions) {
     const { profile } = options;
@@ -79,8 +82,12 @@ export class Seat {
 
   get down() { return !this.message.hidden; }
 
+  private act(...action: Action) { this.options.act(this, ...action); }
+
   use(sim: Simulator) {
-    this.releaseAll();
+    this.held.clear();
+    this.finger = null;
+    for (const button of this.root.querySelectorAll("[data-key].down")) button.classList.remove("down");
     this.message.hidden = true;
     this.sim = sim;
     this.drawn = -1;
@@ -133,11 +140,16 @@ export class Seat {
     if (this.held.has(key) || this.down || !hasButton(this.options.profile, key)) return;
     const { sim } = this, pressedUs = sim.clock;
     if (this.showsGlance) return key === "enter" ? this.options.openFromGlance(this) : undefined;
-    if (sim.sleeping) sim.exitSleep();
-    const release = this.options.kind === "field" && this.runActivity(key) ? () => {} : sim.keyDown(key);
+    if (sim.sleeping) this.act("wake");
+    const taken = this.options.kind === "field" && this.runActivity(key);
+    if (!taken) this.act("press", key);
     // On the watch a held DOWN leaves the app for the watch's own shortcut. Here it stays, so it hears the release.
     this.buttonFor(key)?.classList.add("down");
-    this.held.set(key, key === "down" ? () => release(Math.min(sim.clock, pressedUs + (DOWN_SHORTCUT_MS - 1) * 1000)) : release);
+    this.held.set(key, () => {
+      if (taken) return;
+      if (key === "down") this.act("release", key, Math.min(sim.clock, pressedUs + (DOWN_SHORTCUT_MS - 1) * 1000));
+      else this.act("release", key);
+    });
   }
 
   get showsGlance() { return this.sim.process === "glance"; }
@@ -146,9 +158,9 @@ export class Seat {
   private runActivity(key: string): boolean {
     const { sim } = this, { state } = sim.activity;
     if (key === "enter") {
-      if (state === "stopped" && !sim.watch.speed) Object.assign(sim.watch, { speed: JOGGING_M_PER_S, gps: true });
-      sim.activityTimer(state === "running" ? "pause" : state === "paused" ? "resume" : "start");
-    } else if (key === "back" && state === "running") sim.activityTimer("lap");
+      if (state === "stopped" && !sim.watch.speed) { this.act("set", "speed", String(JOGGING_M_PER_S)); this.act("set", "gps", "true"); }
+      this.act("timer", state === "running" ? "pause" : state === "paused" ? "resume" : "start");
+    } else if (key === "back" && state === "running") this.act("timer", "lap");
     return key === "enter" || key === "back";
   }
 
@@ -169,10 +181,10 @@ export class Seat {
   pressSide(arrow: string): boolean {
     const { profile } = this.options, { menu, picker, textPicker } = this.sim.views.at(-1)?.view.nat ?? {};
     if (!profile.touch || this.showsGlance || menu || picker || textPicker) return false;
-    if (this.finger || this.down) return true;
+    if (this.finger !== null || this.down) return true;
     this.releaseSides();
-    const touch = this.sim.touchDown(Math.round(profile.width * SCREEN_SIDES[arrow]!), Math.round(profile.height / 2));
-    this.held.set(arrow, () => touch.lift());
+    this.act("touch", Math.round(profile.width * SCREEN_SIDES[arrow]!), Math.round(profile.height / 2));
+    this.held.set(arrow, () => this.act("lift"));
     return true;
   }
 
@@ -197,8 +209,17 @@ export class Seat {
   }
 
   private liftFinger() {
-    this.finger?.touch.lift();
+    if (this.finger !== null) this.act("lift");
     this.finger = null;
+  }
+
+  async touch(x: number, y: number, during: (move: (x: number, y: number) => void) => Promise<void>) {
+    this.liftFinger();
+    this.releaseSides();
+    this.finger = NO_POINTER;
+    this.act("touch", x, y);
+    await during((toX, toY) => { if (this.finger === NO_POINTER) this.act("move", toX, toY); });
+    this.liftFinger();
   }
 
   private pointAt(e: PointerEvent): [number, number] {
@@ -210,7 +231,7 @@ export class Seat {
   private typeText() {
     if (!this.sim.views.at(-1)?.view.nat?.textPicker) return false;
     const text = prompt(this.options.title);
-    if (text !== null) this.sim.typeText(text);
+    if (text !== null) this.act("type", text);
     return true;
   }
 
@@ -219,17 +240,18 @@ export class Seat {
     screen.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       if (this.showsGlance) return this.options.openFromGlance(this);
-      if (this.sim.sleeping) this.sim.exitSleep();
-      if (this.finger || !this.options.profile.touch || this.typeText()) return;
+      if (this.sim.sleeping) this.act("wake");
+      if (this.finger !== null || !this.options.profile.touch || this.typeText()) return;
       this.releaseSides();
       screen.setPointerCapture(e.pointerId);
-      this.finger = { id: e.pointerId, touch: this.sim.touchDown(...this.pointAt(e)) };
+      this.finger = e.pointerId;
+      this.act("touch", ...this.pointAt(e));
     });
     screen.addEventListener("pointermove", (e) => {
-      if (this.finger?.id === e.pointerId) this.finger.touch.move(...this.pointAt(e));
+      if (this.finger === e.pointerId) this.act("move", ...this.pointAt(e));
     });
     for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
-      screen.addEventListener(type, (e) => { if (this.finger?.id === e.pointerId) this.liftFinger(); });
+      screen.addEventListener(type, (e) => { if (this.finger === e.pointerId) this.liftFinger(); });
     }
   }
 }

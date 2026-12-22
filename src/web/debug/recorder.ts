@@ -1,13 +1,13 @@
 import type { Canvas } from "../../gfx/canvas.ts";
 import { BLEND } from "../../gfx/raster.ts";
 import { lineFor } from "../../prg/reader.ts";
+import { plain } from "../../sim/debug.ts";
 import type { FrameTrace } from "../../sim/frame-trace.ts";
 import type { GpuDraw } from "../../sim/gpu.ts";
 import type { Overdraw } from "../../sim/overdraw.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import { bitmapOf, type BitmapNat, type DcState } from "../../toybox/graphics.ts";
 import { isStr, MClass, MDict, MObj, type Fn, type NativeImpl, type Value } from "../../vm/values.ts";
-import { plain } from "./dom.ts";
 
 export interface Draw {
   fn: string;

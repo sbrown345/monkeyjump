@@ -1,5 +1,5 @@
 import { lineFor } from "../../prg/reader.ts";
-import type { Simulator } from "../../sim/sim.ts";
+import type { LogLine, Simulator } from "../../sim/sim.ts";
 import type { Value } from "../../vm/values.ts";
 import { h, iconButton } from "./dom.ts";
 import { complete, evaluate, ObjectTree } from "./objects.ts";
@@ -29,14 +29,11 @@ export class ConsoleTab {
 
   private clear() { this.list.replaceChildren(); this.last = null; }
 
-  hear(sim: Simulator, from: string, again: boolean) {
-    if (again) this.add("answer", `${from}The app started again.`);
-    const before = sim.onPrint;
-    sim.onPrint = (line) => {
-      before?.(line);
-      const at = sim.vm.frames.at(-1), place = at && lineFor(sim.prg, at.pc);
-      this.add("log", from + line.text, place ? { file: place.file, line: place.line } : undefined, line.ms);
-    };
+  startedAgain(from: string) { this.add("answer", `${from}The app started again.`); }
+
+  print(sim: Simulator, from: string, line: LogLine) {
+    const at = sim.vm.frames.at(-1), place = at && lineFor(sim.prg, at.pc);
+    this.add("log", from + line.text, place ? { file: place.file, line: place.line } : undefined, line.ms);
   }
 
   update(sim: Simulator) {
@@ -75,18 +72,28 @@ export class ConsoleTab {
     return scope.set("$0", this.tools.selected);
   }
 
+  // Only what changes the app goes on the tape. A replay can't stop at the same step, or select the same draw.
+  evaluate(source: string): Value {
+    const { tools } = this, changes = /=(?!=)|\)$/.test(source);
+    if (!changes) return evaluate(tools.sim(), source, this.scope());
+    const repeats = !tools.stepper.paused && !source.includes("$0");
+    const value = repeats ? tools.act("eval", source) as Value : evaluate(tools.sim(), source, this.scope());
+    if (!repeats) tools.act("by hand", `console: ${source}`);
+    tools.redraw();
+    return value;
+  }
+
   private ask(source: string) {
     this.history.push(source);
     this.back = 0;
     this.add("asked", source);
     const sim = this.tools.sim();
     try {
-      const value = evaluate(sim, source, this.scope());
+      const value = this.evaluate(source);
       if (sim.crash) return this.crashed(sim);
       const tree = new ObjectTree(this.tools.sim);
       tree.set([{ name: "", get: () => value }]);
       this.add("answer", tree.body);
-      if (/=(?!=)|\)$/.test(source)) this.tools.redraw();
     } catch (e) {
       this.add("error", e instanceof Error ? e.message : String(e));
     }

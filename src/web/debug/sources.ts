@@ -1,6 +1,7 @@
+import { plain } from "../../sim/debug.ts";
 import type { Shot } from "./recorder.ts";
 import type { Value } from "../../vm/values.ts";
-import { button, h, iconButton, ms, plain } from "./dom.ts";
+import { button, h, iconButton, ms } from "./dom.ts";
 import { colour } from "./highlight.ts";
 import { ObjectTree, text } from "./objects.ts";
 import type { Tools } from "./tools.ts";
@@ -116,7 +117,7 @@ export class SourcesTab {
 
   stepThrough() {
     this.tools.stepper.pauseInNextFrame();
-    this.tools.sim().requestUpdate("requestUpdate");
+    this.tools.act("redraw");
     this.tools.freeze(false);
   }
 

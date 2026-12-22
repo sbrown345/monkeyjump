@@ -317,13 +317,10 @@ export function installCommunications(vm: VM, sim: Simulator) {
   const send = (l: Link, op: string, req: HttpRequest, asked: Pick<Pending, "cb" | "ctx">, decode: Decode) => {
     const p: Pending = { ...asked, cancelled: false, via: l.via };
     pending.add(p);
-    const reply = (res: HttpResult) => {
+    l.net.send(req, (res) => {
       const bytes = (req.body?.length ?? 0) + (res.ok ? res.body.length : 0);
       later(p, roundTripUs(l, bytes, res.ok || res.failure === "code" ? res.delayMs : 0), () => outcomeOf(l, op, req, res, decode));
-    };
-    const res = l.net.send(req);
-    if (res instanceof Promise) void res.then(reply);
-    else reply(res);
+    });
   };
 
   const decodeReply = (bytesRoute: boolean, responseType: Value): Decode => (body, contentType, status) => {

@@ -1,7 +1,7 @@
 import type { Simulator } from "../sim/sim.ts";
 import { button, h, iconButton } from "./debug/dom.ts";
-import { KNOBS, readKnob, turnKnob } from "./knobs.ts";
-import type { WebLink } from "./link.ts";
+import { KNOBS, readKnob } from "./knobs.ts";
+import type { Action } from "./tape.ts";
 
 const REFRESH_MS = 1000;
 const nowS = () => Date.now() / 1000;
@@ -14,12 +14,12 @@ export class SimulatePanel {
   private set = new Map<string, string>();
   private aheadS: number | null = null;
 
-  constructor(keys: string[], private sims: () => Simulator[], link: WebLink | null, private toggled: ((open: boolean) => void) | null) {
+  constructor(keys: string[], private sims: () => Simulator[], private act: (...action: Action) => void, link: HTMLElement | undefined, private toggled: ((open: boolean) => void) | null) {
     const groups = Object.groupBy(keys, (key) => KNOBS[key]!.group);
-    this.root = h("aside", { id: "simulate", className: toggled ? "floating" : "", hidden: !!toggled, ariaLabel: "Simulate" },
+    this.root = h("aside", { id: "simulate", className: toggled ? "values floating" : "values", hidden: !!toggled, ariaLabel: "Simulate" },
       ...(toggled ? [h("header", {}, h("h2", { textContent: "Simulate" }), iconButton("close", "Close", () => this.toggle())), h("p", { textContent: "Set what the watch would measure." })] : []),
       ...Object.entries(groups).map(([name, inside]) => h("section", {}, h("h3", { textContent: name }), ...inside.map((key) => this.row(key)))),
-      link?.body);
+      link);
     setInterval(() => { if (this.root.offsetParent) this.refresh(); }, REFRESH_MS);
   }
 
@@ -29,13 +29,13 @@ export class SimulatePanel {
     this.toggled?.(!this.root.hidden);
   }
 
-  apply(sim: Simulator) {
-    if (this.aheadS !== null) sim.epochS = nowS() + this.aheadS - sim.nowMs() / 1000;
-    for (const [key, value] of this.set) turnKnob(sim, key, value);
+  apply(sim: Simulator, act: (...action: Action) => void) {
+    if (this.aheadS !== null) act("epoch", nowS() + this.aheadS - sim.nowMs() / 1000);
+    for (const [key, value] of this.set) act("set", key, value);
   }
 
   turn(key: string, value: string) {
-    for (const sim of this.sims()) turnKnob(sim, key, value);
+    this.act("set", key, value);
     if (key !== "time") this.set.set(key, value);
     const [first] = this.sims();
     if (key === "time" && first) this.aheadS = first.epochS + first.nowMs() / 1000 - nowS();

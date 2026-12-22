@@ -20,10 +20,15 @@ const fonts = new Map<string, Font>();
 // Vector font faces ("BionicBold") from the shared Fonts folder
 // (Bionic_Bold.ttf), matched ignoring case and punctuation.
 let fontFiles: Map<string, string> | null = null;
+let fontDir: string | null = null;
+export function useFontDir(dir: string) {
+  fontDir = dir;
+  fontFiles = null;
+}
 export function vectorFontFile(faces: string[]): string | null {
   if (!fontFiles) {
     fontFiles = new Map();
-    const dir = join(ciqHome(), "Fonts");
+    const dir = fontDir ?? join(ciqHome(), "Fonts");
     if (existsSync(dir)) for (const f of readdirSync(dir)) if (f.endsWith(".ttf")) fontFiles.set(f.slice(0, -4).toLowerCase().replace(/[^a-z0-9]/g, ""), join(dir, f));
   }
   for (const face of faces) {

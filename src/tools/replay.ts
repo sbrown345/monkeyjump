@@ -1,0 +1,102 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { strFromU8, unzipSync } from "fflate";
+import { parsePrg } from "../prg/reader.ts";
+import { Session } from "../session.ts";
+import { useFontDir } from "../toybox/graphics.ts";
+import { unpackApp, type WebApp } from "../web/bundle.ts";
+import { Recorder } from "../web/debug/recorder.ts";
+import { frameText, type SavedTape } from "../web/debug/report.ts";
+import { OPEN_FONT, packWebApp } from "../web/export.ts";
+import { launcher } from "../web/launch.ts";
+import { Deck, type Moment } from "../web/tape.ts";
+
+export interface ReplayOptions {
+  app?: string; // a newer build to give the same inputs
+  atMs?: number;
+  draws?: boolean;
+  onPrint?(watch: number, ms: number, text: string): void;
+}
+
+export interface Replayed {
+  session: Session;
+  saved: SavedTape;
+  build: string;
+  checks: { same: number; of: number; firstOtherMs?: number } | null;
+  reachedMs: number;
+  stoppedAtMs: number;
+  draws?: string;
+  dispose(): void;
+}
+
+function readReport(path: string): { app: WebApp; saved: SavedTape } {
+  let files: ReturnType<typeof unzipSync>;
+  try {
+    files = unzipSync(new Uint8Array(readFileSync(path)));
+  } catch (e) {
+    throw new Error(`${path} isn't a report from a page's DevTools: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  const tape = files["tape.json"], app = files["app.zip"];
+  if (!tape || !app) throw new Error(`${path} isn't a report from a page's DevTools: it has no ${tape ? "app.zip" : "tape.json"}`);
+  const saved = JSON.parse(strFromU8(tape)) as SavedTape;
+  if (saved.mj !== 1) throw new Error(`${path} was written by a newer mj`);
+  return { app: unpackApp(Buffer.from(app).toString("base64")), saved };
+}
+
+// The new build is packed as mj web would pack it, so it gets the same stand-in fonts as the page.
+function otherBuild(old: WebApp, prgPath: string): WebApp {
+  const { info } = old, { sim } = new Session(prgPath, { deviceId: info.profile.id, ciq: info.ciq, logFile: false });
+  const was = parsePrg(old.prg).entryPoints[0]?.uuid, is = sim.prg.entryPoints[0]?.uuid;
+  if (was !== is) throw new Error(`${prgPath} is another app: its id is ${is}, and the report's is ${was}`);
+  const garminFonts = Object.keys(old.fonts).some((name) => !OPEN_FONT.test(name));
+  const fresh = unpackApp(packWebApp(sim, { title: info.title, debug: true, garminFonts, ciq: info.ciq, storage: info.storage, watch: info.watch }).app);
+  return { ...fresh, info: { ...fresh.info, profile: { ...info.profile, fonts: fresh.info.profile.fonts } } };
+}
+
+export function replayReport(path: string, { app: newer, atMs, draws, onPrint }: ReplayOptions = {}): Replayed {
+  const { app: recorded, saved } = readReport(path);
+  const prgPath = newer && Session.resolvePrg(newer), app = prgPath ? otherBuild(recorded, prgPath) : recorded;
+  const dir = mkdtempSync(join(tmpdir(), "mj-replay-")), fontDir = join(dir, "fonts"), ownPrg = join(dir, "app.prg");
+  const dispose = () => rmSync(dir, { recursive: true, force: true });
+  try {
+    mkdirSync(fontDir);
+    writeFileSync(ownPrg, app.prg);
+    const launch = launcher(app, fontDir, writeFileSync);
+    useFontDir(fontDir);
+    const end: Moment = atMs === undefined ? saved.end : { entries: 0, ticks: 0, clockUs: atMs * 1000, frame: 0 };
+    const tape = atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs]) => clockUs <= atMs * 1000);
+    const play = (print: ReplayOptions["onPrint"], turn: (deck: Deck) => void = () => {}) => {
+      const deck = new Deck(launch, { opened: (sim, seat) => { sim.onPrint = (l) => print?.(seat, l.ms, l.text); } }, false);
+      for (const _ of deck.replay(tape, end, () => { turn(deck); return false; }));
+      return deck;
+    };
+    let deck = play(onPrint), recorder: Recorder | undefined;
+    const last = deck.sim(0)?.frameCount ?? 0;
+    if (draws && last > 0) deck = play(undefined, (now) => {
+      const sim = now.sim(0);
+      if (!recorder && sim && sim.frameCount >= last - 1) recorder = new Recorder(sim, new Map(), () => true);
+    });
+    const shot = recorder?.latest;
+    recorder?.detach();
+    const [sim, ...others] = deck.sims;
+    if (!sim) throw new Error(`${path} holds no recording`);
+    const options = { profile: sim.profile, ciq: app.info.ciq, logFile: false };
+    const session = new Session(prgPath ?? ownPrg, options, sim);
+    for (const other of others) session.peers.push(new Session(prgPath ?? ownPrg, options, other));
+    for (const { sim: played } of [session, ...session.peers]) played.onPrint = undefined;
+    session.logCursor = sim.log.length;
+    const { marks } = deck, other = marks.find((m) => !m.same);
+    return {
+      session, saved, dispose,
+      build: prgPath ? prgPath : "the report's",
+      checks: prgPath ? null : { same: marks.filter((m) => m.same).length, of: marks.length, ...(other && { firstOtherMs: other.clockUs / 1000 }) },
+      reachedMs: sim.nowMs(), stoppedAtMs: end.clockUs / 1000,
+      ...(draws && { draws: shot ? frameText(sim, shot, null) : "No frame was drawn." }),
+    };
+  } catch (e) {
+    dispose();
+    throw e;
+  }
+}
+

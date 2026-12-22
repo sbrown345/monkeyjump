@@ -93,8 +93,6 @@ export const css = (c: number) => `rgb(${(c >>> 16) & 255} ${(c >>> 8) & 255} ${
 export const hue = (key: string) => [...key].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7);
 export const ms = (us: number) => `${(us / 1000).toFixed(us < 995 ? 2 : 1)} ms`;
 export const kb = (bytes: number) => (bytes < 1024 * 1000 ? `${(bytes / 1024).toFixed(bytes < 10240 ? 1 : 0)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`);
-// The compiler keeps a private member under <globals/Class/<>name>.
-export const plain = (name: string) => name.replace(/<globals\/[\w/]+\/<>(\w+)>/g, "$1");
 
 export function paintPixels(to: HTMLCanvasElement, from: Pick<Canvas, "px" | "w" | "h">) {
   const image = new ImageData(from.w, from.h), out = new Uint32Array(image.data.buffer);

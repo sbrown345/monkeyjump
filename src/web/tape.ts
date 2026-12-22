@@ -1,0 +1,270 @@
+import { type HttpRequest, type HttpResult, Phone, type PhoneOptions } from "../sim/phone.ts";
+import { type Finger, jsonToValue, type Simulator } from "../sim/sim.ts";
+import { evaluate } from "./debug/objects.ts";
+import { travel, turnKnob } from "./knobs.ts";
+import type { Launch, Visitor } from "./launch.ts";
+
+const SLICE_MS = 40;
+const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark"]);
+
+type Answered = Extract<HttpResult, { ok: true }>;
+type SavedReply = Exclude<HttpResult, Answered> | (Omit<Answered, "body"> & { base64: string });
+
+function saved(res: HttpResult): SavedReply {
+  if (!res.ok) return res;
+  const { body, ...rest } = res;
+  return { ...rest, base64: Buffer.from(body).toString("base64") };
+}
+
+export type Action =
+  | ["open", Visitor] | ["glance"] | ["start"] | ["leave"] | ["close"]
+  | ["press", key: string] | ["release", key: string, atUs?: number]
+  | ["touch", x: number, y: number] | ["move", x: number, y: number] | ["lift"]
+  | ["type", text: string] | ["sleep"] | ["wake"] | ["timer", Parameters<Simulator["activityTimer"]>[0]]
+  | ["tilt", x: number, y: number, z: number] | ["heading", radians: number] | ["travel", seconds: number]
+  | ["set", key: string, value: string] | ["epoch", seconds: number]
+  | ["phone", PhoneOptions | null] | ["reply", id: number, SavedReply]
+  | ["storage", Record<string, unknown>] | ["eval", source: string] | ["redraw"]
+  | ["ran", untilUs: number] | ["mark", frame: number, screen: number] | ["by hand", what: string];
+
+// Where the first watch was when it happened: loop turns done and watch time. A slow browser stops a run half-way, so
+// the time alone doesn't say which of the things due then had already run.
+export type Entry = [seat: number, ticks: number, clockUs: number, ...Action];
+
+export interface Moment { entries: number; ticks: number; clockUs: number; frame: number }
+
+export interface DeckHooks {
+  opened?(sim: Simulator, seat: number): void;
+  fetch?(req: HttpRequest): Promise<HttpResult>;
+}
+
+interface Watch { sim: Simulator; held: Map<string, (atUs?: number) => void>; finger: Finger | null }
+
+export function screenHash({ screen: { px } }: Simulator): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < px.length; i++) hash = Math.imul(hash ^ (px[i]! & 0xffffff), 0x01000193);
+  return hash >>> 0;
+}
+
+// The watches being played. Everything that reaches one goes through act(), so the tape it keeps plays back to the same
+// state, in a page or in mj.
+export class Deck {
+  tape: Entry[] = [];
+  marks: { clockUs: number; same: boolean }[] = [];
+  replaying = false;
+  before: { tape: Entry[]; end: Moment } | null = null;
+  private watches: Watch[] = [];
+  private asked = new Map<number, { req: HttpRequest; reply(res: HttpResult): void }>();
+  private asks = 0;
+
+  constructor(private launch: Launch, private hooks: DeckHooks = {}, private keep = true) {}
+
+  sim(seat: number): Simulator | undefined { return this.watches[seat]?.sim; }
+  get sims(): Simulator[] { return this.watches.map((w) => w.sim); }
+
+  get now(): Moment {
+    const sim = this.watches[0]?.sim;
+    return { entries: this.tape.length, ticks: sim?.ticks ?? 0, clockUs: sim?.clock ?? 0, frame: sim?.frameCount ?? 0 };
+  }
+
+  act(seat: number, ...action: Action): unknown {
+    if (action[0] === "open" && seat === 0 && this.watches.length <= 1) {
+      if (this.tape.length) this.before = { tape: this.tape, end: this.now };
+      this.rewound();
+    }
+    this.note(seat, action);
+    return this.perform(seat, action);
+  }
+
+  run(seat: number, untilUs: number, stop?: () => boolean) {
+    const { sim } = this.watches[seat]!;
+    sim.runUntil(untilUs, stop);
+    if (this.keep && this.watches.length > 1) this.tape.push([seat, sim.ticks, sim.clock, "ran", untilUs]);
+  }
+
+  mark() {
+    for (const [seat, { sim }] of this.watches.entries()) this.note(seat, ["mark", sim.frameCount, screenHash(sim)]);
+  }
+
+  // Yields now and then with how far it is, from 0 to 1.
+  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false): Generator<number, void> {
+    const last = end.clockUs;
+    this.rewound();
+    for (const { sim } of this.watches) sim.air.leave(sim);
+    this.watches = [];
+    this.marks = [];
+    this.replaying = true;
+    let slice = performance.now() + SLICE_MS;
+    try {
+      for (const entry of tape) {
+        const [seat, ticks, clockUs, ...action] = entry;
+        if (action[0] === "ran") {
+          const { sim } = this.watches[seat]!;
+          sim.runUntil(action[1], () => sim.ticks >= ticks && sim.clock >= clockUs);
+          this.tape.push(entry);
+          if (stop()) return;
+          if (performance.now() < slice) continue;
+          yield clockUs / last;
+          slice = performance.now() + SLICE_MS;
+          continue;
+        }
+        if (this.watches.length < 2) yield* this.reach(ticks, clockUs, last, stop);
+        if (stop()) return;
+        this.note(seat, action);
+        const sim = this.watches[seat]?.sim;
+        // Another build can crash or close before the recorded one did.
+        if ((sim?.crash || sim?.exited) && !AFTER_THE_END.has(action[0])) continue;
+        this.perform(seat, action);
+      }
+      if (this.watches.length < 2) yield* this.reach(end.ticks, end.clockUs, last, stop);
+    } finally {
+      this.replaying = false;
+    }
+  }
+
+  // Requests that were still out when the tape stopped go out again.
+  resume() { for (const [id, { req }] of this.asked) this.fetch(id, req); }
+
+  private *reach(ticks: number, clockUs: number, last: number, stop: () => boolean) {
+    const sim = this.watches[0]?.sim;
+    if (!sim) return;
+    const there = () => (sim.ticks >= ticks && sim.clock >= clockUs) || stop();
+    while (!there() && !sim.crash && !sim.exited) {
+      const slice = performance.now() + SLICE_MS;
+      sim.runUntil(clockUs, () => there() || performance.now() > slice);
+      yield Math.min(1, sim.clock / (last || 1));
+    }
+  }
+
+  private rewound() {
+    this.tape = [];
+    this.asked = new Map();
+    this.asks = 0;
+  }
+
+  private note(seat: number, action: Action) {
+    const { ticks, clockUs } = this.now;
+    if (this.keep) this.tape.push([seat, ticks, clockUs, ...action]);
+  }
+
+  private fetch(id: number, req: HttpRequest) {
+    const { asked } = this;
+    void this.hooks.fetch?.(req).then((res) => {
+      if (asked !== this.asked || !asked.has(id)) return;
+      this.act(0, "reply", id, saved(res));
+    });
+  }
+
+  private connect(sim: Simulator, options: PhoneOptions | null) {
+    sim.phone = options && new Phone({ ...options, fetch: (req, reply) => {
+      const id = this.asks++;
+      this.asked.set(id, { req, reply });
+      if (!this.replaying) this.fetch(id, req);
+    } });
+  }
+
+  private together() { for (const { sim } of this.watches) sim.group = this.watches.length > 1 ? this.sims : null; }
+
+  private perform(seat: number, action: Action): unknown {
+    if (action[0] === "open") {
+      const old = this.watches[seat]?.sim;
+      old?.air.leave(old);
+      const sim = this.launch(action[1], this.watches.find((_, i) => i !== seat)?.sim);
+      this.watches[seat] = { sim, held: new Map(), finger: null };
+      this.together();
+      return this.hooks.opened?.(sim, seat);
+    }
+    const watch = this.watches[seat]!, { sim, held } = watch;
+    switch (action[0]) {
+      case "glance":
+        if (!sim.exited && !sim.crash) sim.stopApp();
+        this.watches[seat] = { sim: sim.spawn("glance"), held: new Map(), finger: null };
+        this.together();
+        return this.hooks.opened?.(this.watches[seat]!.sim, seat);
+      case "start": return void sim.start();
+      case "leave": return sim.air.leave(sim);
+      case "close":
+        sim.air.leave(sim);
+        this.watches.splice(seat, 1);
+        return this.together();
+      case "press": return void held.set(action[1], sim.keyDown(action[1]));
+      case "release":
+        held.get(action[1])?.(action[2]);
+        return void held.delete(action[1]);
+      case "touch": watch.finger = sim.touchDown(action[1], action[2]); return;
+      case "move": return watch.finger?.move(action[1], action[2]);
+      case "lift":
+        watch.finger?.lift();
+        watch.finger = null;
+        return;
+      case "type": return sim.typeText(action[1]);
+      case "sleep": return sim.enterSleep();
+      case "wake": return sim.exitSleep();
+      case "timer": return sim.activityTimer(action[1]);
+      case "tilt": return sim.tiltTo([action[1], action[2], action[3]]);
+      case "heading": sim.sensor.heading = action[1]; return;
+      case "travel": return travel(sim, action[1]);
+      case "set": return turnKnob(sim, action[1], action[2]);
+      case "epoch": sim.epochS = action[1]; return;
+      case "phone": return this.connect(sim, action[1]);
+      case "reply": {
+        const [, id, res] = action, { reply } = this.asked.get(id) ?? {};
+        this.asked.delete(id);
+        return reply?.(res.ok ? { ...res, body: new Uint8Array(Buffer.from(res.base64, "base64")) } : res);
+      }
+      case "storage":
+        sim.storage.clear();
+        for (const [k, v] of Object.entries(action[1])) sim.storage.set(k, jsonToValue(v));
+        return;
+      case "eval":
+        try {
+          return evaluate(sim, action[1], new Map());
+        } catch (e) {
+          if (this.replaying) return;
+          throw e;
+        }
+      case "redraw": return sim.requestUpdate("requestUpdate");
+      case "mark":
+        if (this.replaying) this.marks.push({ clockUs: sim.clock, same: action[1] === sim.frameCount && action[2] === screenHash(sim) });
+        return;
+      default: return;
+    }
+  }
+}
+
+const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
+  open: () => "the app opens",
+  glance: () => "the glance opens",
+  close: () => "the second watch goes away",
+  press: (key: string) => `press ${key}`,
+  release: (key: string) => `let go of ${key}`,
+  touch: (x: number, y: number) => `touch ${x}, ${y}`,
+  lift: () => "lift the finger",
+  type: (text: string) => `type "${text}"`,
+  sleep: () => "go to sleep",
+  wake: () => "wake up",
+  timer: (what: string) => `activity ${what}`,
+  set: (key: string, value: string) => `${key} = ${value}`,
+  epoch: (s: number) => `the clock is set to ${new Date(s * 1000).toISOString()}`,
+  phone: (options: PhoneOptions | null) => (options ? "phone connected" : "no phone"),
+  reply: (id: number, res: SavedReply) => `web reply ${id + 1}: ${res.ok ? res.status : res.failure}`,
+  storage: () => "the saved data is edited",
+  eval: (source: string) => `console: ${source}`,
+  "by hand": (what: string) => `${what} (a replay can't repeat this)`,
+};
+
+export interface Told { atMs: number; seat: number; what: string; moment: Moment }
+
+// What the player did, in words. A drag's or a tilt's many small moves are one line.
+export function tell(tape: Entry[]): Told[] {
+  const out: Told[] = [];
+  let moving = "";
+  for (const [i, [seat, ticks, clockUs, ...action]] of tape.entries()) {
+    const [kind, ...values] = action, say = TOLD[kind] as ((...v: unknown[]) => string) | undefined;
+    const small = kind === "move" ? "drag" : kind === "tilt" ? "tilt" : "";
+    if (small ? small === moving : !say) continue;
+    moving = small;
+    out.push({ atMs: clockUs / 1000, seat, what: small ? `${small}…` : say!(...values), moment: { entries: i, ticks, clockUs, frame: 0 } });
+  }
+  return out;
+}

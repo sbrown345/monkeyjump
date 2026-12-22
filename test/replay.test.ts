@@ -1,0 +1,178 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildAsync } from "../src/build/build.ts";
+import { Session } from "../src/session.ts";
+import type { PhoneOptions } from "../src/sim/phone.ts";
+import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
+import { replayReport } from "../src/tools/replay.ts";
+import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
+import { reportZip } from "../src/web/debug/report.ts";
+import { packWebApp } from "../src/web/export.ts";
+import { launcher } from "../src/web/launch.ts";
+import { Deck, type DeckHooks, type Entry, tell } from "../src/web/tape.ts";
+import type { Fn, MModule } from "../src/vm/values.ts";
+
+const ROOT = join(import.meta.dir, "..");
+const CLI = join(ROOT, "src", "cli.ts");
+const tmp = mkdtempSync(join(tmpdir(), "mj-replay-test-"));
+const prgs: Record<string, string> = {};
+const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
+
+beforeAll(async () => {
+  for (const name of ["basic", "web", "zones", "tictactoe"]) {
+    const built = await buildAsync(join(ROOT, name === "tictactoe" ? "demos" : "fixtures", name), {});
+    if (!built.ok) throw new Error(built.raw);
+    prgs[name] = built.prg;
+  }
+}, 120_000);
+
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+function page(name: string, hooks: DeckHooks = {}) {
+  const packed = packWebApp(new Session(prgs[name]!, { logFile: false }).sim, { title: name, debug: true, garminFonts: true }).app;
+  const app = unpackApp(packed), fonts = mkdtempSync(join(tmp, "fonts-"));
+  return { packed, info: app.info, deck: new Deck(launcher(app, fonts, writeFileSync), hooks) };
+}
+
+// A browser stops a run wherever its frame budget ends, so this stops at odd moments too.
+function runFor(deck: Deck, ms: number, seat = 0) {
+  const sim = deck.sim(seat)!, untilUs = sim.clock + ms * 1000;
+  let turns = 0;
+  while (sim.clock < untilUs && !sim.crash) { turns = 0; deck.run(seat, untilUs, () => ++turns > 3); }
+  deck.mark();
+}
+
+function save(name: string, { deck, info, packed }: { deck: Deck; info: AppInfo; packed: string }, tape: Entry[] = deck.tape) {
+  const path = join(tmp, `${name}.zip`);
+  writeFileSync(path, reportZip({ info, sim: deck.sim(0)!, tape, end: deck.now, said: [], shot: null, spot: null, wrong: "it flickers" }, `${name}.zip`, packed, []));
+  return path;
+}
+
+function playBasic() {
+  const it = page("basic"), { deck } = it;
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  runFor(deck, 700);
+  deck.act(0, "press", "enter");
+  runFor(deck, 130);
+  deck.act(0, "release", "enter");
+  runFor(deck, 555);
+  deck.act(0, "touch", 100, 200);
+  runFor(deck, 40);
+  deck.act(0, "lift");
+  runFor(deck, 900);
+  return { ...it, path: save("basic", it) };
+}
+
+test("a saved recording replays in mj to the same frame, screen and log", () => {
+  const { deck, path } = playBasic(), sim = deck.sim(0)!, r = replayReport(path);
+  try {
+    expect(r.checks).toEqual({ same: 5, of: 5 });
+    expect([r.session.sim.clock, r.session.sim.frameCount]).toEqual([sim.clock, sim.frameCount]);
+    expect(r.session.sim.log).toEqual(sim.log);
+    expect(sim.log.length).toBeGreaterThan(0);
+  } finally { r.dispose(); }
+});
+
+test("a replay stops where it is asked, and lists the frame's draws", () => {
+  const { path } = playBasic(), r = replayReport(path, { atMs: 1000, draws: true });
+  try {
+    expect(r.session.sim.nowMs()).toBeGreaterThanOrEqual(1000);
+    expect(r.session.sim.nowMs()).toBeLessThan(1200);
+    expect(r.draws).toContain(`Every draw to the screen in frame ${r.session.sim.frameCount}`);
+    expect(r.draws).toMatch(/1\. \w+\(.*\) at \w+\.mc:\d+ in \w+/);
+  } finally { r.dispose(); }
+});
+
+test("a replay says when the screen first differs from the page's", () => {
+  const it = playBasic(), tape = structuredClone(it.deck.tape), mark = tape.filter((e) => e[3] === "mark")[2]!;
+  mark[5] = 0;
+  const r = replayReport(save("other", it, tape));
+  r.dispose();
+  expect(r.checks).toMatchObject({ same: 4, of: 5, firstOtherMs: mark[2] / 1000 });
+});
+
+test("the same inputs can go to another build of the app, and to no other app", () => {
+  const { path } = playBasic(), r = replayReport(path, { app: prgs.basic });
+  r.dispose();
+  expect(r.checks).toBeNull();
+  expect(r.session.sim.log.some((l) => l.text.startsWith("KEY"))).toBe(true);
+  expect(() => replayReport(path, { app: prgs.web })).toThrow("is another app");
+});
+
+test("mj replay runs steps on the replayed state, and refuses a file that isn't a report", () => {
+  const { path } = playBasic(), shot = join(tmp, "after.png");
+  const mj = (...args: string[]) => { const r = Bun.spawnSync(["bun", CLI, "replay", ...args], { cwd: ROOT }); return { code: r.exitCode, text: r.stdout.toString() + r.stderr.toString() }; };
+  const good = mj(path, `wait 100ms; shot ${shot}`), bad = mj(join(ROOT, "README.md"));
+  expect(good.text).toContain("the screen matched the page at all 5 checks");
+  expect([good.code, Bun.file(shot).size > 0]).toEqual([0, true]);
+  expect([bad.code, bad.text.includes("isn't a report")]).toEqual([1, true]);
+});
+
+test("a web reply that came over the network is in the recording, so a replay needs none", async () => {
+  let asked = 0;
+  const phone: PhoneOptions = { live: true, allowHttp: true }, body = new TextEncoder().encode('{"best":42}');
+  const it = page("web", { fetch: async () => { asked++; return { ok: true, status: 200, contentType: "application/json", body, delayMs: 0, from: "live" }; } }), { deck } = it;
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "phone", phone);
+  deck.act(0, "start");
+  for (let i = 0; i < 6; i++) { runFor(deck, 1000); await Bun.sleep(0); }
+  const sent = asked, r = replayReport(save("web", it));
+  r.dispose();
+  expect(sent).toBeGreaterThan(1);
+  expect(asked).toBe(sent);
+  expect(r.session.sim.log).toEqual(deck.sim(0)!.log);
+  expect(r.checks).toEqual({ same: 6, of: 6 });
+});
+
+test("two linked watches replay together", () => {
+  const it = page("tictactoe"), { deck } = it;
+  for (const seat of [0, 1]) { deck.act(seat, "open", { ...VISITOR, randomSeed: 7 + seat }); deck.act(seat, "start"); }
+  runFor(deck, 500);
+  for (const [seat, key] of [[0, "enter"], [1, "down"]] as const) {
+    deck.act(seat, "press", key);
+    runFor(deck, 90, seat);
+    deck.act(seat, "release", key);
+    runFor(deck, 1500, seat);
+  }
+  const r = replayReport(save("two", it));
+  r.dispose();
+  expect(r.checks).toEqual({ same: 10, of: 10 });
+  expect(r.session.peers.map((p) => p.sim.log)).toEqual([deck.sim(1)!.log]);
+});
+
+test("opening the app again starts a new recording and keeps the one before", () => {
+  const { deck } = playBasic(), first = deck.tape, end = deck.now;
+  deck.act(0, "open", VISITOR);
+  expect(deck.before).toEqual({ tape: first, end });
+  expect(deck.tape.map((e) => e[3])).toEqual(["open"]);
+});
+
+test("a recording's many small moves are told as one input", () => {
+  const { deck } = page("basic");
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  deck.act(0, "touch", 1, 2);
+  for (let x = 0; x < 5; x++) deck.act(0, "move", x, 2);
+  deck.act(0, "lift");
+  deck.act(0, "by hand", "mSpeed = 3");
+  expect(tell(deck.tape).map((t) => t.what)).toEqual(["the app opens", "touch 1, 2", "drag…", "lift the finger", "mSpeed = 3 (a replay can't repeat this)"]);
+});
+
+test("a debugger path reaches a private member by the name in the source", () => {
+  const session = new Session(prgs.zones!, { logFile: false }).start();
+  expect(session.sim.views.at(-1)?.view.f.size).toBeGreaterThan(0);
+  session.run("wait 100ms");
+  expect(session.step("inspect view.zones 0")).not.toContain("globals/");
+});
+
+test("only the first audible tone pays for starting the speaker, though a page empties the list of sounds", () => {
+  const base = loadProfile(DEFAULT_DEVICE), profile = { ...base, facts: { ...base.facts, deviceSettings: { ...(base.facts?.deviceSettings as object), tones: true } } };
+  const { sim } = new Session(prgs.basic!, { logFile: false, profile }), charged: string[] = [];
+  sim.charge = (key: string) => { charged.push(key); };
+  const { native } = [...(sim.vm.native.get("Toybox.Attention") as MModule).members.values()].find((m) => (m as Fn)?.name === "playTone") as Fn;
+  for (let i = 0; i < 3; i++) { native!(sim.vm, null, [1]); sim.sounds.length = 0; }
+  expect(charged.filter((key) => key.startsWith("Attention"))).toEqual(["Attention.playTone.audibleFirst", "Attention.playTone.audible", "Attention.playTone.audible"]);
+});

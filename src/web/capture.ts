@@ -9,7 +9,7 @@ const FORMATS = ["video/mp4;codecs=avc1.640028,mp4a.40.2", "video/mp4;codecs=avc
 
 export interface Look { title: string; background: string; round: boolean }
 
-const fileName = (title: string, extension: string) => `${title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "watch"}.${extension}`;
+export const fileName = (title: string, extension: string) => `${title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").toLowerCase() || "watch"}.${extension}`;
 
 function compose(canvas: HTMLCanvasElement, screens: HTMLCanvasElement[], { background, round }: Look) {
   const g = canvas.getContext("2d")!, width = PICTURE_PX * (screens.length > 1 ? 16 / 9 : 1), cell = width / screens.length;
@@ -42,12 +42,16 @@ async function hand(file: File): Promise<"shared" | "saved"> {
       if (e instanceof DOMException && e.name === "AbortError") return "shared";
     }
   }
+  download(file);
+  return "saved";
+}
+
+export function download(file: File) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(file);
   link.download = file.name;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-  return "saved";
 }
 
 export async function takePicture(screens: HTMLCanvasElement[], look: Look): Promise<string> {

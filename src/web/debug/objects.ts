@@ -1,7 +1,7 @@
-import { parseValues, render } from "../../sim/debug.ts";
+import { parseValues, plain, render } from "../../sim/debug.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import { type Fn, isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, type Value } from "../../vm/values.ts";
-import { editInPlace, h, plain } from "./dom.ts";
+import { editInPlace, h } from "./dom.ts";
 
 interface Place {
   name: string;
@@ -150,7 +150,7 @@ export class ObjectTree {
   readonly body = h("div", { className: "tree" });
   private roots: Row[] = [];
 
-  constructor(private sim: () => Simulator, private changed: () => void = () => {}) {}
+  constructor(private sim: () => Simulator, private changed: (what: string) => void = () => {}) {}
 
   set(places: Place[], open: string[] = []) {
     this.roots = places.map((p) => this.row(p));
@@ -188,11 +188,11 @@ export class ObjectTree {
   private edit(row: Row) {
     const was = row.get(), { set } = row;
     if (!set || this.opens(was)) return;
-    if (typeof was === "boolean") { set(!was); this.update(row); this.changed(); return; }
+    if (typeof was === "boolean") { set(!was); this.update(row); this.changed(`${row.name} = ${!was}`); return; }
     editInPlace(row.out, text(this.sim(), was), (typed) => {
       try { set(readAs(this.sim(), typed, was)); } catch { return; }
       this.update(row);
-      this.changed();
+      this.changed(`${row.name} = ${typed}`);
     });
   }
 
@@ -216,7 +216,7 @@ export class ApplicationTab {
   readonly body: HTMLElement;
   private of: Simulator | null = null;
 
-  constructor(private sim: () => Simulator, changed: () => void) {
+  constructor(private sim: () => Simulator, changed: (what: string) => void) {
     this.objects = new ObjectTree(sim, changed);
     this.body = h("div", { className: "application" }, h("h3", { textContent: "Objects" }), this.objects.body);
   }

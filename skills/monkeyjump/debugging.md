@@ -26,3 +26,13 @@ Paths start at `app`, `view` (the top view), `delegate`, `$` (globals) or a modu
 - `call` and `set` are for poking at state. They don't prove a fix, because a user can't do either. Prove the fix with the input a user would give.
 - Storage across launches: `--storage out/s.json` keeps `Application.Storage` between runs, and the `relaunch` step reopens the app with it. Crashes that only happen on the second launch show up this way.
 - Older firmware: `--ciq 5.2.0` hides newer APIs, as an older watch would.
+
+## A report from a page
+
+DevTools in an `mj web --debug` page records every input. Its **Recorder** tab saves a zip: `REPORT.md` (what the player did and said, the frame's draw calls, the app's objects), `screen.png`, and the recording.
+
+1. Read `REPORT.md` and look at `screen.png`.
+2. `mj replay report.zip "shot out/before.png" --draws` plays it to the same frame and lists what drew it. Check that it says the screen matched the page. Any `mj run` step works from there: `inspect view 2`, `timeline on; wait 1s`, `perf`. `--at 3s` stops earlier.
+3. Fix the source, then run `mj replay report.zip "shot out/after.png" --app . --build`. It gives the new build the same inputs. A build with other timings reaches other frames, so compare the pictures yourself, and take a few with `wait 100ms` between them if the glitch flickers.
+
+The report holds the app's saved data and source. Keep it out of Git and off public pages.

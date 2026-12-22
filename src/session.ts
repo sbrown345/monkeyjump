@@ -171,8 +171,9 @@ export class Session {
   constructor(
     public prgPath: string,
     private opts: SimOptions = {},
+    running?: Simulator,
   ) {
-    this.sim = this.newSim();
+    this.sim = running ?? this.newSim();
     this.opts = { ...this.opts, system: this.sim.sys };
     this.launchStorage = storageJson(this.sim.storage);
   }

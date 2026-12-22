@@ -316,25 +316,30 @@ test("a page shows a tilt control only when asked, and only for an app that read
   await expect(exported("basic", { page: { tilt: true } })).rejects.toThrow("doesn't read the accelerometer");
 });
 
+test("a page offers its controls to an agent only when asked, or with DevTools", async () => {
+  const offers = async (options: Partial<WebExportOptions>) => unpackApp((await exported("basic", options)).packed).info.webmcp;
+  expect([await offers({}), await offers({ debug: true }), await offers({ page: { webmcp: true } }), await offers({ debug: true, page: { webmcp: false } })]).toEqual([false, true, true, false]);
+});
+
 test("a page carries its mocked web replies, files included, without the folder they came from", async () => {
   writeFileSync(join(tmp, "reply.bin"), "bytes");
   const { packed } = await exported("web", { link: { routesDir: tmp, routes: [{ url: "https://example.com/a", file: "reply.bin" }, { url: "https://example.com/b", json: { best: 42 } }] } });
   const { link } = unpackApp(packed).info;
   expect(link).toEqual({ routes: [{ url: "https://example.com/a", contentType: "application/octet-stream", base64: Buffer.from("bytes").toString("base64") }, { url: "https://example.com/b", json: { best: 42 } }] });
-  const phone = new Phone(link!), reply = await phone.send({ method: "GET", url: "https://example.com/a", headers: {}, body: null });
-  expect(reply.ok && new TextDecoder().decode(reply.body)).toBe("bytes");
+  let body = "";
+  new Phone(link!).send({ method: "GET", url: "https://example.com/a", headers: {}, body: null }, (reply) => { if (reply.ok) body = new TextDecoder().decode(reply.body); });
+  expect(body).toBe("bytes");
 });
 
-test("a reply the browser fetches reaches the app when it arrives", async () => {
+test("a reply the browser fetches reaches the app when it arrives", () => {
   const asked: string[] = [];
   let arrive = (_: HttpResult) => {};
-  const fetch = ({ url }: HttpRequest) => { asked.push(url); return new Promise<HttpResult>((done) => { arrive = done; }); };
+  const fetch = ({ url }: HttpRequest, reply: (res: HttpResult) => void) => { asked.push(url); arrive = reply; };
   const { sim } = new Session(prgs.web!, { logFile: false, phone: { live: true, allowHttp: true, fetch } }).start();
   sim.runFor(5000);
   expect(asked.length).toBe(1);
   const before = sim.log.length;
   arrive({ ok: true, status: 200, contentType: "application/json", body: new TextEncoder().encode('{"best":42}'), delayMs: 0, from: "live" });
-  await Promise.resolve();
   sim.runFor(5000);
   expect(sim.log[before]?.text).toContain('200 {"best":N42}');
   expect(asked.length).toBe(2);

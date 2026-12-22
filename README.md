@@ -56,7 +56,7 @@ That writes a single HTML file with the game inside. Send the file to a friend w
 
 [<img src="assets/web-devtools.webp" alt="Firebridge playing in a browser, paused in a boss fight, with DevTools beside it listing every draw call of the frame and its cost.">](#play-an-app-in-a-browser-mj-web)
 
-Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, point at anything on the watch to find the code that drew it, change it, step through the source, or look at what the app has saved. That page holds the app's source, so keep it for people you'd show the code to.
+Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, point at anything on the watch to find the code that drew it, change it, step through the source, or look at what the app has saved. When something looks wrong, go back to that moment and [save a report](#send-an-agent-what-you-saw-mj-replay) that an agent can play again. That page holds the app's source, so keep it for people you'd show the code to.
 
 [Everything `mj web` can do](#play-an-app-in-a-browser-mj-web)
 
@@ -667,6 +667,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 | `mj prof <prg\|dir> [script]` | count and price every executed bytecode and native charge by function, source line or opcode |
 | `mj record <prg\|dir> <out.png\|out.mp4> [script]` | capture up to `--frames N` app frames (default 600). `--from 9s` starts the recording at that watch time, and `--sheet out/sheet.png` also writes a single contact-sheet PNG. `.png`: an animated PNG (identical frames merged); `--audio` adds the app's sound as a `.wav` and a `.html` page that plays both. `.mp4`: set the video frame rate with `--fps N` (1 to 240, default 30). Use `--fps 60` to capture faster animation. The rate changes only how often the video samples the screen. Watch time and sound stay the same. MP4 with sound requires ffmpeg (`nix shell nixpkgs#ffmpeg -c mj record …` when it isn't installed; without it you get the PNG, WAV and page). The sound is every `Audio.Output` clip (WAV resources, 8 or 16-bit PCM; one source at a time, so a new clip cuts the last off) and every `Attention.playTone`, silent when the profile's `deviceSettings.tones` is false, as on the fenix 9 Pro. The built-in `TONE_*` sounds are stand-ins: Garmin doesn't publish them. AGENTS.md asks agents to attach recordings and screenshots as evidence |
 | `mj web <prg\|dir> <out.html> [script]` | export the app as [one web page](#play-an-app-in-a-browser-mj-web) that plays it in a browser |
+| `mj replay <report.zip> [script] [--app dir] [--at 3s] [--draws]` | play [a report from a page's DevTools](#send-an-agent-what-you-saw-mj-replay) again to the same frame, then run steps there. `--app` gives the same inputs to a new build |
 | `mj lint <prg\|dir> [--ciq X]` | [release prints, slow frame calls, stack and loop checks](#stack-and-loop-checks), API levels and watch hazards |
 | `mj disasm <prg> [--fn name]` | bytecode with source lines |
 | `mj has <Scope.member> \| --app <prg\|dir>` | whether a Toybox member (or every Toybox API an app's PRG calls) is in the SDK, on the target watch, and implemented, approximated/stubbed, or missing in mj: [Is it in the SDK, on the watch, in mj?](#is-it-in-the-sdk-on-the-watch-in-mj-mj-has) |
@@ -712,12 +713,14 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
     "accent": "#ff8a3d",
     "watches": 1,
     "tilt": true,
+    "webmcp": false,
     "web": "routes.json",
     "url": "https://example.com/firebridge/"
   }
   ```
 
   `about` is also the text of the link preview. `"watch": false` drops the shop link. Text turns dark on a light background. Controls for buttons a watch lacks are left out when you export for it. `"tilt": true` is an error for an app that doesn't read the accelerometer.
+- **AI agents (WebMCP).** `--webmcp`, or `"webmcp": true` in `web.json`, lets an agent in the browser play through named tools instead of guessing at the page: `watch_status`, `press_button`, `touch_screen`, `wait`, `restart` and `simulate`. The watch's clock stands still between an agent's calls, so it has time to think, and any key or click of yours takes over. `--debug` turns this on and adds `evaluate`, `frame_draws`, `read_source`, `go_back` and `bug_report`; `--no-webmcp` or `"webmcp": false` leaves it out. [WebMCP](https://github.com/webmachinelearning/webmcp) is a draft that browsers don't have on by default yet. The page registers with `window.toolManager`, the draft's current name, or `document.modelContext`, which Chromium 159 has behind a flag. An agent that drives a browser some other way can call the same tools now: `await window.mj.press_button({ button: "enter" })`.
 - **Sharing a link.** X and most chat apps don't host HTML, so host the page and post its address. `--url https://example.com/game/` adds the tags for a link preview and writes its picture, `game.png`, beside the page. The picture is the screen after `script`: `mj web demos/firebridge out/firebridge.html "wait 12s" --url https://example.com/firebridge.html`. `--name` sets the title.
 - **DevTools.** `--debug` adds a DevTools button, for seeing how an app makes its picture. The panel docks to the right or the bottom:
   - **Elements** lists every draw call of the frame under the function that made it. Point at something on the watch to find its call, change the call's numbers or colour, or untick it to see the frame without it.
@@ -725,7 +728,9 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - **Sources** has the code with each line's drawing cost, and breakpoints. A stopped frame steps forwards and backwards (F10, F11), and the watch shows the picture so far.
   - **Performance**, **Memory**, **Layers** and **Application** show where the frame's time went, every bitmap in graphics memory, the frame pulled apart in 3D, and the app's live objects.
   - **Storage** is a table of what the app saved and its settings. Change, add or delete a value, clear it all, copy it as JSON for `--seed`, or restart the app with it.
-  - **Sensors** has a 3D watch to turn, with set positions such as *Held up to read*, an angle for each axis, and the `x y z` the app reads. The watch stays where you leave it. The Simulate panel's values and web mocks are here too, and the Simulate button opens this tab.
+  - **Sensors** has a 3D watch to turn, with set positions such as *Held up to read*, an angle for each axis, and the `x y z` the app reads. The watch stays where you leave it. The Simulate panel's values are here too, and the Simulate button opens this tab.
+  - **Network** lists the app's web requests, with the phone switch and the mocks. It appears when the app uses the web.
+  - **Recorder** keeps every input since the app opened. Click a picture or an input to go back to it, or **Back a frame**, and play on from there. **The launch before** brings back a run that crashed. It gets there by playing the recording again from the start. In desktop Chromium three minutes of Firebridge took 4.5 s, so a long session is slow to go back in.
   - **Tests** runs the app's `(:test)` functions, each in a fresh simulator as `mj test` does, and links a failure to its line. The tests are in the page when you export the app's folder. `--tests` turns DevTools on and runs them as soon as the page opens.
 
   The bar pauses the app (F8), draws one frame (F9) and slows the watch down. The page then holds the app's whole source, so don't publish it unless the source is public. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
@@ -737,6 +742,23 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - For a **data field**, START runs and pauses the activity and BACK marks a lap, as in an activity on the watch. If no speed is set, starting turns GPS on and sets 2.8 m/s, a slow run, so distance grows.
   - An app with a **glance** gets a Glance button. START or a tap opens the app from it.
   - A **background service** runs when its temporal event falls due, while the page is open and the app hasn't closed.
+
+### Send an agent what you saw: `mj replay`
+
+A screenshot shows an agent a glitch, but not how it came about. In a `--debug` page, pause on the glitch, point at it with the arrow button at the top left of DevTools, open **Recorder**, write what's wrong and press **Save a report**. The zip has:
+
+- `REPORT.md`, which an agent can read by itself: what you did, what the app printed, every draw call of the frame with its source line and cost, the draws that painted the spot you pointed at, any crash, and the app's objects. **Copy for an agent** copies just this text.
+- `screen.png`, `tape.json` (every input) and `app.zip` (the app).
+
+```sh
+mj replay report.zip "shot out/before.png" --draws          # the same frame, and its draw calls
+mj replay report.zip "inspect view 2; wait 1s; perf"        # any mj run step, from that moment
+mj replay report.zip "shot out/after.png" --app . --build   # the same inputs on the fixed build
+```
+
+The simulator is deterministic, so the replay ends on the same frame with the same state. The page notes a checksum of the screen every half second, and `mj replay` says whether all of them match, or when the first one didn't. With `--app` nothing is compared: a build with other timings reaches other frames, so look at the pictures. `--at 3s` stops earlier. Replies that came over the network are in the recording, but a request made after the replay ends gets no answer. A change made by hand in DevTools, such as an edited object or draw call, can't be replayed, and the report marks it.
+
+**A report holds the app, its source if the page had it, everything the app saved, and anything you typed or any location you set.** Send it only to someone you'd give those to.
 
 ### Is it in the SDK, on the watch, in mj? `mj has`
 

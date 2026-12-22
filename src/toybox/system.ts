@@ -393,13 +393,15 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   });
 
   const Att = vm.nativeModule("Toybox.Attention");
+  let toneHeard = false;
   vm.defFns(Att, {
     playTone: (vm, _s, a) => {
       const t = A(a, 0);
       const muted = deviceSettings(sim).tones === false;
-      const audible = sim.sounds.some((e) => e.kind === "tone" && !e.muted) ? (t instanceof MDict ? "Attention.playTone.audibleProfile" : "Attention.playTone.audible") : "Attention.playTone.audibleFirst";
+      const audible = toneHeard ? (t instanceof MDict ? "Attention.playTone.audibleProfile" : "Attention.playTone.audible") : "Attention.playTone.audibleFirst";
       const key = muted ? "Attention.playTone" : audible;
       sim.charge(key, sim.cost(key));
+      toneHeard ||= !muted;
       sim.sounds.push({ atUs: sim.now(), kind: "tone", notes: toneNotes(sim, vm, t), muted });
       sim.note(`[tone] ${t instanceof MDict ? "profile" : vm.str(t)}${muted ? " (silent: the watch's tones setting is off)" : ""}`);
       return null;

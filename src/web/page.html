@@ -95,34 +95,34 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 
 #simulate { padding: 0 12px 16px; font-size: 14px; }
 #simulate.floating { position: absolute; z-index: 2; top: calc(62px + env(safe-area-inset-top)); right: 12px; width: min(350px, 100% - 24px); max-height: calc(100% - 78px); overflow: hidden auto; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--fg), transparent 82%); border-radius: 14px; background: var(--raised); box-shadow: 0 14px 40px #0009; font-size: 14px; scrollbar-color: color-mix(in srgb, var(--fg), transparent 65%) transparent; scrollbar-width: thin; }
-#simulate header { display: flex; align-items: center; justify-content: space-between; }
-#simulate :is(h2, h3, h4, p) { margin: 0; }
-#simulate h2 { font-size: 16px; }
-#simulate h3 { margin: 16px 0 4px; font-size: 14px; }
-#simulate h4 { margin: 12px 0 4px; font-size: 13px; }
-#simulate p { color: var(--muted); font-size: 13px; }
-#simulate svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-#simulate button { min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--hover); font-size: 13px; }
-#simulate button.icon { display: grid; place-items: center; min-width: 32px; padding: 0; }
-#simulate .switch { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 36px; }
-#simulate .knob { display: grid; padding: 4px 0; }
-#simulate .knob span { display: flex; justify-content: space-between; }
-#simulate output { color: var(--muted); font-variant-numeric: tabular-nums; }
-#simulate input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
-#simulate :is(input, select) { accent-color: var(--accent); }
-#simulate :is(input:not([type="checkbox"], [type="range"]), select, textarea) { min-width: 0; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--fg), transparent 75%); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; font-size: 13px; color-scheme: light dark; -webkit-user-select: text; user-select: text; }
-#simulate textarea { width: 100%; font: 12px/1.5 ui-monospace, monospace; resize: vertical; }
-#simulate .wrong { color: #ff8d7a; }
-#simulate .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-#simulate .mock { margin: 6px 0; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--bg), transparent 45%); }
-#simulate summary { cursor: pointer; overflow-wrap: anywhere; font-size: 13px; }
-#simulate .where { display: grid; grid-template-columns: auto 1fr; gap: 6px; margin: 8px 0; }
-#simulate .answer { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; font-size: 13px; }
-#simulate .answer input { width: 72px; }
-#simulate .request { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px; align-items: center; min-height: 34px; font-size: 13px; }
-#simulate .request span { overflow-wrap: anywhere; }
-#simulate .request.failed b { color: #ff8d7a; }
-#simulate small { color: var(--muted); }
+.values header { display: flex; align-items: center; justify-content: space-between; }
+.values :is(h2, h3, h4, p) { margin: 0; }
+.values h2 { font-size: 16px; }
+.values h3 { margin: 16px 0 4px; font-size: 14px; }
+.values h4 { margin: 12px 0 4px; font-size: 13px; }
+.values p { color: var(--muted); font-size: 13px; }
+.values svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.values button { min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--hover); font-size: 13px; }
+.values button.icon { display: grid; place-items: center; min-width: 32px; padding: 0; }
+.values .switch { display: flex; gap: 12px; align-items: center; justify-content: space-between; min-height: 36px; }
+.values .knob { display: grid; padding: 4px 0; }
+.values .knob span { display: flex; justify-content: space-between; }
+.values output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.values input[type="checkbox"] { width: 20px; height: 20px; margin: 0; }
+.values :is(input, select) { accent-color: var(--accent); }
+.values :is(input:not([type="checkbox"], [type="range"]), select, textarea) { min-width: 0; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--fg), transparent 75%); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; font-size: 13px; color-scheme: light dark; -webkit-user-select: text; user-select: text; }
+.values textarea { width: 100%; font: 12px/1.5 ui-monospace, monospace; resize: vertical; }
+.values .wrong { color: #ff8d7a; }
+.values .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.values .mock { margin: 6px 0; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--bg), transparent 45%); }
+.values summary { cursor: pointer; overflow-wrap: anywhere; font-size: 13px; }
+.values .where { display: grid; grid-template-columns: auto 1fr; gap: 6px; margin: 8px 0; }
+.values .answer { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; font-size: 13px; }
+.values .answer input { width: 72px; }
+.values .request { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px; align-items: center; min-height: 34px; font-size: 13px; }
+.values .request span { overflow-wrap: anywhere; }
+.values .request.failed b { color: #ff8d7a; }
+.values small { color: var(--muted); }
 
 #hints { grid-row: 4; display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: center; align-items: center; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 13px; text-align: center; }
 #hints p { margin: 0; }

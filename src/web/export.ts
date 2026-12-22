@@ -15,7 +15,7 @@ import { controlsOn, DEFAULT_THEME, pageLinks, type PageSettings, readableOn } f
 const CARD = { width: 1200, height: 630, background: 0xff15171a, bezel: 0xff2a2d31, bezelPx: 14 };
 const DIGITS = "0123456789";
 // Google's Roboto, under the Apache licence. The other fonts Garmin installs are Garmin's, or changed by it.
-const OPEN_FONT = /^Roboto(Condensed)?-(Regular|Medium|Bold|Italic)\.ttf$/;
+export const OPEN_FONT = /^Roboto(Condensed)?-(Regular|Medium|Bold|Italic)\.ttf$/;
 const PRIVATE_SECTIONS: number[] = [SECTION.DEBUG, SECTION.PC_TO_LINE_NUM, SECTION.DEVELOPER_SIGNATURE, SECTION.APP_STORE_SIGNATURE];
 
 export interface WebExportOptions {
@@ -189,6 +189,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
       ...facts,
       watches,
       tiltControl,
+      webmcp: o.page?.webmcp ?? !!o.debug,
       profile: { ...profile, fonts: system },
       api: sim.api,
       apiSymbols: [...(isReleaseBuild(prg) ? harvestedApiSymbols() : []), ...apiSymbols(profile.id)],

@@ -24,6 +24,7 @@ export interface PageSettings {
   watches?: 1 | 2;
   web?: string;
   tilt?: boolean;
+  webmcp?: boolean;
 }
 
 export function watchCount(name: string, value: unknown): 1 | 2 {
@@ -68,6 +69,11 @@ function text(name: string, value: unknown): string {
   return value.trim();
 }
 
+function yesOrNo(name: string, value: unknown): boolean {
+  if (typeof value !== "boolean") throw new Error(`"${name}" takes true or false`);
+  return value;
+}
+
 function colour(name: string, value: unknown): string {
   if (typeof value !== "string" || !/^#[0-9a-f]{6}$/i.test(value)) throw new Error(`"${name}" takes a colour such as #1b2a3c`);
   return value;
@@ -96,10 +102,8 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown) => PageSe
   url: (v) => webAddress('"url"', text("url", v)),
   watches: (v) => watchCount('"watches"', v),
   web: (v) => text("web", v),
-  tilt: (v) => {
-    if (typeof v !== "boolean") throw new Error('"tilt" takes true or false');
-    return v;
-  },
+  tilt: (v) => yesOrNo("tilt", v),
+  webmcp: (v) => yesOrNo("webmcp", v),
 };
 
 export function readSettings(file: string): PageSettings {

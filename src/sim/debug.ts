@@ -191,6 +191,19 @@ function linePcs(lines: LineEntry[], file: string, line: number): { at: string; 
   return { at, pcs };
 }
 
+// A private member's name in a PRG: <globals/Class/<>name>.
+const PRIVATE_NAME = /<globals\/[\w/]+\/<>(\w+)>/g;
+export const plain = (name: string) => name.replace(PRIVATE_NAME, "$1");
+
+function memberId(vm: VM, v: Value, name: string): number | undefined {
+  const id = vm.idOf(name);
+  if (id >= 0 && vm.member(v, id) !== undefined) return id;
+  if (!(v instanceof MObj)) return undefined;
+  const ids = [...v.f.keys()];
+  for (let c: MClass | null = v.cls; c; c = c.parent) ids.push(...c.members.keys());
+  return ids.find((k) => vm.symName(k).startsWith("<globals/") && plain(vm.symName(k)) === name);
+}
+
 export function resolvePath(sim: Simulator, path: string, scope?: Map<string, Value>): Value {
   const vm = sim.vm;
   const m = /^(\$|[A-Za-z_][\w]*)/.exec(path.trim());
@@ -219,8 +232,7 @@ export function resolvePath(sim: Simulator, path: string, scope?: Map<string, Va
     rest = rest.slice(s[0].length);
     if (v === null) throw new Error(`${at} is null`);
     if (s[1] !== undefined) {
-      const id = vm.idOf(s[1]);
-      const next = id < 0 ? undefined : vm.member(v, id);
+      const id = memberId(vm, v, s[1]), next = id === undefined ? undefined : vm.member(v, id);
       if (next === undefined) throw new Error(`${at} (${typeLabel(v)}) has no ${s[1]}`);
       v = next;
       at += "." + s[1];
@@ -250,8 +262,8 @@ export function setPath(sim: Simulator, path: string, valueText: string): string
     return v;
   };
   if (m[2] !== undefined) {
-    const id = vm.idOf(m[2]);
-    if (id < 0 || vm.member(parent, id) === undefined) throw new Error(`${m[1]} (${typeLabel(parent)}) has no ${m[2]}`);
+    const id = memberId(vm, parent, m[2]);
+    if (id === undefined) throw new Error(`${m[1]} (${typeLabel(parent)}) has no ${m[2]}`);
     vm.setMember(parent, id, value);
   } else if (m[3] === "*") {
     if (parent instanceof Uint8Array) parent.fill(byte(value));
@@ -353,7 +365,7 @@ export function render(vm: VM | null, v: Value, depth = 1): string {
   }
   if (v instanceof MMethod) return `method(:${v.fn.name})`;
   if (v instanceof MClass) return `class ${v.name}`;
-  const name = (id: number) => vm?.symName(id) ?? `sym${id}`;
+  const name = (id: number) => plain(vm?.symName(id) ?? `sym${id}`);
   if (v instanceof MObj) {
     if (v.nat?.bound instanceof MMethod) return `method(:${v.nat.bound.fn.name})`;
     // A native object (KeyEvent, Timer...) shows its plain state: key=4.

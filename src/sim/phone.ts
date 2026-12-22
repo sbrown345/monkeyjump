@@ -21,7 +21,7 @@ export interface WebRoute {
 export interface PhoneOptions {
   routes?: WebRoute[];
   live?: boolean;
-  fetch?: (req: HttpRequest) => Promise<HttpResult>;
+  fetch?: (req: HttpRequest, reply: (res: HttpResult) => void) => void;
   // The run keeps watch time to the wall clock, so a live request's wait is counted already.
   wallClock?: boolean;
   allowHttp?: boolean;
@@ -111,15 +111,15 @@ export class Phone {
   private hits = new Map<WebRoute, number>();
   constructor(public opts: PhoneOptions) {}
 
-  send(req: HttpRequest): HttpResult | Promise<HttpResult> {
+  send(req: HttpRequest, reply: (res: HttpResult) => void) {
     const route = this.opts.routes?.find((r) => matches(r, req) && (r.times === undefined || (this.hits.get(r) ?? 0) < r.times));
     if (route) this.hits.set(route, (this.hits.get(route) ?? 0) + 1);
-    if (route?.fail !== undefined) return { ok: false, failure: "code", code: route.fail, delayMs: route.delayMs ?? 0, detail: "route fail" };
+    if (route?.fail !== undefined) return reply({ ok: false, failure: "code", code: route.fail, delayMs: route.delayMs ?? 0, detail: "route fail" });
     if (route) {
       const { body, contentType } = routeBody(route, this.opts.routesDir);
-      return { ok: true, status: route.status ?? 200, contentType, body, delayMs: route.delayMs ?? 0, from: "route" };
+      return reply({ ok: true, status: route.status ?? 200, contentType, body, delayMs: route.delayMs ?? 0, from: "route" });
     }
-    if (this.opts.live) return this.opts.fetch?.(req) ?? fetchLive(req, !this.opts.wallClock);
-    return { ok: false, failure: "no-route", detail: `no route for ${req.method} ${req.url} (add one to the --web file, or pass --phone to use the network)` };
+    if (this.opts.live) return this.opts.fetch ? this.opts.fetch(req, reply) : reply(fetchLive(req, !this.opts.wallClock));
+    reply({ ok: false, failure: "no-route", detail: `no route for ${req.method} ${req.url} (add one to the --web file, or pass --phone to use the network)` });
   }
 }
