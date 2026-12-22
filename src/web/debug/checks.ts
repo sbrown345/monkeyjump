@@ -4,7 +4,7 @@ import type { Simulator } from "../../sim/sim.ts";
 import { button, h, paintPixels } from "./dom.ts";
 
 const LENGTHS = { "10": "10 minutes", "60": "1 hour", "1440": "1 day" };
-const LIT = 0xff6f7a86, LIT_TOO_LONG = 0xffff4d3d, DARK = 0xff000000;
+const LIT = 0xff6f7a86, LIT_LONG = 0xffff4d3d, DARK = 0xff000000;
 const SLICE_MS = 40;
 const SEVERITIES = { error: "Error", warn: "Warning", info: "Note" } as const;
 const minutesText = (n: number) => `${n} minute${n === 1 ? "" : "s"}`;
@@ -55,10 +55,12 @@ export class ChecksTab {
         slice = performance.now() + SLICE_MS;
       }
       if (sim.crash) return say("broken", `The face crashed: ${sim.crash.kind}. ${sim.crash.detail}`);
-      const { ok, maxLitPct, maxConsecutiveMinutes, minutesLit } = last!;
-      say(ok ? "passed" : "broken", `${ok ? "Passed" : "Not safe for an AMOLED screen"}. At most ${maxLitPct.toFixed(1)}% of the screen was lit (the limit is ${BURN_IN_LIMITS.litPct}%), and a pixel stayed lit for up to ${minutesText(maxConsecutiveMinutes)} in a row (the limit is ${BURN_IN_LIMITS.minutes}).`);
+      const { ok, rule, maxLuminancePct, maxLitPct, maxConsecutiveMinutes, minutesLit } = last!, { luminancePct, litPct, minutes: longest } = BURN_IN_LIMITS;
+      const used = rule === "luminance" ? `At its brightest it used ${maxLuminancePct.toFixed(1)}% of the screen's luminance (Garmin's limit is ${luminancePct}%).` : `At most ${maxLitPct.toFixed(1)}% of the screen was lit (the limit is ${litPct}%), and a pixel stayed lit for up to ${minutesText(maxConsecutiveMinutes)} in a row (the limit is ${longest}).`;
+      const advice = rule === "luminance" && maxConsecutiveMinutes > longest ? " The red parts are allowed on this watch, but they wear its screen the most. Moving the picture a few pixels each minute spreads that." : "";
+      say(ok ? "passed" : "broken", `${ok ? "Passed" : "The watch would turn its screen off"}. ${used}${advice}`);
       paintPixels(this.asleep, sim.screenshot());
-      paintPixels(this.stayedLit, { w, h: tall, px: Uint32Array.from(minutesLit, (n) => (n > BURN_IN_LIMITS.minutes ? LIT_TOO_LONG : n ? LIT : DARK)) });
+      paintPixels(this.stayedLit, { w, h: tall, px: Uint32Array.from(minutesLit, (n) => (n > BURN_IN_LIMITS.minutes ? LIT_LONG : n ? LIT : DARK)) });
       this.pictures.hidden = false;
     } catch (e) {
       say("broken", `simulator: ${e instanceof Error ? e.message : String(e)}`);

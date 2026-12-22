@@ -114,7 +114,7 @@ script steps (';' or newline separated):
                                   read or change one Application.Storage value: storage set mode "dark"
   sheet out.png [columns]         every screenshot so far in one picture, named
   overdraw 5s [heat.png]          run that long and report draw calls nobody sees (README, "Overdraw")
-  sleep | wake | burnin 10m       watch-face sleep/wake transitions and AMOLED burn-in check (<=10% lit, <=3 min streak)
+  sleep | wake | burnin 10m       watch-face sleep/wake transitions and Garmin's always-on rule for AMOLED (<10% luminance)
   timer start|pause|resume|stop|lap|reset
                                   drive a data field's activity timer and callbacks
   expect PATH OP V | expect [no] [log|storage|notification|warning] /regex/

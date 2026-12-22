@@ -97,7 +97,7 @@
     "src/probe/tones.ts": 1,
     "src/session.ts": 17,
     "src/sim/boost.ts": 1,
-    "src/sim/burnin.ts": 1,
+    "src/sim/burnin.ts": 3,
     "src/sim/debug.ts": 17,
     "src/sim/gpu.ts": 4,
     "src/sim/leaks.ts": 4,
