@@ -697,6 +697,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 | `mj has <Scope.member> \| --app <prg\|dir>` | whether a Toybox member (or every Toybox API an app's PRG calls) is in the SDK, on the target watch, and implemented, approximated/stubbed, or missing in mj: [Is it in the SDK, on the watch, in mj?](#is-it-in-the-sdk-on-the-watch-in-mj-mj-has) |
 | `mj diff <prg> [--secs N] [--show] [--garmin-from F] [--json]` | same app in Garmin's simulator via `monkeydo` (started as `ConnectIQ.app` on macOS, the SDK's `bin/simulator` on Linux, inside a podman container with no window when the system lacks its old WebKit); compares println output. `--show` prints compared lines even when identical, and `--garmin-from F` re-checks against a saved `--json` or text transcript without relaunching Garmin's simulator. Checks the VM, not timing. Exit 0 identical, 1 a line differs, 3 one side printed more (`prefix-match`), 4 Garmin printed nothing |
 | `mj test [dir] [--filter re] [--jobs N]` | builds with `--unit-test` and runs every `(:test)` function, each in a fresh simulator, spread over all CPU cores. Verdicts as Garmin's runner (`monkeydo -t`): returning false is FAIL; a failed assert or any crash is ERROR, with the assert message, source line, log lines and watch time. Exit 1 on any failure. monkey-react's 11 MinApp tests run in 0.7 s |
+| `mj verify <prg\|dir> [--secs 30] [--depth N] [--walk 40] [--spec F] [--actions "a;b"] [--seed N] [--jobs N] [--out F.json] [--json]` | plays the app by itself, looking for an input order that [crashes it or breaks a rule](#look-for-a-crash-in-every-input-order-mj-verify). Exit 1 when it finds one |
 | `mj profile [--device ID]` | hardware summary (screen, buttons, touch, display, timing tier) and the cost table with where each number came from |
 | `mj similar <deviceId>` | find the closest installed watch when a target device isn't downloaded in Garmin's SDK Manager yet |
 | `mj device wait\|ls\|push\|put\|pull\|logs\|crashes\|installed` | the watch over USB (MTP); `put <file> <dir> [name]` copies any file, e.g. an MP3 to `Music` |
@@ -887,6 +888,39 @@ mj lint app.prg --perf-baseline perf-lint.json
 ```
 
 Commit the generated baseline with the app. Keep the device and compiler settings the same for both commands. The check exits 1 if any function adds findings, adds flagged bytecode sites, or increases its estimated cost weighted by loop depth. An operation two loops deep contributes twice its per-iteration estimate to the baseline. Removed findings and lower estimates pass. Run the write command again to capture improvements. With `--write-perf-baseline` alone, the file is `perf-lint.json` in the current directory. Plain lint reports findings and exits 0.
+
+### Look for a crash in every input order: `mj verify`
+
+`mj verify <app>` plays an app by itself. Half its time goes to trying every order of the inputs, one step deeper at a time, and skipping any state it has already seen. The other half goes to random play that starts again from wherever new code was reached. Each finding is cut down to the fewest steps that still show it and printed as an `mj run` command. This is what it prints for the first Tilewind 3D, which crashed on the watch and has since been fixed:
+
+```text
+crash  Unhandled Exception: InvalidValueException: The x offset should not be a negative value
+  at Shop.<globals/Shop/<>begin> (source/Shop.mc:165)
+  mj run demos/tilewind-3d/bin/Town3d.prg --no-log-file "wait 500ms; wait 6s"
+```
+
+| It reports | When | Exit 1 |
+| --- | --- | --- |
+| `crash` | the app would stop on the watch: an uncaught exception, the watchdog, memory, the stack | yes |
+| `invariant` | a rule of yours is broken | yes |
+| `frozen` | no button or tap draws a frame any more. A finished screen that ignores input looks the same | no |
+| `trapped` | neither BACK nor MENU then BACK leaves the app. A game may use BACK for something else | no |
+| `warning` | `mj` warned about something the watch does differently, or a number in the app became NaN | no |
+| `simulator` | the app reached something `mj` can't do | no |
+
+**Your own rules** go in `invariants.ts` beside the app, or in the file `--spec` names. `peers: 1` runs a second watch beside the first, driven by steps that start with `2:`. [Tic-tac-toe's](demos/tictactoe/invariants.ts) does that and checks the turns, the winner and the cursor after every step.
+
+```ts
+export default {
+  setup: "wait 1s; press enter",
+  actions: ["press up", "tap 233 233", "wait 1s"],
+  invariants: { "the score is never negative": (read) => read("view.mScore") >= 0 },
+};
+```
+
+**What a clean run means.** It is a proof only when the search line ends in "no new states are left", and then only for the inputs it tried, on `mj`'s model of the watch. Two states count as one when the app's own data is the same, so a bug that depends on the clock, the random seed or a timer's phase can hide. For most apps the states never run out, and a clean run means that nothing turned up in the time given. The `code` line names the functions that never ran.
+
+A verifier is also only as strict as the simulator under it. `fixtures/contracts` calls the drawing API with values at the edge (-1, 0, 0.5, 5000, NaN) in Garmin's simulator, and `test/contracts.test.ts` holds `mj` to the same answers. `bun tools/contracts.ts` collects them again.
 
 ## Measuring the real watch: `mj probe`
 

@@ -10,6 +10,8 @@ Each file proves one thing a user of `mj` relies on. Read [../SKILL.md](../SKILL
   - `fixtures/basic` is a language self-test that prints one line per check and `DONE`, and logs `KEY n` on a press.
   - `fixtures/hazards` has the general watch traps lint knows. Use `fixtures/perflint` for stack and loop rules, `fixtures/sound` for Audio firmware and `fixtures/weblint` for web rules.
   - `fixtures/semantics` is the language reference checked against Garmin.
+  - `fixtures/verify` has a crash, a broken rule and a freeze planted a few inputs deep.
+  - `fixtures/contracts` calls the drawing API with edge values, and `expected-garmin.txt` holds Garmin's answers.
   - `fixtures/unittests` holds `(:test)` functions with known verdicts.
   - `fixtures/findings` shows each perf finding on demand through `set view.…` knobs.
   - `fixtures/processes` is one app as app, background service and glance, with a storage `mode` for each scenario.
@@ -33,6 +35,7 @@ An H1 title and one paragraph, then four H2 sections in this order: `Sub-feature
 - [Debugging steps](./debugging.md): timeline, watch, inspect, call, break and checkpoint/restore.
 - [Garmin diff](./garmin-diff.md): `mj diff` against Garmin's simulator or a saved transcript.
 - [Unit tests](./unit-tests.md): `mj test` and its verdicts, which match Garmin's.
+- [Searching for crashes](./verify.md): `mj verify`, its findings and the rules in `invariants.ts`.
 - [Lint](./lint.md): API availability and static checks for problems that only show up on the watch.
 - [Background service, glance and notifications](./processes.md): the app's other two processes, plus the `expect` and `sheet` steps.
 - [Real watch](./real-watch.md): read-only checks of a plugged-in watch.

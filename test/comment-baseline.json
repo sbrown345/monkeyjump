@@ -121,6 +121,7 @@
     "src/tools/test-worker.ts": 1,
     "src/tools/test.ts": 2,
     "src/tools/unit-tests.ts": 6,
+    "src/tools/verify-state.ts": 1,
     "src/toybox/ant.ts": 4,
     "src/toybox/audio.ts": 2,
     "src/toybox/background.ts": 5,

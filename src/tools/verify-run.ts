@@ -1,0 +1,197 @@
+import type { InputDevice } from "./verify-inputs.ts";
+import { Session } from "../session.ts";
+import { resolvePath } from "../sim/debug.ts";
+import { readable } from "../sim/processes.ts";
+import { nanPath } from "./verify-state.ts";
+import { valueToJson, type CrashInfo, type SimOptions, type Simulator } from "../sim/sim.ts";
+
+export type Read = (path: string) => unknown;
+
+export interface VerifySpec {
+  setup?: string;
+  actions?: string[];
+  peers?: number;
+  invariants?: Record<string, (read: Read) => boolean>;
+}
+
+export interface Target {
+  prg: string;
+  opts: SimOptions;
+  spec: VerifySpec;
+  setup: string[];
+}
+
+export type FailureKind = "crash" | "invariant" | "frozen" | "trapped" | "simulator" | "warning";
+
+export interface Failure {
+  kind: FailureKind;
+  title: string;
+  where: string;
+  stack?: string[];
+}
+
+export const signature = (f: Failure) => `${f.kind}|${f.title.replace(/\d+(\.\d+)?/g, "N")}|${f.where}`;
+
+const MJ_GAPS = new Set(["Simulator Error", "Not Implemented in mj"]);
+const REPORTED_WARNINGS = new Set(["audio", "background", "data", "hazard", "input", "memory", "resource", "screen", "sensor", "timer", "touch"]);
+const BACKS_TO_LEAVE = 12;
+
+export interface Peak {
+  ops: number;
+  callback: string;
+  watchdog: number;
+  bytes: number;
+  memory: number;
+}
+
+export class Run {
+  readonly session: Session;
+  readonly steps: string[] = [];
+  failure: Failure | undefined;
+  readonly warnings = new Map<string, { failure: Failure; steps: string[] }>();
+
+  readonly peak: Peak;
+
+  constructor(private readonly target: Target, private readonly covered?: Uint8Array) {
+    this.session = new Session(target.prg, { ...target.opts, logFile: false, profileCode: covered !== undefined });
+    for (let i = 0; i < (target.spec.peers ?? 0); i++) this.session.addPeer(target.prg);
+    this.session.start();
+    const { vm } = this.session.sim;
+    this.peak = { ops: 0, callback: "", watchdog: vm.watchdogOpsPerCallback, bytes: 0, memory: this.session.sim.memoryLimit() };
+    for (const step of target.setup) this.apply(step);
+    this.check();
+  }
+
+  get over(): boolean {
+    return this.failure !== undefined;
+  }
+
+  get exited(): boolean {
+    return this.session.sim.exited;
+  }
+  step(step: string): boolean {
+    this.steps.push(step);
+    this.apply(step);
+    this.check();
+    return this.cover();
+  }
+
+  replay(steps: readonly string[]): this {
+    for (const s of steps) {
+      if (this.over) break;
+      this.step(s);
+    }
+    return this;
+  }
+  finish(device: InputDevice) {
+    if (this.over || this.exited || this.session.peers.length) return;
+    const nan = nanPath(this.session.sim);
+    if (nan) this.warn(`[nan] ${nan.replace(/\[\d+\]/g, "[N]")}`);
+    const top = this.session.sim.views.at(-1)?.view;
+    if (top && this.session.sim.isWatchFace(top)) return;
+    const frames = this.session.sim.frameCount;
+    const wakes = ["wait 1s", ...device.keys.filter((k) => k !== "back").map((k) => `press ${k}`), ...(device.touch ? [`tap ${device.width >> 1} ${device.height >> 1}`] : [])];
+    const drew = wakes.some((step) => {
+      this.probe(step);
+      return this.over || this.exited || this.session.sim.frameCount > frames;
+    });
+    if (!drew) {
+      this.failure = { kind: "frozen", title: "no button or tap draws a new frame", where: this.topView() };
+      return;
+    }
+    const ways = [...Array(BACKS_TO_LEAVE).fill("press back"), "hold up 1s", "press back", "press back"];
+    for (const step of ways) {
+      if (this.over || this.exited) return;
+      this.probe(step);
+    }
+    if (!this.over && !this.exited) this.failure = { kind: "trapped", title: "neither BACK nor MENU then BACK leaves the app", where: this.topView() };
+  }
+
+  private probe(step: string) {
+    this.apply(step);
+    this.apply("wait 400ms");
+    this.check();
+  }
+
+  private warn(title: string) {
+    const failure: Failure = { kind: "warning", title, where: "" };
+    const key = signature(failure);
+    if (!this.warnings.has(key)) this.warnings.set(key, { failure, steps: this.steps.slice() });
+  }
+
+  private topView(): string {
+    return this.session.sim.views.at(-1)?.view.cls.name ?? "no view";
+  }
+
+  private apply(step: string) {
+    if (this.over) return;
+    try {
+      this.session.step(step);
+    } catch (e) {
+      this.failure = { kind: "simulator", title: (e as Error).message, where: step.split(/\s/)[0]! };
+    }
+  }
+
+  private check() {
+    if (this.over) return;
+    for (const [i, s] of [this.session, ...this.session.peers].entries()) {
+      const { maxCb } = s.sim;
+      if (maxCb.ops > this.peak.ops) Object.assign(this.peak, { ops: maxCb.ops, callback: maxCb.label });
+      this.peak.bytes = Math.max(this.peak.bytes, s.sim.memoryUsed(), s.sim.peakHeap);
+      const crash = s.sim.crash ?? s.sim.sys.crashes[0]?.crash;
+      if (crash) {
+        this.failure = crashFailure(crash, i);
+        return;
+      }
+      for (const w of s.sim.reportedWarnings) {
+        if (!REPORTED_WARNINGS.has(w.kind)) continue;
+        this.warn(`[${w.kind}] ${w.text}`);
+      }
+    }
+    if (this.exited) return;
+    for (const [name, holds] of Object.entries(this.target.spec.invariants ?? {})) {
+      try {
+        if (!holds((path) => this.read(path))) this.failure = { kind: "invariant", title: name, where: this.topView() };
+      } catch (e) {
+        this.failure = { kind: "invariant", title: `${name}: ${(e as Error).message}`, where: this.topView() };
+      }
+      if (this.over) return;
+    }
+  }
+
+  private read(path: string): unknown {
+    const to = /^(\d+):\s*(.*)$/.exec(path);
+    const session = to ? [this.session, ...this.session.peers][Number(to[1]) - 1] : this.session;
+    if (!session) throw new Error(`no watch ${to![1]} in this run`);
+    return readable(valueToJson(resolvePath(session.sim, to ? to[2]! : path)));
+  }
+
+  private cover(): boolean {
+    if (!this.covered) return false;
+    let reachedNew = false;
+    for (const s of [this.session, ...this.session.peers]) reachedNew = markCovered(s.sim, this.covered) || reachedNew;
+    return reachedNew;
+  }
+}
+
+function markCovered(sim: Simulator, covered: Uint8Array): boolean {
+  const us = sim.vm.codeProfile?.bytecodeUs;
+  if (!us) return false;
+  let reachedNew = false;
+  for (let pc = 0; pc < covered.length; pc++) {
+    if (us[pc]! > 0 && covered[pc] === 0) {
+      covered[pc] = 1;
+      reachedNew = true;
+    }
+  }
+  return reachedNew;
+}
+
+function crashFailure(c: CrashInfo, watch: number): Failure {
+  return {
+    kind: MJ_GAPS.has(c.kind) ? "simulator" : "crash",
+    title: `${c.kind}: ${c.detail}${watch ? ` (watch ${watch + 1})` : ""}`,
+    where: c.stack[0] ?? c.during,
+    stack: c.stack,
+  };
+}

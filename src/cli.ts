@@ -90,6 +90,11 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
   mj diff <app.prg|dir> [script] [--secs 8] [--show] [--garmin-from FILE] [--json]
                                                  compare println output with Garmin's simulator (--garmin-from
                                                  re-checks a saved Garmin output without launching it; --show prints lines)
+  mj verify <app.prg|dir> [--secs 30] [--depth N] [--walk 40] [--spec FILE] [--actions "a;b"]
+          [--seed N] [--jobs N] [--state K=V] [--web routes.json] [--out FILE] [--json]
+                                                 look for a way to crash the app or break its invariants.ts:
+                                                 every input order up to a depth, then random walks. Prints the
+                                                 shortest script for each finding; exit 1 on a crash or broken invariant
   mj fuzz [--seed N] [--rounds 5] [--cases 250]  random Monkey C cases, compared with Garmin's simulator
   mj fuzz watch                                  build MJ Probe's fuzz stage (every operator, method and
                                                  format on edge values), calibrated on both simulators
@@ -240,7 +245,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "tests", "tilt", "webmcp", "no-webmcp", "draws"]);
-const VALUE_FLAGS = new Set(["at", "watches", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
+const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -435,8 +440,8 @@ async function testBuild(target: string, device: string, wanted: boolean, tryDev
   return undefined;
 }
 
-const APP_COMMANDS = new Set(["build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
-const RUNS_A_PRG = new Set(["run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
+const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
+const RUNS_A_PRG = new Set(["verify", "run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
 const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "device"]);
 const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
@@ -972,6 +977,29 @@ async function main() {
         }
         if (!r.setupError) console.log(`\n${r.ok ? "PASSED" : "FAILED"} (passed=${r.passed}, failed=${r.failed}, errors=${r.errors}): ${r.results.length} tests on ${r.jobs} workers in ${(r.ms / 1000).toFixed(1)} s${r.build ? ` (build ${(r.build.ms / 1000).toFixed(1)} s)` : ""}`);
       }
+      process.exitCode = r.ok ? 0 : 1;
+      return;
+    }
+    case "verify": {
+      const { printVerify, saveVerify, specFor, verify } = await import("./tools/verify.ts");
+      const at = pos[0] ?? ".";
+      const prg = (await buildFlag(at, device, flags)) ?? Session.resolvePrg(at);
+      const count = (name: string, min: number) => (flags[name] === undefined ? undefined : wholeFlag(name, flags[name], min));
+      const r = await verify({
+        prg,
+        device,
+        sim: { ...appFlags({ ...flags, seed: false }), deviceId: device },
+        specFile: specFor(at, flags.spec === undefined ? undefined : String(flags.spec)),
+        actions: typeof flags.actions === "string" ? splitSteps(flags.actions) : undefined,
+        depth: count("depth", 0),
+        walkLength: count("walk", 0),
+        secs: count("secs", 1),
+        jobs: count("jobs", 1),
+        seed: count("seed", 0),
+      });
+      const out = saveVerify(r, prg, flags.out as string | undefined);
+      if (json) console.log(JSON.stringify(r, null, 2));
+      else printVerify(r, prg, out);
       process.exitCode = r.ok ? 0 : 1;
       return;
     }
