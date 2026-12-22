@@ -7,6 +7,7 @@ import { lint } from "../src/lint/lint.ts";
 import { Session } from "../src/session.ts";
 import type { FrameRec } from "../src/sim/sim.ts";
 import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
+import { foldSmall, heapUse } from "../src/web/debug/heap.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
 import { CODE, costsAgainst, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
 import { evaluate, pathTo, reading, text } from "../src/web/debug/values.ts";
@@ -103,6 +104,29 @@ test("the page carries what mj lint finds, with places its own files can open", 
   expect(found.length).toBeGreaterThan(5);
   expect(found.map((f) => [f.severity, f.rule, f.message])).toEqual(told.map((f) => [f.severity, f.rule, f.message]));
   for (const { at } of found) for (const place of at?.split(", ") ?? []) expect(files).toHaveProperty([place.split(":")[0]!]);
+});
+
+test("app memory adds up by holder and leaves the app as it was, and what leaked is named", async () => {
+  const { sim, run } = open();
+  run(400);
+  const before = [sim.clock, sim.vm.ops, screenHash(sim)], use = heapUse(sim), sum = (parts: { bytes: number }[]) => parts.reduce((t, p) => t + p.bytes, 0);
+  expect([sim.clock, sim.vm.ops, screenHash(sim)]).toEqual(before);
+  expect(use.used).toBe(sim.memoryUsed());
+  expect(sum(use.holders)).toBe(use.used);
+  const { code, data } = sim.loadedBytes();
+  expect(sum(use.kinds)).toBe(use.used - code - data - sim.mem.base);
+  expect(use.holders.map((p) => p.name)).toContain("view");
+
+  const leaks = await buildAsync(join(import.meta.dir, "..", "fixtures", "leaks"), { out: join(tmp, "Leak.prg") });
+  if (!leaks.ok) throw new Error(leaks.raw);
+  const s = new Session(leaks.prg!, { logFile: false }).start();
+  s.run("wait 8s");
+  const leaked = heapUse(s.sim).holders.filter((p) => p.name.split(".")[0] === "leaked");
+  expect(sum(leaked)).toBe(s.sim.leakedHeap);
+}, 60_000);
+
+test("a field too small for its own row counts towards the object that holds it", () => {
+  expect(foldSmall(new Map([["view", 5], ["view.a", 100], ["view.a.b", 3], ["view.a.c", 50], ["view.d", 2]]), 10)).toEqual([{ name: "view", bytes: 7 }, { name: "view.a", bytes: 103 }, { name: "view.a.c", bytes: 50 }]);
 });
 
 const frame = (n: number, startUs: number, us: number, nativeUs: Record<string, number> = {}): FrameRec => ({ n, startUs, us, end: startUs + us, bytecodeUs: us - Object.values(nativeUs).reduce((a, b) => a + b, 0), nativeUs, ops: 0 });

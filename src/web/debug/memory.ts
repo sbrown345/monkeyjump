@@ -2,6 +2,7 @@ import type { Canvas } from "../../gfx/canvas.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import type { HeldBitmap } from "./bitmaps.ts";
 import { button, h, hue, kb, paintPixels } from "./dom.ts";
+import { HeapView } from "./heap.ts";
 import { PaletteView } from "./palette.ts";
 import type { Shot } from "./recorder.ts";
 
@@ -15,11 +16,12 @@ interface Tile {
 const poolText = (bytes: number, pool: number | undefined) => `${kb(bytes)}${pool ? ` of ${kb(pool)}` : ""}`;
 
 export class MemoryTab {
-  private wall = h("div", { className: "wall" });
+  private heap = new HeapView();
+  private wall = h("div");
   private meter = h("div", { className: "meter" });
   private head = h("div", { className: "sum" });
   private big = h("div", { className: "big", hidden: true });
-  readonly body = h("div", { className: "memory" }, h("div", {}, this.head, this.meter), this.wall, this.big);
+  readonly body = h("div", { className: "memory" }, h("div", {}, this.heap.head, this.head, this.meter), h("div", { className: "wall" }, this.heap.body, this.wall), this.big);
   private tiles = new Map<Canvas, Tile>();
   private shape = "";
   private palette: PaletteView | null = null;
@@ -30,7 +32,8 @@ export class MemoryTab {
 
   show(shot: Shot | null) {
     this.palette?.refresh();
-    const held = this.held(), pool = this.sim().profile.graphicsPool;
+    this.heap.show(this.sim());
+    const held = this.held(), { leakedPool, profile: { graphicsPool: pool } } = this.sim();
     const groups = new Map<string, HeldBitmap[]>();
     for (const b of held.values()) groups.set(b.holder, [...(groups.get(b.holder) ?? []), b]);
     const size = (list: HeldBitmap[]) => list.reduce((t, b) => t + b.bytes, 0);
@@ -56,7 +59,7 @@ export class MemoryTab {
       t.root.classList.toggle("swapped", !!shot?.repainted.has(canvas));
       if (t.version !== canvas.version) { t.version = canvas.version; paintPixels(t.canvas, canvas); }
     }
-    this.head.replaceChildren(h("b", { textContent: `${held.size} pictures and buffers, ${poolText(total, pool)} of graphics memory.` }), ` This frame used ${lit}. `,
+    this.head.replaceChildren(h("b", { textContent: `${held.size} pictures and buffers, ${poolText(total, pool)} of graphics memory.` }), leakedPool ? ` Leaked buffers take ${kb(leakedPool)} more.` : "", ` This frame used ${lit}. `,
       h("span", { className: "key used" }, "used now"), h("span", { className: "key swapped" }, "palette swapped"), h("span", { className: "key built" }, "drawn into"));
   }
 

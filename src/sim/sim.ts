@@ -52,7 +52,9 @@ import { fireTemporal, newAppSystem, SERVICE_LIMIT_US, type AppSystem, type Noti
 // Advisory threshold for spotting allocation loops, independent of the device profile.
 const RENDER_ARRAY_WARNING_COUNT = 24;
 const ALLOC_CHECK_BYTES = 32 * 1024;
-const LABEL_DEPTH = 4;
+const HOLDER_DEPTH = 4;
+export const LEAKED = "leaked";
+export type HeapVisitor = (holder: string, kind: string, bytes: number) => void;
 const TAP_US = 100_000;
 const KEY_HOLD_US = 600_000;
 const ZONE_SLIP_PX = 12;
@@ -1661,15 +1663,19 @@ export class Simulator implements SimHost {
 
   // App memory: code + data + everything reachable from the roots of the
   // app, with per-kind sizes from MEM_SIZES.
-  memoryUsed(): number {
-    const loaded = this.vm.scope ? this.vm.scope.code + this.vm.scope.data : (this.prg.extCodeBase ?? this.prg.code.length) + this.prg.data.length;
-    const used = loaded + this.mem.base + this.heapWalk();
+  memoryUsed(each?: HeapVisitor): number {
+    const { code, data } = this.loadedBytes();
+    const used = code + data + this.mem.base + this.heapWalk(each);
     if (used > this.peakHeap) this.peakHeap = used;
     return used;
   }
 
-  heapWalk(bytesByRoot?: Map<string, number>): number {
-    return this.walk(bytesByRoot, []).heap;
+  loadedBytes(): { code: number; data: number } {
+    return this.vm.scope ?? { code: this.prg.extCodeBase ?? this.prg.code.length, data: this.prg.data.length };
+  }
+
+  heapWalk(each?: HeapVisitor): number {
+    return this.walk(each, []).heap;
   }
 
   graphicsPoolLive(): number {
@@ -1737,15 +1743,15 @@ export class Simulator implements SimHost {
 
   private *roots(): Generator<[Value, string]> {
     const vm = this.vm;
-    for (const m of vm.moduleByOffset.values()) for (const [k, v] of m.members) if (!isFn(v)) yield [v, `${m.path}.${vm.symName(k)}`];
-    for (const c of vm.classByOffset.values()) for (const [k, v] of c.members) if (!isFn(v)) yield [v, `${c.name}.${vm.symName(k)}`];
     yield [this.app, "app"];
-    yield [this.service, "service"];
-    yield [this.notificationCallback, "notifications"];
     for (const v of this.views) {
       yield [v.view, "view"];
       yield [v.delegate, "delegate"];
     }
+    for (const m of vm.moduleByOffset.values()) for (const [k, v] of m.members) if (!isFn(v)) yield [v, `${m.path}.${vm.symName(k)}`];
+    for (const c of vm.classByOffset.values()) for (const [k, v] of c.members) if (!isFn(v)) yield [v, `${c.name}.${vm.symName(k)}`];
+    yield [this.service, "service"];
+    yield [this.notificationCallback, "notifications"];
     for (const t of this.timers) {
       yield [t.obj, "timers"];
       yield [t.cb, "timers"];
@@ -1758,74 +1764,72 @@ export class Simulator implements SimHost {
     }
   }
 
-  private walk(by: Map<string, number> | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number } {
+  // Breadth first, so a visitor hears of each value under its shortest path.
+  private walk(each: HeapVisitor | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number } {
+    const { vm, mem } = this;
     const seen = new Set<object>();
     const held = new Map<object, number>(), referenced = new Map<object, number>();
     const charge = (n: { canvas?: object; poolBytes?: number } | undefined, by: Map<object, number>) => {
       if (n?.poolBytes && n.canvas) by.set(n.canvas, n.poolBytes);
     };
-    let bytes = 0;
-    const stack: unknown[] = [];
-    const labels: string[] = [];
-    const vm = this.vm;
-    let label = "";
-    const push = (v: unknown, l = label) => {
-      if (v === null || v === undefined) return;
-      stack.push(v);
-      if (by) labels.push(l);
+    const queue: unknown[] = [], holders: string[] = [];
+    const push = (v: unknown, holder: string) => {
+      if (v === null || v === undefined || typeof v === "number" || typeof v === "boolean") return;
+      queue.push(v);
+      if (each) holders.push(holder);
     };
-    for (const [v, from] of this.roots()) push(v, from);
-    for (const v of extraRoots) push(v, "new");
-    for (const v of leaked) push(v, "leaked");
-    let before = 0;
-    while (stack.length) {
-      if (by) {
-        if (label) by.set(label, (by.get(label) ?? 0) + bytes - before);
-        before = bytes;
-        label = labels.pop()!;
-      }
-      const v = stack.pop();
-      if (isStr(v)) {
-        bytes += this.mem.string + v.length;
-        continue;
-      }
-      if (typeof v !== "object" || v === null) continue;
-      if (seen.has(v)) continue;
+    const visit = (v: unknown, holder: string): number => {
+      if (isStr(v)) return mem.string + v.length;
+      if (typeof v !== "object" || v === null || seen.has(v)) return 0;
       seen.add(v);
       if (Array.isArray(v)) {
-        bytes += heapBlock(this.mem.array + this.mem.slot * v.length);
-        for (const x of v) push(x);
-      } else if (v instanceof Uint8Array) bytes += this.mem.array + v.length;
-      else if (v instanceof MDict) {
-        bytes += this.mem.dict + this.mem.dictEntry * v.size;
+        for (const x of v) push(x, holder);
+        return heapBlock(mem.array + mem.slot * v.length);
+      }
+      if (v instanceof Uint8Array) return mem.array + v.length;
+      if (v instanceof MDict) {
         for (const [k, x] of v.entries()) {
-          push(k);
-          push(x);
+          push(k, holder);
+          push(x, holder);
         }
-      } else if (v instanceof MObj) {
-        bytes += this.mem.object + this.mem.slot * v.f.size;
-        const named = by && label.split(".").length < LABEL_DEPTH;
-        for (const [k, x] of v.f) push(x, named ? `${label}.${vm.symName(k)}` : label);
+        return mem.dict + mem.dictEntry * v.size;
+      }
+      if (v instanceof MObj) {
+        const named = each && holder.split(".").length < HOLDER_DEPTH;
+        for (const [k, x] of v.f) push(x, named ? `${holder}.${vm.symName(k)}` : holder);
         const n = v.nat;
         charge(n, held);
         // A BufferedBitmapReference's bitmap: its pixels, not its heap (bufferedBitmapRef covers that).
         if (n?.ref instanceof MObj) charge(n.ref.nat, referenced);
-        if (n?.canvas && n.kind === "buffered") bytes += this.mem.bufferedBitmap;
-        // Garmin's simulator charges a BufferedBitmapReference and its .get() bitmap separately.
-        if (v.cls.path === BUFFERED_REF) bytes += this.mem.bufferedBitmapRef;
         // Resource bitmaps' pixels live in the graphics pool, not the heap.
-        if (n?.layout) push(n.layout);
-        if (Array.isArray(n?.items)) for (const it of n.items) push(it);
-      } else if (v instanceof MMethod) {
-        bytes += this.mem.method;
-        push(v.self);
-      } else if (v instanceof MLong || v instanceof MDouble) bytes += this.mem.boxed;
-    }
-    if (by && label) by.set(label, (by.get(label) ?? 0) + bytes - before);
+        if (n?.layout) push(n.layout, holder);
+        if (Array.isArray(n?.items)) for (const it of n.items) push(it, holder);
+        // Garmin's simulator charges a BufferedBitmapReference and its .get() bitmap separately.
+        return mem.object + mem.slot * v.f.size + (n?.canvas && n.kind === "buffered" ? mem.bufferedBitmap : 0) + (v.cls.path === BUFFERED_REF ? mem.bufferedBitmapRef : 0);
+      }
+      if (v instanceof MMethod) {
+        push(v.self, holder);
+        return mem.method;
+      }
+      return v instanceof MLong || v instanceof MDouble ? mem.boxed : 0;
+    };
+    let heap = 0, next = 0;
+    const visitQueue = () => {
+      for (; next < queue.length; next++) {
+        const v = queue[next], holder = holders[next] ?? "", bytes = visit(v, holder);
+        heap += bytes;
+        if (each && bytes) each(holder, kindOf(v), bytes);
+      }
+    };
+    for (const [v, from] of this.roots()) push(v, from);
+    for (const v of extraRoots) push(v, "new");
+    visitQueue();
+    for (const v of leaked) push(v, LEAKED);
+    visitQueue();
     const total = (by: Map<object, number>) => [...by.values()].reduce((sum, b) => sum + b, 0);
     for (const canvas of held.keys()) referenced.delete(canvas);
     const referenceOnly = total(referenced);
-    return { heap: bytes, pool: total(held) + referenceOnly, referenceOnly };
+    return { heap, pool: total(held) + referenceOnly, referenceOnly };
   }
 
   private deliverSensorBatch() {
@@ -2445,6 +2449,8 @@ export function jsonToValue(j: unknown): Value {
   else for (const [k, v] of Object.entries(o)) d.put(k, jsonToValue(v));
   return d;
 }
+
+const kindOf = (v: unknown) => isStr(v) ? "String" : Array.isArray(v) ? "Array" : v instanceof Uint8Array ? "ByteArray" : v instanceof MDict ? "Dictionary" : v instanceof MObj ? v.cls.name : v instanceof MMethod ? "Method" : v instanceof MLong ? "Long" : "Double";
 
 // Approximate object sizes in bytes. Taken from Garmin's simulator running
 // the probe's memory test (200 objects = 22928 B, 200 array slots = 1024 B,

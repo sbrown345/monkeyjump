@@ -1177,9 +1177,9 @@ describe("hazards fixture", () => {
     const bytes = (keepRef: boolean) => Number((s.run(`call app.bufferedBitmapBytes ${keepRef}`)[0]?.output as { result?: unknown }).result);
     expect(Math.abs(bytes(false) - 148)).toBeLessThan(15);
     expect(Math.abs(bytes(true) - 448)).toBeLessThan(15);
-    const byRoot = new Map<string, number>();
-    const total = s.sim.heapWalk(byRoot);
-    expect([...byRoot.values()].reduce((a, b) => a + b, 0)).toBe(total);
+    let told = 0;
+    const total = s.sim.heapWalk((_holder, _kind, bytes) => { told += bytes; });
+    expect(told).toBe(total);
   });
 
   test("graphics pool capacity agrees with Garmin's simulator for narrow, full-alpha and indexed rows", () => {
