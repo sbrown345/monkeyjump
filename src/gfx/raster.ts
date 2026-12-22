@@ -298,7 +298,7 @@ export class Raster {
     const cv = this.cv, q = this.quant, owner = cv.owner;
     const t = p.tex!;
     const tw = t.bmp.w, th = t.bmp.h;
-    let v = (y - by - t.oy) % th;
+    let v = (y - by + t.oy) % th;
     if (v < 0) v += th;
     const sRow = (v | 0) * tw;
     const is565 = !this.copying && q !== null && q[0] === 5 && q[1] === 6 && q[2] === 5;
@@ -306,7 +306,7 @@ export class Raster {
     const qpx = screenQuantPx(t.bmp, qc, is565);
     const px = cv.px;
     const intOx = (t.ox | 0) === t.ox;
-    let u = (xa - bx - t.ox) % tw;
+    let u = (xa - bx + t.ox) % tw;
     if (u < 0) u += tw;
     if (intOx) u = u | 0;
     const rowOff = y * cv.w;

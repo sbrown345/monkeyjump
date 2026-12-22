@@ -36,12 +36,12 @@ Blender photographs each wall, roof and tree straight on, and keeps the colour o
 
 | Scene | Script | fps | p50 | p95 |
 | --- | --- | --- | --- | --- |
-| The tour | `wait 40s` | 17.8 | 56.0 ms | 70.1 ms |
-| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.6 | 43.1 ms | 58.7 ms |
-| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.7 | 64.9 ms | 90.8 ms |
+| The tour | `wait 40s` | 17.2 | 56.0 ms | 74.1 ms |
+| Walking, with a short turn | `wait 7s; press enter; press up; wait 4500ms; tap 390 330; wait 5s` | 21.4 | 44.0 ms | 61.0 ms |
+| Walking and turning, finger resting | `wait 7s; press enter; press up; wait 1500ms; drag 390 233 390 233 3000` | 13.7 | 65.9 ms | 85.9 ms |
 | Walking and turning, finger sliding | `wait 7s; press enter; press up; wait 1500ms; drag 380 180 395 185 3000` | 8.4 | 76.3 ms | 129.7 ms |
-| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 16.1 | 60.2 ms | 82.6 ms |
-| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.5 | 74.8 ms | 107.7 ms |
+| Flying | `wait 7s; press enter; press up; wait 2500ms; press enter; wait 400ms; press enter; wait 2500ms` | 16.0 | 61.1 ms | 80.2 ms |
+| Standing with the whole town in view | `wait 7s; press enter; wait 11s` | 12.2 | 75.7 ms | 109.6 ms |
 
 The town was meant to reach 20 fps on foot and does so only where few houses are in view. Bytecode takes about half of each frame, and the strips of the floor the largest part of the rest.
 
@@ -51,7 +51,7 @@ Drawing comes first in `onUpdate` and the game's logic after it, so that the GPU
 
 ## What to know
 
-- **Memory.** The buffers stay under 85% of the watch's 8 MB graphics pool. Above that, `mj` warns that drawing a resource may restart the watch. Garmin's simulator has 3 MB, so there the app stops while it loads.
+- **Memory.** The buffers stay under 85% of the watch's 8 MB graphics pool. Above that, `mj` warns that drawing a resource may restart the watch. Garmin's simulator has 3 MB, so there the app stops while it loads. A town cut down to fit runs there, with pale boxes round the trees and lamps, because that simulator multiplies clear pixels by its own rule.
 - **Seams.** A thin dark line shows along the diagonal of a wall in `mj`, where the edge of one triangle fades out. How the watch blends such an edge hasn't been measured.
 - **Size.** The release PRG is 7.7 MB, most of it paint.
 

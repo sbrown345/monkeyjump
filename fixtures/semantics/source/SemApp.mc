@@ -624,6 +624,12 @@ class SemView extends WatchUi.View {
         var pal = Graphics.createBufferedBitmap({ :width => 20, :height => 20, :palette => [Graphics.COLOR_BLACK, Graphics.COLOR_RED] }).get();
         try { dc.drawBitmap2(10, 10, pal, null); p("dbm2.palNull", "ok"); } catch (e) { p("dbm2.palNull", exName(e)); }
         try { dc.drawBitmap2(10, 10, pal, {}); p("dbm2.palEmpty", "ok"); } catch (e) { p("dbm2.palEmpty", exName(e)); }
+        var offs = [0, 19, 20, -1];
+        for (var i = 0; i < offs.size(); i++) {
+            try { new Graphics.BitmapTexture({ :bitmap => bmp, :offsetX => offs[i] }); p("tex.offsetX" + offs[i], "ok"); } catch (e) { p("tex.offsetX" + offs[i], exName(e) + " " + e.getErrorMessage()); }
+            try { new Graphics.BitmapTexture({ :bitmap => bmp, :offsetY => offs[i] }); p("tex.offsetY" + offs[i], "ok"); } catch (e) { p("tex.offsetY" + offs[i], exName(e) + " " + e.getErrorMessage()); }
+            try { new Graphics.BitmapTexture({ :bitmap => bmp }).setOffset(offs[i], offs[i]); p("tex.setOffset" + offs[i], "ok"); } catch (e) { p("tex.setOffset" + offs[i], exName(e)); }
+        }
         var pts = [];
         for (var i = 0; i < 65; i++) { pts.add([233 + 100 * Math.cos(i * 0.0966), 233 + 100 * Math.sin(i * 0.0966)]); }
         try { dc.fillPolygon(pts); p("poly.65", "ok"); } catch (e) { p("poly.65", exName(e)); }

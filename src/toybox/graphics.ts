@@ -910,7 +910,14 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const b = bitmapOf(typeof src === "number" ? loadResource(vm, sim, src) : src);
       // Paletted sources work here on the fenix 9 Pro: an 8-bit resource and
       // a paletted BufferedBitmap both fill fine (probe bitmapFormats, paletteOps).
-      (self as MObj).nat = { tex: { bmp: b.canvas, buffered: b.kind === "buffered", ox: get("offsetX") === null ? 0 : toNum(get("offsetX")), oy: get("offsetY") === null ? 0 : toNum(get("offsetY")) } };
+      const offset = (key: string, axis: string, side: string, size: number) => {
+        const value = get(key);
+        const by = value === null ? 0 : toNum(value);
+        if (by < 0) vm.throwException("Toybox.Lang.InvalidValueException", `The ${axis} offset should not be a negative value`);
+        if (by >= size) vm.throwException("Toybox.Lang.InvalidValueException", `The ${axis} offset should not exceed bitmap ${side}`);
+        return by;
+      };
+      (self as MObj).nat = { tex: { bmp: b.canvas, buffered: b.kind === "buffered", ox: offset("offsetX", "x", "width", b.canvas.w), oy: offset("offsetY", "y", "height", b.canvas.h) } };
       return null;
     },
     setOffset: (_vm, self, a) => {

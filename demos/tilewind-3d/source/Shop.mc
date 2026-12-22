@@ -22,8 +22,8 @@ class Shop {
     private var mTempDc as Graphics.Dc = mTemp.getDc();
     private var mLit as Picture = newPicture(TEMP_SIDE, TEMP_SIDE);
     private var mLitDc as Graphics.Dc = mLit.getDc();
-    private var mHalf as Picture = newPicture(TEMP_SIDE / 2, TEMP_SIDE / 2);
-    private var mHalfDc as Graphics.Dc = mHalf.getDc();
+    private var mPlain as Picture = newPicture(TEMP_SIDE, TEMP_SIDE);
+    private var mPlainDc as Graphics.Dc = mPlain.getDc();
     private var mMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mSlice as { :bitmapX as Number, :bitmapY as Number, :bitmapWidth as Number, :bitmapHeight as Number, :transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode };
     private var mWhole as { :transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode };
@@ -35,7 +35,6 @@ class Shop {
     private var mLarge as Boolean = false;
     private var mPart as Number = 0;
     private var mPieces as Array<Picture> = [] as Array<Picture>;
-    private var mTextures as Array<Graphics.BitmapTexture> = [] as Array<Graphics.BitmapTexture>;
 
     function initialize() {
         mSlice = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 1, :bitmapHeight => 1, :transform => mMatrix, :filterMode => Graphics.FILTER_MODE_BILINEAR};
@@ -81,11 +80,10 @@ class Shop {
         dc.setBlendMode(Graphics.BLEND_MODE_DEFAULT);
     }
 
-    // Paints something with holes in it, under the light laid on mLit. The light goes on last because it is opaque:
-    // what a clear pixel of a multiplying bitmap does on the watch isn't measured.
+    // Paints something with holes in it, under the light laid on mLit. The holes stay clear because the watch multiplies
+    // alpha too. Garmin's simulator fills them with the light (WATCH-PERF.md, blend modes).
     private function paintCut(dc as Graphics.Dc, x as Number, y as Number, which as Number) as Void {
-        dc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
-        dc.clear();
+        clean(dc);
         dc.drawBitmap(x, y, WatchUi.loadResource(paints[which]) as WatchUi.BitmapResource);
         dc.setBlendMode(Graphics.BLEND_MODE_MULTIPLY);
         dc.drawBitmap(x, y, mLit);
@@ -160,16 +158,16 @@ class Shop {
         var l = face.light;
         light(mLitDc, l[0], l[1], l[2], l[3], 0.0, 0.0, wide.toFloat() / l[2], face.high.toFloat() / l[3]);
         paintCut(mTempDc, 0, 0, face.paint);
-        mTextures = [new Graphics.BitmapTexture({:bitmap => large ? mTemp : mHalf})] as Array<Graphics.BitmapTexture>;
-        for (var k = 1; large && k < face.columns; k++) {
-            mTextures.add(new Graphics.BitmapTexture({:bitmap => mTemp, :offsetX => -k * face.cell, :offsetY => 0}));
-        }
         if (!large) {
-            mHalfDc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
-            mHalfDc.clear();
+            clean(mPlainDc);
             mMatrix.setMatrix([face.smallWide.toFloat() / wide, 0.0, 0.0, 0.0, face.smallHigh.toFloat() / face.high, 0.0]);
-            mHalfDc.drawBitmap2(0, 0, mTemp, mWhole);
+            mPlainDc.drawBitmap2(0, 0, mTemp, mWhole);
         }
+    }
+
+    private function clean(dc as Graphics.Dc) as Void {
+        dc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
+        dc.clear();
     }
 
     private function carryOn() as Void {
@@ -180,16 +178,18 @@ class Shop {
         var triangles = face.whole ? 1 : columns * 2;
         var out = newPicture(wide, high);
         var dc = out.getDc();
-        var from = mLarge ? mTemp : mHalf;
-        dc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
-        dc.clear();
+        clean(dc);
         if (face.whole) {
-            dc.drawBitmap(0, 0, from);
+            dc.drawBitmap(0, 0, mLarge ? mTemp : mPlain);
         } else {
+            if (mLarge && mPart % 2 == 0) {
+                clean(mPlainDc);
+                mPlainDc.drawBitmap(-mPart / 2 * wide, 0, mTemp);
+            }
             // The two overlap a little. Both reach every side, because a texture starts where the polygon does.
             var overWide = 1 + wide / 50.0;
             var overHigh = 1 + high / 50.0;
-            dc.setFill(mTextures[mPart / 2]);
+            dc.setFill(new Graphics.BitmapTexture({:bitmap => mPlain}));
             dc.fillPolygon((mPart % 2 == 0
                 ? [[0, 0], [wide, 0], [wide, overHigh], [overWide, high], [0, high]]
                 : [[wide, high], [0, high], [0, high - overHigh], [wide - overWide, 0], [wide, 0]]) as Array<Graphics.Point2D>);

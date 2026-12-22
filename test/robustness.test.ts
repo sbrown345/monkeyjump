@@ -62,6 +62,14 @@ test("a source rectangle wider than the bitmap draws nothing past its edge", () 
   expect([...dst.px.subarray(0, 4)]).toEqual([0xff000001, 0xff000002, 0xff000000, 0xff000000]);
 });
 
+test("a texture's offset is the point of the bitmap that lands on the shape's corner", () => {
+  const bmp = new Canvas(4, 2);
+  bmp.px.set([0xff000001, 0xff000002, 0xff000003, 0xff000004, 0xff000005, 0xff000006, 0xff000007, 0xff000008]);
+  const dst = new Canvas(4, 1);
+  new Raster(dst).fill([[1, 0, 3, 0, 3, 1, 1, 1]], { color: 0xffffffff, tex: { bmp, ox: 1, oy: 1 } });
+  expect([...dst.px]).toEqual([0xff000000, 0xff000006, 0xff000007, 0xff000000]);
+});
+
 test("--wall-clock keeps an app that redraws continuously to real time", () => {
   const dir = join(import.meta.dir, "..", "demos", "raycrawl");
   const prg = join(dir, "bin", "Ray.prg");

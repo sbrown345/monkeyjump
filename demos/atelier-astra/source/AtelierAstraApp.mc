@@ -335,7 +335,7 @@ class Gallery extends WatchUi.View {
             var t = now / (i == 0 ? 10 : 14) + i * 241;
             var y = t % 466;
             var x = 115 + i * 195 + SINE[(t / 2) & 255] / 24 + ((t / 466) * 37) % 65;
-            glass.setOffset(10 - x + (i == 0 ? 9 : -8), 23 - y);
+            glass.setOffset(x - 10 - (i == 0 ? 9 : -8), y - 23);
             dc.fillCircle(x, y, 10);
             dc.drawBitmap(x - 12, y - 12, rim);
         }
