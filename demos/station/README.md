@@ -10,12 +10,13 @@ Everything is in [`source/StationView.mc`](source/StationView.mc):
 - **Faceted hands.** Each hand is a few `fillPolygon` calls in a light and a dark shade, which reads as metal without any bitmaps.
 - **Low power.** `onEnterSleep` and `onExitSleep` switch to a dim palette and hollow hands and drop the seconds hand, then call `requestUpdate`.
 - **Burn-in.** An always-on AMOLED screen wears where it stays lit, so on a watch that sets `requiresBurnInProtection` the sleeping dial never rests on the same pixels:
-  - `moveCentre` moves the whole dial up to 9 pixels each way, to a new place every minute.
-  - The date spends two minutes below the centre, then two above it. It is wide enough that a small move would leave most of it on itself.
+  - `sleepRadius` draws the dial a pixel smaller each minute until it is 12% smaller, then a pixel larger again. The centre stays where it is, so the hands point true and the time reads the same. Moving the whole dial sideways would spread the wear further, but the hands would no longer turn around the middle of the watch.
+  - The hour marks are short, because they move along their own length and a long one would stay on itself.
+  - The date is on the other side of the centre from the minute hand, so it changes places every half hour and that hand never crosses it.
   - The hands start a little way out, because everything overlaps at the hub.
   - `restRows` blacks out every other row and swaps the rows each minute, so no pixel is lit for two minutes in a row.
 
-Over a simulated day asleep, the busiest pixel is lit 21% of the time. With a dial that stands still, the hour marks and the date are lit 100% of it. The face uses 0.5% of the screen's luminance, against Garmin's limit of 10%.
+Over a simulated day asleep, the busiest pixel is lit 32% of the time. With a dial that stands still, the hour marks and the date are lit 100% of it. The face uses 0.5% of the screen's luminance, against Garmin's limit of 10%.
 
 ## Run it
 

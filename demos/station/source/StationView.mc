@@ -13,6 +13,7 @@ const GILT_DEEP = 0x6E5020;
 const SIGNAL_RED = 0xD8261C;
 const SLEEP_IVORY = 0xB8AC96;
 const SLEEP_GILT = 0x8A6A30;
+const SLEEP_INWARDS = 0.12;
 
 class StationView extends WatchUi.WatchFace {
     var mSleep = false;
@@ -107,16 +108,13 @@ class StationView extends WatchUi.WatchFace {
         var hourAngle = ((hour % 12) * 60 + min) * Math.PI / 360.0;
         var minuteAngle = (min * 60 + sec) * Math.PI / 1800.0;
 
-        mCx = dc.getWidth() / 2;
-        mCy = dc.getHeight() / 2;
         if (mSleep) {
             if (!mBurnsIn) {
-                drawSleep(dc, weekday, day, 0.34, hourAngle, minuteAngle);
+                drawSleep(dc, mR, weekday, day, 0.34, hourAngle, minuteAngle);
                 return;
             }
             var minute = Time.now().value() / 60;
-            moveCentre(minute);
-            drawSleep(dc, weekday, day, minute / 2 % 2 == 0 ? 0.34 : -0.34, hourAngle, minuteAngle);
+            drawSleep(dc, sleepRadius(minute), weekday, day, min < 15 || min >= 45 ? 0.34 : -0.34, hourAngle, minuteAngle);
             restRows(dc, minute % 2);
             return;
         }
@@ -205,10 +203,9 @@ class StationView extends WatchUi.WatchFace {
         dc.fillCircle(mCx, mCy, r * 0.026);
     }
 
-    // 17 and 19 share no factor, so the dial stands in 323 different places before it repeats one.
-    function moveCentre(minute as Number) as Void {
-        mCx += minute * 5 % 17 - 8;
-        mCy += minute * 9 % 19 - 9;
+    function sleepRadius(minute as Number) as Float {
+        var most = (mR * SLEEP_INWARDS).toNumber();
+        return mR - (minute % (2 * most) - most).abs();
     }
 
     function restRows(dc as Graphics.Dc, first as Number) as Void {
@@ -218,16 +215,15 @@ class StationView extends WatchUi.WatchFace {
         }
     }
 
-    function drawSleep(dc as Graphics.Dc, weekday as String, day as String, dateY as Float, hourAngle as Float, minuteAngle as Float) as Void {
-        var r = mR;
+    function drawSleep(dc as Graphics.Dc, r as Float, weekday as String, day as String, dateY as Float, hourAngle as Float, minuteAngle as Float) as Void {
         dc.setColor(SLEEP_GILT, Graphics.COLOR_TRANSPARENT);
         for (var i = 0; i < 12; i++) {
-            dc.fillPolygon(handShape(i * Math.PI / 6.0, r * 0.80, r * 0.93, r * 0.008, r * 0.008));
+            dc.fillPolygon(handShape(i * Math.PI / 6.0, r * 0.87, r * 0.93, r * 0.010, r * 0.010));
         }
-        drawDate(dc, weekday, day, mCy + mR * dateY, SLEEP_GILT, SLEEP_IVORY);
+        drawDate(dc, weekday, day, mCy + r * dateY, SLEEP_GILT, SLEEP_IVORY);
         dc.setPenWidth(2);
-        sleepHand(dc, handShape(hourAngle, r * 0.12, r * 0.53, r * 0.046, r * 0.036));
-        sleepHand(dc, handShape(minuteAngle, r * 0.12, r * 0.86, r * 0.036, r * 0.024));
+        sleepHand(dc, handShape(hourAngle, r * 0.06, r * 0.53, r * 0.046, r * 0.036));
+        sleepHand(dc, handShape(minuteAngle, r * 0.06, r * 0.86, r * 0.036, r * 0.024));
     }
 
     function radial(a as Float, r0 as Float, r1 as Float, half as Float) as Array<Graphics.Point2D> {

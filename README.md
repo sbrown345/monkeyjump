@@ -1331,7 +1331,7 @@ Every folder in `demos/` is a complete Connect IQ app to read, and [`mj new --fr
 
 [Tic-tac-toe](demos/tictactoe) pairs [two watches over ANT](#two-watches-over-ant). The host broadcasts the board and the guest sends moves. Use `--peer` to play both sides in one script and capture both screens together.
 
-[Station](demos/station) is a Swiss railway watch face with a red disc on the seconds hand, weekday, date and battery percentage. Run `mj run demos/station --build --state 'time=2026-03-29T10:09' "wait 1s; shot out/station.png; sleep; shot out/sleep.png; burnin 1h"` to preview both dials and check AMOLED burn-in. Copy its [burn-in protection](demos/station/README.md): the sleeping dial moves every minute and rests alternate rows, so no pixel is lit for two minutes in a row.
+[Station](demos/station) is a Swiss railway watch face with a red disc on the seconds hand, weekday, date and battery percentage. Run `mj run demos/station --build --state 'time=2026-03-29T10:09' "wait 1s; shot out/station.png; sleep; shot out/sleep.png; burnin 1h"` to preview both dials and check AMOLED burn-in. Copy its [burn-in protection](demos/station/README.md): the sleeping dial slowly shrinks and grows around a fixed centre and rests alternate rows, so no pixel is lit for two minutes in a row.
 
 [Steps](demos/steps) shows today's steps against your goal as an app and as a glance. Run `mj run demos/steps --build --state 'steps=6420' "wait 1s; shot out/app.png; glance out/glance.png"` to see both.
 
