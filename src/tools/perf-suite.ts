@@ -1,11 +1,11 @@
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { z } from "zod";
 import { chooseDevice } from "../app/project.ts";
 import { checkRatchet, readProfile, writeRatchet, type ProfileReport } from "./prof.ts";
 import { findingCounts, RATCHETED_FINDINGS } from "../sim/findings.ts";
-import { parseAssumptions } from "../session.ts";
+import { assertSuiteSafeSteps, parseAssumptions } from "../session.ts";
 
 const assumeSchema = z.record(z.string(), z.string()).transform((spec, ctx) => {
   try {
@@ -46,14 +46,33 @@ export type ScenarioResult = SuiteJobResult & {
   baselineMs?: number;
 };
 
+function assertInsideDir(root: string, target: string, label: string): void {
+  const within = (p: string) => p === root || p.startsWith(root + sep);
+  if (!within(target)) throw new Error(`${label} is outside ${root}`);
+  let cur = target;
+  while (!existsSync(cur)) {
+    const parent = dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  if (existsSync(cur) && !within(realpathSync(cur))) throw new Error(`${label} escapes ${root}`);
+  if (existsSync(target) && lstatSync(target).isSymbolicLink()) throw new Error(`${label} cannot be a symlink`);
+}
+
 export function readSuite(path: string) {
   const parsed = suiteSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
   if (!parsed.success) throw new Error(`${path}: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`);
   const names = parsed.data.scenarios.map((s) => s.name);
   const dup = names.find((n, i) => names.indexOf(n) !== i);
   if (dup) throw new Error(`${path}: two scenarios are named ${dup}`);
-  const base = dirname(resolve(path));
-  return { ...parsed.data, prg: resolve(base, parsed.data.prg), baselines: resolve(base, parsed.data.baselines) };
+  const base = realpathSync(dirname(resolve(path)));
+  const baselines = resolve(base, parsed.data.baselines);
+  assertInsideDir(base, baselines, `${path}: baselines folder ${parsed.data.baselines}`);
+  for (const s of parsed.data.scenarios) {
+    assertSuiteSafeSteps(s.script, `${path} (${s.name}.script)`);
+    if (s.measure !== undefined) assertSuiteSafeSteps(s.measure, `${path} (${s.name}.measure)`);
+  }
+  return { ...parsed.data, base, prg: resolve(base, parsed.data.prg), baselines };
 }
 
 // Hands the next scenario to whichever worker is free, so a slow scenario doesn't hold up a share of others.
@@ -97,12 +116,16 @@ export async function runSuite(path: string, o: { jobs?: number; only?: string; 
   const t0 = performance.now();
   const raw = await runJobs(picked.map((scenario) => ({ prg: suite.prg, device, watchdog: suite.watchdog, scenario })), workers);
   const byName = new Map(raw.map((r) => [r.name, r]));
-  if (o.write) mkdirSync(suite.baselines, { recursive: true });
+  if (o.write) {
+    assertInsideDir(suite.base, suite.baselines, `${path}: baselines folder`);
+    mkdirSync(suite.baselines, { recursive: true });
+  }
   const results = picked.map((scenario): ScenarioResult => {
     const r = byName.get(scenario.name)!;
     if (!r.profile) return { ...r, status: "error", regressions: [] };
     if (scenario.assume) return { ...r, status: "assumed", regressions: [] };
     const file = join(suite.baselines, `${scenario.name}.json`);
+    assertInsideDir(suite.base, file, `${path}: baseline ${scenario.name}.json`);
     if (o.write) {
       writeRatchet(file, r.profile);
       return { ...r, status: "written", regressions: [] };

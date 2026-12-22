@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
@@ -119,7 +119,11 @@ export function gvfsRun(storage: string, args: string[], tmpEmpty: () => string)
       if (dir !== null && readdirSync(dir).some((n) => n.toLowerCase() === a[1]!.toLowerCase())) return { ok: true, name: a[1], folder: a[0], existed: true, via: "gvfs" };
       const local = tmpEmpty();
       writeFileSync(local, "");
-      return writeFile(storage, local, a[0]!, a[1]!, false);
+      try {
+        return writeFile(storage, local, a[0]!, a[1]!, false);
+      } finally {
+        try { unlinkSync(local); } catch {}
+      }
     }
     if (cmd === "del") {
       const p = resolvePath(storage, a[0]!);
@@ -144,5 +148,14 @@ export function linuxUsbHasGarmin(): boolean {
 
 if (import.meta.main) {
   const storage = gvfsStorage();
-  console.log(JSON.stringify(storage === null ? { ok: false, error: "no GVFS mount" } : gvfsRun(storage, process.argv.slice(2), () => join(tmpdir(), `mj-touch-${process.pid}`))));
+  if (storage === null) {
+    console.log(JSON.stringify({ ok: false, error: "no GVFS mount" }));
+  } else {
+    const tmp = mkdtempSync(join(tmpdir(), "mj-touch-"));
+    try {
+      console.log(JSON.stringify(gvfsRun(storage, process.argv.slice(2), () => join(tmp, "empty"))));
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
 }

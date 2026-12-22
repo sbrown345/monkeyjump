@@ -121,6 +121,16 @@ test("a report can't name files outside the replay, or answer a request with one
   expect(send("profile", ({ info }) => { info.profile.fonts[0]!.file = "/etc/hostname"; })).toThrow('it names the file "/etc/hostname"');
   expect(send("device", ({ info }) => { info.profile.id = "../secret"; })).toThrow('it names the file "../secret"');
   expect(send("tape", (_, tape) => { tape.splice(1, 0, [0, 0, 0, "phone", { routes: [{ url: "*", file: "/etc/hostname" }] }]); })).toThrow("with a file from your disk");
+  expect(send("history-watch", ({ info }) => { info.watch = [["history.heartRate", "/tmp/secret.txt"]]; })).toThrow("reads a history file from your disk");
+  expect(send("history-tape", (_, tape) => { tape.splice(1, 0, [0, 0, 0, "set", "history.heartRate", "/tmp/secret.csv"]); })).toThrow("reads a history file from your disk");
+  expect(send("bad-seat", (_, tape) => { tape.splice(1, 0, [99, 0, 0, "redraw"]); })).toThrow("invalid entry");
+  expect(send("empty-tape", (_, tape) => { tape.length = 0; })).toThrow("malformed or too long");
+
+  const it = playBasic(), hangPath = join(tmp, "hang.zip");
+  writeFileSync(hangPath, reportZip({ info: it.info, sim: it.deck.sim(0)!, tape: it.deck.tape, end: { ...it.deck.now, ticks: 999_999_999 }, said: [], shot: null, spot: null, wrong: "" }, "hang.zip", fromBase64(it.packed), []));
+  const done = replayReport(hangPath);
+  done.dispose();
+  expect(done.reachedMs).toBeGreaterThan(0);
 });
 
 test("a web reply that came over the network is in the recording, so a replay needs none", async () => {

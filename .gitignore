@@ -2,6 +2,9 @@ node_modules/
 .cache/
 out/
 bin/
+.env
+.env.*
+*.prg
 *.der
 *.pem
 *.p12

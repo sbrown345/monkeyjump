@@ -196,7 +196,10 @@ export function specFor(target: string, flag: string | undefined): string | unde
     return resolve(flag);
   }
   const beside = join(resolve(target), SPEC_FILE);
-  return existsSync(beside) ? beside : undefined;
+  if (existsSync(beside)) {
+    throw new Error(`found ${beside}: invariants.ts runs as TypeScript on this machine, so mj verify doesn't load it automatically. Inspect it and pass --spec ${beside}, or pass the .prg path to verify without it`);
+  }
+  return undefined;
 }
 
 export function printVerify(r: VerifyReport, prg: string, out: string) {

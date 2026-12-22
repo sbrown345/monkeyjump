@@ -5,7 +5,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { Session } from "../session.ts";
 import { sdkPath } from "../sim/profile.ts";
@@ -15,7 +15,7 @@ import { ensureGarminSim, stopGarminSim } from "./garmin-sim.ts";
 // checkout of mj shares one lock: a directory holding the holder's pid. A
 // dead holder's lock is taken over by whoever first creates its
 // takeover-<pid> marker, so two waiters can't both take it.
-const LOCK = process.env.MJ_GARMIN_LOCK ?? join(tmpdir(), "mj-garmin-lock");
+const LOCK = process.env.MJ_GARMIN_LOCK ?? join(homedir(), ".monkeyjump", "garmin.lock");
 const LOCK_PID = join(LOCK, "pid");
 const PIDLESS_LOCK_STALE_MS = 10_000;
 
@@ -61,7 +61,7 @@ function tryLock(): boolean {
 }
 
 export async function withGarmin<T>(fn: () => Promise<T>): Promise<T> {
-  mkdirSync(join(LOCK, ".."), { recursive: true });
+  mkdirSync(join(LOCK, ".."), { recursive: true, mode: 0o700 });
   for (let i = 0; !tryLock(); i++) {
     if (i % 50 === 10) console.error(`waiting for Garmin's simulator (in use by pid ${lockHolder()?.pid ?? "?"})`);
     await Bun.sleep(200);

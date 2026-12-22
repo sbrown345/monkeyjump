@@ -19,7 +19,7 @@ Find the changed feature in the [verification map](features/README.md). Each rec
 
 Run `bun src/cli.ts version` and check the commit and folder against this checkout. Then run `bun src/cli.ts run fixtures/basic "wait 1s"`. Look for `DONE` and exit 0. Check again after a failure you didn't expect.
 
-- For live Garmin comparisons, let mj wait for the simulator lock. Never delete `mj-garmin-lock` in `os.tmpdir()`.
+- For live Garmin comparisons, let mj wait for the simulator lock. Never delete `~/.monkeyjump/garmin.lock`.
 - Only for [watch checks](features/real-watch.md), read [the connection instructions](../../../skills/monkeyjump/watch.md) first. Keep the watch read-only. If it's unavailable, record the command and error and continue with the local checks.
 
 ## Drive
@@ -31,7 +31,7 @@ Drive the app with `press`, `hold`, `tap`, `swipe`, `menu` and `select`. Reserve
 ## Evidence
 
 - Keep the exact command, input, output, errors and exit code under `out/verify/`. Compare the relevant fields in `--json` output. For an unavailable check, name the missing prerequisite.
-- Save visuals under `out/visuals/` and link them by absolute path. Use `shot` for a static result. For motion, transitions or input responses, use `record` and inspect a contact sheet or shots before and after the action. A rendering fix gets `<name>-before.png` and `<name>-after.png`.
+- Save visuals under `out/visuals/` and link them by absolute path in local chat (never commit or paste local absolute paths into public issues or PRs). Use `shot` for a static result. For motion, transitions or input responses, use `record` and inspect a contact sheet or shots before and after the action. A rendering fix gets `<name>-before.png` and `<name>-after.png`.
 - Open each image before citing it. A blank frame or unchanged start screen after input needs investigation.
 - Check side effects independently. Open exported files. Use `storage` after a save and `relaunch` to check persistence. For a dry run, check which files or external systems actually changed.
 - State the app, watch time and frame count with speed claims. Follow "Accuracy claims" in AGENTS.md. For code that runs every frame, compare `perf` findings before and after. Capture a `--trace` for any slowdown. Treat any new finding as a regression even when the frame floor hides it. See [Profiling](features/profiling.md).

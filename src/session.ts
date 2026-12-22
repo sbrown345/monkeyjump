@@ -60,8 +60,23 @@ function runSettings(o: SimOptions): RunSettings {
 // Steps that change the simulation and so go in the journal. The rest only
 // look (shot, perf, inspect...) or set up debugging.
 const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer"]);
-const RESTORABLE = new Set([...JOURNALED, "storage"]);
+const RESTORABLE = new Set([...JOURNALED].filter((s) => s !== "replay").concat("storage"));
+const SUITE_SAFE = new Set([...RESTORABLE, "relaunch", "open", "expect", "burnin", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"]);
 const AFTER_CRASH = new Set(["relaunch", "open", "restore", "checkpoint", "inspect", "timeline", "expect", "sheet", "notifications"]);
+
+const isHistoryFileStep = (cmd: string, rest: string[]) =>
+  cmd === "state" && rest[0]?.startsWith("history.") && /\.(csv|txt)$/i.test(rest.slice(1).join(" ").trim());
+
+export function assertSuiteSafeSteps(script: string, where: string): void {
+  for (const raw of splitSteps(script)) {
+    const trimmed = raw.replace(/^\d+:\s*/, "");
+    const [cmd = "", ...rest] = trimmed.split(/\s+/);
+    if (!SUITE_SAFE.has(cmd)) throw new Error(`${where}: step "${cmd}" isn't allowed in a suite script (no file I/O)`);
+    if (isHistoryFileStep(cmd, rest)) {
+      throw new Error(`${where}: reading a history file isn't allowed in a suite script`);
+    }
+  }
+}
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
 const crashText = (c: Simulator["crash"]) => (c ? `${c.kind}: ${c.detail}` : null);
@@ -232,13 +247,24 @@ export class Session {
     this.sim.start();
   }
 
+  private restoring = false;
+
   checkpoint(): Checkpoint {
+    const bad = this.journal.find((st) => {
+      const [cmd = "", ...rest] = st.split(/\s+/);
+      return !RESTORABLE.has(cmd) || isHistoryFileStep(cmd, rest);
+    });
+    if (bad !== undefined) throw new Error(`checkpoint: cannot checkpoint a run containing file-backed step ${JSON.stringify(bad)}`);
     return { app: this.prgPath, device: this.sim.profile.id, ciq: this.opts.ciq, logFile: this.opts.logFile, storageAtLaunch: this.launchStorage, steps: this.journal.slice(), ...(this.launchEpochS !== undefined && { epochS: this.launchEpochS }), settings: runSettings(this.opts) };
   }
 
   restore(cp: Checkpoint) {
     if (basename(cp.app) !== basename(this.prgPath)) throw new Error(`restore: the checkpoint is for ${basename(cp.app)}, this session runs ${basename(this.prgPath)}`);
-    const bad = cp.steps.find((st) => typeof st !== "string" || !RESTORABLE.has(st.split(/\s+/)[0]!));
+    const bad = cp.steps.find((st) => {
+      if (typeof st !== "string") return true;
+      const [cmd = "", ...rest] = st.split(/\s+/);
+      return !RESTORABLE.has(cmd) || isHistoryFileStep(cmd, rest);
+    });
     if (bad !== undefined) throw new Error(`restore: the checkpoint has a step a checkpoint never records: ${JSON.stringify(bad)}`);
     if (cp.settings) {
       const now = runSettings(this.opts);
@@ -266,10 +292,12 @@ export class Session {
       d.onEntry = undefined;
       d.attach(this.sim);
     }
+    this.restoring = true;
     try {
       this.sim.start();
       for (const s of cp.steps) this.step(s);
     } finally {
+      this.restoring = false;
       this.sim.onPrint = onPrint;
       if (d) d.onEntry = echo;
     }
@@ -504,7 +532,7 @@ export class Session {
         if (!a[0]) return watchJson(sim);
         const value = rest.slice(a[0].length).trim();
         if (!value) throw new Error(`state ${a[0]}: expected a value (README.md "Watch state" lists the keys)`);
-        return setWatch(sim, a[0], value);
+        return setWatch(sim, a[0], value, !this.restoring);
       }
       case "replay":
         if (!rest) throw new Error("replay: expected <file.csv|file.json>");

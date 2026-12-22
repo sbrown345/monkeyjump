@@ -23,11 +23,12 @@ import { readInstalledApps, type WatchApp } from "./installed.ts";
 
 const MTP = join(import.meta.dir, "..", "..", "tools", "mtp.py");
 const GVFS = join(import.meta.dir, "gvfs.ts");
+const TOOL_ENV_KEYS = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "XDG_RUNTIME_DIR", "MJ_LIBMTP", "MJ_GVFS_ROOT", "DBUS_SESSION_BUS_ADDRESS"];
 
-function fetchLibmtp(): string | null {
-  const r = spawnSync("nix", ["build", "nixpkgs#libmtp", "--no-link"], { encoding: "utf8" });
-  if (r.error) return "libmtp not found: brew install libmtp, or install nix so mj can fetch it";
-  return r.status === 0 ? null : `could not fetch libmtp with nix: ${r.stderr}`;
+function toolEnv(): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const k of TOOL_ENV_KEYS) if (process.env[k] !== undefined) out[k] = process.env[k];
+  return out;
 }
 
 const LOGS_DIR = "out/device-logs";
@@ -40,18 +41,17 @@ export function mtp(...args: string[]): any {
 }
 
 function mtpFor(timeoutMs: number, ...args: string[]) {
-  if (process.platform === "linux" && gvfsStorage() !== null) return runTool(timeoutMs, "GVFS", [process.execPath, GVFS, ...args]);
+  if (process.platform === "linux" && gvfsStorage() !== null) return runTool(timeoutMs, "GVFS", [process.execPath, "--no-env-file", GVFS, ...args]);
   const cmd = ["/usr/bin/python3", "-I", MTP, ...args];
-  let r = runTool(timeoutMs, "MTP", cmd);
+  const r = runTool(timeoutMs, "MTP", cmd);
   if (r.libmtpMissing && process.platform === "darwin") {
-    const err = fetchLibmtp();
-    r = err ? { ok: false, error: err } : runTool(timeoutMs, "MTP", cmd);
+    return { ok: false, error: "libmtp not found: run `brew install libmtp` (or `nix build nixpkgs#libmtp --no-link`)" };
   }
   return r;
 }
 
 function runTool(timeoutMs: number, via: string, cmd: string[]) {
-  const r = spawnSync(cmd[0]!, cmd.slice(1), { encoding: "utf8", timeout: Math.ceil(timeoutMs) });
+  const r = spawnSync(cmd[0]!, cmd.slice(1), { encoding: "utf8", env: toolEnv(), timeout: Math.ceil(timeoutMs) });
   // libmtp prints its own lines too ("Device 0 (...) is a Garmin Euduro 2."
   // after the result on a fenix 7X), so take the last line that is JSON.
   for (const line of (r.stdout ?? "").trim().split("\n").reverse()) {
@@ -218,9 +218,10 @@ async function runCommand(args: string[]) {
       for (const { d, l } of listed) {
         if (!l.ok) continue;
         for (const e of l.entries) {
-          if (e.folder || !/^err_log/i.test(e.name)) continue;
-          const local = join(outDir, `${d === "GARMIN/Debug" ? "debug-" : ""}${e.name.replace(/[()]/g, "_")}`);
-          const r = mtp("get", `${d}/${e.name}`, local);
+          const safeName = basename(e.name);
+          if (e.folder || !/^err_log/i.test(safeName)) continue;
+          const local = join(outDir, `${d === "GARMIN/Debug" ? "debug-" : ""}${safeName.replace(/[()]/g, "_")}`);
+          const r = mtp("get", `${d}/${safeName}`, local);
           if (!r.ok) continue;
           for (const c of parseErrLog(readFileSync(local, "utf8"), e.name)) {
             const key = `${c.ms} ${c.cause}`;
@@ -284,7 +285,7 @@ function readPushes(): Push[] {
 }
 
 function recordPush(p: Push) {
-  mkdirSync(dirname(PUSHES), { recursive: true });
+  mkdirSync(dirname(PUSHES), { recursive: true, mode: 0o700 });
   const pushes = [...readPushes().filter((q) => q.prg !== p.prg && (!p.appId || q.appId !== p.appId)), p];
   const temporary = `${PUSHES}.${process.pid}.tmp`;
   try {

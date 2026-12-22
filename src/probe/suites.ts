@@ -848,8 +848,8 @@ export function probeSuite(deviceId: string = DEFAULT_DEVICE): ProbeSuite {
   { name: "crypto.keypair256", op: "o = new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1 });", setup: "var o = null;", kind: "sys", maxIter: 10 },
   { name: "crypto.ecdh256", op: "g = new Cryptography.KeyAgreement({ :protocol => Cryptography.KEY_AGREEMENT_ECDH, :privateKey => k1.getPrivateKey() }); g.addKey(k2.getPublicKey()); o = g.generateSecret();", setup: "var k1 = new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1 }); var k2 = new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1 }); var g = null; var o = null;", kind: "sys", maxIter: 10 },
   ...(hasScanCode ? [
-    { name: "scancode.qr150", op: "q = ScanCode.createQrCodeImage(t, ScanCode.QR_CODE_ECC_LOW, 150, null);", setup: 'var q = null; var t = "https://example.convex.site/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";', kind: "sys" as const, maxIter: 20 },
-    { name: "scancode.qr300", op: "q = ScanCode.createQrCodeImage(t, ScanCode.QR_CODE_ECC_LOW, 300, null);", setup: 'var q = null; var t = "https://example.convex.site/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";', kind: "sys" as const, maxIter: 20 },
+    { name: "scancode.qr150", op: "q = ScanCode.createQrCodeImage(t, ScanCode.QR_CODE_ECC_LOW, 150, null);", setup: 'var q = null; var t = "https://example-server.test/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";', kind: "sys" as const, maxIter: 20 },
+    { name: "scancode.qr300", op: "q = ScanCode.createQrCodeImage(t, ScanCode.QR_CODE_ECC_LOW, 300, null);", setup: 'var q = null; var t = "https://example-server.test/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";', kind: "sys" as const, maxIter: 20 },
   ] : []),
   { name: "Dc.drawBitmap.pal233cycle", op: "mPal233.setPalette((u & 1) == 0 ? mPalA : mPalB); u++; dc.drawBitmap(0, 0, mPal233);", setup: "var u = 0;", kind: "draw", pixels: 54289 },
   // Scaling a paletted image: drawScaledBitmap (drawBitmap2 refuses options

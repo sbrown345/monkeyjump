@@ -155,8 +155,8 @@ export function turnKnob(sim: Simulator, key: string, value: string) {
   else if (key === "complications") setComplications(sim, value);
   else if (/^(hourly|daily)\./.test(key) && value.includes(",")) {
     const [rows, field] = key.split(".");
-    for (const [i, one] of value.split(",").entries()) setWatch(sim, `${rows}.${i}.${field}`, one.trim());
-  } else setWatch(sim, key, value);
+    for (const [i, one] of value.split(",").entries()) setWatch(sim, `${rows}.${i}.${field}`, one.trim(), false);
+  } else setWatch(sim, key, value, false);
 }
 
 function setComplications(sim: Simulator, value: string) {
@@ -164,7 +164,7 @@ function setComplications(sim: Simulator, value: string) {
   const before = new Map(sim.watch.complications);
   sim.watch.complications.clear();
   try {
-    for (const [, name, shown] of pairs) setWatch(sim, `complication.${name}`, shown!);
+    for (const [, name, shown] of pairs) setWatch(sim, `complication.${name}`, shown!, false);
   } catch (e) {
     sim.watch.complications = before;
     throw e;

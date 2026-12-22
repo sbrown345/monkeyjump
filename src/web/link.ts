@@ -1,20 +1,16 @@
-import type { HttpMethod, HttpRequest, HttpResult, PhoneOptions, WebRecord, WebRoute } from "../sim/phone.ts";
+import type { HttpMethod, PhoneOptions, WebRecord, WebRoute } from "../sim/phone.ts";
 import { button, h, iconButton } from "./debug/dom.ts";
 import { recall, remember } from "./remember.ts";
 
-const TIMED_OUT_MS = 30_000;
 const KEEP = 30;
 const JSON_TYPE = "application/json", TEXT_TYPE = "text/plain";
 const METHODS: (HttpMethod | "")[] = ["", "GET", "POST", "PUT", "DELETE"];
 const FAILURES = { "-104": "no phone", "-300": "timed out", "-400": "bad reply", "-402": "reply too large", "-1001": "needs https" };
-const NO_REPLY = { ok: false, failure: "unreachable", detail: "the browser couldn't reach it. A server has to allow requests from web pages (CORS)" } as const;
 
-interface Saved { exported: string; on: boolean; live: boolean; routes: WebRoute[] }
+interface Saved { exported: string; on: boolean; routes: WebRoute[] }
 interface Seen { method: string; url: string; code: number; from: string; count: number }
-interface Reply { status: number; contentType: string; text: string }
 
 const short = (url: string) => url.replace(/^https?:\/\//, "");
-const isText = (contentType: string) => /json|text|xml|urlencoded/.test(contentType);
 
 function bodyOf({ json, text, base64 }: WebRoute): string {
   if (json !== undefined) return JSON.stringify(json, null, 2);
@@ -30,25 +26,21 @@ function isJson(text: string) {
   }
 }
 
-// The phone the watch is linked to: canned replies first, then the browser's own network when that is allowed.
+// The phone the watch is linked to: answers web requests from mocked routes only.
 export class WebLink {
   readonly body = h("section", { className: "link" });
   private saved: Saved;
   private seen: Seen[] = [];
-  private replies = new Map<string, Reply>();
   private seenList = h("div", { className: "requests" });
   private mockList = h("div");
   private phoneSwitch = h("input", { type: "checkbox" });
-  private liveSwitch = h("input", { type: "checkbox" });
 
   constructor(private exported: PhoneOptions | undefined, private storageKey: string, usesWeb: boolean, private plug: (phone: PhoneOptions | null) => void) {
     this.saved = this.recalled();
     this.phoneSwitch.addEventListener("change", () => this.connect(this.phoneSwitch.checked));
-    this.liveSwitch.addEventListener("change", () => { this.saved.live = this.liveSwitch.checked; if (this.saved.live) this.connect(true); else this.changed(); });
     this.body.append(h("h3", { textContent: "Phone and web" }), h("label", { className: "switch" }, "Phone connected", this.phoneSwitch));
     if (usesWeb) this.body.append(
-      h("label", { className: "switch" }, "Send requests to the internet", this.liveSwitch),
-      h("p", { textContent: "A mocked address gets the reply you write here instead." }),
+      h("p", { textContent: "Web requests in a page are mocked locally (nothing leaves the browser)." }),
       this.mockList,
       h("div", { className: "buttons" },
         button("Add a mock", () => this.add({ url: "https://", json: {} })),
@@ -62,11 +54,11 @@ export class WebLink {
 
   get phone(): PhoneOptions | null {
     const { exported, saved } = this;
-    return saved.on ? structuredClone({ ...exported, routes: saved.routes, live: saved.live }) : null;
+    return saved.on ? structuredClone({ ...exported, routes: saved.routes, live: false }) : null;
   }
 
   private fresh(): Saved {
-    return { exported: JSON.stringify(this.exported ?? null), on: !!this.exported, live: !!this.exported?.live, routes: structuredClone(this.exported?.routes ?? []) };
+    return { exported: JSON.stringify(this.exported ?? null), on: !!this.exported, routes: structuredClone(this.exported?.routes ?? []) };
   }
 
   // Edits kept from before the page was exported again would hide its new replies.
@@ -95,18 +87,6 @@ export class WebLink {
 
   private showSwitches() {
     this.phoneSwitch.checked = this.saved.on;
-    this.liveSwitch.checked = this.saved.live;
-  }
-
-  async fetch({ url, method, headers, body }: HttpRequest): Promise<HttpResult> {
-    try {
-      const reply = await fetch(url, { method, headers, body: body && Uint8Array.from(body), credentials: "omit", referrerPolicy: "no-referrer", signal: AbortSignal.timeout(TIMED_OUT_MS) });
-      const bytes = new Uint8Array(await reply.arrayBuffer()), contentType = reply.headers.get("content-type") ?? "";
-      if (isText(contentType)) this.replies.set(`${method} ${url}`, { status: reply.status, contentType, text: new TextDecoder().decode(bytes) });
-      return { ok: true, status: reply.status, contentType, body: bytes, delayMs: 0, from: "live" };
-    } catch (e) {
-      return e instanceof DOMException && e.name === "TimeoutError" ? { ok: false, failure: "timeout", detail: `no reply in ${TIMED_OUT_MS / 1000} s` } : NO_REPLY;
-    }
   }
 
   hear({ op, url, code, from }: WebRecord) {
@@ -129,8 +109,8 @@ export class WebLink {
   }
 
   private mock(method: string, url: string) {
-    const reply = this.replies.get(`${method} ${url}`), known = METHODS.find((m) => m !== "" && m === method);
-    this.add({ url: url.split("?")[0]!, ...(known && { method: known }), ...(reply ? { status: reply.status, contentType: reply.contentType, text: reply.text } : { json: {} }) });
+    const known = METHODS.find((m) => m !== "" && m === method);
+    this.add({ url: url.split("?")[0]!, ...(known && { method: known }), json: {} });
   }
 
   private add(route: WebRoute) {
@@ -179,7 +159,7 @@ export class WebLink {
   }
 
   private async copy() {
-    const { allowHttp, oauth } = this.exported ?? {}, file = { routes: this.saved.routes, ...(allowHttp && { allowHttp }), ...(oauth && { oauth }) };
+    const { oauth } = this.exported ?? {}, file = { routes: this.saved.routes, ...(oauth && { oauth }) };
     try {
       // A page on plain http has no navigator.clipboard.
       await navigator.clipboard.writeText(JSON.stringify(file, null, 2));

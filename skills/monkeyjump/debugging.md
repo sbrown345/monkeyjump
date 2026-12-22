@@ -49,7 +49,7 @@ export default [{
 }];
 ```
 
-`ctx` is a browser canvas in the units of `size`, and `px` is one screen pixel in them. Bitmaps in fields work with `ctx.drawImage`. Constants are numbers in the build, so repeat them in the file. Export with `mj web . out/app.html --build --debug`: the tab comes first in DevTools, and shows any error in the script.
+`ctx` is a browser canvas in the units of `size`, and `px` is one screen pixel in them. Bitmaps in fields work with `ctx.drawImage`. Constants are numbers in the build, so repeat them in the file. Export with `mj web . out/app.html --build --debug`: the tab comes first in DevTools, and shows any error in the script. Because `devtools.js` runs as JavaScript in the page, inspect it first on a third-party app (or pass `--no-source` to leave it out).
 
 ## A report from a page
 

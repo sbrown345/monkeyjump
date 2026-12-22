@@ -15,4 +15,4 @@ export function readFileSync(path: string, encoding?: "utf8"): Uint8Array | stri
 
 export const readdirSync = (dir: string) => [...files.keys()].filter((f) => f.startsWith(`${dir}/`)).map((f) => f.slice(dir.length + 1));
 
-export { noFiles as chmodSync, noFiles as mkdirSync, noFiles as mkdtempSync, noFiles as rmSync, noFiles as statSync, noFiles as writeFileSync };
+export { noFiles as chmodSync, noFiles as mkdirSync, noFiles as mkdtempSync, noFiles as realpathSync, noFiles as rmSync, noFiles as statSync, noFiles as writeFileSync };

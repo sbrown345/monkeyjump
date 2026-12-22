@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `verify-crash` finds an input order that crashes the app and shrinks it.
-- `verify-invariant` checks the rules in `invariants.ts` beside the app after every step.
+- `verify-invariant` checks the rules in the `--spec` file (`invariants.ts`) after every step.
 - `verify-leak` names a circle of objects the app dropped and can never get back, and the `peak` line gives the graphics memory used.
 - `verify-advice` reports `frozen`, `trapped` and `warning` without failing the run.
 - `verify-exit` exits 1 for a crash, a broken rule or a leak, and 0 otherwise.
@@ -18,7 +18,7 @@
 
 Preconditions: the doctor passes and `fixtures/verify` is built.
 
-- **Planted bugs.** Run `bun src/cli.ts verify fixtures/verify --secs 6`. It exits 1 and prints a `crash`, an `invariant` and a `frozen` finding, each with an `mj run` command.
+- **Planted bugs.** Run `bun src/cli.ts verify fixtures/verify --spec fixtures/verify/invariants.ts --secs 6`. It exits 1 and prints a `crash`, an `invariant` and a `frozen` finding, each with an `mj run` command.
 - **Replay.** Run the `mj run` command under the crash. It exits 2 with the same error.
 - **Proof.** Keep the findings, the command and both exit codes.
 

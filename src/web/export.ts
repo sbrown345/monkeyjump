@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { type ApiIndex, signatureArity } from "../api/apimir.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { Font } from "../gfx/font.ts";
@@ -8,7 +9,7 @@ import { lint } from "../lint/lint.ts";
 import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
 import { isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
 import { ciqHome, type FontEntry } from "../sim/profile.ts";
-import type { PhoneOptions } from "../sim/phone.ts";
+import { routeFilePath, type PhoneOptions } from "../sim/phone.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { decodeWav } from "../sim/sound.ts";
 import { appFacts, usesAnt } from "./app-facts.ts";
@@ -36,6 +37,7 @@ export interface WebExportOptions {
   storage?: Record<string, unknown>;
   mic?: string;
   watch?: [key: string, value: string][];
+  sourceDir?: string | null;
 }
 
 export interface AnotherWatch { sim: Simulator; tests?: WebExportOptions["tests"] }
@@ -106,21 +108,33 @@ function chooseFonts(sim: Simulator, keepGarmin: boolean) {
 }
 
 function shortNames(paths: string[]): Map<string, string> {
-  const parts = new Map(paths.map((path) => [path, path.split(/[\\/]/)]));
+  const parts = new Map(paths.map((path) => [path, path.replaceAll("\\", "/").split("/")]));
+  const maxDepth = Math.max(1, ...[...parts.values()].map((p) => p.length));
   return new Map(paths.map((path) => {
     let depth = 1;
     const name = (p: string) => parts.get(p)!.slice(-depth).join("/");
-    while (paths.some((other) => other !== path && name(other) === name(path))) depth++;
+    while (depth < maxDepth && paths.some((other) => other !== path && name(other) === name(path))) depth++;
     return [path, name(path)];
   }));
 }
 
-function debugInfo({ prg, profile }: Simulator, { tests, noSource, page, ciq = profile.ciqVersion }: WebExportOptions): AppInfo["debug"] {
+function insideRoot(root: string | null | undefined, file: string): boolean {
+  if (root === undefined) return true;
+  if (root === null) return false;
+  try {
+    const base = realpathSync(root), real = realpathSync(file);
+    return real === base || real.startsWith(base + sep);
+  } catch {
+    return false;
+  }
+}
+
+function debugInfo({ prg, profile }: Simulator, { tests, noSource, page, ciq = profile.ciqVersion, sourceDir }: WebExportOptions): AppInfo["debug"] {
   const names = shortNames([...new Set([...prg.lines, ...(tests?.prg.lines ?? [])].map((l) => l.file))]);
   const named = (lines: Prg["lines"]) => lines.map((l) => ({ ...l, file: names.get(l.file)! }));
   const lines = named(prg.lines);
   return {
-    files: Object.fromEntries([...names].filter(([path]) => !noSource && path.endsWith(".mc") && existsSync(path)).map(([path, name]) => [name, readFileSync(path, "utf8")])),
+    files: Object.fromEntries([...names].filter(([path]) => !noSource && path.endsWith(".mc") && existsSync(path) && insideRoot(sourceDir, path)).map(([path, name]) => [name, readFileSync(path, "utf8")])),
     lines,
     locals: prg.locals,
     ...(!noSource && { lint: lint({ ...prg, lines }, { ciq, profile }) }),
@@ -129,8 +143,8 @@ function debugInfo({ prg, profile }: Simulator, { tests, noSource, page, ciq = p
   };
 }
 
-function selfContained({ routesDir, ...link }: PhoneOptions): PhoneOptions {
-  return { ...link, routes: link.routes?.map(({ file, ...route }) => (file === undefined ? route : { ...route, contentType: route.contentType ?? "application/octet-stream", base64: readFileSync(resolve(routesDir ?? ".", file)).toString("base64") })) };
+function selfContained({ routesDir, live: _live, allowHttp: _http, ...link }: PhoneOptions): PhoneOptions {
+  return { ...link, routes: link.routes?.map(({ file, ...route }) => (file === undefined ? route : { ...route, contentType: route.contentType ?? "application/octet-stream", base64: readFileSync(routeFilePath(routesDir, file)).toString("base64") })) };
 }
 
 function micRecording(sim: Simulator, file: string | undefined): Uint8Array | undefined {
@@ -162,7 +176,7 @@ export async function browserScript(entry: string): Promise<string> {
   return built.outputs[0]!.text();
 }
 
-export const inlineScript = (code: string) => code.replaceAll("</script", "<\\/script").replaceAll("<!--", "\\x3C!--");
+export const inlineScript = (code: string) => code.replace(/<\/script/gi, "<\\/script").replaceAll("<!--", "\\x3C!--");
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -246,7 +260,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       ...(debug && { debug }),
     },
   });
-  return { app, watches, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, ...(sim.hasPermission("AudioInput") && { microphone: micWav ? "recording" as const : "silent" as const }), standIns, garminFonts };
+  return { app, watches, usesWeb: facts.web, hasTabs: debug?.tabs !== undefined, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, ...(sim.hasPermission("AudioInput") && { microphone: micWav ? "recording" as const : "silent" as const }), standIns, garminFonts };
 }
 
 function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number, split = false): string {
@@ -267,13 +281,21 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     ["og:url", address.page], ["og:image", address.image], ["og:image:width", CARD.width], ["og:image:height", CARD.height],
   ].map(([property, content]) => `<meta property="${property}" content="${escapeHtml(String(content))}">`).concat('<meta name="twitter:card" content="summary_large_image">').join("\n");
   const { background, accent } = { ...DEFAULT_THEME, ...page };
+  const safeHex = (c: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : fallback);
+  const bg = safeHex(background, DEFAULT_THEME.background), acc = safeHex(accent, DEFAULT_THEME.accent);
   // The version keeps a browser from playing a new page with the app it cached for the old one.
   const beside = o.split ? builds.map(({ sim: { profile: { id } }, app }) => {
     const zip = Buffer.from(app, "base64"), name = `${basename(path).replace(/\.html?$/i, "")}-${id}.zip`;
-    return { device: id, zip, path: join(dirname(path), name), url: `${encodeURIComponent(name)}?v=${Bun.hash(zip).toString(36)}` };
+    const sha256 = createHash("sha256").update(zip).digest("hex");
+    return { device: id, zip, sha256, path: join(dirname(path), name), url: `${encodeURIComponent(name)}?v=${Bun.hash(zip).toString(36)}` };
   }) : [];
+  const hasTabs = builds.some((b) => b.hasTabs);
+  const connectSrc = o.split ? "'self'" : "'none'";
+  const scriptSrc = hasTabs ? "'unsafe-inline' data:" : "'unsafe-inline'";
+  const csp = `default-src 'none'; script-src ${scriptSrc}; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; worker-src blob:; connect-src ${connectSrc}; object-src 'none'; base-uri 'none'; form-action 'none'`;
   const icon = iconUrl(sim), script = inlineScript(await browserScript("page.ts"));
   const values: Record<string, string> = {
+    csp,
     title: escapeHtml(o.title),
     description: escapeHtml(page.about ?? `Play ${o.title}, a Garmin watch app, in your browser.`),
     card: card ?? "",
@@ -284,11 +306,11 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     round: profile.round ? " round" : "",
     watch: escapeHtml(profile.name),
     about: escapeHtml(page.about ?? ""),
-    links: pageLinks(page, profile).map(({ text, url }) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"${url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : ""}>${escapeHtml(text)}</a>`).join(""),
-    background,
-    theme: `--bg: ${background}; --fg: ${readableOn(background)}; --accent: ${accent}; --on-accent: ${readableOn(accent)};`,
+    links: pageLinks(page, profile).map(({ text, url }) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"${url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : ""}>${escapeHtml(text)}</a>`).join(""),
+    background: bg,
+    theme: `--bg: ${bg}; --fg: ${readableOn(bg)}; --accent: ${acc}; --on-accent: ${readableOn(acc)};`,
     size: String(o.split ? script.length : builds.reduce((sum, b) => sum + b.app.length, script.length)),
-    files: JSON.stringify(o.split ? Object.fromEntries(beside.map(({ device, url, zip }) => [device, { url, bytes: zip.length }])) : null),
+    files: JSON.stringify(o.split ? Object.fromEntries(beside.map(({ device, url, zip, sha256 }) => [device, { url, bytes: zip.length, sha256 }])) : null).replaceAll("<", "\\u003c"),
     apps: builds.map((b, i) => appScript(b, i, o.split)).join("\n"),
     licences: LICENCES,
     script,

@@ -97,7 +97,7 @@ export function agentTools({ info, said, debug, others, seat, advance, begin, ha
     {
       name: "press_button",
       description: "Presses a watch button, holds it, lets go, then lets the app run on.",
-      inputSchema: schema({ button: { type: "string", enum: buttons }, holdMs: number(`How long to hold it, ${PRESS_MS} unless given. A long press is 1000 or more`), thenMs: then }, ["button"]),
+      inputSchema: schema({ button: { type: "string", enum: buttons }, holdMs: number(`How long to hold it, ${PRESS_MS} unless given. A long press is 1000 or more`), thenMs: then }, ["button"]), annotations: { untrustedContentHint: true },
       execute: play(async (input) => {
         const key = textIn(input, "button"), watch = seat();
         if (!buttons.includes(key)) throw new Error(`the buttons are ${buttons.join(", ")}`);
@@ -112,7 +112,7 @@ export function agentTools({ info, said, debug, others, seat, advance, begin, ha
     ...(profile.touch ? [{
       name: "touch_screen",
       description: `Taps, holds or drags on the ${width}×${height} screen, then lets the app run on.`,
-      inputSchema: schema({ x: number("Pixels from the left"), y: number("Pixels from the top"), toX: number("Where a drag ends"), toY: number("Where a drag ends"), holdMs: number(`How long the finger is down, ${PRESS_MS} unless given`), thenMs: then }, ["x", "y"]),
+      inputSchema: schema({ x: number("Pixels from the left"), y: number("Pixels from the top"), toX: number("Where a drag ends"), toY: number("Where a drag ends"), holdMs: number(`How long the finger is down, ${PRESS_MS} unless given`), thenMs: then }, ["x", "y"]), annotations: { untrustedContentHint: true },
       execute: play(async (input) => {
         const x = numberIn(input, "x"), y = numberIn(input, "y"), toX = numberIn(input, "toX", x), toY = numberIn(input, "toY", y);
         const hold = msIn(input, "holdMs", PRESS_MS), after = msIn(input, "thenMs", THEN_MS), moves = toX === x && toY === y ? 0 : Math.max(1, Math.round(hold / DRAG_STEP_MS));
@@ -126,17 +126,17 @@ export function agentTools({ info, said, debug, others, seat, advance, begin, ha
     }] : []),
     {
       name: "wait", description: "Lets the app run for a while with nothing pressed.",
-      inputSchema: schema({ ms: number("Watch milliseconds") }, ["ms"]),
+      inputSchema: schema({ ms: number("Watch milliseconds") }, ["ms"]), annotations: { untrustedContentHint: true },
       execute: play((input) => advance(msIn(input, "ms"))),
     },
     {
       name: "restart", description: "Closes the app and opens it again. What it saved stays.",
-      inputSchema: schema({}),
+      inputSchema: schema({}), annotations: { untrustedContentHint: true },
       execute: play(async () => { heardMs = -1; restart(); await advance(THEN_MS); }),
     },
     ...(info.knobs.length ? [{
       name: "simulate", description: "Sets something the watch measures or reports, such as heart rate, battery or the time.",
-      inputSchema: schema({ what: { type: "string", enum: info.knobs }, value: string("In the form watch_status shows under simulated"), thenMs: then }, ["what", "value"]),
+      inputSchema: schema({ what: { type: "string", enum: info.knobs }, value: string("In the form watch_status shows under simulated"), thenMs: then }, ["what", "value"]), annotations: { untrustedContentHint: true },
       execute: play(async (input) => {
         const what = textIn(input, "what"), value = textIn(input, "value"), after = msIn(input, "thenMs", THEN_MS);
         if (!info.knobs.includes(what)) throw new Error(`this app has ${info.knobs.join(", ")}`);
@@ -146,7 +146,7 @@ export function agentTools({ info, said, debug, others, seat, advance, begin, ha
     }] : []),
     {
       name: "hand_back", description: "Gives the watch back to the person: it plays on in real time.",
-      inputSchema: schema({}),
+      inputSchema: schema({}), annotations: { untrustedContentHint: true },
       execute: async () => { handBack(); return status(); },
     },
   ];

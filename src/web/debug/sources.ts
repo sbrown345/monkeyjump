@@ -266,7 +266,7 @@ export class SourcesTab {
     this.lines.forEach((l, i) => {
       const seen = ran.has(i + 1);
       l.root.classList.toggle("ran", seen && i + 1 !== line);
-      const used = seen ? names.filter(([n]) => new RegExp(`\\b${n}\\b`).test(source[i]!)) : [];
+      const used = seen ? names.filter(([n]) => new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(source[i]!)) : [];
       const now = used.map(([n, v]) => `${n} = ${text(sim, v).slice(0, 28)}`).join("   ").slice(0, WIDEST_VALUES);
       if (l.values.textContent !== now) l.values.textContent = now;
     });

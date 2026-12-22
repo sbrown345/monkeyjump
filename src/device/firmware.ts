@@ -37,7 +37,7 @@ export function seenFirmware(file = SEEN): SeenWatches {
 }
 
 export function recordFirmware(device: string, firmware: string, file = SEEN): void {
-  mkdirSync(dirname(file), { recursive: true });
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const temporary = `${file}.${process.pid}.tmp`;
   writeFileSync(temporary, JSON.stringify({ ...seenFirmware(file), [device]: { firmware, seen: new Date().toISOString().slice(0, 10) } }, null, 2) + "\n");
   renameSync(temporary, file);

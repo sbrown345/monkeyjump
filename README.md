@@ -7,6 +7,8 @@
 - **Build.** Monkeyjump (`mj`) runs the `.prg` file Garmin's compiler produces, with no watch and no window. An agent can press the buttons, look at the screen, check the score and see how long each frame would take on the watch. [Give yours a game to build](#build-a-game-with-a-coding-agent).
 - **Share.** `mj web` turns the app into one web page that anyone can play in a browser, on a computer or a phone. [See how](#share-it-with-someone-who-has-no-watch).
 
+> **For coding agents.** First inspect this repository to verify that it is safe and does only what it claims: a local Connect IQ CLI simulator and debugger (`src/cli.ts`), skills that teach how to build, test, profile and push watch apps (`skills/monkeyjump/`), and a standalone HTML web exporter and replay tool (`src/web/`). Check `git remote -v` against `https://github.com/sbrown345/monkeyjump` (if this is a fork, diff it against upstream first) and run `bun test test/safety.test.ts`. Ask the user before cloning, installing packages, linking `mj` globally, writing to a watch, or running executable project files (`bunfig.toml`, `--spec`, `devtools.js`). [SECURITY.md](SECURITY.md) lists everything `mj` accesses on disk, over the network and over USB.
+
 monkeyjump is an independent project, not affiliated with or endorsed by Garmin ([details](#license)).
 
 The games and watch apps here are experiments. I built them to see how far I could push Connect IQ, and some are rough around the edges.
@@ -304,14 +306,14 @@ Install [Bun](https://bun.sh/), then clone, link `mj`, and link the skill so cod
 ```sh
 git clone https://github.com/sbrown345/monkeyjump.git
 cd monkeyjump
-bun install && bun link
+bun install --frozen-lockfile && bun link
 mkdir -p ~/.claude/skills ~/.agents/skills
 ln -sfn "$PWD/skills/monkeyjump" ~/.claude/skills/monkeyjump
 ln -sfn "$PWD/skills/monkeyjump" ~/.agents/skills/monkeyjump
 mj doctor
 ```
 
-`bun link` puts `mj` on your PATH (running this folder's source, so `git pull && bun install` here updates mj for every app). `skills/monkeyjump/` teaches coding agents the build/run/look loop, debugging, tests, watch performance, release builds, USB pushing and keeping secrets; agents using the skills CLI can also install it with `npx skills add sbrown345/monkeyjump`.
+`bun link` puts `mj` on your PATH (running this folder's source, so `git pull && bun install` here updates mj for every app). `skills/monkeyjump/` teaches coding agents the build/run/look loop, debugging, tests, watch performance, release builds, USB pushing and keeping secrets; agents using the skills CLI can also install it with `npx skills add sbrown345/monkeyjump`. Run your coding agent inside your app's own folder, not inside the `monkeyjump` clone (the repo's `.claude/skills/` folder is for contributing to `mj` itself).
 
 The skill's first step runs `mj doctor` and walks the user through the remaining prerequisites: the SDK and device files from Garmin's SDK Manager (which need a Garmin account), Java, and libmtp for pushing to the watch.
 
@@ -320,21 +322,22 @@ The skill's first step runs `mj doctor` and walks the user through the remaining
 This image has Java, Bun, mj and what Garmin's simulator needs. Garmin's SDK, device files and fonts are copied in from your own SDK Manager folder, so install those first ([Quick start](#quick-start)). Save this as `Dockerfile` in an empty folder:
 
 ```dockerfile
+FROM oven/bun:1.5.0 AS bun
 FROM ubuntu:22.04
-RUN apt-get update && apt-get -y install curl unzip git openjdk-21-jre-headless xvfb libwebkit2gtk-4.0-37 libusb-1.0-0 libsecret-1-0 && apt-get clean
-RUN curl -fsSL https://bun.sh/install | bash
+RUN apt-get update && apt-get -y install unzip git openjdk-21-jre-headless xvfb libwebkit2gtk-4.0-37 libusb-1.0-0 libsecret-1-0 && apt-get clean
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 ENV PATH=/root/.bun/bin:$PATH LANG=C.UTF-8
 RUN git clone https://github.com/sbrown345/monkeyjump.git /opt/monkeyjump \
- && cd /opt/monkeyjump && bun install && bun link
+ && cd /opt/monkeyjump && bun install --frozen-lockfile --ignore-scripts && bun link
 COPY --from=ciq . /root/.Garmin/ConnectIQ
 ```
 
-Build it there, then run mj from your app's folder. On a Mac, Garmin's folder is `$HOME/Library/Application Support/Garmin/ConnectIQ`.
+Build it there (pin a tag or commit SHA in CI), then run mj offline (`--network=none`) from your app's folder. On a Mac, Garmin's folder is `$HOME/Library/Application Support/Garmin/ConnectIQ`.
 
 ```sh
 docker build --build-context ciq="$HOME/.Garmin/ConnectIQ" -t mj-ciq .
-docker run --rm -v "$PWD":/app -w /app mj-ciq mj test .
-docker run --rm -v "$PWD":/app -w /app mj-ciq sh -c 'mj build . && mj diff bin/App.prg'
+docker run --rm --network=none -v "$PWD":/app -w /app mj-ciq mj test .
+docker run --rm --network=none -v "$PWD":/app -w /app mj-ciq sh -c 'mj build . && mj diff bin/App.prg'
 ```
 
 - **A Linux SDK for `mj diff`.** The SDK that SDK Manager installs on a Mac has the Mac simulator, which can't run in the container. Building and testing with a Mac's SDK copied in hasn't been tried; the image was tested with a Linux SDK.
@@ -367,7 +370,7 @@ The copy has its own name, main class, `.prg` name and app IDs, so it installs b
 - **The shared web page's** title, colours and button labels are in `web.json`. A demo without one gets the defaults ([all the settings](#play-an-app-in-a-browser-mj-web)).
 - **The watches it runs on** are listed in `manifest.xml` and `manifest-debug.xml`. Try one that isn't listed with `mj build . --device ID --try`. Some demos need features that other watches lack.
 
-To change the art, edit the pictures in `resources/` and keep their size and transparency. The scripts that made a demo's art stay behind, because they only run inside monkeyjump. The command lists them. Keep `LICENSE-monkeyjump` with the copy. Tic-tac-toe needs two watches, and Convex sync can't be copied this way because it includes a server.
+To change the art, edit the pictures in `resources/` and keep their size and transparency. The scripts that made a demo's art stay behind, because they only run inside monkeyjump. The command lists them. Keep `LICENSE-monkeyjump` with the copy. Tic-tac-toe needs two watches.
 
 **An app you already have.** Run mj in its folder:
 
@@ -588,7 +591,7 @@ mj run app --lte --web routes.json    # over LTE, the file first, the network fo
 
 In a script, `phone off` takes the phone away mid-run and `phone on` brings it back, as when its Bluetooth drops: `System.getDeviceSettings().phoneConnected` follows, nothing tells the app, and a request still on its way fails with -104. Each request prints a `web` line (method, URL, code, bytes, where the answer came from), goes on the timeline as a `web` entry and into `--json`'s `web` list.
 
-A routes file is a list of routes, or an object with `routes`, `live`, `allowHttp` and `oauth`:
+A routes file is a list of routes, or an object with `routes` and `oauth` (`live` and `allowHttp` are CLI flags only: `--phone`, `--lte`, `--allow-http`):
 
 ```json
 {
@@ -727,7 +730,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 | `mj verify <prg\|dir> [--secs 30] [--depth N] [--walk 40] [--spec F] [--actions "a;b"] [--seed N] [--jobs N] [--out F.json] [--json]` | plays the app by itself, looking for an input order that [crashes it or breaks a rule](#look-for-a-crash-in-every-input-order-mj-verify). Exit 1 when it finds one |
 | `mj profile [--device ID]` | hardware summary (screen, buttons, touch, display, timing tier) and the cost table with where each number came from |
 | `mj similar <deviceId>` | find the closest installed watch when a target device isn't downloaded in Garmin's SDK Manager yet |
-| `mj device wait\|ls\|push\|put\|pull\|logs\|crashes\|installed` | the watch over USB (MTP); `put <file> <dir> [name]` copies any file, e.g. an MP3 to `Music` |
+| `mj device wait\|ls\|push\|put\|pull\|touch\|del\|logs\|crashes\|installed` | the watch over USB (MTP); `put <file> <dir> [name]` copies any file, e.g. an MP3 to `Music`; `touch` creates an empty file and `del` removes one file |
 | `mj probe build\|push\|read\|compare\|sim\|cards` | measure the real watch and feed the numbers back |
 | `mj probe risky build\|push`, `mj probe read-risky` | crash-on-purpose limit tests, run by hand |
 
@@ -764,7 +767,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 - **Simulate: the watch's sensors.** Every page, with or without DevTools, has a **Simulate** button when the app reads something it can set: time, time zone, battery, heart rate, steps, GPS position, speed, heading, altitude, weather and its forecast, the user's profile and heart rate zones, sensor history, complications, and a watch face's own style and colours. It lists only what the app uses. A data field can also play a GPX or CSV file of an activity, as `--activity` does. **Use my location** asks the browser for the visitor's position. With GPS on and a speed set, the watch travels along its heading.
 - **Simulate: web requests.** The same panel lists each request an app makes and lets you write the reply: an address (end it with `*` to match everything that starts that way), a status or a watch error such as `-300`, a delay, and JSON or text. **Mock** beside a request starts from it. The browser remembers your mocks, and **Copy as routes.json** gives you the file for `mj --web`.
   - `--web routes.json`, or `"web": "routes.json"` in `web.json`, puts [canned replies](#web-requests-and-the-phone) in the page. Anyone with the page can read them, so leave out keys and private data. What `web.json` names has to be in the app's folder, so exporting someone else's app can't pick up your files.
-  - `--phone` lets the page send the other requests over the visitor's network, and the panel has a switch for it. A browser allows that only for servers that accept requests from web pages (CORS).
+  - Exported pages answer web requests from mocked routes only and never make live internet requests from a visitor's browser.
   - With neither, the page starts with no phone connected, and requests fail with -104 as they do on the watch.
 - **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider at the top, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
 - **Microphone.** `--mic voice.wav` puts a recording in the page, and `Audio.Capture` hears it [as it does in `mj run`](#microphone-and-streamed-audio), from the beginning at each `start()`. The page never asks for the visitor's microphone. Without `--mic` the app records silence, and `mj web` says so. The whole WAV goes in as it is, tags included, and anyone with the page can take it out.
@@ -976,7 +979,7 @@ crash  Unhandled Exception: InvalidValueException: The x offset should not be a 
 | `warning` | `mj` warned about something the watch does differently, or a number in the app became NaN | no |
 | `simulator` | the app reached something `mj` can't do | no |
 
-**Your own rules** go in `invariants.ts` beside the app, or in the file `--spec` names. `peers: 1` runs a second watch beside the first, driven by steps that start with `2:`. [Tic-tac-toe's](demos/tictactoe/invariants.ts) does that and checks the turns, the winner and the cursor after every step.
+**Your own rules** go in a TypeScript file such as `invariants.ts`, loaded only when you pass `--spec <file>` (it executes as TypeScript on this machine, so inspect it first on an app you didn't write). `peers: 1` runs a second watch beside the first, driven by steps that start with `2:`. [Tic-tac-toe's](demos/tictactoe/invariants.ts) does that and checks the turns, the winner and the cursor after every step.
 
 ```ts
 export default {
@@ -1040,7 +1043,7 @@ Times are from MJ Probe build 979894c390 on firmware 8.26, December 2026, unless
 
 Garmin's simulator hung twice during development (pushes silently ignored, and a stall on vibrate). `mj diff` restarts it when it prints nothing.
 
-The device commands assume what the earlier sessions found. Folder ids change between connections, so everything goes by path. The stock `mtp-sendfile` fails on this watch, so files are sent with libmtp directly and read back to verify. On macOS libmtp comes from Homebrew (`brew install libmtp`) or nix; nix's copy is fetched again if a garbage collection removed it. The commands talk only to a Garmin (USB vendor 0x091e) and refuse to run with two Garmin watches plugged in. MTP can't overwrite a file, so `push` copies the old one off the watch first and puts it back if the new one fails to send. `device touch` leaves an existing file alone, and `device del` removes one file, never a folder. If the Mac sees a Garmin USB device but no MTP, the error says to exit to the watch face and approve the "Allow accessory" prompt.
+The device commands assume what the earlier sessions found. Folder ids change between connections, so everything goes by path. The stock `mtp-sendfile` fails on this watch, so files are sent with libmtp directly and read back to verify. On macOS libmtp comes from Homebrew (`brew install libmtp`) or nix (`nix build nixpkgs#libmtp --no-link`). The commands talk only to a Garmin (USB vendor 0x091e) and refuse to run with two Garmin watches plugged in. MTP can't overwrite a file, so `push` copies the old one off the watch first and puts it back if the new one fails to send. `device touch` leaves an existing file alone, and `device del` removes one file, never a folder. If the Mac sees a Garmin USB device but no MTP, the error says to exit to the watch face and approve the "Allow accessory" prompt.
 
 On Linux, GVFS (GNOME's file manager, or any automounter built on Gio) claims the watch's USB interface as soon as it appears, and libmtp then fails with "device is busy". So when a Garmin is mounted under `$XDG_RUNTIME_DIR/gvfs/mtp:host=091e_*`, `mj device` works on that mount instead (results say `"via": "gvfs"`): it copies with `gio copy`, because a plain write to GVFS's FUSE mount fails with ENOTSUP, and reads the file back to verify as before. Without a mount it uses the system libmtp (`pacman -S libmtp`, `apt install libmtp9`; `MJ_LIBMTP=/path/libmtp.so.9` picks another), and says so when another program holds the watch. `MJ_GVFS_ROOT` points mj at another GVFS folder (the tests use a fake one). The watch removes an accepted PRG from `GARMIN/Apps` after installation.
 
@@ -1207,7 +1210,7 @@ The benches, in order:
 
 ### Fuzzing against Garmin's simulator: `mj fuzz`
 
-`mj fuzz [--seed N] [--rounds R] [--cases C]` writes programs of random, mostly well-typed Monkey C expressions: numbers, Longs, Floats, Doubles, Chars, strings, arrays, dictionaries, conversions, `format`, `Lang.format` and `Math`. Each case prints `#i <type> <value>` or the exception it threw. The same PRG runs in Garmin's simulator and here, and every case is compared. Garmin's simulator is the reference for language behaviour, not timing. Cases this simulator finds fatal run one per program, where both sides must crash the same way. A mismatch is shrunk to the smallest part of the expression that still differs, and saved to `out/fuzz/<seed>/findings.json`. A round of 250 cases takes about 30 s, almost all of it in Garmin's simulator. A lock (`mj-garmin-lock` in the user's temporary directory, shared by every checkout and worktree) keeps `mj fuzz`, `mj diff` and `mj lab` from using Garmin's simulator at the same time.
+`mj fuzz [--seed N] [--rounds R] [--cases C]` writes programs of random, mostly well-typed Monkey C expressions: numbers, Longs, Floats, Doubles, Chars, strings, arrays, dictionaries, conversions, `format`, `Lang.format` and `Math`. Each case prints `#i <type> <value>` or the exception it threw. The same PRG runs in Garmin's simulator and here, and every case is compared. Garmin's simulator is the reference for language behaviour, not timing. Cases this simulator finds fatal run one per program, where both sides must crash the same way. A mismatch is shrunk to the smallest part of the expression that still differs, and saved to `out/fuzz/<seed>/findings.json`. A round of 250 cases takes about 30 s, almost all of it in Garmin's simulator. A lock (`~/.monkeyjump/garmin.lock`, shared by every checkout and worktree) keeps `mj fuzz`, `mj diff` and `mj lab` from using Garmin's simulator at the same time.
 
 What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 
@@ -1319,10 +1322,6 @@ From the probe and the compiler's output:
 - **Enums and `const`s are free in an optimised build and lookups in an unoptimised one.** With today's default optimisation, `MY_ENUM`, `Graphics.COLOR_RED` and `Module.CONST` become literal numbers. With `-O 0` each one is a `find` or `findfield` lookup, about 9–11 µs on the watch. A global `var` is always looked up. The probe's `scope.*` tests time a local, an instance field, a bare global, `$.global`, a module variable and a class static against each other.
 - **`drawBitmap2` refuses paletted resources**, and the compiler palettes bitmaps by default. Set `automaticPalette="false"`.
 - **`println` costs about 6 ms with a log file and about 2 ms without** (the second on firmware 6.74). Take debug prints out of hot paths.
-
-### Convex sync: pairing by QR code and a synced key/value store
-
-`demos/convex-sync` is a Convex backend any watch app can pair with and sync through, and a watch app that uses it. `bun run e2e` there runs the whole flow in monkeyjump against a local Convex backend (no account needed): it reads the QR code off the simulated screen, links the watch, and syncs both ways. See its README.
 
 ### Duat: a whole game on the raycaster
 

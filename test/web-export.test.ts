@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,7 +27,7 @@ import { faceKnobs, KNOBS, knobsFor, readKnob, settingOf, travel, turnKnob } fro
 import { keyLabels } from "../src/web/keyboard.ts";
 import { capsFor, fingerAt, pageKeys, placeOf, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
-import { ownRoutes, parseControls, readSettings, watchShop } from "../src/web/settings.ts";
+import { ownRoutes, parseControls, pictureUrl, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -611,4 +612,34 @@ test("DevTools finds the number stored in each pixel, and marks only one number'
   nat.indices = Uint8Array.from(sameColourTwoNumbers);
   nat.indicesVersion = canvas.version;
   expect([...pixelNumbers(nat)]).toEqual(sameColourTwoNumbers);
+});
+
+test("exported pages carry a tailored CSP, no-referrer, split zip SHA-256, and cap inline icons", async () => {
+  const plainPath = join(tmp, "csp-plain.html");
+  await exportWeb(new Session(prgs.basic!, {}).start().sim, plainPath, { title: "basic" });
+  const plainHtml = readFileSync(plainPath, "utf8");
+  expect(plainHtml).toContain('<meta name="referrer" content="no-referrer">');
+  expect(plainHtml).toContain("script-src 'unsafe-inline';");
+  expect(plainHtml).toContain("connect-src 'none';");
+  expect(plainHtml).toContain("object-src 'none'; base-uri 'none'; form-action 'none'");
+
+  const splitPath = join(tmp, "csp-split.html");
+  const split = await exportWeb(new Session(prgs.basic!, {}).start().sim, splitPath, { title: "basic", split: true });
+  const splitHtml = readFileSync(splitPath, "utf8");
+  const expectedHash = createHash("sha256").update(readFileSync(split.beside[0]!)).digest("hex");
+  expect(splitHtml).toContain("connect-src 'self';");
+  expect(splitHtml).toContain(`"sha256":"${expectedHash}"`);
+
+  const webPath = join(tmp, "csp-web.html");
+  await exportWeb(new Session(prgs.web!, {}).start().sim, webPath, { title: "web", debug: true, page: { devtools: "export default [];" } });
+  const webHtml = readFileSync(webPath, "utf8");
+  expect(webHtml).toContain("script-src 'unsafe-inline' data:;");
+  expect(webHtml).toContain("connect-src 'none';");
+
+  const directPath = join(tmp, "csp-direct.html");
+  const direct = await exportWeb(new Session(prgs.basic!, {}).start().sim, directPath, { title: "basic", debug: true, sourceDir: null });
+  expect(direct.sourceFiles).toBe(0);
+
+  const huge = `data:image/png;base64,${"A".repeat(150_000)}`;
+  expect(() => pictureUrl(join(tmp, "web.json"), huge)).toThrow("keep it under 100 KB");
 });

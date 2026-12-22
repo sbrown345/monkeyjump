@@ -20,7 +20,8 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.5.0
-      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun audit --audit-level=high
       - run: bunx tsc --noEmit -p .
 
   test-without-sdk:
@@ -30,9 +31,10 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.5.0
-      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile --ignore-scripts
       - run: >-
           bun test --timeout 30000
           test/cadence.test.ts test/comments.test.ts test/gpu.test.ts
-          test/phone.test.ts test/timing-docs.test.ts test/tones.test.ts
-          test/types.test.ts test/warm.test.ts test/weather.test.ts
+          test/phone.test.ts test/safety.test.ts test/skill.test.ts
+          test/timing-docs.test.ts test/tones.test.ts test/types.test.ts
+          test/warm.test.ts test/weather.test.ts

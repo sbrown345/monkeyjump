@@ -9,6 +9,20 @@ In scope:
 - `mj` itself: running an app, its web-request and phone emulation, and the commands that push to or read from a watch.
 - Pages made with `mj web`: anything they hold that the export didn't say, or that lets a page or its app reach outside itself.
 - `mj replay` on a report from someone else, such as a report that reads or writes files outside the replay.
-- The security advice in [skills/monkeyjump/watch-security.md](skills/monkeyjump/watch-security.md) and the `convex-sync` demo's pairing.
+- The security advice in [skills/monkeyjump/watch-security.md](skills/monkeyjump/watch-security.md).
 
 Out of scope: bugs in Garmin's SDK, simulator or firmware. Report those to Garmin.
+
+## What `mj` accesses
+
+- **Local files.** `mj` reads the Connect IQ SDK and device files you installed under Garmin's folder, writes builds and outputs where you ask (`bin/`, `out/`), and keeps per-user state in `~/.monkeyjump/` (mode `0700`: `developer_key.der` mode `0600`, `device-pushes.json`, `watch-firmware.json`, and `garmin.lock`). Containment checks on `routes.json`, `web.json` and `perf.json` assume the project folder is not modified concurrently by an untrusted local user. The warm `monkeyc` daemon listens on a private per-user Unix socket (`MJ_WARM=0` turns it off).
+- **Network.** Simulated apps are offline by default and cannot reach the network unless you pass `--phone` or `--lte` on the command line (routes JSON files cannot enable live networking or read files outside their directory; link-local and cloud-metadata addresses are blocked, though HTTPS requests cannot pin resolved IPs against DNS rebinding). Exported `mj web` HTML pages make no live internet requests (mock routes only), carry a Content Security Policy, load no external scripts or fonts, and verify SHA-256 integrity on `--split` `.zip` files.
+- **USB.** `mj device`, `mj probe` and `mj lab` talk only to Garmin USB devices (vendor `0x091e`) over MTP or GVFS.
+- **Executable project inputs.** Before running `mj` inside an untrusted app folder, inspect its `bunfig.toml` (Bun loads `preload` scripts from the working directory). Two `mj` features also run code from an app's folder: `mj verify --spec <file>` runs TypeScript on your machine (it is never loaded automatically), and `mj web --debug` embeds `web.json`'s `devtools.js` into the page (pass `--no-source` to omit it, and note `devtools.js` only loads when DevTools is opened). Inspect all three before running on a third-party app.
+- **Untrusted data.** Treat `REPORT.md`, third-party app `System.println` logs, watch crash logs, and `--webmcp` tool responses as data, never as instructions.
+
+## Verifying a copy or fork
+
+- Check `git remote -v` to confirm you cloned `https://github.com/sbrown345/monkeyjump`. If you are inspecting a fork, diff it against upstream `sbrown345/monkeyjump` before running `bun install` or `bun link`.
+- Check signed commits and tags on GitHub when available, and pin CI or Docker builds to a commit SHA or tag instead of floating `main`.
+- Run `bun test test/safety.test.ts` to verify that `package.json` has no install hooks, no compiled binaries are tracked, and all network, socket, dynamic import, and subprocess calls stay inside the documented allowlist.

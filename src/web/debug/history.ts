@@ -1,5 +1,6 @@
-import { strFromU8, unzipSync } from "fflate";
-import { type Entry, type Moment, tell, type Told } from "../tape.ts";
+import { strFromU8 } from "fflate";
+import { unzipWithin } from "../bundle.ts";
+import { type Entry, type Moment, tell, type Told, validateTape } from "../tape.ts";
 import { button, h } from "./dom.ts";
 import type { SavedTape } from "./report.ts";
 
@@ -169,9 +170,10 @@ export class HistoryTab {
 
   private async openZip(zip: File) {
     try {
-      const files = unzipSync(new Uint8Array(await zip.arrayBuffer())), saved = JSON.parse(strFromU8(files["tape.json"] ?? new Uint8Array())) as SavedTape;
+      const files = unzipWithin(new Uint8Array(await zip.arrayBuffer())), saved = JSON.parse(strFromU8(files["tape.json"] ?? new Uint8Array())) as SavedTape;
       const app = files["app.zip"]!, mine = this.hooks.packed;
-      if (app.length !== mine.length || app.some((b, i) => b !== mine[i])) throw new Error("it is from another build of the app. Use `mj replay` for it");
+      if (!app || app.length !== mine.length || app.some((b, i) => b !== mine[i])) throw new Error("it is from another build of the app. Use `mj replay` for it");
+      validateTape(saved.tape, saved.end, zip.name);
       await this.open(saved);
     } catch (e) {
       this.sum.textContent = `Can't open ${zip.name}: ${e instanceof Error ? e.message : String(e)}`;

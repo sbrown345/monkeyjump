@@ -235,22 +235,25 @@ function decodeWithFfmpeg(file: Uint8Array): Pcm | null {
   return r.exitCode === 0 ? decodeWav(new Uint8Array(r.stdout)) : null;
 }
 
+const escapeAttr = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 function playerPage(png: string, wav: string, round: boolean): string {
+  const safePng = escapeAttr(png), safeWav = escapeAttr(wav), jsPng = JSON.stringify(png);
   return `<!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${png}</title>
+<title>${safePng}</title>
 <style>
   body { margin: 0; padding: 16px; background: #111; color: #ddd; font: 14px system-ui, sans-serif; display: grid; justify-items: center; gap: 12px; }
   img { max-width: 100%; ${round ? "border-radius: 50%;" : ""} background: #000; }
   button { font: inherit; padding: 8px 16px; }
 </style>
-<img id="video" alt="recording" src="${png}">
+<img id="video" alt="recording" src="${safePng}">
 <button id="play">Play with sound</button>
-<audio id="sound" src="${wav}"></audio>
+<audio id="sound" src="${safeWav}"></audio>
 <script>
   document.getElementById("play").onclick = () => {
     const sound = document.getElementById("sound");
-    document.getElementById("video").src = "${png}?" + Date.now();
+    document.getElementById("video").src = ${jsPng} + "?" + Date.now();
     sound.currentTime = 0;
     sound.play();
   };

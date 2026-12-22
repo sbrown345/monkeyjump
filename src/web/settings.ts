@@ -72,7 +72,12 @@ const PICTURES: Record<string, string> = { ".png": "png", ".svg": "svg+xml", ".w
 const LARGEST_ICON_KB = 100;
 
 export function pictureUrl(settingsFile: string, picture: string): string {
-  if (/^data:image\/[\w+.-]+;base64,[\w+/=]+$/.test(picture)) return picture;
+  if (/^data:image\/[\w+.-]+;base64,[\w+/=]+$/.test(picture)) {
+    const b64 = picture.slice(picture.indexOf(",") + 1);
+    const bytes = Math.floor((b64.length * 3) / 4);
+    if (bytes > LARGEST_ICON_KB * 1024) throw new Error(`"icons" inline image is ${Math.ceil(bytes / 1024)} KB: an icon is drawn about 24 pixels high, so keep it under ${LARGEST_ICON_KB} KB`);
+    return picture;
+  }
   const type = PICTURES[extname(picture).toLowerCase()];
   if (!type) throw new Error(`"icons" takes ${Object.keys(PICTURES).join(", ")} files (got ${picture})`);
   const bytes = readFileSync(ownFile(settingsFile, "icons", picture));

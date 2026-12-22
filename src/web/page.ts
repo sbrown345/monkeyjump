@@ -70,7 +70,6 @@ const packed = beside ?? fromBase64(build.text);
 const player = await openAside(packed);
 const { info } = player;
 const { profile, kind } = info;
-const appTabs = info.debug?.tabs === undefined ? [] : await openAppTabs(info.debug.tabs);
 const keys = pageKeys(info.keys);
 
 for (const [name, px] of [["--wide", profile.width], ["--tall", profile.height]] as const) document.documentElement.style.setProperty(name, String(px));
@@ -108,7 +107,7 @@ const seats: Seat[] = [];
 const sims = () => seats.map((s) => s.sim).filter(Boolean);
 const said: { atMs: number; text: string }[] = [];
 const travelled = new WeakMap<Simulator, number>();
-const deck = new Deck(player.launch, { opened, fetch: (req) => link!.fetch(req) }, !!info.debug);
+const deck = new Deck(player.launch, { opened }, !!info.debug);
 const act = (seat: Seat, ...action: Action) => (deck.replaying ? undefined : deck.act(seats.indexOf(seat), ...action));
 const actOnAll = (...action: Action) => { for (const seat of seats) if (seat.sim) act(seat, ...action); };
 const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, (phone) => actOnAll("phone", phone)) : null;
@@ -133,7 +132,7 @@ const debug = info.debug && new DebugPanel({
   sensors: { profile, tilt, reads: info.tilt, readsHeading: info.heading, turn: (deg) => simulate.turn("heading", String(deg)), play: (samples) => act(selected, "motion", samples), screen: () => selected.screen, values: simulate.root },
   freshTest: player.forTests,
   sleepingFace: kind === "face" && profile.display === "amoled" ? sleepingFace : undefined,
-  appTabs,
+  loadAppTabs: info.debug?.tabs === undefined ? undefined : () => openAppTabs(info.debug!.tabs!),
 });
 let startedAt = 0;
 let tickedAt = performance.now();

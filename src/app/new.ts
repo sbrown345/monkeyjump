@@ -414,7 +414,7 @@ interface AgentsPage { cls: string; type: string; prg: string; splitRelease: boo
 export function agentsMd({ cls, type, prg, splitRelease, diagnostics, run, perf, perfSuite }: AgentsPage): string {
   return `# ${cls}
 
-A Garmin Connect IQ ${type}, built and checked with mj (monkeyjump), a headless watch simulator. Before changing it, read the monkeyjump skill: \`skills/monkeyjump/SKILL.md\` in the folder \`mj version\` prints.
+A Garmin Connect IQ ${type}, built and checked with mj (monkeyjump), a headless watch simulator. Before changing it, read the monkeyjump skill: \`skills/monkeyjump/SKILL.md\` in the folder \`mj version\` prints (if \`mj\` isn't installed yet, see https://github.com/sbrown345/monkeyjump).
 
 - Debug build: \`mj build .\`. Release build: \`mj build . --release\` (${splitRelease ? "uses \`release.jungle\`, " : ""}writes \`${prg}\`).
 - Run and look: \`${run}\`.

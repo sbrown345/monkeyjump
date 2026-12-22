@@ -33,8 +33,8 @@ export function launcher({ info, prg, micWav, fonts }: WebApp, fontDir: string, 
     sim.randomSalt = String(randomSeed);
     sim.epochS = epochS;
     if (beside) Object.assign(sim, { air: beside.air, clock: beside.clock, epochS: beside.epochS });
-    setWatch(sim, "timezone", timezone);
-    for (const [key, value] of info.watch ?? []) setWatch(sim, key, value);
+    setWatch(sim, "timezone", timezone, false);
+    for (const [key, value] of info.watch ?? []) setWatch(sim, key, value, false);
     if (notification) {
       launchFromNotification(sim, notification.data);
       sim.sys.messages.push(notification.message);

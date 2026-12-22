@@ -51,7 +51,7 @@ The tools do the work, so every step can be rerun:
 
 7. **Fixtures.** For each `fixture` row, add its case to `fixtures/semantics`, run
    `bun src/cli.ts diff fixtures/semantics/bin/Sem.prg` (one Garmin run at a time; it waits on
-   `mj-garmin-lock` in `os.tmpdir()`), and save Garmin's output to `expected-garmin.txt`. Once a case passes against
+   `~/.monkeyjump/garmin.lock`), and save Garmin's output to `expected-garmin.txt`. Once a case passes against
    Garmin, its comment can shrink to what the fixture doesn't say. If Garmin disagrees with the comment,
    the comment was stale. Check whether the VM is wrong too.
 

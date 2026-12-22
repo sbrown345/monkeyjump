@@ -59,7 +59,7 @@ export interface PageHooks {
   sensors: SensorHooks;
   freshTest: (() => Simulator) | undefined;
   sleepingFace: (() => Simulator) | undefined;
-  appTabs: AppTab[];
+  loadAppTabs?: () => Promise<AppTab[]>;
 }
 
 type Side = "right" | "bottom";
@@ -86,7 +86,10 @@ export class DebugPanel {
   private dock = savedDock();
   private tabs: PerTab<HTMLButtonElement>;
   private bodies: PerTab<HTMLElement>;
-  private appTabs: Map<TabName, AppTabView>;
+  private appTabs = new Map<TabName, AppTabView>();
+  private appTabsLoaded = false;
+  private wantedTab: TabName | null;
+  private main: HTMLElement;
   private pickButton: HTMLButtonElement;
   private freezeButton: HTMLButtonElement;
   private held: { at: number; map: Map<Canvas, HeldBitmap> } | null = null;
@@ -158,9 +161,8 @@ export class DebugPanel {
       save: (wrong) => this.save(wrong), text: (wrong) => this.report(wrong),
     });
     this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body, storage: this.storage.body, sensors: this.sensors.body, network: h("div", { className: "network values" }, network), recorder: this.history.body, tests: this.tests.body, checks: this.checks.body };
-    this.appTabs = new Map(page.appTabs.map((tab) => [`app:${tab.name}`, new AppTabView(tab, sim)]));
-    for (const [n, tab] of this.appTabs) this.bodies[n] = tab.body;
-    const names: [TabName, string][] = [...page.appTabs.map(({ name }): [TabName, string] => [`app:${name}`, name]), ...Object.entries(TABS) as [keyof typeof TABS, string][]];
+    this.wantedTab = this.dock.tab;
+    const names = Object.entries(TABS) as [keyof typeof TABS, string][];
     this.tabs = Object.fromEntries(names.map(([n, text]) => [n, button(text, () => this.go(n))])) as PerTab<HTMLButtonElement>;
     this.tabs.network.hidden = !network;
     this.tabs.tests.hidden = !lint && !page.freshTest;
@@ -173,10 +175,11 @@ export class DebugPanel {
     const dockAt = (side: Side) => iconButton(side, `Dock to the ${side}`, () => { this.dock.side = side; this.place(); });
     const edge = h("div", { className: "edge" });
     this.nav = h("nav", {}, ...Object.values(this.tabs));
+    this.main = h("main", {}, ...Object.values(this.bodies));
     this.root = h("div", { id: "mj-devtools", hidden: true }, edge,
       h("div", { className: "top" }, this.pickButton, this.nav, h("span", { className: "gap" }), h("span", { className: "docks" }, dockAt("bottom"), dockAt("right")), iconButton("close", "Close", () => this.toggle())),
       h("div", { className: "second" }, this.freezeButton, iconButton("frame", "Next frame (F9)", () => this.next()), h("span", { className: "speeds" }, ...speeds), renderingMenu(overlay, () => overlay.show(tools.shot()))),
-      h("main", {}, ...Object.values(this.bodies)));
+      this.main);
     this.root.classList.toggle("round", round);
     let pressed = { x: 0, y: 0 }, dragged = false;
     edge.addEventListener("pointerdown", (e) => { edge.setPointerCapture(e.pointerId); pressed = { x: e.clientX, y: e.clientY }; dragged = false; });
@@ -339,13 +342,34 @@ export class DebugPanel {
     this.place();
   }
 
+  private mountAppTabs() {
+    if (this.appTabsLoaded || !this.page.loadAppTabs) return;
+    this.appTabsLoaded = true;
+    void this.page.loadAppTabs().then((loaded) => {
+      const firstNav = this.nav.firstChild, firstMain = this.main.firstChild;
+      for (const tab of loaded) {
+        const key: TabName = `app:${tab.name}`;
+        const view = new AppTabView(tab, () => this.sim());
+        const btn = button(tab.name, () => this.go(key));
+        view.body.hidden = true;
+        this.appTabs.set(key, view);
+        this.bodies[key] = view.body;
+        this.tabs[key] = btn;
+        this.nav.insertBefore(btn, firstNav);
+        this.main.insertBefore(view.body, firstMain);
+      }
+      if (this.wantedTab?.startsWith("app:") && this.tabs[this.wantedTab]) this.go(this.wantedTab);
+      else this.showTab();
+    });
+  }
+
   toggle() {
     this.root.hidden = this.on;
     if (PHONE.matches) this.halve();
     this.place();
     this.pick(false);
     this.attach();
-    if (this.on) { this.showTab(); this.page.act("redraw"); }
+    if (this.on) { this.mountAppTabs(); this.showTab(); this.page.act("redraw"); }
     else { this.freeze(false); this.speed = 1; this.tools.overlay.show(null); }
   }
 
@@ -393,6 +417,7 @@ export class DebugPanel {
 
   private go(tab: TabName) {
     const { dock } = this;
+    if (this.on) this.wantedTab = null;
     dock.tab = tab;
     for (const n of Object.keys(this.tabs) as TabName[]) { this.bodies[n]!.hidden = n !== tab; this.tabs[n]!.ariaPressed = String(n === tab); }
     this.showTab();

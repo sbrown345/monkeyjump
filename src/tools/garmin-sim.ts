@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { closeSync, openSync, readFileSync, rmSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { sdkPath } from "../sim/profile.ts";
@@ -12,6 +12,7 @@ const FIRST_MONKEYDO_PORT = 1234;
 
 export const linuxSimulator = (sdk = sdkPath()) => join(sdk, "bin", "simulator");
 const simulatorProcess = () => (process.platform === "darwin" ? MACOS_SIMULATOR : linuxSimulator());
+const regexLiteral = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function missingLibraries(simulator = linuxSimulator()): string[] {
   const out = spawnSync("ldd", [simulator], { encoding: "utf8" }).stdout ?? "";
@@ -61,13 +62,14 @@ async function listening(port: number): Promise<boolean> {
 }
 
 export async function ensureGarminSim(): Promise<void> {
-  if (spawnSync("pgrep", ["-f", simulatorProcess()]).status === 0) return;
+  if (spawnSync("pgrep", ["-f", regexLiteral(simulatorProcess())]).status === 0) return;
   if (process.platform === "darwin") {
     spawn("open", [join(sdkPath(), "bin", "ConnectIQ.app")], { detached: true, stdio: "ignore" }).unref();
     await Bun.sleep(4000);
     return;
   }
-  const errFile = join(tmpdir(), `mj-garmin-sim-${process.pid}.err`);
+  const errDir = mkdtempSync(join(tmpdir(), "mj-garmin-sim-"));
+  const errFile = join(errDir, "stderr.err");
   const err = openSync(errFile, "w");
   try {
     const sim = startOnLinux(err);
@@ -80,11 +82,11 @@ export async function ensureGarminSim(): Promise<void> {
     }
   } finally {
     closeSync(err);
-    rmSync(errFile, { force: true });
+    rmSync(errDir, { recursive: true, force: true });
   }
 }
 
 export async function stopGarminSim() {
-  spawnSync("pkill", ["-f", simulatorProcess()]);
+  spawnSync("pkill", ["-f", regexLiteral(simulatorProcess())]);
   await Bun.sleep(1500);
 }

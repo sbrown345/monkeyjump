@@ -3,7 +3,7 @@
 import { linkOptions } from "./sim/phone.ts";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, relative, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { buildAsync } from "./build/build.ts";
 import { lintRelease, lintReport } from "./lint/lint.ts";
 import { checkPerfBaseline, perfBaseline } from "./lint/perf-baseline.ts";
@@ -60,7 +60,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  --device ID,ID… builds the app for each of them and adds
                                                  a menu to pick one (--try for one manifest.xml lacks).
                                                  --web F.json puts canned web replies in the page, and
-                                                 --phone lets it use the visitor's network. --debug adds
+                                                 and --web routes.json gives mocked web replies. --debug adds
                                                  DevTools to the page, with the app's source and its
                                                  (:test) functions in it; --tests also runs them at once,
                                                  and --debug --no-source leaves both out.
@@ -97,7 +97,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  re-checks a saved Garmin output without launching it; --show prints lines)
   mj verify <app.prg|dir> [--secs 30] [--depth N] [--walk 40] [--spec FILE] [--actions "a;b"]
           [--seed N] [--jobs N] [--state K=V] [--web routes.json] [--out FILE] [--json]
-                                                 look for a way to crash the app or break its invariants.ts:
+                                                 look for a way to crash the app or break rules in --spec FILE:
                                                  every input order up to a depth, then random walks. Prints the
                                                  shortest script for each finding; exit 1 on a crash or broken invariant
   mj fuzz [--seed N] [--rounds 5] [--cases 250]  random Monkey C cases, compared with Garmin's simulator
@@ -107,7 +107,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  each in a fresh simulator, in parallel; exit 1 on failure
   mj profile                                     show the device hardware, buttons, cost table and where each number came from
   mj similar <deviceId> [--json]                 nearest installed watches to an uninstalled Garmin device id
-  mj device <wait|ls|pull|logs|crashes|push|installed>  USB/MTP access to the watch (see README)
+  mj device <wait|ls|pull|put|touch|del|logs|crashes|push|installed>  USB/MTP access to the watch (see README)
   mj probe <build|push|read>                     measure real per-call costs on the watch
   mj lab plan|build|push|read [ids] [--crash]    every watch experiment in one batch (probe, RayCrawl,
                                                  MJ Risk with --crash); --device ID for another watch;
@@ -450,7 +450,7 @@ const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf"
 const RUNS_A_PRG = new Set(["verify", "run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
 const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "device"]);
-const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "mic", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
+const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "mic", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -647,7 +647,7 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--mic voice.wav] [--tilt] [--split] [--debug [--no-source]] [--tests] [--webmcp|--no-webmcp] [--device ID[,ID…] [--try]]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--mic voice.wav] [--tilt] [--split] [--debug [--no-source]] [--tests] [--webmcp|--no-webmcp] [--device ID[,ID…] [--try]]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const built = devices.length > 1 || flags.try ? await buildEach(pos[0], devices.length ? devices : [device], { release: !!flags.release, tryDevice: !!flags.try }) : null;
@@ -684,8 +684,15 @@ async function main() {
         ...((flags.webmcp || flags["no-webmcp"]) && { webmcp: !flags["no-webmcp"] }),
         controls: { ...saved.controls, ...(flags.controls !== undefined && parseControls(String(flags.controls), ...[s.sim, ...others].map((sim) => sim.profile))) },
       };
+      const targetPath = resolve(pos[0]);
+      const sourceDir = (() => {
+        if (statSync(targetPath).isDirectory()) return targetPath;
+        const dir = dirname(prgPath);
+        const candidates = [dir, dirname(dir), dirname(dirname(dir))];
+        return candidates.find((c) => existsSync(join(c, "monkey.jungle")) || existsSync(join(c, "manifest.xml"))) ?? null;
+      })();
       const made = await exportWeb(s.sim, pos[1]!, {
-        title: typeof flags.name === "string" ? flags.name : saved.title ?? basename(built ? resolve(pos[0]) : prgPath).replace(/\.prg$/i, ""),
+        title: typeof flags.name === "string" ? flags.name : saved.title ?? basename(built ? targetPath : prgPath).replace(/\.prg$/i, ""),
         page: chosen,
         garminFonts: !!flags["garmin-fonts"],
         debug: !!flags.debug || !!flags.tests,
@@ -697,6 +704,7 @@ async function main() {
         storage,
         mic,
         watch,
+        sourceDir,
       }, more);
       if (json) console.log(JSON.stringify(made, null, 2));
       else {
@@ -705,9 +713,11 @@ async function main() {
         for (const file of made.beside) console.log(`wrote ${file}, the app: host it beside the page. The page can't read it when opened from disk`);
         if (made.card) console.log(`wrote ${made.card}, the link preview: host it beside the page`);
         if (phone?.routes?.length) console.log(`the page answers ${phone.routes.length} web ${phone.routes.length === 1 ? "address" : "addresses"} from your routes file, and anyone with the page can read those replies`);
+        if (phone?.oauth && Object.keys(phone.oauth).length) console.log("the page holds OAuth reply values from your routes file, and anyone with the page can read them");
         if (made.microphone === "recording") console.log("the page's microphone hears your --mic recording, and anyone with the page can take that file out of it");
         if (made.microphone === "silent") console.log("the app can record, and the page's microphone hears silence: --mic voice.wav gives it a recording");
         if (made.sourceFiles) console.log(`the page holds your source code (${made.sourceFiles} ${made.sourceFiles === 1 ? "file" : "files"}) for its DevTools: for a page to publish, add --no-source, or leave out --debug and --tests`);
+        if ((flags.debug || flags.tests) && !flags["no-source"] && saved.devtools !== undefined) console.log("the page runs the app's own devtools.js as page code: add --no-source to leave it out");
         if (flags["no-source"] && saved.devtools !== undefined) console.log("the app's own DevTools tabs stay out with --no-source");
         if (made.hiddenTilt && !flags.debug) console.log("the app reads the accelerometer: --tilt puts a tilt control on the page, and --debug has one in DevTools");
         if (made.watches) console.log("warning: the page can link two watches over a simulated ANT radio, which nobody has compared with two real watches");

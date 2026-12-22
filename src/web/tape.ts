@@ -10,6 +10,35 @@ import type { Launch, Visitor } from "./launch.ts";
 
 const SLICE_MS = 40;
 const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification"]);
+const MAX_TAPE_ENTRIES = 500_000;
+const MAX_REPLAY_US = 24 * 3600 * 1e6;
+
+export function validateTape(tape: unknown, end: unknown, where = "report"): void {
+  if (!Array.isArray(tape) || tape.length === 0 || tape.length > MAX_TAPE_ENTRIES) throw new Error(`${where} can't be trusted: its recording is malformed or too long`);
+  const validTime = (us: unknown) => typeof us === "number" && Number.isFinite(us) && us >= 0 && us <= MAX_REPLAY_US;
+  const endObj = end as Partial<Moment> | null | undefined;
+  if (!endObj || !validTime(endObj.clockUs) || typeof endObj.ticks !== "number" || !Number.isFinite(endObj.ticks) || endObj.ticks < 0) {
+    throw new Error(`${where} can't be trusted: its recording end time is invalid`);
+  }
+  let hasPrimaryOpen = false;
+  for (const entry of tape) {
+    if (!Array.isArray(entry) || (entry[0] !== 0 && entry[0] !== 1) || typeof entry[1] !== "number" || !Number.isFinite(entry[1]) || entry[1] < 0 || !validTime(entry[2])) {
+      throw new Error(`${where} can't be trusted: its recording contains an invalid entry`);
+    }
+    if (entry[0] === 0 && entry[3] === "open") hasPrimaryOpen = true;
+    if (entry[3] === "ran" && !validTime(entry[4])) throw new Error(`${where} can't be trusted: its recording contains an invalid time`);
+    if (entry[3] === "phone") {
+      const phone = entry[4] as PhoneOptions | null | undefined;
+      if (phone?.routesDir !== undefined || phone?.routes?.some((r) => r.file !== undefined)) {
+        throw new Error(`${where} can't be trusted: it answers a web request with a file from your disk`);
+      }
+    }
+    if (entry[3] === "set" && String(entry[4] ?? "").startsWith("history.") && /\.(csv|txt)$/i.test(String(entry[5] ?? "").trim())) {
+      throw new Error(`${where} can't be trusted: it reads a history file from your disk`);
+    }
+  }
+  if (!hasPrimaryOpen) throw new Error(`${where} can't be trusted: its recording has no primary watch`);
+}
 
 type Answered = Extract<HttpResult, { ok: true }>;
 type SavedReply = Exclude<HttpResult, Answered> | (Omit<Answered, "body"> & { base64: string });
@@ -125,6 +154,9 @@ export class Deck {
       if (this.watches.length < 2) yield* this.reach(end.ticks, end.clockUs, last, stop);
     } finally {
       this.replaying = false;
+      if (!this.hooks.fetch) {
+        for (const { sim } of this.watches) if (sim.phone) sim.phone.opts = { ...sim.phone.opts, live: false };
+      }
     }
   }
 
@@ -136,9 +168,11 @@ export class Deck {
     if (!sim) return;
     const there = () => (sim.ticks >= ticks && sim.clock >= clockUs) || stop();
     while (!there() && !sim.crash && !sim.exited) {
+      const beforeTicks = sim.ticks, beforeClock = sim.clock;
       const slice = performance.now() + SLICE_MS;
       sim.runUntil(clockUs, () => there() || performance.now() > slice);
       yield Math.min(1, sim.clock / (last || 1));
+      if (sim.ticks === beforeTicks && sim.clock === beforeClock) break;
     }
   }
 
@@ -162,7 +196,8 @@ export class Deck {
   }
 
   private connect(sim: Simulator, options: PhoneOptions | null) {
-    sim.phone = options && new Phone({ ...options, fetch: (req, reply) => {
+    const live = this.hooks.fetch ? !!options?.live : this.replaying && !!options?.live;
+    sim.phone = options && new Phone({ ...options, live, fetch: (req, reply) => {
       const id = this.asks++;
       this.asked.set(id, { req, reply });
       if (!this.replaying) this.fetch(id, req);

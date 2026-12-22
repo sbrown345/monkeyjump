@@ -153,8 +153,7 @@ function checkWatchLink(): Check {
   if (!existsSync("/usr/bin/python3")) return warn(name, "no /usr/bin/python3, which mj's MTP tool runs on", linux ? "install python3, or GVFS with its MTP backend (gvfs-mtp)" : "install the Xcode command line tools");
   const probe = spawnSync("/usr/bin/python3", ["-I", join(ROOT, "tools", "mtp.py"), "probe"], { encoding: "utf8", timeout: 20_000 });
   if (probe.status !== LIBMTP_MISSING_EXIT) return ok(name, "libmtp");
-  if (!linux && run("which", "nix").ok) return ok(name, "libmtp, fetched with nix on first use");
-  return warn(name, "no libmtp", linux ? "install libmtp (pacman -S libmtp, apt install libmtp9), or GVFS with its MTP backend (gvfs-mtp)" : "brew install libmtp, or install nix so mj can fetch it");
+  return warn(name, "no libmtp", linux ? "install libmtp (pacman -S libmtp, apt install libmtp9), or GVFS with its MTP backend (gvfs-mtp)" : "brew install libmtp (or nix build nixpkgs#libmtp --no-link)");
 }
 
 function smokeWatch(installed: string[]): string | undefined {

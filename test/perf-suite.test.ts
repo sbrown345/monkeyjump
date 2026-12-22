@@ -1,11 +1,11 @@
 // mj perf-suite: scenarios run in parallel workers, each against its own baseline file.
 
 import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
-import { runSuite } from "../src/tools/perf-suite.ts";
+import { readSuite, runSuite } from "../src/tools/perf-suite.ts";
 
 const dir = join(import.meta.dir, "..", "fixtures", "basic");
 const prg = join(dir, "bin", "Basic.prg");
@@ -105,3 +105,20 @@ test("a new unchangedFrames finding fails the suite, and a baseline written befo
   writeFileSync(path, JSON.stringify(old));
   expect((await runSuite(file)).ok).toBe(true);
 }, 120_000);
+
+test("readSuite rejects file I/O steps and baselines outside the suite folder", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "mj-suite-safe-"));
+  const badStep = join(tmp, "bad-step.json");
+  writeFileSync(badStep, JSON.stringify({ prg, baselines: "base", scenarios: [{ name: "shot", script: "shot /tmp/x.png" }] }));
+  expect(() => readSuite(badStep)).toThrow('step "shot" isn\'t allowed');
+
+  const badBase = join(tmp, "bad-base.json");
+  writeFileSync(badBase, JSON.stringify({ prg, baselines: "../outside", scenarios: [{ name: "ok", script: "wait 100ms" }] }));
+  expect(() => readSuite(badBase)).toThrow("baselines folder ../outside is outside");
+
+  const outside = mkdtempSync(join(tmpdir(), "mj-suite-outside-"));
+  symlinkSync(outside, join(tmp, "linked-base"));
+  const badLink = join(tmp, "bad-link.json");
+  writeFileSync(badLink, JSON.stringify({ prg, baselines: "linked-base", scenarios: [{ name: "ok", script: "wait 100ms" }] }));
+  expect(() => readSuite(badLink)).toThrow("escapes");
+});

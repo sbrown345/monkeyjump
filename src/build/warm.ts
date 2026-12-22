@@ -11,7 +11,7 @@
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const CACHE = join(import.meta.dir, "..", "..", ".cache");
@@ -26,19 +26,52 @@ export function warmEnabled(): boolean {
   return process.env.MJ_WARM !== "0";
 }
 
+function isPrivateDir(dir: string): boolean {
+  try {
+    const st = lstatSync(dir);
+    if (!st.isDirectory()) return false;
+    const uid = process.getuid?.();
+    if (uid !== undefined && st.uid !== uid) return false;
+    return (st.mode & 0o077) === 0;
+  } catch {
+    return false;
+  }
+}
+
+function ensurePrivateDir(dir: string): boolean {
+  try {
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (isPrivateDir(dir)) return true;
+    const st = lstatSync(dir);
+    const uid = process.getuid?.();
+    if (!st.isDirectory() || (uid !== undefined && st.uid !== uid)) return false;
+    chmodSync(dir, 0o700);
+    return isPrivateDir(dir);
+  } catch {
+    return false;
+  }
+}
+
 /** Socket path for this SDK and this daemon source, so an SDK or daemon update gets a fresh JVM. */
 export function socketPath(sdk: string): string {
   const h = createHash("sha1").update(sdk).update(readFileSync(SOURCE)).update(JAVA_STACK).digest("hex").slice(0, 10);
   const name = `mc-${h}.sock`;
-  const inCache = join(CACHE, name);
-  return inCache.length <= MAX_SOCKET_PATH ? inCache : join("/tmp", `mj-${process.getuid?.() ?? "user"}`, name);
+  const inCache = join(CACHE, "sock", name);
+  if (inCache.length <= MAX_SOCKET_PATH) return inCache;
+  const runtime = process.env.XDG_RUNTIME_DIR;
+  if (runtime) {
+    const inRuntime = join(runtime, "mj", name);
+    if (inRuntime.length <= MAX_SOCKET_PATH) return inRuntime;
+  }
+  return join("/tmp", `mj-${process.getuid?.() ?? "user"}`, name);
 }
 
 /** Ask the daemon to run monkeyc with these (absolute-path) arguments. null = no daemon / failed; build cold instead. */
 export async function monkeycWarm(sdk: string, args: string[]): Promise<{ status: number; out: string } | null> {
-  if (!warmEnabled()) return null;
+  if (!warmEnabled() || args.some((a) => a.includes("\0"))) return null;
   const sock = socketPath(sdk);
   if (sock.length > MAX_SOCKET_PATH) return null;
+  if (!ensurePrivateDir(dirname(sock))) return null;
   const r = existsSync(sock) ? await request(sock, args) : null;
   if (r === null) startDaemon(sdk, sock);
   return r;
@@ -73,10 +106,18 @@ function request(sock: string, args: string[]): Promise<{ status: number; out: s
   });
 }
 
+const DAEMON_ENV_KEYS = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "JAVA_HOME", "JDK_JAVA_OPTIONS", "CIQ_SDK", "CIQ_KEY", "XDG_RUNTIME_DIR"];
+
+function daemonEnv(): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const k of DAEMON_ENV_KEYS) if (process.env[k] !== undefined) out[k] = process.env[k];
+  return out;
+}
+
 function startDaemon(sdk: string, sock: string): void {
   try {
-    mkdirSync(CACHE, { recursive: true });
-    mkdirSync(dirname(sock), { recursive: true, mode: 0o700 });
+    mkdirSync(CACHE, { recursive: true, mode: 0o700 });
+    if (!ensurePrivateDir(dirname(sock))) return;
     // A dead daemon can leave its socket behind. The new one deletes it once it
     // holds the lock; if a live daemon has the lock, the new JVM just exits.
     const log = openSync(join(CACHE, "monkeyc-daemon.log"), "a");
@@ -94,7 +135,7 @@ function startDaemon(sdk: string, sock: string): void {
         sock,
       ],
       // cwd "/" so a build never depends on where the daemon happened to start.
-      { cwd: "/", detached: true, stdio: ["ignore", log, log] },
+      { cwd: "/", detached: true, env: daemonEnv(), stdio: ["ignore", log, log] },
     );
     child.on("error", () => {});
     child.unref();

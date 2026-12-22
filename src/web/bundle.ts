@@ -48,18 +48,32 @@ export function packApp({ info, prg, tests, micWav, fonts }: WebApp): string {
   return Buffer.from(zipSync(files, { level: 9, mtime: "1980-01-01T00:00:00" })).toString("base64");
 }
 
-const UNPACKED_AT_MOST = 256 << 20;
+export const UNPACKED_AT_MOST = 256 << 20;
+const MAX_ZIP_ENTRIES = 4096;
 
 function withinLimit() {
-  let bytes = 0;
+  let bytes = 0, entries = 0;
   return { filter: ({ originalSize }: { originalSize: number }) => {
+    if (++entries > MAX_ZIP_ENTRIES) throw new Error(`it holds more than ${MAX_ZIP_ENTRIES} files`);
     bytes += originalSize;
     if (bytes > UNPACKED_AT_MOST) throw new Error(`it unpacks to more than ${UNPACKED_AT_MOST >> 20} MB`);
     return true;
   } };
 }
 
-export const unzipWithin = (zip: Uint8Array): Unzipped => unzipSync(zip, withinLimit());
+function checkUnpacked(files: Unzipped): Unzipped {
+  let total = 0;
+  for (const data of Object.values(files)) {
+    total += data.byteLength;
+    if (total > UNPACKED_AT_MOST) throw new Error(`it unpacks to more than ${UNPACKED_AT_MOST >> 20} MB`);
+  }
+  return files;
+}
+
+export const unzipWithin = (zip: Uint8Array): Unzipped => {
+  if (zip.byteLength > UNPACKED_AT_MOST) throw new Error(`it is larger than ${UNPACKED_AT_MOST >> 20} MB`);
+  return checkUnpacked(unzipSync(zip, withinLimit()));
+};
 
 export function fromBase64(base64: string): Uint8Array {
   const text = atob(base64), bytes = new Uint8Array(text.length);
@@ -67,11 +81,17 @@ export function fromBase64(base64: string): Uint8Array {
   return bytes;
 }
 
-export const unpackApp = (base64: string): WebApp => appIn(unzipWithin(fromBase64(base64)));
+export const unpackAppBytes = (zip: Uint8Array): WebApp => appIn(unzipWithin(zip));
+
+export const unpackApp = (base64: string): WebApp => unpackAppBytes(fromBase64(base64));
 
 // Unzips in workers, so the page keeps drawing.
 export function unpackAside(zip: Uint8Array): Promise<WebApp> {
-  return new Promise((done, failed) => unzip(zip, withinLimit(), (wrong, files) => (wrong ? failed(wrong) : done(appIn(files)))));
+  if (zip.byteLength > UNPACKED_AT_MOST) return Promise.reject(new Error(`it is larger than ${UNPACKED_AT_MOST >> 20} MB`));
+  return new Promise((done, failed) => unzip(zip, withinLimit(), (wrong, files) => {
+    if (wrong) return failed(wrong);
+    try { done(appIn(checkUnpacked(files))); } catch (e) { failed(e); }
+  }));
 }
 
 function appIn(files: Unzipped): WebApp {

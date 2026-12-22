@@ -55,7 +55,7 @@ const RECIPES: Recipe[] = [
   { file: "debugging.md", name: "timeline dump", args: () => ["run", "fixtures/basic", `timeline on; wait 1s; timeline dump ${out("t.jsonl")}`], exit: 0, shows: [/"entries":\d+/] },
   { file: "unit-tests.md", name: "known verdicts", args: () => ["test", "fixtures/unittests"], exit: 1,
     shows: ["FAILED (passed=2, failed=1, errors=4): 7 tests", "assert: ASSERTION FAILED: 1 != 1.000000 at globals.testTypesDiffer (source/UtApp.mc:54)"] },
-  { file: "verify.md", name: "planted bugs", args: () => ["verify", "fixtures/verify", "--secs", "6", "--out", out("vault.json")], exit: 1,
+  { file: "verify.md", name: "planted bugs", args: () => ["verify", "fixtures/verify", "--spec", "fixtures/verify/invariants.ts", "--secs", "6", "--out", out("vault.json")], exit: 1,
     shows: [/^crash {2}Null Reference Error/m, /^invariant {2}the dial shows 0 to 3/m, /^frozen {2}no button or tap/m] },
   { file: "verify.md", name: "replay", args: () => ["run", "fixtures/verify", "wait 500ms; press up; press up; press down"], exit: 2, shows: ["cannot read :length of null"] },
   { file: "unit-tests.md", name: "filter", args: () => ["test", "fixtures/unittests", "--filter", "testPass"], exit: 0, shows: ["PASSED (passed=1, failed=0, errors=0): 1 tests"] },

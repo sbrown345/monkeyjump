@@ -34,9 +34,13 @@ test("finds the crash and its shortest script", async () => {
 });
 
 test("a walk's broken rule shrinks to the step that breaks it", async () => {
-  const r = await run({ actions: ["press up", "swipe left", "wait 100ms"], specFile: specFor(APP, undefined), walkLength: 20 });
+  const r = await run({ actions: ["press up", "swipe left", "wait 100ms"], specFile: specFor(APP, join(APP, "invariants.ts")), walkLength: 20 });
   expect(r.findings.find((f) => f.kind === "invariant")).toMatchObject({ title: "the dial shows 0 to 3", steps: ["swipe left"] });
   expect(r.ok).toBe(false);
+});
+
+test("invariants.ts is not loaded automatically without --spec", () => {
+  expect(() => specFor(APP, undefined)).toThrow("invariants.ts runs as TypeScript on this machine");
 });
 
 test("memory an app can never get back fails the run", async () => {
@@ -48,7 +52,7 @@ test("memory an app can never get back fails the run", async () => {
 });
 
 test("--boost reaches the runs and the script that repeats a finding", () => {
-  const r = Bun.spawnSync(["bun", join(import.meta.dir, "..", "src", "cli.ts"), "verify", prg, "--spec", specFor(APP, undefined)!, "--boost", "pool=3M", "--secs", "3", "--jobs", "2", "--json", "--out", join(tmpdir(), "mj-verify-boost.json")]);
+  const r = Bun.spawnSync(["bun", join(import.meta.dir, "..", "src", "cli.ts"), "verify", prg, "--spec", join(APP, "invariants.ts"), "--boost", "pool=3M", "--secs", "3", "--jobs", "2", "--json", "--out", join(tmpdir(), "mj-verify-boost.json")]);
   const report = JSON.parse(r.stdout.toString()) as VerifyReport;
   expect(report.boost).toBe("pool=3M");
   expect(report.peak?.poolLimit).toBe(3 * 1048576);

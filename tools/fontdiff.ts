@@ -41,6 +41,7 @@ async function captureGarmin(prg: string, device: string, outDir: string, pages:
 
     const saveCapture = async (file: string) => {
       rmSync(file, { force: true });
+      const escaped = file.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
       const script = `
 tell application "System Events"
   tell process "simulator"
@@ -49,7 +50,7 @@ tell application "System Events"
     delay 0.4
     keystroke "g" using {command down, shift down}
     delay 0.4
-    keystroke "${file}"
+    keystroke "${escaped}"
     delay 0.2
     key code 36
     delay 0.4

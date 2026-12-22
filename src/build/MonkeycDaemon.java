@@ -23,6 +23,8 @@ import java.util.*;
 public class MonkeycDaemon {
   static final long IDLE_MS = 15 * 60_000;
   static final int MAX_BUILDS = 200;
+  static final int MAX_ARGS = 4096;
+  static final int MAX_ARG_BYTES = 1 << 20;
   // A client that connects and sends nothing would otherwise hold the serial accept loop.
   static final long ARGS_TIMEOUT_MS = 10_000;
 
@@ -126,6 +128,7 @@ public class MonkeycDaemon {
     List<String> args = new ArrayList<>();
     ByteBuffer bb = ByteBuffer.allocate(8192);
     long deadline = System.currentTimeMillis() + ARGS_TIMEOUT_MS;
+    int totalBytes = 0;
     c.configureBlocking(false);
     try (Selector sel = Selector.open()) {
       c.register(sel, SelectionKey.OP_READ);
@@ -137,10 +140,13 @@ public class MonkeycDaemon {
         bb.clear();
         int n = c.read(bb);
         if (n < 0) return null;
+        totalBytes += n;
+        if (totalBytes > MAX_ARG_BYTES) return null;
         for (int i = 0; i < n; i++) {
           byte b = bb.get(i);
           if (b != 0) { cur.write(b); continue; }
           if (cur.size() == 0) return args;
+          if (args.size() >= MAX_ARGS) return null;
           args.add(cur.toString(StandardCharsets.UTF_8));
           cur.reset();
         }

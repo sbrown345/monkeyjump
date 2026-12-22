@@ -8,7 +8,7 @@ monkeyjump (`mj`) is a headless fenix 9 Pro simulator for Connect IQ apps. These
 - **Keep it public-safe.** No local paths, usernames, credentials, Garmin files or game data in Git.
 - **Other watches have to keep working.** Read screen size, shape, colours, fonts, memory and limits from `Profile`. Never hardcode one watch's numbers.
 - **Never fall back quietly.** If a device needs something mj can't do, add it to `Profile.gaps` and fail with a clear error.
-- **The watch is the user's own.** Read [watch.md](skills/monkeyjump/watch.md) before any `device` command. MJ Risk crashes the watch on purpose, so push it only when the user says a crash is OK. If mj prints `OLD TIMINGS`, tell the user and read [watch-experiments.md](.claude/skills/develop-monkeyjump/watch-experiments.md) while the watch is still plugged in.
+- **The watch is the user's own.** Read [watch.md](skills/monkeyjump/watch.md) before any `device` command, and ask the user before writing to, pushing to, or deleting from the watch. MJ Risk crashes the watch on purpose, so push it only when the user says a crash is OK. If mj prints `OLD TIMINGS`, tell the user and read [watch-experiments.md](.claude/skills/develop-monkeyjump/watch-experiments.md) while the watch is still plugged in.
 - Include only the changes the task needs.
 
 ## Checks
@@ -30,5 +30,5 @@ Compare with the watch in numbers ("27.0 against 27.5 ms"). Name the firmware an
 These steps are only for someone who can push to `sbrown345/monkeyjump`. A plain clone has the same `origin`, so check with `git push --dry-run origin HEAD:refs/heads/main`. If GitHub refuses you access, or `origin` is another repo, commit on a branch, stop there and tell the user. [CONTRIBUTING.md](CONTRIBUTING.md) covers forks and pull requests.
 
 - Before a big change (a new or changed command, step, default, file format, setup or web page), go through [big-changes.md](.claude/skills/develop-monkeyjump/big-changes.md).
-- Commit verified work, then land it: `git fetch origin && git rebase origin/main`, rerun the checks if the rebase brought in changes, then `git push origin HEAD:main`. If `main` moved, repeat. Never force-push `main`.
+- Commit verified work, then ask before landing unless the user asked to push: `git fetch origin && git rebase origin/main`, rerun the checks if the rebase brought in changes, then `git push origin HEAD:main`. If `main` moved, repeat. Never force-push `main`.
 - Worktree branches (`t3/…`) are scratch. Don't push them or open a pull request unless asked.

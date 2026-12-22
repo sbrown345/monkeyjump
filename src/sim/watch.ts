@@ -91,7 +91,7 @@ function parseTime(sim: Simulator, raw: string): number {
 }
 
 // A time without a zone is the watch's own local time.
-export function setWatch(sim: Simulator, key: string, raw: string): Record<string, unknown> {
+export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = true): Record<string, unknown> {
   const w = sim.watch;
   if (key === "time") {
     sim.epochS = parseTime(sim, raw) - sim.nowMs() / 1000;
@@ -136,8 +136,11 @@ export function setWatch(sim: Simulator, key: string, raw: string): Record<strin
   } else if (key.startsWith("history.")) {
     const name = key.slice(8) as HistoryName;
     if (!HISTORY_NAMES.includes(name)) throw new Error(`state ${key}: no such history (${HISTORY_NAMES.join(", ")})`);
-    const list = /\.(csv|txt)$/i.test(raw.trim()) ? readFileSync(raw.trim(), "utf8") : raw;
-    w.history[name] = raw.trim() === "none" ? [] : list.split(/[,\s]+/).filter(Boolean).map((v) => number(key, v));
+    const trimmed = raw.trim();
+    const isFile = /\.(csv|txt)$/i.test(trimmed);
+    if (isFile && !allowFiles) throw new Error(`state ${key}: reading a file isn't allowed here`);
+    const list = isFile ? readFileSync(trimmed, "utf8") : raw;
+    w.history[name] = trimmed === "none" ? [] : list.split(/[,\s]+/).filter(Boolean).map((v) => number(key, v));
   } else if (key === "heartRateZones") {
     const zones = raw.split(/[,\s]+/).map((z) => number(key, z));
     if (zones.length !== 6) throw new Error(`state heartRateZones: expected six numbers (the minimum of zone 1, then the maximum of zones 1 to 5), got ${zones.length}`);

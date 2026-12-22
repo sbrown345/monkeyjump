@@ -354,6 +354,7 @@ export interface DeviceSpec {
 }
 
 export function sdkDeviceSpec(deviceId: string): DeviceSpec | null {
+  if (!/^[a-z0-9_-]+$/i.test(deviceId)) return null;
   if (deviceInstalled(deviceId)) {
     const dir = join(ciqHome(), "Devices", deviceId);
     const compiler = JSON.parse(readFileSync(join(dir, "compiler.json"), "utf8"));

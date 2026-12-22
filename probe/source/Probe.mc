@@ -5079,7 +5079,7 @@ class ProbeView extends WatchUi.View {
     }
 
     function l179(dc as Dc) {
-        var q = null; var t = "https://example.convex.site/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";
+        var q = null; var t = "https://example-server.test/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -5101,7 +5101,7 @@ class ProbeView extends WatchUi.View {
     }
 
     function l180(dc as Dc) {
-        var q = null; var t = "https://example.convex.site/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";
+        var q = null; var t = "https://example-server.test/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;

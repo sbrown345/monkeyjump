@@ -6,6 +6,8 @@ The licences of the software and the font in this page are at its end.
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
@@ -341,7 +343,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
         <p class="touch"></p>
         <p class="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
         <p id="installs" hidden>To play without the browser's bars, choose Add to Home Screen in its share menu.</p>
-        <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
+        <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener noreferrer">monkeyjump</a></p>
       </div>
     </div>
     <button id="mute" aria-pressed="false" aria-label="Mute" title="Mute (M)">
@@ -402,14 +404,14 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <p class="touch"></p>
     <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys" hidden><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
     <button id="show-keyboard" hidden></button>
-    <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></p>
+    <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener noreferrer">monkeyjump</a></p>
   </div>
 </div>
 <script>
 {
   const STOPPED = "The download stopped. Reload the page to try again.";
   const page = {{size}}, files = {{files}}, before = document.scripts.length, loading = document.querySelector(".loading"), text = loading.querySelector("span");
-  const watch = new URLSearchParams(location.hash.slice(1)).get("watch"), file = files && (files[watch] ?? Object.values(files)[0]);
+  const watch = new URLSearchParams(location.hash.slice(1)).get("watch"), file = files && ((watch && Object.hasOwn(files, watch) && files[watch]) || Object.values(files)[0]);
   let fetched = 0;
   const waiting = () => loading.isConnected && !loading.matches(".starting, .failed");
   const fail = (why) => { if (loading.matches(".failed")) return; loading.className = "loading failed"; text.textContent = why; };
@@ -425,12 +427,36 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   addEventListener("DOMContentLoaded", () => {
     if (waiting() && arrived() < page) fail(STOPPED);
   });
-  const download = async ({ url, bytes }, cache) => {
+  const sha256Hex = async (bytes) => {
+    if (crypto?.subtle) return [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const K = [1116352408,1899447441,3049323471,3921009573,961987163,1508970993,2453635748,2870763221,3624381080,310598401,607225278,1426881987,1925078388,2162078206,2614888103,3248222580,3835390401,4022224774,264347078,604807628,770255983,1249150122,1555081692,1996064986,2554220882,2821834349,2952996808,3210313671,3336571891,3584528711,113926993,338241895,666307205,773529912,1294757372,1396182291,1695183700,1986661051,2177026350,2456956037,2730485921,2820302411,3259730800,3345764771,3516065817,3600352804,4094571909,275423344,430227734,506948616,659060556,883997877,958139571,1322822218,1537002063,1747873779,1955562222,2024104815,2227730452,2361852424,2428436474,2756734187,3204031479,3329325298];
+    const H = [1779033703,3144134277,1013904242,2773480762,1359893119,2600822924,528734635,1541459225];
+    const len = bytes.length, pad = new Uint8Array(((len + 9 + 63) & ~63)), v = new DataView(pad.buffer), w = new Uint32Array(64);
+    pad.set(bytes); pad[len] = 128; v.setUint32(pad.length - 8, Math.floor(len / 536870912)); v.setUint32(pad.length - 4, (len << 3) >>> 0);
+    const r = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let o = 0; o < pad.length; o += 64) {
+      for (let i = 0; i < 16; i++) w[i] = v.getUint32(o + i * 4);
+      for (let i = 16; i < 64; i++) w[i] = (w[i-16] + (r(w[i-15],7)^r(w[i-15],18)^(w[i-15]>>>3)) + w[i-7] + (r(w[i-2],17)^r(w[i-2],19)^(w[i-2]>>>10))) >>> 0;
+      let [a,b,c,d,e,f,g,h] = H;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + (r(e,6)^r(e,11)^r(e,25)) + ((e&f)^(~e&g)) + K[i] + w[i]) >>> 0, t2 = ((r(a,2)^r(a,13)^r(a,22)) + ((a&b)^(a&c)^(b&c))) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0; H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+    }
+    return H.map((x) => x.toString(16).padStart(8, "0")).join("");
+  };
+  const download = async ({ url, bytes, sha256 }, cache) => {
     fetched = 0;
     const reply = await fetch(url, { cache }), data = new Uint8Array(bytes), parts = reply.body.getReader();
     if (!reply.ok) throw new Error(`${url} answered ${reply.status}`);
-    for (let part = await parts.read(); !part.done; part = await parts.read()) { data.set(part.value, fetched); fetched += part.value.length; }
+    for (let part = await parts.read(); !part.done; part = await parts.read()) {
+      if (fetched + part.value.length > bytes) throw new Error(`${url} is larger than expected`);
+      data.set(part.value, fetched);
+      fetched += part.value.length;
+    }
     if (fetched < bytes) throw new Error(`${url} broke off`);
+    if (sha256 && (await sha256Hex(data)) !== sha256) throw new Error(`${url} failed its integrity check`);
     return data;
   };
   if (file) {

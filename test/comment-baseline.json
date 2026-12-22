@@ -1,7 +1,5 @@
 {
   "files": {
-    "demos/convex-sync/convex/http.ts": 1,
-    "demos/convex-sync/watch/source/SyncApp.mc": 1,
     "demos/lantern-camera/source/Lantern.mc": 1,
     "demos/raycrawl/source/RayCrawl.mc": 25,
     "demos/tictactoe/source/GameChannel.mc": 1,
