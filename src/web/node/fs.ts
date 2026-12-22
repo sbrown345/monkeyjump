@@ -3,6 +3,7 @@ export const files = new Map<string, Uint8Array>();
 function noFiles(): never {
   throw new Error("a web page has no file system");
 }
+export const renameSync = noFiles;
 
 export const existsSync = (path: string) => files.has(path) || readdirSync(path).length > 0;
 

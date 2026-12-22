@@ -88,7 +88,7 @@
     "src/lint/hidden.ts": 1,
     "src/lint/lint.ts": 5,
     "src/lint/web.ts": 1,
-    "src/prg/debugxml.ts": 3,
+    "src/prg/debugxml.ts": 4,
     "src/prg/disasm.ts": 1,
     "src/prg/reader.ts": 9,
     "src/prg/watchface-config.ts": 1,

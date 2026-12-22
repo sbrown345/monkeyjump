@@ -102,7 +102,7 @@ function nameModules(prg: Prg, add: (id: number, name: string) => void) {
 // "Toybox_Application") is only in the SYMBOLS section of a *debug* PRG.
 // Build a tiny app once per SDK and cache what it carries.
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { parsePrg } from "./reader.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { DEFAULT_DEVICE, sdkPath } from "../sim/profile.ts";
@@ -119,7 +119,9 @@ export function harvestedApiSymbols(): Map<number, string> {
     harvested = new Map(JSON.parse(readFileSync(cacheFile, "utf8")) as [number, string][]);
     return harvested;
   }
-  const dir = join(cacheDir, "harvest");
+  mkdirSync(cacheDir, { recursive: true });
+  // perf-suite workers can all get here at once in a fresh clone, so each builds in its own folder.
+  const dir = mkdtempSync(join(cacheDir, "harvest-"));
   mkdirSync(join(dir, "source"), { recursive: true });
   writeFileSync(
     join(dir, "manifest.xml"),
@@ -137,6 +139,9 @@ export function harvestedApiSymbols(): Map<number, string> {
   execFileSync(join(sdk, "bin", "monkeyc"), ["-f", join(dir, "monkey.jungle"), "-d", DEFAULT_DEVICE, "-o", out, "-y", ensureDevKey()], { stdio: "pipe" });
   const prg = parsePrg(new Uint8Array(readFileSync(out)));
   harvested = new Map([...prg.symbols].filter(([id]) => id >= 0x800000));
-  writeFileSync(cacheFile, JSON.stringify([...harvested]));
+  const finished = join(dir, "symbols.json");
+  writeFileSync(finished, JSON.stringify([...harvested]));
+  renameSync(finished, cacheFile);
+  rmSync(dir, { recursive: true });
   return harvested;
 }
