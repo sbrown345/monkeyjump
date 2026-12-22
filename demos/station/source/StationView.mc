@@ -16,6 +16,7 @@ const SLEEP_GILT = 0x8A6A30;
 
 class StationView extends WatchUi.WatchFace {
     var mSleep = false;
+    var mBurnsIn = false;
     var mCx = 0;
     var mCy = 0;
     var mR = 0.0;
@@ -34,6 +35,7 @@ class StationView extends WatchUi.WatchFace {
     }
 
     function onLayout(dc as Graphics.Dc) as Void {
+        mBurnsIn = System.getDeviceSettings().requiresBurnInProtection;
         mCx = dc.getWidth() / 2;
         mCy = dc.getHeight() / 2;
         mR = (mCx < mCy ? mCx : mCy).toFloat();
@@ -108,7 +110,7 @@ class StationView extends WatchUi.WatchFace {
         mCx = dc.getWidth() / 2;
         mCy = dc.getHeight() / 2;
         if (mSleep) {
-            if (!System.getDeviceSettings().requiresBurnInProtection) {
+            if (!mBurnsIn) {
                 drawSleep(dc, weekday, day, 0.34, hourAngle, minuteAngle);
                 return;
             }
