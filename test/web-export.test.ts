@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadApi, signatureArity } from "../src/api/apimir.ts";
@@ -19,7 +19,7 @@ import { MChar, MFloat, MLong } from "../src/vm/values.ts";
 import { typeName } from "../src/web/debug/objects.ts";
 import { markOnly, pixelNumbers } from "../src/web/debug/palette.ts";
 import { appFacts } from "../src/web/app-facts.ts";
-import { unpackApp } from "../src/web/bundle.ts";
+import { unpackApp, unpackAside } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, packWebApp, type WebExportOptions } from "../src/web/export.ts";
 import { faceKnobs, KNOBS, knobsFor, readKnob, settingOf, travel, turnKnob } from "../src/web/knobs.ts";
 import { capsFor, fingerAt, pageKeys, readKeyTarget, SIDES } from "../src/web/keys.ts";
@@ -137,7 +137,17 @@ test("--no-source keeps DevTools and leaves out the code and the tests", async (
 
 test("the loading ring counts everything that arrives after it", async () => {
   const { html } = await exported("basic"), [ring, ...after] = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]!);
-  expect(Number(/size = (\d+)/.exec(ring!)![1])).toBe(after.reduce((sum, text) => sum + text.length, 0));
+  expect(Number(/page = (\d+)/.exec(ring!)![1])).toBe(after.reduce((sum, text) => sum + text.length, 0));
+});
+
+test("--split puts the same app in a file beside a small page", async () => {
+  const whole = await exported("basic");
+  const out = join(tmp, "split.html"), { beside } = await exportWeb(new Session(prgs.basic!, {}).start().sim, out, { title: "basic", split: true });
+  const html = readFileSync(out, "utf8"), files = JSON.parse(/files = (\{.*?\}\}),/.exec(html)![1]!) as Record<string, { url: string; bytes: number }>;
+  expect(html).not.toContain(whole.packed);
+  expect(Object.values(files).map((f) => [join(tmp, f.url.split("?")[0]!), f.bytes])).toEqual(beside.map((path) => [path, statSync(path).size]));
+  const { info, prg } = await unpackAside(readFileSync(beside[0]!));
+  expect([info.title, prg]).toEqual(["basic", unpackApp(whole.packed).prg]);
 });
 
 test("the page and its browser tab show the app's launcher icon", async () => {

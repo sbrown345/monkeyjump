@@ -7,7 +7,7 @@ import { Session } from "../src/session.ts";
 import type { PhoneOptions } from "../src/sim/phone.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
 import { replayReport } from "../src/tools/replay.ts";
-import { type AppInfo, packApp, unpackApp, type WebApp } from "../src/web/bundle.ts";
+import { type AppInfo, fromBase64, packApp, unpackApp, type WebApp } from "../src/web/bundle.ts";
 import { reportZip } from "../src/web/debug/report.ts";
 import { packWebApp } from "../src/web/export.ts";
 import { launcher } from "../src/web/launch.ts";
@@ -46,7 +46,7 @@ function runFor(deck: Deck, ms: number, seat = 0) {
 
 function save(name: string, { deck, info, packed }: { deck: Deck; info: AppInfo; packed: string }, tape: Entry[] = deck.tape) {
   const path = join(tmp, `${name}.zip`);
-  writeFileSync(path, reportZip({ info, sim: deck.sim(0)!, tape, end: deck.now, said: [], shot: null, spot: null, wrong: "it flickers" }, `${name}.zip`, packed, []));
+  writeFileSync(path, reportZip({ info, sim: deck.sim(0)!, tape, end: deck.now, said: [], shot: null, spot: null, wrong: "it flickers" }, `${name}.zip`, fromBase64(packed), []));
   return path;
 }
 

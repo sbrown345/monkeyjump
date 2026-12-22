@@ -64,6 +64,8 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  DevTools to the page, with the app's source and its
                                                  (:test) functions in it; --tests also runs them at once,
                                                  and --debug --no-source leaves both out.
+                                                 --split puts the app in a file beside the page, so a big
+                                                 one opens at once and shows how far it has loaded
                                                  --webmcp offers the page's controls to an AI agent as
                                                  WebMCP tools (on with --debug; --no-webmcp leaves them out)
   mj replay <report.zip> [script]                play a report saved in a page's DevTools again, to the same
@@ -247,7 +249,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
   return prgs;
 }
 
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "tests", "tilt", "webmcp", "no-webmcp", "draws"]);
+const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws"]);
 const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
@@ -447,7 +449,7 @@ const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf"
 const RUNS_A_PRG = new Set(["verify", "run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
 const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "device"]);
-const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "no-source", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
+const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -644,7 +646,7 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--tilt] [--debug [--no-source]] [--tests] [--webmcp|--no-webmcp] [--device ID[,ID…] [--try]]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--tilt] [--split] [--debug [--no-source]] [--tests] [--webmcp|--no-webmcp] [--device ID[,ID…] [--try]]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const built = devices.length > 1 || flags.try ? await buildEach(pos[0], devices.length ? devices : [device], { release: !!flags.release, tryDevice: !!flags.try }) : null;
@@ -687,6 +689,7 @@ async function main() {
         garminFonts: !!flags["garmin-fonts"],
         debug: !!flags.debug || !!flags.tests,
         noSource: !!flags["no-source"],
+        split: !!flags.split,
         tests,
         link: phone,
         ciq,
@@ -697,6 +700,7 @@ async function main() {
       else {
         console.log(`wrote ${made.path} (${(made.bytes / 1e6).toFixed(1)} MB)`);
         if (others.length) console.log(`it plays on ${made.devices.map((d) => `${d.name} (${(d.bytes / 1e6).toFixed(1)} MB)`).join(", ")}: its menu picks one, and #watch=${others[0]!.profile.id} in the address opens on that one`);
+        for (const file of made.beside) console.log(`wrote ${file}, the app: host it beside the page. The page can't read it when opened from disk`);
         if (made.card) console.log(`wrote ${made.card}, the link preview: host it beside the page`);
         if (phone?.routes?.length) console.log(`the page answers ${phone.routes.length} web ${phone.routes.length === 1 ? "address" : "addresses"} from your routes file, and anyone with the page can read those replies`);
         if (made.sourceFiles) console.log(`the page holds your source code (${made.sourceFiles} ${made.sourceFiles === 1 ? "file" : "files"}) for its DevTools: for a page to publish, add --no-source, or leave out --debug and --tests`);

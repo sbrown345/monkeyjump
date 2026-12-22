@@ -757,6 +757,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - Your keys win over the page's own, such as `L` for LIGHT and `E` for Expand. With letters in the list, `Ctrl` stops being START, because the browser closes the tab on `Ctrl` and `W`.
   - `W` `A` `S` `D` can't be both keys and the tilt.
 - **Loading.** A ring on the watch's screen shows how much of the page has arrived, then spins until the app draws. If the download breaks off, the page says so.
+- **A big app opens faster in two files.** `--split` puts the app in a `.zip` beside the page, so the page is about 1.2 MB and opens at once, and the ring follows the rest. In desktop Chromium the 31 MB page of a hover racer showed nothing for 1.1 s after a click while GitHub Pages prepared it. Host both files together: a browser won't let a page opened from disk read the second one.
 - **Icon.** The app's launcher icon sits beside the title and on the browser tab.
 - **Size and shape.** The page lays itself out for the watch it was exported for (`--device`): its screen's size and shape, and only the buttons it has. The Expand button, or `E`, fills the window with the screen, and Full screen, or `F`, the whole display. In full screen the browser keeps `Esc` for itself, so use `Backspace` for Back.
 - **On a phone.** Held upright, the watch fills the width with the buttons under your thumbs. On its side, they sit left and right of the watch. The rest is behind the **⋮** button: volume, screenshot, recording, Simulate, the second watch and your links.

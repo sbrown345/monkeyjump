@@ -383,22 +383,35 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 </div>
 <script>
 {
-  const size = {{size}}, before = document.scripts.length, loading = document.querySelector(".loading"), text = loading.querySelector("span");
+  const STOPPED = "The download stopped. Reload the page to try again.";
+  const page = {{size}}, files = {{files}}, before = document.scripts.length, loading = document.querySelector(".loading"), text = loading.querySelector("span");
+  const watch = new URLSearchParams(location.hash.slice(1)).get("watch"), file = files && (files[watch] ?? Object.values(files)[0]);
+  let fetched = 0;
   const waiting = () => loading.isConnected && !loading.matches(".starting, .failed");
-  const fail = (why) => { loading.className = "loading failed"; text.textContent = why; };
+  const fail = (why) => { if (loading.matches(".failed")) return; loading.className = "loading failed"; text.textContent = why; };
   const arrived = () => [...document.scripts].slice(before).flatMap((script) => [...script.childNodes]).reduce((sum, node) => sum + node.length, 0);
   const show = () => {
     if (!waiting()) return clearInterval(timer);
-    const percent = Math.min(100, Math.floor(arrived() / size * 100));
+    const percent = Math.min(100, Math.floor((arrived() + fetched) / (page + (file?.bytes ?? 0)) * 100));
     loading.style.setProperty("--got", percent);
     loading.ariaValueNow = percent;
     text.textContent = `${percent}%`;
   };
   const timer = setInterval(show, 100);
   addEventListener("DOMContentLoaded", () => {
-    if (!waiting()) return;
-    fail("The download stopped. Reload the page to try again.");
+    if (waiting() && arrived() < page) fail(STOPPED);
   });
+  const download = async ({ url, bytes }) => {
+    const reply = await fetch(url), data = new Uint8Array(bytes), parts = reply.body.getReader();
+    if (!reply.ok) throw new Error(`${url} answered ${reply.status}`);
+    for (let part = await parts.read(); !part.done; part = await parts.read()) { data.set(part.value, fetched); fetched += part.value.length; }
+    if (fetched < bytes) throw new Error(`${url} broke off`);
+    return data;
+  };
+  if (file) {
+    window.mjApp = download(file);
+    window.mjApp.catch(() => fail(location.protocol === "file:" ? "This page keeps its app in a file beside it, and a browser only reads that from a web address." : STOPPED));
+  }
   addEventListener("error", (e) => { if (loading.isConnected && e.message) fail(`This didn't start: ${e.message}`); });
 }
 </script>

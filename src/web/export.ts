@@ -27,6 +27,7 @@ export interface WebExportOptions {
   page?: PageSettings;
   debug?: boolean;
   noSource?: boolean;
+  split?: boolean;
   tests?: { prg: Prg; run: boolean };
   link?: PhoneOptions;
   garminFonts?: boolean;
@@ -42,6 +43,7 @@ export interface WebExportResult {
   devices: { id: string; name: string; bytes: number }[];
   bytes: number;
   card?: string;
+  beside: string[];
   watches?: 1 | 2;
   sourceFiles: number;
   routes: number;
@@ -231,9 +233,9 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
   return { app, watches, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, standIns, garminFonts };
 }
 
-function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number): string {
+function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number, split = false): string {
   const about = { device: profile.id, name: profile.name, shop: watchShop(profile.name) };
-  return `<script id="mj-app${i ? `-${i + 1}` : ""}" class="mj-app" ${Object.entries(about).map(([key, value]) => `data-${key}="${escapeHtml(value)}"`).join(" ")} type="application/zip;base64">${app}</script>`;
+  return `<script id="mj-app${i ? `-${i + 1}` : ""}" class="mj-app" ${Object.entries(about).map(([key, value]) => `data-${key}="${escapeHtml(value)}"`).join(" ")} type="application/zip;base64">${split ? "" : app}</script>`;
 }
 
 export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions, others: AnotherWatch[] = []): Promise<WebExportResult> {
@@ -249,6 +251,11 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     ["og:url", address.page], ["og:image", address.image], ["og:image:width", CARD.width], ["og:image:height", CARD.height],
   ].map(([property, content]) => `<meta property="${property}" content="${escapeHtml(String(content))}">`).concat('<meta name="twitter:card" content="summary_large_image">').join("\n");
   const { background, accent } = { ...DEFAULT_THEME, ...page };
+  // The version keeps a browser from playing a new page with the app it cached for the old one.
+  const beside = o.split ? builds.map(({ sim: { profile: { id } }, app }) => {
+    const zip = Buffer.from(app, "base64"), name = `${basename(path).replace(/\.html?$/i, "")}-${id}.zip`;
+    return { device: id, zip, path: join(dirname(path), name), url: `${encodeURIComponent(name)}?v=${Bun.hash(zip).toString(36)}` };
+  }) : [];
   const icon = iconUrl(sim), script = inlineScript(await browserScript("page.ts"));
   const values: Record<string, string> = {
     title: escapeHtml(o.title),
@@ -264,15 +271,17 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     links: pageLinks(page, profile).map(({ text, url }) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener"${url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : ""}>${escapeHtml(text)}</a>`).join(""),
     background,
     theme: `--bg: ${background}; --fg: ${readableOn(background)}; --accent: ${accent}; --on-accent: ${readableOn(accent)};`,
-    size: String(builds.reduce((sum, b) => sum + b.app.length, script.length)),
-    apps: builds.map(appScript).join("\n"),
+    size: String(o.split ? script.length : builds.reduce((sum, b) => sum + b.app.length, script.length)),
+    files: JSON.stringify(o.split ? Object.fromEntries(beside.map(({ device, url, zip }) => [device, { url, bytes: zip.length }])) : null),
+    apps: builds.map((b, i) => appScript(b, i, o.split)).join("\n"),
     licences: LICENCES,
     script,
   };
   const html = readFileSync(join(import.meta.dir, "page.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]!);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, html);
+  for (const { path: file, zip } of beside) writeFileSync(file, zip);
   if (address) writeFileSync(cardPath, cardImage(sim).toPNG());
-  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), devices: builds.map((b) => ({ id: b.sim.profile.id, name: b.sim.profile.name, bytes: b.app.length })), ...(first.watches && { watches: first.watches }), sourceFiles: first.sourceFiles, routes: o.link?.routes?.length ?? 0, hiddenTilt: first.hiddenTilt,
+  return { path, bytes: Buffer.byteLength(html), beside: beside.map((b) => b.path), ...(address && { card: cardPath }), devices: builds.map((b) => ({ id: b.sim.profile.id, name: b.sim.profile.name, bytes: b.app.length })), ...(first.watches && { watches: first.watches }), sourceFiles: first.sourceFiles, routes: o.link?.routes?.length ?? 0, hiddenTilt: first.hiddenTilt,
     standIns: [...new Map(builds.flatMap((b) => b.standIns).map((s) => [`${s.font} ${s.drawnWith}`, s])).values()], garminFonts: [...new Set(builds.flatMap((b) => b.garminFonts))] };
 }

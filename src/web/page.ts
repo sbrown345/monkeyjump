@@ -9,7 +9,8 @@ import type { Visitor } from "./launch.ts";
 import { type KeyTarget, pageKeys, SIDES } from "./keys.ts";
 import { WebLink } from "./link.ts";
 import { type Pose, Tilt } from "./motion.ts";
-import { openApp } from "./player.ts";
+import { fromBase64 } from "./bundle.ts";
+import { openAside } from "./player.ts";
 import { recall, remember } from "./remember.ts";
 import { ScreenLight } from "./screen-light.ts";
 import { Seat } from "./seat.ts";
@@ -33,6 +34,10 @@ const SLEEP_DRAW_MS = 50;
 const STARTING_DRAWN_WITHIN_MS = 200;
 const VOLUME_STEPS: Record<string, number> = { "-": -10, _: -10, "=": 10, "+": 10 };
 
+declare global {
+  interface Window { mjApp?: Promise<Uint8Array> }
+}
+
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
   const element = document.getElementById(id);
   if (!(element instanceof type)) throw new Error(`the page has no #${id}`);
@@ -53,9 +58,10 @@ function showStarting() {
 const builds = [...document.querySelectorAll<HTMLScriptElement>("script.mj-app")];
 const askedFor = new URLSearchParams(location.hash.slice(1)).get("watch");
 const build = builds.find((b) => b.dataset.device === askedFor) ?? builds[0]!;
-const packed = build.text;
+const beside = await window.mjApp;
 await showStarting();
-const player = openApp(packed);
+const packed = beside ?? fromBase64(build.text);
+const player = await openAside(packed);
 const { info } = player;
 const { profile, kind } = info;
 const keys = pageKeys(info.keys);

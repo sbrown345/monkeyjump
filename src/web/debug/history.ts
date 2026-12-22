@@ -12,7 +12,7 @@ export interface HistoryHooks {
   tape(): Entry[];
   before(): { tape: Entry[]; end: Moment } | null;
   now(): Moment;
-  packed: string;
+  packed: Uint8Array;
   isExact(): boolean;
   screen(): HTMLCanvasElement;
   goTo(tape: Entry[], end: Moment, stopAtFrame?: number): Promise<void>;
@@ -170,7 +170,7 @@ export class HistoryTab {
   private async openZip(zip: File) {
     try {
       const files = unzipSync(new Uint8Array(await zip.arrayBuffer())), saved = JSON.parse(strFromU8(files["tape.json"] ?? new Uint8Array())) as SavedTape;
-      const app = files["app.zip"]!, mine = Uint8Array.from(atob(this.hooks.packed), (c) => c.charCodeAt(0));
+      const app = files["app.zip"]!, mine = this.hooks.packed;
       if (app.length !== mine.length || app.some((b, i) => b !== mine[i])) throw new Error("it is from another build of the app. Use `mj replay` for it");
       await this.open(saved);
     } catch (e) {

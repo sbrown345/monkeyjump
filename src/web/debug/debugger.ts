@@ -45,7 +45,7 @@ type TabName = keyof typeof TABS;
 
 export interface PageHooks {
   info: AppInfo;
-  packed: string;
+  packed: Uint8Array;
   deck: Deck;
   said: Said[];
   seat(): Seat;

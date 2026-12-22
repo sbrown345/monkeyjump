@@ -106,13 +106,13 @@ export function reportText({ info, sim, tape, said, shot, spot, wrong }: ReportO
   ].join("\n");
 }
 
-export function reportZip(of: ReportOf, file: string, packed: string, screens: Uint8Array[]): Uint8Array {
+export function reportZip(of: ReportOf, file: string, packed: Uint8Array, screens: Uint8Array[]): Uint8Array {
   const { info, tape, end } = of;
   const saved: SavedTape = { mj: 1, app: info.title, device: info.profile.id, browser: navigator.userAgent, end, tape };
   return zipSync({
     "REPORT.md": strToU8(reportText(of, file)),
     "tape.json": strToU8(JSON.stringify(saved)),
-    "app.zip": [Uint8Array.from(atob(packed), (c) => c.charCodeAt(0)), { level: 0 }],
+    "app.zip": [packed, { level: 0 }],
     ...Object.fromEntries(screens.map((png, i) => [i ? `screen-${i + 1}.png` : "screen.png", [png, { level: 0 }] as const])),
   } as Parameters<typeof zipSync>[0]);
 }
