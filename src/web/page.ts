@@ -415,6 +415,8 @@ function playByAgent(on: boolean) {
   tell(on ? "An agent is playing. The watch waits between its moves. Press a key or click to take over." : "");
 }
 
+let cannotSave = false;
+
 function afterRun(seat: Seat, stepping: boolean) {
   const { sim } = seat, chosen = seat === selected;
   if (seat.paintIfDrawn(stepping) && chosen) debug?.update();
@@ -422,7 +424,10 @@ function afterRun(seat: Seat, stepping: boolean) {
   else if (!stepping) speaker.play(sim);
   sim.log.length = 0;
   sim.notes.length = 0;
-  seat.saveIfWritten();
+  if (!seat.saveIfWritten() && !cannotSave) {
+    cannotSave = true;
+    tell("This browser won't let the page save here, so what the app saves is lost when you close it. Try it in a tab of its own.");
+  }
   if (sim.crash) {
     for (const w of sim.warnings) console.warn(`[${w.kind}] ${w.text}`);
     console.error(sim.crash);
@@ -585,7 +590,7 @@ byId("page", HTMLDivElement).addEventListener("contextmenu", (e) => { if ((e as 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   releaseAll();
-  for (const seat of seats) seat.save();
+  for (const seat of seats) seat.saveIfWritten();
   speaker.halt();
 });
 

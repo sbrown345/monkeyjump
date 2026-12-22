@@ -136,13 +136,13 @@ export class Seat {
     return recall(this.options.storageKey, (saved) => JSON.parse(saved) as Record<string, unknown>, otherwise);
   }
 
-  save() { remember(this.options.storageKey, () => JSON.stringify(this.storageNow())); }
+  save(): boolean { return remember(this.options.storageKey, () => JSON.stringify(this.storageNow())); }
 
-  saveIfWritten() {
+  saveIfWritten(): boolean {
     const writes = this.sim.storageWrites + this.sim.propertyWrites;
-    if (writes === this.savedWrites) return;
+    if (writes === this.savedWrites) return true;
     this.savedWrites = writes;
-    this.save();
+    return this.save();
   }
 
   paintIfDrawn(always: boolean): boolean {
