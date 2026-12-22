@@ -24,10 +24,12 @@ bun demos/vitrine/build.ts release    # bin/release/Vitrine.prg only
 The debug PRG goes to `demos/vitrine/bin/VitrineDebug.prg`. Time and record the release one:
 
 ```sh
-bun src/cli.ts perf demos/vitrine/bin/release/Vitrine.prg "press enter; wait 4s" --budget 33.3
+bun src/cli.ts perf demos/vitrine/bin/release/Vitrine.prg "press enter; wait 4s" --budget 40
 bun src/cli.ts record demos/vitrine/bin/release/Vitrine.prg out/vitrine/turntable-lid.png \
   "wait 3s; press enter; wait 3s; press enter; wait 2s"
 ```
+
+With the lid open the app misses 30 fps (33.3 ms a frame): `perf` predicts a p95 of 36.6 ms on firmware 8.26. The budget of 40 ms catches a change that makes it slower.
 
 Swipe through every model with the turntable going (`--frames` lifts the recorder's 600-frame cap):
 
@@ -62,39 +64,39 @@ The other modes show what the strips buy. Affine draws each cell with the Jacobi
 
 ## Numbers
 
-mj's predictions for the release build on the fenix 9 Pro's measured costs, last 60 frames of each run:
+mj's predictions for the release build on the fenix 9 Pro's measured costs, firmware 8.26, last 60 frames of each run:
 
 | View | Script | Frame p50 / p95 (ms) |
 |---|---|---|
-| Default, shut | `wait 4s` | 22.3 / 22.3 |
-| Default, open | `press enter; wait 4s` | 25.8 / 27.5 |
-| Closest, open | `press enter; press up ×4; wait 4s` | 28.7 / 35.4 |
-| Affine | hold UP once | 21.7 / 21.7 |
+| Default, shut | `wait 4s` | 29.7 / 29.9 |
+| Default, open | `press enter; wait 4s` | 34.3 / 36.6 |
+| Closest, open | `press enter; press up ×4; wait 4s` | 44.6 / 50.5 |
+| Affine | hold UP once | 21.7 / 21.9 |
 | Flat | hold UP twice | 21.7 / 21.7 |
-| Outlines, open | `press enter; tap 233 233; wait 4s` | 78.9 / 116.1 |
+| Outlines, open | `press enter; tap 233 233; wait 4s` | 40.6 / 46.1 |
 
-A frame can't be shorter than about 22 ms, so the shut view sits on the floor. In the open view the app's work is 16.3 ms a frame (`mj prof`): `cells` 8.0 and `cells1` 5.6 (error bounds, strips and their draws), the generated `ChestMesh.drawBody` and `drawLid` 1.1 together, `draw` 0.7 and the ground 0.6. A frame adds 6.5 ms to present.
+A frame can't be shorter than 21.7 ms. In the open view the app's work is 18.0 ms a frame (`mj prof --frames 60`): `cells1` 9.2 and `cells` 5.8 (error bounds, strips and their draws), the generated `ChestMesh.drawBody` and `drawLid` 1.3 together, `draw` 0.8 and the ground 0.7. After `onUpdate` returns, the GPU needs another 12.2 ms and the push to the screen 3.2 ms.
+
+An earlier version of this page gave 27.5 ms p95 for the open view. The app didn't slow down: mj's predictions changed. Once watch logs showed what a frame drawn through a buffer costs after `onUpdate`, the same build went from 27.6 to 38.3 ms. The later [GPU model](../../WATCH-PERF.md#the-gpu-draws-behind-the-app) brought it to 36.7 ms, and the refit for firmware 8.26 to 36.6 ms.
 
 About 75 µs of each draw is the source-size charge. The probe measured it at 4096 pixels (12 µs) and 9216 pixels (139 µs), and these cells (6400 to 8100 pixels with gutters) fall between, where mj interpolates. The watch could be up to 2 ms a frame faster or slower than predicted until a probe test measures sizes in that gap.
 
-Track Lab's Cargo Pod, the earlier textured model, runs at 83 / 87 ms with 66 affine triangles and 16×16 tiles.
-
 ### Models
 
-Release build, mj on the fenix 9 Pro's measured costs. The script swipes to the model (`wait 300ms`, then `swipe left; wait 1500ms` for each model up to it), then `wait 4s` with the turntable going. Frame times are the last 60 frames. Faces and draws are per frame, from the debug build's `#V` line. Load is the time the switch frame spends in `load`, which the app covers with a loading frame that shows the name. Cells is the bake's count of cell bytes. Pool peak is mj's graphics pool high-water mark during the switch: the new cells, one atlas, the backdrop and the label.
+Release build, mj on the fenix 9 Pro's measured costs, firmware 8.26. The script swipes to the model (`wait 300ms`, then `swipe left; wait 1500ms` for each model up to it), then `wait 4s` with the turntable going. Frame times are the last 60 frames. Faces and draws are per frame, from the debug build's `#V` line. Load is the time the switch frame spends in `load`, which the app covers with a loading frame that shows the name. Cells is the bake's count of cell bytes.
 
-| Model | Patches | Frame p50 / p95 (ms) | 30 fps | Faces / draws | Ops per frame | Load (ms) | Cells (KB) | Pool peak (KB) |
-|---|---|---|---|---|---|---|---|---|
-| Chest | 18 quads | 22.3 / 22.3 | yes | 7 / 24 | 7,409 | 161 | 375 | 448 |
-| Crystal | 50 | 30.4 / 32.6 | yes | 26 / 39 | 14,426 | 372 | 580 | 387 |
-| Barrel | 56 | 31.3 / 32.9 | yes | 29 / 37 | 15,331 | 394 | 574 | 395 |
-| Hammer | 68 | 29.1 / 30.9 | yes | 30 / 33 | 14,416 | 408 | 300 | 256 |
-| Potion | 112 | 50.7 / 53.2 | no | 69 / 75 | 28,737 | 707 | 586 | 409 |
-| Axe | 91 | 37.0 / 39.4 | no | 44 / 44 | 19,773 | 524 | 358 | 285 |
-| Well | 123 | 55.9 / 61.0 | no | 60 / 81 | 31,241 | 740 | 590 | 402 |
-| House | 139 | 56.0 / 58.5 | no | 67 / 79 | 32,000 | 812 | 586 | 398 |
+| Model | Patches | Frame p50 / p95 (ms) | 30 fps | Faces / draws | Ops per frame | Load (ms) | Cells (KB) |
+|---|---|---|---|---|---|---|---|
+| Chest | 18 quads | 29.5 / 29.9 | yes | 7 / 24 | 7,539 | 174 | 375 |
+| Crystal | 50 | 35.7 / 39.3 | no | 26 / 39 | 13,512 | 275 | 580 |
+| Barrel | 56 | 38.3 / 40.6 | no | 29 / 37 | 15,357 | 285 | 574 |
+| Hammer | 68 | 33.7 / 34.9 | no | 30 / 33 | 14,160 | 275 | 300 |
+| Potion | 112 | 57.9 / 61.9 | no | 69 / 75 | 29,416 | 473 | 586 |
+| Axe | 91 | 44.0 / 45.8 | no | 44 / 44 | 20,084 | 343 | 358 |
+| Well | 123 | 64.0 / 69.5 | no | 60 / 81 | 30,496 | 491 | 590 |
+| House | 139 | 65.7 / 68.4 | no | 67 / 79 | 33,186 | 536 | 586 |
 
-The slowest switch (the house) runs 52,841 bytecode ops in one frame, against the watchdog's 240,000. App memory stays near 440 KB of 764 KB. The models that miss 30 fps draw 44 to 69 faces a frame, against the chest's 7 to 26. In the house's frame, `cells1` costs 27.5 ms (15.5 ms of it bytecode: about 0.23 ms for each face's error bound and transform) and the generated `HouseMesh.draw` 6.0 ms for its 288 culling tests. Each of those models' runs also shows an `inputLatency` finding: a swipe's drag events wait for the long frame to end.
+The slowest switch (the house) runs 49,194 bytecode ops in one frame, against the watchdog's 240,000. App memory stays near 440 KB of 764 KB, and the graphics pool peaks at 857 KB of 8 MB after all eight models. Only the shut chest holds 30 fps. The slowest models draw 44 to 69 faces a frame, against the chest's 7 to 26. In the house's frame, `cells1` costs 32.3 ms (19.0 ms of it bytecode: about 0.28 ms for each face's error bound and transform) and the generated `HouseMesh.draw` 7.5 ms for its 288 culling tests. Each of those models' runs also shows an `inputLatency` finding: a swipe's drag events wait for the long frame to end.
 
 ## Rebake
 
@@ -107,7 +109,7 @@ The bake draws every texture procedurally (wood, iron bands, rivets, brass, coin
 
 ## Perf ledger
 
-Release build, mj on the fenix 9 Pro's measured costs, p50 / p95 ms for shut, open and closest-open.
+Release build, p50 / p95 ms for shut, open and closest-open. mj predicted these before it counted that extra time after `onUpdate`, so compare a row's before and after, not these figures with the ones above.
 
 | Idea | Before | After | Kept |
 |---|---|---|---|
