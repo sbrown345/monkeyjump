@@ -37,6 +37,14 @@ test("a walk's broken rule shrinks to the step that breaks it", async () => {
   expect(r.ok).toBe(false);
 });
 
+test("memory an app can never get back fails the run", async () => {
+  const leaks = buildCold(join(APP, "..", "leaks"), { device: DEFAULT_DEVICE });
+  if (!leaks.ok) throw new Error(leaks.raw);
+  const r = await verify({ prg: leaks.prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["wait 3s"], depth: 2, walkLength: 0 });
+  expect(r.findings.some((f) => f.kind === "leak" && f.title.startsWith("Page.delegate -> PageDelegate.page -> Page"))).toBe(true);
+  expect(r.ok).toBe(false);
+});
+
 test("an app that stops drawing is reported and doesn't fail the run", async () => {
   const r = await run({ actions: ["press up", "swipe right"], walkLength: 20 });
   expect(r.findings.find((f) => f.kind === "frozen")?.steps).toEqual(["swipe right"]);

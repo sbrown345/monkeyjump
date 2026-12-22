@@ -164,6 +164,7 @@ export interface Warning {
 
 // The share of the pool MJ Speed had locked on the fenix 9 Pro when drawing bitmaps restarted the watch.
 const LOCKED_POOL_RISK = 0.85;
+const LONG_ENOUGH_TO_FREE_US = 2_000_000;
 const megabytes = (bytes: number) => (bytes / 1048576).toFixed(1);
 const PRIVATE_NAME = /^<.*<>(.*)>$/; // the compiler's name for a private field: <globals/Shop/<>mTown>
 const LEAK_WORTH_SAYING = 0.01; // of the app's memory limit
@@ -1281,14 +1282,16 @@ export class Simulator implements SimHost {
   // gets onShow and draws again, with heap and buffers intact.
   suspendApp() {
     this.suspended = true;
+    this.coveredAt = this.clock;
     this.hideShown();
   }
 
+  private coveredAt = 0;
   resumeApp() {
     this.suspended = false;
     const { pool, referenceOnly } = this.walk(undefined, []);
     const locked = pool - referenceOnly;
-    if (!this.exited && !this.shown && locked > this.poolCapacity() / 2) {
+    if (!this.exited && !this.shown && this.clock - this.coveredAt >= LONG_ENOUGH_TO_FREE_US && locked > this.poolCapacity() / 2) {
       this.warn("hazard", `The app kept ${megabytes(locked)} of the ${megabytes(this.poolCapacity())} MB graphics pool while another app covered it. On the fenix 9 Pro a covered app gets onHide, never onStop, and keeps its buffers and timers. Tilewind 3D came back to a black screen, out of graphics memory (firmware 8.26); whether apps share the pool isn't measured. Free big buffers a second or two after onHide and rebuild them in onShow.`);
     }
     const top = this.views[this.views.length - 1];

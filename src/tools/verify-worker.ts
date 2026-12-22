@@ -49,7 +49,7 @@ export async function loadSpec(file: string | undefined, actions: string[] | und
 
 export function higher(a: Peak | undefined, b: Peak | undefined): Peak | undefined {
   if (!a || !b) return a ?? b;
-  return { ...(a.ops >= b.ops ? a : b), bytes: Math.max(a.bytes, b.bytes) };
+  return { ...(a.ops >= b.ops ? a : b), bytes: Math.max(a.bytes, b.bytes), pool: Math.max(a.pool, b.pool) };
 }
 
 function found(run: Run): Found[] {

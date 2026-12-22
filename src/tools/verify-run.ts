@@ -21,7 +21,7 @@ export interface Target {
   setup: string[];
 }
 
-export type FailureKind = "crash" | "invariant" | "frozen" | "trapped" | "simulator" | "warning";
+export type FailureKind = "crash" | "invariant" | "leak" | "frozen" | "trapped" | "simulator" | "warning";
 
 export interface Failure {
   kind: FailureKind;
@@ -42,6 +42,8 @@ export interface Peak {
   watchdog: number;
   bytes: number;
   memory: number;
+  pool: number;
+  poolLimit: number;
 }
 
 export class Run {
@@ -56,8 +58,8 @@ export class Run {
     this.session = new Session(target.prg, { ...target.opts, logFile: false, profileCode: covered !== undefined });
     for (let i = 0; i < (target.spec.peers ?? 0); i++) this.session.addPeer(target.prg);
     this.session.start();
-    const { vm } = this.session.sim;
-    this.peak = { ops: 0, callback: "", watchdog: vm.watchdogOpsPerCallback, bytes: 0, memory: this.session.sim.memoryLimit() };
+    const { vm, profile } = this.session.sim;
+    this.peak = { ops: 0, callback: "", watchdog: vm.watchdogOpsPerCallback, bytes: 0, memory: this.session.sim.memoryLimit(), pool: 0, poolLimit: profile.graphicsPool ?? 0 };
     for (const step of target.setup) this.apply(step);
     this.check();
   }
@@ -113,8 +115,8 @@ export class Run {
     this.check();
   }
 
-  private warn(title: string) {
-    const failure: Failure = { kind: "warning", title, where: "" };
+  private warn(title: string, kind: FailureKind = "warning") {
+    const failure: Failure = { kind, title, where: "" };
     const key = signature(failure);
     if (!this.warnings.has(key)) this.warnings.set(key, { failure, steps: this.steps.slice() });
   }
@@ -138,14 +140,15 @@ export class Run {
       const { maxCb } = s.sim;
       if (maxCb.ops > this.peak.ops) Object.assign(this.peak, { ops: maxCb.ops, callback: maxCb.label });
       this.peak.bytes = Math.max(this.peak.bytes, s.sim.memoryUsed(), s.sim.peakHeap);
+      this.peak.pool = Math.max(this.peak.pool, s.sim.graphicsPoolPeak);
       const crash = s.sim.crash ?? s.sim.sys.crashes[0]?.crash;
       if (crash) {
         this.failure = crashFailure(crash, i);
         return;
       }
       for (const w of s.sim.reportedWarnings) {
-        if (!REPORTED_WARNINGS.has(w.kind)) continue;
-        this.warn(`[${w.kind}] ${w.text}`);
+        if (w.kind === "leak") this.warn(w.text, "leak");
+        else if (REPORTED_WARNINGS.has(w.kind)) this.warn(`[${w.kind}] ${w.text}`);
       }
     }
     if (this.exited) return;

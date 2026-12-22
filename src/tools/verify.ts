@@ -46,8 +46,8 @@ export interface VerifyReport {
   wallMs: number;
 }
 
-const FAILS: ReadonlySet<FailureKind> = new Set(["crash", "invariant"]);
-const ORDER: FailureKind[] = ["crash", "invariant", "frozen", "simulator", "trapped", "warning"];
+const FAILS: ReadonlySet<FailureKind> = new Set(["crash", "invariant", "leak"]);
+const ORDER: FailureKind[] = ["crash", "invariant", "leak", "frozen", "simulator", "trapped", "warning"];
 const SHRINK_MS = 10_000;
 
 class Pool {
@@ -203,14 +203,14 @@ export function printVerify(r: VerifyReport, prg: string, out: string) {
   console.log(`search: ${search.states} states over ${search.paths} paths, every input order up to ${search.depth} steps${search.complete ? "; no new states are left" : ""}`);
   console.log(`walks:  ${walks.count} random walks, ${walks.steps} steps (seed ${r.seed})`);
   console.log(`code:   ${coverage.reached} of ${coverage.functions} functions ran${coverage.missed.length ? `; not reached: ${coverage.missed.slice(0, 8).join(", ")}${coverage.missed.length > 8 ? ` and ${coverage.missed.length - 8} more` : ""}` : ""}`);
-  if (r.peak) console.log(`peak:   ${r.peak.ops} of ${r.peak.watchdog} watchdog bytecodes in one ${r.peak.callback}, ~${Math.round(r.peak.bytes / 1024)} of ${Math.round(r.peak.memory / 1024)} KB`);
+  if (r.peak) console.log(`peak:   ${r.peak.ops} of ${r.peak.watchdog} watchdog bytecodes in one ${r.peak.callback}, ~${Math.round(r.peak.bytes / 1024)} of ${Math.round(r.peak.memory / 1024)} KB${r.peak.pool ? `, ${(r.peak.pool / 1048576).toFixed(1)} of ${(r.peak.poolLimit / 1048576).toFixed(1)} MB of graphics memory` : ""}`);
   for (const f of r.findings) {
     console.log(`\n${f.kind}  ${f.title}${f.where ? `\n  at ${f.where}` : ""}`);
     console.log(`  seen ${f.times}x, ${f.steps.length} steps (shrunk from ${f.shrunkFrom})${f.reproduced ? "" : ", NOT reproduced on replay"}`);
     console.log(`  mj run ${app} --no-log-file${` --peer ${app}`.repeat(r.peers)} "${[r.setup, ...f.steps].join("; ")}"`);
   }
   const count = (k: FailureKind) => r.findings.filter((f) => f.kind === k).length;
-  console.log(`\n${r.ok ? "no crash or broken invariant found" : "FAILED"}: ${ORDER.map((k) => `${count(k)} ${k}`).join(", ")} in ${(r.wallMs / 1000).toFixed(1)} s; ${out}`);
+  console.log(`\n${r.ok ? "no crash, broken invariant or leak found" : "FAILED"}: ${ORDER.map((k) => `${count(k)} ${k}`).join(", ")} in ${(r.wallMs / 1000).toFixed(1)} s; ${out}`);
 }
 
 export function saveVerify(r: VerifyReport, prg: string, out: string | undefined): string {

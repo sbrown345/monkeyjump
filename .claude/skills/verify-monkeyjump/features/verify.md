@@ -6,8 +6,9 @@
 
 - `verify-crash` finds an input order that crashes the app and shrinks it.
 - `verify-invariant` checks the rules in `invariants.ts` beside the app after every step.
+- `verify-leak` names a circle of objects the app dropped and can never get back, and the `peak` line gives the graphics memory used.
 - `verify-advice` reports `frozen`, `trapped` and `warning` without failing the run.
-- `verify-exit` exits 1 for a crash or a broken rule, and 0 otherwise.
+- `verify-exit` exits 1 for a crash, a broken rule or a leak, and 0 otherwise.
 
 ## How to get to it (user POV)
 

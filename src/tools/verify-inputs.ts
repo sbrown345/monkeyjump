@@ -46,7 +46,7 @@ export function randomStep(random: () => number, d: InputDevice): string {
     [14, () => `wait ${ms(1500)}`],
     [2, () => `wait ${2 + Math.floor(random() * 8)}s`],
     [2, () => "relaunch 500ms"],
-    [2, () => `suspend ${ms(3000)}`],
+    [2, () => `suspend ${ms(5000)}`],
     [2, () => `tilt ${Math.floor(random() * 2000 - 1000)} ${Math.floor(random() * 2000 - 1000)} ${Math.floor(random() * 2000 - 1000)}`],
     ...(d.touch ? [
       [20, () => `tap ${x()} ${y()}`],

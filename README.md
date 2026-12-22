@@ -903,6 +903,7 @@ crash  Unhandled Exception: InvalidValueException: The x offset should not be a 
 | --- | --- | --- |
 | `crash` | the app would stop on the watch: an uncaught exception, the watchdog, memory, the stack | yes |
 | `invariant` | a rule of yours is broken | yes |
+| `leak` | the app dropped objects it can never get back, with [the circle that keeps them](#using-mj-with-your-app) | yes |
 | `frozen` | no button or tap draws a frame any more. A finished screen that ignores input looks the same | no |
 | `trapped` | neither BACK nor MENU then BACK leaves the app. A game may use BACK for something else | no |
 | `warning` | `mj` warned about something the watch does differently, or a number in the app became NaN | no |
