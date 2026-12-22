@@ -3,9 +3,11 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
+import { type Canvas, decodePNG } from "../src/gfx/canvas.ts";
+import { Font } from "../src/gfx/font.ts";
 import { SECTION } from "../src/prg/reader.ts";
 import { Session } from "../src/session.ts";
-import { loadProfile } from "../src/sim/profile.ts";
+import { ciqHome, loadProfile } from "../src/sim/profile.ts";
 import type { Simulator } from "../src/sim/sim.ts";
 import { storageKey, storedKey } from "../src/toybox/ui.ts";
 import { MChar, MFloat, MLong } from "../src/vm/values.ts";
@@ -23,7 +25,7 @@ const prgs: Record<string, string> = {};
 let openApp: (packed: string) => Player;
 
 beforeAll(async () => {
-  for (const name of ["basic", "semantics", "zones", "textpicker"]) {
+  for (const name of ["basic", "semantics", "zones", "textpicker", "processes"]) {
     const r = await buildAsync(join(ROOT, "fixtures", name), {});
     if (!r.ok) throw new Error(r.raw);
     prgs[name] = r.prg;
@@ -113,6 +115,25 @@ test("only --debug puts the app's source in the page, without the folders it cam
   expect([ROOT, homedir()].filter((secret) => JSON.stringify(info).includes(secret))).toEqual([]);
 });
 
+test("the page and its browser tab show the app's launcher icon", async () => {
+  const { html } = await exported("processes");
+  const source = decodePNG(readFileSync(join(ROOT, "fixtures", "processes", "resources", "drawables", "icon.png")));
+  for (const tag of [/<img id="icon" src="data:image\/png;base64,([^"]+)"/, /<link rel="icon" href="data:image\/png;base64,([^"]+)"/]) {
+    const shown = decodePNG(Buffer.from(tag.exec(html)![1]!, "base64"));
+    const middle = ({ px, w, h }: Canvas) => px[(h >> 1) * w + (w >> 1)]!;
+    for (const shift of [0, 8, 16]) expect(Math.abs(((middle(shown) >>> shift) & 255) - ((middle(source) >>> shift) & 255))).toBeLessThan(8);
+  }
+});
+
+test("a background service runs in the page, and the page hears that it saved something", async () => {
+  const { page } = await bothWays("processes");
+  page.start();
+  page.runFor(2000);
+  expect(lines(page)).toContain("data {runs=>1}");
+  expect(page.storage.get("runs")).toBe(1);
+  expect(page.storageWrites).toBe(1);
+});
+
 test("a font drawn as Roboto keeps the line height and digit width of Garmin's", async () => {
   const { sim } = new Session(prgs.basic!, {});
   const { packed } = await exported("basic");
@@ -124,6 +145,11 @@ test("a font drawn as Roboto keeps the line height and digit width of Garmin's",
   const drawn = sim.profile.fonts.map((_, i) => fontMetricsFor(sim, i));
   expect(drawn.map((f) => f.height)).toEqual(real.map((f) => f.height));
   drawn.forEach((f, i) => expect(Math.abs(f.width("0123456789") - real[i]!.width("0123456789"))).toBeLessThanOrEqual(5));
+});
+
+test("a glyph whose strokes overlap has no hole where they cross", () => {
+  const { alpha, w, h } = new Font({ file: join(ciqHome(), "Fonts", "Roboto-Medium.ttf"), emPx: 90 }).glyph("+".codePointAt(0)!);
+  expect(alpha![(h >> 1) * w + (w >> 1)]).toBe(255);
 });
 
 test("--url adds a link preview whose picture sits beside the page", async () => {

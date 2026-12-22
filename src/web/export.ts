@@ -143,6 +143,11 @@ function cardImage(sim: Simulator): Canvas {
   return card;
 }
 
+function iconUrl(sim: Simulator): string | undefined {
+  const icon = sim.res.launcherIcon();
+  return icon ? `data:image/png;base64,${Buffer.from(icon.toPNG()).toString("base64")}` : undefined;
+}
+
 function cardAddress(page: string, image: string): { page: string; image: string } {
   const url = new URL(page);
   if (!url.pathname.endsWith("/") && !basename(url.pathname).includes(".")) url.pathname += "/";
@@ -181,10 +186,13 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     ["og:url", address.page], ["og:image", address.image], ["og:image:width", CARD.width], ["og:image:height", CARD.height],
   ].map(([property, content]) => `<meta property="${property}" content="${escapeHtml(String(content))}">`).concat('<meta name="twitter:card" content="summary_large_image">').join("\n");
   const { background, accent } = { ...DEFAULT_THEME, ...page };
+  const icon = iconUrl(sim);
   const values: Record<string, string> = {
     title: escapeHtml(o.title),
     description: escapeHtml(page.about ?? `Play ${o.title}, a Garmin watch app, in your browser.`),
     card: card ?? "",
+    tabIcon: icon ? `<link rel="icon" href="${icon}">` : "",
+    icon: icon ? `<img id="icon" src="${icon}" alt="">` : "",
     width: String(profile.width),
     height: String(profile.height),
     watch: escapeHtml(profile.name),

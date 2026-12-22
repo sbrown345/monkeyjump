@@ -269,6 +269,12 @@ export class Resources {
     return undefined;
   }
 
+  launcherIcon(): Canvas | null {
+    const offset = this.sim.prg.entryPoints[0]?.iconOffset;
+    for (const [sym, e] of this.bySymbol) if (e.offset === offset && this.type(sym) === RES_TYPE.BITMAP) return this.bitmap(sym);
+    return null;
+  }
+
   bitmap(sym: number): Canvas | null {
     const hit = this.bitmapCache.get(sym);
     if (hit) return hit;

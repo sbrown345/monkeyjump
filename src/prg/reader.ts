@@ -25,7 +25,7 @@ export interface EntryPoint {
   moduleSym: number;
   classSym: number;
   labelSym: number;
-  iconRef: number;
+  iconOffset: number;
   appType: number;
 }
 
@@ -175,7 +175,7 @@ function readEntryPoints(b: Uint8Array): EntryPoint[] {
       moduleSym: dv.getUint32(p + 16),
       classSym: dv.getUint32(p + 20),
       labelSym: dv.getUint32(p + 24),
-      iconRef: dv.getUint32(p + 28),
+      iconOffset: dv.getUint32(p + 28),
       appType: dv.getUint32(p + 32) & 0xff,
     });
   }

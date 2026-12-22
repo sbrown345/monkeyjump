@@ -16,6 +16,7 @@ and Roboto (Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0, Cop
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
 <meta name="theme-color" content="{{background}}">
+{{tabIcon}}
 {{card}}
 <style>
 :root { {{theme}} --muted: color-mix(in srgb, var(--fg), var(--bg) 30%); --raised: color-mix(in srgb, var(--bg), var(--fg) 13%); --hover: color-mix(in srgb, var(--bg), var(--fg) 20%); }
@@ -36,6 +37,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bg), var(--fg) 8%), var(--bg) 70%);
 }
 #bar { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); }
+#icon { flex: none; width: 34px; height: 34px; margin-right: 4px; object-fit: contain; }
 #bar h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 #bar button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: none; }
 #bar button:hover { background: var(--raised); }
@@ -81,17 +83,26 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #about, #touch { color: var(--fg); font-size: 15px; }
 #hints a { color: inherit; }
 
-.big #hints, .big #links, .big #bar h1 { display: none; }
+.big #hints, .big #links, .big #icon, .big #bar h1 { display: none; }
 .big #bar { justify-content: flex-end; }
 .big #play { --most: 100cqw; --case: 0px; }
 .big .watch { box-shadow: none; }
 .big #page { --bg: #000; --fg: #f1f3f5; --muted: #b4b9c0; --raised: #1c1e21; --hover: #2b2e33; background: #000; color: var(--fg); }
 
-@container page (max-width: 480px) { #bar { gap: 2px; } #bar button { width: 40px; min-width: 40px; } #volume { flex-basis: 80px; } #bar #debug { padding: 0; background: none; } #debug span { display: none; } }
 @container page (max-width: 760px) {
   #bar { flex-wrap: wrap; }
   #bar h1 { flex: 1 1 0; }
   #links { order: 1; flex: 0 0 100%; margin: 0; }
+}
+@container page (max-width: 480px) {
+  #bar { gap: 2px; }
+  #bar button { width: 40px; min-width: 40px; }
+  #volume { flex-basis: 80px; }
+  #bar #debug { padding: 0; background: none; }
+  #debug span { display: none; }
+  #bar h1 { flex-basis: calc(100% - 180px); }
+  #links { flex: 1 1 140px; }
+  body:not(.big) :is(#mute, #volume) { order: 1; }
 }
 @container page (max-height: 480px) { #hints { display: none; } }
 @container page (min-aspect-ratio: 4 / 3) {
@@ -121,6 +132,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 <body>
 <div id="page">
   <div id="bar">
+    {{icon}}
     <h1>{{title}}</h1>
     <nav id="links">{{links}}</nav>
     <button id="mute" aria-pressed="false" aria-label="Mute" title="Mute (M)">
