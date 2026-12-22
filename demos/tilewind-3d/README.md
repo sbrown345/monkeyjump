@@ -13,7 +13,7 @@ It tours itself from launch. Press anything to take over. After 25 seconds of st
 | Hold a finger at the bottom | Back up |
 | START, or tap Pip | Leap. Do it again in the air to fly |
 | Tap the sky | The next hour: day, golden hour, dusk, night, dawn |
-| BACK | Leave |
+| BACK, twice | Leave |
 
 You can land on the roofs. A thumb that rests costs nothing, but one that keeps moving does: the watch spends 6–9 ms on each event of a drag ([measured](../../WATCH-PERF.md), firmware 7.22).
 

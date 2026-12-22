@@ -32,6 +32,7 @@ class Town3dApp extends Application.AppBase {
     }
 
     function onStop(state as Dictionary?) as Void {
+        Trail.print("stop");
         var view = mView;
         if (view != null) { view.pack(); }
     }
@@ -88,12 +89,14 @@ class TownView extends WatchUi.View {
     }
 
     function onShow() as Void {
+        Trail.print("show");
         mCovered.stop();
         mLast = System.getTimer();
         WatchUi.requestUpdate();
     }
 
     function onHide() as Void {
+        Trail.print("hide");
         var w = walk;
         if (w != null) { w.letGoOfAll(); }
         mCovered.start(method(:pack), COVERED_MS, false);
@@ -116,6 +119,7 @@ class TownView extends WatchUi.View {
         try {
             frame(dc);
         } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            if (!mWaiting) { Trail.print("no memory"); }
             pack();
             mWaiting = true;
             mRetryAt = System.getTimer() + RETRY_MS;
@@ -194,6 +198,7 @@ class TownInput extends WatchUi.BehaviorDelegate {
     function onKeyPressed(event as WatchUi.KeyEvent) as Boolean {
         var w = mView.walk;
         var key = event.getKey();
+        Trail.add("key" + key);
         if (w == null) { return false; }
         if (key == WatchUi.KEY_ENTER) {
             w.leap();
@@ -210,6 +215,7 @@ class TownInput extends WatchUi.BehaviorDelegate {
     function onKeyReleased(event as WatchUi.KeyEvent) as Boolean {
         var w = mView.walk;
         var key = event.getKey();
+        Trail.add("up" + key);
         // A long hold of UP ends as KEY_MENU.
         if (w == null || (key != WatchUi.KEY_UP && key != WatchUi.KEY_DOWN && key != WatchUi.KEY_MENU)) { return false; }
         w.releasePush();
@@ -218,6 +224,14 @@ class TownInput extends WatchUi.BehaviorDelegate {
 
     function onKey(event as WatchUi.KeyEvent) as Boolean {
         return event.getKey() != WatchUi.KEY_ESC;
+    }
+
+    // BACK is under the thumb that steadies the watch while a finger presses UP, so one press isn't enough.
+    function onBack() as Boolean {
+        var w = mView.walk;
+        var leaves = w == null || w.touring || w.askToLeave();
+        Trail.print(leaves ? "back" : "asked");
+        return !leaves;
     }
 
     function onMenu() as Boolean {
@@ -229,6 +243,7 @@ class TownInput extends WatchUi.BehaviorDelegate {
         if (w == null) { return true; }
         var zone = event.getInstance() as WatchUi.Selectable;
         if (zone.getState() == :stateHighlighted) {
+            Trail.add(zone.identifier as String);
             if ("sky".equals(zone.identifier)) {
                 (mView.curtain as Curtain).close();
             } else if ("leap".equals(zone.identifier)) {

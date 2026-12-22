@@ -20,6 +20,7 @@ const TAP_MS = 300;
 const STEPS_BACK_MS = 700;
 const TIPS = ["UP TO WALK", "SIDES TO TURN", "START TO LEAP"];
 const TIP_MS = 2500;
+const LEAVE_MS = 2500;
 const EASE_MS = 120.0;
 const STEP_UP = 0.5;
 // Where Pip can't go straight on, the way slips along what is there, at these angles.
@@ -91,6 +92,7 @@ class Walk {
     private var mGoing as Boolean = false;
     private var mSteer as Float = 0.0;
     private var mTip as Number = 0;
+    private var mLeaving as Number = 0;
     private var mAim as Float = 0.0;
     private var mSpeed as Float = 0.0;
     private var mRise as Float = 0.0;
@@ -139,7 +141,17 @@ class Walk {
             + " large=" + world.town.bytes / 1024 + "K hour=" + world.shop.hour + " stars=" + mStars;
     }
 
+    // True for a second press soon after the first.
+    function askToLeave() as Boolean {
+        if (mLeaving > 0) { return true; }
+        letGoOfAll();
+        mGoing = false;
+        mLeaving = LEAVE_MS;
+        return false;
+    }
+
     private function touch() as Void {
+        mLeaving = 0;
         if (touring) {
             touring = false;
             mGoing = false;
@@ -218,6 +230,7 @@ class Walk {
         } else {
             mKeyMs += ms;
             mTip += ms;
+            mLeaving -= mLeaving > ms ? ms : mLeaving;
             mStepsBack -= mStepsBack > ms ? ms : mStepsBack;
             push = mStickPush != 0 ? mStickPush : mKeyPush != 0 ? mKeyPush.toFloat() : mStepsBack > 0 ? -1.0 : mGoing ? 1.0 : 0.0;
             mSteer = (mSteer + (mStickTurn - mSteer) * (ms < STEER_MS ? ms / STEER_MS : 1.0)).toFloat();
@@ -397,7 +410,7 @@ class Walk {
         world.floor.draw(dc, eye);
         sky.drift(dc, eye.heading, 0, PETALS_BEHIND);
         world.town.draw(dc, eye);
-        mScore.draw(dc, world.width / 2, world.height - 40, touring ? "PRESS START" : mTip < TIPS.size() * TIP_MS ? TIPS[mTip / TIP_MS] : mStars + " / " + STARS.size());
+        mScore.draw(dc, world.width / 2, world.height - 40, touring ? "PRESS START" : mLeaving > 0 ? "AGAIN TO LEAVE" : mTip < TIPS.size() * TIP_MS ? TIPS[mTip / TIP_MS] : mStars + " / " + STARS.size());
         sky.drift(dc, eye.heading, PETALS_BEHIND, PETALS_ALL);
     }
 }
