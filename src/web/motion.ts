@@ -1,10 +1,12 @@
 const GRAVITY_MG = 1000;
-const STEEPEST = Math.PI / 4;
+const STEEPEST_DEG = 60;
+const KEY_DEG = 35;
 const EASE_PER_S = 9;
-const KEY_TILT = 0.7;
 const SENSOR_WAIT_MS = 1500;
-const HELD_KEYS: Record<string, [x: number, y: number]> = { a: [-1, 0], d: [1, 0], w: [0, 1], s: [0, -1] };
+const HELD_KEYS: Record<string, Lean> = { a: { pitch: 0, roll: -1 }, d: { pitch: 0, roll: 1 }, w: { pitch: -1, roll: 0 }, s: { pitch: 1, roll: 0 } };
 
+// Degrees from lying face up: pitch lifts the 12 o'clock edge, and roll lowers the 3 o'clock one.
+export interface Lean { pitch: number; roll: number }
 export interface Pose { accel: [number, number, number]; heading?: number }
 
 interface AskFirst { requestPermission?(): Promise<"granted" | "denied"> }
@@ -22,33 +24,37 @@ export function poseOfPhone(alpha: number, beta: number, gamma: number, turned: 
   };
 }
 
-export function poseOfPad(x: number, y: number): Pose {
-  const gx = Math.sin(x * STEEPEST), gy = Math.sin(y * STEEPEST);
-  return { accel: milliG(gx, gy, -Math.sqrt(Math.max(0, 1 - gx * gx - gy * gy))) };
-}
+const FLAT: Lean = { pitch: 0, roll: 0 };
+const within = (deg: number, most: number) => Math.max(-most, Math.min(most, deg));
 
-// Tilts the watch: with the phone's own motion sensor, or a pad that springs back flat.
+// How the watch lies: where DevTools rests it, plus what the page's control, keys and stick lean it by until let go, or
+// as the phone in the visitor's hand.
 export class Tilt {
-  live = false;
-  private at = { x: 0, y: 0 };
-  private pad = { x: 0, y: 0 };
-  private stick = { x: 0, y: 0 };
+  private phone: Pose | null = null;
+  private seen = FLAT;
+  private rest = FLAT;
+  private drag = FLAT;
+  private stick = FLAT;
   private keys = new Set<string>();
-  private flat = true;
-  private knob: HTMLElement;
+  private eased = FLAT;
 
-  constructor(private root: HTMLElement, private pose: (pose: Pose) => void) {
-    this.knob = root.querySelector("i")!;
-    root.addEventListener("pointerdown", (e) => { root.setPointerCapture(e.pointerId); this.drag(e); });
-    root.addEventListener("pointermove", (e) => { if (root.hasPointerCapture(e.pointerId)) this.drag(e); });
-    for (const type of ["pointerup", "pointercancel"]) root.addEventListener(type, () => { this.pad = { x: 0, y: 0 }; });
+  constructor(private pose: (pose: Pose) => void) {}
+
+  get now(): Lean { return this.phone ? this.seen : this.whole(); }
+
+  private whole(): Lean { return { pitch: this.rest.pitch + this.eased.pitch, roll: this.rest.roll + this.eased.roll }; }
+
+  layAt({ pitch, roll }: Lean) {
+    const turn = (deg: number) => (((deg + 180) % 360) + 360) % 360 - 180;
+    this.rest = { pitch: turn(pitch), roll: turn(roll) };
+    this.eased = FLAT;
+    this.phone = null;
+    this.tell();
   }
 
-  private drag(e: PointerEvent) {
-    const { left, top, width, height } = this.root.getBoundingClientRect();
-    const x = ((e.clientX - left) / width) * 2 - 1, y = 1 - ((e.clientY - top) / height) * 2, far = Math.max(1, Math.hypot(x, y));
-    this.pad = { x: x / far, y: y / far };
-  }
+  dragBy({ pitch, roll }: Lean) { this.drag = { pitch: within(this.drag.pitch + pitch, STEEPEST_DEG), roll: within(this.drag.roll + roll, STEEPEST_DEG) }; }
+  letGo() { this.drag = FLAT; }
+  lean(x: number, y: number) { this.stick = { pitch: -y * STEEPEST_DEG, roll: x * STEEPEST_DEG }; }
 
   key(key: string, down: boolean): boolean {
     if (!(key in HELD_KEYS)) return false;
@@ -57,23 +63,25 @@ export class Tilt {
     return true;
   }
 
-  release() { this.keys.clear(); this.pad = { x: 0, y: 0 }; }
-
-  lean(x: number, y: number) { this.stick = { x, y }; }
+  release() { this.keys.clear(); this.letGo(); }
 
   step(seconds: number) {
-    if (this.live) return;
-    const want = { x: this.pad.x + this.stick.x, y: this.pad.y + this.stick.y }, near = Math.min(1, seconds * EASE_PER_S), { at } = this;
-    for (const key of this.keys) { want.x += HELD_KEYS[key]![0] * KEY_TILT; want.y += HELD_KEYS[key]![1] * KEY_TILT; }
-    const far = Math.max(1, Math.hypot(want.x, want.y));
-    at.x += (want.x / far - at.x) * near;
-    at.y += (want.y / far - at.y) * near;
-    const flat = !want.x && !want.y && Math.hypot(at.x, at.y) < 0.01;
-    if (flat && this.flat) return;
-    if (flat) at.x = at.y = 0;
-    this.flat = flat;
-    this.knob.style.translate = `${at.x * 100}% ${-at.y * 100}%`;
-    this.pose(poseOfPad(at.x, at.y));
+    if (this.phone) return;
+    const { eased, drag, stick } = this, near = Math.min(1, seconds * EASE_PER_S);
+    const keys = [...this.keys].map((k) => HELD_KEYS[k]!);
+    const ease = (axis: keyof Lean) => {
+      const want = within(drag[axis] + stick[axis] + keys.reduce((sum, k) => sum + k[axis] * KEY_DEG, 0), STEEPEST_DEG), next = eased[axis] + (want - eased[axis]) * near;
+      return Math.abs(want - next) < 0.1 ? want : next;
+    };
+    const next = { pitch: ease("pitch"), roll: ease("roll") };
+    if (next.pitch === eased.pitch && next.roll === eased.roll) return;
+    this.eased = next;
+    this.tell();
+  }
+
+  private tell() {
+    const { pitch, roll } = this.whole();
+    this.pose({ accel: poseOfPhone(0, pitch, roll, 0).accel });
   }
 
   // iOS asks the visitor first, and only inside a tap.
@@ -84,12 +92,13 @@ export class Tilt {
     return new Promise((done) => {
       const turn = (e: Compass) => {
         if (e.beta === null || e.gamma === null) return;
-        this.live = true;
+        this.phone = poseOfPhone(e.alpha ?? 0, e.beta, e.gamma, screen.orientation?.angle ?? 0, e.webkitCompassHeading);
+        this.seen = { pitch: e.beta, roll: e.gamma };
         done(true);
-        this.pose(poseOfPhone(e.alpha ?? 0, e.beta, e.gamma, screen.orientation?.angle ?? 0, e.webkitCompassHeading));
+        this.pose(this.phone);
       };
       addEventListener("deviceorientation", turn);
-      setTimeout(() => { if (!this.live) { removeEventListener("deviceorientation", turn); done(false); } }, SENSOR_WAIT_MS);
+      setTimeout(() => { if (!this.phone) { removeEventListener("deviceorientation", turn); done(false); } }, SENSOR_WAIT_MS);
     });
   }
 }

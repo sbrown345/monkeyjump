@@ -19,7 +19,7 @@ import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, type WebExportOptions } from "../src/web/export.ts";
 import { KNOBS, knobsFor, readKnob, travel, turnKnob } from "../src/web/knobs.ts";
-import { poseOfPad, poseOfPhone } from "../src/web/motion.ts";
+import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
 import { parseControls, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
 
@@ -31,7 +31,7 @@ const prgs: Record<string, string> = {};
 let openApp: (packed: string) => Player;
 
 beforeAll(async () => {
-  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "complications", "web", "tictactoe"]) {
+  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "complications", "web", "hazards", "tictactoe"]) {
     const r = await buildAsync(join(ROOT, name === "tictactoe" ? "demos" : "fixtures", name), {});
     if (!r.ok) throw new Error(r.raw);
     prgs[name] = r.prg;
@@ -287,11 +287,33 @@ test("a watch with a speed travels along its heading while GPS is on", () => {
   expect(lon).toBeCloseTo(36_000 / (111_320 / 2), 3);
 });
 
-test("a tilted phone and the tilt pad read as the same tilt of the watch", () => {
-  expect(poseOfPhone(0, 0, 0, 0).accel.map((v) => v + 0)).toEqual([0, 0, -1000]);
-  expect(poseOfPhone(0, 0, 45, 0).accel.map((v) => v + 0)).toEqual(poseOfPad(1, 0).accel);
-  expect(poseOfPhone(0, -45, 0, 0).accel.map((v) => v + 0)).toEqual(poseOfPad(0, 1).accel);
-  expect(poseOfPhone(0, -45, 0, 90).accel.map((v) => v + 0)).toEqual(poseOfPad(-1, 0).accel);
+test("a tilted phone and the page's own tilt read the same to the app", () => {
+  const felt = (use: (tilt: Tilt) => void) => { let last: Pose | null = null; use(new Tilt((pose) => { last = pose; })); return last!.accel.map((v) => v + 0); };
+  const phone = (beta: number, gamma: number, turned = 0) => poseOfPhone(0, beta, gamma, turned).accel.map((v) => v + 0);
+  expect(phone(0, 0)).toEqual([0, 0, -1000]);
+  expect(felt((t) => t.layAt({ pitch: 0, roll: 90 }))).toEqual([1000, 0, 0]);
+  expect(felt((t) => t.layAt({ pitch: 40, roll: 0 }))).toEqual(phone(40, 0));
+  expect(felt((t) => t.layAt({ pitch: 180, roll: 0 }))).toEqual([0, 0, 1000]);
+  expect(felt((t) => { t.dragBy({ pitch: 0, roll: 45 }); t.step(1); })).toEqual(phone(0, 45));
+  expect(phone(-45, 0, 90)).toEqual(phone(0, -45));
+});
+
+test("a watch let go of returns to where DevTools laid it", () => {
+  const tilt = new Tilt(() => {});
+  tilt.layAt({ pitch: 40, roll: 0 });
+  tilt.dragBy({ pitch: 200, roll: 10 });
+  tilt.step(1);
+  expect(tilt.now).toEqual({ pitch: 100, roll: 10 });
+  tilt.letGo();
+  tilt.step(1);
+  expect(tilt.now).toEqual({ pitch: 40, roll: 0 });
+});
+
+test("a page shows a tilt control only when asked, and only for an app that reads the accelerometer", async () => {
+  const plain = await exported("hazards"), asked = await exported("hazards", { page: { tilt: true } });
+  expect([unpackApp(plain.packed).info.tiltControl, plain.result.hiddenTilt]).toEqual([false, true]);
+  expect([unpackApp(asked.packed).info.tiltControl, asked.result.hiddenTilt]).toEqual([true, false]);
+  await expect(exported("basic", { page: { tilt: true } })).rejects.toThrow("doesn't read the accelerometer");
 });
 
 test("a page carries its mocked web replies, files included, without the folder they came from", async () => {

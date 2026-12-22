@@ -471,7 +471,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       if (period === 0) {
         if (!sim.profile.facts?.listenerPeriod0Delivers) {
           sim.warn("sensor", "registerSensorDataListener :period 0 is accepted but never calls back (Garmin simulator)");
-          sim.sensor.listener = { cb: A(a, 0), period: 1e15, rate: 25, next: Number.MAX_SAFE_INTEGER };
+          sim.sensor.listener = { cb: A(a, 0), period: 0, rate: 25, next: Number.MAX_SAFE_INTEGER };
           return null;
         }
         // Measured on the watch: period 0 delivers like period 1. Garmin's

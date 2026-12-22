@@ -14,20 +14,19 @@ export class SimulatePanel {
   private set = new Map<string, string>();
   private aheadS: number | null = null;
 
-  constructor(keys: string[], private sims: () => Simulator[], link: WebLink | null, private toggled: (open: boolean) => void) {
+  constructor(keys: string[], private sims: () => Simulator[], link: WebLink | null, private toggled: ((open: boolean) => void) | null) {
     const groups = Object.groupBy(keys, (key) => KNOBS[key]!.group);
-    this.root = h("aside", { id: "simulate", hidden: true, ariaLabel: "Simulate" },
-      h("header", {}, h("h2", { textContent: "Simulate" }), iconButton("close", "Close", () => this.toggle())),
-      h("p", { textContent: "Set what the watch would measure." }),
+    this.root = h("aside", { id: "simulate", className: toggled ? "floating" : "", hidden: !!toggled, ariaLabel: "Simulate" },
+      ...(toggled ? [h("header", {}, h("h2", { textContent: "Simulate" }), iconButton("close", "Close", () => this.toggle())), h("p", { textContent: "Set what the watch would measure." })] : []),
       ...Object.entries(groups).map(([name, inside]) => h("section", {}, h("h3", { textContent: name }), ...inside.map((key) => this.row(key)))),
       link?.body);
-    setInterval(() => { if (!this.root.hidden) this.refresh(); }, REFRESH_MS);
+    setInterval(() => { if (this.root.offsetParent) this.refresh(); }, REFRESH_MS);
   }
 
   toggle() {
     this.root.hidden = !this.root.hidden;
     if (!this.root.hidden) this.refresh();
-    this.toggled(!this.root.hidden);
+    this.toggled?.(!this.root.hidden);
   }
 
   apply(sim: Simulator) {
@@ -72,7 +71,7 @@ export class SimulatePanel {
     const show = (v: string) => { input.value = v; output.textContent = `${Math.round(Number(v) * 10) / 10} ${unit}`.trim(); };
     input.addEventListener("input", () => { turn(input.value); show(input.value); });
     input.addEventListener("pointerup", () => input.blur());
-    return h("label", { className: "slide" }, h("span", {}, label, output), add(input, show));
+    return h("label", { className: "knob" }, h("span", {}, label, output), add(input, show));
   }
 
   private place(key: string, label: string): HTMLElement {

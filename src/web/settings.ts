@@ -23,6 +23,7 @@ export interface PageSettings {
   url?: string;
   watches?: 1 | 2;
   web?: string;
+  tilt?: boolean;
 }
 
 export function watchCount(name: string, value: unknown): 1 | 2 {
@@ -95,6 +96,10 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown) => PageSe
   url: (v) => webAddress('"url"', text("url", v)),
   watches: (v) => watchCount('"watches"', v),
   web: (v) => text("web", v),
+  tilt: (v) => {
+    if (typeof v !== "boolean") throw new Error('"tilt" takes true or false');
+    return v;
+  },
 };
 
 export function readSettings(file: string): PageSettings {

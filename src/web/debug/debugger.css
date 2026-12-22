@@ -170,6 +170,18 @@
 #mj-devtools .test > :is(p, a, pre) { display: block; margin: 0 10px 6px 32px; overflow-wrap: anywhere; user-select: text; }
 #mj-devtools .test.broken > p { color: #f9b4ab; }
 
+#mj-devtools .sensors { display: flex; flex-wrap: wrap; align-content: flex-start; overflow: hidden auto; }
+#mj-devtools .sensors > * { flex: 1 1 300px; min-width: 0; }
+#mj-devtools .orientation { display: grid; gap: 8px; align-content: start; justify-items: center; border: 0; }
+#mj-devtools .orientation > :is(h3, .hint) { justify-self: start; margin: 0; padding: 0; }
+#mj-devtools .orientation .tilt-view { border-radius: 8px; background: radial-gradient(#33363b, #232528 70%); }
+#mj-devtools .place { display: flex; gap: 8px; }
+#mj-devtools :is(.place, #simulate) button { background: #ffffff14; }
+#mj-devtools :is(.place, #simulate) button:hover { background: #ffffff26; }
+#mj-devtools :is(.orientation select, .orientation input[type="number"]) { padding: 3px 6px; border: 1px solid #5e5e5e; border-radius: 4px; background: #1f1f1f; color: inherit; font: inherit; }
+#mj-devtools .axis { display: grid; grid-template-columns: 84px 1fr 62px; gap: 8px; align-items: center; width: min(100%, 420px); }
+#mj-devtools .felt { color: #9aa0a6; font: 12px ui-monospace, monospace; white-space: pre; }
+
 .mj-overlay { position: absolute; width: auto; height: auto; background: none; border-radius: 0; pointer-events: none; }
 .mj-overlay.picking { pointer-events: auto; cursor: crosshair; }
 .mj-tip { position: absolute; z-index: 6; padding: 3px 8px; transform: translateX(-50%); border-radius: 4px; background: #282828; color: #e3e3e3; font: 11px/1.5 system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px #000a; pointer-events: none; }

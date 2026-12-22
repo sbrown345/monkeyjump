@@ -236,7 +236,7 @@ export class Simulator implements SimHost {
   webLog: WebRecord[] = [];
   onWeb?: (r: WebRecord) => void;
   sensor = {
-    accel: [0, 0, -1000] as [number, number, number],
+    moves: [{ atUs: 0, accel: [0, 0, -1000] }] as { atUs: number; accel: [number, number, number] }[],
     mag: [0, 0, 0] as [number, number, number],
     heading: 0,
     replay: null as null | { t: number; ax: number; ay: number; az: number; heading?: number }[],
@@ -1775,9 +1775,15 @@ export class Simulator implements SimHost {
     });
   }
 
+  tiltTo(accel: [number, number, number]) {
+    const { moves, listener } = this.sensor, batchFrom = this.clock - (listener?.period ?? 0);
+    this.sensor.moves = [...moves.slice(Math.max(0, moves.findLastIndex((m) => m.atUs <= batchFrom))), { atUs: this.clock, accel }];
+    this.sensor.replay = null;
+  }
+
   accelAt(t: number): [number, number, number] {
     const r = this.sensor.replay;
-    if (!r || r.length === 0) return this.sensor.accel;
+    if (!r || r.length === 0) return (this.sensor.moves.findLast((m) => m.atUs <= t) ?? this.sensor.moves[0]!).accel;
     const ms = t / 1000;
     let lo = 0, hi = r.length - 1;
     if (ms <= r[0]!.t) return [r[0]!.ax, r[0]!.ay, r[0]!.az];

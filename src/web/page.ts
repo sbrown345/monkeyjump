@@ -10,6 +10,7 @@ import { recall, remember } from "./remember.ts";
 import { SCREEN_SIDES, Seat } from "./seat.ts";
 import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
+import { TiltView } from "./tilt-view.ts";
 
 const KEYS: Record<string, string> = {
   ArrowUp: "up", ArrowDown: "down", Enter: "enter", " ": "enter", Control: "enter", ArrowRight: "enter", Escape: "back", Backspace: "back", ArrowLeft: "back", l: "light",
@@ -20,6 +21,7 @@ const STEP_AT_MOST_US = 500_000;
 const VOLUME_KEY = "mj-volume";
 const FIRST_VOLUME = 50;
 const NOTE_MS = 6000;
+const TILT_PX = 104;
 const VOLUME_STEPS: Record<string, number> = { "-": -10, _: -10, "=": 10, "+": 10 };
 
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -43,7 +45,6 @@ const record = byId("record", HTMLButtonElement);
 const sleep = byId("sleep", HTMLButtonElement);
 const glance = byId("glance", HTMLButtonElement);
 const motion = byId("motion", HTMLButtonElement);
-const pad = byId("tilt", HTMLDivElement);
 const note = byId("note", HTMLParagraphElement);
 const bar = byId("bar", HTMLDivElement);
 const stage = byId("stage", HTMLDivElement);
@@ -56,11 +57,13 @@ const speaker = new Speaker();
 const seats: Seat[] = [];
 const sims = () => seats.map((s) => s.sim).filter(Boolean);
 const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web) : null;
-const simulate = new SimulatePanel(info.knobs, sims, link, (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
+const simulate = new SimulatePanel(info.knobs, sims, link, info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
 let pose: Pose | null = null;
-const tilt = info.tilt ? new Tilt(pad, (next) => { pose = next; lie(selected.sim); }) : null;
+const tilt = new Tilt((next) => { pose = next; lie(selected.sim); });
+const tiltControl = info.tiltControl ? new TiltView(TILT_PX, profile.round, profile.width / profile.height, { turn: (by) => tilt.dragBy(by), end: () => tilt.letGo() }) : null;
+if (tiltControl) tiltControl.root.id = "tilt";
 let selected = addSeat(firstRoot);
-const debug = info.debug && new DebugPanel(selected.screen, profile.round, () => selected.sim, info.debug.files, { save: () => selected.save(), restart: () => restart(selected) }, player.forTests);
+const debug = info.debug && new DebugPanel(selected.screen, profile.round, () => selected.sim, info.debug.files, { save: () => selected.save(), restart: () => restart(selected) }, { profile, tilt, reads: info.tilt, screen: () => selected.screen, values: simulate.root }, player.forTests);
 let startedAt = 0;
 let tickedAt = performance.now();
 let ticking = 0;
@@ -104,7 +107,7 @@ function launch(seat: Seat, storage = seat.stored(info.storage)) {
 
 function lie(sim: Simulator) {
   if (!pose) return;
-  sim.sensor.accel = pose.accel;
+  sim.tiltTo(pose.accel);
   if (pose.heading !== undefined) sim.sensor.heading = pose.heading;
 }
 
@@ -144,6 +147,7 @@ function select(seat: Seat) {
 
 function showSeats() {
   const two = seats.length > 1;
+  if (tiltControl) selected.root.querySelector('[data-key="enter"]')!.after(tiltControl.root);
   document.body.classList.toggle("two", two);
   second.ariaPressed = String(two);
   chooser.hidden = !two;
@@ -203,8 +207,9 @@ function tick(now: number) {
   if (debug) startedAt += (now - tickedAt) * (debug.frozen ? 1 : 1 - debug.speed);
   const passedS = Math.min(MAX_LAG_MS, now - tickedAt) / 1000;
   tickedAt = now;
-  tilt?.step(passedS);
+  tilt.step(passedS);
   const stepping = !!debug?.frozen;
+  if (stepping) debug?.frame();
   if (debug && stepping) {
     if (debug.steps === 0) return nextTick();
     debug.steps--;
@@ -220,6 +225,8 @@ function tick(now: number) {
   if (debug?.paused) debug.update();
   for (const seat of seats) if (!seat.down) afterRun(seat, stepping);
   if (!stepping) for (const sim of sims()) travel(sim, passedS);
+  tiltControl?.show(tilt.now, selected.screen, now);
+  debug?.frame();
   showMode();
   if (clip) filming(clip);
   nextTick();
@@ -243,7 +250,7 @@ function afterRun(seat: Seat, stepping: boolean) {
 }
 
 byId("sides", HTMLSpanElement).hidden = !profile.touch;
-byId("tilt-keys", HTMLSpanElement).hidden = !tilt;
+byId("tilt-keys", HTMLSpanElement).hidden = !tiltControl;
 const touchHint = byId("touch", HTMLParagraphElement);
 touchHint.hidden = !profile.touch;
 touchHint.textContent = info.controls.touch ?? "Tap, hold or swipe the screen";
@@ -261,18 +268,16 @@ function showMode() {
 sleep.hidden = kind !== "face";
 sleep.addEventListener("click", () => { if (selected.sim.sleeping) selected.sim.exitSleep(); else selected.sim.enterSleep(); });
 glance.addEventListener("click", () => { if (selected.showsGlance) restart(selected); else showGlance(selected); });
-motion.hidden = !tilt || !matchMedia("(pointer: coarse)").matches;
-pad.hidden = !tilt || !motion.hidden;
+motion.hidden = !tiltControl || !matchMedia("(pointer: coarse)").matches;
 motion.addEventListener("click", async () => {
-  const works = await tilt!.usePhone();
+  const works = await tilt.usePhone();
   motion.hidden = true;
-  pad.hidden = works;
-  tell(works ? "Tilt the phone to tilt the watch." : "This browser gives no motion. Drag the pad instead.");
+  tell(works ? "Tilt the phone to tilt the watch." : "This browser gives no motion. Drag the small watch instead.");
 });
 
-byId("page", HTMLDivElement).append(simulate.root);
+if (!debug) byId("page", HTMLDivElement).append(simulate.root);
 byId("simulated", HTMLButtonElement).hidden = !info.knobs.length && !link;
-byId("simulated", HTMLButtonElement).addEventListener("click", () => simulate.toggle());
+byId("simulated", HTMLButtonElement).addEventListener("click", () => { if (debug) debug.open("sensors"); else simulate.toggle(); });
 
 let noted = 0;
 
@@ -315,7 +320,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.closest("#bar, #row, #simulate")) return;
   const shortcut = SHORTCUTS[e.key.toLowerCase()];
   if (shortcut) return e.repeat ? undefined : shortcut();
-  if (tilt?.key(e.key.toLowerCase(), true)) return;
+  if (tiltControl && tilt.key(e.key.toLowerCase(), true)) return;
   const step = VOLUME_STEPS[e.key];
   if (step) return setVolume(volume.valueAsNumber + step);
   const key = KEYS[e.key];
@@ -326,7 +331,7 @@ document.addEventListener("keydown", (e) => {
   if (!e.repeat && !(e.key in SCREEN_SIDES && selected.pressSide(e.key))) selected.press(key);
 });
 document.addEventListener("keyup", (e) => {
-  tilt?.key(e.key.toLowerCase(), false);
+  tilt.key(e.key.toLowerCase(), false);
   const key = selected.holds(e.key) ? e.key : KEYS[e.key];
   if (key) selected.release(key);
 });
@@ -344,11 +349,11 @@ const pads = new Gamepads({
     const seat = seatOf(number);
     seat.release(key === "menu" ? menuPress : seat.holds(key) ? key : KEYS[key] ?? key);
   },
-  ...(tilt && { lean: (x, y) => tilt.lean(x, y) }),
+  ...(tiltControl && { lean: (x, y) => tilt.lean(x, y) }),
 });
 
 const releaseAll = () => {
-  tilt?.release();
+  tilt.release();
   for (const seat of seats) seat.releaseAll();
 };
 addEventListener("blur", releaseAll);

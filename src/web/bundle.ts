@@ -17,6 +17,7 @@ export interface AppInfo extends AppFacts {
   controls: Record<string, string>;
   storageKey: string;
   watches?: 1 | 2;
+  tiltControl: boolean;
   profile: Profile;
   api: ApiIndex;
   apiSymbols: [number, string][];

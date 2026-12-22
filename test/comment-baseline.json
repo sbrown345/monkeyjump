@@ -148,7 +148,7 @@
     "src/web/export.ts": 2,
     "src/web/knobs.ts": 1,
     "src/web/link.ts": 3,
-    "src/web/motion.ts": 3,
+    "src/web/motion.ts": 4,
     "src/web/node/zlib.ts": 1,
     "src/web/page.ts": 4,
     "src/web/remember.ts": 1,

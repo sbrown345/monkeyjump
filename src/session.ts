@@ -501,8 +501,7 @@ export class Session {
         return null;
       }
       case "tilt":
-        sim.sensor.accel = [stepNumber(a[0], "tilt x"), stepNumber(a[1], "tilt y"), stepNumber(a[2] ?? "-1000", "tilt z")];
-        sim.sensor.replay = null;
+        sim.tiltTo([stepNumber(a[0], "tilt x"), stepNumber(a[1], "tilt y"), stepNumber(a[2] ?? "-1000", "tilt z")]);
         return null;
       case "heading":
         sim.sensor.heading = stepNumber(a[0], "heading");

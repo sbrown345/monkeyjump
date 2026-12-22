@@ -35,6 +35,7 @@ export interface WebExportResult {
   bytes: number;
   card?: string;
   watches?: 1 | 2;
+  hiddenTilt: boolean;
   standIns: { font: string; drawnWith: string }[];
   garminFonts: string[];
 }
@@ -175,7 +176,8 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
   const { prg, profile } = sim;
   const watches = watchesFor(sim, o.page?.watches);
   const { system, embedded, standIns, garminFonts } = chooseFonts(sim, !!o.garminFonts);
-  const facts = appFacts(sim);
+  const facts = appFacts(sim), tiltControl = !!o.page?.tilt;
+  if (tiltControl && !facts.tilt) throw new Error("the page has no use for a tilt control: this app doesn't read the accelerometer");
   const app = packApp({
     prg: publicPrg(prg),
     tests: o.debug && o.tests ? publicPrg(o.tests.prg) : undefined,
@@ -186,6 +188,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
       storageKey: `mj:${prg.entryPoints[0]?.uuid ?? o.title}`,
       ...facts,
       watches,
+      tiltControl,
       profile: { ...profile, fonts: system },
       api: sim.api,
       apiSymbols: [...(isReleaseBuild(prg) ? harvestedApiSymbols() : []), ...apiSymbols(profile.id)],
@@ -196,13 +199,13 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
       ...(o.debug && { debug: sources(prg, o.tests) }),
     },
   });
-  return { app, watches, standIns, garminFonts };
+  return { app, watches, hiddenTilt: facts.tilt && !tiltControl, standIns, garminFonts };
 }
 
 export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions): Promise<WebExportResult> {
   const { profile } = sim, { page = {} } = o;
   const path = resolve(out);
-  const { app, watches, standIns, garminFonts } = packWebApp(sim, o);
+  const { app, watches, hiddenTilt, standIns, garminFonts } = packWebApp(sim, o);
   const cardPath = path.replace(/\.html?$/i, "") + ".png";
   const address = page.url === undefined ? undefined : cardAddress(page.url, basename(cardPath));
   const card = address && [
@@ -230,5 +233,5 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, html);
   if (address) writeFileSync(cardPath, cardImage(sim).toPNG());
-  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), ...(watches && { watches }), standIns, garminFonts };
+  return { path, bytes: Buffer.byteLength(html), ...(address && { card: cardPath }), ...(watches && { watches }), hiddenTilt, standIns, garminFonts };
 }
