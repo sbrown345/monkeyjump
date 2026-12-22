@@ -243,7 +243,7 @@ Auto-running run-and-gun sprite-capacity demo you can [build and play here](demo
 
 [Queen capture](assets/queen.mp4) · [The Drowned Meridian](assets/meridian.mp4) · [Mirage 2](assets/mirage2.mp4) · [Duat](assets/duat.mp4) (MP4)
 
-**Try it here.** Walk behind an orange tree and turn the camera to find the fox in [Bellwake](demos/bellwake). Blast through [Firebridge](demos/firebridge), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), walk and fly through a Blender valley in [Tilewind](demos/tilewind), wander its village without paths in [Tilewind Town](demos/tilewind-town), walk and fly through real 3D streets in [Tilewind 3D](demos/tilewind-3d), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All nine include source and build instructions.
+**Try it here.** Walk behind an orange tree and turn the camera to find the fox in [Bellwake](demos/bellwake). Blast through [Firebridge](demos/firebridge), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), walk and fly through a Blender valley in [Tilewind](demos/tilewind), wander its village without paths in [Tilewind Town](demos/tilewind-town), walk and fly through real 3D streets in [Tilewind 3D](demos/tilewind-3d), move a lamp around a table of treasure in [Vitrine II](demos/vitrine2), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All ten include source and build instructions.
 
 **Watch graphics.** [Build the three 3D worlds](demos/atelier-astra/README.md#rebuild-the-artwork), [move the cathedral camera](demos/astra-camera), or [compare the lighting techniques](docs/graphics.md).
 
@@ -1236,6 +1236,10 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 [MJ Mirage](demos/mirage) is a four-scene image-generated graphics showcase for the fenix 9 Pro combining Mode 7 perspective strips (*Cloudwing*), a Broken Sword-style painted noir scene with sweeping `BLEND_MODE_MULTIPLY` lantern darkness and `BLEND_MODE_ADDITIVE` light shafts (*Lantern & Glass*), a Mode 7-to-interior hybrid (*Astrolabe*), and an orbiting HD-2D diorama (*Candlekeep*).
 
 [MJ Mirage 2](demos/mirage2) pushes further with six demos: a five-story stacked 3D island race circuit with a drive-under stone overpass bridge and an 8-slice 3D sprite-stacked car (*Island 3D*), double-plane Mode 7 floor + ceiling (*Sky Trench*), real-time wave-sheared water reflections (*Kyoto Mirror*), OutRun elevation hills & curves (*Sunset Drift*), a 9-part articulated boss (*Clockwork Wyrm*), and a `setPalette`-cycled waterfall cavern (*Loom Cavern*).
+
+<a href="assets/vitrine2.mp4"><img src="assets/vitrine2-how.png" width="700" alt="Vitrine II. The numbers in its pictures, the mesh that bends them, the finished table, a lamp on the left, a lamp on the right, and thirty objects."></a>
+
+[Vitrine II](demos/vitrine2) puts Blender renders on a table you can turn, tilt and relight ([MP4](assets/vitrine2.mp4)). Each treasure is a set of 216 pictures. The watch picks the nearest one, bends it towards the camera and colours it with a palette for the lamp's direction, so a tap can move the lamp. Hold UP for a debug menu with live stats, the mesh and up to 45 objects. `mj` predicts 27.5 fps with the table turning on firmware 8.26, which hasn't been checked on the watch. [How it works, step by step](demos/vitrine2#how-it-draws).
 
 ## Not done yet
 

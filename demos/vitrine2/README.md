@@ -4,6 +4,8 @@ Six treasures on one table, on the fēnix 9 Pro 51 mm. They were modelled and li
 
 ![The table from the front, from the side, and between a warm and a cold lamp](../../assets/vitrine2.png)
 
+[Watch the preview (MP4)](../../assets/vitrine2.mp4): the table turns, a tap moves the lamp, the camera tilts overhead and more objects arrive. It was recorded in `mj`.
+
 | Control | What it does |
 | --- | --- |
 | Hold a finger on the left or right edge | Turn. The table turns by itself again after 3 seconds |
@@ -26,14 +28,33 @@ The debug menu, which is in the release build too:
 
 ## How it draws
 
-The idea is the impostor: a picture that stands in for a 3D model. [Needle's box impostors](https://github.com/needle-tools/image-3d) store depth in the picture and search it for every pixel on the screen. The watch has no shaders, so an app can't do that. This keeps the depth in the bake, and sends the watch only what it takes to bend a picture.
+The idea is the impostor: a picture that stands in for a 3D model. [Needle's box impostors](https://github.com/needle-tools/image-3d) store depth in the picture and search it for every pixel on the screen. The watch has no shaders, so an app can't do that. Here the computer uses the depth when it bakes, and the watch gets only what it takes to bend a picture.
 
-- **Pictures.** Blender renders each prop from 36 directions at 6 heights, from 6° to 66° up. Each picture is transparent around the prop, so props can stand in front of each other.
-- **Bending.** Between two pictures, the baker knows how far every pixel should move, because it has the depth. It fits that movement to a 3 × 3 mesh for the chest and to one transform for each small prop. The watch adds the fit, times how far the camera has turned, to a `drawBitmap2` transform.
-- **Light.** Blender renders 16 lamps around each prop, each in a layer of its own. A pixel holds no colour, only a number for how it looks under all 16. The palette turns those numbers into colours for one lamp direction, so changing it moves shadows and glints, not only brightness. Each prop has 32 palettes for each of the three lights.
-- **The lamp stands still.** Turning it is possible, but it moves in 32 steps and each step repaints every prop, which flickers.
-- **A lamp on the table.** With a placed lamp, each prop works out its own direction to it and takes the palette for that, and a tint dims the far ones. Shadows point away from it. Its height can't change, because every picture was lit from 48° up. That would take more lamps in the bake, and a pixel's number would have to stand for more looks.
-- **One scene.** Every prop gets the same camera and lamp, and they are drawn from back to front. The table is one flat picture and each shadow is one soft blob.
+![Six views of one scene: the picture numbers in false colour, the mesh over the finished scene, the finished scene, the lamp beside the crown, the lamp beside the vase, and thirty objects](../../assets/vitrine2-how.png)
+
+Top: the numbers in the pictures, the mesh that bends them, and the finished scene. Bottom: a lamp placed on the left, the same lamp on the right, and 30 objects. All six come from the debug menu.
+
+### On the computer
+
+1. **Render** ([`art/props.py`](art/props.py)). Blender renders each prop from 36 directions at 6 heights, from 6° to 66° up: 216 pictures a prop. Each one has the position of every pixel in 3D, and 16 lamps in a ring around the prop, each in a layer of its own.
+2. **Turn colours into numbers** ([`art/bake.py`](art/bake.py)). Storing 16 lit copies of every picture would take far too much room. Instead, the baker sorts all of a prop's pixels into 255 groups that look alike under all 16 lamps. A pixel keeps only the number of its group, so a picture takes 1 byte a pixel.
+3. **Mix the palettes.** A palette says what colour each of the 255 groups has under one lamp direction. Each prop gets 32 directions for each of the three lights.
+4. **Work out the bends.** The camera is usually between two pictures. The positions from step 1 say how far each pixel should move as the camera turns or tilts. The baker fits that movement to a 3 × 3 mesh for the chest and to one transform for each small prop, and stores only the fit.
+
+### On the watch, for each frame
+
+1. **Aim the camera** (`look()` in [`source/Scene.mc`](source/Scene.mc)). One camera places every prop on the screen and sorts them from back to front.
+2. **Pick the pictures** (`place()` in [`source/Prop.mc`](source/Prop.mc)). Each prop finds the picture nearest to its own angle. At most two props change picture in a frame, unless one is far behind, so the work spreads out.
+3. **Light them** (`light()`). A new picture is copied into a buffer as numbers, the palette for the lamp's direction turns the numbers into colours, and the result is kept until the picture or the lamp changes. Shadows and glints move with the lamp, because the palette came from real renders.
+4. **Draw** (`draw()`). The table is one flat picture and each shadow is one soft blob. Each prop is then drawn with `drawBitmap2` and a transform: its bend, times how far the camera has turned since that picture. That is 1 draw for a small prop and 9 for the chest.
+
+### The lamp
+
+- **It stands still by default.** A lamp that moves by itself goes in 32 steps, and each one repaints every prop, which flickers.
+- **It can hang over the table.** Each prop then works out its own direction to it and takes the palette for that. A tint dims the far ones, and shadows point away from it.
+- **Its height can't change**, because every picture was lit from 48° up. That would take more lamps in the bake, and a number would have to stand for more looks.
+
+### How well the bend works
 
 How far off the pixels are halfway to the next picture, in pixels of the picture, from `art/bake.py`:
 
@@ -54,6 +75,13 @@ How far off the pixels are halfway to the next picture, in pixels of the picture
 The scene is the list in [`source/Layout.mc`](source/Layout.mc): which prop, where, how big and how far turned. A prop can stand in it more than once, as the vase does, and the second one shares the first one's pictures.
 
 To add a prop, write a function for it in `art/props.py`, add its line to `PROPS` in `art/orbit.py` and bake. A small prop adds about 2 MB to the PRG, which is 21.5 MB now.
+
+## Use it in a game
+
+It suits a few detailed things that stand upright: a shop or inventory, a board game, a dungeon room, or a hero with a few enemies and pickups. Plan for about 10 small objects over a cheap background ([how many fit](#how-many-objects)). It doesn't suit crowds, fast action or things that tumble.
+
+- **Can change while it runs:** where an object stands, its size, how far it's turned about its upright axis, the camera, and the lamp's direction, position, colour and brightness.
+- **Needs a new bake:** an object lying on its side, one seen from below, a moving part such as the chest's lid, or a lamp at another height.
 
 ## Speed
 
