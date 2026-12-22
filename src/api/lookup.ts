@@ -291,7 +291,7 @@ export interface AppHasReport {
   permissions: string[];
 }
 
-function scanPrgApis(prg: Prg, api: ApiIndex): HasQuery[] {
+export function scanPrgApis(prg: Prg, api: ApiIndex): { calls: HasQuery[]; fields: Set<string> } {
   const code = prg.code;
   const dv = new DataView(code.buffer, code.byteOffset, code.byteLength);
   const sym = (id: number) => prg.symbols.get(id) ?? "";
@@ -339,7 +339,7 @@ function scanPrgApis(prg: Prg, api: ApiIndex): HasQuery[] {
     const topMod = scope.split(".").slice(0, 2).join(".");
     if (fieldNames.has(member) && (usedScopes.has(scope) || usedScopes.has(topMod))) add(scope, member);
   }
-  return [...seen.values()].sort((a, b) => `${a.scope}.${a.member}`.localeCompare(`${b.scope}.${b.member}`));
+  return { calls: [...seen.values()].sort((a, b) => `${a.scope}.${a.member}`.localeCompare(`${b.scope}.${b.member}`)), fields: fieldNames };
 }
 
 export function hasAppReport(prgPath: string, opts: { device: string; ciq?: string }): AppHasReport {
@@ -349,7 +349,7 @@ export function hasAppReport(prgPath: string, opts: { device: string; ciq?: stri
   const api = loadApi();
   const sim = new Simulator(new Uint8Array(), { deviceId: opts.device, ciq: opts.ciq });
   const devApi = readDeviceApi(opts.device);
-  const queries = scanPrgApis(prg, api);
+  const queries = scanPrgApis(prg, api).calls;
   const partial: AppHasItem[] = [];
   const missingInMj: AppHasItem[] = [];
   const unavailable: AppHasItem[] = [];

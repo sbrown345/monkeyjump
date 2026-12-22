@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { AppKind } from "./app-facts.ts";
 import { formatButtons, hasButton, type Profile } from "../sim/profile.ts";
 
 export const SETTINGS_FILE = "web.json";
@@ -21,6 +22,7 @@ export interface PageSettings {
   accent?: string;
   url?: string;
   watches?: 1 | 2;
+  web?: string;
 }
 
 export function watchCount(name: string, value: unknown): 1 | 2 {
@@ -53,9 +55,11 @@ export function parseControls(text: string, profile: Profile): Record<string, st
   }));
 }
 
+const FIELD_CONTROLS = { enter: "Start / pause", back: "Lap" };
+
 // One settings file serves every watch, so it may name buttons that this one lacks.
-export function controlsOn(profile: Profile, controls: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(controls).filter(([input]) => isOn(profile, input)));
+export function controlsOn(profile: Profile, kind: AppKind, controls: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries({ ...(kind === "field" && FIELD_CONTROLS), ...controls }).filter(([input]) => isOn(profile, input)));
 }
 
 function text(name: string, value: unknown): string {
@@ -90,6 +94,7 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown) => PageSe
   accent: (v) => colour("accent", v),
   url: (v) => webAddress('"url"', text("url", v)),
   watches: (v) => watchCount('"watches"', v),
+  web: (v) => text("web", v),
 };
 
 export function readSettings(file: string): PageSettings {

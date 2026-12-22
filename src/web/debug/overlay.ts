@@ -23,15 +23,14 @@ export class Overlay {
   private resized = new ResizeObserver(() => this.fit());
   private meter: () => { fps: number; us: number[] } = () => ({ fps: 0, us: [] });
 
-  constructor(private screen: HTMLCanvasElement, round: boolean, hooks: { hover(x: number, y: number): void; pick(x: number, y: number): void; play(): void; next(): void; meter(): { fps: number; us: number[] } }) {
+  constructor(private screen: HTMLCanvasElement, private round: boolean, hooks: { hover(x: number, y: number): void; pick(x: number, y: number): void; play(): void; next(): void; meter(): { fps: number; us: number[] } }) {
     this.meter = hooks.meter;
     this.canvas.width = screen.width;
     this.canvas.height = screen.height;
-    if (round) this.canvas.style.borderRadius = "50%";
     this.pill = h("div", { className: "mj-paused", hidden: true }, "Paused", iconButton("play", "Play (F8)", hooks.play), iconButton("frame", "Next frame (F9)", hooks.next));
     const at = (e: PointerEvent): [number, number] => {
       const box = this.canvas.getBoundingClientRect();
-      return [Math.floor(((e.clientX - box.left) / box.width) * screen.width), Math.floor(((e.clientY - box.top) / box.height) * screen.height)];
+      return [Math.floor(((e.clientX - box.left) / box.width) * this.canvas.width), Math.floor(((e.clientY - box.top) / box.height) * this.canvas.height)];
     };
     this.canvas.addEventListener("pointermove", (e) => hooks.hover(...at(e)));
     this.canvas.addEventListener("pointerdown", (e) => { if (e.button === 0) hooks.pick(...at(e)); });
@@ -46,9 +45,11 @@ export class Overlay {
     this.resized.observe(screen);
   }
 
+  // A glance is a smaller canvas in the middle of the screen.
   private fit() {
-    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = this.screen;
-    Object.assign(this.canvas.style, { left: `${offsetLeft}px`, top: `${offsetTop}px`, width: `${offsetWidth}px`, height: `${offsetHeight}px` });
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = this.screen, { width, height } = this.canvas;
+    const w = (offsetWidth * width) / this.screen.width, tall = (offsetHeight * height) / this.screen.height;
+    Object.assign(this.canvas.style, { left: `${offsetLeft + (offsetWidth - w) / 2}px`, top: `${offsetTop + (offsetHeight - tall) / 2}px`, width: `${w}px`, height: `${tall}px`, borderRadius: this.round && width === this.screen.width ? "50%" : "0" });
   }
 
   pick(on: boolean) {
@@ -61,6 +62,11 @@ export class Overlay {
 
   show(shot: Shot | null) {
     this.shot = shot;
+    const { w, h: tall } = shot?.screen.canvas ?? { w: this.screen.width, h: this.screen.height };
+    if (w !== this.canvas.width || tall !== this.canvas.height) {
+      Object.assign(this.canvas, { width: w, height: tall });
+      this.fit();
+    }
     this.draw();
   }
 
@@ -118,7 +124,7 @@ export class Overlay {
     const k = this.screen.offsetWidth / this.screen.width;
     this.tip.replaceChildren(h("b", { textContent: name }), ` ${w} × ${hgt} at ${x0}, ${y0}`);
     this.tip.hidden = false;
-    Object.assign(this.tip.style, { left: `${this.screen.offsetLeft + ((x0 + x1) / 2) * k}px`, top: `${this.screen.offsetTop + (y0 > 40 ? y0 * k - 30 : y1 * k + 6)}px` });
+    Object.assign(this.tip.style, { left: `${this.canvas.offsetLeft + ((x0 + x1) / 2) * k}px`, top: `${this.canvas.offsetTop + (y0 > 40 ? y0 * k - 30 : y1 * k + 6)}px` });
   }
 }
 

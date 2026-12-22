@@ -4,9 +4,9 @@ import { Phone, type HttpRequest } from "../src/sim/phone.ts";
 
 const req: HttpRequest = { method: "POST", url: "https://example.test/up?seq=0", headers: {}, body: null };
 
-test("a fail route answers its code for its first `times` requests, then the next route answers", () => {
+test("a fail route answers its code for its first `times` requests, then the next route answers", async () => {
   const phone = new Phone({ routes: [{ url: "https://example.test/up", fail: -300, times: 2, delayMs: 50 }, { url: "https://example.test/up", json: { ok: true } }] });
-  const results = [phone.send(req), phone.send(req), phone.send(req)];
+  const results = await Promise.all([phone.send(req), phone.send(req), phone.send(req)]);
   expect(results.map((r) => (r.ok ? r.status : r.failure === "code" ? r.code : r.failure))).toEqual([-300, -300, 200]);
   expect(results[0]).toMatchObject({ delayMs: 50 });
 });

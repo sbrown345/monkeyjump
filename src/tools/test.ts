@@ -1,8 +1,6 @@
 // mj test: build a project with --unit-test, then run every (:test) function
 // in its own fresh simulator, spread over worker threads (one per core).
 //
-// The compiler generates a harness (UnitTests.mcgen): getTestObject()
-// returns a RunNoEvil with getNumberOfTests(), getTestName(i) and runTest(i).
 // As in Garmin's runner (monkeydo -t): returning false is a FAIL; a failed
 // assert (Test.AssertException) or any other crash is an ERROR.
 
@@ -12,19 +10,7 @@ import { basename, join, resolve } from "node:path";
 import { buildAsync, type BuildResult } from "../build/build.ts";
 import { Session } from "../session.ts";
 import { DEFAULT_DEVICE } from "../sim/profile.ts";
-import type { Value } from "../vm/values.ts";
-
-export interface TestResult {
-  index: number;
-  name: string;
-  status: "PASS" | "FAIL" | "ERROR";
-  assertion?: boolean; // an ERROR from a failed assert
-  detail?: string;
-  where?: string;
-  watchMs: number; // watch time the test took
-  ops: number; // bytecodes in its callback (watchdog: 240000)
-  log: string[];
-}
+import { runTest, type TestResult, testNames } from "./unit-tests.ts";
 
 export interface TestRun {
   ok: boolean;
@@ -39,49 +25,11 @@ export interface TestRun {
   setupError?: string;
 }
 
-function harness(s: Session): Value {
-  const vm = s.sim.vm;
-  if (!s.sim.startForTests()) return null;
-  const id = vm.idOf("getTestObject");
-  const fn = id >= 0 ? vm.globals.members.get(id) : undefined;
-  if (!fn || typeof fn !== "object" || !("pc" in fn)) throw new Error("no getTestObject(): build the project with --unit-test (mj test does) and add (:test) functions");
-  return s.sim.callback("getTestObject", () => vm.call(fn as any, vm.globals, []));
-}
+const freshSim = (prg: string, device: string, logFile = true) => new Session(prg, { deviceId: device, logFile }).sim;
 
-export function listTests(prg: string, device: string): string[] {
-  const s = new Session(prg, { deviceId: device });
-  const obj = harness(s);
-  if (s.sim.crash) throw new Error(`the app crashed before its tests could run: ${s.sim.crash.kind}: ${s.sim.crash.detail}`);
-  const n = Number(s.sim.callback("count", () => s.sim.invoke(obj, "getNumberOfTests", [])) ?? 0);
-  const names: string[] = [];
-  for (let i = 0; i < n; i++) names.push(String(s.sim.callback("name", () => s.sim.invoke(obj, "getTestName", [i]))));
-  return names;
-}
+export const listTests = (prg: string, device: string) => testNames(freshSim(prg, device));
 
-// Read after a callback (TypeScript keeps the earlier null check).
-const crashOf = (s: Session) => s.sim.crash as Session["sim"]["crash"];
-
-export function runOne(prg: string, device: string, index: number, name: string, logFile = true): TestResult {
-  const s = new Session(prg, { deviceId: device, logFile });
-  const obj = harness(s);
-  const base: TestResult = { index, name, status: "ERROR", watchMs: 0, ops: 0, log: [] };
-  if (s.sim.crash) return { ...base, detail: `before the test: ${s.sim.crash.kind}: ${s.sim.crash.detail}`, where: s.sim.crash.stack[0] };
-  const logFrom = s.sim.log.length;
-  const t0 = s.sim.clock;
-  const r = s.sim.callback(`test ${name}`, () => s.sim.invoke(obj, "runTest", [index]));
-  const out: TestResult = { ...base, watchMs: (s.sim.clock - t0) / 1000, ops: s.sim.lastCb?.ops ?? 0, log: s.sim.log.slice(logFrom).map((l) => l.text) };
-  const c = crashOf(s);
-  if (c) {
-    // The crash report's own lines aren't test output.
-    out.log = out.log.filter((l) => !l.startsWith(`${c.kind}: `) && !l.startsWith("  at "));
-    const assert = c.kind === "Unhandled Exception" && /^AssertException\b/.test(c.detail);
-    return { ...out, status: "ERROR", assertion: assert, detail: assert ? c.detail.replace(/^AssertException:?\s*/, "") : `${c.kind}: ${c.detail}`, where: c.stack.find((f) => !/RunNoEvil|UnitTests\.mcgen/.test(f)) ?? c.stack[0] };
-  }
-  if (s.sim.exited) return { ...out, status: "ERROR", detail: "the test exited the app (System.exit) before returning" };
-  if (r === true) return { ...out, status: "PASS" };
-  if (r === false) return { ...out, status: "FAIL", detail: "returned false" };
-  return { ...out, status: "ERROR", detail: `the test returned no result (${s.sim.vm.str(r)})` };
-}
+export const runOne = (prg: string, device: string, index: number, name: string, logFile = true) => runTest(freshSim(prg, device, logFile), index, name);
 
 export async function runUnitTests(dir: string, o: { device?: string; filter?: string; jobs?: number; logFile?: boolean; prg?: string; typecheck?: number } = {}): Promise<TestRun> {
   const t0 = performance.now();

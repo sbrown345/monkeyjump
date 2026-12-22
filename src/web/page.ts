@@ -1,8 +1,14 @@
 import type { Simulator } from "../sim/sim.ts";
+import { Clip, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { DebugPanel } from "./debug/debugger.ts";
+import { Gamepads } from "./gamepad.ts";
+import { travel } from "./knobs.ts";
+import { WebLink } from "./link.ts";
+import { type Pose, Tilt } from "./motion.ts";
 import { openApp } from "./player.ts";
 import { recall, remember } from "./remember.ts";
 import { SCREEN_SIDES, Seat } from "./seat.ts";
+import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
 
 const KEYS: Record<string, string> = {
@@ -13,6 +19,7 @@ const MAX_LAG_MS = 250;
 const STEP_AT_MOST_US = 500_000;
 const VOLUME_KEY = "mj-volume";
 const FIRST_VOLUME = 50;
+const NOTE_MS = 6000;
 const VOLUME_STEPS: Record<string, number> = { "-": -10, _: -10, "=": 10, "+": 10 };
 
 function byId<T extends HTMLElement>(id: string, type: new () => T): T {
@@ -23,7 +30,7 @@ function byId<T extends HTMLElement>(id: string, type: new () => T): T {
 
 const player = openApp(byId("mj-app", HTMLScriptElement).text);
 const { info } = player;
-const { profile } = info;
+const { profile, kind } = info;
 
 const mute = byId("mute", HTMLButtonElement);
 const volume = byId("volume", HTMLInputElement);
@@ -31,6 +38,13 @@ const expand = byId("expand", HTMLButtonElement);
 const fullscreen = byId("fullscreen", HTMLButtonElement);
 const second = byId("second", HTMLButtonElement);
 const chooser = byId("chooser", HTMLElement);
+const row = byId("row", HTMLDivElement);
+const record = byId("record", HTMLButtonElement);
+const sleep = byId("sleep", HTMLButtonElement);
+const glance = byId("glance", HTMLButtonElement);
+const motion = byId("motion", HTMLButtonElement);
+const pad = byId("tilt", HTMLDivElement);
+const note = byId("note", HTMLParagraphElement);
 const bar = byId("bar", HTMLDivElement);
 const stage = byId("stage", HTMLDivElement);
 
@@ -40,8 +54,13 @@ const menuHeldOn = profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdO
 const menuKey = info.menu ? (menuHeldOn === "esc" ? "back" : menuHeldOn) : undefined;
 const speaker = new Speaker();
 const seats: Seat[] = [];
+const sims = () => seats.map((s) => s.sim).filter(Boolean);
+const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web) : null;
+const simulate = new SimulatePanel(info.knobs, sims, link, (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
+let pose: Pose | null = null;
+const tilt = info.tilt ? new Tilt(pad, (next) => { pose = next; lie(selected.sim); }) : null;
 let selected = addSeat(firstRoot);
-const debug = info.debug && new DebugPanel(selected.screen, profile.round, () => selected.sim, info.debug.files, { save: () => selected.save(), restart: () => restart(selected) });
+const debug = info.debug && new DebugPanel(selected.screen, profile.round, () => selected.sim, info.debug.files, { save: () => selected.save(), restart: () => restart(selected) }, player.forTests);
 let startedAt = 0;
 let tickedAt = performance.now();
 let ticking = 0;
@@ -54,8 +73,10 @@ function addSeat(root: HTMLElement): Seat {
   const seat = new Seat(root, {
     profile, title: info.title, controls: info.controls, menuKey,
     storageKey: number === 1 ? info.storageKey : `${info.storageKey}:${number}`,
+    kind,
     touched: (s) => { select(s); speaker.wake(); },
     restart,
+    openFromGlance: (s) => restart(s),
   });
   seats.push(seat);
   return seat;
@@ -71,11 +92,33 @@ function launch(seat: Seat, storage = seat.stored(info.storage)) {
     storage,
   }, seats.find((s) => s !== seat)?.sim);
   sim.onPrint = ({ text }) => console.log(from + text);
+  simulate.apply(sim);
+  link?.attach(sim);
   debug?.hear(sim, from, !!old);
   seat.use(sim);
+  lie(sim);
   runTogether();
   sim.start();
   startedAt = performance.now() - sim.clock / 1000;
+}
+
+function lie(sim: Simulator) {
+  if (!pose) return;
+  sim.sensor.accel = pose.accel;
+  if (pose.heading !== undefined) sim.sensor.heading = pose.heading;
+}
+
+function showGlance(seat: Seat) {
+  const app = seat.sim;
+  speaker.halt();
+  if (!app.exited && !app.crash) app.stopApp();
+  const sim = app.spawn("glance");
+  seat.use(sim);
+  runTogether();
+  sim.start();
+  debug?.restarted();
+  startedAt = performance.now() - sim.clock / 1000;
+  nextTick();
 }
 
 function runTogether() {
@@ -113,6 +156,7 @@ function showSeats() {
 
 function toggleSecond() {
   const [first, other] = seats;
+  if (clip) void film();
   if (other) {
     select(first!);
     other.releaseAll();
@@ -154,9 +198,12 @@ function play(sim: Simulator, now: number) {
 
 function tick(now: number) {
   const leading = selected.down ? seats.find((s) => !s.down) : selected;
-  if (!leading) return;
+  pads.poll();
+  if (!leading) return pads.connected ? nextTick() : undefined;
   if (debug) startedAt += (now - tickedAt) * (debug.frozen ? 1 : 1 - debug.speed);
+  const passedS = Math.min(MAX_LAG_MS, now - tickedAt) / 1000;
   tickedAt = now;
+  tilt?.step(passedS);
   const stepping = !!debug?.frozen;
   if (debug && stepping) {
     if (debug.steps === 0) return nextTick();
@@ -172,6 +219,9 @@ function tick(now: number) {
   }
   if (debug?.paused) debug.update();
   for (const seat of seats) if (!seat.down) afterRun(seat, stepping);
+  if (!stepping) for (const sim of sims()) travel(sim, passedS);
+  showMode();
+  if (clip) filming(clip);
   nextTick();
 }
 
@@ -193,17 +243,79 @@ function afterRun(seat: Seat, stepping: boolean) {
 }
 
 byId("sides", HTMLSpanElement).hidden = !profile.touch;
+byId("tilt-keys", HTMLSpanElement).hidden = !tilt;
 const touchHint = byId("touch", HTMLParagraphElement);
 touchHint.hidden = !profile.touch;
 touchHint.textContent = info.controls.touch ?? "Tap, hold or swipe the screen";
 
+function name(button: HTMLButtonElement, text: string) {
+  if (button.textContent !== text) button.textContent = text;
+}
+
+function showMode() {
+  name(sleep, selected.sim.sleeping ? "Wake" : "Sleep");
+  name(glance, selected.showsGlance ? "Open the app" : "Glance");
+  glance.hidden = !info.glance || seats.length > 1;
+}
+
+sleep.hidden = kind !== "face";
+sleep.addEventListener("click", () => { if (selected.sim.sleeping) selected.sim.exitSleep(); else selected.sim.enterSleep(); });
+glance.addEventListener("click", () => { if (selected.showsGlance) restart(selected); else showGlance(selected); });
+motion.hidden = !tilt || !matchMedia("(pointer: coarse)").matches;
+pad.hidden = !tilt || !motion.hidden;
+motion.addEventListener("click", async () => {
+  const works = await tilt!.usePhone();
+  motion.hidden = true;
+  pad.hidden = works;
+  tell(works ? "Tilt the phone to tilt the watch." : "This browser gives no motion. Drag the pad instead.");
+});
+
+byId("page", HTMLDivElement).append(simulate.root);
+byId("simulated", HTMLButtonElement).hidden = !info.knobs.length && !link;
+byId("simulated", HTMLButtonElement).addEventListener("click", () => simulate.toggle());
+
+let noted = 0;
+
+function tell(text: string) {
+  clearTimeout(noted);
+  note.textContent = text;
+  note.hidden = !text;
+  noted = window.setTimeout(() => { note.hidden = true; }, NOTE_MS);
+}
+
+const look: Look = { title: info.title, background: getComputedStyle(document.documentElement).getPropertyValue("--bg"), round: profile.round };
+const screens = () => seats.map((s) => s.screen);
+const picture = () => void takePicture(screens(), look).then(tell);
+let clip: Clip | null = null;
+
+function filming(now: Clip) {
+  now.frame();
+  record.querySelector("span")!.textContent = `${Math.floor(now.seconds / 60)}:${String(Math.floor(now.seconds % 60)).padStart(2, "0")}`;
+  if (now.seconds >= LONGEST_CLIP_S) void film();
+}
+
+async function film() {
+  const done = clip;
+  clip = done || !Clip.supported ? null : new Clip(screens, look, speaker.stream());
+  record.ariaPressed = String(!!clip);
+  if (done) tell(await done.finish());
+}
+
+record.hidden = !Clip.supported;
+record.addEventListener("click", () => void film());
+byId("picture", HTMLButtonElement).addEventListener("click", picture);
+
+const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target !== volume && e.target.matches("input, textarea, select");
+
 document.addEventListener("keydown", (e) => {
+  if (typing(e)) return;
   // Ctrl is Start, so the watch's other keys have to work while it's down. Ctrl with a letter stays the browser's.
   const browserShortcut = e.ctrlKey && (e.key.length === 1 || !(e.key in KEYS));
   if (browserShortcut || e.metaKey || e.altKey) return;
-  if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLButtonElement && (bar.contains(e.target) || chooser.contains(e.target))) return;
+  if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.closest("#bar, #row, #simulate")) return;
   const shortcut = SHORTCUTS[e.key.toLowerCase()];
   if (shortcut) return e.repeat ? undefined : shortcut();
+  if (tilt?.key(e.key.toLowerCase(), true)) return;
   const step = VOLUME_STEPS[e.key];
   if (step) return setVolume(volume.valueAsNumber + step);
   const key = KEYS[e.key];
@@ -214,11 +326,31 @@ document.addEventListener("keydown", (e) => {
   if (!e.repeat && !(e.key in SCREEN_SIDES && selected.pressSide(e.key))) selected.press(key);
 });
 document.addEventListener("keyup", (e) => {
+  tilt?.key(e.key.toLowerCase(), false);
   const key = selected.holds(e.key) ? e.key : KEYS[e.key];
   if (key) selected.release(key);
 });
 
-const releaseAll = () => { for (const seat of seats) seat.releaseAll(); };
+const menuPress = menuHeldOn === "esc" ? "back" : menuHeldOn ?? "menu";
+const seatOf = (number: number) => (number < seats.length && navigator.getGamepads().filter(Boolean).length > 1 ? seats[number]! : selected);
+const pads = new Gamepads({
+  press(number, key) {
+    const seat = seatOf(number);
+    if (seat.down) return key === "enter" ? restart(seat) : undefined;
+    if (!(key in SCREEN_SIDES)) seat.press(key === "menu" ? menuPress : key);
+    else if (!seat.pressSide(key)) seat.press(KEYS[key]!);
+  },
+  release(number, key) {
+    const seat = seatOf(number);
+    seat.release(key === "menu" ? menuPress : seat.holds(key) ? key : KEYS[key] ?? key);
+  },
+  ...(tilt && { lean: (x, y) => tilt.lean(x, y) }),
+});
+
+const releaseAll = () => {
+  tilt?.release();
+  for (const seat of seats) seat.releaseAll();
+};
 addEventListener("blur", releaseAll);
 addEventListener("contextmenu", (e) => { if ((e as PointerEvent).pointerType !== "mouse") e.preventDefault(); });
 document.addEventListener("visibilitychange", () => {
@@ -252,14 +384,14 @@ function toggleFullscreen() {
   else document.documentElement.requestFullscreen().catch((e: unknown) => console.warn(e));
 }
 
-const SHORTCUTS: Record<string, () => void> = { m: toggleMute, e: toggleExpand, f: toggleFullscreen, 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
+const SHORTCUTS: Record<string, () => void> = { m: toggleMute, e: toggleExpand, f: toggleFullscreen, p: picture, ...(Clip.supported && { r: () => void film() }), 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
 
 fullscreen.hidden = !document.fullscreenEnabled;
 document.addEventListener("fullscreenchange", fit);
 expand.addEventListener("click", toggleExpand);
 fullscreen.addEventListener("click", toggleFullscreen);
 // A mouse click leaves focus on the button, where Enter and Space would press it again instead of the watch's Start.
-for (const buttons of [bar, chooser]) buttons.addEventListener("click", (e) => { if (e.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); });
+for (const buttons of [bar, row]) buttons.addEventListener("click", (e) => { if (e.detail > 0 && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); });
 
 let audibleVolume = FIRST_VOLUME;
 
@@ -285,4 +417,7 @@ for (const control of [mute, volume]) control.addEventListener("pointerdown", ()
 
 if (info.watches === 2) toggleSecond();
 else showSeats();
+showMode();
+if (info.debug?.tests?.run && debug) debug.runTests();
+addEventListener("gamepadconnected", () => { tell("Gamepad: A is Start, B is Back, X is Light, Y opens the menu."); nextTick(); });
 nextTick();

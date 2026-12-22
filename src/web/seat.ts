@@ -1,12 +1,14 @@
 import { roundSpans } from "../gfx/canvas.ts";
 import { hasButton, type Profile } from "../sim/profile.ts";
 import { type Finger, type Simulator, valueToJson } from "../sim/sim.ts";
+import type { AppKind } from "./app-facts.ts";
 import { recall, remember } from "./remember.ts";
 
 const KEY_CAPS: Record<string, string[]> = { light: ["L"], up: ["↑"], down: ["↓"], enter: ["Enter", "Ctrl"], back: ["Esc", "Backspace"] };
 export const SCREEN_SIDES: Record<string, number> = { ArrowLeft: 0.2, ArrowRight: 0.8 };
 const RIM_PX = 3;
 const DOWN_SHORTCUT_MS = 600;
+const JOGGING_M_PER_S = 2.8;
 
 export interface SeatOptions {
   profile: Profile;
@@ -14,8 +16,10 @@ export interface SeatOptions {
   controls: Record<string, string>;
   menuKey: string | undefined;
   storageKey: string;
+  kind: AppKind;
   touched(seat: Seat): void;
   restart(seat: Seat): void;
+  openFromGlance(seat: Seat): void;
 }
 
 // The simulator blacks out the pixels outside a round screen. Enlarged, that staircase shows inside the page's smooth
@@ -110,16 +114,17 @@ export class Seat {
   }
 
   private paint() {
-    const { profile } = this.options, { px } = this.sim.screenshot();
-    const image = this.context.createImageData(profile.width, profile.height);
+    const { profile } = this.options, { px, w, h } = this.sim.screenshot(), whole = w === profile.width && h === profile.height;
+    const image = this.context.createImageData(w, h);
     const out = new Uint32Array(image.data.buffer);
     for (let i = 0; i < px.length; i++) {
       const c = px[i]!;
       out[i] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >>> 16) & 255);
     }
     rim ??= profile.round ? rimPixels(profile.width, profile.height) : [];
-    for (const { at, from } of rim) out[at] = out[from]!;
-    this.context.putImageData(image, 0, 0);
+    if (whole) for (const { at, from } of rim) out[at] = out[from]!;
+    else this.context.clearRect(0, 0, profile.width, profile.height);
+    this.context.putImageData(image, (profile.width - w) >> 1, (profile.height - h) >> 1);
   }
 
   private buttonFor(key: string) { return this.root.querySelector(`[data-key="${key}"]`); }
@@ -127,10 +132,24 @@ export class Seat {
   press(key: string) {
     if (this.held.has(key) || this.down || !hasButton(this.options.profile, key)) return;
     const { sim } = this, pressedUs = sim.clock;
-    const release = sim.keyDown(key);
+    if (this.showsGlance) return key === "enter" ? this.options.openFromGlance(this) : undefined;
+    if (sim.sleeping) sim.exitSleep();
+    const release = this.options.kind === "field" && this.runActivity(key) ? () => {} : sim.keyDown(key);
     // On the watch a held DOWN leaves the app for the watch's own shortcut. Here it stays, so it hears the release.
     this.buttonFor(key)?.classList.add("down");
     this.held.set(key, key === "down" ? () => release(Math.min(sim.clock, pressedUs + (DOWN_SHORTCUT_MS - 1) * 1000)) : release);
+  }
+
+  get showsGlance() { return this.sim.process === "glance"; }
+
+  // In an activity START and BACK are the watch's own: they run the timer and mark laps.
+  private runActivity(key: string): boolean {
+    const { sim } = this, { state } = sim.activity;
+    if (key === "enter") {
+      if (state === "stopped" && !sim.watch.speed) Object.assign(sim.watch, { speed: JOGGING_M_PER_S, gps: true });
+      sim.activityTimer(state === "running" ? "pause" : state === "paused" ? "resume" : "start");
+    } else if (key === "back" && state === "running") sim.activityTimer("lap");
+    return key === "enter" || key === "back";
   }
 
   holds(key: string) { return this.held.has(key); }
@@ -149,7 +168,7 @@ export class Seat {
   // The arrows hold a side of the touch screen, except in the watch's own menus, where they go back and pick.
   pressSide(arrow: string): boolean {
     const { profile } = this.options, { menu, picker, textPicker } = this.sim.views.at(-1)?.view.nat ?? {};
-    if (!profile.touch || menu || picker || textPicker) return false;
+    if (!profile.touch || this.showsGlance || menu || picker || textPicker) return false;
     if (this.finger || this.down) return true;
     this.releaseSides();
     const touch = this.sim.touchDown(Math.round(profile.width * SCREEN_SIDES[arrow]!), Math.round(profile.height / 2));
@@ -198,7 +217,10 @@ export class Seat {
   private listen() {
     const { screen } = this;
     screen.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || this.finger || !this.options.profile.touch || this.typeText()) return;
+      if (e.button !== 0) return;
+      if (this.showsGlance) return this.options.openFromGlance(this);
+      if (this.sim.sleeping) this.sim.exitSleep();
+      if (this.finger || !this.options.profile.touch || this.typeText()) return;
       this.releaseSides();
       screen.setPointerCapture(e.pointerId);
       this.finger = { id: e.pointerId, touch: this.sim.touchDown(...this.pointAt(e)) };

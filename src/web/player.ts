@@ -18,10 +18,11 @@ export interface Visitor {
 export interface Player {
   info: AppInfo;
   launch(visitor: Visitor, beside?: Simulator): Simulator;
+  forTests?: () => Simulator;
 }
 
 export function openApp(packed: string): Player {
-  const { info, prg, fonts } = unpackApp(packed);
+  const { info, prg, tests, fonts } = unpackApp(packed);
   const { profile } = info;
   useApi(info.api);
   useApiSymbols(profile.id, new Map(info.apiSymbols));
@@ -40,5 +41,12 @@ export function openApp(packed: string): Player {
       for (const [key, value] of info.watch ?? []) setWatch(sim, key, value);
       return sim;
     },
+    ...(tests && {
+      forTests() {
+        const sim = new Simulator(tests, { profile, ciq: info.ciq, logFile: false });
+        sim.prg.lines = info.debug?.tests?.lines ?? [];
+        return sim;
+      },
+    }),
   };
 }

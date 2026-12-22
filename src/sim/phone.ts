@@ -12,6 +12,7 @@ export interface WebRoute {
   json?: unknown;
   text?: string;
   file?: string;
+  base64?: string;
   delayMs?: number;
   fail?: number;
   times?: number;
@@ -20,6 +21,7 @@ export interface WebRoute {
 export interface PhoneOptions {
   routes?: WebRoute[];
   live?: boolean;
+  fetch?: (req: HttpRequest) => Promise<HttpResult>;
   // The run keeps watch time to the wall clock, so a live request's wait is counted already.
   wallClock?: boolean;
   allowHttp?: boolean;
@@ -75,6 +77,7 @@ function matches(r: WebRoute, req: HttpRequest): boolean {
 
 function routeBody(r: WebRoute, dir: string | undefined): { body: Uint8Array; contentType: string } {
   if (r.file !== undefined) return { body: new Uint8Array(readFileSync(resolve(dir ?? ".", r.file))), contentType: r.contentType ?? "application/octet-stream" };
+  if (r.base64 !== undefined) return { body: new Uint8Array(Buffer.from(r.base64, "base64")), contentType: r.contentType ?? "application/octet-stream" };
   if (r.text !== undefined) return { body: new TextEncoder().encode(r.text), contentType: r.contentType ?? "text/plain" };
   if (r.json !== undefined) return { body: new TextEncoder().encode(JSON.stringify(r.json)), contentType: r.contentType ?? "application/json" };
   return { body: new Uint8Array(0), contentType: r.contentType ?? "application/json" };
@@ -108,7 +111,7 @@ export class Phone {
   private hits = new Map<WebRoute, number>();
   constructor(public opts: PhoneOptions) {}
 
-  send(req: HttpRequest): HttpResult {
+  send(req: HttpRequest): HttpResult | Promise<HttpResult> {
     const route = this.opts.routes?.find((r) => matches(r, req) && (r.times === undefined || (this.hits.get(r) ?? 0) < r.times));
     if (route) this.hits.set(route, (this.hits.get(route) ?? 0) + 1);
     if (route?.fail !== undefined) return { ok: false, failure: "code", code: route.fail, delayMs: route.delayMs ?? 0, detail: "route fail" };
@@ -116,7 +119,7 @@ export class Phone {
       const { body, contentType } = routeBody(route, this.opts.routesDir);
       return { ok: true, status: route.status ?? 200, contentType, body, delayMs: route.delayMs ?? 0, from: "route" };
     }
-    if (this.opts.live) return fetchLive(req, !this.opts.wallClock);
+    if (this.opts.live) return this.opts.fetch?.(req) ?? fetchLive(req, !this.opts.wallClock);
     return { ok: false, failure: "no-route", detail: `no route for ${req.method} ${req.url} (add one to the --web file, or pass --phone to use the network)` };
   }
 }

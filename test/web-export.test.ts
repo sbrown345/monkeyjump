@@ -8,13 +8,18 @@ import { Font } from "../src/gfx/font.ts";
 import { SECTION } from "../src/prg/reader.ts";
 import { Session } from "../src/session.ts";
 import { ciqHome, loadProfile } from "../src/sim/profile.ts";
+import { type HttpRequest, type HttpResult, Phone } from "../src/sim/phone.ts";
 import type { Simulator } from "../src/sim/sim.ts";
+import { runUnitTests } from "../src/tools/test.ts";
+import { runTest, testNames, type TestResult } from "../src/tools/unit-tests.ts";
 import { storageKey, storedKey } from "../src/toybox/ui.ts";
 import { MChar, MFloat, MLong } from "../src/vm/values.ts";
 import { typeName } from "../src/web/debug/objects.ts";
-import { handlesMenu } from "../src/web/app-facts.ts";
+import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, type WebExportOptions } from "../src/web/export.ts";
+import { KNOBS, knobsFor, readKnob, travel, turnKnob } from "../src/web/knobs.ts";
+import { poseOfPad, poseOfPhone } from "../src/web/motion.ts";
 import { parseControls, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
 
@@ -26,7 +31,7 @@ const prgs: Record<string, string> = {};
 let openApp: (packed: string) => Player;
 
 beforeAll(async () => {
-  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "tictactoe"]) {
+  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "complications", "web", "tictactoe"]) {
     const r = await buildAsync(join(ROOT, name === "tictactoe" ? "demos" : "fixtures", name), {});
     if (!r.ok) throw new Error(r.raw);
     prgs[name] = r.prg;
@@ -238,14 +243,99 @@ test("the watch link searches Garmin's shop for the model alone", () => {
 });
 
 test("a page offers a menu only for an app that has one", () => {
-  const offers = (name: string) => handlesMenu(new Session(prgs[name]!, { logFile: false }).sim);
+  const offers = (name: string) => appFacts(new Session(prgs[name]!, { logFile: false }).sim).menu;
   expect({ textpicker: offers("textpicker"), zones: offers("zones") }).toEqual({ textpicker: true, zones: false });
 });
 
+test("a page offers the controls of its kind of app", () => {
+  const facts = (name: string) => {
+    const { kind, glance, web, tilt } = appFacts(new Session(prgs[name]!, { logFile: false }).sim);
+    return { kind, glance, web, tilt };
+  };
+  expect(facts("processes")).toEqual({ kind: "app", glance: true, web: false, tilt: false });
+  expect(facts("complications")).toEqual({ kind: "face", glance: false, web: false, tilt: false });
+  expect(facts("web")).toEqual({ kind: "app", glance: false, web: true, tilt: false });
+});
+
+test("the Simulate panel offers what an app reads, and not its own fields of the same name", () => {
+  expect(knobsFor(["System.getTimer"], new Set(["speed", "battery"]))).toEqual([]);
+  expect(knobsFor(["Position.getInfo", "System.getSystemStats"], new Set(["speed", "battery"]))).toEqual(["battery", "speed"]);
+  expect(knobsFor(["Complications.getComplication"], new Set())).toContain("weather.condition");
+});
+
+test("every value the panel sets reads back", () => {
+  const { sim } = new Session(prgs.basic!, { logFile: false });
+  const samples = { switch: ["true", "false"], choice: ["3"], time: ["2026-12-20T10:09:30"], place: ["51.50074, -0.12462"] };
+  for (const [key, { control }] of Object.entries(KNOBS)) {
+    for (const value of control.kind === "range" ? [String(control.min), String(control.max)] : samples[control.kind]) {
+      turnKnob(sim, key, value);
+      expect([key, readKnob(sim, key)]).toEqual([key, value]);
+    }
+  }
+});
+
+test("a watch with a speed travels along its heading while GPS is on", () => {
+  const { sim } = new Session(prgs.basic!, { logFile: false });
+  Object.assign(sim.watch, { location: [60, 0], speed: 10 });
+  sim.sensor.heading = Math.PI / 2;
+  travel(sim, 3600);
+  expect(sim.watch.location).toEqual([60, 0]);
+  sim.watch.gps = true;
+  travel(sim, 3600);
+  const [lat, lon] = sim.watch.location;
+  expect(lat).toBeCloseTo(60, 6);
+  expect(lon).toBeCloseTo(36_000 / (111_320 / 2), 3);
+});
+
+test("a tilted phone and the tilt pad read as the same tilt of the watch", () => {
+  expect(poseOfPhone(0, 0, 0, 0).accel.map((v) => v + 0)).toEqual([0, 0, -1000]);
+  expect(poseOfPhone(0, 0, 45, 0).accel.map((v) => v + 0)).toEqual(poseOfPad(1, 0).accel);
+  expect(poseOfPhone(0, -45, 0, 0).accel.map((v) => v + 0)).toEqual(poseOfPad(0, 1).accel);
+  expect(poseOfPhone(0, -45, 0, 90).accel.map((v) => v + 0)).toEqual(poseOfPad(-1, 0).accel);
+});
+
+test("a page carries its mocked web replies, files included, without the folder they came from", async () => {
+  writeFileSync(join(tmp, "reply.bin"), "bytes");
+  const { packed } = await exported("web", { link: { routesDir: tmp, routes: [{ url: "https://example.com/a", file: "reply.bin" }, { url: "https://example.com/b", json: { best: 42 } }] } });
+  const { link } = unpackApp(packed).info;
+  expect(link).toEqual({ routes: [{ url: "https://example.com/a", contentType: "application/octet-stream", base64: Buffer.from("bytes").toString("base64") }, { url: "https://example.com/b", json: { best: 42 } }] });
+  const phone = new Phone(link!), reply = await phone.send({ method: "GET", url: "https://example.com/a", headers: {}, body: null });
+  expect(reply.ok && new TextDecoder().decode(reply.body)).toBe("bytes");
+});
+
+test("a reply the browser fetches reaches the app when it arrives", async () => {
+  const asked: string[] = [];
+  let arrive = (_: HttpResult) => {};
+  const fetch = ({ url }: HttpRequest) => { asked.push(url); return new Promise<HttpResult>((done) => { arrive = done; }); };
+  const { sim } = new Session(prgs.web!, { logFile: false, phone: { live: true, allowHttp: true, fetch } }).start();
+  sim.runFor(5000);
+  expect(asked.length).toBe(1);
+  const before = sim.log.length;
+  arrive({ ok: true, status: 200, contentType: "application/json", body: new TextEncoder().encode('{"best":42}'), delayMs: 0, from: "live" });
+  await Promise.resolve();
+  sim.runFor(5000);
+  expect(sim.log[before]?.text).toContain('200 {"best":N42}');
+  expect(asked.length).toBe(2);
+});
+
+test("DevTools' Tests tab runs the app's tests as mj test does", async () => {
+  const dir = join(ROOT, "fixtures", "unittests"), prg = join(tmp, "tests.prg");
+  const built = await buildAsync(dir, { out: prg, extraArgs: ["--unit-test"] });
+  expect(built.ok).toBe(true);
+  const { packed } = await exported("basic", { debug: true, tests: { prg: new Session(prg, {}).sim.prg, run: true } });
+  const fresh = openApp(packed).forTests!;
+  const told = (r: TestResult) => [r.name, r.status, r.detail, r.where?.replace("source/", "")];
+  const names = testNames(fresh());
+  expect(names).toHaveLength(7);
+  const { results } = await runUnitTests(dir, { prg, jobs: 1 });
+  expect(names.map((name, i) => told(runTest(fresh(), i, name)))).toEqual(results.map(told));
+  expect(openApp((await exported("basic", { tests: { prg: new Session(prg, {}).sim.prg, run: true } })).packed).forTests).toBeUndefined();
+});
+
 test("mj web refuses a flag the page can't honour", () => {
-  const r = Bun.spawnSync(["bun", CLI, "web", prgs.basic!, join(tmp, "x.html"), "--phone"], { cwd: ROOT });
+  const r = Bun.spawnSync(["bun", CLI, "web", prgs.basic!, join(tmp, "x.html"), "--lte"], { cwd: ROOT });
   expect(r.exitCode).toBe(1);
-  expect(r.stderr.toString()).toContain("can't put --phone in a page");
+  expect(r.stderr.toString()).toContain("can't put --lte in a page");
 });
 
 test("a button released later hears what a timed press hears", () => {

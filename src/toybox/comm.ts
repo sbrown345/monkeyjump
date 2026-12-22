@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
+import { decode as decodeJPEG } from "jpeg-js";
 import { Canvas, decodePNG } from "../gfx/canvas.ts";
 import type { HttpMethod, HttpRequest, HttpResult, Phone } from "../sim/phone.ts";
 import { stubWarning } from "../api/stubs.ts";
@@ -180,6 +181,8 @@ interface Pending {
   via?: "phone" | "lte";
 }
 
+type Decode = (body: Uint8Array, contentType: string, status: number) => Outcome;
+
 interface Outcome {
   code: number;
   data: Value;
@@ -252,7 +255,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
     if (cb !== null) vm.callValue(cb, [code, null]);
   };
   const later = (p: Pending, delayUs: number, o: () => Outcome) => {
-    pending.add(p);
+    if (!p.cancelled) pending.add(p);
     sim.schedule(sim.clock + delayUs, "web response", () => {
       if (p.cancelled) return;
       deliver(p, p.via === "phone" && !sim.phone ? { code: ERR.NO_PHONE, data: null } : o());
@@ -298,24 +301,32 @@ export function installCommunications(vm: VM, sim: Simulator) {
     return null;
   };
 
-  const send = (l: Link, op: string, req: HttpRequest): { res: HttpResult; outcome: (decode: (body: Uint8Array, contentType: string, status: number) => Outcome) => Outcome } => {
-    const res = l.net.send(req);
-    const outcome = (decode: (body: Uint8Array, contentType: string, status: number) => Outcome): Outcome => {
-      if (!res.ok) {
-        if (res.failure === "code") { record(op, req.url, res.code, 0, res.detail); return { code: res.code, data: null }; }
-        if (res.failure === "timeout") { record(op, req.url, ERR.TIMED_OUT, 0, res.detail); return { code: ERR.TIMED_OUT, data: null }; }
-        sim.warn("web", `${req.method} ${req.url}: ${res.detail} (Garmin's simulator answers 404 when it can't reach a server)`);
-        record(op, req.url, 404, 0, res.failure);
-        return { code: 404, data: null };
-      }
-      const o = decode(res.body, res.contentType, res.status);
-      record(op, req.url, o.code, res.body.length, l.via === "lte" ? `${res.from} over lte` : res.from);
-      return o;
-    };
-    return { res, outcome };
+  const outcomeOf = (l: Link, op: string, req: HttpRequest, res: HttpResult, decode: Decode): Outcome => {
+    if (!res.ok) {
+      if (res.failure === "code") { record(op, req.url, res.code, 0, res.detail); return { code: res.code, data: null }; }
+      if (res.failure === "timeout") { record(op, req.url, ERR.TIMED_OUT, 0, res.detail); return { code: ERR.TIMED_OUT, data: null }; }
+      sim.warn("web", `${req.method} ${req.url}: ${res.detail} (Garmin's simulator answers 404 when it can't reach a server)`);
+      record(op, req.url, 404, 0, res.failure);
+      return { code: 404, data: null };
+    }
+    const o = decode(res.body, res.contentType, res.status);
+    record(op, req.url, o.code, res.body.length, l.via === "lte" ? `${res.from} over lte` : res.from);
+    return o;
   };
 
-  const decodeReply = (bytesRoute: boolean, responseType: Value) => (body: Uint8Array, contentType: string, status: number): Outcome => {
+  const send = (l: Link, op: string, req: HttpRequest, asked: Pick<Pending, "cb" | "ctx">, decode: Decode) => {
+    const p: Pending = { ...asked, cancelled: false, via: l.via };
+    pending.add(p);
+    const reply = (res: HttpResult) => {
+      const bytes = (req.body?.length ?? 0) + (res.ok ? res.body.length : 0);
+      later(p, roundTripUs(l, bytes, res.ok || res.failure === "code" ? res.delayMs : 0), () => outcomeOf(l, op, req, res, decode));
+    };
+    const res = l.net.send(req);
+    if (res instanceof Promise) void res.then(reply);
+    else reply(res);
+  };
+
+  const decodeReply = (bytesRoute: boolean, responseType: Value): Decode => (body, contentType, status) => {
     const kind = kindOf(contentType);
     const text = () => new TextDecoder().decode(body);
     if (body.length === 0) return { code: status, data: null };
@@ -403,24 +414,30 @@ export function installCommunications(vm: VM, sim: Simulator) {
     }
     if (contentType) headers["Content-Type"] = contentType;
 
-    const { res, outcome } = send(l, "makeWebRequest " + method, { method, url: fullUrl, headers, body });
-    const replyBytes = res.ok ? res.body.length : 0;
-    later({ cb, ctx, cancelled: false, via: l.via }, roundTripUs(l, (body?.length ?? 0) + replyBytes, res.ok || res.failure === "code" ? res.delayMs : 0), () => outcome(decodeReply(bytesRoute, responseType)));
+    send(l, "makeWebRequest " + method, { method, url: fullUrl, headers, body }, { cb, ctx }, decodeReply(bytesRoute, responseType));
     return null;
   };
 
-  const toPng = (body: Uint8Array): Canvas | null => {
-    if (body[0] === 0x89 && body[1] === 0x50) {
-      try { return decodePNG(body); } catch { return null; }
+  const decodeImage = (body: Uint8Array): Canvas | null => {
+    try {
+      if (body[0] === 0x89 && body[1] === 0x50) return decodePNG(body);
+      if (body[0] === 0xff && body[1] === 0xd8) {
+        const { width, height, data } = decodeJPEG(body, { useTArray: true, formatAsRGBA: true }), image = new Canvas(width, height, false);
+        for (let i = 0; i < image.px.length; i++) image.px[i] = (0xff000000 | (data[4 * i]! << 16) | (data[4 * i + 1]! << 8) | data[4 * i + 2]!) >>> 0;
+        return image;
+      }
+      return convertWithSips(body);
+    } catch {
+      return null;
     }
+  };
+
+  const convertWithSips = (body: Uint8Array): Canvas | null => {
     const dir = mkdtempSync(join(tmpdir(), "mj-image-"));
     try {
       writeFileSync(join(dir, "in"), body);
       const r = spawnSync("sips", ["-s", "format", "png", join(dir, "in"), "--out", join(dir, "out.png")], { encoding: "utf8" });
-      if (r.status !== 0) return null;
-      return decodePNG(new Uint8Array(readFileSync(join(dir, "out.png"))));
-    } catch {
-      return null;
+      return r.status === 0 ? decodePNG(new Uint8Array(readFileSync(join(dir, "out.png")))) : null;
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -491,24 +508,21 @@ export function installCommunications(vm: VM, sim: Simulator) {
       }
     } catch {}
     const fullUrl = withQuery(url, params instanceof MDict ? params : null);
-    const { res, outcome } = send(l, "makeImageRequest", { method: "GET", url: fullUrl, headers: {}, body: null });
-    later({ cb, ctx: null, cancelled: false, via: l.via }, roundTripUs(l, res.ok ? res.body.length : 0, res.ok || res.failure === "code" ? res.delayMs : 0), () =>
-      outcome((body, _ct, status) => {
-        if (status !== 200) return { code: status, data: null };
-        const img = toPng(body);
-        if (!img) return { code: ERR.BAD_IMAGE, data: null };
-        const maxW = opt(options, "maxWidth"), maxH = opt(options, "maxHeight");
-        let c = shrink(img, typeof maxW === "number" ? maxW : sim.profile.width, typeof maxH === "number" ? maxH : sim.profile.height);
-        const pal = opt(options, "palette");
-        const palette = Array.isArray(pal) ? pal.filter((x): x is number => typeof x === "number") : null;
-        c = palette?.length ? toPalette(c, palette, opt(options, "dithering") !== IMAGE_DITHERING_NONE) : c.quantised(sim.profile.channelBits);
-        const o = vm.newObject(vm.nativeClass("Toybox.WatchUi.BitmapResource"));
-        o.nat = { canvas: c, kind: "resource", paletted: !!palette?.length, bpp: undefined };
-        sim.alloc(64);
-        sim.chargeGraphicsPool(o, c.w * c.h * 2);
-        return { code: 200, data: o };
-      }),
-    );
+    send(l, "makeImageRequest", { method: "GET", url: fullUrl, headers: {}, body: null }, { cb, ctx: null }, (body, _type, status) => {
+      if (status !== 200) return { code: status, data: null };
+      const img = decodeImage(body);
+      if (!img) return { code: ERR.BAD_IMAGE, data: null };
+      const maxW = opt(options, "maxWidth"), maxH = opt(options, "maxHeight");
+      let c = shrink(img, typeof maxW === "number" ? maxW : sim.profile.width, typeof maxH === "number" ? maxH : sim.profile.height);
+      const pal = opt(options, "palette");
+      const palette = Array.isArray(pal) ? pal.filter((x): x is number => typeof x === "number") : null;
+      c = palette?.length ? toPalette(c, palette, opt(options, "dithering") !== IMAGE_DITHERING_NONE) : c.quantised(sim.profile.channelBits);
+      const o = vm.newObject(vm.nativeClass("Toybox.WatchUi.BitmapResource"));
+      o.nat = { canvas: c, kind: "resource", paletted: !!palette?.length, bpp: undefined };
+      sim.alloc(64);
+      sim.chargeGraphicsPool(o, c.w * c.h * 2);
+      return { code: 200, data: o };
+    });
     return null;
   };
 

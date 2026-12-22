@@ -6,8 +6,9 @@ import { blit, Raster, ring } from "../gfx/raster.ts";
 import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
 import { isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
 import { ciqHome, type FontEntry } from "../sim/profile.ts";
+import type { PhoneOptions } from "../sim/phone.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { handlesMenu, usesAnt } from "./app-facts.ts";
+import { appFacts, usesAnt } from "./app-facts.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
 import { controlsOn, DEFAULT_THEME, pageLinks, type PageSettings, readableOn } from "./settings.ts";
 
@@ -21,6 +22,8 @@ export interface WebExportOptions {
   title: string;
   page?: PageSettings;
   debug?: boolean;
+  tests?: { prg: Prg; run: boolean };
+  link?: PhoneOptions;
   garminFonts?: boolean;
   ciq?: string;
   storage?: Record<string, unknown>;
@@ -96,13 +99,19 @@ function shortNames(paths: string[]): Map<string, string> {
   }));
 }
 
-function sources(prg: Prg): AppInfo["debug"] {
-  const names = shortNames([...new Set(prg.lines.map((l) => l.file))]);
+function sources(prg: Prg, tests: WebExportOptions["tests"]): AppInfo["debug"] {
+  const names = shortNames([...new Set([...prg.lines, ...(tests?.prg.lines ?? [])].map((l) => l.file))]);
+  const named = (lines: Prg["lines"]) => lines.map((l) => ({ ...l, file: names.get(l.file)! }));
   return {
     files: Object.fromEntries([...names].filter(([path]) => path.endsWith(".mc") && existsSync(path)).map(([path, name]) => [name, readFileSync(path, "utf8")])),
-    lines: prg.lines.map((l) => ({ ...l, file: names.get(l.file)! })),
+    lines: named(prg.lines),
     locals: prg.locals,
+    ...(tests && { tests: { lines: named(tests.prg.lines), run: tests.run } }),
   };
+}
+
+function selfContained({ routesDir, ...link }: PhoneOptions): PhoneOptions {
+  return { ...link, routes: link.routes?.map(({ file, ...route }) => (file === undefined ? route : { ...route, contentType: route.contentType ?? "application/octet-stream", base64: readFileSync(resolve(routesDir ?? ".", file)).toString("base64") })) };
 }
 
 export async function browserScript(entry: string): Promise<string> {
@@ -166,14 +175,16 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
   const { prg, profile } = sim;
   const watches = watchesFor(sim, o.page?.watches);
   const { system, embedded, standIns, garminFonts } = chooseFonts(sim, !!o.garminFonts);
+  const facts = appFacts(sim);
   const app = packApp({
     prg: publicPrg(prg),
+    tests: o.debug && o.tests ? publicPrg(o.tests.prg) : undefined,
     fonts: embedded,
     info: {
       title: o.title,
-      controls: controlsOn(profile, o.page?.controls ?? {}),
+      controls: controlsOn(profile, facts.kind, o.page?.controls ?? {}),
       storageKey: `mj:${prg.entryPoints[0]?.uuid ?? o.title}`,
-      menu: handlesMenu(sim),
+      ...facts,
       watches,
       profile: { ...profile, fonts: system },
       api: sim.api,
@@ -181,7 +192,8 @@ export function packWebApp(sim: Simulator, o: WebExportOptions) {
       ciq: o.ciq,
       storage: o.storage,
       watch: o.watch,
-      ...(o.debug && { debug: sources(prg) }),
+      ...(o.link && { link: selfContained(o.link) }),
+      ...(o.debug && { debug: sources(prg, o.tests) }),
     },
   });
   return { app, watches, standIns, garminFonts };

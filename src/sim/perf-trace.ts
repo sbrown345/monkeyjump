@@ -8,6 +8,7 @@ export type UpdateCause =
   | { by: "view shown" }
   | { by: "menu" }
   | { by: "minute tick" }
+  | { by: "second tick" }
   | { by: "sleep" }
   | { by: "wake" }
   | { by: "datafield tick" }

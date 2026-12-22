@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
 
 import { linkOptions } from "./sim/phone.ts";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, join, relative, resolve } from "node:path";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { buildAsync } from "./build/build.ts";
 import { lintRelease, lintReport } from "./lint/lint.ts";
 import { checkPerfBaseline, perfBaseline } from "./lint/perf-baseline.ts";
 import { enrichPrg } from "./prg/debugxml.ts";
 import { disasm } from "./prg/disasm.ts";
-import { parsePrg } from "./prg/reader.ts";
+import { parsePrg, type Prg } from "./prg/reader.ts";
 import { FrameTrace, type TraceFiles } from "./sim/frame-trace.ts";
 import { PerfTrace } from "./sim/perf-trace.ts";
 import { processReport, readable } from "./sim/processes.ts";
@@ -54,8 +55,10 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  Garmin's own fonts are drawn as Roboto; --garmin-fonts keeps
                                                  them, for a page you don't publish. An app that uses ANT gets
                                                  a button for a second watch, and --watches 2 opens with both.
-                                                 --debug adds DevTools
-                                                 to the page, with the app's source in it
+                                                 --web F.json puts canned web replies in the page, and
+                                                 --phone lets it use the visitor's network. --debug adds
+                                                 DevTools to the page, with the app's source and its
+                                                 (:test) functions in it; --tests also runs them at once
   mj perf <app.prg|dir> [script]                 run, then print frame-time breakdown
     --budget MS                                  exit 1 if frame p95 is over MS watch ms
   mj prof <app.prg|dir> [script] [--by fn|line|op] [--top N] [--frames N | --measure STEPS] [--json]
@@ -214,7 +217,7 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
   process.exit(1);
 }
 
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug"]);
+const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "tests"]);
 const VALUE_FLAGS = new Set(["watches", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
 
 function parseArgs(argv: string[]) {
@@ -389,10 +392,28 @@ function versionLine(): string {
   return `monkeyjump ${version} ${commit}${dirty} ${root}`;
 }
 
+async function testBuild(target: string, device: string, wanted: boolean): Promise<Prg | undefined> {
+  const project = existsSync(join(target, "monkey.jungle"));
+  const marked = project && [...new Bun.Glob("**/*.mc").scanSync({ cwd: target })].some((file) => /\(\s*:test\s*\)/.test(readFileSync(join(target, file), "utf8")));
+  if (!marked) {
+    if (wanted) throw new Error(`--tests needs the app's folder with (:test) functions in it (${project ? "it has none" : `${target} isn't one`})`);
+    return undefined;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "mj-web-tests-"));
+  const built = await buildAsync(target, { device, out: join(dir, "tests.prg"), extraArgs: ["--unit-test"] });
+  const prg = built.ok ? new Session(built.prg, { deviceId: device }).sim.prg : undefined;
+  rmSync(dir, { recursive: true, force: true });
+  if (prg) return prg;
+  const why = built.errors.map((e) => `${e.file ?? ""}:${e.line ?? ""} ${e.message}`).join("\n") || built.raw;
+  if (wanted) throw new Error(`the app's tests didn't build:\n${why}`);
+  console.error(`warning [tests] the page has no tests, because they didn't build:\n${why}`);
+  return undefined;
+}
+
 const APP_COMMANDS = new Set(["build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
 const RUNS_A_PRG = new Set(["run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
-const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "debug", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
+const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "phone", "allow-http", "debug", "tests", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -577,23 +598,25 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--debug]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--phone] [--debug] [--tests]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const prgPath = (await buildFlag(pos[0], device, flags)) ?? Session.resolvePrg(pos[0]);
       const stale = flags.build ? null : staleSource(pos[0], prgPath);
       if (stale) console.error(`warning [stale] ${stale} is newer than ${prgPath}: this exports the old build (mj build ${pos[0]}, or pass --build)`);
-      const { ciq, storage, watch } = appFlags(flags);
-      const s = new Session(prgPath, { deviceId: device, ciq, storage, watch }).start();
+      const { parseControls, readSettings, SETTINGS_FILE, watchCount, webAddress } = await import("./web/settings.ts");
+      const own = join(resolve(pos[0]), SETTINGS_FILE), page = flags.page !== undefined ? resolve(String(flags.page)) : existsSync(own) ? own : undefined;
+      const saved = page ? readSettings(page) : {};
+      if (page && saved.web && flags.web === undefined) flags.web = resolve(dirname(page), saved.web);
+      const { ciq, storage, watch, phone } = appFlags(flags);
+      const s = new Session(prgPath, { deviceId: device, ciq, storage, watch, phone }).start();
       s.run(pos.slice(2).join(" ") || "wait 1s");
       if (s.sim.crash) {
         console.error(formatCrash(s.sim.crash));
         process.exit(2);
       }
+      const tests = flags.debug || flags.tests ? await testBuild(pos[0], device, !!flags.tests) : undefined;
       const { exportWeb } = await import("./web/export.ts");
-      const { parseControls, readSettings, SETTINGS_FILE, watchCount, webAddress } = await import("./web/settings.ts");
-      const own = join(resolve(pos[0]), SETTINGS_FILE);
-      const saved = flags.page !== undefined ? readSettings(resolve(String(flags.page))) : existsSync(own) ? readSettings(own) : {};
       const chosen = {
         ...saved,
         ...(flags.get !== undefined && { get: webAddress("--get", String(flags.get)) }),
@@ -601,22 +624,25 @@ async function main() {
         ...(flags.watches !== undefined && { watches: watchCount("--watches", Number(flags.watches)) }),
         controls: { ...saved.controls, ...(flags.controls !== undefined && parseControls(String(flags.controls), s.sim.profile)) },
       };
-      const page = await exportWeb(s.sim, pos[1]!, {
+      const made = await exportWeb(s.sim, pos[1]!, {
         title: typeof flags.name === "string" ? flags.name : saved.title ?? basename(prgPath).replace(/\.prg$/i, ""),
         page: chosen,
         garminFonts: !!flags["garmin-fonts"],
-        debug: !!flags.debug,
+        debug: !!flags.debug || !!flags.tests,
+        tests: tests ? { prg: tests, run: !!flags.tests } : undefined,
+        link: phone,
         ciq,
         storage,
         watch,
       });
-      if (json) console.log(JSON.stringify(page, null, 2));
+      if (json) console.log(JSON.stringify(made, null, 2));
       else {
-        console.log(`wrote ${page.path} (${(page.bytes / 1e6).toFixed(1)} MB)`);
-        if (page.card) console.log(`wrote ${page.card}, the link preview: host it beside the page`);
-        if (page.watches) console.log("warning: the page can link two watches over a simulated ANT radio, which nobody has compared with two real watches");
-        for (const f of page.standIns) console.log(`${f.font} is Garmin's, so the page draws it with ${f.drawnWith} (text keeps its height, and digits their width)`);
-        if (page.garminFonts.length) console.log(`the page contains Garmin's ${page.garminFonts.join(", ")}: Garmin's SDK licence forbids hosting its files, so keep this page to yourself`);
+        console.log(`wrote ${made.path} (${(made.bytes / 1e6).toFixed(1)} MB)`);
+        if (made.card) console.log(`wrote ${made.card}, the link preview: host it beside the page`);
+        if (phone?.routes?.length) console.log(`the page answers ${phone.routes.length} web ${phone.routes.length === 1 ? "address" : "addresses"} from your routes file, and anyone with the page can read those replies`);
+        if (made.watches) console.log("warning: the page can link two watches over a simulated ANT radio, which nobody has compared with two real watches");
+        for (const f of made.standIns) console.log(`${f.font} is Garmin's, so the page draws it with ${f.drawnWith} (text keeps its height, and digits their width)`);
+        if (made.garminFonts.length) console.log(`the page contains Garmin's ${made.garminFonts.join(", ")}: Garmin's SDK licence forbids hosting its files, so keep this page to yourself`);
       }
       return;
     }

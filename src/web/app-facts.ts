@@ -1,7 +1,36 @@
+import { scanPrgApis } from "../api/lookup.ts";
 import type { Simulator } from "../sim/sim.ts";
+import { knobsFor } from "./knobs.ts";
 
-export function handlesMenu({ prg, vm }: Simulator): boolean {
-  return [...prg.classdefs.values()].some((c) => c.fields.some((f) => vm.symName(f.sym) === "onMenu"));
+const KINDS = { 0: "face", 1: "app", 2: "field" } as const;
+export type AppKind = (typeof KINDS)[keyof typeof KINDS];
+
+export interface AppFacts {
+  kind: AppKind;
+  menu: boolean;
+  glance: boolean;
+  tilt: boolean;
+  web: boolean;
+  phone: boolean;
+  knobs: string[];
+}
+
+export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
+  const scan = scanPrgApis(prg, api), kind = KINDS[prg.entryPoints[0]?.appType as keyof typeof KINDS] ?? "app";
+  const calls = scan.calls.map(({ scope, member }) => `${scope}.${member}`.replace(/^Toybox\./, ""));
+  // The watch hands a data field its Activity.Info, so it never calls the module.
+  if (kind === "field") calls.push("Activity.getActivityInfo");
+  const reads = (...names: string[]) => names.some((name) => scan.fields.has(name));
+  const web = calls.some((c) => /^Communications\.(make\w+Request|transmit|openWebPage)$/.test(c));
+  return {
+    kind,
+    menu: [...prg.classdefs.values()].some((c) => c.fields.some((f) => vm.symName(f.sym) === "onMenu")),
+    glance: prg.header.glanceData > 0 && !!profile.glance,
+    tilt: calls.some((c) => c.startsWith("Sensor.")) && reads("accel", "accelerometerData"),
+    web,
+    phone: web || reads("phoneConnected", "connectionInfo", "connectionAvailable"),
+    knobs: knobsFor(calls, scan.fields),
+  };
 }
 
 export function usesAnt({ prg, vm }: Simulator): boolean {

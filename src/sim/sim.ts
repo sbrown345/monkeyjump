@@ -226,7 +226,7 @@ export class Simulator implements SimHost {
   activity: ActivityState = defaultActivity();
   sleeping = false;
   bleHeartBeatIntervals: number[] | null = null;
-  private wfTickArmed = false;
+  private faceTick = 0;
   private dfTickArmed = false;
   air = new AntAir();
   // The watches of a --peer run, this one included; they run in lockstep.
@@ -890,36 +890,28 @@ export class Simulator implements SimHost {
     return v.cls.isSubclassOf(this.vm.nativeClass("Toybox.WatchUi.DataField"));
   }
 
+  // Awake, a watch face is redrawn on each second, and asleep on each minute (WatchFace.onEnterSleep's docs).
   private armWatchFaceTick() {
-    if (this.wfTickArmed || this.exited || this.crash) return;
-    const nowS = this.epochS + this.clock / 1e6;
-    const nextMinS = (Math.floor(nowS / 60) + 1) * 60;
-    const atUs = Math.max(this.clock + 1_000_000, Math.round((nextMinS - this.epochS) * 1e6));
-    this.wfTickArmed = true;
-    this.schedule(atUs, "watchface minute", () => {
-      this.wfTickArmed = false;
-      if (this.exited || this.crash || !this.shown || !this.isWatchFace(this.shown)) return;
-      this.requestUpdate("minute tick");
+    const tick = ++this.faceTick, everyUs = this.sleeping ? 60_000_000 : 1_000_000;
+    const sinceLastUs = (Math.round((this.epochS % 60) * 1e6) + this.clock) % everyUs;
+    this.schedule(Math.ceil(this.clock + everyUs - sinceLastUs), "watchface tick", () => {
+      if (tick !== this.faceTick || this.exited || this.crash || !this.shown || !this.isWatchFace(this.shown)) return;
+      this.requestUpdate(this.sleeping ? "minute tick" : "second tick");
       this.armWatchFaceTick();
     });
   }
 
-  enterSleep() {
-    const top = this.shown ?? this.views[this.views.length - 1]?.view;
-    this.sleeping = true;
-    if (top) {
-      this.callback("onEnterSleep", () => this.invoke(top, "onEnterSleep", []));
-      this.requestUpdate("sleep");
-    }
-  }
+  enterSleep() { this.changeSleep(true); }
 
-  exitSleep() {
-    const top = this.shown ?? this.views[this.views.length - 1]?.view;
-    this.sleeping = false;
-    if (top) {
-      this.callback("onExitSleep", () => this.invoke(top, "onExitSleep", []));
-      this.requestUpdate("wake");
-    }
+  exitSleep() { this.changeSleep(false); }
+
+  private changeSleep(sleeping: boolean) {
+    const top = this.shown ?? this.views[this.views.length - 1]?.view, name = sleeping ? "onEnterSleep" : "onExitSleep";
+    this.sleeping = sleeping;
+    if (!top) return;
+    this.callback(name, () => this.invoke(top, name, []));
+    this.requestUpdate(sleeping ? "sleep" : "wake");
+    if (this.isWatchFace(top)) this.armWatchFaceTick();
   }
 
   private applyActivityAt(tSec: number) {

@@ -27,6 +27,15 @@ test("mj new --type watchface builds, ticks minutes, sleeps/wakes, checks burnin
   s.run("wait 2m");
   expect(s.sim.log.some((l) => l.text.includes("awake 10:10"))).toBe(true);
   expect(s.sim.log.some((l) => l.text.includes("awake 10:11"))).toBe(true);
+  const drawnIn = (steps: string) => {
+    const before = s.sim.frameCount;
+    s.run(steps);
+    return s.sim.frameCount - before;
+  };
+  expect(drawnIn("wait 10s")).toBe(10);
+  s.run("sleep");
+  expect(drawnIn("wait 10m")).toBe(10);
+  expect(drawnIn("wake; wait 10s")).toBeGreaterThanOrEqual(10);
   const res = s.run("sleep; burnin 4m; wake; state is24Hour off");
   const burnin = res[1]!.output as { minutes: number; maxLitPct: number; maxConsecutiveMinutes: number };
   expect(burnin.minutes).toBe(4);

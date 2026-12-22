@@ -1,5 +1,6 @@
 // Worker for mj test: runs its share of tests, each in a fresh simulator.
-import { runOne, type TestResult } from "./test.ts";
+import { runOne } from "./test.ts";
+import type { TestResult } from "./unit-tests.ts";
 
 declare const self: Worker;
 

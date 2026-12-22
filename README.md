@@ -429,7 +429,7 @@ Crashes print in Garmin's format (`Error:`, `Details:`, `Stack:` with file:line)
 | `complication.NAME` | any value, for a complication by type number or label without spaces (`complication.sleepScore 80`) | that complication |
 | `watchFace.styleId`, `watchFace.accentColor`, `watchFace.complicationColor`, `watchFace.complication.N` | a style id, a colour (`0xFF0000`) or a complication id, checked against the PRG's watch face table | `WatchFaceConfig.getSettings`; the watch face's delegate gets `onWatchFaceConfigEdited` |
 
-A complication that a watch face subscribed to calls its change callback when a `state` step changes its value. mj doesn't redraw a watch face by itself, so follow a change with `suspend 1s` before a `shot`.
+A complication that a watch face subscribed to calls its change callback when a `state` step changes its value. A watch face shows a change at its next redraw: within a second while awake, within a minute after `sleep`. Follow a change with `wait 1s`, or `suspend 1s`, before a `shot`.
 
 ## Background services, glances and notifications
 
@@ -551,7 +551,7 @@ A routes file is a list of routes, or an object with `routes`, `live`, `allowHtt
 }
 ```
 
-`url` matches exactly (with or without the query), or as a prefix when it ends in `*`. The body is `json`, `text` or `file` (relative to the routes file). `fail` answers with a Garmin response code such as `-300` instead of a reply, as when the phone or LTE loses a request, and nothing reaches a server. `times` makes a route match only its first N requests, so `{ "url": "https://api.example.com/up", "fail": -300, "times": 2 }` before a route for the same URL fails twice and then answers. `oauth` holds the values the OAuth result page would carry: `makeOAuthRequest` passes them to the `registerForOAuthMessages` callback, renamed by its `resultKeys`.
+`url` matches exactly (with or without the query), or as a prefix when it ends in `*`. The body is `json`, `text`, `base64` or `file` (relative to the routes file). `fail` answers with a Garmin response code such as `-300` instead of a reply, as when the phone or LTE loses a request, and nothing reaches a server. `times` makes a route match only its first N requests, so `{ "url": "https://api.example.com/up", "fail": -300, "times": 2 }` before a route for the same URL fails twice and then answers. `oauth` holds the values the OAuth result page would carry: `makeOAuthRequest` passes them to the `registerForOAuthMessages` callback, renamed by its `resultKeys`.
 
 What follows Garmin's simulator (`fixtures/web`, 69 lines that match it, run against `test/web-server.ts`; `bun test/web-server.ts` serves it while `mj diff fixtures/web/bin/Web.prg` runs):
 
@@ -688,6 +688,14 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
 - **Icon.** The app's launcher icon sits beside the title and on the browser tab.
 - **Size and shape.** The page lays itself out for the watch it was exported for (`--device`): its screen's size and shape, and only the buttons it has. The Expand button, or `E`, fills the window with the screen, and Full screen, or `F`, the whole display. In full screen the browser keeps `Esc` for itself, so use `Backspace` for Back.
 - **Two watches.** An app with the `Ant` permission gets a **Second watch** button, so you can play both sides of [a game over ANT](#two-watches-over-ant) on one page. `--watches 2`, or `"watches": 2` in `web.json`, opens with both. The keyboard goes to the watch you last touched, or press `1` or `2`. A phone held upright shows one watch at a time. Each keeps its own storage, and the sound is the chosen watch's. Both watches are in the same browser, so two people can't play from two computers. **Nobody has tried ANT multiplayer on two real watches yet**, and the page says so.
+- **Pictures and clips.** The camera button, or `P`, saves the watch as a 1080 × 1080 PNG. The button beside it, or `R`, records a clip with sound, up to 2 min 20 s, which is X's limit for a free account. On a phone both open the share sheet. Clips are MP4 where the browser can record it, else WebM. X asks for MP4 with AAC sound, and the page says when the browser recorded something else.
+- **Tilt.** An app that reads the accelerometer gets a pad to drag, or hold `W` `A` `S` `D`. On a phone, **Tilt with the phone** uses its motion sensor and compass, which browsers allow only on an `https` page. The tilt has mj's axes: `+x` at 3 o'clock, `+y` at 12. Nobody has checked their signs on the watch.
+- **Gamepad.** A is START, B is BACK, X is LIGHT and Y opens the menu. The d-pad presses UP and DOWN and holds the sides of the screen. The left stick tilts the watch, or doubles as the d-pad in an app that doesn't use tilt. With two watches and two gamepads, each plays its own.
+- **Simulate: the watch's sensors.** Every page, with or without DevTools, has a **Simulate** button when the app reads something it can set: time, battery, heart rate, steps, GPS position, speed, heading, altitude, weather and more. It lists only what the app uses. **Use my location** asks the browser for the visitor's position. With GPS on and a speed set, the watch travels along its heading.
+- **Simulate: web requests.** The same panel lists each request an app makes and lets you write the reply: an address (end it with `*` to match everything that starts that way), a status or a watch error such as `-300`, a delay, and JSON or text. **Mock** beside a request starts from it. The browser remembers your mocks, and **Copy as routes.json** gives you the file for `mj --web`.
+  - `--web routes.json`, or `"web": "routes.json"` in `web.json`, puts [canned replies](#web-requests-and-the-phone) in the page. Anyone with the page can read them, so leave out keys and private data.
+  - `--phone` lets the page send the other requests over the visitor's network, and the panel has a switch for it. A browser allows that only for servers that accept requests from web pages (CORS).
+  - With neither, the page starts with no phone connected, and requests fail with -104 as they do on the watch.
 - **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider at the top, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
 - **Where to get it.** The page links to the watch in Garmin's shop. `--get https://apps.garmin.com/…` adds a button to the app itself, in the Connect IQ store, on GitHub or anywhere else.
 - **Your own page.** Put a `web.json` in the app's folder and `mj web` uses it each time (`--page FILE` names another one, and a flag beats the file). Every setting is optional:
@@ -703,6 +711,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
     "background": "#17110f",
     "accent": "#ff8a3d",
     "watches": 1,
+    "web": "routes.json",
     "url": "https://example.com/firebridge/"
   }
   ```
@@ -715,12 +724,17 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - **Sources** has the code with each line's drawing cost, and breakpoints. A stopped frame steps forwards and backwards (F10, F11), and the watch shows the picture so far.
   - **Performance**, **Memory**, **Layers** and **Application** show where the frame's time went, every bitmap in graphics memory, the frame pulled apart in 3D, and the app's live objects.
   - **Storage** is a table of what the app saved and its settings. Change, add or delete a value, clear it all, copy it as JSON for `--seed`, or restart the app with it.
+  - **Tests** runs the app's `(:test)` functions, each in a fresh simulator as `mj test` does, and links a failure to its line. The tests are in the page when you export the app's folder. `--tests` turns DevTools on and runs them as soon as the page opens.
 
   The bar pauses the app (F8), draws one frame (F9) and slows the watch down. The page then holds the app's whole source, so don't publish it unless the source is public. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API.
 - **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
-- **Not in a page.** Web requests, the phone, ANT sensors, BLE, the microphone and tilt. An app sees a watch with no phone, lying flat.
-- **App types.** A watch app, a watch face and a data field all run. A background service runs when its temporal event falls due, while the page is open and the app hasn't closed. There is no way yet to show a glance, to put a watch face to sleep or to start a data field's activity timer, and a watch face is redrawn only on the minute or when it asks, where an awake watch redraws it every second.
+- **Not in a page.** ANT sensors, BLE, the microphone, the watch's own LTE and a companion phone app.
+- **App types.** A watch app, a watch face and a data field all run.
+  - A **watch face** is redrawn every second, with a button to put it to sleep. Asleep, it is redrawn every minute until you wake it with the button, a key or a tap.
+  - For a **data field**, START runs and pauses the activity and BACK marks a lap, as in an activity on the watch. If no speed is set, starting turns GPS on and sets 2.8 m/s, a slow run, so distance grows.
+  - An app with a **glance** gets a Glance button. START or a tap opens the app from it.
+  - A **background service** runs when its temporal event falls due, while the page is open and the app hasn't closed.
 
 ### Is it in the SDK, on the watch, in mj? `mj has`
 
@@ -1203,7 +1217,7 @@ Every folder in `demos/` is a complete Connect IQ app to read and copy from. The
 
 - HDR and wide colour on `mj web` pages. The watch's AMOLED may show stronger colours and brighter highlights than the page does. Nobody has measured the panel, so the page keeps to standard sRGB for now.
 - Colour banding in off-screen buffers. `mj` cuts colours to the screen's 16 bits when they reach the screen, but keeps full colour in buffers that the watch may store in 16 bits, so fades built there may look smoother than on the watch. A screenshot of [MJ Probe's page 22](#watch-experiments-in-one-place-mj-lab) will settle it.
-- Background events other than temporal ones, a glance's own input delegate and theme, and watch-face 1 Hz `onPartialUpdate` / power-budget enforcement. You can already script [GPS, weather and complications](#watch-state), watch-face minute ticks / `sleep` / `wake` / `burnin`, data-field 1 Hz `compute()` with `--activity` CSV/GPX replay and `timer` steps, and BLE peripherals with `--ble`. Activity recording sessions run, but they don't write FIT files.
+- Background events other than temporal ones, a glance's own input delegate and theme, and watch-face 1 Hz `onPartialUpdate` / power-budget enforcement. You can already script [GPS, weather and complications](#watch-state), a watch face's redraws each second, or each minute after `sleep`, `wake` and `burnin`, data-field 1 Hz `compute()` with `--activity` CSV/GPX replay and `timer` steps, and BLE peripherals with `--ble`. Activity recording sessions run, but they don't write FIT files.
 - Measured costs for any watch other than the fenix 9 Pro. Other watches borrow its costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), labelled as estimates until measured with `mj lab push --device ID`.
 - Values left on the operand stack during a call don't count toward the stack limit (fitted from two recursions that pass only their arguments).
 - Communications pieces: messages from a companion phone app, FIT, GPX, audio and HLS downloads, Wi-Fi sync mode, and web requests from `mj test` unit tests. How long a request takes on the watch hasn't been measured.

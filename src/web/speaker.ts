@@ -25,6 +25,13 @@ export class Speaker {
     if (this.ctx && this.gain) this.gain.gain.setTargetAtTime(this.level, this.ctx.currentTime, FADE_S);
   }
 
+  stream(): MediaStream {
+    this.wake();
+    const tap = this.ctx!.createMediaStreamDestination();
+    this.output(this.ctx!).connect(tap);
+    return tap.stream;
+  }
+
   play(sim: Simulator) {
     for (const event of sim.sounds.splice(0)) {
       if (event.kind === "tone") this.tone(event);
