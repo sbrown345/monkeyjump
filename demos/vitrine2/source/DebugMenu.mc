@@ -11,7 +11,7 @@ class DebugMenu extends WatchUi.Menu2 {
         addItem(new WatchUi.ToggleMenuItem("Stats", null, :stats, view.showsStats(), null));
         addItem(new WatchUi.MenuItem("Show", PEEL_NAMES[scene.peeled], :show, null));
         addItem(new WatchUi.MenuItem("Objects", scene.props.size().toString(), :objects, null));
-        addItem(new WatchUi.ToggleMenuItem("Place lamp", "By tapping the table", :lamp, view.placing, null));
+        addItem(new WatchUi.ToggleMenuItem("Place lamp", "With a tap", :lamp, view.placing, null));
     }
 }
 

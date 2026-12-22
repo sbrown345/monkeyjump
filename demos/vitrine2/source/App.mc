@@ -148,7 +148,7 @@ class Vitrine2View extends WatchUi.View {
         // An edge keeps the taps on it to itself.
         setLayout(on ? [] as Array<WatchUi.Drawable> : mEdges);
         (mScene as Scene).hang(on ? [-0.2, -0.75] as Array<Float> : null);
-        if (on) { say("Tap to move the lamp"); }
+        if (on) { say("Tap the table"); }
     }
 
     function showStats(on as Boolean) as Void {
