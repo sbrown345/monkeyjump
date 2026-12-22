@@ -6,6 +6,8 @@ import { Speaker } from "./speaker.ts";
 const KEYS: Record<string, string> = {
   ArrowUp: "up", ArrowDown: "down", Enter: "enter", " ": "enter", ArrowRight: "enter", Escape: "back", Backspace: "back", ArrowLeft: "back", l: "light",
 };
+const KEY_CAPS: Record<string, string> = { light: "L", up: "↑", down: "↓", enter: "Enter", back: "Esc" };
+const SCREEN_SIDES: Record<string, number> = { ArrowLeft: 0.2, ArrowRight: 0.8 };
 const FRAME_BUDGET_MS = 24;
 const MAX_LAG_MS = 250;
 const DOWN_SHORTCUT_MS = 600;
@@ -148,9 +150,47 @@ function releaseAll() {
   for (const key of [...held.keys()]) release(key);
 }
 
+// The arrows hold a side of the touch screen, except in the watch's own menus, where they go back and pick.
+function pressSide(arrow: string): boolean {
+  const { menu, picker, textPicker } = sim.views.at(-1)?.view.nat ?? {};
+  if (!profile.touch || menu || picker || textPicker) return false;
+  speaker.wake();
+  if (finger || !message.hidden) return true;
+  releaseSides();
+  const touch = sim.touchDown(Math.round(profile.width * SCREEN_SIDES[arrow]!), Math.round(profile.height / 2));
+  held.set(arrow, () => touch.lift());
+  return true;
+}
+
+function releaseSides() {
+  for (const arrow of Object.keys(SCREEN_SIDES)) release(arrow);
+}
+
+function line(tag: string, text: string, className = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  element.className = className;
+  return element;
+}
+
+function label(button: HTMLElement, key: string) {
+  const name = button.textContent!;
+  const action = info.controls[key];
+  const menuButton = profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn;
+  const holdAction = info.controls[`hold ${key}`] ?? (key === menuButton ? "Menu" : undefined);
+  const cap = line("kbd", KEY_CAPS[key]!, "keys");
+  const names = line("small", action ? `${name} ` : "");
+  names.append(cap);
+  button.replaceChildren(line("b", action ?? name), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
+}
+
+byId("touch", HTMLParagraphElement).hidden = !profile.touch;
+byId("touch-action", HTMLSpanElement).textContent = info.controls.touch ?? "Tap, hold or swipe the screen";
+
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-key]")) {
   const key = button.dataset.key!;
   button.hidden = !hasButton(profile, key);
+  label(button, key);
   button.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     button.setPointerCapture(e.pointerId);
@@ -168,10 +208,10 @@ document.addEventListener("keydown", (e) => {
   if (!key || (e.target === volume && e.key.startsWith("Arrow"))) return;
   if (!message.hidden && e.key === "Enter") return;
   e.preventDefault();
-  if (!e.repeat) press(key);
+  if (!e.repeat && !(e.key in SCREEN_SIDES && pressSide(e.key))) press(key);
 });
 document.addEventListener("keyup", (e) => {
-  const key = KEYS[e.key];
+  const key = held.has(e.key) ? e.key : KEYS[e.key];
   if (key) release(key);
 });
 addEventListener("blur", releaseAll);
@@ -195,6 +235,7 @@ function typeText() {
 screen.addEventListener("pointerdown", (e) => {
   speaker.wake();
   if (finger || !profile.touch || typeText()) return;
+  releaseSides();
   screen.setPointerCapture(e.pointerId);
   finger = { id: e.pointerId, touch: sim.touchDown(...pointAt(e)) };
 });

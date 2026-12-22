@@ -5,11 +5,12 @@ import { Font } from "../gfx/font.ts";
 import { blit, Raster, ring } from "../gfx/raster.ts";
 import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
 import { isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
-import { ciqHome, type FontEntry } from "../sim/profile.ts";
+import { ciqHome, type FontEntry, formatButtons, hasButton, type Profile } from "../sim/profile.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { packApp } from "./bundle.ts";
 
 const CARD = { width: 1200, height: 630, background: 0xff15171a, bezel: 0xff2a2d31, bezelPx: 14 };
+const PAGE_BUTTONS = ["light", "up", "down", "enter", "back"];
 const DIGITS = "0123456789";
 // Google's Roboto, under the Apache licence. The other fonts Garmin installs are Garmin's, or changed by it.
 const OPEN_FONT = /^Roboto(Condensed)?-(Regular|Medium|Bold|Italic)\.ttf$/;
@@ -17,11 +18,24 @@ const PRIVATE_SECTIONS: number[] = [SECTION.DEBUG, SECTION.PC_TO_LINE_NUM, SECTI
 
 export interface WebExportOptions {
   title: string;
+  controls?: string;
   url?: string;
   garminFonts?: boolean;
   ciq?: string;
   storage?: Record<string, unknown>;
   watch?: [key: string, value: string][];
+}
+
+export function parseControls(text: string, profile: Profile): Record<string, string> {
+  return Object.fromEntries(text.split(",").map((entry) => {
+    const [, hold = "", input = "", action] = /^\s*(hold\s+)?(\w+)\s*=\s*(.*\S)\s*$/i.exec(entry) ?? [];
+    if (!action) throw new Error(`--controls takes input=action pairs, such as "up=Jump, hold up=Pause, touch=Tap to aim" (got "${entry.trim()}")`);
+    const name = input.toLowerCase(), key = name === "start" ? "enter" : name;
+    if (key === "touch" ? hold || !profile.touch : !PAGE_BUTTONS.includes(key) || !hasButton(profile, key)) {
+      throw new Error(`--controls names "${hold}${input}", which ${profile.id} doesn't have (buttons: ${formatButtons(profile.buttons)}${profile.touch ? "; and touch" : ""})`);
+    }
+    return [hold ? `hold ${key}` : key, action];
+  }));
 }
 
 export interface WebExportResult {
@@ -132,12 +146,14 @@ function cardAddress(page: string, image: string): { page: string; image: string
 export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions): Promise<WebExportResult> {
   const { prg, profile } = sim;
   const path = resolve(out);
+  const controls = o.controls === undefined ? {} : parseControls(o.controls, profile);
   const { system, embedded, standIns, garminFonts } = chooseFonts(sim, !!o.garminFonts);
   const app = packApp({
     prg: publicPrg(prg),
     fonts: embedded,
     info: {
       title: o.title,
+      controls,
       storageKey: `mj:${prg.entryPoints[0]?.uuid ?? o.title}`,
       profile: { ...profile, fonts: system },
       api: sim.api,

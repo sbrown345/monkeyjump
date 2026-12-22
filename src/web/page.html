@@ -27,12 +27,17 @@ body {
 main { display: grid; grid-template-columns: auto auto auto; gap: 20px; align-content: center; justify-content: center; align-items: center; }
 .watch { position: relative; padding: 14px; background: #2a2d31; border-radius: 24px; }
 .watch:has(.round) { border-radius: 50%; }
-canvas { display: block; width: min(calc({{width}} * 1px), 58vw, calc((100dvh - 180px) * {{width}} / {{height}})); height: auto; background: #000; border-radius: 12px; touch-action: none; }
+canvas { display: block; width: min(calc({{width}} * 1px), 58vw, calc((100dvh - 210px) * {{width}} / {{height}})); height: auto; background: #000; border-radius: 12px; touch-action: none; }
 canvas.round { border-radius: 50%; }
 .side { display: grid; gap: 14px; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 [hidden] { display: none !important; }
-[data-key] { min-width: 76px; min-height: 52px; padding: 0 14px; border-radius: 10px; background: #2f3338; touch-action: none; }
+[data-key] { min-width: 76px; min-height: 52px; padding: 6px 14px; border-radius: 10px; background: #2f3338; touch-action: none; }
+[data-key] b, [data-key] small { display: block; }
+[data-key] small { color: #b4b9c0; font-size: 12px; }
+[data-key]:active small { color: inherit; }
+kbd { padding: 0 5px; border: 1px solid #5b6169; border-radius: 4px; font: inherit; font-size: 12px; }
+#touch { flex-basis: 100%; margin: 0 0 8px; color: #d7dade; font-size: 15px; text-align: center; }
 [data-key]:active { background: #b8472a; color: #fff; }
 button:focus-visible, a:focus-visible { outline: 2px solid #ff9a6b; outline-offset: 2px; }
 #message { position: absolute; inset: 14px; padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
@@ -49,11 +54,11 @@ footer a { color: inherit; }
   main { grid-template-columns: 1fr 1fr; gap: 24px 12px; }
   .watch { grid-column: 1 / -1; grid-row: 1; justify-self: center; padding: 10px; }
   #message { inset: 10px; }
-  canvas { width: min(calc({{width}} * 1px), calc(100vw - 44px), calc((100dvh - 380px) * {{width}} / {{height}})); }
+  canvas { width: min(calc({{width}} * 1px), calc(100vw - 44px), calc((100dvh - 450px) * {{width}} / {{height}})); }
   .side { align-self: start; gap: 10px; }
   [data-key] { width: 100%; }
-  .keys { display: none; }
 }
+@media (pointer: coarse) { .keys { display: none; } }
 </style>
 </head>
 <body>
@@ -73,6 +78,7 @@ footer a { color: inherit; }
   </div>
 </main>
 <footer>
+  <p id="touch"><span id="touch-action"></span> <span class="keys">(or hold <kbd>←</kbd> <kbd>→</kbd>)</span></p>
   <div class="sound">
     <button id="mute" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="cross" d="m17 9.5 5 5m0-5-5 5"/></svg>
@@ -80,7 +86,7 @@ footer a { color: inherit; }
     </button>
     <input id="volume" type="range" min="0" max="100" aria-label="Volume">
   </div>
-  <span class="keys">Arrow keys, Enter to start, Esc to go back, hold Up for the menu, M to mute, - and + for volume</span>
+  <span class="keys"><kbd>M</kbd> mutes, <kbd>-</kbd> and <kbd>+</kbd> change the volume</span>
   <span>{{watch}}, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener">monkeyjump</a></span>
 </footer>
 <script id="mj-app" type="application/zip;base64">{{app}}</script>

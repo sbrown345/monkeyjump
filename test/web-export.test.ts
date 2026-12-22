@@ -119,6 +119,13 @@ test("--url adds a link preview whose picture sits beside the page", async () =>
   expect(exported("basic", { url: "example.com" })).rejects.toThrow("--url takes the page's web address");
 });
 
+test("--controls names what each input does, and only inputs the watch has", async () => {
+  const { packed } = await exported("basic", { controls: "up=Jump, Hold up = Pause, start=Fire, touch=Tap to aim" });
+  expect(unpackApp(packed).info.controls).toEqual({ up: "Jump", "hold up": "Pause", enter: "Fire", touch: "Tap to aim" });
+  expect(exported("basic", { controls: "jump" })).rejects.toThrow('--controls takes input=action pairs');
+  expect(exported("basic", { controls: "trigger=Fire" })).rejects.toThrow('--controls names "trigger"');
+});
+
 test("mj web refuses a flag the page can't honour", () => {
   const r = Bun.spawnSync(["bun", CLI, "web", prgs.basic!, join(tmp, "x.html"), "--phone"], { cwd: ROOT });
   expect(r.exitCode).toBe(1);

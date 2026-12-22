@@ -44,7 +44,9 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  --from 9s starts the recording at that watch time
                                                  --sheet out.png also writes a contact sheet of frames
   mj web <app.prg|dir> <out.html> [script]       export the app as one web page that plays it in a browser
-                                                 (touch, keyboard and sound). --name sets its title. --url PAGE
+                                                 (touch, keyboard and sound). --name sets its title. --controls
+                                                 "up=Jump, hold up=Pause, touch=Tap to aim" labels its
+                                                 buttons with what they do. --url PAGE
                                                  adds a link preview and writes its picture, the screen after
                                                  script. --seed, --state and --ciq set the watch up as for run.
                                                  Garmin's own fonts are drawn as Roboto; --garmin-fonts keeps
@@ -208,7 +210,7 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts"]);
-const VALUE_FLAGS = new Set(["activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
+const VALUE_FLAGS = new Set(["activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -385,7 +387,7 @@ function versionLine(): string {
 const APP_COMMANDS = new Set(["build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
 const RUNS_A_PRG = new Set(["run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
-const WEB_FLAGS = new Set(["name", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
+const WEB_FLAGS = new Set(["name", "controls", "url", "garmin-fonts", "seed", "state", "ciq", "device", "boost", "build", "release", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
@@ -570,7 +572,7 @@ async function main() {
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--url https://…]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--url https://…]");
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const prgPath = (await buildFlag(pos[0], device, flags)) ?? Session.resolvePrg(pos[0]);
@@ -586,6 +588,7 @@ async function main() {
       const { exportWeb } = await import("./web/export.ts");
       const page = await exportWeb(s.sim, pos[1]!, {
         title: typeof flags.name === "string" ? flags.name : basename(prgPath).replace(/\.prg$/i, ""),
+        controls: flags.controls === undefined ? undefined : String(flags.controls),
         url: flags.url === undefined ? undefined : String(flags.url),
         garminFonts: !!flags["garmin-fonts"],
         ciq,

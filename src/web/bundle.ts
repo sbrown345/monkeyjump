@@ -4,6 +4,7 @@ import type { Profile } from "../sim/profile.ts";
 
 export interface AppInfo {
   title: string;
+  controls: Record<string, string>;
   storageKey: string;
   profile: Profile;
   api: ApiIndex;
