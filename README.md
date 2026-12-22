@@ -798,6 +798,7 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
     "watches": 1,
     "tilt": true,
     "webmcp": false,
+    "devtools": "devtools.js",
     "web": "routes.json",
     "url": "https://example.com/firebridge/"
   }
@@ -828,7 +829,9 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - **Tests** runs the app's `(:test)` functions, each in a fresh simulator as `mj test` does, and links a failure to its line. The tests are in the page when you export the app's folder. `--tests` turns DevTools on and runs them as soon as the page opens.
   - **Checks** lists what [`mj lint`](#stack-and-loop-checks) found in the build, each with a link to its line. For a watch face on an AMOLED watch it also checks **burn-in**: a copy of the face sleeps for 10 minutes, an hour or a day, and the parts that stayed lit for over 3 minutes in a row are marked in red. The face you are playing carries on undisturbed. [The rule](#script-steps) depends on the watch.
 
-  The bar pauses the app (F8), draws one frame (F9) and slows the watch down. With `--debug` or `--tests` the page holds the app's whole source, so don't publish it unless the source is public. `--debug --no-source` makes a page to publish: the code, the tests and the lint findings stay out, and the rest of DevTools works. Export a release build with it, which cuts the names of functions and fields. File names, line numbers and local variable names stay in. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
+  - **Your app's own tabs** come first in the bar. See [below](#give-devtools-a-tab-of-your-own).
+
+  The bar pauses the app (F8), draws one frame (F9) and slows the watch down. With `--debug` or `--tests` the page holds the app's whole source, so don't publish it unless the source is public. `--debug --no-source` makes a page to publish: the code, the tests, the lint findings and the app's own tabs stay out, and the rest of DevTools works. Export a release build with it, which cuts the names of functions and fields. File names, line numbers and local variable names stay in. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API, but not the SDK's declarations.
 - **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
 - **Licences.** The page ends with the licences of the software and the font in it. Keep them there when you host it.
@@ -838,6 +841,33 @@ A two-minute section of *The Hitch-Hiker* starting at 10:30 built to 7.66 MB wit
   - For a **data field**, START runs and pauses the activity and BACK marks a lap, as in an activity on the watch. If no speed is set, starting turns GPS on and sets 2.8 m/s, a slow run, so distance grows.
   - An app with a **glance** gets a Glance button. START or a tap opens the app from it.
   - A **background service** runs when its temporal event falls due, while the page is open and the app hasn't closed.
+
+### Give DevTools a tab of your own
+
+The watch shows one small part of a game. A tab of your own can show all of it: the whole map with the player and the enemies on it, or a side-scroller's level from end to end. Put `"devtools": "devtools.js"` in `web.json`, and that file beside it:
+
+```js
+export default [{
+  name: "Map",
+  size: ({ view }) => (view.mGrid ? [32, 32] : null),
+  draw(ctx, { view }, px) {
+    view.mGrid.forEach((wall, i) => { if (wall) ctx.fillRect(i % 32, Math.floor(i / 32), 1, 1); });
+    ctx.lineWidth = 2 * px;
+    ctx.strokeRect(view.mX - 0.5, view.mY - 0.5, 1, 1);
+  },
+}];
+```
+
+`mj web <app> out/app.html --build --debug` then has a **Map** tab, drawn again after each frame of the app. Scroll or pinch to zoom, drag to move, and **Fit** shows all of it again. The corner gives the position under the pointer.
+
+- `size` is the width and height of your world, in any unit: cells, metres or pixels. Return `null` while there is nothing to show, such as on a title screen.
+- `draw` gets a [canvas context](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D) in that unit, and `px`, the size of one pixel of the page in it.
+- Both get the app's `view`, `delegate` and `app`, `views` with every open view, and `module("Name")`. Fields go by their name in the source, private ones too. Numbers, strings, arrays and byte arrays are JavaScript's own, a `Dictionary` is a `Map`, and a bitmap is a picture for `ctx.drawImage`.
+- A tab only reads the app, so it can't change its state or its timing. It can't call the app's methods. The compiler replaces many constants with their numbers, so write those again in the file.
+- A field that isn't there, or any other error, shows in the tab. A release build cuts the names of fields, so use a debug build.
+- The file can't import others. It runs in the page as code, so open a stranger's page with the same care as any other.
+
+[Duat's map](demos/duat/devtools.js) shows doors, secret walls and each demon's health. [Firebridge's wide view](demos/firebridge/devtools.js) shows what is about to come on screen, drawn with the game's own bitmaps.
 
 ### Send an agent what you saw: `mj replay`
 

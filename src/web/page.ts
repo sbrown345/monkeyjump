@@ -2,6 +2,7 @@ import type { Simulator } from "../sim/sim.ts";
 import type { NotificationLaunch } from "../toybox/background.ts";
 import { agentTools, offerTools } from "./agent.ts";
 import { Clip, homeScreenIcon, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
+import { openAppTabs } from "./debug/app-tabs.ts";
 import { DebugPanel } from "./debug/debugger.ts";
 import { h } from "./debug/dom.ts";
 import { Gamepads } from "./gamepad.ts";
@@ -69,6 +70,7 @@ const packed = beside ?? fromBase64(build.text);
 const player = await openAside(packed);
 const { info } = player;
 const { profile, kind } = info;
+const appTabs = info.debug?.tabs === undefined ? [] : await openAppTabs(info.debug.tabs);
 const keys = pageKeys(info.keys);
 
 for (const [name, px] of [["--wide", profile.width], ["--tall", profile.height]] as const) document.documentElement.style.setProperty(name, String(px));
@@ -131,6 +133,7 @@ const debug = info.debug && new DebugPanel({
   sensors: { profile, tilt, reads: info.tilt, readsHeading: info.heading, turn: (deg) => simulate.turn("heading", String(deg)), play: (samples) => act(selected, "motion", samples), screen: () => selected.screen, values: simulate.root },
   freshTest: player.forTests,
   sleepingFace: kind === "face" && profile.display === "amoled" ? sleepingFace : undefined,
+  appTabs,
 });
 let startedAt = 0;
 let tickedAt = performance.now();

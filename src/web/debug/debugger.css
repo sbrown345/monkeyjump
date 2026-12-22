@@ -258,6 +258,11 @@
 #mj-devtools figure canvas { width: auto; height: auto; max-width: 150px; max-height: 110px; border-radius: 4px; background: repeating-conic-gradient(#262a2f 0 25%, #1c1f23 0 50%) 0 0/10px 10px; }
 #mj-devtools figcaption { overflow-wrap: anywhere; font-size: 10px; color: #8d939b; }
 
+#mj-devtools .app-tab { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+#mj-devtools .app-tab .stage { background: #141414; }
+#mj-devtools .app-tab canvas { position: absolute; width: 100%; height: 100%; pointer-events: none; }
+#mj-devtools .app-tab .hint { position: relative; pointer-events: none; }
+#mj-devtools .app-tab .foot small { padding: 0 9px; font-variant-numeric: tabular-nums; white-space: pre; }
 #mj-devtools .memory { display: grid; grid-template-rows: auto 1fr; }
 #mj-devtools .meter { display: flex; height: 16px; margin: 0 12px 8px; overflow: hidden; border-radius: 5px; background: #2a2e34; }
 #mj-devtools .meter i { box-shadow: inset -1px 0 #0d0f12; }

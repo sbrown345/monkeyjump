@@ -115,7 +115,7 @@ function shortNames(paths: string[]): Map<string, string> {
   }));
 }
 
-function debugInfo({ prg, profile }: Simulator, { tests, noSource, ciq = profile.ciqVersion }: WebExportOptions): AppInfo["debug"] {
+function debugInfo({ prg, profile }: Simulator, { tests, noSource, page, ciq = profile.ciqVersion }: WebExportOptions): AppInfo["debug"] {
   const names = shortNames([...new Set([...prg.lines, ...(tests?.prg.lines ?? [])].map((l) => l.file))]);
   const named = (lines: Prg["lines"]) => lines.map((l) => ({ ...l, file: names.get(l.file)! }));
   const lines = named(prg.lines);
@@ -124,6 +124,7 @@ function debugInfo({ prg, profile }: Simulator, { tests, noSource, ciq = profile
     lines,
     locals: prg.locals,
     ...(!noSource && { lint: lint({ ...prg, lines }, { ciq, profile }) }),
+    ...(!noSource && page?.devtools !== undefined && { tabs: page.devtools }),
     ...(tests && { tests: { lines: named(tests.prg.lines), run: tests.run } }),
   };
 }

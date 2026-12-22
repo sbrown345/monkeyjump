@@ -31,7 +31,7 @@ export class TimeTab {
       this.draw();
     };
     this.flame.addEventListener("wheel", (e) => { e.preventDefault(); move(e.offsetX, Math.exp(e.deltaY * 0.0015), e.deltaX); }, { passive: false });
-    onPanAndPinch(this.flame, move, tap);
+    onPanAndPinch(this.flame, (at, zoom, slide) => move(at.x, zoom, slide.x), tap);
   }
 
   stopped() { this.timeline.study(); }

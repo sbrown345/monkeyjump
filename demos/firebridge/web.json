@@ -9,5 +9,6 @@
     "touch": "Tap to shoot"
   },
   "background": "#17110f",
-  "accent": "#ff8a3d"
+  "accent": "#ff8a3d",
+  "devtools": "devtools.js"
 }

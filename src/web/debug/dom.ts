@@ -60,11 +60,13 @@ export function onEdit(on: HTMLElement, edit: (e: MouseEvent) => void) {
   on.addEventListener("dblclick", (e) => { if (!tapped) edit(e); });
 }
 
+export interface Spot { x: number; y: number }
+
 // Drags along with one finger or the mouse, and zooms about the middle of two fingers. A press that did neither is a tap.
-export function onPanAndPinch(on: HTMLElement, move: (atPx: number, zoom: number, slidePx: number) => void, tap: (e: PointerEvent) => void) {
-  const fingers = new Map<number, { x: number; y: number }>();
+export function onPanAndPinch(on: HTMLElement, move: (at: Spot, zoom: number, slide: Spot) => void, tap: (e: PointerEvent) => void) {
+  const fingers = new Map<number, Spot>();
   let moved = false;
-  const middle = () => { const all = [...fingers.values()]; return all.reduce((sum, f) => sum + f.x, 0) / all.length; };
+  const middle = (): Spot => { const all = [...fingers.values()], of = (axis: keyof Spot) => all.reduce((sum, f) => sum + f[axis], 0) / all.length; return { x: of("x"), y: of("y") }; };
   const apart = () => { const [a, b] = [...fingers.values()]; return a && b ? Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) : 1; };
   on.addEventListener("pointerdown", (e) => {
     if (!fingers.size) moved = false;
@@ -73,11 +75,12 @@ export function onPanAndPinch(on: HTMLElement, move: (atPx: number, zoom: number
   });
   on.addEventListener("pointermove", (e) => {
     const was = fingers.get(e.pointerId);
-    if (!was || (!moved && fingers.size === 1 && Math.abs(e.offsetX - was.x) < DRAG_PX)) return;
+    if (!was || (!moved && fingers.size === 1 && Math.hypot(e.offsetX - was.x, e.offsetY - was.y) < DRAG_PX)) return;
     moved = true;
     const middleWas = middle(), apartWas = apart();
     fingers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
-    move(middle(), apartWas / apart(), middleWas - middle());
+    const at = middle();
+    move(at, apartWas / apart(), { x: middleWas.x - at.x, y: middleWas.y - at.y });
   });
   on.addEventListener("pointerup", (e) => { if (fingers.delete(e.pointerId) && !moved) tap(e); });
   on.addEventListener("pointercancel", (e) => fingers.delete(e.pointerId));

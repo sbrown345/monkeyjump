@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
@@ -8,13 +8,16 @@ import { Session } from "../src/session.ts";
 import type { FrameRec } from "../src/sim/sim.ts";
 import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
 import { foldSmall, heapUse } from "../src/web/debug/heap.ts";
+import { readAppTabs } from "../src/web/debug/app-tabs.ts";
+import { liveApp } from "../src/web/debug/live-app.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
 import { CODE, costsAgainst, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
 import { evaluate, pathTo, reading, text } from "../src/web/debug/values.ts";
 import { packWebApp } from "../src/web/export.ts";
+import { readSettings } from "../src/web/settings.ts";
 import { launcher } from "../src/web/launch.ts";
 import { Deck, screenHash } from "../src/web/tape.ts";
-import type { Value } from "../src/vm/values.ts";
+import { MDict, MFloat, MLong, type Value } from "../src/vm/values.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-devtools-test-"));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
@@ -154,4 +157,59 @@ test("going back keeps the frames that came later in the timeline until the app 
   expect(track.of(now, true).frames.map((f) => f.n)).toEqual(Array.from({ length: frames }, (_, i) => i + 1));
   track.forget();
   expect(track.of(now, true).frames.length).toBe(5);
+});
+
+test("an app's own tab reads its fields as JavaScript values, and can't change them", () => {
+  const { sim, run } = open();
+  run(350);
+  const { view, views } = liveApp(sim, () => "picture") as { view: Record<string, unknown>; views: unknown[] }, frames = evaluate(sim, "view.frames", new Map());
+  expect(view.frames).toBe(frames as number);
+  expect(typeof view.lastKey).toBe("string");
+  expect(views).toEqual([view]);
+  expect("frames" in view).toBe(true);
+  expect(Object.keys(view)).toContain("lastKey");
+  expect("mGone" in view).toBe(false);
+  expect(() => view.mGone).toThrow(/BasicView has no mGone\. It has .*frames/);
+  expect(() => { view.frames = 3; }).toThrow("can only read the app");
+  expect(evaluate(sim, "view.frames", new Map())).toBe(frames);
+});
+
+test("lists, dictionaries and pictures reach a tab as JavaScript's own", () => {
+  const { sim, run } = open();
+  run(350);
+  const { vm } = sim, view = sim.views.at(-1)!.view, slot = [...view.f.keys()][0]!, dict = new MDict(), inner = new Uint8Array([1, 2]);
+  const loop: Value[] = [new MFloat(1.5), new MLong(7n), inner as unknown as Value, dict, view];
+  loop.push(loop);
+  dict.put("hp", 3);
+  view.f.set(slot, loop);
+  const live = liveApp(sim, () => "picture") as { view: Record<string, unknown[]> }, list = live.view[vm.symName(slot).replace(/^.*\$/, "")]!;
+  expect(list.slice(0, 3)).toEqual([1.5, 7, new Uint8Array([1, 2])]);
+  expect((list[3] as Map<string, number>).get("hp")).toBe(3);
+  expect(list[4]).toBe(live.view);
+  expect(list[5]).toBe(list);
+  (list[2] as Uint8Array)[0] = 9;
+  expect(inner[0]).toBe(1);
+});
+
+test("devtools.js says what is wrong with it", async () => {
+  expect((await readAppTabs('export default [{ name: "Map", size: () => null, draw() {} }]')).map((t) => t.name)).toEqual(["Map"]);
+  expect(readAppTabs("export const Map = 1")).rejects.toThrow("has to export a list of tabs");
+  expect(readAppTabs('export default [{ name: "Map" }]')).rejects.toThrow("needs a name, a size() and a draw()");
+  const tab = '{ name: "Map", size() {}, draw() {} }';
+  expect(readAppTabs(`export default [${tab}, ${tab}]`)).rejects.toThrow("two tabs are called Map");
+});
+
+test("web.json names the app's tabs, and only a page with its source carries them", () => {
+  const app = join(tmp, "own-tabs"), file = join(app, "web.json"), script = "export default []";
+  mkdirSync(app);
+  writeFileSync(join(tmp, "yours.js"), script);
+  const read = (name: string, source = script) => { writeFileSync(join(app, "devtools.js"), source); writeFileSync(file, JSON.stringify({ devtools: name })); return readSettings(file); };
+  const page = read("devtools.js"), { sim } = new Session(prg, { logFile: false });
+  const tabsOf = (o: object) => unpackApp(packWebApp(sim, { title: "basic", page, garminFonts: true, ...o }).app).info.debug?.tabs;
+  expect([tabsOf({ debug: true }), tabsOf({ debug: true, noSource: true }), tabsOf({})]).toEqual([script, undefined, undefined]);
+  expect(() => read("../yours.js")).toThrow("outside the app's folder");
+  expect(() => read("none.js")).toThrow("there is no");
+  expect(() => read("web.json")).toThrow('"devtools" takes a .js file');
+  expect(() => read("devtools.js", 'import x from "../yours.js"; export default [x]')).toThrow("imports ../yours.js");
+  expect(() => read("devtools.js", "export default [")).toThrow();
 });

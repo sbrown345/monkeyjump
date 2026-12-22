@@ -10,5 +10,6 @@
     "touch": "Tap a side to turn, tap the middle to strike, drag to look"
   },
   "background": "#15120c",
-  "accent": "#e6b450"
+  "accent": "#e6b450",
+  "devtools": "devtools.js"
 }

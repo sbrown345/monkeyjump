@@ -47,7 +47,7 @@ export function modules(sim: Simulator): MModule[] {
 // A breakpoint's condition can run thousands of times in a callback, so finding a field by name is remembered per class.
 const fieldIds = new WeakMap<MClass, Map<string, number>>();
 
-function member({ vm }: Simulator, v: Value, name: string): Place | undefined {
+export function member({ vm }: Simulator, v: Value, name: string): Place | undefined {
   if (v instanceof MModule) {
     const found = variables(v).find(([k]) => plain(vm.symName(k)) === name);
     return found && moduleField(vm, v, found[0]);
@@ -66,7 +66,7 @@ function openObjects(sim: Simulator): Map<string, () => Value> {
   return new Map<string, () => Value>([["view", () => top?.view ?? null], ["delegate", () => top?.delegate ?? null], ["app", () => sim.app as Value]]);
 }
 
-function moduleNamed(sim: Simulator, name: string): MModule | undefined {
+export function moduleNamed(sim: Simulator, name: string): MModule | undefined {
   return [...sim.vm.moduleByOffset.values()].findLast((m) => m.name === name);
 }
 

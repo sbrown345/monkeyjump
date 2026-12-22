@@ -4,6 +4,7 @@ import type { NotificationLaunch } from "../../toybox/background.ts";
 import type { AppInfo } from "../bundle.ts";
 import type { Seat } from "../seat.ts";
 import type { Action, Deck, Entry, Moment } from "../tape.ts";
+import { type AppTab, AppTabView } from "./app-tabs.ts";
 import { type HeldBitmap, heldBitmaps } from "./bitmaps.ts";
 import { download, fileName } from "../capture.ts";
 import { ChecksTab } from "./checks.ts";
@@ -41,7 +42,8 @@ const PHONE_SHARE = 0.55;
 const AFTER_TOUCH_MS = 500;
 const SAVED = "mj-devtools-dock";
 const TABS = { elements: "Elements", console: "Console", sources: "Sources", network: "Network", recorder: "Recorder", performance: "Performance", memory: "Memory", layers: "Layers", application: "Application", storage: "Storage", sensors: "Sensors", tests: "Tests", checks: "Checks" } as const;
-type TabName = keyof typeof TABS;
+type TabName = keyof typeof TABS | `app:${string}`;
+type PerTab<T> = Record<keyof typeof TABS, T> & Record<TabName, T | undefined>;
 
 export interface PageHooks {
   info: AppInfo;
@@ -57,6 +59,7 @@ export interface PageHooks {
   sensors: SensorHooks;
   freshTest: (() => Simulator) | undefined;
   sleepingFace: (() => Simulator) | undefined;
+  appTabs: AppTab[];
 }
 
 type Side = "right" | "bottom";
@@ -65,8 +68,7 @@ interface Dock { side?: Side; right?: number; bottom?: number; tab: TabName }
 function savedDock(): Dock {
   const usual: Dock = { tab: "elements" };
   try {
-    const saved = { ...usual, ...JSON.parse(localStorage.getItem(SAVED) ?? "{}") as Partial<Dock> };
-    return saved.tab in TABS ? saved : usual;
+    return { ...usual, ...JSON.parse(localStorage.getItem(SAVED) ?? "{}") as Partial<Dock> };
   } catch {
     return usual;
   }
@@ -82,8 +84,9 @@ export class DebugPanel {
   private treeAt = 0;
   private stepping = false;
   private dock = savedDock();
-  private tabs: Record<TabName, HTMLButtonElement>;
-  private bodies: Record<TabName, HTMLElement>;
+  private tabs: PerTab<HTMLButtonElement>;
+  private bodies: PerTab<HTMLElement>;
+  private appTabs: Map<TabName, AppTabView>;
   private pickButton: HTMLButtonElement;
   private freezeButton: HTMLButtonElement;
   private held: { at: number; map: Map<Canvas, HeldBitmap> } | null = null;
@@ -154,19 +157,21 @@ export class DebugPanel {
       save: (wrong) => this.save(wrong), text: (wrong) => this.report(wrong),
     });
     this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body, storage: this.storage.body, sensors: this.sensors.body, network: h("div", { className: "network values" }, network), recorder: this.history.body, tests: this.tests.body, checks: this.checks.body };
-    const names = Object.keys(TABS) as TabName[];
-    this.tabs = Object.fromEntries(names.map((n) => [n, button(TABS[n], () => this.go(n))])) as Record<TabName, HTMLButtonElement>;
+    this.appTabs = new Map(page.appTabs.map((tab) => [`app:${tab.name}`, new AppTabView(tab, sim)]));
+    for (const [n, tab] of this.appTabs) this.bodies[n] = tab.body;
+    const names: [TabName, string][] = [...page.appTabs.map(({ name }): [TabName, string] => [`app:${name}`, name]), ...Object.entries(TABS) as [keyof typeof TABS, string][]];
+    this.tabs = Object.fromEntries(names.map(([n, text]) => [n, button(text, () => this.go(n))])) as PerTab<HTMLButtonElement>;
     this.tabs.network.hidden = !network;
     this.tabs.tests.hidden = !lint && !page.freshTest;
     this.tabs.checks.hidden = !lint && !page.sleepingFace;
-    if (this.tabs[this.dock.tab].hidden) this.dock.tab = "elements";
+    if (this.tabs[this.dock.tab]?.hidden ?? true) this.dock.tab = "elements";
     const speeds = ([["1×", 1], ["¼×", 1 / 4], ["1/20×", 1 / 20]] as const).map(([text, speed]) => button(text, (b) => { this.speed = speed; for (const other of speeds) other.ariaPressed = String(other === b); this.freeze(false); }, "How fast the watch's clock runs"));
     speeds[0]!.ariaPressed = "true";
     this.pickButton = iconButton("pick", "Point at something on the watch to inspect it", () => this.pick(!overlay.picking));
     this.freezeButton = iconButton("pause", "Pause or play (F8)", () => this.play());
     const dockAt = (side: Side) => iconButton(side, `Dock to the ${side}`, () => { this.dock.side = side; this.place(); });
     const edge = h("div", { className: "edge" });
-    this.nav = h("nav", {}, ...names.map((n) => this.tabs[n]));
+    this.nav = h("nav", {}, ...Object.values(this.tabs));
     this.root = h("div", { id: "mj-devtools", hidden: true }, edge,
       h("div", { className: "top" }, this.pickButton, this.nav, h("span", { className: "gap" }), h("span", { className: "docks" }, dockAt("bottom"), dockAt("right")), iconButton("close", "Close", () => this.toggle())),
       h("div", { className: "second" }, this.freezeButton, iconButton("frame", "Next frame (F9)", () => this.next()), h("span", { className: "speeds" }, ...speeds), renderingMenu(overlay, () => overlay.show(tools.shot()))),
@@ -353,7 +358,11 @@ export class DebugPanel {
     void this.tests.run();
   }
 
-  frame() { if (this.on && this.dock.tab === "sensors") this.sensors.show(); }
+  frame() {
+    if (!this.on) return;
+    if (this.dock.tab === "sensors") this.sensors.show();
+    this.appTabs.get(this.dock.tab)?.frame();
+  }
 
   follow(screen: HTMLCanvasElement) {
     this.tools.overlay.follow(screen);
@@ -384,7 +393,7 @@ export class DebugPanel {
   private go(tab: TabName) {
     const { dock } = this;
     dock.tab = tab;
-    for (const n of Object.keys(TABS) as TabName[]) { this.bodies[n].hidden = n !== tab; this.tabs[n].ariaPressed = String(n === tab); }
+    for (const n of Object.keys(this.tabs) as TabName[]) { this.bodies[n]!.hidden = n !== tab; this.tabs[n]!.ariaPressed = String(n === tab); }
     this.showTab();
     this.shown = -1;
     this.treeAt = 0;
@@ -395,7 +404,7 @@ export class DebugPanel {
   }
 
   private showTab() {
-    const { nav } = this, on = this.tabs[this.dock.tab];
+    const { nav } = this, on = this.tabs[this.dock.tab]!;
     nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
   }
 

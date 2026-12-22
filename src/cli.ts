@@ -64,6 +64,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  DevTools to the page, with the app's source and its
                                                  (:test) functions in it; --tests also runs them at once,
                                                  and --debug --no-source leaves both out.
+                                                 "devtools" in web.json adds the app's own tabs.
                                                  --split puts the app in a file beside the page, so a big
                                                  one opens at once and shows how far it has loaded
                                                  --webmcp offers the page's controls to an AI agent as
@@ -707,6 +708,7 @@ async function main() {
         if (made.microphone === "recording") console.log("the page's microphone hears your --mic recording, and anyone with the page can take that file out of it");
         if (made.microphone === "silent") console.log("the app can record, and the page's microphone hears silence: --mic voice.wav gives it a recording");
         if (made.sourceFiles) console.log(`the page holds your source code (${made.sourceFiles} ${made.sourceFiles === 1 ? "file" : "files"}) for its DevTools: for a page to publish, add --no-source, or leave out --debug and --tests`);
+        if (flags["no-source"] && saved.devtools !== undefined) console.log("the app's own DevTools tabs stay out with --no-source");
         if (made.hiddenTilt && !flags.debug) console.log("the app reads the accelerometer: --tilt puts a tilt control on the page, and --debug has one in DevTools");
         if (made.watches) console.log("warning: the page can link two watches over a simulated ANT radio, which nobody has compared with two real watches");
         for (const f of made.standIns) console.log(`${f.font} is Garmin's, so the page draws it with ${f.drawnWith} (text keeps its height, and digits their width)`);

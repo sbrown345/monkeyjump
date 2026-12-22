@@ -58,7 +58,7 @@ export class TimelineView {
       this.look({ from: at - (at - from) * k + slide, to: at + (to - at) * k + slide });
     };
     near.addEventListener("wheel", (e) => { e.preventDefault(); move(e.offsetX, Math.exp(e.deltaY * 0.0015), e.deltaX); }, { passive: false });
-    onPanAndPinch(near, move, (e) => this.pick(this.under(e.offsetX), false));
+    onPanAndPinch(near, (at, zoom, slide) => move(at.x, zoom, slide.x), (e) => this.pick(this.under(e.offsetX), false));
     near.addEventListener("pointermove", (e) => { if (!near.hasPointerCapture(e.pointerId)) this.point(e.offsetX, e.offsetY); });
     near.addEventListener("pointerleave", () => { this.tip.textContent = ""; });
     const jump = (e: PointerEvent) => {

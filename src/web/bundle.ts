@@ -13,6 +13,7 @@ interface DebugInfo {
   locals: LocalVar[];
   lint?: Finding[];
   tests?: { lines: LineEntry[]; run: boolean };
+  tabs?: string;
 }
 
 export interface AppInfo extends AppFacts {

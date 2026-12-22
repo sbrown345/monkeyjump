@@ -37,6 +37,20 @@ An agent that can drive a browser can debug a running app in an `mj web --debug`
 
 `mj run` does the same without a browser: `break Game.mc:120 if view.mHp < 0`, `timeline on`, `--trace`.
 
+## A tab of the app's own
+
+When the user wants to see more than the watch shows, such as where the player is on the whole map or level, add `"devtools": "devtools.js"` to the app's `web.json` and write that file beside it. The app needs no change, because the file reads its live fields:
+
+```js
+export default [{
+  name: "Level",
+  size: ({ view }) => (view.mWorld ? [view.mWorld.mWidth, view.mWorld.mHeight] : null),
+  draw(ctx, { view }, px) { ctx.fillRect(view.mWorld.mHeroX - 8, view.mWorld.mHeroY - 16, 16, 16); },
+}];
+```
+
+`ctx` is a browser canvas in the units of `size`, and `px` is one screen pixel in them. Bitmaps in fields work with `ctx.drawImage`. Constants are numbers in the build, so repeat them in the file. Export with `mj web . out/app.html --build --debug`: the tab comes first in DevTools, and shows any error in the script.
+
 ## A report from a page
 
 DevTools in an `mj web --debug` page records every input. Its **Recorder** tab saves a zip: `REPORT.md` (what the player did and said, the frame's draw calls, the app's objects), `screen.png`, and the recording.

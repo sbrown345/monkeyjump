@@ -29,6 +29,7 @@ export interface PageSettings {
   web?: string;
   tilt?: boolean;
   webmcp?: boolean;
+  devtools?: string;
 }
 
 export function watchCount(name: string, value: unknown): 1 | 2 {
@@ -53,16 +54,28 @@ export function ownRoutes(settingsFile: string, routes: string): string {
   return path;
 }
 
+function ownFile(settingsFile: string, setting: string, name: string): string {
+  const path = resolve(dirname(settingsFile), name);
+  if (!existsSync(path)) throw new Error(`"${setting}" names ${name}, and there is no ${path}`);
+  if (!isOwn(settingsFile, path)) throw new Error(`"${setting}" names ${name}, which is outside the app's folder`);
+  return path;
+}
+
+function tabsScript(settingsFile: string, name: string): string {
+  if (extname(name) !== ".js") throw new Error(`"devtools" takes a .js file (got ${name})`);
+  const source = readFileSync(ownFile(settingsFile, "devtools", name), "utf8"), [needs] = new Bun.Transpiler({ loader: "js" }).scanImports(source);
+  if (needs) throw new Error(`"devtools" names ${name}, which imports ${needs.path}: the page takes one file, so put everything in it`);
+  return source;
+}
+
 const PICTURES: Record<string, string> = { ".png": "png", ".svg": "svg+xml", ".webp": "webp", ".gif": "gif", ".jpg": "jpeg", ".jpeg": "jpeg" };
 const LARGEST_ICON_KB = 100;
 
 export function pictureUrl(settingsFile: string, picture: string): string {
   if (/^data:image\/[\w+.-]+;base64,[\w+/=]+$/.test(picture)) return picture;
-  const path = resolve(dirname(settingsFile), picture), type = PICTURES[extname(path).toLowerCase()];
+  const type = PICTURES[extname(picture).toLowerCase()];
   if (!type) throw new Error(`"icons" takes ${Object.keys(PICTURES).join(", ")} files (got ${picture})`);
-  if (!existsSync(path)) throw new Error(`"icons" names ${picture}, and there is no ${path}`);
-  if (!isOwn(settingsFile, path)) throw new Error(`"icons" names ${picture}, which is outside the app's folder`);
-  const bytes = readFileSync(path);
+  const bytes = readFileSync(ownFile(settingsFile, "icons", picture));
   if (bytes.length > LARGEST_ICON_KB * 1024) throw new Error(`"icons" names ${picture}, which is ${Math.ceil(bytes.length / 1024)} KB: an icon is drawn about 24 pixels high, so keep it under ${LARGEST_ICON_KB} KB`);
   return `data:image/${type};base64,${bytes.toString("base64")}`;
 }
@@ -150,6 +163,7 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown, file: str
   web: (v) => text("web", v),
   tilt: (v) => yesOrNo("tilt", v),
   webmcp: (v) => yesOrNo("webmcp", v),
+  devtools: (v, file) => tabsScript(file, text("devtools", v)),
 };
 
 export function readSettings(file: string): PageSettings {

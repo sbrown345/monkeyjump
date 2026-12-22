@@ -6,7 +6,7 @@ import { readManifest } from "./project.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const DEMOS = join(ROOT, "demos");
-const APP_FILE = /^(?:manifest.*\.xml|.*\.jungle|web\.json|perf\.json|.*\.mj)$/;
+const APP_FILE = /^(?:manifest.*\.xml|.*\.jungle|web\.json|devtools\.js|perf\.json|.*\.mj)$/;
 const APP_FOLDER = /^(?:source|resources)/;
 const OUTSIDE_FOLDER = /\.\.\/([^;\s]+)/g;
 
