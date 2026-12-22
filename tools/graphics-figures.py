@@ -1,6 +1,7 @@
 import colorsys
 import json
 import math
+import re
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -137,12 +138,15 @@ def light_ridges():
     save("light-ridges", frames, 85)
 
 
-def direction_map():
+def relief_codes():
     rows = [np.asarray(Image.open(ROOT / f"demos/sunflower/resources/Relief{y}.png").convert("RGB")).astype(float) for y in range(0, 466, 39)]
     rgb = np.concatenate(rows)[:SCREEN]
-    code = (np.rint(rgb[..., 0] * 7 / 255) * 32 + np.rint(rgb[..., 1] * 7 / 255) * 4 + np.rint(rgb[..., 2] / 85)).astype(int)
+    return (np.rint(rgb[..., 0] * 7 / 255) * 32 + np.rint(rgb[..., 1] * 7 / 255) * 4 + np.rint(rgb[..., 2] / 85)).astype(int)
+
+
+def direction_map():
     table = [colorsys.hsv_to_rgb((v % 16) / 16, min(1, v // 16 / 6), 0.96) for v in range(256)]
-    return Image.fromarray((np.array(table)[code] * 255).astype(np.uint8))
+    return Image.fromarray((np.array(table)[relief_codes()] * 255).astype(np.uint8))
 
 
 def light_recipe():
@@ -281,7 +285,7 @@ def walk_effects():
     sides = []
     for i in range(14, 74, 2):
         real = frame("astra-mask-on", i)
-        x, y, size = info["notes"][i]
+        x, y, size, _ = info["notes"][i]
         naive = real.copy()
         naive.alpha_composite(Image.fromarray(sprites[i]).resize((size, size), Image.Resampling.BILINEAR), (x, y))
         sides.append((naive, real))
@@ -357,7 +361,167 @@ def lab_paint():
     save("lab-paint", frames, 65)
 
 
-FIGURES = [thumbnails, light_compare, light_ridges, light_recipe, camera_parallax, camera_layers, camera_floor, walk_loading, walk_effects, walk_rain, lab_layers, lab_paint]
+def unpack(colour):
+    return colour >> 16 & 255, colour >> 8 & 255, colour & 255
+
+
+def how_numbers():
+    codes = relief_codes()
+    left, top, n, cell = 246, 92, 9, 42
+    notes = clip("sunflower-palette")[1]["notes"]
+    frames = []
+    for i in range(48):
+        image, draw = card(1200, 560)
+        palette = [unpack(c) for c in notes[i]]
+        for y in range(n):
+            for x in range(n):
+                code = codes[top + y, left + x]
+                box = (32 + x * cell, 32 + y * cell, 32 + (x + 1) * cell - 2, 32 + (y + 1) * cell - 2)
+                draw.rectangle(box, fill=palette[code])
+                ink = "#0d1524" if sum(palette[code]) > 330 else TEXT
+                draw.text((box[0] + 20, box[1] + 20), str(code), font=font(19, True), fill=ink, anchor="mm")
+        for code, colour in enumerate(palette):
+            x, y = 456 + code % 16 * 18, 77 + code // 16 * 18
+            draw.rectangle((x, y, x + 15, y + 15), fill=colour)
+        x0, y0, size = 790, 32, 376
+        put(image, watch(frame("sunflower-palette", i), size), x0, y0)
+        s = size / SCREEN
+        draw.rectangle((x0 + left * s - 5, y0 + top * s - 5, x0 + (left + n) * s + 5, y0 + (top + n) * s + 5), outline=PINK, width=4)
+        for x, title, detail, colour in [(221, "Pixels hold numbers", "never change", CYAN), (599, "256 colours", "rewritten every frame", GOLD), (978, "The picture repaints", "in one stamp", TEXT)]:
+            words(draw, x, 434, title, 33, bold=True)
+            words(draw, x, 484, detail, 28, colour)
+        words(draw, 429, 200, "+", 44, MUTED, True)
+        words(draw, 767, 200, "=", 44, MUTED, True)
+        frames.append(image)
+    save("how-numbers", frames, 85)
+
+
+GROUPS = ["#ff7a7a", "#ffb055", "#ffe267", "#93e87c", "#5fe3d0", "#6db4ff", "#a693ff", "#ff8fd6"]
+
+
+def brush_rows():
+    source = (ROOT / "demos/atelier-lab/source/Study.mc").read_text()
+    rows = []
+    for body in re.findall(r"return \[(.*?)\];", source):
+        groups = [g.ljust(80) for g in re.findall(r'"([^"]*)"', body)]
+        rows.append("".join(max(column) for column in zip(*groups)))
+    return rows
+
+
+# The compiled font trims the 8 pixel marks to its 6 pixel cell.
+BRUSH_CELL = 6
+
+
+def brush_mark(letter, size, colour):
+    sheet = Image.open(ROOT / "demos/atelier-lab/resources/brush.png").convert("RGBA").getchannel("A")
+    k = ord(letter) - 65
+    mask = sheet.crop((k * 8, 0, k * 8 + BRUSH_CELL, BRUSH_CELL)).resize((size, size), Image.Resampling.NEAREST)
+    mark = Image.new("RGBA", (size, size), colour)
+    mark.putalpha(mask)
+    return mark
+
+
+def how_font():
+    text = brush_rows()
+    alpha = clip("lab-relief")[0][0][..., 3] > 0
+    row0, col0, rows, cols, step = 44, 40, 11, 20, 26
+    typed = np.zeros((SCREEN, SCREEN), bool)
+    sheet = np.asarray(Image.open(ROOT / "demos/atelier-lab/resources/brush.png").convert("RGBA"))[..., 3] > 0
+    for r in range(1, 76):
+        for c in range(1, 76):
+            k = ord(text[r][c]) - 65
+            x, y = c * 6 + r % 2 * 3, r * 6
+            typed[y:y + 6, x:x + 6] = sheet[:BRUSH_CELL, k * 8:k * 8 + BRUSH_CELL]
+    if not (typed[12:440, 12:440] == alpha[12:440, 12:440]).all():
+        raise SystemExit("The drawn brush text doesn't match the app's")
+    frames, times = [], []
+    for done in [0, *range(4, rows * cols, 7), rows * cols]:
+        image, draw = card(1200, 730)
+        words(draw, 600, 24, "In this font, every letter is a brush mark", 36, bold=True)
+        for k in range(16):
+            x = 42 + k * 70
+            draw.rounded_rectangle((x, 84, x + 62, 194), 10, fill=PANEL)
+            words(draw, x + 31, 90, chr(65 + k), 32, GROUPS[k // 2], True)
+            put(image, brush_mark(chr(65 + k), 42, GROUPS[k // 2]), x + 10, 140)
+        for x in (42, 614):
+            draw.rounded_rectangle((x, 222, x + 544, 222 + 338), 16, fill=PANEL)
+        for i in range(done):
+            r, c = divmod(i, cols)
+            letter = text[row0 + r][col0 + c]
+            colour = GROUPS[(ord(letter) - 65) // 2]
+            x, y = c * step + r % 2 * step / 2, 246 + r * (step + 1)
+            words(draw, 60 + x, y + 12, letter, 25, colour, True, "mm")
+            put(image, brush_mark(letter, 24, colour), 620 + x, y)
+        words(draw, 314, 578, "What the app types", 34, bold=True)
+        words(draw, 886, 578, "What appears", 34, GOLD, True)
+        words(draw, 600, 650, "80 lines of 80 letters cover the screen: 6,400 marks, typed once", 29, MUTED)
+        frames.append(image)
+        times.append(110)
+    times[0], times[-1] = 700, 3200
+    save("how-font", frames, times)
+
+
+def how_font_light():
+    relief = clip("lab-relief")[0][0].astype(int)
+    group = (relief[..., 2] & 7) | (relief[..., 1] & 1) << 3
+    table = np.array([(23, 35, 58), *(unpack(int(c[1:], 16)) for c in GROUPS)], np.uint8)
+    coloured = Image.fromarray(table[np.where(relief[..., 3] > 0, group, 0)]).crop((7, 7, 473, 473))
+    info = clip("lab-whole")[1]
+    frames = []
+    for i in range(0, 90, 2):
+        if info["times"][i] - info["times"][0] > 2_244_000:
+            break
+        image, draw = card(1200, 560)
+        put(image, tile(coloured, (163, 163, 303, 303), 376, 376), 32, 32)
+        for k in range(8):
+            y = 40 + k * 46
+            put(image, brush_mark(chr(65 + 2 * k), 30, GROUPS[k]), 462, y)
+            put(image, brush_mark(chr(66 + 2 * k), 30, GROUPS[k]), 502, y)
+            draw.rounded_rectangle((548, y + 5, 736, y + 27), 11, fill=PANEL)
+            glow = (info["notes"][i][k + 1] >> 16 & 248) / 80
+            if glow > 0.12:
+                draw.rounded_rectangle((548, y + 5, 548 + 188 * min(1, glow), y + 27), 11, fill="#fff0c4")
+        put(image, tile(frame("lab-whole", i), (163, 163, 303, 303), 376, 376), 792, 32)
+        for x, title, detail, colour in [(220, "The typed marks", "never change", CYAN), (599, "8 brightnesses", "rewritten every frame", GOLD), (980, "On the watch", "light seems to turn", TEXT)]:
+            words(draw, x, 434, title, 33, bold=True)
+            words(draw, x, 484, detail, 28, colour)
+        frames.append(image)
+    save("how-font-light", frames, 65)
+
+
+def how_slices():
+    sprites, info = clip("astra-mask-sprite")[0], clip("astra-mask-on")[1]
+    frames = []
+    for i in range(14, 74, 2):
+        px, py, size, mask = info["notes"][i]
+        image, draw = card(1200, 560)
+        side = 376
+        explorer = Image.fromarray(sprites[i]).resize((side, side), Image.Resampling.LANCZOS)
+        ghost = explorer.copy()
+        ghost.putalpha(ghost.getchannel("A").point(lambda v: v // 6))
+        draw.rounded_rectangle((112, 32, 112 + side, 32 + side), 16, fill=PANEL)
+        put(image, ghost, 112, 32)
+        scene, s = tile(frame("astra-mask-on", i), (px - 20, py - 20, px + size + 20, py + size + 20), side, side), side / (size + 40)
+        put(image, scene, 712, 32)
+        for band in range(4):
+            span = mask >> band * 8 & 255
+            lo, hi = (span & 15) / 15, (span >> 4) / 15
+            y0, y1 = band / 4, (band + 1) / 4
+            if hi <= lo:
+                continue
+            box = (round(lo * side), round(y0 * side), round(hi * side), round(y1 * side))
+            put(image, explorer.crop(box), 112 + box[0], 32 + box[1])
+            draw.rectangle((112 + box[0], 32 + box[1], 111 + box[2], 31 + box[3]), outline=GOLD, width=3)
+            draw.rectangle((712 + (20 + lo * size) * s, 32 + (20 + y0 * size) * s, 712 + (20 + hi * size) * s, 32 + (20 + y1 * size) * s), outline=GOLD, width=3)
+        words(draw, 300, 434, "Up to four slices", 33, bold=True)
+        words(draw, 300, 484, "only the parts in gold are drawn", 28, GOLD)
+        words(draw, 900, 434, "In the scene", 33, bold=True)
+        words(draw, 900, 484, "the pillars seem to be in front", 28, MUTED)
+        frames.append(image)
+    save("how-slices", frames, 110)
+
+
+FIGURES = [thumbnails, light_compare, light_ridges, light_recipe, camera_parallax, camera_layers, camera_floor, walk_loading, walk_effects, walk_rain, lab_layers, lab_paint, how_numbers, how_font, how_font_light, how_slices]
 for figure in FIGURES:
     if len(sys.argv) == 1 or figure.__name__ in sys.argv[1:]:
         figure()

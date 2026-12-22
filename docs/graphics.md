@@ -11,7 +11,7 @@ Four demos, each built around one trick. Every moving picture below was recorded
 </tr>
 </table>
 
-All four use the same bargain. **A computer does the slow work once, and the watch does a little work every frame.** To try one, follow the [setup instructions](../README.md#quick-start), then open the demo's own page for its controls and build command.
+All four use the same bargain. **A computer does the slow work once, and the watch does a little work every frame.** [How can a watch do this?](#how-can-a-watch-do-this) opens up the tricks underneath. To try one, follow the [setup instructions](../README.md#quick-start), then open the demo's own page for its controls and build command.
 
 ## Move a light
 
@@ -97,12 +97,58 @@ You can do a lot with one finished illustration. [Atelier Lab](../demos/atelier-
 
 ![The pagoda picture separates into lake and sky, court, pagoda and branches.](../assets/graphics/lab-layers.webp)
 
-**Add moving brush marks.** The watch lays 6,400 small strokes over a painted version of the picture. The strokes are characters in a custom font, so the watch can draw a whole row as text. Each belongs to one of eight groups, and the groups brighten in turn.
+**Add moving brush marks.** The watch lays 6,400 small strokes over a painted version of the picture. The strokes are really [letters in a special font](#5-type-with-brush-marks). Each belongs to one of eight groups, and the groups brighten in turn.
 
 ![The original picture, a painted version, the moving highlights alone and the combined result.](../assets/graphics/lab-paint.webp)
 
 - **Good for:** title screens and story scenes.
 - **Limit:** a big slide would show the smears. The brush marks shimmer, but you can't aim the light. Use [Sunflower](#move-a-light) for that.
+
+## How can a watch do this?
+
+These apps never set pixels one at a time. App code on the watch is far too slow for that. What the watch does quickly is **stamp a whole picture**. The app gives one command and the watch's built-in software fills in thousands of pixels. Most of the effects above come from five ways to use a stamp.
+
+### 1. Paint by numbers
+
+A picture can store a number in each pixel instead of a colour. A separate list says which colour each number means. Change the list, and every pixel with that number changes the next time the picture is stamped.
+
+![A grid of numbered pixels, a list of 256 colours and the finished picture. The numbers stay the same while the list and the picture change.](../assets/graphics/how-numbers.webp)
+
+This is Sunflower's shading. Each number stands for a direction the paint can face. As the lamp moves, the app rewrites the 256 colours with `setPalette`. The moving sun and the waves in Atelier Astra work this way too.
+
+### 2. Darken and brighten
+
+A stamp doesn't have to cover what is under it. With `BLEND_MODE_MULTIPLY` it darkens the picture below, which makes shade. With `BLEND_MODE_ADDITIVE` it brightens the picture, which makes glints and light beams. The [Sunflower steps](#move-a-light) show the shade going on first and the glints after it.
+
+### 3. Stretch and slant
+
+`drawBitmap2` can move, resize and slant a picture while stamping it. The [cathedral floor](#move-the-camera) is 26 of these stamps. Each strip is stretched a little differently, and together they look like one floor in perspective.
+
+### 4. Cut a stamp into slices
+
+`setClip` limits a stamp to a rectangle. To put the explorer behind a pillar, the watch leaves the pillar alone and stamps only the parts of the explorer you should see. A table made on the computer lists those parts for every place the explorer can stand.
+
+![Gold boxes mark the slices of the explorer that are drawn. The hidden parts are faded on the left and missing from the scene on the right.](../assets/graphics/how-slices.webp)
+
+### 5. Type with brush marks
+
+Atelier Lab needs 6,400 small brush marks. Stamping them one by one would take 6,400 commands. But the watch is good at one job that puts many small shapes on screen with a single command, and that is **writing text**.
+
+So the demo has its own font. Where a normal font has the shape of an A, this one has a flat brush mark. B is the same mark tilted a little, and so on up to P. Type a line of letters and you get a line of brush marks.
+
+![Sixteen letters with the brush mark each one draws. Below, the app types lines of letters on the left and rows of brush marks appear on the right.](../assets/graphics/how-font.webp)
+
+The computer chose the letters so that the marks follow the edges in the painting. The app types them once, into a hidden picture. It uses one `drawText` command per colour on each line, so 640 commands cover the screen.
+
+**Then trick 1 makes them shine.** The hidden picture stores a group number from 1 to 8 for each mark. Marks in a group point almost the same way. The app never types the text again. For each frame it changes eight colours and stamps the hidden picture over the painting.
+
+![The typed marks in eight colours, eight brightness bars rising and falling, and the painting with its highlights turning.](../assets/graphics/how-font-light.webp)
+
+When the bar for the upright marks is high, upright marks light up. When the next bar rises, the light seems to turn.
+
+### The catch
+
+The watch can only vary what the computer prepared. Sunflower's lamp can go anywhere around the edge because the app knows which way the paint faces. Its petals can't bend, because nothing in the app describes them moving.
 
 ## Which one should I use?
 

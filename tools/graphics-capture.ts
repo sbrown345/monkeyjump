@@ -112,6 +112,16 @@ function sunflower() {
     });
     clip.save();
   }
+  const numbers = new App("sunflower/bin/release/Impasto.prg", "Painting", "until view.ready == true 5s; tap 76 115; frames 60");
+  const shading = new Clip("sunflower-palette");
+  for (let i = 0; i < STEPS; i++) {
+    numbers.set("until", 0);
+    numbers.float("angle", turn(i) - 2.4);
+    numbers.step();
+    shading.add(bitmapOf(numbers.get("shade")).canvas);
+    shading.notes.push(numbers.list("diffuse").map(scalar));
+  }
+  shading.save();
 }
 
 function camera() {
@@ -185,7 +195,20 @@ function lab() {
   const sway = new Clip("lab-sway");
   app.record(sway, STEPS, (i) => app.float("shift", Math.sin(turn(i))));
   sway.save();
-  app.session.run("press enter; until view.rows == 80 8s; press up; tap 5 240; frames 40");
+  app.session.run("press enter; until view.rows == 80 8s; tap 5 240; frames 40");
+  const relief = new Clip("lab-relief");
+  relief.add(bitmapOf(app.get("relief")).canvas);
+  relief.notes.push(app.list("ink").map(scalar));
+  relief.save();
+  const plain = new App("atelier-lab/bin/release/AtelierLab.prg", "Studies", "frames 110; press enter; until view.rows == 80 8s; tap 5 240; frames 40");
+  plain.list("tags").forEach(blankEveryDraw);
+  const whole = new Clip("lab-whole");
+  for (let i = 0; i < 90; i++) {
+    whole.add(plain.step(), plain.session.sim.clock);
+    whole.notes.push(plain.list("ink").map(scalar));
+  }
+  whole.save();
+  app.session.run("press up; tap 5 240; frames 40");
   for (const [name, press] of [["lab-paint", ""], ["lab-strokes", "tap 330 70; frames 40"]] as const) {
     if (press) app.session.run(press);
     const clip = new Clip(name);
@@ -213,6 +236,7 @@ function astra() {
   const walk = open(NEXT_STOP + "tap 310 270; ");
   const masked = new Clip("astra-mask-on"), sprite = new Clip("astra-mask-sprite");
   const { vm } = walk.session.sim;
+  const standing: number[] = [];
   for (let i = 0; i < 100; i++) {
     masked.add(walk.step(), walk.session.sim.clock);
     sprite.add(bitmapOf(walk.get("charBuf")).canvas, walk.session.sim.clock);
@@ -224,7 +248,13 @@ function astra() {
     const size = Math.trunc(2.1 * scale + 0.5);
     const corner = (centre: number) => Math.trunc(233.5 + centre * scale) - Math.trunc(size / 2);
     masked.notes.push([corner(x * cos + y * sin), corner(dz * ahead - depth * down), size]);
+    standing.push(scalar(vm.member(walker, vm.idOf("cell"))));
   }
+  const key = walk.number("world") * 64 + walk.number("angle");
+  standing.forEach((cell, i) => {
+    const { output } = walk.session.run(`call visibility ${key} ${cell}`)[0]!;
+    masked.notes[i]!.push(Number((output as { result: string }).result));
+  });
   masked.save();
   sprite.save();
 

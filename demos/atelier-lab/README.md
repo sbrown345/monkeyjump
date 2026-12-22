@@ -23,7 +23,7 @@ Look at the green arch below the orange tree on the right. The stone stays still
 3. Tap the upper right **Oil paint** label or press DOWN to hide the pigment. The remaining **Strokes** show which ridges are catching light. Tap again to put the colour back.
 4. Tap the upper left or press ENTER to return to the pagoda.
 
-The bake follows edges in the image to choose a direction for each brush mark. It mixes colours along the strokes and shades their raised edges. A custom bitmap font stores 16 curved marks. The watch stamps them into a reusable buffer in 80 staggered rows. The 6,400 marks share eight lighting groups. Turning the light changes just eight palette entries. This works best for small highlights on a map, embossed lettering or a painted illustration.
+The bake follows edges in the image to choose a direction for each brush mark. It mixes colours along the strokes and shades their raised edges. A custom bitmap font stores 16 curved marks ([see it typed](../../docs/graphics.md#5-type-with-brush-marks)). The watch stamps them into a reusable buffer in 80 staggered rows. The 6,400 marks share eight lighting groups. Turning the light changes just eight palette entries. This works best for small highlights on a map, embossed lettering or a painted illustration.
 
 The close-up combines the pigment and highlights in a small buffer before scaling. On the fēnix 9 Pro, scaling directly onto the picture ignores additive blending and leaves dark streaks.
 
