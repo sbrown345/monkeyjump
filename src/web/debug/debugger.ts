@@ -139,9 +139,10 @@ export class DebugPanel {
       sim, past: () => this.past(), inputs: () => this.history.inputs(),
       goTo: () => (deck.sim(0) === sim() ? (frame) => this.history.toFrame(frame) : null),
     }, tools.openSource);
-    this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null));
+    const byHand = (what: string) => { page.act("by hand", what); tools.redraw(); };
+    this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null), byHand);
     this.layers = new LayersTab(round, { freeze: tools.freeze, held: tools.held, source: (file) => tools.files.get(file), openSource: tools.openSource, hover: (draws, name) => overlay.highlight(draws, name) });
-    this.application = new ApplicationTab(sim, (what) => { page.act("by hand", what); tools.redraw(); }, new ProcessList(sim, { facts: info, act: page.act, restart: page.restart }));
+    this.application = new ApplicationTab(sim, byHand, new ProcessList(sim, { facts: info, act: page.act, restart: page.restart }));
     this.storage = new StorageTab(sim, {
       save: () => { page.act("storage", page.seat().storageNow()); page.seat().save(); },
       setting: (name, ...value) => { page.act("setting", name, ...value); page.seat().save(); },

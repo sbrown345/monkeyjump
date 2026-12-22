@@ -154,6 +154,7 @@
     "src/web/debug/console.ts": 1,
     "src/web/debug/debugger.ts": 4,
     "src/web/debug/dom.ts": 2,
+    "src/web/debug/heap.ts": 1,
     "src/web/debug/history.ts": 4,
     "src/web/debug/live-app.ts": 1,
     "src/web/debug/overlay.ts": 2,

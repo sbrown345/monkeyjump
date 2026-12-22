@@ -271,6 +271,12 @@
 #mj-devtools .wall h3 i { width: 10px; height: 10px; border-radius: 3px; }
 #mj-devtools .wall .leak { color: #f9b4ab; user-select: text; }
 #mj-devtools .wall .spent span { overflow-wrap: anywhere; }
+#mj-devtools .wall .spent.opens { cursor: pointer; }
+#mj-devtools .wall .spent.opens:hover { background: #ffffff14; }
+#mj-devtools .wall .spent.on { outline: 1px solid #8ab4f8; border-radius: 3px; }
+#mj-devtools .wall .inside { margin-top: 12px; }
+#mj-devtools .wall .inside h3 { justify-content: space-between; }
+#mj-devtools .wall .inside .tree { max-height: 340px; overflow: auto; scrollbar-color: #3b4148 transparent; }
 #mj-devtools .tiles { display: flex; flex-wrap: wrap; gap: 5px; align-items: flex-end; }
 #mj-devtools .tile { display: grid; min-width: 14px; min-height: 14px; place-items: center; background: repeating-conic-gradient(#262a2f 0 25%, #1c1f23 0 50%) 0 0/10px 10px; border-radius: 3px; outline: 2px solid transparent; opacity: .5; cursor: zoom-in; }
 #mj-devtools .tile canvas { width: auto; border-radius: 0; background: none; image-rendering: pixelated; }

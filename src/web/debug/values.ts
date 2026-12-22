@@ -26,7 +26,7 @@ const entry = (vm: VM, v: MDict, k: Value): Place => ({ name: `[${render(vm, k, 
 
 export function placesIn({ vm }: Simulator, v: Value): Place[] {
   if (v instanceof MObj) return [...v.f.keys()].map((k) => field(vm, v, k)).sort((a, b) => a.name.localeCompare(b.name));
-  if (Array.isArray(v)) return v.slice(0, MOST_KIDS).map((_, i) => element(v, i));
+  if (Array.isArray(v) || v instanceof Uint8Array) return Array.from({ length: Math.min(v.length, MOST_KIDS) }, (_, i) => element(v, i));
   if (v instanceof MDict) return v.entries().slice(0, MOST_KIDS).map(([k]) => entry(vm, v, k));
   if (v instanceof MModule) return variables(v).map(([k]) => moduleField(vm, v, k));
   return [];

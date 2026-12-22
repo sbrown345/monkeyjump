@@ -7,7 +7,7 @@ import { lint } from "../src/lint/lint.ts";
 import { Session } from "../src/session.ts";
 import type { FrameRec } from "../src/sim/sim.ts";
 import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
-import { foldSmall, heapUse } from "../src/web/debug/heap.ts";
+import { foldSmall, heapUse, pickedThings } from "../src/web/debug/heap.ts";
 import { readAppTabs } from "../src/web/debug/app-tabs.ts";
 import { liveApp } from "../src/web/debug/live-app.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
@@ -119,13 +119,17 @@ test("app memory adds up by holder and leaves the app as it was, and what leaked
   const { code, data } = sim.loadedBytes();
   expect(sum(use.kinds)).toBe(use.used - code - data - sim.mem.base);
   expect(use.holders.map((p) => p.name)).toContain("view");
+  expect(pickedThings(use, { by: "holder", name: "view" }).map((t) => t.value)).toEqual([sim.views[0]!.view]);
+  expect(pickedThings(use, { by: "holder", name: "code" })).toEqual([]);
+  for (const { name, count } of use.kinds) expect(pickedThings(use, { by: "kind", name }).length, name).toBe(count!);
 
   const leaks = await buildAsync(join(import.meta.dir, "..", "fixtures", "leaks"), { out: join(tmp, "Leak.prg") });
   if (!leaks.ok) throw new Error(leaks.raw);
   const s = new Session(leaks.prg!, { logFile: false }).start();
   s.run("wait 8s");
-  const leaked = heapUse(s.sim).holders.filter((p) => p.name.split(".")[0] === "leaked");
+  const after = heapUse(s.sim), leaked = after.holders.filter((p) => p.name.split(".")[0] === "leaked");
   expect(sum(leaked)).toBe(s.sim.leakedHeap);
+  expect(new Set(pickedThings(after, { by: "holder", name: "leaked" }).map((t) => t.kind))).toContain("PageDelegate");
 }, 60_000);
 
 test("a field too small for its own row counts towards the object that holds it", () => {

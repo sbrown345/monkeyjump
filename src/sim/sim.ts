@@ -54,7 +54,7 @@ const RENDER_ARRAY_WARNING_COUNT = 24;
 const ALLOC_CHECK_BYTES = 32 * 1024;
 const HOLDER_DEPTH = 4;
 export const LEAKED = "leaked";
-export type HeapVisitor = (holder: string, kind: string, bytes: number) => void;
+export type HeapVisitor = (holder: string, kind: string, bytes: number, value: unknown) => void;
 const TAP_US = 100_000;
 const KEY_HOLD_US = 600_000;
 const ZONE_SLIP_PX = 12;
@@ -1818,7 +1818,7 @@ export class Simulator implements SimHost {
       for (; next < queue.length; next++) {
         const v = queue[next], holder = holders[next] ?? "", bytes = visit(v, holder);
         heap += bytes;
-        if (each && bytes) each(holder, kindOf(v), bytes);
+        if (each && bytes) each(holder, kindOf(v), bytes, v);
       }
     };
     for (const [v, from] of this.roots()) push(v, from);

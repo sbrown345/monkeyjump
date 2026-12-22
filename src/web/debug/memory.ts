@@ -16,17 +16,19 @@ interface Tile {
 const poolText = (bytes: number, pool: number | undefined) => `${kb(bytes)}${pool ? ` of ${kb(pool)}` : ""}`;
 
 export class MemoryTab {
-  private heap = new HeapView();
+  private heap: HeapView;
   private wall = h("div");
   private meter = h("div", { className: "meter" });
   private head = h("div", { className: "sum" });
   private big = h("div", { className: "big", hidden: true });
-  readonly body = h("div", { className: "memory" }, h("div", {}, this.heap.head, this.head, this.meter), h("div", { className: "wall" }, this.heap.body, this.wall), this.big);
+  readonly body: HTMLElement;
   private tiles = new Map<Canvas, Tile>();
   private shape = "";
   private palette: PaletteView | null = null;
 
-  constructor(private sim: () => Simulator, private held: () => Map<Canvas, HeldBitmap>, private buildOf: (canvas: Canvas) => (() => void) | null) {
+  constructor(private sim: () => Simulator, private held: () => Map<Canvas, HeldBitmap>, private buildOf: (canvas: Canvas) => (() => void) | null, changed: (what: string) => void) {
+    this.heap = new HeapView(sim, changed);
+    this.body = h("div", { className: "memory" }, h("div", {}, this.heap.head, this.head, this.meter), h("div", { className: "wall" }, this.heap.body, this.wall), this.big);
     this.big.addEventListener("click", () => { this.big.hidden = true; this.palette = null; });
   }
 

@@ -52,7 +52,7 @@ export class ObjectTree {
   }
 
   private opens(v: Value) {
-    return v instanceof MObj ? v.f.size > 0 : v instanceof MModule || (Array.isArray(v) && v.length > 0) || (v instanceof MDict && v.size > 0);
+    return v instanceof MObj ? v.f.size > 0 : v instanceof MModule || ((Array.isArray(v) || v instanceof Uint8Array) && v.length > 0) || (v instanceof MDict && v.size > 0);
   }
 
   private toggle(row: Row) {
