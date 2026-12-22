@@ -94,6 +94,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 [data-key].down { background: var(--accent); color: var(--on-accent); }
 [data-key] b, [data-key] small { display: block; overflow-wrap: anywhere; }
 [data-key] b { font-weight: 600; }
+:is([data-key], .spot) b:has(img) { display: flex; gap: .45em; align-items: center; justify-content: center; }
+:is([data-key], .spot) img { height: 1.45em; max-width: 3em; object-fit: contain; pointer-events: none; }
 [data-key] small { color: var(--muted); font-size: 12px; }
 [data-key].down small { color: inherit; }
 .spot { position: absolute; z-index: 1; left: calc(var(--case) + var(--x) * var(--screen)); top: calc(var(--case) + var(--y) * var(--screen) / var(--shape)); translate: -50% -50%; display: flex; gap: 6px; align-items: center; padding: 3px 9px; border-radius: 99px; background: rgb(0 0 0 / .62); color: #fff; font-size: 13px; line-height: 1.5; pointer-events: none; transition: opacity .6s; }
@@ -262,7 +264,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   .play .watch { margin: 0 calc(50cqw - var(--screen) / 2 - var(--case) - 12px); }
   .play .side > * { flex: 1 1 0; width: auto; min-width: 0; max-width: none; min-height: 52px; padding: 4px 6px; translate: none !important; font-size: 13px; line-height: 1.2; }
   .play [data-key] small { display: none; }
-  .play [data-key] b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  .play [data-key] b:not(:has(img)) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
   .play [data-key="light"].corner { position: absolute; top: 6px; left: 12px; min-width: 56px; min-height: 40px; }
   .play .side > #tilt { flex: none; margin: -26px -14px; scale: .55; }
 }
@@ -401,15 +403,17 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   addEventListener("DOMContentLoaded", () => {
     if (waiting() && arrived() < page) fail(STOPPED);
   });
-  const download = async ({ url, bytes }) => {
-    const reply = await fetch(url), data = new Uint8Array(bytes), parts = reply.body.getReader();
+  const download = async ({ url, bytes }, cache) => {
+    fetched = 0;
+    const reply = await fetch(url, { cache }), data = new Uint8Array(bytes), parts = reply.body.getReader();
     if (!reply.ok) throw new Error(`${url} answered ${reply.status}`);
     for (let part = await parts.read(); !part.done; part = await parts.read()) { data.set(part.value, fetched); fetched += part.value.length; }
     if (fetched < bytes) throw new Error(`${url} broke off`);
     return data;
   };
   if (file) {
-    window.mjApp = download(file);
+    // The address changes with the app, so a copy the browser has is good for ever, unless it is a broken one.
+    window.mjApp = download(file, "force-cache").catch(() => download(file, "reload"));
     window.mjApp.catch(() => fail(location.protocol === "file:" ? "This page keeps its app in a file beside it, and a browser only reads that from a web address." : STOPPED));
   }
   addEventListener("error", (e) => { if (loading.isConnected && e.message) fail(`This didn't start: ${e.message}`); });

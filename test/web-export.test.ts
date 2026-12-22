@@ -312,6 +312,22 @@ test("a page offers a menu only for an app that has one", () => {
   expect({ textpicker: offers("textpicker"), zones: offers("zones") }).toEqual({ textpicker: true, zones: false });
 });
 
+test("web.json puts a picture on a button or a side of the screen, from the app's own folder", async () => {
+  const app = mkdtempSync(join(tmp, "icons-")), file = join(app, "web.json"), dot = "<svg xmlns='http://www.w3.org/2000/svg'/>", url = `data:image/svg+xml;base64,${btoa(dot)}`;
+  writeFileSync(join(app, "dot.svg"), dot);
+  writeFileSync(join(app, "huge.png"), new Uint8Array(200_000));
+  writeFileSync(join(tmp, "yours.svg"), dot);
+  const read = (icons: object) => { writeFileSync(file, JSON.stringify({ icons })); return readSettings(file); };
+  const page = read({ start: "dot.svg", left: url });
+  expect(page.icons).toEqual({ enter: url, left: url });
+  expect(unpackApp((await exported("basic", { page })).packed).info.icons).toEqual({ enter: url, left: url });
+  expect(() => read({ up: "../yours.svg" })).toThrow("outside the app's folder");
+  expect(() => read({ up: "none.svg" })).toThrow("there is no");
+  expect(() => read({ up: "web.json" })).toThrow('"icons" takes .png');
+  expect(() => read({ up: "huge.png" })).toThrow("196 KB");
+  expect(() => read({ "hold up": "dot.svg" })).toThrow('can\'t draw one for "hold up"');
+});
+
 test("a page offers the controls of its kind of app", () => {
   const facts = (name: string) => {
     const { kind, glance, web, tilt } = appFacts(new Session(prgs[name]!, { logFile: false }).sim);

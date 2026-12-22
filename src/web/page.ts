@@ -134,7 +134,7 @@ byId("debug", HTMLButtonElement).addEventListener("click", () => debug?.toggle()
 function addSeat(root: HTMLElement): Seat {
   const number = seats.length + 1;
   const seat = new Seat(root, {
-    profile, title: info.title, controls: info.controls, keys: info.keys, menuKey,
+    profile, title: info.title, controls: info.controls, icons: info.icons ?? {}, keys: info.keys, menuKey,
     storageKey: number === 1 ? info.storageKey : `${info.storageKey}:${number}`,
     kind, act,
     touched: select,

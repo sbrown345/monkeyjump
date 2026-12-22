@@ -17,6 +17,7 @@ export interface SeatOptions {
   profile: Profile;
   title: string;
   controls: Record<string, string>;
+  icons: Record<string, string>;
   keys: KeyMap;
   menuKey: string | undefined;
   storageKey: string;
@@ -55,6 +56,12 @@ function line(tag: string, text: string, className = "") {
   element.textContent = text;
   element.className = className;
   return element;
+}
+
+function named(text: string, icon: string | undefined) {
+  const name = line("b", text);
+  if (icon) name.prepend(Object.assign(document.createElement("img"), { src: icon, alt: "" }));
+  return name;
 }
 
 // One watch on the page: its screen, buttons and message, and the simulator behind them.
@@ -235,10 +242,10 @@ export class Seat {
   }
 
   private labelScreen() {
-    const { controls, keys, profile } = this.options;
+    const { controls, icons, keys, profile } = this.options;
     if (!profile.touch) return;
-    const places = new Map<string, { spot: Spot; name: string; keys: string[] }>();
-    for (const [side, spot] of Object.entries(SIDES)) if (controls[side]) places.set(JSON.stringify(spot), { spot, name: controls[side], keys: [] });
+    const places = new Map<string, { spot: Spot; name: string; icon?: string; keys: string[] }>();
+    for (const [side, spot] of Object.entries(SIDES)) if (controls[side] || icons[side]) places.set(JSON.stringify(spot), { spot, name: controls[side] ?? "", icon: icons[side], keys: [] });
     for (const [key, target] of Object.entries(keys)) {
       if (isButton(target)) continue;
       const id = JSON.stringify(target), place = places.get(id) ?? { spot: target, name: "", keys: [] };
@@ -246,19 +253,19 @@ export class Seat {
       places.set(id, place);
     }
     for (const place of places.values()) {
-      const element = line("span", "", `spot${place.name ? "" : " keys"}`), { x, y } = place.spot;
+      const element = line("span", "", `spot${place.name || place.icon ? "" : " keys"}`), { x, y } = place.spot;
       element.dataset.keys = place.keys.join("\n");
       element.dataset.side = Object.keys(SIDES).find((side) => SIDES[side]!.x === x && SIDES[side]!.y === y) ?? "";
       element.style.setProperty("--x", String(x ?? 0.5));
       element.style.setProperty("--y", String(y ?? 0.5));
-      if (place.name) element.append(line("b", place.name));
+      if (place.name || place.icon) element.append(named(place.name, place.icon));
       for (const key of place.keys) element.append(line("kbd", capOf(key), "keys"));
       this.screen.after(element);
     }
   }
 
   private wire(button: HTMLButtonElement) {
-    const key = button.dataset.key!, { profile, controls, keys, menuKey } = this.options;
+    const key = button.dataset.key!, { profile, controls, icons, keys, menuKey } = this.options;
     button.hidden = !hasButton(profile, key);
     const name = button.textContent!, action = controls[key];
     const holdAction = controls[`hold ${key}`] ?? (key === menuKey ? "Menu" : undefined);
@@ -268,8 +275,8 @@ export class Seat {
       element.dataset.cap = cap;
       names.append(element, " ");
     }
-    button.classList.toggle("corner", key === "light" && profile.round && !action && !holdAction);
-    button.replaceChildren(line("b", action ?? name), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
+    button.classList.toggle("corner", key === "light" && profile.round && !action && !holdAction && !icons[key]);
+    button.replaceChildren(named(action ?? name, icons[key]), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
     let under = key;
     button.addEventListener("pointerdown", (e) => {
       e.preventDefault();

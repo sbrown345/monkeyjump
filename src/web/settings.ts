@@ -1,5 +1,5 @@
-import { readFileSync, realpathSync } from "node:fs";
-import { dirname, resolve, sep } from "node:path";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, extname, resolve, sep } from "node:path";
 import type { AppKind } from "./app-facts.ts";
 import { type KeyMap, readKeyName, readKeyTarget, isButton, SIDES, WATCH_BUTTONS } from "./keys.ts";
 import { loadRoutesFile } from "../sim/phone.ts";
@@ -17,6 +17,7 @@ export interface PageSettings {
   title?: string;
   about?: string;
   controls?: Record<string, string>;
+  icons?: Record<string, string>;
   keys?: KeyMap;
   get?: string;
   watch?: string | false;
@@ -42,12 +43,28 @@ export function webAddress(name: string, text: string): string {
 }
 
 // Exporting someone else's app mustn't put files of yours in the page.
+const isOwn = (settingsFile: string, file: string) => realpathSync(file).startsWith(realpathSync(dirname(settingsFile)) + sep);
+
 export function ownRoutes(settingsFile: string, routes: string): string {
-  const folder = realpathSync(dirname(settingsFile)), path = resolve(folder, routes);
-  const check = (file: string) => { if (!realpathSync(file).startsWith(folder + sep)) throw new Error(`${settingsFile} asks for ${file}, which is outside the app's folder. If you want it in the page, pass --web ${path}`); };
+  const path = resolve(realpathSync(dirname(settingsFile)), routes);
+  const check = (file: string) => { if (!isOwn(settingsFile, file)) throw new Error(`${settingsFile} asks for ${file}, which is outside the app's folder. If you want it in the page, pass --web ${path}`); };
   check(path);
   for (const { file } of loadRoutesFile(path).routes ?? []) if (file !== undefined) check(resolve(dirname(path), file));
   return path;
+}
+
+const PICTURES: Record<string, string> = { ".png": "png", ".svg": "svg+xml", ".webp": "webp", ".gif": "gif", ".jpg": "jpeg", ".jpeg": "jpeg" };
+const LARGEST_ICON_KB = 100;
+
+export function pictureUrl(settingsFile: string, picture: string): string {
+  if (/^data:image\/[\w+.-]+;base64,[\w+/=]+$/.test(picture)) return picture;
+  const path = resolve(dirname(settingsFile), picture), type = PICTURES[extname(path).toLowerCase()];
+  if (!type) throw new Error(`"icons" takes ${Object.keys(PICTURES).join(", ")} files (got ${picture})`);
+  if (!existsSync(path)) throw new Error(`"icons" names ${picture}, and there is no ${path}`);
+  if (!isOwn(settingsFile, path)) throw new Error(`"icons" names ${picture}, which is outside the app's folder`);
+  const bytes = readFileSync(path);
+  if (bytes.length > LARGEST_ICON_KB * 1024) throw new Error(`"icons" names ${picture}, which is ${Math.ceil(bytes.length / 1024)} KB: an icon is drawn about 24 pixels high, so keep it under ${LARGEST_ICON_KB} KB`);
+  return `data:image/${type};base64,${bytes.toString("base64")}`;
 }
 
 const isTouch = (input: string) => input === "touch" || Object.hasOwn(SIDES, input);
@@ -71,7 +88,15 @@ export function parseControls(text: string, ...profiles: Profile[]): Record<stri
   }));
 }
 
+function iconPlace(input: string): string {
+  const name = inputName(input);
+  if (name === "touch" || name.startsWith("hold ")) throw new Error(`"icons" can't draw one for "${input}": use light, up, down, start, back, left, right, top or bottom`);
+  return name;
+}
+
 const FIELD_CONTROLS = { enter: "Start / pause", back: "Lap" };
+
+export const iconsOn = (profile: Profile, icons: Record<string, string>) => Object.fromEntries(Object.entries(icons).filter(([input]) => isOn(profile, input)));
 
 // One settings file serves every watch, so it may name buttons that this one lacks.
 export function controlsOn(profile: Profile, kind: AppKind, controls: Record<string, string>): Record<string, string> {
@@ -102,10 +127,11 @@ function entries(name: string, value: unknown): [string, unknown][] {
   return Object.entries(value);
 }
 
-const READERS: { [K in keyof Required<PageSettings>]: (value: unknown) => PageSettings[K] } = {
+const READERS: { [K in keyof Required<PageSettings>]: (value: unknown, file: string) => PageSettings[K] } = {
   title: (v) => text("title", v),
   about: (v) => text("about", v),
   controls: (v) => Object.fromEntries(entries("controls", v).map(([input, action]) => [inputName(input), text(input, action)])),
+  icons: (v, file) => Object.fromEntries(entries("icons", v).map(([input, picture]) => [iconPlace(input), pictureUrl(file, text(input, picture))])),
   keys: (v) => Object.fromEntries(entries("keys", v).map(([key, target]) => [readKeyName(key), readKeyTarget(text(key, target))])),
   get: (v) => webAddress('"get"', text("get", v)),
   watch: (v) => (v === false ? false : webAddress('"watch"', text("watch", v))),
@@ -129,7 +155,7 @@ export function readSettings(file: string): PageSettings {
   try {
     return Object.fromEntries(entries("the file", JSON.parse(readFileSync(file, "utf8"))).map(([key, value]) => {
       if (!Object.hasOwn(READERS, key)) throw new Error(`"${key}" isn't a setting; it takes ${Object.keys(READERS).join(", ")}`);
-      return [key, READERS[key as keyof PageSettings](value)];
+      return [key, READERS[key as keyof PageSettings](value, file)];
     }));
   } catch (e) {
     throw new Error(`${file}: ${e instanceof Error ? e.message : String(e)}`);
