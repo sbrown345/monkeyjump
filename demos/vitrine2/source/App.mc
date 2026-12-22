@@ -11,7 +11,6 @@ const DIAGNOSTICS = true;
 const DIAGNOSTICS = false;
 
 const TURN_RATE = 0.35;
-const LAMP_RATE = 0.8;
 const PAUSE_MS = 3000;
 const LABEL_MS = 1600;
 const LABEL_WIDE = 260;
@@ -247,7 +246,6 @@ class Vitrine2View extends WatchUi.View {
             if (!mDragging) { steer(now, seconds); }
             if (mPitch < PITCH_LOW) { mPitch = PITCH_LOW; }
             if (mPitch > PITCH_HIGH) { mPitch = PITCH_HIGH; }
-            mLamp += LAMP_RATE * seconds;
         }
         var share = GLIDE * seconds;
         if (share > 1) { share = 1.0; }

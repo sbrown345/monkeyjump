@@ -22,6 +22,7 @@ The idea is the impostor: a picture that stands in for a 3D model. [Needle's box
 - **Pictures.** Blender renders each prop from 36 directions at 3 heights. Each picture is transparent around the prop, so props can stand in front of each other.
 - **Bending.** Between two pictures, the baker knows how far every pixel should move, because it has the depth. It fits that movement to a 3 × 3 mesh for the chest and to one transform for each small prop. The watch adds the fit, times how far the camera has turned, to a `drawBitmap2` transform.
 - **Light.** Blender renders 16 lamps around each prop, each in a layer of its own. A pixel holds no colour, only a number for how it looks under all 16. The palette turns those numbers into colours for one lamp direction, so changing it moves shadows and glints, not only brightness. Each prop has 32 palettes for each of the three lights.
+- **The lamp stands still.** Turning it is possible, but it moves in 32 steps and each step repaints every prop, which flickers.
 - **One scene.** Every prop gets the same camera and lamp, and they are drawn from back to front. The table is one flat picture and each shadow is one soft blob.
 
 How far off the pixels are halfway to the next picture, in pixels of the picture, from `art/bake.py`:
@@ -48,11 +49,11 @@ To add a prop, write a function for it in `art/props.py`, add its line to `PROPS
 
 | Scene | Script | fps | p50 | p95 |
 | --- | --- | --- | --- | --- |
-| The table turning | `wait 12s` | 26.3 | 37.9 ms | 43.4 ms |
-| Up to the chest | `wait 6s; tap 233 200; wait 6s` | 23.7 | 41.9 ms | 47.3 ms |
-| Up to the crown | `wait 6s; tap 105 260; wait 6s` | 22.4 | 44.5 ms | 50.4 ms |
-| Holding the left edge | `wait 6s; drag 30 233 30 233 4s` | 19.7 | 46.1 ms | 53.2 ms |
-| Three drags | `wait 6s; drag 120 200 340 160 1s; drag 340 160 120 300 1s; drag 120 300 340 200 1s` | 11.3 | 40.2 ms | 136.1 ms |
+| The table turning | `wait 12s` | 26.6 | 36.1 ms | 41.6 ms |
+| Up to the chest | `wait 6s; tap 233 200; wait 6s` | 23.9 | 40.6 ms | 47.6 ms |
+| Up to the crown | `wait 6s; tap 105 260; wait 6s` | 22.4 | 44.7 ms | 50.9 ms |
+| Holding the left edge | `wait 6s; drag 30 233 30 233 4s` | 19.6 | 46.4 ms | 53.5 ms |
+| Three drags | `wait 6s; drag 120 200 340 160 1s; drag 340 160 120 300 1s; drag 120 300 340 200 1s` | 11.4 | 39.8 ms | 136.3 ms |
 
 A sliding finger costs the watch about as much as the whole scene, whatever the app does with it ([MJ Drag](../../WATCH-PERF.md)). A resting finger costs little, so the edges are the smooth way to turn.
 

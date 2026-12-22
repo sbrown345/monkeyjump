@@ -9,6 +9,8 @@ const TURN_STEP = FULL_TURN / YAWS;
 const STICKY = 0.08;
 // A picture bent further than this many steps falls apart, so until a nearer one is ready it stops here.
 const MOST_BENT = 0.8;
+// Neighbouring cells of a mesh don't quite meet, so each also draws this many pixels of the ones round it.
+const OVERLAP = 3;
 
 typedef CellLook as {
     :bitmapX as Number, :bitmapY as Number, :bitmapWidth as Number, :bitmapHeight as Number,
@@ -231,9 +233,9 @@ class Prop {
         for (var j = 0; j < cells; j++) {
             var top = j * high;
             var v = top + high / 2.0;
-            // Each cell takes one more row and column than its own, so that no line shows between them.
-            look[:bitmapY] = top;
-            look[:bitmapHeight] = j == cells - 1 ? high : high + 1;
+            var above = j == 0 ? 0 : OVERLAP;
+            look[:bitmapY] = top - above;
+            look[:bitmapHeight] = high + above + (j == cells - 1 ? 0 : OVERLAP);
             var x0 = across[n];
             var y0 = down[n];
             var x2 = across[n + below];
@@ -251,8 +253,9 @@ class Prop {
                 var c = (y1 + y3 - y0 - y2) * partX;
                 var d = (y2 + y3 - y0 - y1) * partY;
                 matrix.setMatrix([a, b, (x0 + x1 + x2 + x3) * 0.25 - a * u - b * v, c, d, (y0 + y1 + y2 + y3) * 0.25 - c * u - d * v]);
-                look[:bitmapX] = from;
-                look[:bitmapWidth] = i == cells - 1 ? wide : wide + 1;
+                var before = i == 0 ? 0 : OVERLAP;
+                look[:bitmapX] = from - before;
+                look[:bitmapWidth] = wide + before + (i == cells - 1 ? 0 : OVERLAP);
                 dc.drawBitmap2(0, 0, paint, look);
                 if (lines) { outline(dc, x0, y0, x1, y1, x2, y2, x3, y3); }
                 x0 = x1;
