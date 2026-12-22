@@ -8,6 +8,10 @@ const EYE_DISTANCE = 24.0;
 // Pictures decoded for each frame of the loading ring.
 const PREPARED_AT_ONCE = 6;
 const START_ROW = 1;
+// Enough for every prop to keep up while a finger turns the table.
+const SWAPS_AT_ONCE = 2;
+// A prop this many steps behind changes at once, however many have before it.
+const FAR_BEHIND = 0.4;
 const TABLE_SIDE = 256;
 const SHADOW_SIDE = 64;
 const SHADOW_REACH = 0.16;
@@ -157,19 +161,34 @@ class Scene {
         }
     }
 
-    // One picture or one book of palettes a frame, so that no frame has to wait for several.
+    // The prop whose picture is furthest from the right one.
+    private function latest() as Prop? {
+        var late = null as Prop?;
+        var most = 0.0;
+        var list = props;
+        for (var k = 0; k < list.size(); k++) {
+            var stale = list[k].stale;
+            if (stale > most) {
+                most = stale;
+                late = list[k];
+            }
+        }
+        return late;
+    }
+
+    // Two pictures or one book of palettes a frame, so that no frame has to wait for many.
     function build(lamp as Float) as Void {
         var plain = peeled == PEEL_NUMBERS;
-        var late = null as Prop?;
-        for (var k = 0; k < props.size(); k++) {
-            if (props[k].stale > (late == null ? 0.0 : late.stale)) { late = props[k]; }
-        }
-        if (late != null) {
+        var swapped = false;
+        for (var n = 0; n < props.size(); n++) {
+            var late = latest();
+            if (late == null || (n >= SWAPS_AT_ONCE && late.stale < FAR_BEHIND)) { break; }
             late.swap();
             late.light(lamp, plain);
             swaps++;
-            return;
+            swapped = true;
         }
+        if (swapped) { return; }
         if (mMoods.size() > 0) {
             var k = mMoods[0];
             mMoods = mMoods.slice(1, null);

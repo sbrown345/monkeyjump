@@ -7,6 +7,8 @@ const FULL_TURN = 6.2831853;
 const TURN_STEP = FULL_TURN / YAWS;
 // A neighbouring view has to be this much nearer, in parts of a step, before it takes over.
 const STICKY = 0.08;
+// A picture bent further than this many steps falls apart, so until a nearer one is ready it stops here.
+const MOST_BENT = 0.8;
 
 typedef CellLook as {
     :bitmapX as Number, :bitmapY as Number, :bitmapWidth as Number, :bitmapHeight as Number,
@@ -31,6 +33,8 @@ class Prop {
     private var mWanted as Number = 0;
     private var mShown as Number = NOWHERE;
     private var mTable as Array<Number>?;
+    private var mYaw as Float = 0.0;
+    private var mPitch as Float = 0.0;
     private var mTurn as Float = 0.0;
     private var mTilt as Float = 0.0;
     private var mShownYaw as Float = 0.0;
@@ -73,14 +77,11 @@ class Prop {
         screenY = atY;
         mScale = mUnit * perUnit;
         yaw -= mSpin;
-        var tilt = pitch - mShownPitch;
-        var turn = yaw - mShownYaw;
-        if (turn > TURN_STEP || turn < -TURN_STEP) {
-            turn /= FULL_TURN;
-            turn = ((turn - Math.floor(turn + 0.5)) * FULL_TURN).toFloat();
-        }
-        mTurn = turn;
-        mTilt = tilt;
+        mYaw = yaw;
+        mPitch = pitch;
+        bend();
+        var turn = mTurn;
+        var tilt = mTilt;
         if (mShown == NOWHERE) {
             stale = 99.0;
         } else {
@@ -101,13 +102,24 @@ class Prop {
         if (mWanted == mShown) { stale = 0.0; }
     }
 
+    private function bend() as Void {
+        var turn = mYaw - mShownYaw;
+        if (turn > TURN_STEP || turn < -TURN_STEP) {
+            turn /= FULL_TURN;
+            turn = ((turn - Math.floor(turn + 0.5)) * FULL_TURN).toFloat();
+        }
+        mTurn = turn;
+        mTilt = mPitch - mShownPitch;
+    }
+
     function swap() as Void {
-        var was = mShownYaw;
-        var before = mShownPitch;
         copy(mWanted);
-        var turn = (mTurn + was - mShownYaw) / FULL_TURN;
-        mTurn = ((turn - Math.floor(turn + 0.5)) * FULL_TURN).toFloat();
-        mTilt += before - mShownPitch;
+        stale = 0.0;
+        bend();
+    }
+
+    private function within(value as Float, most as Float) as Float {
+        return value > most ? most : value < -most ? -most : value;
     }
 
     // Copies a picture's numbers. They are its colours, so they only match while the buffer has that palette too.
@@ -154,8 +166,8 @@ class Prop {
         var pull = kind.pulls[mShown];
         var box = kind.box;
         var middle = kind.side / 2;
-        var turn = mTurn * zoom;
-        var tilt = mTilt * zoom;
+        var turn = within(mTurn, TURN_STEP * MOST_BENT) * zoom;
+        var tilt = within(mTilt, TILT_STEP * MOST_BENT) * zoom;
         var a = zoom + turn * pull[0] + tilt * pull[6];
         var b = turn * pull[1] + tilt * pull[7];
         var c = turn * pull[3] + tilt * pull[9];
@@ -191,8 +203,8 @@ class Prop {
         var zoom = mScale;
         var stepX = wide * zoom;
         var stepY = high * zoom;
-        var turn = mTurn * zoom;
-        var tilt = mTilt * zoom;
+        var turn = within(mTurn, TURN_STEP * MOST_BENT) * zoom;
+        var tilt = within(mTilt, TILT_STEP * MOST_BENT) * zoom;
         var middle = kind.side / 2;
         var left = screenX + (box[0] - middle) * zoom;
         var atY = screenY + (box[1] - middle) * zoom;

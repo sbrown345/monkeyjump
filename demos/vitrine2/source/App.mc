@@ -19,6 +19,17 @@ const LABEL_HIGH = 44;
 const LOG_MS = 3000;
 const MAX_STEP_MS = 100;
 const DRAG_RATE = 0.009;
+const HOLD_TURN = 1.2;
+const HOLD_TILT = 0.55;
+// How fast the camera gets up to speed under a finger, and how slowly a flick runs down.
+const GRIP = 7.0;
+const COAST = 1.6;
+const FLICK_MOST = 3.0;
+const FLICK_MS = 120;
+// The part of the screen's width and height along each edge that turns or tilts while a finger rests on it.
+const EDGE_PART = 0.19;
+// A finger on an edge that slides this far drags the table instead.
+const SLIDE = 36;
 const PITCH_LOW = 0.16;
 const PITCH_HIGH = 0.9;
 const ZOOM_LOW = 0.85;
@@ -50,6 +61,12 @@ class Vitrine2View extends WatchUi.View {
     private var mLamp as Float = -0.6;
     private var mLast as Number = 0;
     private var mTurnFrom as Number = 0;
+    private var mSpin as Float = TURN_RATE;
+    private var mTip as Float = 0.0;
+    private var mPushTurn as Number = 0;
+    private var mPushTilt as Number = 0;
+    private var mDragging as Boolean = false;
+    private var mDragAt as Number = 0;
     private var mDragX as Number = 0;
     private var mDragY as Number = 0;
     private var mLabel as Graphics.BufferedBitmap?;
@@ -62,6 +79,31 @@ class Vitrine2View extends WatchUi.View {
 
     function onLayout(dc as Graphics.Dc) as Void {
         if (mScene == null) { mScene = new Scene(dc.getWidth(), dc.getHeight()); }
+        // Never drawn. A finger resting on one costs nothing, while one that slides costs the watch more than the scene does.
+        setLayout(edges(dc.getWidth(), dc.getHeight()));
+    }
+
+    private function edges(width as Number, height as Number) as Array<WatchUi.Drawable> {
+        var side = (width * EDGE_PART).toNumber();
+        var end = (height * EDGE_PART).toNumber();
+        return [
+            new WatchUi.Selectable({:identifier => "left", :locX => 0, :locY => 0, :width => side, :height => height}),
+            new WatchUi.Selectable({:identifier => "right", :locX => width - side, :locY => 0, :width => side, :height => height}),
+            new WatchUi.Selectable({:identifier => "up", :locX => side, :locY => 0, :width => width - 2 * side, :height => end}),
+            new WatchUi.Selectable({:identifier => "down", :locX => side, :locY => height - end, :width => width - 2 * side, :height => end})
+        ] as Array<WatchUi.Drawable>;
+    }
+
+    // Turns towards the edge under the finger, or tilts over the table or down to it, until letGo().
+    function push(edge as Object?) as Void {
+        mPushTurn = "left".equals(edge) ? -1 : "right".equals(edge) ? 1 : 0;
+        mPushTilt = "up".equals(edge) ? 1 : "down".equals(edge) ? -1 : 0;
+    }
+
+    function letGo() as Void {
+        if (mPushTurn != 0 || mPushTilt != 0) { mTurnFrom = System.getTimer() + PAUSE_MS; }
+        mPushTurn = 0;
+        mPushTilt = 0;
     }
 
     function onShow() as Void {
@@ -106,13 +148,42 @@ class Vitrine2View extends WatchUi.View {
     }
 
     function drag(x as Number, y as Number, type as Number) as Void {
-        if (type != WatchUi.DRAG_TYPE_START) {
-            mYaw -= (x - mDragX) * DRAG_RATE;
-            mPitch += (y - mDragY) * DRAG_RATE;
-            if (mPitch < PITCH_LOW) { mPitch = PITCH_LOW; }
-            if (mPitch > PITCH_HIGH) { mPitch = PITCH_HIGH; }
+        var now = System.getTimer();
+        // A resting finger sends a few drag events too.
+        if (mPushTurn != 0 || mPushTilt != 0) {
+            if (type == WatchUi.DRAG_TYPE_START) {
+                mDragX = x;
+                mDragY = y;
+                return;
+            }
+            if (type == WatchUi.DRAG_TYPE_STOP) {
+                letGo();
+                return;
+            }
+            if ((x - mDragX).abs() < SLIDE && (y - mDragY).abs() < SLIDE) { return; }
+            letGo();
+            type = WatchUi.DRAG_TYPE_START;
         }
-        mTurnFrom = System.getTimer() + PAUSE_MS;
+        if (type == WatchUi.DRAG_TYPE_START) {
+            mSpin = 0.0;
+            mTip = 0.0;
+        } else {
+            var turn = (mDragX - x) * DRAG_RATE;
+            var ms = now - mDragAt;
+            mYaw += turn;
+            mPitch += (y - mDragY) * DRAG_RATE;
+            if (ms > 0 && turn != 0) {
+                mSpin += (turn * 1000 / ms - mSpin) * 0.4;
+            }
+            if (type == WatchUi.DRAG_TYPE_STOP) {
+                if (ms > FLICK_MS) { mSpin = 0.0; }
+                if (mSpin > FLICK_MOST) { mSpin = FLICK_MOST; }
+                if (mSpin < -FLICK_MOST) { mSpin = -FLICK_MOST; }
+            }
+        }
+        if (type == WatchUi.DRAG_TYPE_START || x != mDragX || y != mDragY) { mDragAt = now; }
+        mDragging = type != WatchUi.DRAG_TYPE_STOP;
+        mTurnFrom = now + PAUSE_MS;
         mDragX = x;
         mDragY = y;
     }
@@ -173,13 +244,28 @@ class Vitrine2View extends WatchUi.View {
 
     private function move(now as Number, seconds as Float) as Void {
         if (!mHeld) {
-            if (now >= mTurnFrom) { mYaw += TURN_RATE * seconds; }
+            if (!mDragging) { steer(now, seconds); }
+            if (mPitch < PITCH_LOW) { mPitch = PITCH_LOW; }
+            if (mPitch > PITCH_HIGH) { mPitch = PITCH_HIGH; }
             mLamp += LAMP_RATE * seconds;
         }
         var share = GLIDE * seconds;
         if (share > 1) { share = 1.0; }
         mZoom += (mZoomTo - mZoom) * share;
         for (var k = 0; k < 3; k++) { mAt[k] += (mGoal[k] - mAt[k]) * share; }
+    }
+
+    private function steer(now as Number, seconds as Float) as Void {
+        var pushed = mPushTurn != 0 || mPushTilt != 0;
+        var goal = pushed ? mPushTurn * HOLD_TURN : now >= mTurnFrom ? TURN_RATE : 0.0;
+        var share = (pushed ? GRIP : COAST) * seconds;
+        if (share > 1) { share = 1.0; }
+        mSpin += (goal - mSpin) * share;
+        share = GRIP * seconds;
+        if (share > 1) { share = 1.0; }
+        mTip += (mPushTilt * HOLD_TILT - mTip) * share;
+        mYaw += mSpin * seconds;
+        mPitch += mTip * seconds;
     }
 
     private function log(now as Number, scene as Scene) as Void {
@@ -222,6 +308,16 @@ class Vitrine2Input extends WatchUi.BehaviorDelegate {
     function onTap(event as WatchUi.ClickEvent) as Boolean {
         var at = event.getCoordinates();
         mView.choose(at[0], at[1]);
+        return true;
+    }
+
+    function onSelectable(event as WatchUi.SelectableEvent) as Boolean {
+        var edge = event.getInstance();
+        if (edge.getState() == :stateHighlighted) {
+            mView.push(edge.identifier);
+        } else if (edge.getState() == :stateDefault) {
+            mView.letGo();
+        }
         return true;
     }
 

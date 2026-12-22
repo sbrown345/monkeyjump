@@ -7,7 +7,7 @@
     "down": "Farther",
     "start": "Change the light",
     "back": "Exit",
-    "touch": "Drag to orbit, tap a treasure to go up to it"
+    "touch": "Hold an edge to turn or tilt, flick to spin, tap a treasure to go up to it"
   },
   "background": "#0c0b0d",
   "accent": "#e0a458"

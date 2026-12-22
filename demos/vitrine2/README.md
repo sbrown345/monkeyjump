@@ -6,7 +6,9 @@ Six treasures on one table, on the fēnix 9 Pro 51 mm. They were modelled and li
 
 | Control | What it does |
 | --- | --- |
-| Drag | Orbit and tilt. The table turns by itself again after 3 seconds |
+| Hold a finger on the left or right edge | Turn. The table turns by itself again after 3 seconds |
+| Hold a finger on the top or bottom edge | Look down on the table, or along it |
+| Flick or drag | Orbit and tilt. After a flick the table goes on turning |
 | Tap a treasure | Go up to it. Tap it again, or tap beside it, to go back |
 | START | Change the light: lamplight, moonlight, fire and ice |
 | UP or DOWN | Closer or farther |
@@ -46,12 +48,13 @@ To add a prop, write a function for it in `art/props.py`, add its line to `PROPS
 
 | Scene | Script | fps | p50 | p95 |
 | --- | --- | --- | --- | --- |
-| The table turning | `wait 12s` | 27.5 | 36.8 ms | 39.4 ms |
-| Up to the chest | `wait 6s; tap 233 200; wait 6s` | 24.7 | 40.8 ms | 43.5 ms |
-| Up to the crown | `wait 6s; tap 105 260; wait 6s` | 23.3 | 42.7 ms | 46.9 ms |
-| Three drags | `wait 6s; drag 120 200 340 160 1s; drag 340 160 120 300 1s; drag 120 300 340 200 1s` | 12.3 | 40.0 ms | 60.7 ms |
+| The table turning | `wait 12s` | 26.3 | 37.9 ms | 43.4 ms |
+| Up to the chest | `wait 6s; tap 233 200; wait 6s` | 23.7 | 41.9 ms | 47.3 ms |
+| Up to the crown | `wait 6s; tap 105 260; wait 6s` | 22.4 | 44.5 ms | 50.4 ms |
+| Holding the left edge | `wait 6s; drag 30 233 30 233 4s` | 19.7 | 46.1 ms | 53.2 ms |
+| Three drags | `wait 6s; drag 120 200 340 160 1s; drag 340 160 120 300 1s; drag 120 300 340 200 1s` | 11.3 | 40.2 ms | 136.1 ms |
 
-While a finger drags, the watch's own handling of it takes more time than the whole scene.
+A sliding finger costs the watch about as much as the whole scene, whatever the app does with it ([MJ Drag](../../WATCH-PERF.md)). A resting finger costs little, so the edges are the smooth way to turn.
 
 The app decodes 180 pictures behind its loading ring, so the table turns without waiting for one. The other two heights are decoded when a drag first reaches them.
 
