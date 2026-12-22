@@ -19,23 +19,9 @@ This section is for `sbrown345/monkeyjump` itself. Check `git remote get-url ori
 In the owner's repo, everything is developed here and lands on `main`.
 
 - Commit completed, verified work, then land it: `git fetch origin && git rebase origin/main`, rerun tsc and the tests if the rebase brought in changes, then `git push origin HEAD:main`. If the push is rejected because `main` moved, fetch, rebase and push again. Never force-push `main`.
+- Before landing a big change (a new or changed command, step, default, file format, setup or web page), go through [docs/big-changes.md](docs/big-changes.md).
 - Worktree branches (`t3/…`) are scratch: don't push them or open a pull request unless asked, because a branch left on origin gets forgotten instead of merged.
 - Everything pushed here is public: no local paths, usernames, credentials, Garmin's files or game data.
-
-## Before landing a big change
-
-A change is big if it adds or changes a command, a step, a default, a file format, setup, or the page `mj web` makes, or if it touches many files. Answer these before you land it, and report what you ran and what you didn't:
-
-1. **Can a newcomer still use it?** Clone the commit into an empty folder with an empty `HOME`, then run the README commands the change touches exactly as written. Your own checkout hides missing builds, caches and links.
-2. **Can people still make it their own?** Run `mj new <dir> --from <demo>`, change something, build it, and export it with `mj web`. For a change to the tool, ask whether someone could find where to add to it from CONTRIBUTING.md alone.
-3. **Does it work for someone else?** Look for anything that assumes the owner's watch, computer, paths, accounts or private repos. Try a second device. Open links without being signed in.
-4. **What do existing apps and forks lose?** Try an app, `web.json` or saved report made before the change. Say what breaks and how to update it.
-5. **Does it fail clearly?** Do the step wrong once: no build, wrong name, missing SDK. The error has to say what to do next, and nothing may fall back silently.
-6. **Does it leak anything?** Look inside release builds and exported pages for source, symbol names, local paths and keys.
-7. **Do all the places that describe it agree?** Help, README, `skills/monkeyjump/`, CONTRIBUTING.md and the verification map.
-8. **Does the full suite pass in that fresh clone?** Run it in one process. Some failures only appear in another file order.
-
-For a change to how people start, share or extend mj, give question 1 or 2 to a fresh agent that has only the clone and the docs. Ask it for every place it got stuck, then reproduce its main findings yourself.
 
 ## Comments
 
