@@ -99,7 +99,7 @@ function chooseFonts(sim: Simulator, keepGarmin: boolean) {
 export async function browserScript(entry: string): Promise<string> {
   const standIn = (name: string) => join(import.meta.dir, "node", `${name}.ts`);
   const built = await Bun.build({
-    entrypoints: [join(import.meta.dir, entry)],
+    entrypoints: [resolve(import.meta.dir, entry)],
     target: "browser",
     format: "esm",
     minify: true,
@@ -116,7 +116,7 @@ export async function browserScript(entry: string): Promise<string> {
   return built.outputs[0]!.text();
 }
 
-const inlineScript = (code: string) => code.replaceAll("</script", "<\\/script").replaceAll("<!--", "\\x3C!--");
+export const inlineScript = (code: string) => code.replaceAll("</script", "<\\/script").replaceAll("<!--", "\\x3C!--");
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -143,9 +143,8 @@ function cardAddress(page: string, image: string): { page: string; image: string
   return { page: url.href, image: new URL(encodeURIComponent(image), url).href };
 }
 
-export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions): Promise<WebExportResult> {
+export function packWebApp(sim: Simulator, o: WebExportOptions) {
   const { prg, profile } = sim;
-  const path = resolve(out);
   const controls = o.controls === undefined ? {} : parseControls(o.controls, profile);
   const { system, embedded, standIns, garminFonts } = chooseFonts(sim, !!o.garminFonts);
   const app = packApp({
@@ -163,6 +162,13 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
       watch: o.watch,
     },
   });
+  return { app, standIns, garminFonts };
+}
+
+export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions): Promise<WebExportResult> {
+  const { profile } = sim;
+  const path = resolve(out);
+  const { app, standIns, garminFonts } = packWebApp(sim, o);
   const cardPath = path.replace(/\.html?$/i, "") + ".png";
   const address = o.url === undefined ? undefined : cardAddress(o.url, basename(cardPath));
   const card = address && [

@@ -112,6 +112,22 @@ class BellwakeView extends WatchUi.View {
     private var mStartZ as Float = 0.0;
     private var mJumpStart as Number?;
 
+    (:debug)
+    private var mGuideStride as Number = -1;
+    (:release)
+    private const mGuideStride = -1;
+
+    (:debug)
+    function guidePose(x as Float, z as Float, heading as Float, stride as Number, step as Number) as Void {
+        mFox.x = x;
+        mFox.z = z;
+        mHeading = heading;
+        mGuideStride = stride;
+        mStep = step;
+        mIndex = step / TurnArt.STEPS;
+        mCamera.rotate((step * 2.0 * Math.PI / (mBays.size() * TurnArt.STEPS)).toFloat());
+    }
+
     function initialize() {
         View.initialize();
         mMeadow = new Meadow(Application.loadResource(Rez.Drawables.Ground) as WatchUi.BitmapResource);
@@ -278,7 +294,15 @@ class BellwakeView extends WatchUi.View {
         mWest.project(mCamera);
         mEast.project(mCamera);
         mHill.project(mCamera);
+        if (DIAGNOSTICS && mGuideStride >= 0) {
+            stride = mGuideStride;
+            mRemaining = mStep % TurnArt.STEPS;
+        }
         drawScenery(dc);
+        if (DIAGNOSTICS && mGuideStride >= 0) {
+            System.println("hill");
+            mRemaining = 0;
+        }
 
         var far = mWest.scale < mEast.scale ? mWest : mEast;
         var near = far == mWest ? mEast : mWest;
@@ -336,8 +360,10 @@ class BellwakeView extends WatchUi.View {
             bay = frame(mTurnFrames, TurnArt.ids, index % mTurnFrames.size());
         }
         dc.drawScaledBitmap(x - 400 * scale, HORIZON - 200 * scale, 800 * scale, 352 * scale, bay);
+        if (DIAGNOSTICS && mGuideStride >= 0) { System.println("village"); }
         var firstRow = HORIZON + (132 * scale).toNumber();
         mMeadow.draw(dc, camera, firstRow, mRemaining != 0);
+        if (DIAGNOSTICS && mGuideStride >= 0) { System.println("ground"); }
         drawHill(dc);
     }
 

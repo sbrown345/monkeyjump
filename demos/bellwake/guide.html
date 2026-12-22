@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bellwake · Camera map</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+      font: 15px/1.45 var(--font-sans, system-ui, sans-serif);
+      color: var(--foreground, #172934);
+    }
+    main {
+      max-width: 850px;
+      margin: auto;
+    }
+    p,
+    h2 {
+      margin: 0;
+    }
+    h2 {
+      font-size: 18px;
+      line-height: 1.32;
+      letter-spacing: -0.025em;
+    }
+    small,
+    .note,
+    figcaption {
+      color: var(--muted-foreground, #637480);
+      font-size: 13px;
+    }
+    button,
+    label {
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button {
+      font-size: 13px;
+      color: inherit;
+      font-weight: 550;
+      border-radius: 8px;
+      padding: 8px 12px;
+      background: var(--card, #fff);
+      border: 1px solid var(--border, #cad4d7);
+    }
+    button:hover {
+      background: var(--secondary, #e9f2f3);
+    }
+    button:active {
+      transform: translateY(1px);
+    }
+    button[aria-pressed="true"] {
+      background: #ffdb8b;
+      color: #442b0f;
+      border-color: #e8b556;
+    }
+    header,
+    .choices,
+    .row,
+    .turns,
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    header,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      margin: 2px 0 12px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    header p {
+      font-size: 14px;
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: 1.22fr 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+    .row {
+      margin-bottom: 8px;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .row span {
+      font: 12px var(--font-mono, monospace);
+      font-variant-numeric: tabular-nums;
+      color: var(--muted-foreground, #637480);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    #map {
+      border-radius: var(--radius, 13px);
+      touch-action: none;
+      cursor: crosshair;
+    }
+    #view {
+      border-radius: 50%;
+      background: #162433;
+      box-shadow:
+        0 0 0 4px #303e49,
+        0 0 0 6px #77848a;
+      max-width: 91%;
+      margin: 20px auto 22px;
+      image-rendering: pixelated;
+    }
+    .turns {
+      justify-content: center;
+    }
+    .turns button {
+      padding: 7px 10px;
+      flex: 1;
+      white-space: nowrap;
+    }
+    .legend {
+      font-size: 13px;
+      justify-content: space-between;
+      margin-top: 11px;
+      flex-wrap: wrap;
+      gap: 6px 13px;
+    }
+    .key,
+    label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .key:before {
+      content: "";
+      display: inline-block;
+      width: 17px;
+      height: 4px;
+      border-radius: 4px;
+      background: #f4b942;
+    }
+    .key.view:before {
+      background: #44c9ed;
+      height: 11px;
+      clip-path: polygon(0 50%, 100% 0, 100% 100%);
+    }
+    label {
+      font-weight: 600;
+    }
+    input {
+      margin: 0;
+      width: 16px;
+      height: 16px;
+      accent-color: #0093b1;
+    }
+    #hint {
+      margin: 10px 0 0;
+      font-size: 14px;
+    }
+    .note {
+      margin: 5px 0 0;
+    }
+    .split {
+      border-top: 1px solid var(--border, #d3dedf);
+      margin-top: 18px;
+      padding-top: 17px;
+    }
+    .layers {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 13px;
+    }
+    figure {
+      margin: 0;
+    }
+    figure canvas {
+      background: #1a303e;
+      border-radius: 12px;
+      image-rendering: pixelated;
+    }
+    figcaption {
+      margin-top: 7px;
+      line-height: 1.4;
+    }
+    figcaption b {
+      font-size: 14px;
+      color: var(--foreground, #172934);
+      display: block;
+      margin-bottom: 3px;
+    }
+    footer {
+      margin-top: 15px;
+    }
+    #reset {
+      border: none;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      font-weight: 450;
+      padding-inline: 6px;
+      background: transparent;
+    }
+    @media (max-width: 590px) {
+      .pair {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      #map {
+        max-width: 388px;
+        margin: auto;
+      }
+      #view {
+        max-width: min(78%, 255px);
+        margin: 14px auto 18px;
+      }
+      .choices {
+        width: 100%;
+      }
+      .choices button {
+        flex: auto;
+        padding-inline: 5px;
+      }
+      .layers {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .legend {
+        justify-content: flex-start;
+      }
+      .row {
+        margin-bottom: 5px;
+      }
+      #hint {
+        font-size: 14px;
+      }
+      .turns {
+        max-width: 380px;
+        margin: auto;
+      }
+    }
+    #view {
+      cursor: pointer;
+    }
+    #view:focus {
+      outline: 3px solid #36bde2;
+      outline-offset: 7px;
+    }
+  </style>
+  <body>
+    <main>
+      <header>
+        <p id="keys">
+          <strong>Click the view.</strong>
+          ↑ ↓ Walk &nbsp; ← → Turn &nbsp; Try ↑ and → together.
+        </p>
+        <div class="choices">
+          <button data-z="-2.65" aria-pressed="true">Bridge</button>
+          <button data-z=".45">Hilltop</button>
+          <button data-z="4.2">Far side</button>
+          <button id="reset">Reset</button>
+        </div>
+      </header>
+      <section class="pair">
+        <div>
+          <div class="row">
+            Overhead map
+            <span>Drag the fox · Tap a dot</span>
+          </div>
+          <canvas
+            width="960"
+            height="960"
+            id="map"
+            aria-label="Orchard viewed from above. Drag within the grass to move the fox or select a yellow dot to turn the camera."
+            aria-describedby="keys"
+            tabindex="0"
+          ></canvas>
+        </div>
+        <div>
+          <div class="row">
+            Watch view
+            <span id="angle">Facing north · 0°</span>
+          </div>
+          <canvas
+            width="{{width}}"
+            height="{{height}}"
+            id="view"
+            tabindex="0"
+            aria-label="Game view. Up walks forward, Down walks backward, Left and Right turn. Hold to keep moving."
+          ></canvas>
+          <div class="turns">
+            <button data-turn="-3" aria-label="Turn left 45 degrees">← 45°</button>
+            <button data-turn="-1" aria-label="Turn left 15 degrees">← 15°</button>
+            <button data-turn="1" aria-label="Turn right 15 degrees">15° →</button>
+            <button data-turn="3" aria-label="Turn right 45 degrees">45° →</button>
+          </div>
+        </div>
+      </section>
+      <div class="legend">
+        <span class="key">24 camera stops</span>
+        <span class="key view">Viewing direction</span>
+        <label>
+          <input type="checkbox" id="all" />
+          Show full camera range
+        </label>
+      </div>
+      <p id="hint"></p>
+      <p class="note" id="detail"></p>
+      <section class="split">
+        <div class="row">
+          Side view
+          <span>Fixed height · 3.3 units</span>
+        </div>
+        <canvas
+          id="section"
+          width="1440"
+          height="384"
+          style="border-radius: var(--radius, 12px)"
+          aria-label="A side view of the line from the camera to the fox over the terrain"
+        ></canvas>
+        <p class="note" id="clearance"></p>
+      </section>
+      <section class="split">
+        <h2>How the watch builds this view</h2>
+        <p class="note">Each step adds to the one before it. Turn the camera to see all four change.</p>
+        <div class="layers">
+          <figure>
+            <canvas id="village" width="{{width}}" height="{{height}}"></canvas>
+            <figcaption>
+              <b>1 &nbsp; Village</b>
+              Pick a distant picture for this direction. Slide and resize it as you walk.
+            </figcaption>
+          </figure>
+          <figure>
+            <canvas id="ground" width="{{width}}" height="{{height}}"></canvas>
+            <figcaption>
+              <b>2 &nbsp; Ground</b>
+              Draw the flat map in strips. Widen the closest strips to give the ground depth.
+            </figcaption>
+          </figure>
+          <figure>
+            <canvas id="hill" width="{{width}}" height="{{height}}"></canvas>
+            <figcaption>
+              <b>3 &nbsp; Hill</b>
+              Choose from 72 pictures of the hill. Make it larger as the camera approaches.
+            </figcaption>
+          </figure>
+          <figure>
+            <canvas id="sprites" width="{{width}}" height="{{height}}"></canvas>
+            <figcaption>
+              <b>4 &nbsp; Fox and trees</b>
+              Draw closer objects last. Hide the parts that fall behind the hill.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <footer class="note">
+        Monkeyjump runs Bellwake here. The watch view and all four layers come from the game. On the watch, Up and Down turn
+        15° and a swipe turns 45°. The camera stays 3.3 units above level ground. You can turn all the way around, with no
+        zoom or tilt controls.
+      </footer>
+    </main>
+
+    <script id="mj-app" type="application/zip;base64">{{app}}</script>
+    <script id="assets" type="application/json">{{assets}}</script>
+    <script type="module">{{script}}</script>
+  </body>
+</html>

@@ -33,6 +33,8 @@ bun src/cli.ts run demos/bellwake/bin/release/Bellwake.prg \
 
 ## How the camera works
 
+Run `bun demos/bellwake/guide.ts` from the repository root and open `out/visuals/bellwake-guide.html` in a browser. Hold ↑ or ↓ and steer with ← or →. Drag the fox on the map or click a yellow dot to turn. The page runs the debug build in Monkeyjump and shows each layer as the game draws it.
+
 [Benj Edwards' BX3D](https://www.bxfoundry.com/bx3d/) inspired the experiment. The [camera](source/Bellwake.mc) follows 80% of the fox's movement across the orchard. It stays at a fixed height when the fox climbs or jumps. Swipes rotate it around the moving follow point. Watch the bridge pass under the fox and the trees move past the bell tower.
 
 [The baker](bake.ts) separates the scene into layers so the camera can move between viewpoints without a full picture for every position.
