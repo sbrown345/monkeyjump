@@ -194,6 +194,18 @@ class Stage {
             var b3 = horizon + PIXEL * (TALL - ABOVE) * grow;
             if (b3 < height) { b3 = height; }
 
+            if (i == 0) {
+                if (a0 > 0) { a0 = 0.0; }
+                if (a1 > 0) { a1 = 0.0; }
+                if (a2 > 0) { a2 = 0.0; }
+                if (a3 > 0) { a3 = 0.0; }
+            } else if (i == CELLS_ACROSS) {
+                if (a0 < width) { a0 = width.toFloat(); }
+                if (a1 < width) { a1 = width.toFloat(); }
+                if (a2 < width) { a2 = width.toFloat(); }
+                if (a3 < width) { a3 = width.toFloat(); }
+            }
+
             if (i > 0) {
                 if ((a0 > 0 || a1 > 0) && (x0 < width || x1 < width)) { cell(dc, top, from, 0, WARP_1 - OVERLAP, x0, y0, a0, b0, x1, y1, a1, b1); }
                 if ((a1 > 0 || a2 > 0) && (x1 < width || x2 < width)) { cell(dc, middle, from, WARP_1, WARP_2 - WARP_1 - OVERLAP, x1, y1, a1, b1, x2, y2, a2, b2); }

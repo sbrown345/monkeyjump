@@ -46,7 +46,7 @@ class TicTacToeDelegate extends WatchUi.BehaviorDelegate {
         var xy = event.getCoordinates();
         var cell = mView.cellAt(xy[0], xy[1]);
         if (cell >= 0) {
-            mView.mCursor = cell;
+            mView.moveCursorTo(cell);
             mView.choose(cell);
         }
         return true;

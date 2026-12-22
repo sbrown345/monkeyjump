@@ -353,6 +353,8 @@ class Trip {
                 if (zoom < 1) { zoom = 1.0; }
                 dx = facts[FACT_DX] / 16.0 * mPart;
                 dy = facts[FACT_DY] / 16.0 * mPart;
+                dx = slideThatCovers(dx, zoom, mWidth);
+                dy = slideThatCovers(dy, zoom, mHeight);
             }
             stage.show(dc, here, zoom, dx, dy);
         }
@@ -364,6 +366,11 @@ class Trip {
         pip.draw(dc, mWidth / 2 + x - VIEW_SIDE, mHeight / 2 + y - VIEW_SIDE, size, lift(), mLane, daylight.light, daylight.ink);
         if (node() != NOWHERE && mGoal != GOAL_GO) { drawExits(dc); }
         if (!touring || node() != NOWHERE) { mSigns.status(dc, score, taken.size(), touring); }
+    }
+
+    private function slideThatCovers(slide as Float, zoom as Float, side as Number) as Float {
+        var farthest = (VIEW_SIDE * zoom - side / PIXEL.toFloat()) / 2;
+        return slide > farthest ? farthest : slide < -farthest ? -farthest : slide;
     }
 
     private function drawStars(dc as Graphics.Dc, facts as Array<Number>, then as Array<Number>, slides as Boolean, zoom as Float, dx as Float, dy as Float) as Void {

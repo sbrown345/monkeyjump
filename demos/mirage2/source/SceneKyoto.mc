@@ -2,6 +2,8 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 
+const WATER_BESIDE_REFLECTION = 0x264866;
+
 class SceneKyoto {
     private var mW as Number;
     private var mH as Number;
@@ -90,6 +92,9 @@ class SceneKyoto {
         dc.drawBitmap((w * 0.35).toNumber() - 40, (waterY * 0.68).toNumber() - 40, mWarm as Graphics.BufferedBitmap);
         dc.drawBitmap((w * 0.65).toNumber() - 40, (waterY * 0.68).toNumber() - 40, mWarm as Graphics.BufferedBitmap);
         dc.setBlendMode(Graphics.BLEND_MODE_DEFAULT);
+
+        dc.setColor(WATER_BESIDE_REFLECTION, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, waterY, w, h - waterY);
 
         var strips = 10;
         var refH = h - waterY;

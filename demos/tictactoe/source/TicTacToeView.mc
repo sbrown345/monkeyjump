@@ -157,6 +157,12 @@ class TicTacToeView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    function moveCursorTo(cell as Number) as Void {
+        if (mBoard[cell] == EMPTY) {
+            mCursor = cell;
+        }
+    }
+
     function choose(cell as Number) as Void {
         if (mMe == X && mWinner != EMPTY) {
             mBoard = [0, 0, 0, 0, 0, 0, 0, 0, 0];

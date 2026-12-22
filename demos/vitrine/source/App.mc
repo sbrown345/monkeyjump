@@ -14,6 +14,7 @@ const DIAGNOSTICS = false;
 const TURN_RATE = 0.45;
 const LIGHT_RATE = 0.3;
 const LID_SECONDS = 0.8;
+const SHORTEST_TIMER_MS = 50;
 const PAUSE_MS = 3000;
 const LABEL_MS = 1500;
 const DIST_STEP = 0.35;
@@ -245,7 +246,7 @@ class VitrineView extends WatchUi.View {
             mLast = 0;
             var wakeAt = now < labelUntil && labelUntil < pauseUntil ? labelUntil : pauseUntil;
             if (now < wakeAt) {
-                mTimer.start(method(:resume), wakeAt - now, false);
+                mTimer.start(method(:resume), wakeAt - now < SHORTEST_TIMER_MS ? SHORTEST_TIMER_MS : wakeAt - now, false);
             }
         }
     }
