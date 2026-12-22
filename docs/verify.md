@@ -24,7 +24,7 @@ The code is in `src/tools/verify*.ts`.
 
 ## What it can miss
 
-- **The clock, the random seed and a timer's phase** aren't part of a state. With them in, an app with a clock would never reach the same state twice. A bug that depends on one of them can hide.
+- **The clock, the random seed and a timer's phase** aren't part of a state. With them in, no app would reach the same state twice, so the search would never run out of new ones. A bug that depends on one of them can hide. An app that keeps the time in a field, such as `mNow = System.getTimer()`, brings the clock back into its state, so there the search stops when its time is up, not when it has seen every state.
 - **The watch, where `mj` is wrong about it.** A verifier is only as strict as its model. The first version passed Tilewind 3D while the watch crashed on it, because `mj` accepted a texture offset that the watch refuses. `fixtures/contracts` and `fixtures/leaks` now hold `mj` to Garmin's simulator on 544 drawing calls and 15 ways to drop an object.
 - **Whatever comes from outside.** By default the whole graphics pool is free, the phone answers and storage has room.
 
