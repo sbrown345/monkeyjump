@@ -2,11 +2,7 @@
 
 Move around the front of the cathedral while the explorer walks. Watch the foreground lamps shift against the rose window. The window stays in view throughout.
 
-<p>
-  <img src="../../assets/graphics/front.png" width="32%" alt="The cathedral from the bridge">
-  <img src="../../assets/graphics/high.png" width="32%" alt="The court from high on the right">
-  <img src="../../assets/graphics/low.png" width="32%" alt="The court from low on the left">
-</p>
+![The cathedral opens out into the seven groups of pictures it is made from.](../../assets/graphics/camera-layers.webp)
 
 ## Try it
 
@@ -30,6 +26,10 @@ bun src/cli.ts run demos/astra-camera/bin/release/AstraCamera.prg \
 ```
 
 ## How the camera works
+
+![Coloured trails show near and far objects sliding in opposite directions as the camera moves.](../../assets/graphics/camera-parallax.webp)
+
+![Stripes mark the 26 floor strips beside the normal view.](../../assets/graphics/camera-floor.webp)
 
 The [artwork](resources/drawables/) contains separate pictures of the distant scenery, pillars, gates, floor and explorer. The watch loads these in pieces. Once loaded, the same images support many viewpoints.
 

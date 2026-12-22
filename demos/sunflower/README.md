@@ -2,11 +2,7 @@
 
 A light moves across a still painting. Look at the green leaf on the right. The bright lines change sides as the light passes. This effect suits raised lettering, an engraved coin or a painting lit by a moving lantern.
 
-<p>
-  <img src="../../assets/graphics/flat.png" width="32%" alt="The flower in flat colour">
-  <img src="../../assets/graphics/left.png" width="32%" alt="Light catches the left petals">
-  <img src="../../assets/graphics/right.png" width="32%" alt="The same light picks out the leaf veins on the right">
-</p>
+![The same lamp circles a flat print and the raised paint. Only the raised paint glints.](../../assets/graphics/light-compare.webp)
 
 ## Try it
 
@@ -22,6 +18,8 @@ bun src/cli.ts run demos/sunflower/bin/release/Impasto.prg \
 ```
 
 ## How the brushstrokes catch light
+
+![A side view of paint ridges. The bright slope changes sides as the lamp passes.](../../assets/graphics/light-ridges.webp)
 
 [The artwork generator](bake.py) draws each stroke twice in memory. One array holds the colour. The other holds the height of the paint. The change in height across neighbouring pixels tells us which way that patch faces. This direction is called a *surface normal*.
 

@@ -1,10 +1,8 @@
 # Atelier Lab
 
-<p>
-  <img src="../../assets/graphics/layers.png" width="32%" alt="Pagoda roof behind pink branches">
-  <img src="../../assets/graphics/paint.png" width="32%" alt="Original and painted halves of the sanctuary">
-  <img src="../../assets/graphics/strokes.png" width="32%" alt="The arch and its brush highlights in isolation">
-</p>
+![The pagoda picture separates into four layers.](../../assets/graphics/lab-layers.webp)
+
+![The original picture, a painted version, the moving highlights alone and the combined result.](../../assets/graphics/lab-paint.webp)
 
 For a first look at paint catching light, try [Sunflower](../sunflower/README.md). This lab shows how to add highlights to an existing picture. The [graphics guide](../../docs/graphics.md) compares the results.
 

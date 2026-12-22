@@ -65,6 +65,8 @@ You can walk around the paved court and onto the near end of each of the four br
 
 ### Scenery and moving shadows
 
+![The view turns using small previews, then a sharp picture is painted from the top down.](../../assets/graphics/walk-loading.webp)
+
 `bake.ts` exports the three courts, 320 sampling positions for sunlight and 64 camera positions per court. Each quarter of the orbit eases through 16 views. The overhead camera looks down at about 88°. Blender Cycles renders the four stops at 466 × 466 with 24 samples per pixel and the intervening views at 192 × 192 with five. The base pass includes indirect light, a fixed fill, the warm glow from the lamps, tinted transparent glass, bevelled paving, metal and rippled water. OpenImageDenoise cleans the render. `grade.py` adds a sky, depth haze and bloom before the final tone and colour adjustments.
 
 At each stop, Cycles also renders the same geometry under a single moving sun with a diffuse material override. Sixteen directions span 127.5° at a constant elevation. A surface facing the light gets brighter as the light turns towards it. A pillar blocking the light leaves a moving shadow. These passes isolate both effects from the fixed reflections, emissions and indirect light in the base image.
