@@ -1,6 +1,7 @@
 import type { Simulator } from "../../sim/sim.ts";
 import { isStr, MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, type Value } from "../../vm/values.ts";
 import { editInPlace, h } from "./dom.ts";
+import type { ProcessList } from "./processes.ts";
 import { modules, type Place, placesIn, readAs, text } from "./values.ts";
 
 interface Row extends Place {
@@ -95,9 +96,9 @@ export class ApplicationTab {
   readonly body: HTMLElement;
   private of: Simulator | null = null;
 
-  constructor(private sim: () => Simulator, changed: (what: string) => void) {
+  constructor(private sim: () => Simulator, changed: (what: string) => void, private processes: ProcessList) {
     this.objects = new ObjectTree(sim, changed);
-    this.body = h("div", { className: "application" }, h("h3", { textContent: "Objects" }), this.objects.body);
+    this.body = h("div", { className: "application" }, processes.body, h("h3", { textContent: "Objects" }), this.objects.body);
   }
 
   show() {
@@ -112,5 +113,6 @@ export class ApplicationTab {
       ], ["view"]);
     }
     this.objects.refresh();
+    this.processes.show();
   }
 }

@@ -1,6 +1,8 @@
+import type { WatchFaceConfigTable } from "../prg/watchface-config.ts";
+import { type ActivitySample, parseActivity } from "../sim/activity.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { button, h, iconButton } from "./debug/dom.ts";
-import { KNOBS, readKnob } from "./knobs.ts";
+import { button, h, iconButton, pickFile } from "./debug/dom.ts";
+import { readKnob, type Setting, settingOf } from "./knobs.ts";
 import type { Action } from "./tape.ts";
 
 const REFRESH_MS = 1000;
@@ -13,12 +15,16 @@ export class SimulatePanel {
   private rows: Row[] = [];
   private set = new Map<string, string>();
   private aheadS: number | null = null;
+  private activity: ActivitySample[] | null = null;
+  private settings: Record<string, Setting>;
 
-  constructor(keys: string[], private sims: () => Simulator[], private act: (...action: Action) => void, link: HTMLElement | undefined, private toggled: ((open: boolean) => void) | null) {
-    const groups = Object.groupBy(keys, (key) => KNOBS[key]!.group);
+  constructor(keys: string[], face: WatchFaceConfigTable | undefined, takesActivity: boolean, private sims: () => Simulator[], private act: (...action: Action) => void, link: HTMLElement | undefined, private toggled: ((open: boolean) => void) | null) {
+    this.settings = Object.fromEntries(keys.map((key) => [key, settingOf(key, face)]));
+    const groups = Object.groupBy(keys, (key) => this.settings[key]!.group);
     this.root = h("aside", { id: "simulate", className: toggled ? "values floating" : "values", hidden: !!toggled, ariaLabel: "Simulate" },
       ...(toggled ? [h("header", {}, h("h2", { textContent: "Simulate" }), iconButton("close", "Close", () => this.toggle())), h("p", { textContent: "Set what the watch would measure." })] : []),
       ...Object.entries(groups).map(([name, inside]) => h("section", {}, h("h3", { textContent: name }), ...inside.map((key) => this.row(key)))),
+      takesActivity && this.activityFile(),
       link);
     setInterval(() => { if (this.root.offsetParent) this.refresh(); }, REFRESH_MS);
   }
@@ -32,6 +38,7 @@ export class SimulatePanel {
   apply(sim: Simulator, act: (...action: Action) => void) {
     if (this.aheadS !== null) act("epoch", nowS() + this.aheadS - sim.nowMs() / 1000);
     for (const [key, value] of this.set) act("set", key, value);
+    if (this.activity) act("activity", this.activity);
   }
 
   turn(key: string, value: string) {
@@ -48,8 +55,9 @@ export class SimulatePanel {
   }
 
   private row(key: string): HTMLElement {
-    const { label, control } = KNOBS[key]!, turn = (value: string) => this.turn(key, value);
+    const { label, control } = this.settings[key]!, turn = (value: string) => this.turn(key, value);
     if (control.kind === "place") return this.place(key, label);
+    if (control.kind === "text") return this.text(key, label, control.example, turn);
     const add = (input: HTMLInputElement | HTMLSelectElement, show: Row["show"]) => { this.rows.push({ key, show, busy: () => document.activeElement === input }); return input; };
     if (control.kind === "switch") {
       const input = h("input", { type: "checkbox" });
@@ -74,24 +82,49 @@ export class SimulatePanel {
     return h("label", { className: "knob" }, h("span", {}, label, output), add(input, show));
   }
 
-  private place(key: string, label: string): HTMLElement {
-    const input = h("input", { spellcheck: false, placeholder: "51.50074, -0.12462" }), problem = h("p", { className: "wrong", hidden: true });
-    const move = (place: string) => {
+  private text(key: string, label: string, example: string, take: (typed: string) => void, below?: HTMLElement): HTMLElement {
+    const input = h("input", { spellcheck: false, placeholder: example }), problem = h("p", { className: "wrong", hidden: true });
+    input.addEventListener("change", () => {
+      problem.hidden = true;
       try {
-        this.turn(key, place);
-        if (this.rows.some((row) => row.key === "gps")) this.turn("gps", "true");
-        problem.hidden = true;
+        take(input.value.trim());
       } catch {
-        problem.textContent = "Type a latitude and a longitude in degrees, such as 51.50074, -0.12462.";
+        problem.textContent = `Type it like this: ${example}`;
         problem.hidden = false;
       }
+    });
+    this.rows.push({ key, show: (v) => { input.value = v; }, busy: () => document.activeElement === input || !problem.hidden });
+    return h("div", {}, h("label", { className: "switch" }, label, input), problem, below);
+  }
+
+  private activityFile(): HTMLElement {
+    const says = h("p", { textContent: "A GPX or CSV file plays its speed, heart rate, place, cadence and power into the data field." });
+    const play = (samples: ActivitySample[] | null) => { this.activity = samples; this.act("activity", samples ?? []); };
+    return h("section", {}, h("h3", { textContent: "Recorded activity" }), says, h("div", { className: "buttons" },
+      button("Open a file", async () => {
+        const file = await pickFile(".gpx,.csv");
+        if (!file) return;
+        try {
+          const samples = parseActivity(await file.text());
+          play(samples);
+          says.textContent = `${file.name}: ${Math.round(samples.at(-1)!.t / 60)} minutes, playing from its start.`;
+        } catch (e) {
+          says.textContent = `${file.name}: ${e instanceof Error ? e.message : String(e)}`;
+        }
+      }),
+      button("Stop it", () => { if (this.activity) { play(null); says.textContent = "Stopped."; } })));
+  }
+
+  private place(key: string, label: string): HTMLElement {
+    const problem = h("p", { className: "wrong", hidden: true });
+    const move = (place: string) => {
+      this.turn(key, place);
+      if (this.rows.some((row) => row.key === "gps")) this.turn("gps", "true");
     };
-    input.addEventListener("change", () => move(input.value));
-    this.rows.push({ key, show: (v) => { input.value = v; }, busy: () => document.activeElement === input });
     const here = button("Use my location", () => navigator.geolocation.getCurrentPosition(
       ({ coords }) => move(`${coords.latitude}, ${coords.longitude}`),
       (e) => { problem.textContent = `The browser gave no location: ${e.message}`; problem.hidden = false; }));
     here.hidden = !("geolocation" in navigator);
-    return h("div", {}, h("label", { className: "switch" }, label, input), h("div", { className: "buttons" }, here), problem);
+    return this.text(key, label, "51.50074, -0.12462", move, h("div", {}, h("div", { className: "buttons" }, here), problem));
   }
 }

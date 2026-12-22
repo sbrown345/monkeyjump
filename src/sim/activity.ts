@@ -131,10 +131,11 @@ function parseCsv(text: string): ActivitySample[] {
   return out;
 }
 
+export const parseActivity = (text: string): ActivitySample[] => (/<gpx\b/i.test(text) ? parseGpx(text) : parseCsv(text));
+
 export function loadActivityFile(path: string): ActivitySample[] {
   const text = readFileSync(path, "utf8");
-  if (/\.gpx$/i.test(path) || /<gpx\b/i.test(text)) return parseGpx(text);
-  return parseCsv(text);
+  return /\.gpx$/i.test(path) ? parseGpx(text) : parseActivity(text);
 }
 
 export function sampleAt(samples: ActivitySample[], tSec: number): ActivitySample {

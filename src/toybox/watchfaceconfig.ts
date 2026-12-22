@@ -13,7 +13,7 @@ export interface WatchFaceSettings {
 
 const CONFIG_TYPE = { style: 0, complication: 1, accentColor: 2, complicationColor: 3 } as const;
 
-const defaults = (t: WatchFaceConfigTable): WatchFaceSettings => ({
+export const defaultFace = (t: WatchFaceConfigTable): WatchFaceSettings => ({
   styleId: t.defaultStyle,
   accentColor: t.defaultAccent,
   complicationColor: t.defaultComplicationColor,
@@ -91,7 +91,7 @@ export function installWatchFaceConfig(vm: VM, sim: Simulator) {
     getSettings: () => {
       const t = table();
       if (!t) return null;
-      sim.watch.watchFace ??= defaults(t);
+      sim.watch.watchFace ??= defaultFace(t);
       return toObject(sim.watch.watchFace);
     },
     setSettings: (_vm, _self, a) => {
@@ -108,7 +108,7 @@ export function installWatchFaceConfig(vm: VM, sim: Simulator) {
   sim.editWatchFace = (field, raw) => {
     const t = table();
     if (!t) throw new Error("state watchFace: this app has no <watchface-config> resource");
-    const s = structuredClone(sim.watch.watchFace ?? defaults(t));
+    const s = structuredClone(sim.watch.watchFace ?? defaultFace(t));
     const rgb = () => (raw === "none" ? null : Number(raw));
     let type: number;
     if (field === "styleId") (s.styleId = raw === "none" ? null : Number(raw)), (type = CONFIG_TYPE.style);

@@ -43,7 +43,8 @@ import type { SoundEvent } from "./sound.ts";
 import type { FrameTrace } from "./frame-trace.ts";
 import type { Overdraw } from "./overdraw.ts";
 import { frameTimesMs, type PerfTrace, type UpdateCause } from "./perf-trace.ts";
-import { defaultActivity, loadActivityFile, sampleAt, type ActivityState } from "./activity.ts";
+import type { MotionSample } from "./motion-file.ts";
+import { type ActivitySample, defaultActivity, loadActivityFile, sampleAt, type ActivityState } from "./activity.ts";
 import { defaultWatch, setWatch } from "./watch.ts";
 import { ASSUMED_PREFIX, resolveAssumptions, type AssumedFn, type Assumption } from "./assume.ts";
 import { fireTemporal, newAppSystem, SERVICE_LIMIT_US, type AppSystem, type NotificationMessage, type Process } from "./processes.ts";
@@ -244,7 +245,7 @@ export class Simulator implements SimHost {
     moves: [{ atUs: 0, accel: [0, 0, -1000] }] as { atUs: number; accel: [number, number, number] }[],
     mag: [0, 0, 0] as [number, number, number],
     heading: 0,
-    replay: null as null | { t: number; ax: number; ay: number; az: number; heading?: number }[],
+    replay: null as MotionSample[] | null,
     listener: null as null | { cb: Value; period: number; rate: number; next: number; heartBeatIntervals?: boolean },
     enabled: [] as number[],
   };
@@ -285,6 +286,8 @@ export class Simulator implements SimHost {
   serviceEndedUs: number | null = null;
   private serviceStartUs = 0;
   storageWrites = 0;
+  propertyWrites = 0;
+  suspended = false;
   notificationCallback: Value = null;
   private service: MObj | null = null;
 
@@ -978,6 +981,11 @@ export class Simulator implements SimHost {
     });
   }
 
+  playActivity(samples: ActivitySample[]) {
+    this.activity = { ...defaultActivity(samples), lastTickUs: this.clock };
+    if (samples.length && this.shown) this.activityTimer("start");
+  }
+
   activityTimer(action: "start" | "pause" | "resume" | "stop" | "lap" | "reset") {
     const top = this.shown ?? this.views[this.views.length - 1]?.view;
     this.activity.lastTickUs = this.clock;
@@ -1270,10 +1278,12 @@ export class Simulator implements SimHost {
   // keep firing but onUpdate doesn't run, and coming back the same instance
   // gets onShow and draws again, with heap and buffers intact.
   suspendApp() {
+    this.suspended = true;
     this.hideShown();
   }
 
   resumeApp() {
+    this.suspended = false;
     const { pool, referenceOnly } = this.walk(undefined, []);
     const locked = pool - referenceOnly;
     if (!this.exited && !this.shown && locked > this.poolCapacity() / 2) {
@@ -1290,6 +1300,14 @@ export class Simulator implements SimHost {
     const o: Record<string, unknown> = {};
     for (const [k, v] of this.storage) o[k] = valueToJson(v);
     writeFileSync(this.storageFile, JSON.stringify(o, null, 2));
+  }
+
+  // As when someone edits a setting in Garmin Connect; undefined puts back the default from properties.xml.
+  changeSetting(name: string, value: Value | undefined) {
+    if (value === undefined) this.storage.delete(`prop:${name}`);
+    else this.storage.set(`prop:${name}`, value);
+    this.saveStorage();
+    if (this.app && !this.exited && !this.crash) this.callback("onSettingsChanged", () => this.invoke(this.app!, "onSettingsChanged", []));
   }
 
   // The screen keeps nothing between updates on this device (profile screenKept): what onUpdate didn't draw shows black.
@@ -1850,6 +1868,11 @@ export class Simulator implements SimHost {
     const { moves, listener } = this.sensor, batchFrom = this.clock - (listener?.period ?? 0);
     this.sensor.moves = [...moves.slice(Math.max(0, moves.findLastIndex((m) => m.atUs <= batchFrom))), { atUs: this.clock, accel }];
     this.sensor.replay = null;
+  }
+
+  get heading() {
+    const ms = this.clock / 1000;
+    return this.sensor.replay?.findLast((s) => s.t <= ms)?.heading ?? this.sensor.heading;
   }
 
   accelAt(t: number): [number, number, number] {

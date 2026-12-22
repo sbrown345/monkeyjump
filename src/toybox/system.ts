@@ -46,6 +46,8 @@ const LOCATION_DISABLE = 2;
 const QUALITY_NOT_AVAILABLE = 0;
 const QUALITY_GOOD = 4;
 const GPS_PERIOD_US = 1_000_000;
+// The docs of enableSensorEvents: "at a rate of 1 Hz".
+const SENSOR_EVENT_US = 1_000_000;
 
 // Garmin's simulator's activity profile, read from its output.
 const SPORT_RUNNING = 1;
@@ -426,6 +428,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   }
 
   const S = vm.nativeModule("Toybox.Sensor");
+  let sensorRun = 0;
   const sensorInfo = (vm: VM) => {
     const o = vm.newObject(vm.nativeClass("Toybox.Sensor.Info"));
     const set = (k: string, v: Value) => {
@@ -435,7 +438,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     const acc = sim.accelAt(sim.now());
     set("accel", [acc[0], acc[1], acc[2]]);
     set("mag", [...sim.sensor.mag]);
-    set("heading", F(sim.sensor.heading));
+    set("heading", F(sim.heading));
     set("heartRate", sim.watch.heartRate);
     set("altitude", F(sim.watch.altitude));
     set("pressure", F(sim.watch.pressure));
@@ -456,8 +459,16 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       sim.sensor.enabled = ((A(a, 0) as Value[]) ?? []).map((v) => toNum(v));
       return null;
     },
-    enableSensorEvents: (_vm, _s, a) => {
-      if ((A(a, 0) ?? null) !== null) stubWarning(sim, "Toybox.Sensor.enableSensorEvents");
+    enableSensorEvents: (vm, _s, a) => {
+      sim.requirePermission("Sensor", "Sensor.enableSensorEvents");
+      const listener = A(a, 0), run = ++sensorRun;
+      if (listener === null) return null;
+      const send = (at: number) => sim.schedule(at, "sensor event", () => {
+        if (run !== sensorRun) return;
+        sim.callback("onSensor", () => vm.callValue(listener, [sensorInfo(vm)]));
+        send(at + SENSOR_EVENT_US);
+      }, listener);
+      send(sim.now());
       return null;
     },
     enableSensorType: () => true,
@@ -525,8 +536,8 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       const act = sim.activity;
       const timerState = act.state === "running" ? 3 : act.state === "paused" ? 2 : act.timerMs > 0 ? 1 : 0;
       const avgSpeed = act.timerMs > 0 ? act.distanceM / (act.timerMs / 1000) : 0;
-      set("currentHeading", F(sim.sensor.heading));
-      set("track", F(sim.sensor.heading));
+      set("currentHeading", F(sim.heading));
+      set("track", F(sim.heading));
       set("currentHeartRate", sim.watch.heartRate);
       set("elapsedTime", Math.floor(act.elapsedMs || sim.nowMs()));
       set("timerTime", Math.floor(act.timerMs));
@@ -686,7 +697,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     set("speed", w.gps ? F(w.speed) : null);
     set("when", w.gps ? makeMoment(vm, Math.floor(watchNowS(sim))) : null);
     set("accuracy", w.gps ? QUALITY_GOOD : QUALITY_NOT_AVAILABLE);
-    set("heading", F(sim.sensor.heading));
+    set("heading", F(sim.heading));
     return o;
   };
   vm.defFns(Pos, {

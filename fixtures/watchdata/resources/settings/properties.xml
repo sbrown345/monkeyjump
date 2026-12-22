@@ -1,0 +1,7 @@
+<resources>
+    <properties>
+        <property id="units" type="string">km</property>
+        <property id="goal" type="number">10</property>
+        <property id="loud" type="boolean">false</property>
+    </properties>
+</resources>

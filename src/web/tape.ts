@@ -1,11 +1,15 @@
+import type { ActivitySample } from "../sim/activity.ts";
+import type { MotionSample } from "../sim/motion-file.ts";
 import { type HttpRequest, type HttpResult, Phone, type PhoneOptions } from "../sim/phone.ts";
+import { runBackground } from "../sim/processes.ts";
 import { type Finger, jsonToValue, type Simulator } from "../sim/sim.ts";
+import { answerNotification } from "../toybox/background.ts";
 import { evaluate } from "./debug/values.ts";
 import { travel, turnKnob } from "./knobs.ts";
 import type { Launch, Visitor } from "./launch.ts";
 
 const SLICE_MS = 40;
-const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark"]);
+const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification"]);
 
 type Answered = Extract<HttpResult, { ok: true }>;
 type SavedReply = Exclude<HttpResult, Answered> | (Omit<Answered, "body"> & { base64: string });
@@ -22,6 +26,8 @@ export type Action =
   | ["touch", x: number, y: number] | ["move", x: number, y: number] | ["lift"]
   | ["type", text: string] | ["sleep"] | ["wake"] | ["timer", Parameters<Simulator["activityTimer"]>[0]]
   | ["tilt", x: number, y: number, z: number] | ["heading", radians: number] | ["travel", seconds: number]
+  | ["motion", MotionSample[]] | ["activity", ActivitySample[]] | ["cover"] | ["uncover"] | ["service"]
+  | ["notification", index: number, choice: "dismiss" | "open" | number] | ["setting", name: string, value?: unknown]
   | ["set", key: string, value: string] | ["epoch", seconds: number]
   | ["phone", PhoneOptions | null] | ["reply", id: number, SavedReply]
   | ["storage", Record<string, unknown>] | ["eval", source: string] | ["redraw"]
@@ -203,8 +209,23 @@ export class Deck {
       case "timer": return sim.activityTimer(action[1]);
       case "tilt": return sim.tiltTo([action[1], action[2], action[3]]);
       case "heading": sim.sensor.heading = action[1]; return;
+      case "motion": {
+        const startMs = sim.nowMs();
+        sim.sensor.replay = action[1].map((s) => ({ ...s, t: s.t + startMs }));
+        return;
+      }
+      case "activity": return sim.playActivity(action[1]);
+      case "cover": return sim.suspendApp();
+      case "uncover": return sim.resumeApp();
+      case "service":
+        sim.sys.lastTemporalS = sim.timeS();
+        return runBackground(sim);
+      case "notification": {
+        const [, index, choice] = action, notification = sim.sys.notifications[index]!;
+        return answerNotification(sim, notification, typeof choice === "number" ? notification.actions[choice]! : choice);
+      }
+      case "setting": return sim.changeSetting(action[1], action.length > 2 ? jsonToValue(action[2]) : undefined);
       case "travel": return travel(sim, action[1]);
-      case "set": return turnKnob(sim, action[1], action[2]);
       case "epoch": sim.epochS = action[1]; return;
       case "phone": return this.connect(sim, action[1]);
       case "reply": {
@@ -216,9 +237,10 @@ export class Deck {
         sim.storage.clear();
         for (const [k, v] of Object.entries(action[1])) sim.storage.set(k, jsonToValue(v));
         return;
+      case "set":
       case "eval":
         try {
-          return evaluate(sim, action[1], new Map());
+          return action[0] === "set" ? turnKnob(sim, action[1], action[2]) : evaluate(sim, action[1], new Map());
         } catch (e) {
           if (this.replaying) return;
           throw e;
@@ -244,6 +266,13 @@ const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
   sleep: () => "go to sleep",
   wake: () => "wake up",
   timer: (what: string) => `activity ${what}`,
+  motion: () => "a recorded movement plays",
+  activity: () => "a recorded activity plays",
+  cover: () => "another app covers it",
+  uncover: () => "back from the other app",
+  service: () => "the background service runs",
+  notification: (_: number, choice: string | number) => (choice === "dismiss" ? "the notification is dismissed" : "the notification is opened"),
+  setting: (name: string, value?: unknown) => (value === undefined ? `setting ${name} back to its default` : `setting ${name} = ${JSON.stringify(value)}`),
   set: (key: string, value: string) => `${key} = ${value}`,
   epoch: (s: number) => `the clock is set to ${new Date(s * 1000).toISOString()}`,
   phone: (options: PhoneOptions | null) => (options ? "phone connected" : "no phone"),

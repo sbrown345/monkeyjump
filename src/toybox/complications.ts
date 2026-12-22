@@ -68,6 +68,9 @@ const ENTRIES: Entry[] = [
 ];
 
 const labelKey = (long: string) => long.replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+export const complicationName = (type: number) => ENTRIES.find((e) => e.type === type)?.long ?? `Complication ${type}`;
+export const COMPLICATION_TYPES = ENTRIES.map((e) => e.type);
+export const complicationKey = (type: number) => labelKey(complicationName(type));
 export const complicationType = (name: string) => ENTRIES.find((e) => String(e.type) === name || labelKey(e.long) === name.toLowerCase())?.type;
 
 // A value a script set reads as the type of the complication's own value.

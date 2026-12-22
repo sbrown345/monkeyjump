@@ -308,3 +308,27 @@
 #mj-devtools .inputs { flex: 1; min-height: 80px; padding: 4px 6px; overflow: auto; border-top: 1px solid #3c4043; }
 #mj-devtools .inputs button { display: grid; grid-template-columns: 64px minmax(0, 1fr); width: 100%; text-align: left; white-space: normal; }
 #mj-devtools .network { padding: 0 16px 20px; overflow: auto; }
+#mj-devtools .storage .store { display: grid; gap: 1px; padding: 12px 12px 7px; }
+#mj-devtools .storage .store b { font: 600 12px ui-monospace, monospace; }
+#mj-devtools .storage .hint { padding: 4px 12px 8px; }
+#mj-devtools .orientation > button { background: #ffffff14; }
+#mj-devtools .orientation > button:hover { background: #ffffff26; }
+#mj-devtools .compass { display: grid; gap: 8px; justify-items: center; }
+#mj-devtools .compass label { display: flex; gap: 6px; align-items: center; }
+#mj-devtools .compass output { color: #9aa0a6; font: 12px ui-monospace, monospace; white-space: pre; }
+#mj-devtools .rose { width: 150px; height: 150px; cursor: grab; touch-action: none; stroke-width: 1.2; }
+#mj-devtools .rose circle, #mj-devtools .rose path { stroke: #5f6368; }
+#mj-devtools .rose circle { fill: #2a2d31; }
+#mj-devtools .rose text { fill: #c7c7c7; stroke: none; font: 600 13px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; }
+#mj-devtools .rose .N { fill: #f28b82; }
+#mj-devtools .rose .hand { fill: #7cacf8; stroke: #7cacf8; }
+#mj-devtools .rose .hub { fill: #7cacf8; stroke: none; }
+#mj-devtools .processes .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+#mj-devtools .processes .buttons button { background: #ffffff14; }
+#mj-devtools .processes .buttons button:hover { background: #ffffff26; }
+#mj-devtools .processes button:disabled { opacity: .4; }
+#mj-devtools .processes .hint { padding: 5px 0; }
+#mj-devtools .run { display: grid; gap: 2px; padding: 7px 0; border-bottom: 1px solid #2e3134; user-select: text; }
+#mj-devtools .run .wrong { color: #f9b4ab; }
+#mj-devtools .run code { white-space: pre-wrap; overflow-wrap: anywhere; }
+#mj-devtools .run .buttons { margin-top: 3px; }

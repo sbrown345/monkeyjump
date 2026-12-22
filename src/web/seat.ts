@@ -86,7 +86,11 @@ export class Seat {
 
   get down() { return !this.message.hidden; }
 
-  private act(...action: Action) { this.options.act(this, ...action); }
+  private act(...action: Action) {
+    const { suspended } = this.sim, [kind] = action;
+    if (suspended && (kind === "press" || kind === "touch")) this.options.act(this, "uncover");
+    else this.options.act(this, ...action);
+  }
 
   use(sim: Simulator) {
     this.held.clear();
@@ -112,8 +116,9 @@ export class Seat {
   save() { remember(this.options.storageKey, () => JSON.stringify(this.storageNow())); }
 
   saveIfWritten() {
-    if (this.sim.storageWrites === this.savedWrites) return;
-    this.savedWrites = this.sim.storageWrites;
+    const writes = this.sim.storageWrites + this.sim.propertyWrites;
+    if (writes === this.savedWrites) return;
+    this.savedWrites = writes;
     this.save();
   }
 

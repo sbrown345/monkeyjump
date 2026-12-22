@@ -49,6 +49,15 @@ export function iconButton(name: keyof typeof ICONS, title: string, click: (b: H
   return b;
 }
 
+export function pickFile(accept: string): Promise<File | undefined> {
+  const input = h("input", { type: "file", accept });
+  return new Promise((done) => {
+    input.addEventListener("change", () => done(input.files?.[0]));
+    input.addEventListener("cancel", () => done(undefined));
+    input.click();
+  });
+}
+
 export function editInPlace(at: HTMLElement, text: string, commit: (text: string) => void) {
   const input = h("input", { value: text, className: "edit", spellcheck: false });
   input.style.width = `${Math.max(4, text.length + 2)}ch`;

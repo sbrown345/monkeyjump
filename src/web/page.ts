@@ -1,4 +1,5 @@
 import type { Simulator } from "../sim/sim.ts";
+import type { NotificationLaunch } from "../toybox/background.ts";
 import { agentTools, offerTools } from "./agent.ts";
 import { Clip, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { DebugPanel } from "./debug/debugger.ts";
@@ -80,7 +81,7 @@ const deck = new Deck(player.launch, { opened, fetch: (req) => link!.fetch(req) 
 const act = (seat: Seat, ...action: Action) => (deck.replaying ? undefined : deck.act(seats.indexOf(seat), ...action));
 const actOnAll = (...action: Action) => { for (const seat of seats) if (seat.sim) act(seat, ...action); };
 const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, (phone) => actOnAll("phone", phone)) : null;
-const simulate = new SimulatePanel(info.knobs, sims, actOnAll, info.debug ? undefined : link?.body, info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
+const simulate = new SimulatePanel(info.debug ? info.knobs.filter((key) => key !== "heading") : info.knobs, info.face, kind === "field", sims, actOnAll, info.debug ? undefined : link?.body, info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
 let pose: Pose | null = null;
 const tilt = new Tilt((next) => { pose = next; lie(selected); });
 const tiltControl = info.tiltControl ? new TiltView(TILT_PX, profile.round, profile.width / profile.height, { turn: (by) => tilt.dragBy(by), end: () => tilt.letGo() }) : null;
@@ -91,10 +92,10 @@ const debug = info.debug && new DebugPanel({
   seat: () => selected,
   screens: () => screens(),
   act: (...action) => act(selected, ...action),
-  restart: () => restart(selected),
+  restart: (notification) => restart(selected, notification),
   goTo,
   network: link?.body,
-  sensors: { profile, tilt, reads: info.tilt, screen: () => selected.screen, values: simulate.root },
+  sensors: { profile, tilt, reads: info.tilt, readsHeading: info.heading, turn: (deg) => simulate.turn("heading", String(deg)), play: (samples) => act(selected, "motion", samples), screen: () => selected.screen, values: simulate.root },
   freshTest: player.forTests,
 });
 let startedAt = 0;
@@ -136,13 +137,14 @@ function opened(sim: Simulator, number: number) {
   sim.onWeb = (record) => { if (!deck.replaying) link?.hear(record); };
 }
 
-function launch(seat: Seat, storage = seat.stored(info.storage)) {
+function launch(seat: Seat, storage = seat.stored(info.storage), notification?: NotificationLaunch) {
   const again = !!seat.sim;
   act(seat, "open", {
     epochS: Date.now() / 1000,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     randomSeed: Math.floor(Math.random() * 0x7fffffff),
     ...(storage && { storage }),
+    ...(notification && { notification }),
   });
   if (again) debug?.startedAgain(seats.indexOf(seat) ? "2: " : "");
   simulate.apply(seat.sim, (...action) => act(seat, ...action));
@@ -208,10 +210,10 @@ function dropSecond() {
   other.root.remove();
 }
 
-function restart(seat: Seat) {
+function restart(seat: Seat, notification?: NotificationLaunch) {
   if (deck.replaying) return;
   speaker.halt();
-  launch(seat, seat.storageNow());
+  launch(seat, seat.storageNow(), notification);
   if (seat === selected) debug?.restarted();
   nextTick();
 }
@@ -385,6 +387,7 @@ function showMode() {
   name(sleep, selected.sim.sleeping ? "Wake" : "Sleep");
   name(glance, selected.showsGlance ? "Open the app" : "Glance");
   glance.hidden = !info.glance || seats.length > 1;
+  for (const seat of seats) seat.root.classList.toggle("covered", seat.sim.suspended);
 }
 
 sleep.hidden = kind !== "face";
@@ -398,7 +401,7 @@ motion.addEventListener("click", async () => {
 });
 
 if (!debug) byId("page", HTMLDivElement).append(simulate.root);
-byId("simulated", HTMLButtonElement).hidden = !info.knobs.length && !link;
+byId("simulated", HTMLButtonElement).hidden = !info.knobs.length && !link && kind !== "field";
 byId("simulated", HTMLButtonElement).addEventListener("click", () => { if (debug) debug.open("sensors"); else simulate.toggle(); });
 
 let noted = 0;

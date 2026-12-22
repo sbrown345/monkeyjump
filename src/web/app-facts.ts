@@ -1,6 +1,7 @@
 import { scanPrgApis } from "../api/lookup.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { knobsFor } from "./knobs.ts";
+import type { WatchFaceConfigTable } from "../prg/watchface-config.ts";
+import { faceKnobs, knobsFor } from "./knobs.ts";
 
 const KINDS = { 0: "face", 1: "app", 2: "field" } as const;
 export type AppKind = (typeof KINDS)[keyof typeof KINDS];
@@ -13,6 +14,10 @@ export interface AppFacts {
   web: boolean;
   phone: boolean;
   knobs: string[];
+  heading: boolean;
+  face?: WatchFaceConfigTable;
+  service: boolean;
+  notifies: boolean;
 }
 
 export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
@@ -29,7 +34,11 @@ export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
     tilt: calls.some((c) => c.startsWith("Sensor.")) && reads("accel", "accelerometerData"),
     web,
     phone: web || reads("phoneConnected", "connectionInfo", "connectionAvailable"),
-    knobs: knobsFor(calls, scan.fields),
+    knobs: [...faceKnobs(prg.watchFaceConfig), ...knobsFor(calls, scan.fields)],
+    heading: knobsFor(calls, scan.fields).includes("heading"),
+    face: prg.watchFaceConfig,
+    service: prg.header.backgroundData > 0,
+    notifies: calls.some((c) => c.startsWith("Notifications.")),
   };
 }
 

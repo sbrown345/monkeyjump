@@ -18,7 +18,7 @@ import { typeName } from "../src/web/debug/objects.ts";
 import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, packWebApp, type WebExportOptions } from "../src/web/export.ts";
-import { KNOBS, knobsFor, readKnob, travel, turnKnob } from "../src/web/knobs.ts";
+import { faceKnobs, KNOBS, knobsFor, readKnob, settingOf, travel, turnKnob } from "../src/web/knobs.ts";
 import { capsFor, fingerAt, pageKeys, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
 import { parseControls, readSettings, watchShop } from "../src/web/settings.ts";
@@ -302,13 +302,32 @@ test("the Simulate panel offers what an app reads, and not its own fields of the
 
 test("every value the panel sets reads back", () => {
   const { sim } = new Session(prgs.basic!, { logFile: false });
+  const texts: Record<string, string> = { timezone: "Europe/London", "profile.sleepTime": "23:15", "profile.wakeTime": "06:05", heartRateZones: "90, 110, 130, 150, 170, 185", "hourly.temperature": "12, 14, 11", "daily.highTemperature": "20, 21, 19, 18, 17", complications: "sleepscore 80, recoverytime 120" };
   const samples = { switch: ["true", "false"], choice: ["3"], time: ["2026-12-20T10:09:30"], place: ["51.50074, -0.12462"] };
   for (const [key, { control }] of Object.entries(KNOBS)) {
-    for (const value of control.kind === "range" ? [String(control.min), String(control.max)] : samples[control.kind]) {
+    for (const value of control.kind === "range" ? [String(control.min), String(control.max)] : control.kind === "text" ? [texts[key] ?? "31, 12, 5"] : samples[control.kind]) {
       turnKnob(sim, key, value);
-      expect([key, readKnob(sim, key)]).toEqual([key, value]);
+      const read = readKnob(sim, key);
+      // A list shorter than the forecast leaves its later rows alone.
+      expect([key, control.kind === "text" ? read.slice(0, value.length) : read]).toEqual([key, value]);
     }
   }
+});
+
+test("a watch face's own settings can be changed as on the watch, and a wrong list changes nothing", () => {
+  const { sim } = new Session(prgs.basic!, { logFile: false });
+  const face = { styles: [1, 2], defaultStyle: 1, complications: [{ id: 7, types: [1, 2], defaultType: 1 }], accentColors: [0xff0000, 0x00ff00], defaultAccent: 0xff0000, complicationColors: [], defaultComplicationColor: null };
+  sim.prg.watchFaceConfig = face;
+  expect(faceKnobs(face)).toEqual(["watchFace.styleId", "watchFace.accentColor", "watchFace.complicationColor", "watchFace.complication.7"]);
+  expect(settingOf("watchFace.complication.7", face).control).toEqual({ kind: "choice", choices: { 1: "Battery", 2: "Steps", none: "None" } });
+  for (const [key, was, now] of [["styleId", "1", "2"], ["accentColor", "16711680", "65280"], ["complicationColor", "none", "255"], ["complication.7", "1", "none"]] as const) {
+    expect(readKnob(sim, `watchFace.${key}`)).toBe(was);
+    turnKnob(sim, `watchFace.${key}`, now);
+    expect(readKnob(sim, `watchFace.${key}`)).toBe(now);
+  }
+  turnKnob(sim, "complications", "sleepScore 80");
+  expect(() => turnKnob(sim, "complications", "steps 4, nonsense 3")).toThrow("no such complication");
+  expect(readKnob(sim, "complications")).toBe("sleepscore 80");
 });
 
 test("a watch with a speed travels along its heading while GPS is on", () => {

@@ -237,7 +237,7 @@ function placeAt(sim: Simulator, source: string, scope: Scope): Place | null {
 
 // A number typed for a Float stays a Float.
 export function readAs(sim: Simulator, source: string, was: Value): Value {
-  const v = literal(sim, source);
+  const v = literal(sim, source) ?? (isStr(was) ? source : undefined);
   if (v === undefined) throw new Error(`can't read "${source}" as a value`);
   return was instanceof MFloat && typeof v === "number" ? new MFloat(v) : v;
 }

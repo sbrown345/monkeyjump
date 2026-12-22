@@ -5,6 +5,7 @@ import type { Prg } from "../prg/reader.ts";
 import { ciqHome } from "../sim/profile.ts";
 import { Simulator } from "../sim/sim.ts";
 import { setWatch } from "../sim/watch.ts";
+import { launchFromNotification, type NotificationLaunch } from "../toybox/background.ts";
 import type { WebApp } from "./bundle.ts";
 
 export interface Visitor {
@@ -12,6 +13,7 @@ export interface Visitor {
   timezone: string;
   randomSeed: number;
   storage?: Record<string, unknown>;
+  notification?: NotificationLaunch;
 }
 
 export type Launch = (visitor: Visitor, beside?: Simulator) => Simulator;
@@ -24,7 +26,7 @@ export function launcher({ info, prg, fonts }: WebApp, fontDir: string, keepFont
   useApiSymbols(profile.id, new Map(info.apiSymbols));
   for (const [name, bytes] of Object.entries(fonts)) keepFont(join(fontDir, name), bytes);
   for (const font of profile.fonts) font.file = join(fontDir, font.file);
-  return ({ epochS, timezone, randomSeed, storage = info.storage }, beside) => {
+  return ({ epochS, timezone, randomSeed, storage = info.storage, notification }, beside) => {
     const sim = new Simulator(prg, { profile, ciq: info.ciq, storage, randomSeed, logFile: false });
     if (debug) Object.assign(sim.prg, { lines: debug.lines, locals: debug.locals });
     sim.randomSalt = String(randomSeed);
@@ -32,6 +34,10 @@ export function launcher({ info, prg, fonts }: WebApp, fontDir: string, keepFont
     if (beside) Object.assign(sim, { air: beside.air, clock: beside.clock, epochS: beside.epochS });
     setWatch(sim, "timezone", timezone);
     for (const [key, value] of info.watch ?? []) setWatch(sim, key, value);
+    if (notification) {
+      launchFromNotification(sim, notification.data);
+      sim.sys.messages.push(notification.message);
+    }
     return sim;
   };
 }

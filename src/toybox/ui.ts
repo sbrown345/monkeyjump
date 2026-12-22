@@ -73,15 +73,13 @@ export function installUi(vm: VM, sim: Simulator) {
       const labelId = vm.idOf("label");
       const label = labelId >= 0 ? o.f.get(labelId) : null;
       const val = o.nat?.computed;
-      const bg = vm.callMethod(o, "getBackgroundColor", []);
-      const fg = bg === 0xffffff ? 0x000000 : 0xffffff;
-      vm.callMethod(dc, "setColor", [fg, bg ?? 0]);
-      vm.callMethod(dc, "clear", []);
-      const w = toNum(vm.callMethod(dc, "getWidth", []));
-      const h = toNum(vm.callMethod(dc, "getHeight", []));
-      if (label !== null && label !== undefined) vm.callMethod(dc, "drawText", [w >> 1, Math.round(h * 0.22), 2, vm.str(label), 1]);
-      const text = val === null || val === undefined ? "--" : vm.str(val);
-      vm.callMethod(dc, "drawText", [w >> 1, Math.round(h * 0.48), 6, text, 1]);
+      const bg = toNum(sim.invoke(o, "getBackgroundColor", []) ?? 0), fg = bg === 0xffffff ? 0x000000 : 0xffffff;
+      const st = (dc as MObj).nat as DcState, { w, h } = st.cv;
+      st.bg = argb(bg);
+      clearDc(sim, st);
+      const write = (text: string, y: number, font: number) => drawTextAt(sim, st, w >> 1, Math.round(h * y), font, text, 1, argb(fg), null);
+      if (label !== null && label !== undefined) write(vm.str(label), 0.22, 2);
+      write(val === null || val === undefined ? "--" : vm.str(val), 0.48, 6);
       return null;
     },
   });
@@ -798,10 +796,12 @@ export function installUi(vm: VM, sim: Simulator) {
     },
     setProperty: (vm, _self, a) => {
       sim.storage.set("prop:" + vm.str(A(a, 0)), A(a, 1));
+      sim.propertyWrites++;
       return null;
     },
     deleteProperty: (vm, _self, a) => {
       sim.storage.delete("prop:" + vm.str(A(a, 0)));
+      sim.propertyWrites++;
       return null;
     },
     clearProperties: () => null,
@@ -871,6 +871,7 @@ export function installUi(vm: VM, sim: Simulator) {
       const name = vm.str(A(a, 0)), k = "prop:" + name;
       if (!sim.storage.has(k) && !sim.propertyDefaults.has(name)) vm.throwException("Toybox.Application.Properties.InvalidKeyException", `no property ${name} (not in properties.xml)`);
       sim.storage.set(k, A(a, 1));
+      sim.propertyWrites++;
       sim.saveStorage();
       return null;
     },

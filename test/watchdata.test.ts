@@ -1,0 +1,128 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildAsync } from "../src/build/build.ts";
+import { Session } from "../src/session.ts";
+import type { NotificationLaunch } from "../src/toybox/background.ts";
+import { appFacts } from "../src/web/app-facts.ts";
+import { unpackApp } from "../src/web/bundle.ts";
+import { packWebApp } from "../src/web/export.ts";
+import { launcher } from "../src/web/launch.ts";
+import { Deck, screenHash } from "../src/web/tape.ts";
+
+const tmp = mkdtempSync(join(tmpdir(), "mj-watchdata-test-"));
+const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
+const prgs: Record<string, string> = {};
+
+beforeAll(async () => {
+  for (const name of ["watchdata", "processes"]) {
+    const built = await buildAsync(join(import.meta.dir, "..", "fixtures", name), {});
+    if (!built.ok) throw new Error(built.raw);
+    prgs[name] = built.prg;
+  }
+}, 120_000);
+
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+function page(name: string) {
+  const packed = packWebApp(new Session(prgs[name]!, { logFile: false }).sim, { title: name, debug: true, garminFonts: true }).app, printed: string[] = [];
+  const deck = new Deck(launcher(unpackApp(packed), mkdtempSync(join(tmp, "fonts-")), writeFileSync), { opened(sim) { sim.onPrint = (l) => { printed.push(l.text); }; } });
+  const run = (ms: number) => deck.run(0, deck.sim(0)!.clock + ms * 1000);
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  return { deck, printed, run };
+}
+
+test("sensor events come at once and then every second, as in Garmin's simulator", () => {
+  const { sim } = new Session(prgs.watchdata!, { logFile: false }).start();
+  sim.runFor(2500);
+  const at = sim.log.filter((l) => l.text.startsWith("sensor")).map((l) => l.ms);
+  expect(at.length).toBe(3);
+  for (const [i, gap] of at.slice(1).map((ms, i) => ms - at[i]!).entries()) expect(Math.abs(gap - 1000), `gap ${i}`).toBeLessThan(15);
+});
+
+test("a SimpleDataField draws its label and what compute() returned", async () => {
+  const dir = join(tmp, "field"), fixture = join(import.meta.dir, "..", "fixtures", "watchdata");
+  cpSync(fixture, dir, { recursive: true, filter: (from) => !/bin$|settings$/.test(from) });
+  writeFileSync(join(dir, "manifest.xml"), readFileSync(join(fixture, "manifest.xml"), "utf8").replace('type="watch-app"', 'type="datafield"').replace(/<iq:permissions>.*<\/iq:permissions>/s, ""));
+  writeFileSync(join(dir, "source", "WatchDataApp.mc"), `import Toybox.Application;
+import Toybox.WatchUi;
+class WatchDataApp extends Application.AppBase { function initialize() { AppBase.initialize(); } function getInitialView() { return [new Field()]; } }
+class Field extends WatchUi.SimpleDataField { function initialize() { SimpleDataField.initialize(); label = "Speed"; } function compute(info) { return info.currentSpeed; } }`);
+  const built = await buildAsync(dir, {});
+  if (!built.ok) throw new Error(built.raw);
+  const { sim } = new Session(built.prg, { logFile: false, watch: [["speed", "3"]] }).start();
+  sim.runFor(1500);
+  expect(sim.crash).toBeNull();
+  const lit = (from: number, to: number) => sim.screen.px.subarray(Math.round(sim.screen.h * from) * sim.screen.w, Math.round(sim.screen.h * to) * sim.screen.w).some((c) => (c & 0xffffff) !== 0);
+  expect({ label: lit(0.2, 0.35), value: lit(0.5, 0.65), above: lit(0, 0.15) }).toEqual({ label: true, value: true, above: false });
+});
+
+test("a changed setting tells the app, and goes back to its default", () => {
+  const { deck, printed, run } = page("watchdata");
+  run(500);
+  const { propertyWrites } = deck.sim(0)!;
+  deck.act(0, "press", "enter");
+  run(50);
+  deck.act(0, "release", "enter");
+  run(200);
+  expect(deck.sim(0)!.propertyWrites).toBe(propertyWrites + 1);
+  deck.act(0, "setting", "units", "mi");
+  deck.act(0, "setting", "goal");
+  run(100);
+  expect(printed.filter((l) => l.startsWith("settings"))).toEqual(["settings mi 11", "settings mi 10"]);
+});
+
+test("a recorded movement turns the compass from when it is played", () => {
+  const { deck, printed, run } = page("watchdata");
+  run(1500);
+  deck.act(0, "motion", [{ t: 0, ax: 0, ay: 0, az: -1000, heading: 0 }, { t: 1000, ax: 500, ay: 0, az: -866, heading: Math.PI / 2 }]);
+  expect(deck.sim(0)!.accelAt(deck.sim(0)!.clock)).toEqual([0, 0, -1000]);
+  run(2000);
+  expect(printed.filter((l) => l.startsWith("sensor")).map((l) => l.split(" ")[2])).toEqual(["0", "0", "0", "90"]);
+  expect(deck.sim(0)!.accelAt(deck.sim(0)!.clock)).toEqual([500, 0, -866]);
+});
+
+test("the service, a notification and another app over it play back from the recording", () => {
+  const { deck, printed, run } = page("processes");
+  run(1000);
+  deck.act(0, "service");
+  run(500);
+  deck.act(0, "cover");
+  run(500);
+  expect(deck.sim(0)!.suspended).toBe(true);
+  deck.act(0, "uncover");
+  run(200);
+  const { notifications } = deck.sim(0)!.sys;
+  expect(deck.act(0, "notification", notifications.length - 1, 1)).toBeNull();
+  run(200);
+  expect(printed).toContain("message 2 later 2");
+  const { tape, now } = deck, last = screenHash(deck.sim(0)!), first = printed.splice(0);
+  for (const _ of deck.replay(tape, now));
+  expect(printed).toEqual(first);
+  expect(screenHash(deck.sim(0)!)).toBe(last);
+});
+
+test("a notification opens a closed app with its data", () => {
+  const { deck, printed, run } = page("processes");
+  run(1000);
+  const old = deck.sim(0)!;
+  old.stopApp();
+  const notification = deck.act(0, "notification", old.sys.notifications.length - 1, "open") as NotificationLaunch;
+  printed.length = 0;
+  deck.act(0, "open", { ...VISITOR, notification });
+  deck.act(0, "start");
+  run(500);
+  expect(printed[0]).toBe("start from notification 1");
+  expect(printed).toContain("message 2 null 1");
+});
+
+test("DevTools knows what an app can be given", () => {
+  const facts = (name: string) => { const { heading, service, notifies, knobs } = appFacts(new Session(prgs[name]!, { logFile: false }).sim); return { heading, service, notifies, knobs }; };
+  expect(facts("processes")).toMatchObject({ heading: false, service: true, notifies: true });
+  const { knobs, ...rest } = facts("watchdata");
+  expect(rest).toEqual({ heading: true, service: false, notifies: false });
+  expect(knobs).toEqual(expect.arrayContaining(["heading", "profile.weight", "profile.birthYear", "heartRateZones", "history.heartRate"]));
+  expect(knobs).not.toContain("history.stress");
+});

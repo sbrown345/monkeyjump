@@ -1,17 +1,24 @@
+import type { WatchFaceConfigTable } from "../prg/watchface-config.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { setWatch, watchNowS, zoneOffsetS } from "../sim/watch.ts";
+import { COMPLICATION_TYPES, complicationKey, complicationName } from "../toybox/complications.ts";
+import { HISTORY_NAMES, type HistoryName } from "../toybox/device.ts";
+import { defaultFace } from "../toybox/watchfaceconfig.ts";
 
 export type Control =
   | { kind: "range"; min: number; max: number; step?: number; unit?: string }
   | { kind: "switch" }
   | { kind: "choice"; choices: Record<string, string> }
   | { kind: "time" }
+  | { kind: "text"; example: string }
   | { kind: "place" };
 
-interface Knob {
-  group: "Watch" | "Body" | "Position" | "Weather";
+export interface Setting {
+  group: "Watch" | "Watch face" | "Body" | "User profile" | "History, newest first" | "Position" | "Weather" | "Forecast" | "Complications";
   label: string;
   control: Control;
+}
+interface Knob extends Setting {
   calls: RegExp;
   fields?: string[];
   complication?: true;
@@ -24,10 +31,17 @@ const MOVING = /^(Position|Activity|Sensor)\./;
 
 const range = (min: number, max: number, unit = "", step = 1): Control => ({ kind: "range", min, max, step, unit });
 const on: Control = { kind: "switch" };
+const text = (example: string): Control => ({ kind: "text", example });
+const profile = (label: string, control: Control, field: string): Knob => ({ group: "User profile", label, control, calls: /^UserProfile\.getProfile$/, fields: [field] });
+const HISTORY: Record<HistoryName, string> = { heartRate: "Heart rate", stress: "Stress", bodyBattery: "Body Battery", temperature: "Temperature", elevation: "Elevation", pressure: "Air pressure", oxygenSaturation: "Blood oxygen" };
+const historyCall = (name: HistoryName) => `SensorHistory.get${name[0]!.toUpperCase()}${name.slice(1)}History`;
+const histories = Object.fromEntries(HISTORY_NAMES.map((name): [string, Knob] => [`history.${name}`, { group: "History, newest first", label: HISTORY[name], control: text("150, 140, 120, or none"), calls: new RegExp(`^${historyCall(name)}$`) }]));
+const forecast = (label: string, field: string, by: "Hourly" | "Daily"): Knob => ({ group: "Forecast", label: `${label}, ${by === "Daily" ? "by day" : "by hour"}`, control: text("12, 14, 13"), calls: new RegExp(`^Weather\\.get${by}Forecast$`), fields: [field] });
 const weather = (label: string, control: Control, field: string): Knob => ({ group: "Weather", label, control, calls: /^Weather\./, fields: [field] });
 
 export const KNOBS: Record<string, Knob> = {
   time: { group: "Watch", label: "Time", control: { kind: "time" }, calls: /^(Time\.|System\.getClockTime$)/ },
+  timezone: { group: "Watch", label: "Time zone", control: text("Europe/London"), calls: /^(Time\.|System\.getClockTime$)/ },
   is24Hour: { group: "Watch", label: "24-hour clock", control: on, calls: /^System\./, fields: ["is24Hour"] },
   battery: { group: "Watch", label: "Battery", control: range(0, 100, "%"), calls: /^System\.getSystemStats$/, fields: ["battery"], complication: true },
   batteryInDays: { group: "Watch", label: "Battery left", control: range(0, 30, "days"), calls: /^System\.getSystemStats$/, fields: ["batteryInDays"] },
@@ -40,6 +54,21 @@ export const KNOBS: Record<string, Knob> = {
   stress: { group: "Body", label: "Stress", control: range(0, 100), calls: /^ActivityMonitor\./, fields: ["stressScore"], complication: true },
   respirationRate: { group: "Body", label: "Breathing", control: range(4, 40, "/min"), calls: /^ActivityMonitor\./, fields: ["respirationRate"], complication: true },
   bodyBattery: { group: "Body", label: "Body Battery", control: range(0, 100), calls: /^Complications\./, complication: true },
+  "profile.weight": profile("Weight", range(30_000, 200_000, "g", 500), "weight"),
+  "profile.height": profile("Height", range(100, 220, "cm"), "height"),
+  "profile.gender": profile("Gender", { kind: "choice", choices: { 0: "Female", 1: "Male", 2: "Not given" } }, "gender"),
+  "profile.birthYear": profile("Year of birth", range(1920, 2020), "birthYear"),
+  "profile.restingHeartRate": profile("Resting heart rate", range(30, 100, "bpm"), "restingHeartRate"),
+  "profile.averageRestingHeartRate": profile("Average resting heart rate", range(30, 100, "bpm"), "averageRestingHeartRate"),
+  "profile.activityClass": profile("Activity class", range(0, 100), "activityClass"),
+  "profile.sleepTime": profile("Goes to bed", text("22:30"), "sleepTime"),
+  "profile.wakeTime": profile("Gets up", text("07:00"), "wakeTime"),
+  "profile.walkingStepLength": profile("Walking step", range(300, 1500, "mm", 10), "walkingStepLength"),
+  "profile.runningStepLength": profile("Running step", range(500, 2500, "mm", 10), "runningStepLength"),
+  "profile.vo2maxRunning": { ...profile("VO2 max, running", range(20, 90), "vo2maxRunning"), complication: true },
+  "profile.vo2maxCycling": { ...profile("VO2 max, cycling", range(20, 90), "vo2maxCycling"), complication: true },
+  heartRateZones: { group: "User profile", label: "Heart rate zones", control: text("90, 110, 130, 150, 170, 185"), calls: /^UserProfile\.getHeartRateZones$/ },
+  ...histories,
   gps: { group: "Position", label: "GPS", control: on, calls: MOVING, fields: ["position", "currentLocation", "accuracy", "currentLocationAccuracy"] },
   location: { group: "Position", label: "Location", control: { kind: "place" }, calls: MOVING, fields: ["position", "currentLocation"] },
   speed: { group: "Position", label: "Speed", control: range(0, 20, "m/s", 0.1), calls: MOVING, fields: ["speed", "currentSpeed", "averageSpeed", "maxSpeed", "elapsedDistance"] },
@@ -58,7 +87,40 @@ export const KNOBS: Record<string, Knob> = {
   "weather.windBearing": weather("Wind from", range(0, FULL_CIRCLE_DEG - 1, "°"), "windBearing"),
   "weather.relativeHumidity": weather("Humidity", range(0, 100, "%"), "relativeHumidity"),
   "weather.uvIndex": weather("UV index", range(0, 12), "uvIndex"),
+  "hourly.temperature": forecast("Temperature", "temperature", "Hourly"),
+  "hourly.precipitationChance": forecast("Chance of rain", "precipitationChance", "Hourly"),
+  "daily.highTemperature": forecast("High", "highTemperature", "Daily"),
+  "daily.lowTemperature": forecast("Low", "lowTemperature", "Daily"),
+  "daily.precipitationChance": forecast("Chance of rain", "precipitationChance", "Daily"),
+  "daily.condition": { ...forecast("Sky", "condition", "Daily"), label: "Sky, every day", control: { kind: "choice", choices: SKIES } },
+  complications: { group: "Complications", label: "Others", control: text("sleepScore 80, recoveryTime 120"), calls: /^Complications\./ },
 };
+
+const FACE = "watchFace.", NONE = { none: "None" };
+const hex = (rgb: number) => `#${rgb.toString(16).padStart(6, "0")}`;
+
+// What someone can change by holding a finger on this watch face.
+function faceSettings({ styles, accentColors, complicationColors, complications }: WatchFaceConfigTable): Record<string, Setting> {
+  const colour = (label: string, colours: number[]): Setting => ({ group: "Watch face", label, control: colours.length ? { kind: "choice", choices: Object.fromEntries(colours.map((c) => [String(c), hex(c)])) } : text("0xFF8800") });
+  return {
+    ...(styles.length && { [`${FACE}styleId`]: { group: "Watch face", label: "Style", control: { kind: "choice", choices: Object.fromEntries(styles.map((id) => [String(id), `Style ${id}`])) } } satisfies Setting }),
+    [`${FACE}accentColor`]: colour("Accent colour", accentColors),
+    [`${FACE}complicationColor`]: colour("Complication colour", complicationColors),
+    ...Object.fromEntries(complications.map(({ id, types }): [string, Setting] => [`${FACE}complication.${id}`, { group: "Watch face", label: `Complication ${id}`, control: { kind: "choice", choices: { ...NONE, ...Object.fromEntries((types.length ? types : COMPLICATION_TYPES).map((type) => [String(type), complicationName(type)])) } } }])),
+  };
+}
+
+export const faceKnobs = (table: WatchFaceConfigTable | undefined) => (table ? Object.keys(faceSettings(table)) : []);
+export const settingOf = (key: string, table: WatchFaceConfigTable | undefined): Setting => KNOBS[key] ?? faceSettings(table!)[key]!;
+
+function readFace({ prg, watch }: Simulator, field: string): string {
+  const table = prg.watchFaceConfig!, now = watch.watchFace ?? defaultFace(table);
+  const value = field.startsWith("complication.") ? now.complications[table.complications.findIndex((c) => c.id === Number(field.split(".")[1]))] : now[field as "styleId"];
+  return String(value ?? "none");
+}
+
+const clockOf = (s: number) => [s / 3600, (s % 3600) / 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+const listOf = (values: number[]) => (values.length ? values.map((v) => Math.round(v * 10) / 10).join(", ") : "none");
 
 // Many apps have a field of their own called speed or position, so a field counts only beside a call to its module.
 export function knobsFor(calls: string[], fields: Set<string>): string[] {
@@ -75,13 +137,39 @@ export function readKnob(sim: Simulator, key: string): string {
   if (key === "heading") return String(Math.round((sim.sensor.heading * FULL_CIRCLE_DEG) / (2 * Math.PI) + FULL_CIRCLE_DEG) % FULL_CIRCLE_DEG);
   if (key === "location") return watch.location.map((deg) => deg.toFixed(5)).join(", ");
   if (key === "weather") return String(watch.weatherOn);
+  if (key.startsWith(FACE)) return readFace(sim, key.slice(FACE.length));
+  if (key === "daily.condition") return String(watch.daily[0]!.condition);
+  const [group, field = ""] = key.split(".");
+  if (group === "hourly" || group === "daily") return listOf((watch[group] as Record<string, number>[]).map((row) => row[field]!));
+  if (field === "sleepTime" || field === "wakeTime") return clockOf(watch.profile[field]!);
+  if (group === "profile") return String(watch.profile[field]);
+  if (group === "history") return listOf(watch.history[field as HistoryName]);
+  if (key === "heartRateZones") return listOf(watch.heartRateZones);
+  if (key === "complications") return [...watch.complications].map(([type, value]) => `${complicationKey(type)} ${value}`).join(", ");
   if (key.startsWith("weather.")) return String(watch.weather[key.slice("weather.".length)]);
   return String(watch[key as "battery"]);
 }
 
 export function turnKnob(sim: Simulator, key: string, value: string) {
   if (key === "heading") sim.sensor.heading = (Number(value) * 2 * Math.PI) / FULL_CIRCLE_DEG;
-  else setWatch(sim, key, value);
+  else if (key === "complications") setComplications(sim, value);
+  else if (/^(hourly|daily)\./.test(key) && value.includes(",")) {
+    const [rows, field] = key.split(".");
+    for (const [i, one] of value.split(",").entries()) setWatch(sim, `${rows}.${i}.${field}`, one.trim());
+  } else setWatch(sim, key, value);
+}
+
+function setComplications(sim: Simulator, value: string) {
+  const pairs = value.split(",").map((pair) => pair.trim()).filter(Boolean).map((pair) => /^(\w+)[\s=:]+(.+)$/.exec(pair) ?? [pair, pair, ""]);
+  const before = new Map(sim.watch.complications);
+  sim.watch.complications.clear();
+  try {
+    for (const [, name, shown] of pairs) setWatch(sim, `complication.${name}`, shown!);
+  } catch (e) {
+    sim.watch.complications = before;
+    throw e;
+  }
+  sim.watchListeners.forEach((f) => f());
 }
 
 export function travel(sim: Simulator, seconds: number) {

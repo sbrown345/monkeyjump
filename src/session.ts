@@ -5,10 +5,10 @@ import { callPath, Debugger, pathCondition, render, resolvePath, setPath, type T
 import { Canvas } from "./gfx/canvas.ts";
 import { blit, Raster, sideBySide } from "./gfx/raster.ts";
 import { fontFor } from "./toybox/graphics.ts";
-import { NOTIFICATION_TYPES } from "./toybox/background.ts";
+import { answerNotification, launchFromNotification } from "./toybox/background.ts";
 import { readable, runBackground, runGlance, type BackgroundRun } from "./sim/processes.ts";
 import { jsonToValue, Simulator, valueToJson, type SimOptions } from "./sim/sim.ts";
-import { MDict } from "./vm/values.ts";
+import { parseMotion } from "./sim/motion-file.ts";
 import type { FrameTrace } from "./sim/frame-trace.ts";
 import { setWatch, watchJson } from "./sim/watch.ts";
 import { detectFindings, type Finding } from "./sim/findings.ts";
@@ -226,12 +226,7 @@ export class Session {
     this.journal = [];
     this.logCursor = 0;
     this.launches++;
-    if (fromNotification) {
-      const state = new MDict();
-      const id = this.sim.vm.idOf("launchedFromNotification");
-      if (id >= 0) state.put(this.sim.vm.sym(id), jsonToValue(fromNotification.data));
-      this.sim.launchState = state;
-    }
+    if (fromNotification) launchFromNotification(this.sim, fromNotification.data);
     this.sim.start();
   }
 
@@ -515,7 +510,7 @@ export class Session {
       }
       case "replay":
         if (!rest) throw new Error("replay: expected <file.csv|file.json>");
-        sim.sensor.replay = loadReplay(rest);
+        sim.sensor.replay = parseMotion(readFileSync(rest, "utf8"));
         return { samples: sim.sensor.replay?.length ?? 0 };
       case "frames": {
         const target = sim.frameCount + stepNumber(a[0] ?? "1", "frames");
@@ -668,28 +663,17 @@ export class Session {
       case "notification": {
         const n = sim.sys.notifications.findLast((x) => x.open);
         if (!n) throw new Error("notification: none is showing");
-        if (a[0] === "dismiss") {
-          n.open = false;
-          // showNotification's docs: no actions and no data, no message when it is dismissed.
-          if (n.actions.length || n.hasData) sim.sys.messages.push({ type: NOTIFICATION_TYPES.dismissed, action: null, data: n.data });
-        } else if (a[0] === "select" || a[0] === "open") {
-          // The Notifications guide: every notification has a launch action, and :data goes with it;
-          // a chosen action's data reaches AppBase.onStart as :launchedFromNotification.
-          const want = a.slice(1).join(" ").toLowerCase();
-          const action = a[0] === "open" ? null : n.actions.find((x) => x.label.toLowerCase().includes(want));
-          if (a[0] === "select" && !action) throw new Error(`notification select: no action matching "${want}" in [${n.actions.map((x) => x.label).join(", ")}] (notification open takes its default launch action)`);
-          n.open = false;
-          const data = action ? action.data : n.data;
-          sim.sys.messages.push({ type: NOTIFICATION_TYPES.selected, action: action ? action.data : null, data: n.data });
-          // Not in the SDK docs: whether an app already on screen is started again. mj only launches a closed one.
-          if (sim.exited || sim.crash) {
-            this.relaunch({ data });
-            this.sim.runFor(1000);
-            this.replayAs = "wait 1000ms";
-            return { launched: this.launches, with: readable(data), title: n.title, crashed: crashText(this.sim.crash) };
-          }
-        } else throw new Error("notification: expected dismiss, open, or select <action label>");
-        sim.deliverNotificationMessages();
+        const want = a.slice(1).join(" ").toLowerCase();
+        const action = a[0] === "select" ? n.actions.find((x) => x.label.toLowerCase().includes(want)) : a[0] === "open" || a[0] === "dismiss" ? a[0] : null;
+        if (action === null) throw new Error("notification: expected dismiss, open, or select <action label>");
+        if (!action) throw new Error(`notification select: no action matching "${want}" in [${n.actions.map((x) => x.label).join(", ")}] (notification open takes its default launch action)`);
+        const launch = answerNotification(sim, n, action);
+        if (launch) {
+          this.relaunch(launch);
+          this.sim.runFor(1000);
+          this.replayAs = "wait 1000ms";
+          return { launched: this.launches, with: readable(launch.data), title: n.title, crashed: crashText(this.sim.crash) };
+        }
         sim.runFor(50);
         return { queued: sim.sys.messages.length, title: n.title };
       }
@@ -806,19 +790,6 @@ export class Session {
 
 // Sensor replay files: CSV "t_ms,ax,ay,az[,heading]" or JSON
 // [{t, ax, ay, az, heading}].
-export function loadReplay(path: string) {
-  const text = readFileSync(path, "utf8");
-  if (text.trim().startsWith("[")) return JSON.parse(text);
-  return text
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && !/^[a-z#]/i.test(l))
-    .map((l) => {
-      const [t, ax, ay, az, h] = l.split(/[,\s]+/).map(Number);
-      return { t: t!, ax: ax!, ay: ay!, az: az!, heading: h };
-    });
-}
-
 // Garmin's crash report format, so it reads the same as the real simulator.
 export function formatCrash(c: NonNullable<Simulator["crash"]>): string {
   return [`Error: ${c.kind}`, `Details: ${c.detail}`, `Time: ${Math.round(c.atMs)} ms (watch), during ${c.during}`, "Stack:", ...c.stack.map((s) => `  - ${s}`)].join("\n");

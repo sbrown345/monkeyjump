@@ -1,5 +1,6 @@
 import type { Canvas } from "../../gfx/canvas.ts";
 import type { LogLine, Simulator } from "../../sim/sim.ts";
+import type { NotificationLaunch } from "../../toybox/background.ts";
 import type { AppInfo } from "../bundle.ts";
 import type { Seat } from "../seat.ts";
 import type { Action, Deck, Entry, Moment } from "../tape.ts";
@@ -14,6 +15,7 @@ import { LayersTab } from "./layers.ts";
 import { MemoryTab } from "./memory.ts";
 import { ApplicationTab } from "./objects.ts";
 import { Overlay, renderingMenu } from "./overlay.ts";
+import { ProcessList } from "./processes.ts";
 import { type Edit, Recorder } from "./recorder.ts";
 import { type ReportOf, reportText, reportZip, type Said } from "./report.ts";
 import { type SensorHooks, SensorsTab } from "./sensors.ts";
@@ -44,7 +46,7 @@ export interface PageHooks {
   seat(): Seat;
   screens(): HTMLCanvasElement[];
   act(...action: Action): unknown;
-  restart(): void;
+  restart(notification?: NotificationLaunch): void;
   goTo(tape: Entry[], end: Moment, stopAtFrame?: number): Promise<void>;
   network: HTMLElement | undefined;
   sensors: SensorHooks;
@@ -126,8 +128,12 @@ export class DebugPanel {
     }, tools.openSource);
     this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null));
     this.layers = new LayersTab(round, { freeze: tools.freeze, held: tools.held, source: (file) => tools.files.get(file), openSource: tools.openSource, hover: (draws, name) => overlay.highlight(draws, name) });
-    this.application = new ApplicationTab(sim, (what) => { page.act("by hand", what); tools.redraw(); });
-    this.storage = new StorageTab(sim, { save: () => { page.act("storage", page.seat().storageNow()); page.seat().save(); }, restart: page.restart });
+    this.application = new ApplicationTab(sim, (what) => { page.act("by hand", what); tools.redraw(); }, new ProcessList(sim, { facts: info, act: page.act, restart: page.restart }));
+    this.storage = new StorageTab(sim, {
+      save: () => { page.act("storage", page.seat().storageNow()); page.seat().save(); },
+      setting: (name, ...value) => { page.act("setting", name, ...value); page.seat().save(); },
+      restart: page.restart,
+    });
     this.sensors = new SensorsTab(sim, page.sensors);
     this.tests = new TestsTab(page.freshTest, tools.openSource);
     this.history = new HistoryTab({

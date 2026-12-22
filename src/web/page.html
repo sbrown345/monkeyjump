@@ -74,6 +74,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 }
 .watch { grid-area: 1 / 2; position: relative; padding: var(--case); border-radius: calc(var(--screen) * .06 + var(--case)); background: linear-gradient(145deg, #4a4f57, #24272c 45%, #1b1d21); box-shadow: 0 18px 50px #0009, inset 0 0 0 1px #ffffff14; }
 .screen { width: var(--screen); height: auto; border-radius: calc(var(--screen) * .06); background: #000; }
+.covered .screen { filter: brightness(.25); }
 .screen.round, .watch:has(.screen.round) { border-radius: 50% !important; }
 .play .side { display: grid; gap: calc(var(--screen) * .15); }
 .play .left { grid-area: 1 / 1; justify-items: end; }

@@ -10,6 +10,7 @@ const SURE_FOR_MS = 3000;
 
 export interface StorageHooks {
   save(): void;
+  setting(name: string, ...value: [unknown?]): void;
   restart(): void;
 }
 
@@ -63,7 +64,7 @@ export class StorageTab {
       this.clear.textContent = "Clear all";
       this.sim().storage.clear();
       this.changed();
-    }, "Deletes everything the app saved");
+    }, "Deletes everything the app saved, and puts its settings back to their defaults");
     const copyAll = async () => {
       try {
         // A page on plain http has no navigator.clipboard.
@@ -77,7 +78,7 @@ export class StorageTab {
       b.textContent = await copyAll();
       setTimeout(() => { b.textContent = "Copy JSON"; }, 1500);
     }, "Copies it in the form mj's --seed reads");
-    const add = h("form", { className: "add" }, this.key, this.value, h("button", { type: "submit", textContent: "Add" }));
+    const add = h("form", { className: "add" }, this.key, this.value, h("button", { type: "submit", textContent: "Add to Storage" }));
     add.addEventListener("submit", (e) => { e.preventDefault(); this.add(); });
     this.find.addEventListener("input", () => this.filter());
     this.body = h("div", { className: "storage" },
@@ -95,31 +96,41 @@ export class StorageTab {
       this.shape = shape;
       const stored = keys.map((k) => {
         const key = storedKey(k);
-        return this.item(isStr(key) ? String(key) : sim.vm.str(key), typeName(key), () => sim.storage.get(k) ?? null, (v) => { sim.storage.set(k, v); }, () => sim.storage.delete(k), "Delete");
+        return this.item(isStr(key) ? String(key) : sim.vm.str(key), typeName(key), () => sim.storage.get(k) ?? null, (v) => { sim.storage.set(k, v); }, () => { sim.storage.delete(k); this.changed(); }, "Delete");
       });
-      const set = settings.map((name) => this.item(name, "String", () => sim.storage.get(SETTING + name) ?? sim.propertyDefaults.get(name) ?? null, (v) => { sim.storage.set(SETTING + name, v); }, () => sim.storage.delete(SETTING + name), "Back to its default"));
-      this.items = [...stored, ...set];
-      const head = (text: string) => h("div", { className: "head" }, ...[text, "Type", "Value", "Size", ""].map((t) => h("span", { textContent: t })));
-      this.rows.replaceChildren(head("Storage key"), ...(stored.length ? stored.map((i) => i.root) : [h("p", { className: "hint", textContent: "The app has saved nothing yet." })]), ...(set.length ? [head("Setting"), ...set.map((i) => i.root)] : []));
+      const setting = (name: string) => {
+        const get = () => sim.storage.get(SETTING + name) ?? sim.propertyDefaults.get(name) ?? null, inXml = sim.propertyDefaults.has(name);
+        return this.item(name, "String", get, (v) => { sim.storage.set(SETTING + name, v); }, () => { this.hooks.setting(name); this.show(); }, inXml ? "Back to its default" : "Delete", () => { this.hooks.setting(name, valueToJson(get())); this.show(); });
+      };
+      const [set, old] = [true, false].map((inXml) => settings.filter((name) => sim.propertyDefaults.has(name) === inXml).map(setting)) as [Item[], Item[]];
+      this.items = [...stored, ...set, ...old];
+      const section = (name: string, about: string, items: Item[], none: string) => [
+        h("div", { className: "store" }, h("b", { textContent: name }), h("small", { textContent: about })),
+        ...(items.length ? [h("div", { className: "head" }, ...["Key", "Type", "Value", "Size", ""].map((t) => h("span", { textContent: t }))), ...items.map((i) => i.root)] : [h("p", { className: "hint", textContent: none })]),
+      ];
+      this.rows.replaceChildren(
+        ...section("Application.Storage", "What the app saves for itself.", stored, "The app has saved nothing yet."),
+        ...section("Application.Properties", "Its settings, which people change in Garmin Connect. A change here calls onSettingsChanged().", set, "The app has no settings: they come from a properties.xml in its resources."),
+        ...(old.length ? section("AppBase.setProperty()", "The object store of old apps, from before Application.Storage.", old, "") : []));
       this.filter();
     }
-    let total = 0;
+    let total = 0, ofStorage = keys.length;
     for (const item of this.items) {
       const v = item.get(), bytes = bytesOf(v);
       item.tree.refresh();
       item.kind.textContent = typeName(v);
       item.size.textContent = `${bytes} B`;
-      total += bytes;
+      if (ofStorage-- > 0) total += bytes;
     }
     const room = sim.profile.storageCapacity;
-    this.head.textContent = `${keys.length} saved ${keys.length === 1 ? "value" : "values"}${settings.length ? ` and ${settings.length} settings` : ""}, about ${total < 1024 ? `${total} B` : kb(total)}${room ? ` of ${kb(room)}` : ""}.`;
+    this.head.textContent = `${keys.length} saved ${keys.length === 1 ? "value" : "values"}, about ${total < 1024 ? `${total} B` : kb(total)}${room ? ` of ${kb(room)}` : ""}. ${settings.length} ${settings.length === 1 ? "setting" : "settings"}.`;
   }
 
-  private item(name: string, keyType: string, get: () => Value, set: (v: Value) => void, remove: () => void, removing: string): Item {
-    const tree = new ObjectTree(this.sim, () => this.changed());
+  private item(name: string, keyType: string, get: () => Value, set: (v: Value) => void, remove: () => void, removing: string, changed = () => this.changed()): Item {
+    const tree = new ObjectTree(this.sim, changed);
     tree.set([{ name: "", get, set }]);
     const kind = h("span"), size = h("span");
-    const gone = iconButton("close", removing, () => { remove(); this.changed(); });
+    const gone = iconButton("close", removing, remove);
     const root = h("div", { className: "item" }, h("span", { className: "key", textContent: name, title: `${keyType} key` }), kind, tree.body, size, gone);
     return { root, kind, size, tree, name, get };
   }

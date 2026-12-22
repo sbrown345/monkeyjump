@@ -1,4 +1,4 @@
-import { MIN_TEMPORAL_S } from "../sim/processes.ts";
+import { MIN_TEMPORAL_S, type NotificationMessage, type NotificationRec } from "../sim/processes.ts";
 import { RES_TYPE } from "../sim/resources.ts";
 import { valueToJson, jsonToValue, type Simulator } from "../sim/sim.ts";
 import { toNum, type VM } from "../vm/vm.ts";
@@ -142,4 +142,28 @@ export function installBackground(vm: VM, sim: Simulator) {
   });
 }
 
-export const NOTIFICATION_TYPES = { dismissed: NOTIFICATION_MESSAGE_TYPE_DISMISSED, selected: NOTIFICATION_MESSAGE_TYPE_SELECTED } as const;
+export interface NotificationLaunch { data: unknown; message: NotificationMessage }
+
+// The Notifications guide: every notification has a launch action, and :data goes with it. A chosen action's data
+// reaches AppBase.onStart instead. Returns what to start the app with when it is closed. Whether the watch starts an app
+// that is already on screen again isn't in the SDK docs: mj doesn't.
+export function answerNotification(sim: Simulator, notification: NotificationRec, choice: "dismiss" | "open" | NotificationRec["actions"][number]): NotificationLaunch | null {
+  const { actions, data, hasData } = notification, { messages } = sim.sys;
+  notification.open = false;
+  if (choice === "dismiss") {
+    // showNotification's docs: no actions and no data, no message when it is dismissed.
+    if (actions.length || hasData) messages.push({ type: NOTIFICATION_MESSAGE_TYPE_DISMISSED, action: null, data });
+  } else {
+    const message: NotificationMessage = { type: NOTIFICATION_MESSAGE_TYPE_SELECTED, action: choice === "open" ? null : choice.data, data };
+    messages.push(message);
+    if (sim.exited || sim.crash) return { data: choice === "open" ? data : choice.data, message };
+  }
+  sim.deliverNotificationMessages();
+  return null;
+}
+
+export function launchFromNotification(sim: Simulator, data: unknown) {
+  const state = new MDict(), id = sim.vm.idOf("launchedFromNotification");
+  if (id >= 0) state.put(sim.vm.sym(id), jsonToValue(data));
+  sim.launchState = state;
+}

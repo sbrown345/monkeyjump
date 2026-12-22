@@ -22,7 +22,6 @@ export const STUBBED_APIS: Record<string, StubEntry> = {
   "Toybox.Communications.startSync": { mode: "stub", note: "no-op; Wi-Fi sync mode isn't simulated" },
   "Toybox.Communications.startSync2": { mode: "stub", note: "no-op; Wi-Fi sync mode isn't simulated" },
   "Toybox.System.isAppInstalled": { mode: "stub", note: "always returns false" },
-  "Toybox.Sensor.enableSensorEvents": { mode: "stub", note: "callback never fires; use Sensor.getInfo or registerSensorDataListener" },
 };
 
 export function stubWarning(sim: { warn(kind: string, text: string): void }, path: string): void {
