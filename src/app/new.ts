@@ -159,6 +159,8 @@ import Toybox.Lang;
 import Toybox.System;
 import Toybox.WatchUi;
 
+const VALUE_FONTS = [Graphics.FONT_NUMBER_HOT, Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_MILD, Graphics.FONT_SMALL, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>;
+
 class ${cls}View extends WatchUi.DataField {
     var mSpeed as Float = 0.0f;
     var mDistance as Float = 0.0f;
@@ -191,8 +193,16 @@ class ${cls}View extends WatchUi.DataField {
         var fg = bg == Graphics.COLOR_WHITE ? Graphics.COLOR_BLACK : Graphics.COLOR_WHITE;
         dc.setColor(fg, bg);
         dc.clear();
-        dc.drawText(w / 2, h / 4, Graphics.FONT_SMALL, "DISTANCE", Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(w / 2, h / 2, Graphics.FONT_NUMBER_HOT, (mDistance / 1000.0f).format("%.2f") + " km", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(fg, Graphics.COLOR_TRANSPARENT);
+        var km = (mDistance / 1000.0f).format("%.2f");
+        var labelHeight = dc.getFontHeight(Graphics.FONT_XTINY);
+        var i = 0;
+        while (i < VALUE_FONTS.size() - 1 && (dc.getTextWidthInPixels(km, VALUE_FONTS[i]) > w * 0.8 || labelHeight + dc.getFontHeight(VALUE_FONTS[i]) > h * 0.9)) {
+            i++;
+        }
+        var top = (h - labelHeight - dc.getFontHeight(VALUE_FONTS[i])) / 2;
+        dc.drawText(w / 2, top, Graphics.FONT_XTINY, "DISTANCE km", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, top + labelHeight, VALUE_FONTS[i], km, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 `,

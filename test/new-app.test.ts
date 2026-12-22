@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readManifest } from "../src/app/project.ts";
+import { Session } from "../src/session.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 
 const CLI = join(import.meta.dir, "..", "src", "cli.ts");
@@ -130,3 +131,26 @@ test("mj new --from names the demos it can copy, and won't take --type or --devi
   expect(run(tmp, "new", join(tmp, "x"), "--from", "firebridge", "--name", "Fire & Ice").text).toContain("compiler refuses &");
   expect(existsSync(join(tmp, "x"))).toBe(false);
 });
+
+test("a new data field's distance leaves its label whole, and a long distance fits the screen", () => {
+  const field = join(tmp, "field"), view = join(field, "source", "FieldView.mc");
+  expect(Bun.spawnSync(["bun", CLI, "new", field, "--type", "datafield"], { cwd: tmp }).exitCode).toBe(0);
+  const shoot = (name: string) => {
+    const prg = join(tmp, `${name}.prg`);
+    expect(Bun.spawnSync(["bun", CLI, "build", field, "--out", prg], { cwd: tmp }).exitCode).toBe(0);
+    const s = new Session(prg).start();
+    s.run("timer start; state speed 350; wait 65s");
+    return s.sim.screenshot();
+  };
+  const whole = shoot("whole");
+  const source = readFileSync(view, "utf8"), labelOnly = source.replace(/^.*drawText\(.*\bkm, .*$/m, "");
+  expect(labelOnly).not.toBe(source);
+  writeFileSync(view, labelOnly);
+  const label = shoot("label");
+  const lit = (px: Uint32Array) => [...px.keys()].filter((i) => (px[i]! & 0xffffff) !== 0);
+  const labelPixels = lit(label.px), wholePixels = lit(whole.px);
+  expect(labelPixels.length).toBeGreaterThan(0);
+  expect(wholePixels.length).toBeGreaterThan(labelPixels.length);
+  expect(labelPixels.filter((i) => whole.px[i] !== label.px[i])).toEqual([]);
+  expect(wholePixels.filter((i) => i % whole.w === 0 || i % whole.w === whole.w - 1)).toEqual([]);
+}, 120_000);
