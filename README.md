@@ -11,8 +11,6 @@ monkeyjump is an independent project, not affiliated with or endorsed by Garmin 
 
 The games and watch apps here are experiments. I built them to see how far I could push Connect IQ, and some are rough around the edges.
 
-**[WristWolf](https://github.com/sbrown345/wristwolf)** is my port of Wolfenstein 3-D. Running down a corridor felt smooth on my wrist, even though the game draws every wall with [2D tools](#what-the-watch-can-do). I'm still working out [the controls](#more-ways-to-control-a-game). You hold START to walk and drag a finger across the screen to turn. `mj` can estimate how long that turn takes to draw. I have to play it on the watch to tell whether it feels right.
-
 <p align="center">
   <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/missed-you.png">
@@ -295,20 +293,9 @@ Some project links below require repository access. All the clips live here.
 | [Sunreef](https://github.com/sbrown345/sunreef) | First-person editable 17×17×10 voxel island prototype with meadow animals. [Dig into the cavern](assets/sunreef.mp4) |
 | [Oddyssey](https://github.com/sbrown345/oddyssey) | 3D walking explorer of Scheria with double-buffered timer-sliced scenery and projected sun shadows. [Walk to Twin Harbours](assets/oddyssey.mp4) |
 
-### Classic 90s PC engine ports *(bring your own game data)*
+### Classic PC game ports
 
-WristQuake and WristDuke each have a separate **Play** build, linked here. Their default builds replay demos.
-
-| Project | What it is |
-| --- | --- |
-| [WristDoom](https://github.com/sbrown345/wristdoom) | Play all nine maps of Doom’s first episode. **It can run slowly, and aiming while walking still feels awkward.** |
-| [WristQuake Play](https://github.com/sbrown345/wristquake#play-e1m1) | Walk, turn and fire in the Slipgate Complex (E1M1). The prototype runs QuakeC translated to Monkey C at build time. |
-| [WristWolf](https://github.com/sbrown345/wristwolf) | Explore all ten floors of the Wolfenstein 3-D shareware episode. **I’m still working out the [controls](https://github.com/sbrown345/wristwolf#controls).** |
-| [WristDuke Play](https://github.com/sbrown345/wristduke#play-e1l1) | Walk the rooftop in Hollywood Holocaust (E1L1). **Play can feel slow and the controls are rough.** The replay can stutter too. |
-| [WristROTT](https://github.com/sbrown345/wristrott) | Fight through the first shareware level of Rise of the Triad, with four-storey walls, floating platforms, jump pads and see-through grates. |
-| [WristDark](https://github.com/sbrown345/wristdark) | Search the attic in the 1992 Alone in the Dark demo. Fixed cameras and foreground masks let the 3D characters walk behind furniture. |
-
-[WristDoom](https://github.com/sbrown345/wristdoom) uses a custom BSP renderer and precomputed visibility. I checked it frame by frame against Chocolate Doom. [WristWolf draws the walls one column at a time](https://github.com/sbrown345/wristwolf/blob/main/source/Render.mc).
+I also ported some 90s PC games to see whether the watch could run them: [WristDoom](https://github.com/sbrown345/wristdoom), [WristWolf](https://github.com/sbrown345/wristwolf), [WristQuake](https://github.com/sbrown345/wristquake#play-e1m1), [WristDuke](https://github.com/sbrown345/wristduke#play-e1l1), [WristROTT](https://github.com/sbrown345/wristrott) and [WristDark](https://github.com/sbrown345/wristdark). They are rougher than the games above, some run slowly, and you need your own copy of each game's data.
 
 ## Set up the CLI and coding agent
 
@@ -1349,7 +1336,7 @@ These are the places where I most wanted the SDK to tell me what would happen on
 
 ### More ways to control a game
 
-My biggest wish is for controls that feel as smooth as the graphics. I can run down a corridor in WristWolf. Turning while I walk still means holding a button and dragging a finger over the part of the screen I need to see.
+My biggest wish is for controls that feel as smooth as the graphics. In a first-person game, turning while you walk can mean holding a button and dragging a finger over the part of the screen you need to see.
 
 - **Let an app read the latest touch position once per frame.** Keep presses and releases, but let the app skip intermediate moves. In [MJ Drag](WATCH-PERF.md#settled-by-mj-drag-firmware-722-2026-12-14-and-2026-12-15), a 40 ms frame stretched to 131–163 ms during fast drags, even with almost no work in the handler. [`mj lint`](#stack-and-loop-checks) flags `onDrag`, and [`mj run`](#script-steps) can replay the gesture.
 - **Make the latest accelerometer and gyroscope samples available with timestamps.** In [MJ Finger](WATCH-PERF.md#settled-by-mj-finger-firmware-722-2026-12-18), `Sensor.getInfo()` took 96–102 ms per read, even with no sensor listener. The data listener delivered batches a second apart. A racer needs to know when the wrist started turning and when it stopped. [`tilt` and `heading`](#script-steps) let me replay a turn in mj.
