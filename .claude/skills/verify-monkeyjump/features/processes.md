@@ -6,7 +6,7 @@ A watch app runs as up to three processes: the app, a background service and a g
 
 - `background-temporal` fires a registered temporal event in watch time, with the app open or closed.
 - `background-step` runs the service on demand and reports how it ended, its data and its memory.
-- `background-data` hands `Background.exit` data and a storage change to the app, now or at its next launch.
+- `background-data` delivers `Background.exit` data to the open app or queues it for the next launch. Only the open app receives the storage change callback.
 - `glance-step` runs the glance and saves what it drew in the device's glance box.
 - `process-scope` stops a service or glance that touches unmarked code, and names it.
 - `notifications` records `showNotification` and `requestApplicationWake`, and delivers a selected action.
@@ -19,7 +19,7 @@ A watch app runs as up to three processes: the app, a background service and a g
 
 ## Driving it with mj
 
-Preconditions: the doctor passes, and `bun src/cli.ts build fixtures/processes` has run. The fixture's storage key `mode` picks a failure: `unmarked`, `hang`, `big` or `short`.
+Preconditions: the doctor passes, and `bun src/cli.ts build fixtures/processes` has run. The fixture's storage key `mode` selects a scenario. Options include `unmarked`, `hang`, `big`, `short`, `timer`, `alias` or `noglance`.
 
 - **Temporal event, app open and closed.** Run `bun src/cli.ts run fixtures/processes "wait 2s; close; wait 10m; open; expect /^data \{runs=>2\}/"`. The log shows `[background] service run 1`, then `storage changed, runs 1` and `data {runs=>1}` in the app, a second service run at 600 s with the app closed, and `data {runs=>2}` straight after the second `start`. Exit 0.
 - **Notification and wake request.** The same run prints `notification "Proc": run 1 [Open | Later]` and `wake request "open me"`. Add `notification select later` after `wait 2s`: the app logs `message 2 later 1`.

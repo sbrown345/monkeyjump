@@ -4,7 +4,7 @@ The debugging steps let a user see inside a running app without adding println c
 
 ## Sub-features
 
-- `dbg-watch` logs a value each time it changes, in watch time.
+- `dbg-watch` samples a value after callbacks and logs changes in watch time. A change undone within one callback can go unseen.
 - `dbg-inspect` prints a value as Monkey C-ish text.
 - `dbg-call` runs a method as its own callback and returns its result.
 - `dbg-break` records the stack and locals when a line runs.

@@ -1,52 +1,49 @@
 ---
 name: verify-monkeyjump
-description: Prove a monkeyjump change works by driving the simulator the way a user does, through the mj CLI, on the apps in fixtures/ and demos/, and capturing a screenshot, recording, log or exit code as evidence. Also checks whether Garmin's simulator and a plugged-in watch are usable. Use before saying a change to the VM, drawing, input, debugging steps, build, lint, diff or test runner is done.
+description: Verify changes to the monkeyjump simulator and mj CLI before reporting them done. Drive fixtures and demos, compare output with Garmin, and capture screenshots, recordings, logs and exit codes.
 ---
 
 # Verify monkeyjump
 
-monkeyjump has no server to start. Each `mj` command loads a PRG, runs it in watch time and exits, so every check is one command with its own output. README.md documents every command. This skill says which one proves what, and what counts as proof. `features/README.md` is the map: find the feature you changed there, then follow its file.
-
-`mj` here means `bun src/cli.ts`, run from the repo root.
+Find the changed feature in the [verification map](features/README.md). Each recipe names the app, the script and the result to check. Here `mj` means `bun src/cli.ts` from the repo root.
 
 ## Launch
 
-1. `bun src/cli.ts build <app dir>` for each app the check drives. `run`, `shot`, `record` and `perf` on a directory load the newest `.prg` in its `bin/` and never build, so a stale PRG tests old code. The first build starts the warm compiler (README, "Commands").
+1. In a fresh checkout, run `bun install --frozen-lockfile`. Create the output folders with `mkdir -p out/verify out/visuals`.
+2. Run `bun src/cli.ts build fixtures/basic` and check for `built …/Basic.prg`. If the build fails, read the error and use `bun src/cli.ts doctor` to check the SDK and Java.
+3. Build each recipe's app with `bun src/cli.ts build <app dir>` and the flags the recipe specifies. By default, commands like `run` use the newest PRG in the app's `bin/`. Rebuild after edits or pass `--build` to compile before the run.
 
 ## Doctor
 
-Run these before trusting a result, and again whenever one looks wrong:
+Run `bun src/cli.ts version` and check the commit and folder against this checkout. Then run `bun src/cli.ts run fixtures/basic "wait 1s"`. Look for `DONE` and exit 0. Check again after a failure you didn't expect.
 
-- `bun src/cli.ts build fixtures/basic` prints `built …/Basic.prg`. A failure here means the SDK or Java is missing, not that your change broke.
-- `bun src/cli.ts run fixtures/basic "wait 1s"` prints a `DONE` line and exits 0. If it doesn't, the VM is broken before your feature is reached.
-- A Garmin-side check (`diff`, `fuzz`, `lab read`) needs the lock `mj-garmin-lock` in `os.tmpdir()` (`$TMPDIR` on macOS) to be absent, or to be held by a dead pid. A live holder means another agent is using Garmin's simulator. Wait for it, and never delete the lock.
-- The watch, read-only: `bun src/cli.ts device ls` prints `"ok": false, "error": "no MTP device"` when none is plugged in. Then ask the user to plug in, or stop. Never push to the watch from this skill. See [features/real-watch.md](features/real-watch.md).
+- For live Garmin comparisons, let mj wait for the simulator lock. Never delete `mj-garmin-lock` in `os.tmpdir()`.
+- Only for [watch checks](features/real-watch.md), read [the connection instructions](../../../skills/monkeyjump/watch.md) first. Keep the watch read-only. If it's unavailable, record the command and error and continue with the local checks.
 
 ## Drive
 
-The script grammar is in README.md under "Script steps" and "Debugging an app". Drive input the way a user would, with `press`, `hold`, `tap`, `swipe` and `menu`/`select`. Don't use `call` to set state a user can't reach, because that proves the method and not the feature. `call` is a debugging step, not a proof.
+Use a fresh CLI process for each run. Keep steps that share app state in one script. Follow the README's "Script steps" and "Debugging an app" sections.
 
-Each feature file names the app, the script and the end state to check.
+Drive the app with `press`, `hold`, `tap`, `swipe`, `menu` and `select`. Reserve `call` and `set` for debugging or configuring a fixture. To prove an app feature, reach it through its controls.
 
 ## Evidence
 
-- When a change affects what the watch shows or how it moves, save a picture to `out/visuals/<name>.png` and link it by absolute path in your report. Use `shot` for a static result, and `record` for anything that changes over time, such as animation, transitions, input responses and frame-rate claims. A rendering fix gets `<name>-before.png` and `<name>-after.png`.
-- Open every image yourself before citing it. A blank frame, or a frame that shows the app's start state after input, is a finding, not evidence.
-- `out/` is git-ignored. Link visuals, don't commit them.
-- For text output, keep the command, its stdout and its exit code. `--json` gives stable output to assert on.
-- State the watch time, the frame count and the app with every claim about speed. AGENTS.md's "Accuracy claims" applies. A change to code that runs every frame also carries `perf`'s findings block from before and after, and a `--trace` for any slowdown. A new finding is a regression even when frame ms held, because the frame floor hides work. See [features/profiling.md](features/profiling.md).
-- Prove a side effect from a second view of it. A `storage` step after the action shows what was saved, and `relaunch` shows that it survived.
+- Keep the exact command, input, output, errors and exit code under `out/verify/`. Compare the relevant fields in `--json` output. For an unavailable check, name the missing prerequisite.
+- Save visuals under `out/visuals/` and link them by absolute path. Use `shot` for a static result. For motion, transitions or input responses, use `record` and inspect a contact sheet or shots before and after the action. A rendering fix gets `<name>-before.png` and `<name>-after.png`.
+- Open each image before citing it. A blank frame or unchanged start screen after input needs investigation.
+- Check side effects independently. Open exported files. Use `storage` after a save and `relaunch` to check persistence. For a dry run, check which files or external systems actually changed.
+- State the app, watch time and frame count with speed claims. Follow "Accuracy claims" in AGENTS.md. For code that runs every frame, compare `perf` findings before and after. Capture a `--trace` for any slowdown. Treat any new finding as a regression even when the frame floor hides it. See [Profiling](features/profiling.md).
 
 ## Isolation
 
-- `run`, `shot`, `record`, `perf`, `lint` and `test` are separate processes with no shared state, so they can run side by side.
-- Garmin's simulator runs one app at a time. Run `diff`, `fuzz` and `lab read` one after another, never in parallel.
-- There is one watch. Two agents never drive it at once.
+- Run local commands in parallel only when they write to separate paths. Builds of the same app can overwrite its PRG. Give each run its own `--storage`, trace and output files.
+- Run live `diff`, `fuzz` and `lab read` one at a time across worktrees. Garmin's simulator runs one app at a time.
+- Only one agent can drive the watch at a time.
 
 ## Cleanup
 
-There is nothing to tear down after a CLI run. Leave the warm compiler running: every `mj` process shares it, including other agents' builds, and it exits on its own once it has been idle (`src/build/warm.ts`). Evidence in `out/visuals/` stays, and `out/` is git-ignored, so link it rather than committing it.
+After each attempt, remove only scratch files and stop only processes you started for that attempt. Leave the shared warm compiler running. It exits after idle time (`src/build/warm.ts`). Confirm that the logs and visuals you cite still open. Keep them out of Git.
 
 ## Helpers
 
-`bun test test/verify-map.test.ts` runs every recipe in the feature map that needs no Garmin simulator and no watch, and checks its stated output and exit code (about 10 s). Run it first: a failure names the feature file whose recipe drifted. A change to a recipe changes its row in that test in the same commit. The Garmin diff and real-watch recipes stay manual. Every other step is an existing `mj` command, and a check you keep rerunning belongs in `mj` or `test/`, not in a script here.
+Run `bun test test/verify-map.test.ts` for the automated CLI checks. A failure names the relevant feature file. Update the corresponding test when a covered recipe changes. Run the remaining steps directly, including visual inspection, live Garmin comparisons and watch checks.

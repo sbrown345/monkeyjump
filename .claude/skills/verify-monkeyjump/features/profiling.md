@@ -4,14 +4,14 @@
 
 ## Sub-features
 
-- `findings` lists waste found over every frame: `unchangedFrames`, `droppedTicks`, `inputLatency`, `redrawnBuffers`, `repeatedText`, `watchdogHeadroom`. It appears in `perf`, `--trace` and `prof --json`, and lists only the kinds that fired.
+- `findings` lists waste found over every frame: `unchangedFrames`, `droppedTicks`, `inputLatency`, `redrawnBuffers`, `repeatedText`, `watchdogHeadroom`. Use `perf` or `--trace` to see which kinds fired. The standalone `prof --json` command reports costs without findings.
 - `trace` writes a Perfetto or Chrome trace:
   - every frame, split into work, present and floor wait
   - callbacks, input, dropped ticks, and arrows from each cause to its frame
   - nested calls and draw calls for the slowest frames
   - a filmstrip, with full-size PNGs in `<trace>.frames/`
 - `prof` gives exact costs by function, line or opcode, and checks them against a saved baseline.
-- `perf-suite` runs scenarios in parallel. It fails on cost growth, on watch-time growth for scenarios with `"watchMs": true`, on a failed scenario or missing baseline, and on new `unchangedFrames`, `redrawnBuffers` or `droppedTicks`.
+- `perf-suite` runs scenarios in parallel. It fails on cost or frame p95 regressions, on watch-time growth for scenarios with `"watchMs": true`, on a failed scenario or missing baseline, and on new `unchangedFrames`, `redrawnBuffers` or `droppedTicks`.
 - `overdraw 5s [heat.png]` is a script step that reports draw calls with no pixel left in the finished picture, by source line. `test/overdraw.test.ts` covers it.
 - `assume` charges a fixed watch time for a named function, so a run shows the best frame time the rest of the app allows. Its output is marked hypothetical. `prof` refuses any `--ratchet` with it, `perf-suite --write` refuses a suite with an assumed scenario, and without `--write` such a scenario gets status `assumed` and isn't checked.
 
@@ -46,8 +46,8 @@ Preconditions: build `fixtures/findings`, `fixtures/basic` and `demos/raycrawl`.
   - `--assume 'RayView.nope=0'` errors and lists the nearest names, such as `RayView.move`.
 - **Profiler and ratchet.**
   - Run `bun src/cli.ts prof fixtures/basic --frames 1 --by line --json` twice. Both runs give identical JSON, with a native charge on the `dc.clear()` line.
-  - Run `prof … --ratchet out/perf-baseline.json --write-ratchet`, then the same without `--write-ratchet`. It exits 0.
-  - Then add `"press enter; frames 1"` to the script. It exits 1 and reports a new `BasicDelegate.onKey` cost.
+  - Run `bun src/cli.ts prof fixtures/basic --frames 1 --ratchet out/verify/perf-baseline.json --write-ratchet`. Repeat without `--write-ratchet` and check for exit 0.
+  - Replace `--frames 1` with `"press enter; frames 1"`. Expect exit 1 and a new `BasicDelegate.onKey` cost. Keeping `--frames` would put the keypress before measurement.
 - **Suite.**
   - Write `out/suite-check/suite.json` as follows:
     `{"prg": "../../fixtures/findings/bin/Findings.prg", "baselines": "perf", "scenarios": [{"name": "animated", "script": "set view.animate true; wait 1s"}, {"name": "idle", "script": "wait 1s"}]}`

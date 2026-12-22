@@ -5,7 +5,7 @@
 ## Sub-features
 
 - `test-verdicts` gives each function PASS, FAIL or ERROR, as Garmin's runner does.
-- `test-detail` gives the assert message, source line, log lines and watch time for each failure.
+- `test-detail` shows watch time and up to five trailing log lines for a failing test. An assertion error includes the message and source location. A test that returns false prints `returned false`.
 - `test-filter` runs only the functions whose names match `--filter re`.
 - `test-exit` exits 1 when any test fails.
 

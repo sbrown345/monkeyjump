@@ -4,6 +4,7 @@
 
 ## Sub-features
 
+- `new` creates an app directory. `--build` compiles it before running the script.
 - `run-log` prints the app's println lines with watch-time stamps, then a summary line.
 - `run-input` changes app state through `press`, `hold`, `tap`, `swipe` and `menu`/`select`.
 - `shot` saves the screen as a PNG.
@@ -14,14 +15,15 @@
 
 ## How to get to it (user POV)
 
-- CLI: `mj run|shot|record|perf|prof <prg|dir> …` (README, "Commands" and "Script steps").
+- CLI: `mj new <dir>`, `mj run|shot|record|perf|prof|web <prg|dir> …` (README, "Commands" and "Script steps").
 - A `shot path` or `perf` step inside any script.
 
 ## Driving it with mj
 
 Preconditions: `bun src/cli.ts build fixtures/basic` and `bun src/cli.ts build demos/raycrawl` succeed.
 
-- **Log and input.** Run `bun src/cli.ts run fixtures/basic "wait 1s; press enter; wait 500ms"`. The log ends `DONE`, then `KEY 4` at about 1337 ms. The summary reads `1881 ms watch time, 17 frames` and the exit code is 0.
+- **New watch face.** With `out/verify/dial` unused, run `bun src/cli.ts new out/verify/dial --name DialTest --type watchface`. Check for `manifest.xml` and `monkey.jungle`. Run `bun src/cli.ts run out/verify/dial --build --state 'time=2026-12-20T10:09' "wait 2m; sleep; wait 1m; wake"`. Look for `awake 10:11`, `sleep 10:12` and `awake 10:12` in order. To check burn-in, replace `wait 1m` with `burnin 4m`. Inspect the step's `ok` field. The CLI can exit 0 even if the face fails the check.
+- **Log and input.** Run `bun src/cli.ts run fixtures/basic "wait 1s; press enter; wait 500ms"`. The log ends `DONE`, then `KEY 4` at about 1331 ms. The summary reads `1881 ms watch time, 17 frames` and the exit code is 0.
 - **Screen before input.** Run `bun src/cli.ts shot demos/raycrawl out/visuals/raycrawl-start.png "wait 500ms"`. The image shows a round screen with a brick corridor, `117 cols` at the top and `bench 1/4` at the bottom.
 - **Screen after input.** Run `bun src/cli.ts shot demos/raycrawl out/visuals/raycrawl-after.png "wait 1s; press enter; wait 1s; press down; wait 1s"`. The view has turned and moved, and the bottom label reads `MENU: demo` because input stops the bench.
 - **Recording.** Run `bun src/cli.ts record demos/raycrawl out/visuals/raycrawl-walk.png "wait 1s; press enter; wait 1s; press down; wait 1s"`. It prints `recorded 40 frames (3.5 s watch time)`. The first 14 distinct frames are about 85 ms apart. The turned view lasts 1.25 s and the moved view lasts 1.07 s.
@@ -33,10 +35,10 @@ Preconditions: `bun src/cli.ts build fixtures/basic` and `bun src/cli.ts build d
 
 ## Gotchas
 
-- A directory runs the newest PRG in its `bin/` without building. Build first, or you are testing old code.
+- By default a directory runs the newest PRG in its `bin/`. A `warning [stale]` means mj still ran the old build. Rebuild or pass `--build`.
 - RayCrawl's own label reads `0.0 fps` in these short runs. Use `perf` for frame times, not the label.
 - `record` captures every drawn frame up to `--frames N` (default 600), so identical frames count against the cap. The APNG merges identical neighbours when written. It also writes `.mp4` and takes `--audio` and `--from`.
-- A step that fails, such as `select` with no menu open, prints `mj: step … failed` and exits 1. A crash exits 2.
+- A step that fails, such as `select` with no menu open, prints `mj: step … failed` and exits 1.
 - Without a script, `run` and `shot` add 1 s of watch time (`--for`).
-- Identical scripts give identical output because the simulator is deterministic. If a rerun of the same script on the same PRG gives a different result, that's a bug.
-- A crash prints Garmin's `Error:`/`Details:`/`Stack:` block and exits 2. A crash in a recipe that expects none is a failure, even if the shot looks right.
+- For repeat runs, fix the PRG, device, starting state and inputs. Compare simulated results. The host's `simulated in` time varies.
+- An app crash prints Garmin's `Error:`/`Details:`/`Stack:` block and exits 2. An unimplemented API reports `Not Implemented in mj` and exits 4. A crash in a recipe that expects none is a failure, even if the shot looks right.
