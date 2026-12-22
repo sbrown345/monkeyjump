@@ -90,7 +90,7 @@ export class DebugPanel {
     this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null));
     this.layers = new LayersTab(round, { freeze: tools.freeze, held: tools.held, source: (file) => tools.files.get(file), openSource: tools.openSource, hover: (draws, name) => overlay.highlight(draws, name) });
     this.application = new ApplicationTab(sim, tools.redraw);
-    this.storage = new StorageTab(sim, { save: page.save, restart: () => { this.freeze(false); page.restart(); } });
+    this.storage = new StorageTab(sim, { save: page.save, restart: page.restart });
     this.bodies = { elements: this.elements.body, console: this.console.body, sources: this.sources.body, performance: this.time.body, memory: this.memory.body, layers: this.layers.body, application: this.application.body, storage: this.storage.body };
     const names = Object.keys(TABS) as TabName[];
     this.tabs = Object.fromEntries(names.map((n) => [n, button(TABS[n], () => this.go(n))])) as Record<TabName, HTMLButtonElement>;
@@ -157,7 +157,13 @@ export class DebugPanel {
     else { this.freeze(false); this.speed = 1; this.tools.overlay.show(null); }
   }
 
-  attach() {
+  restarted() {
+    this.steps = 0;
+    this.freeze(false);
+    this.attach();
+  }
+
+  private attach() {
     this.recorder?.detach();
     this.tools.stepper.detach();
     this.recorder = this.on ? new Recorder(this.sim(), this.tools.edits, () => this.tools.stepper.armed) : null;

@@ -133,38 +133,42 @@ function nextTick() {
   ticking = requestAnimationFrame(tick);
 }
 
+function stepFrame(now: number) {
+  const from = sim.frameCount;
+  sim.runUntil(sim.clock + STEP_AT_MOST_US, () => sim.frameCount > from || !!debug?.paused);
+  startedAt = now - sim.clock / 1000;
+}
+
+function play(now: number) {
+  if (now - startedAt - sim.clock / 1000 > MAX_LAG_MS) startedAt = now - sim.clock / 1000;
+  const deadline = performance.now() + FRAME_BUDGET_MS;
+  sim.runUntil((now - startedAt) * 1000, () => performance.now() > deadline || !!debug?.frozen);
+}
+
 function tick(now: number) {
   if (!message.hidden) return;
   if (debug) startedAt += (now - tickedAt) * (debug.frozen ? 1 : 1 - debug.speed);
   tickedAt = now;
-  if (debug?.frozen) {
-    if (debug.steps > 0) {
-      debug.steps--;
-      const from = sim.frameCount;
-      sim.runUntil(sim.clock + STEP_AT_MOST_US, () => sim.frameCount > from || !!debug.paused);
-      startedAt = now - sim.clock / 1000;
-      paint();
-      debug.update();
-    }
-    nextTick();
-    return;
+  const stepping = !!debug?.frozen;
+  if (debug && stepping) {
+    if (debug.steps === 0) return nextTick();
+    debug.steps--;
   }
-  if (now - startedAt - sim.clock / 1000 > MAX_LAG_MS) startedAt = now - sim.clock / 1000;
-  const deadline = performance.now() + FRAME_BUDGET_MS;
   try {
-    sim.runUntil((now - startedAt) * 1000, () => performance.now() > deadline || !!debug?.frozen);
+    if (stepping) stepFrame(now);
+    else play(now);
   } catch (e) {
     console.error(e);
     show(`The simulator stopped: ${e instanceof Error ? e.message : String(e)}\n\nTap to restart`);
     return;
   }
   if (debug?.paused) debug.update();
-  if (sim.frameCount !== drawn) {
+  if (stepping || sim.frameCount !== drawn) {
     drawn = sim.frameCount;
     paint();
     debug?.update();
   }
-  speaker.play(sim);
+  if (!stepping) speaker.play(sim);
   sim.log.length = 0;
   sim.notes.length = 0;
   if (sim.storageWrites !== savedWrites) {
@@ -188,7 +192,7 @@ function restart() {
   startedAt = performance.now();
   drawn = -1;
   savedWrites = 0;
-  debug?.attach();
+  debug?.restarted();
   nextTick();
 }
 
@@ -213,6 +217,7 @@ function release(key: string) {
 
 function releaseAll() {
   for (const key of [...held.keys()]) release(key);
+  liftFinger();
 }
 
 // The arrows hold a side of the touch screen, except in the watch's own menus, where they go back and pick.
@@ -290,6 +295,11 @@ addEventListener("blur", releaseAll);
 
 let finger: { id: number; touch: Finger } | null = null;
 
+function liftFinger() {
+  finger?.touch.lift();
+  finger = null;
+}
+
 function pointAt(e: PointerEvent): [number, number] {
   const box = screen.getBoundingClientRect();
   const on = (at: number, start: number, length: number, pixels: number) => Math.max(0, Math.min(pixels - 1, Math.floor(((at - start) / length) * pixels)));
@@ -314,11 +324,10 @@ screen.addEventListener("pointerdown", (e) => {
 screen.addEventListener("pointermove", (e) => {
   if (finger?.id === e.pointerId) finger.touch.move(...pointAt(e));
 });
-for (const type of ["pointerup", "pointercancel"] as const) {
+for (const type of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
   screen.addEventListener(type, (e) => {
     if (finger?.id !== e.pointerId) return;
-    finger.touch.lift();
-    finger = null;
+    liftFinger();
   });
 }
 

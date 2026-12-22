@@ -130,6 +130,7 @@
     "src/web/debug/objects.ts": 1,
     "src/web/debug/recorder.ts": 1,
     "src/web/debug/stepper.ts": 2,
+    "src/web/debug/storage.ts": 1,
     "src/web/debug/time.ts": 1,
     "src/web/export.ts": 2,
     "src/web/node/zlib.ts": 1,

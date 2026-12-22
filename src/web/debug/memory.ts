@@ -34,7 +34,7 @@ export class MemoryTab {
     const sorted = [...groups].sort((a, b) => size(b[1]) - size(a[1]));
     const total = size([...held.values()]);
     const shape = sorted.map(([name, list]) => `${name}${list.length}`).join() + held.size;
-    if (shape !== this.shape) {
+    if (shape !== this.shape || [...held.keys()].some((canvas) => !this.tiles.has(canvas))) {
       this.shape = shape;
       const old = this.tiles;
       this.tiles = new Map();
@@ -64,7 +64,7 @@ export class MemoryTab {
     paintPixels(picture, canvas);
     Object.assign(picture.style, { width: `${canvas.w * fit}px`, height: `${canvas.h * fit}px` });
     const root = h("div", { className: "tile", title: `${bitmap.holder}${bitmap.at}\n${canvas.w}×${canvas.h}, ${kb(bitmap.bytes)}` }, picture);
-    root.addEventListener("click", () => this.enlarge(bitmap));
+    root.addEventListener("click", () => this.enlarge(this.tiles.get(canvas)!.bitmap));
     this.tiles.set(canvas, { root, canvas: picture, version: canvas.version, bitmap });
     return root;
   }

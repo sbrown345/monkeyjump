@@ -115,6 +115,7 @@ export function runBackground(parent: Simulator): BackgroundRun {
   if (data !== null) sys.pendingData = { data };
   const ranUs = child.clock - t0;
   const changed = child.storageWrites > writes0;
+  parent.storageWrites += child.storageWrites - writes0;
   if (!parent.exited && !parent.crash && parent.process === "app") {
     parent.schedule(parent.clock + ranUs, "background ended", () => parent.afterBackground(changed));
   }

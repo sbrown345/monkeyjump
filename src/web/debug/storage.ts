@@ -64,10 +64,18 @@ export class StorageTab {
       this.sim().storage.clear();
       this.changed();
     }, "Deletes everything the app saved");
-    const copy = button("Copy JSON", (b) => {
-      void navigator.clipboard.writeText(JSON.stringify(Object.fromEntries([...this.sim().storage].map(([k, v]) => [k, valueToJson(v)])), null, 2))
-        .then(() => "Copied", () => "The browser refused")
-        .then((said) => { b.textContent = said; setTimeout(() => { b.textContent = "Copy JSON"; }, 1500); });
+    const copyAll = async () => {
+      try {
+        // A page on plain http has no navigator.clipboard.
+        await navigator.clipboard.writeText(JSON.stringify(Object.fromEntries([...this.sim().storage].map(([k, v]) => [k, valueToJson(v)])), null, 2));
+        return "Copied";
+      } catch {
+        return "The browser refused";
+      }
+    };
+    const copy = button("Copy JSON", async (b) => {
+      b.textContent = await copyAll();
+      setTimeout(() => { b.textContent = "Copy JSON"; }, 1500);
     }, "Copies it in the form mj's --seed reads");
     const add = h("form", { className: "add" }, this.key, this.value, h("button", { type: "submit", textContent: "Add" }));
     add.addEventListener("submit", (e) => { e.preventDefault(); this.add(); });
