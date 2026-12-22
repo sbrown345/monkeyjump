@@ -88,3 +88,9 @@ test("every link in the README, AGENTS.md, CONTRIBUTING.md and the contributor s
   );
   expect(broken).toEqual([]);
 });
+
+test("npx skills add offers app makers only the app skill", () => {
+  const contributor = join(ROOT, ".claude", "skills");
+  const offered = readdirSync(contributor).filter((d) => !/^---\n[\s\S]*?^metadata:\n  internal: true$[\s\S]*?^---$/m.test(readFileSync(join(contributor, d, "SKILL.md"), "utf8")));
+  expect(offered).toEqual([]);
+});

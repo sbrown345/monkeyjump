@@ -1,6 +1,8 @@
 ---
 name: delete-comment
 description: Sweep monkeyjump's code comments. Label each one (tautology, stale, excuse, external fact, rationale, decision, contract, directive), delete the ones that earn no place, move the rest into names, types, fixtures, issues or the README, and lower the comment ratchet. Use for /delete-comment, "clean up comments", or "comment sweep", on the whole repo or given paths.
+metadata:
+  internal: true
 ---
 
 # Delete comments

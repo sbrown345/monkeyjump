@@ -1,6 +1,8 @@
 ---
 name: develop-monkeyjump
 description: How to change monkeyjump itself, the simulator and the mj CLI. Use when adding a command or script step, changing the VM or language behaviour, supporting another watch, changing drawing costs or perf findings, measuring the real watch (mj lab, mj probe), and before landing a big change.
+metadata:
+  internal: true
 ---
 
 # Develop monkeyjump

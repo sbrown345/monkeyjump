@@ -1,6 +1,8 @@
 ---
 name: verify-monkeyjump
 description: Verify changes to the monkeyjump simulator and mj CLI before reporting them done. Drive fixtures and demos, compare output with Garmin, and capture screenshots, recordings, logs and exit codes.
+metadata:
+  internal: true
 ---
 
 # Verify monkeyjump
