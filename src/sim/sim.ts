@@ -255,7 +255,6 @@ export class Simulator implements SimHost {
   dynamicClips = new Map<number, DynamicClip>();
   backlightOn = true;
   profNative = new Map<string, { calls: number; us: number }>();
-  heapBytes = 0;
   peakHeap = 0;
   graphicsPoolPeak = 0;
   private bufferedPeak = 0;
@@ -658,6 +657,8 @@ export class Simulator implements SimHost {
     } finally {
       if (!nested) {
         this.warnRenderAllocations(label);
+        if (this.vm.threwThroughInvoke && !this.crash) this.warn("hazard", `${label} caught an exception that came out of Method.invoke at ${this.vm.threwThroughInvoke}: Garmin's simulator still ends the app with "Unhandled Exception" when the callback returns. Catch it inside the invoked method. Not tested on the watch`);
+        this.vm.threwThroughInvoke = null;
         const dt = this.cbBytecodeUs() + this.cbNative;
         this.lastCb = { label, us: dt, bytecodeUs: this.cbBytecodeUs(), native: this.cbNativeBy, ops: sumDelta(this.vm.opHist, this.cbHist) };
         if (this.lastCb.ops > this.maxCb.ops) this.maxCb = { ops: this.lastCb.ops, label, atMs: Math.round(this.clock / 1000) };
@@ -759,8 +760,6 @@ export class Simulator implements SimHost {
 
   // Heap accounting (approximate bytes, for the memory limit).
   alloc(bytes: number) {
-    this.heapBytes += bytes;
-    if (this.heapBytes > this.peakHeap) this.peakHeap = this.heapBytes;
     this.onAlloc(bytes);
   }
 
@@ -1364,7 +1363,7 @@ export class Simulator implements SimHost {
     }
     if (missed > 0) {
       this.warnedUndrawn = true;
-      this.warn("screen", `onUpdate left ${Math.round((missed / inside) * 100)}% of the screen undrawn (frame ${this.frameCount + 1}): the ${this.profile.name} keeps nothing between updates, so those pixels show black. Redraw the whole screen every frame (dc.clear() first).`);
+      this.warn("screen", `onUpdate left ${Math.round((missed / inside) * 100)}% of the screen undrawn (${missed} pixels, frame ${this.frameCount + 1}): the ${this.profile.name} keeps nothing between updates, so those pixels show black. Redraw the whole screen every frame (dc.clear() first).`);
     }
   }
   private warnedUndrawn = false;

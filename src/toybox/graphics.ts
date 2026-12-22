@@ -11,7 +11,7 @@ import { Font } from "../gfx/font.ts";
 import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
-import { MDict, MFloat, MObj, MSym, type Value } from "../vm/values.ts";
+import { MDict, MDouble, MFloat, MObj, MSym, type Value } from "../vm/values.ts";
 import { loadResource } from "./ui.ts";
 
 const COLOR_TRANSPARENT = -1;
@@ -40,6 +40,8 @@ export function vectorFontFile(faces: string[]): string | null {
 
 export function fontFor(sim: Simulator, f: Value): Font {
   if (f instanceof MObj && f.nat?.font instanceof Font) return f.nat.font;
+  if (f instanceof MFloat || f instanceof MDouble) return sim.vm.throwException("Toybox.Lang.UnexpectedTypeException", `UnexpectedTypeException: Expected Number/Resource, given ${f instanceof MFloat ? "Float" : "Double"}`);
+  if (typeof f === "number" && !(f >= 0 && f < sim.profile.fonts.length)) throw new VmError("Invalid Font Specified", `no font ${f}`);
   let idx = typeof f === "number" ? f : 2;
   let spec = null as null | { file: string; emPx: number };
   if (f instanceof MObj && f.nat?.spec) spec = f.nat.spec;
@@ -64,6 +66,7 @@ export function fontMetricsFor(sim: Simulator, f: Value): { height: number; asce
   return { height: font.height, ascent: font.ascent, descent: font.descent, isBitmap: font.isBitmap, width: (s) => font.width(s) };
 }
 
+const ALL_JUSTIFY_FLAGS = 7;
 const FIT_LINE_GAP = 3;
 const ELLIPSIS = "\u2026";
 
@@ -578,7 +581,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
       return null;
     },
     setPenWidth: (_vm, self, a) => {
-      dc(self).pen = Math.max(1, N(a, 0));
+      const width = N(a, 0);
+      if (!(width >= 1)) throw new VmError("Invalid Value", `setPenWidth(${width}): a pen is at least 1 wide`);
+      dc(self).pen = width;
       return null;
     },
     setAntiAlias: (_vm, self, a) => {
@@ -623,7 +628,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
       return null;
     },
     drawText: (_vm, self, a) => {
-      drawTextAt(sim, dc(self), N(a, 0), N(a, 1), A(a, 2), sim.vm.str(A(a, 3)), A(a, 4) === null ? 2 : N(a, 4));
+      const justify = A(a, 4) === null ? 2 : Math.trunc(N(a, 4));
+      if (!(justify >= 0 && justify <= ALL_JUSTIFY_FLAGS)) throw new VmError("Invalid Value", `drawText: ${justify} is not a justification`);
+      drawTextAt(sim, dc(self), N(a, 0), N(a, 1), A(a, 2), sim.vm.str(A(a, 3)), justify);
       return null;
     },
     getTextWidthInPixels: (_vm, _self, a) => {
@@ -685,6 +692,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const b = bitmapOf(A(a, 6));
+      const right = Math.trunc(N(a, 2)) + Math.trunc(N(a, 4)), bottom = Math.trunc(N(a, 3)) + Math.trunc(N(a, 5));
+      if (right > b.canvas.w || bottom > b.canvas.h) vm.throwException("Toybox.Lang.InvalidValueException", "The offset draw parameters are outside the bitmap dimensions");
       drawResource(st, b);
       snapPalette(b);
       blit(st.r, b.canvas, N(a, 0) - N(a, 2), N(a, 1) - N(a, 3), { sx: N(a, 2), sy: N(a, 3), sw: N(a, 4), sh: N(a, 5) });
@@ -720,15 +729,17 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const byOpt = dict ? dict.get(symBitmapY) : null;
       const bwOpt = dict ? dict.get(symBitmapWidth) : null;
       const bhOpt = dict ? dict.get(symBitmapHeight) : null;
-      const sx = bxOpt === null ? 0 : toNum(bxOpt), sy = byOpt === null ? 0 : toNum(byOpt);
-      const sw = bwOpt === null ? b.canvas.w - sx : toNum(bwOpt), sh = bhOpt === null ? b.canvas.h - sy : toNum(bhOpt);
-      if (sx < 0 || sy < 0 || sw < 0 || sh < 0 || sx + sw > b.canvas.w || sy + sh > b.canvas.h)
-        vm.throwException("Toybox.Lang.InvalidValueException", `drawBitmap2 source rectangle ${sx},${sy} ${sw}x${sh} is outside the ${b.canvas.w}x${b.canvas.h} bitmap`);
+      const whole = (v: Value) => Math.trunc(toNum(v));
+      const sx = bxOpt === null ? 0 : whole(bxOpt), sy = byOpt === null ? 0 : whole(byOpt);
+      const sw = bwOpt === null ? b.canvas.w - sx : whole(bwOpt), sh = bhOpt === null ? b.canvas.h - sy : whole(bhOpt);
+      if (!(sx >= 0 && sy >= 0 && sw >= 0 && sh >= 0 && sx + sw <= b.canvas.w && sy + sh <= b.canvas.h))
+        vm.throwException("Toybox.Lang.InvalidValueException", "The offset draw parameters are outside the bitmap dimensions");
       const tint = dict ? dict.get(symTintColor) : null;
       const blend = dict ? dict.get(symBlendMode) : null;
       if (blend !== null) sim.warn("hazard", `drawBitmap2(..., { :blendMode }) at ${sim.vm.where()}: drawBitmap2 has no :blendMode option and draws source-over; call dc.setBlendMode before it instead`);
       const filterOpt = dict ? dict.get(symFilterMode) : null;
       const bilinear = filterOpt !== null && toNum(filterOpt) === 1;
+      if (filterOpt !== null && toNum(filterOpt) > 1) vm.throwException("Toybox.Lang.InvalidValueException", "The specified filterMode is not valid");
       const dx = N(a, 0), dy = N(a, 1);
       blit(st.r, b.canvas, dx, dy, {
         sx: bxOpt === null ? undefined : sx,
@@ -837,7 +848,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const get = (k: string) => (o instanceof MDict ? o.get(sym(vm, k)) : null);
       const faces = get("face");
       const size = toNum(get("size") ?? 0);
-      if (!(size > 0)) vm.throwException("Toybox.Lang.InvalidValueException", "getVectorFont needs a positive :size");
+      if (!(size >= 1)) vm.throwException("Toybox.Lang.InvalidOptionsException", "Invalid :size value provided");
       const file = vectorFontFile(Array.isArray(faces) ? faces.map((f) => vm.str(f)) : [vm.str(faces)]);
       if (!file) return null;
       const f = vm.newObject(vm.nativeClass("Toybox.Graphics.VectorFont"));
@@ -919,7 +930,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
         const value = get(key);
         const by = value === null ? 0 : toNum(value);
         if (by < 0) vm.throwException("Toybox.Lang.InvalidValueException", `The ${axis} offset should not be a negative value`);
-        if (by >= size) vm.throwException("Toybox.Lang.InvalidValueException", `The ${axis} offset should not exceed bitmap ${side}`);
+        if (!(by < size)) vm.throwException("Toybox.Lang.InvalidValueException", `The ${axis} offset should not exceed bitmap ${side}`);
         return by;
       };
       (self as MObj).nat = { tex: { bmp: b.canvas, buffered: b.kind === "buffered", ox: offset("offsetX", "x", "width", b.canvas.w), oy: offset("offsetY", "y", "height", b.canvas.h) } };
@@ -978,7 +989,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     invert: (_vm, self) => {
       const [a0, b0, c0, d0, e0, f0] = M(self) as [number, number, number, number, number, number];
       const det = a0 * e0 - b0 * d0;
-      if (!det) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", "AffineTransform cannot be inverted");
+      if (!det) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", "The matrix could not be inverted");
       return setm(self, [e0 / det, -b0 / det, (b0 * f0 - c0 * e0) / det, -d0 / det, a0 / det, (c0 * d0 - a0 * f0) / det]);
     },
     transformPoint: (_vm, self, a) => {
@@ -1084,8 +1095,10 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
 
 function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
   const get = (k: string) => (opts instanceof MDict ? opts.get(sym(vm, k)) : null);
-  const w = toNum(get("width") ?? 0), h = toNum(get("height") ?? 0);
-  if (w <= 0 || h <= 0) throw new VmError("Invalid Value", "BufferedBitmap needs :width and :height");
+  const wide = get("width"), high = get("height");
+  if (wide === null || high === null) throw new VmError("Invalid Value", "BufferedBitmap needs :width and :height");
+  const w = Math.max(0, toNum(wide)), h = Math.max(0, toNum(high));
+  if (w === 0 || h === 0) sim.warn("hazard", `a ${toNum(wide)}x${toNum(high)} BufferedBitmap (${vm.where()}) has no pixels: Garmin's simulator accepts it, and it isn't tested on the watch`);
   const pal = get("palette");
   const depth = get("colorDepth");
   const broken = sim.profile.facts?.brokenColorDepths;

@@ -730,7 +730,7 @@ function crossings(contours: Contour[], y: number, out: number[]) {
 }
 
 export function ellipse(cx: number, cy: number, rx: number, ry: number): Contour {
-  const n = Math.max(16, Math.min(256, Math.ceil(Math.max(rx, ry) * 1.2)));
+  const n = Math.max(16, Math.min(256, Math.ceil(Math.max(rx, ry) * 1.2) || 0));
   const out = new Array<number>(n * 2);
   const step = (Math.PI * 2) / n;
   for (let i = 0; i < n; i++) {

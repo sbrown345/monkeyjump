@@ -455,7 +455,14 @@ export function installLang(vm: VM) {
 
   const meth = vm.nativeClass(L + "Method");
   vm.defFns(meth, {
-    invoke: (vm, self, a) => vm.callValue(self, a),
+    invoke: (vm, self, a) => {
+      try {
+        return vm.callValue(self, a);
+      } catch (e) {
+        vm.threwThroughInvoke = vm.where();
+        throw e;
+      }
+    },
     toString: () => "Obj: method",
     // new Method(object, :name): the same bound method method(:name) gives.
     initialize: (vm, self, a) => {

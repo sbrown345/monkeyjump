@@ -143,6 +143,7 @@ export class VM {
   opHist = new Float64Array(80);
   watchdogOpsPerCallback = 200_000;
   watchdogBase = 0;
+  threwThroughInvoke: string | null = null;
   maxDepth = 128;
   // The watch limits stack memory, not frames: each frame takes its locals
   // (arguments included) plus 1 + frameSlots, out of stackSlots in all.

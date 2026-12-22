@@ -1,0 +1,5 @@
+<resources>
+    <jsonData id="firTaps">[0.5, 0.25, 0.25]</jsonData>
+    <jsonData id="LauncherIcon">{"same": "name as a drawable"}</jsonData>
+    <jsonData id="notAnArray">{"a": 1}</jsonData>
+</resources>
