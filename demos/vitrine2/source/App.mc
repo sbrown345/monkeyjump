@@ -1,0 +1,238 @@
+import Toybox.Application;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
+import Toybox.WatchUi;
+
+(:debug)
+const DIAGNOSTICS = true;
+(:release)
+const DIAGNOSTICS = false;
+
+const TURN_RATE = 0.35;
+const LAMP_RATE = 0.8;
+const PAUSE_MS = 3000;
+const LABEL_MS = 1600;
+const LABEL_WIDE = 260;
+const LABEL_HIGH = 44;
+const LOG_MS = 3000;
+const MAX_STEP_MS = 100;
+const DRAG_RATE = 0.009;
+const PITCH_LOW = 0.16;
+const PITCH_HIGH = 0.9;
+const ZOOM_LOW = 0.85;
+const ZOOM_HIGH = 2.6;
+const ZOOM_STEP = 1.25;
+const WIDE_ZOOM = 1.15;
+const GLIDE = 5.0;
+const REST = [0.0, 0.0, 0.3] as Array<Float>;
+
+class Vitrine2App extends Application.AppBase {
+    function initialize() { AppBase.initialize(); }
+
+    function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
+        var view = new Vitrine2View();
+        return [view, new Vitrine2Input(view)];
+    }
+}
+
+class Vitrine2View extends WatchUi.View {
+    private var mScene as Scene?;
+    private var mReady as Boolean = false;
+    private var mYaw as Float = 0.45;
+    private var mPitch as Float = 0.46;
+    private var mZoom as Float = WIDE_ZOOM;
+    private var mZoomTo as Float = WIDE_ZOOM;
+    private var mAt as Array<Float> = [REST[0], REST[1], REST[2]] as Array<Float>;
+    private var mGoal as Array<Float> = REST;
+    private var mChosen as Prop?;
+    private var mLamp as Float = -0.6;
+    private var mLast as Number = 0;
+    private var mTurnFrom as Number = 0;
+    private var mDragX as Number = 0;
+    private var mDragY as Number = 0;
+    private var mLabel as Graphics.BufferedBitmap?;
+    private var mLabelUntil as Number = 0;
+    private var mHeld as Boolean = false;
+    private var mFrames as Number = 0;
+    private var mLogged as Number = 0;
+
+    function initialize() { View.initialize(); }
+
+    function onLayout(dc as Graphics.Dc) as Void {
+        if (mScene == null) { mScene = new Scene(dc.getWidth(), dc.getHeight()); }
+    }
+
+    function onShow() as Void {
+        mLast = 0;
+        WatchUi.requestUpdate();
+    }
+
+    function nextMood() as Void {
+        if (!mReady) { return; }
+        var scene = mScene as Scene;
+        scene.nextMood();
+        say(MOODS[scene.mood]);
+    }
+
+    function peel() as Void {
+        if (!mReady) { return; }
+        var scene = mScene as Scene;
+        scene.peel();
+        say((["Finished", "Mesh", "Numbers"] as Array<String>)[scene.peeled]);
+    }
+
+    function zoom(by as Float) as Void {
+        mZoomTo *= by;
+        if (mZoomTo < ZOOM_LOW) { mZoomTo = ZOOM_LOW; }
+        if (mZoomTo > ZOOM_HIGH) { mZoomTo = ZOOM_HIGH; }
+    }
+
+    // Goes up to the prop under the finger, or back out.
+    function choose(x as Number, y as Number) as Void {
+        if (!mReady) { return; }
+        var prop = (mScene as Scene).find(x, y);
+        if (prop == null || prop == mChosen) {
+            mChosen = null;
+            mGoal = REST;
+            mZoomTo = WIDE_ZOOM;
+        } else {
+            mChosen = prop;
+            mGoal = [prop.x, prop.y, prop.z] as Array<Float>;
+            mZoomTo = 1.75 / (prop.kind.half * prop.size);
+            if (mZoomTo > ZOOM_HIGH) { mZoomTo = ZOOM_HIGH; }
+        }
+    }
+
+    function drag(x as Number, y as Number, type as Number) as Void {
+        if (type != WatchUi.DRAG_TYPE_START) {
+            mYaw -= (x - mDragX) * DRAG_RATE;
+            mPitch += (y - mDragY) * DRAG_RATE;
+            if (mPitch < PITCH_LOW) { mPitch = PITCH_LOW; }
+            if (mPitch > PITCH_HIGH) { mPitch = PITCH_HIGH; }
+        }
+        mTurnFrom = System.getTimer() + PAUSE_MS;
+        mDragX = x;
+        mDragY = y;
+    }
+
+    // Holds the camera and the lamp still for a screenshot.
+    function pose(yaw as Float, pitch as Float, lamp as Float) as Void {
+        mYaw = yaw;
+        mPitch = pitch;
+        mLamp = lamp;
+        mHeld = true;
+    }
+
+    private function say(text as String) as Void {
+        var label = mLabel;
+        if (label == null) {
+            label = Graphics.createBufferedBitmap({:width => LABEL_WIDE, :height => LABEL_HIGH}).get() as Graphics.BufferedBitmap;
+            mLabel = label;
+        }
+        var dc = label.getDc();
+        dc.setColor(0xFFE9B0, Graphics.COLOR_TRANSPARENT);
+        dc.clear();
+        dc.drawText(LABEL_WIDE / 2, LABEL_HIGH / 2, Graphics.FONT_TINY, text, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        mLabelUntil = System.getTimer() + LABEL_MS;
+    }
+
+    function onUpdate(dc as Graphics.Dc) as Void {
+        var scene = mScene as Scene;
+        if (!mReady) {
+            drawLoading(dc, scene.load());
+            WatchUi.requestUpdate();
+            return;
+        }
+        var now = System.getTimer();
+        var ms = mLast == 0 ? 0 : now - mLast;
+        mLast = now;
+        move(now, (ms > MAX_STEP_MS ? MAX_STEP_MS : ms) / 1000.0);
+        scene.look(mYaw, mPitch, mAt, mZoom);
+        scene.build(mLamp);
+        scene.draw(dc, mLamp);
+        if (now < mLabelUntil) {
+            dc.drawBitmap((dc.getWidth() - LABEL_WIDE) / 2, dc.getHeight() * 17 / 20 - LABEL_HIGH / 2, mLabel as Graphics.BufferedBitmap);
+        }
+        if (DIAGNOSTICS) { log(now, scene); }
+        WatchUi.requestUpdate();
+    }
+
+    private function drawLoading(dc as Graphics.Dc, part as Float) as Void {
+        dc.setColor(0x4A3A20, Graphics.COLOR_BLACK);
+        dc.clear();
+        var middle = dc.getWidth() / 2;
+        dc.setPenWidth(6);
+        dc.drawCircle(middle, middle, middle / 4);
+        dc.setColor(0xFFC860, Graphics.COLOR_TRANSPARENT);
+        dc.drawArc(middle, middle, middle / 4, Graphics.ARC_CLOCKWISE, 90, 90 - (part * 359).toNumber());
+        dc.setPenWidth(1);
+        mReady = part >= 1.0;
+    }
+
+    private function move(now as Number, seconds as Float) as Void {
+        if (!mHeld) {
+            if (now >= mTurnFrom) { mYaw += TURN_RATE * seconds; }
+            mLamp += LAMP_RATE * seconds;
+        }
+        var share = GLIDE * seconds;
+        if (share > 1) { share = 1.0; }
+        mZoom += (mZoomTo - mZoom) * share;
+        for (var k = 0; k < 3; k++) { mAt[k] += (mGoal[k] - mAt[k]) * share; }
+    }
+
+    private function log(now as Number, scene as Scene) as Void {
+        mFrames++;
+        if (now - mLogged < LOG_MS) { return; }
+        System.println("#V frame=" + ((now - mLogged) / mFrames) + " swaps=" + scene.swaps + " free=" + System.getSystemStats().freeMemory);
+        scene.swaps = 0;
+        mFrames = 0;
+        mLogged = now;
+    }
+}
+
+class Vitrine2Input extends WatchUi.BehaviorDelegate {
+    private var mView as Vitrine2View;
+
+    function initialize(view as Vitrine2View) {
+        BehaviorDelegate.initialize();
+        mView = view;
+    }
+
+    function onKey(event as WatchUi.KeyEvent) as Boolean {
+        var key = event.getKey();
+        if (key == WatchUi.KEY_ENTER) {
+            mView.nextMood();
+        } else if (key == WatchUi.KEY_UP) {
+            mView.zoom(ZOOM_STEP);
+        } else if (key == WatchUi.KEY_DOWN) {
+            mView.zoom(1 / ZOOM_STEP);
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    function onMenu() as Boolean {
+        mView.peel();
+        return true;
+    }
+
+    function onTap(event as WatchUi.ClickEvent) as Boolean {
+        var at = event.getCoordinates();
+        mView.choose(at[0], at[1]);
+        return true;
+    }
+
+    function onDrag(event as WatchUi.DragEvent) as Boolean {
+        var at = event.getCoordinates();
+        mView.drag(at[0], at[1], event.getType());
+        return true;
+    }
+
+    // The drag that made a swipe has already turned the camera.
+    function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
+        return event.getDirection() != WatchUi.SWIPE_RIGHT;
+    }
+}

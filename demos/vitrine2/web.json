@@ -1,0 +1,14 @@
+{
+  "title": "Vitrine II",
+  "about": "Six treasures rendered in Blender share one table, one camera and one moving lamp.",
+  "controls": {
+    "up": "Closer",
+    "hold up": "Show the mesh, then the numbers",
+    "down": "Farther",
+    "start": "Change the light",
+    "back": "Exit",
+    "touch": "Drag to orbit, tap a treasure to go up to it"
+  },
+  "background": "#0c0b0d",
+  "accent": "#e0a458"
+}
