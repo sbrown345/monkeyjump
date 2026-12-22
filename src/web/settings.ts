@@ -18,6 +18,7 @@ export interface PageSettings {
   about?: string;
   controls?: Record<string, string>;
   icons?: Record<string, string>;
+  cursor?: string;
   keys?: KeyMap;
   get?: string;
   watch?: string | false;
@@ -83,6 +84,22 @@ export function pictureUrl(settingsFile: string, picture: string): string {
   const bytes = readFileSync(ownFile(settingsFile, "icons", picture));
   if (bytes.length > LARGEST_ICON_KB * 1024) throw new Error(`"icons" names ${picture}, which is ${Math.ceil(bytes.length / 1024)} KB: an icon is drawn about 24 pixels high, so keep it under ${LARGEST_ICON_KB} KB`);
   return `data:image/${type};base64,${bytes.toString("base64")}`;
+}
+
+export const CURSOR_PX = 64;
+
+function sizeOf(type: string, bytes: Buffer): [width: number, height: number] {
+  if (type === ".png") return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  const tag = /<svg\b[^>]*>/.exec(bytes.toString("utf8"))?.[0] ?? "", side = (name: string) => Number(new RegExp(`\\s${name}=["'](\\d+)(?:px)?["']`).exec(tag)?.[1] ?? 0);
+  return [side("width"), side("height")];
+}
+
+function cursorUrl(settingsFile: string, picture: string): string {
+  const type = extname(picture).toLowerCase();
+  if (type !== ".png" && type !== ".svg") throw new Error(`"cursor" takes a .png or .svg file (got ${picture})`);
+  const bytes = readFileSync(ownFile(settingsFile, "cursor", picture)), [width, height] = sizeOf(type, bytes);
+  if (width !== CURSOR_PX || height !== CURSOR_PX) throw new Error(`"cursor" names ${picture}, which is ${width} by ${height} pixels: make it ${CURSOR_PX} by ${CURSOR_PX}, with the point it aims at in the middle${type === ".svg" ? ", and give its <svg> a width and a height" : ""}`);
+  return `data:image/${PICTURES[type]};base64,${bytes.toString("base64")}`;
 }
 
 const isTouch = (input: string) => input === "touch" || input.startsWith("swipe ") || Object.hasOwn(SIDES, input);
@@ -151,6 +168,7 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown, file: str
   about: (v) => text("about", v),
   controls: (v) => Object.fromEntries(entries("controls", v).map(([input, action]) => [inputName(input), text(input, action)])),
   icons: (v, file) => Object.fromEntries(entries("icons", v).map(([input, picture]) => [iconPlace(input), pictureUrl(file, text(input, picture))])),
+  cursor: (v, file) => cursorUrl(file, text("cursor", v)),
   keys: (v) => Object.fromEntries(entries("keys", v).map(([key, target]) => [readKeyName(key), readKeyTarget(text(key, target))])),
   get: (v) => webAddress('"get"', text("get", v)),
   watch: (v) => (v === false ? false : webAddress('"watch"', text("watch", v))),

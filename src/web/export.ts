@@ -15,7 +15,7 @@ import { decodeWav } from "../sim/sound.ts";
 import { appFacts, usesAnt } from "./app-facts.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
-import { controlsOn, DEFAULT_THEME, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, watchShop } from "./settings.ts";
+import { controlsOn, CURSOR_PX, DEFAULT_THEME, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, watchShop } from "./settings.ts";
 
 export const LICENCES = readFileSync(join(import.meta.dir, "licenses.txt"), "utf8");
 const CARD = { width: 1200, height: 630, background: 0xff15171a, bezel: 0xff2a2d31, bezelPx: 14 };
@@ -308,7 +308,7 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     about: escapeHtml(page.about ?? ""),
     links: pageLinks(page, profile).map(({ text, url }) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"${url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : ""}>${escapeHtml(text)}</a>`).join(""),
     background: bg,
-    theme: `--bg: ${bg}; --fg: ${readableOn(bg)}; --accent: ${acc}; --on-accent: ${readableOn(acc)};`,
+    theme: `--bg: ${bg}; --fg: ${readableOn(bg)}; --accent: ${acc}; --on-accent: ${readableOn(acc)};${page.cursor ? ` --cursor: url("${page.cursor}") ${CURSOR_PX / 2} ${CURSOR_PX / 2}, crosshair;` : ""}`,
     size: String(o.split ? script.length : builds.reduce((sum, b) => sum + b.app.length, script.length)),
     files: JSON.stringify(o.split ? Object.fromEntries(beside.map(({ device, url, zip, sha256 }) => [device, { url, bytes: zip.length, sha256 }])) : null).replaceAll("<", "\\u003c"),
     apps: builds.map((b, i) => appScript(b, i, o.split)).join("\n"),

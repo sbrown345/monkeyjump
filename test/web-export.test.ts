@@ -380,6 +380,21 @@ test("web.json puts a picture on a button or a side of the screen, from the app'
   expect(() => read({ "hold up": "dot.svg" })).toThrow('can\'t draw one for "hold up"');
 });
 
+test("web.json puts a cursor of the app's own over the screen", async () => {
+  const app = mkdtempSync(join(tmp, "cursor-")), file = join(app, "web.json"), svg = (size: string) => `<svg xmlns="http://www.w3.org/2000/svg" ${size}/>`, good = svg('width="64" height="64"');
+  writeFileSync(join(app, "aim.svg"), good);
+  writeFileSync(join(app, "unsized.svg"), svg('viewBox="0 0 64 64" stroke-width="64"'));
+  writeFileSync(join(app, "aim.png"), new Canvas(64, 64, true).toPNG());
+  writeFileSync(join(app, "small.png"), new Canvas(32, 32, true).toPNG());
+  const read = (cursor: string) => { writeFileSync(file, JSON.stringify({ cursor })); return readSettings(file); };
+  expect((await exported("basic", { page: read("aim.svg") })).html).toContain(`--cursor: url("data:image/svg+xml;base64,${btoa(good)}") 32 32, crosshair;`);
+  expect((await exported("basic")).html).not.toContain("--cursor:");
+  expect(read("aim.png").cursor).toStartWith("data:image/png;base64,");
+  expect(() => read("small.png")).toThrow("32 by 32 pixels: make it 64 by 64");
+  expect(() => read("unsized.svg")).toThrow("give its <svg> a width and a height");
+  expect(() => read("web.json")).toThrow('"cursor" takes a .png or .svg');
+});
+
 test("a page offers the controls of its kind of app", () => {
   const facts = (name: string) => {
     const { kind, glance, web, tilt } = appFacts(new Session(prgs[name]!, { logFile: false }).sim);
