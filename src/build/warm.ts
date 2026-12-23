@@ -5,7 +5,9 @@
 // One daemon per SDK, shared by every mj process (other agents' too) via
 // a Unix socket in .cache/ (in /tmp/mj-<uid>/ when that path is too long for
 // a socket, as in a deeply nested worktree). It builds one project at a time with separate
-// output capture. It is started on demand and exits after 15 idle minutes.
+// output capture. A client whose turn hasn't come in QUEUE_TIMEOUT_MS builds cold
+// instead; once its build starts, it waits for as long as the compiler takes.
+// It is started on demand and exits after 15 idle minutes.
 // If anything goes wrong the caller falls back to a cold monkeyc.
 // MJ_WARM=0 turns it off.
 
@@ -18,7 +20,8 @@ const CACHE = join(import.meta.dir, "..", "..", ".cache");
 const SOURCE = join(import.meta.dir, "MonkeycDaemon.java");
 // monkeyc recurses down a long expression, and Java's 1 MB default overflows on the largest apps.
 export const JAVA_STACK = "-Xss64m";
-const BUILD_TIMEOUT_MS = 5 * 60_000;
+const QUEUE_TIMEOUT_MS = 60_000;
+const STARTED = 1;
 // A socket path must fit sun_path: 104 bytes on macOS, 108 on Linux.
 const MAX_SOCKET_PATH = 100;
 
@@ -67,37 +70,42 @@ export function socketPath(sdk: string): string {
 }
 
 /** Ask the daemon to run monkeyc with these (absolute-path) arguments. null = no daemon / failed; build cold instead. */
-export async function monkeycWarm(sdk: string, args: string[]): Promise<{ status: number; out: string } | null> {
+export async function monkeycWarm(sdk: string, args: string[], queueTimeoutMs = QUEUE_TIMEOUT_MS): Promise<{ status: number; out: string } | null> {
   if (!warmEnabled() || args.some((a) => a.includes("\0"))) return null;
   const sock = socketPath(sdk);
   if (sock.length > MAX_SOCKET_PATH) return null;
   if (!ensurePrivateDir(dirname(sock))) return null;
-  const r = existsSync(sock) ? await request(sock, args) : null;
+  const r = existsSync(sock) ? await request(sock, args, queueTimeoutMs) : null;
   if (r === null) startDaemon(sdk, sock);
   return r;
 }
 
-function request(sock: string, args: string[]): Promise<{ status: number; out: string } | null> {
+function request(sock: string, args: string[], queueTimeoutMs: number): Promise<{ status: number; out: string } | null> {
   const payload = Buffer.from(args.map((a) => `${a}\0`).join("") + "\0", "utf8");
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
-    let done = false;
+    let gaveUp = false, close = () => {};
+    const queued = setTimeout(() => { gaveUp = true; close(); resolve(null); }, queueTimeoutMs);
     const finish = (v: { status: number; out: string } | null) => {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
+      clearTimeout(queued);
       resolve(v);
     };
-    const timer = setTimeout(() => finish(null), BUILD_TIMEOUT_MS);
     Bun.connect({
       unix: sock,
       socket: {
-        open(s) { s.write(payload); },
-        data(_s, d) { chunks.push(Buffer.from(d)); },
+        open(s) {
+          close = () => s.terminate();
+          if (gaveUp) close();
+          else s.write(payload);
+        },
+        data(_s, d) {
+          clearTimeout(queued);
+          chunks.push(Buffer.from(d));
+        },
         close() {
-          const all = Buffer.concat(chunks).toString("utf8");
-          const m = /\0(-?\d+)\n$/.exec(all);
-          finish(m ? { status: Number(m[1]), out: all.slice(0, m.index) } : null);
+          const all = Buffer.concat(chunks);
+          const m = /\0(-?\d+)\n$/.exec(all.toString("utf8", 1));
+          finish(all[0] === STARTED && m ? { status: Number(m[1]), out: all.toString("utf8", 1).slice(0, m.index) } : null);
         },
         error() { finish(null); },
         connectError() { finish(null); },

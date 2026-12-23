@@ -1,11 +1,12 @@
 // `mj build`: run monkeyc for a project directory with sensible defaults
 // and return compact, parseable diagnostics.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { builtForFile, manifestPath } from "../app/project.ts";
 import { basename, join, resolve } from "node:path";
+import { parsePrg, SECTION } from "../prg/reader.ts";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
 import { ensureDevKey } from "./keys.ts";
 import { JAVA_STACK, monkeycWarm } from "./warm.ts";
@@ -147,10 +148,61 @@ function newHasSites(dir: string): Diag[] {
   return found;
 }
 
-function cold(p: Prepared, javaHeap?: string): { status: number | null; raw: string } {
+function coldCommand(p: Prepared, javaHeap?: string) {
   const env = { ...process.env, JDK_JAVA_OPTIONS: `${JAVA_STACK} ${process.env.JDK_JAVA_OPTIONS ?? ""}`.trim(), ...(javaHeap && { JAVA_TOOL_OPTIONS: `${process.env.JAVA_TOOL_OPTIONS ?? ""} -Xmx${javaHeap}`.trim() }) };
-  const r = spawnSync(join(sdkPath(), "bin", "monkeyc"), p.args, { cwd: p.dir, encoding: "utf8", env, maxBuffer: 256 * 2 ** 20 });
+  return { monkeyc: join(sdkPath(), "bin", "monkeyc"), options: { cwd: p.dir, env } };
+}
+
+function cold(p: Prepared, javaHeap?: string): { status: number | null; raw: string } {
+  const { monkeyc, options } = coldCommand(p, javaHeap);
+  const r = spawnSync(monkeyc, p.args, { ...options, encoding: "utf8", maxBuffer: 256 * 2 ** 20 });
   return { status: r.status, raw: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+}
+
+function coldAsync(p: Prepared, javaHeap?: string): Promise<{ status: number | null; raw: string }> {
+  const { monkeyc, options } = coldCommand(p, javaHeap);
+  return new Promise((done) => {
+    const child = spawn(monkeyc, p.args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+    const out: Buffer[] = [], err: Buffer[] = [];
+    child.stdout.on("data", (d: Buffer) => out.push(d));
+    child.stderr.on("data", (d: Buffer) => err.push(d));
+    child.on("error", (e) => done({ status: null, raw: String(e) }));
+    child.on("close", (status) => done({ status, raw: Buffer.concat([...out, ...err]).toString("utf8") }));
+  });
+}
+
+const SLOW_BUILD_MS = 60_000;
+const MUCH_EXTENDED_CODE_BYTES = 512 * 1024;
+const MANY_BRANCHES = 5_000;
+const TABLES_AS_DATA = "Garmin's compiler is slow on a lot of branching (:extendedCode), such as lookup tables written as functions. As jsonData resources they build much faster, but use app memory while loaded and take time to load on the watch. Weigh the two first: \"When a build takes minutes\" in mj's skills/monkeyjump/perf.md";
+
+export function slowBuildWarning(ms: number, extendedCodeBytes: number): string | undefined {
+  if (ms < SLOW_BUILD_MS || extendedCodeBytes < MUCH_EXTENDED_CODE_BYTES) return undefined;
+  return `[slow-build] this build took ${Math.round(ms / 1000)} s and holds ${Math.round(extendedCodeBytes / 1024)} KB of (:extendedCode). ${TABLES_AS_DATA}`;
+}
+
+export function branchesNearExtendedCode(dir: string): number {
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".mc") && f.split("/")[0] !== "bin")
+    .map((f) => readFileSync(join(dir, f), "utf8"))
+    .filter((source) => source.includes("(:extendedCode)"))
+    .reduce((sum, source) => sum + (source.match(/\bif\s*\(/g)?.length ?? 0), 0);
+}
+
+function warnWhileSlow(dir: string): () => void {
+  const timer = setTimeout(() => {
+    const branches = branchesNearExtendedCode(dir);
+    if (branches >= MANY_BRANCHES) console.error(`warning [slow-build] still building after ${SLOW_BUILD_MS / 1000} s. The files that use (:extendedCode) hold ${branches} ifs. ${TABLES_AS_DATA}`);
+  }, SLOW_BUILD_MS);
+  return () => clearTimeout(timer);
+}
+
+function warnIfSlow(r: BuildResult): BuildResult {
+  if (!r.ok || r.ms < SLOW_BUILD_MS) return r;
+  const extended = parsePrg(readFileSync(r.prg)).sections.filter((s) => s.sentinel === SECTION.EXTENDED_CODE).reduce((sum, s) => sum + s.length, 0);
+  const warning = slowBuildWarning(r.ms, extended);
+  if (warning) console.error(`warning ${warning}`);
+  return r;
 }
 
 export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
@@ -173,14 +225,16 @@ export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
 export async function buildAsync(dir: string, o: BuildOptions & { cold?: boolean } = {}): Promise<BuildResult> {
   const t0 = performance.now();
   const p = prepare(dir, o);
+  const stopWarning = warnWhileSlow(p.dir);
   try {
     if (!o.cold) {
       const w = await monkeycWarm(sdkPath(), p.args);
-      if (w) return result(p, w.status, w.out, t0, true);
+      if (w) return warnIfSlow(result(p, w.status, w.out, t0, true));
     }
-    const r = cold(p, o.javaHeap);
-    return result(p, r.status, r.raw, t0, false);
+    const r = await coldAsync(p, o.javaHeap);
+    return warnIfSlow(result(p, r.status, r.raw, t0, false));
   } finally {
+    stopWarning();
     p.cleanup?.();
   }
 }

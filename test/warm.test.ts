@@ -2,12 +2,13 @@
 // including after switching projects and after a compile error.
 
 import { expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { buildAsync, buildCold } from "../src/build/build.ts";
-import { socketPath } from "../src/build/warm.ts";
-import { sdkPath } from "../src/sim/profile.ts";
+import { dirname, join } from "node:path";
+import { branchesNearExtendedCode, buildAsync, buildCold, slowBuildWarning } from "../src/build/build.ts";
+import { monkeycWarm, socketPath } from "../src/build/warm.ts";
+import { ensureDevKey } from "../src/build/keys.ts";
+import { DEFAULT_DEVICE, sdkPath } from "../src/sim/profile.ts";
 
 const root = join(import.meta.dir, "..");
 let sdk: string | undefined;
@@ -44,6 +45,14 @@ test.skipIf(!sdk)("warm build matches cold build", async () => {
     expect(wH.ok).toBe(true);
     expect(Buffer.compare(readFileSync(outH), coldH)).toBe(0);
 
+    const abandoned = join(tmp, "abandoned/B.prg");
+    const busy = warmBuild(hazards, outH);
+    await Bun.sleep(20);
+    expect(await monkeycWarm(sdk!, ["-f", join(basic, "monkey.jungle"), "-d", DEFAULT_DEVICE, "-o", abandoned, "-y", ensureDevKey()], 50)).toBe(null);
+    await busy;
+    await warmBuild(basic, outB);
+    expect(existsSync(abandoned)).toBe(false);
+
     const src = join(basic, "source/BasicApp.mc");
     const orig = readFileSync(src, "utf8");
     writeFileSync(src, orig + "\nfunction broken( {\n");
@@ -60,3 +69,48 @@ test.skipIf(!sdk)("warm build matches cold build", async () => {
     rmSync(tmp, { recursive: true, force: true });
   }
 }, 180_000);
+
+test("a build waits its turn for a limited time, then for as long as the compiler takes", async () => {
+  const noSdk = join(tmpdir(), "mj-no-sdk"), sock = socketPath(noSdk);
+  mkdirSync(dirname(sock), { recursive: true, mode: 0o700 });
+  rmSync(sock, { force: true });
+  let reply = (_: { write(s: string): unknown; end(): unknown }) => {};
+  let hungUp = false;
+  const server = Bun.listen({ unix: sock, socket: { data(s) { reply(s); }, close() { hungUp = true; } } });
+  try {
+    reply = (s) => {
+      s.write("\x01");
+      setTimeout(() => { s.write("WARNING: slow\0" + "0\n"); s.end(); }, 400);
+    };
+    expect(await monkeycWarm(noSdk, ["-v"], 100)).toEqual({ status: 0, out: "WARNING: slow" });
+
+    reply = () => {};
+    hungUp = false;
+    expect(await monkeycWarm(noSdk, ["-v"], 100)).toBe(null);
+    await Bun.sleep(50);
+    expect(hungUp).toBe(true);
+  } finally {
+    server.stop(true);
+    rmSync(sock, { force: true });
+  }
+});
+
+test("a slow build names its extended code, and a quick one or one without much of it doesn't", () => {
+  expect(slowBuildWarning(720_000, 2_688_143)).toContain("took 720 s and holds 2625 KB of (:extendedCode)");
+  expect(slowBuildWarning(12_000, 2_688_143)).toBeUndefined();
+  expect(slowBuildWarning(720_000, 8_000)).toBeUndefined();
+});
+
+test("only branches in files that use extended code count towards the early slow-build warning", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-branches-"));
+  try {
+    mkdirSync(join(dir, "source")), mkdirSync(join(dir, "bin"));
+    const table = "function t(i) { if (i < 1) { return 7; } if (i < 2) { return 9; } return 0; }\n";
+    writeFileSync(join(dir, "source/Tables.mc"), "(:extendedCode)\n" + table);
+    writeFileSync(join(dir, "source/Game.mc"), table);
+    writeFileSync(join(dir, "bin/Old.mc"), "(:extendedCode)\n" + table);
+    expect(branchesNearExtendedCode(dir)).toBe(2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

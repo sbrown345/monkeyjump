@@ -118,3 +118,25 @@ Tilewind 3D played fine, then opened to a black screen on the watch: out of grap
 - **Keep the pool's peak under about 75%.** `mj perf` prints it, and the lines whose buffers fill it. mj warns (`hazard`) from 85%.
 - **Catch `Graphics.OutOfGraphicsMemoryException` around loading, in key and touch handlers as well as `onUpdate`**, free what you have, show a message and try again half a second later. Uncaught, it ends the app. `mj verify --full-pool` looks for callbacks that miss it. In Garmin's simulator an almost full pool can also fail a bitmap's decode after `onUpdate` returns, where nothing catches it. So make and drop buffers as big as the whole load before you start it, and wait if that throws.
 - **Garmin's simulator has a 3 MB pool.** To check a bigger app there, build a cut-down copy with its own app id and PRG name.
+
+## When a build takes minutes
+
+The time goes into Garmin's compiler. Find out which part before you change anything:
+
+- **Pictures are rarely the cause.** The compiler packs each one once and reuses it, by its path and its date. A new clone, a copied folder or a touched file packs them all again. Atelier Astra's 679 pictures took about a minute from scratch, on a busy computer.
+- **Branching code in `(:extendedCode)` is slow, and gets slower faster than it grows.** The usual case is a lookup table written as functions of `if`s that return numbers. `mj build` prints `warning [slow-build]` when a build passes a minute and the app holds a lot of it.
+
+**Storing such a table as data is a trade, not a free win.** The same 192 tables of 720 numbers, built side by side on one computer:
+
+| Where the numbers are | Build | App memory | On the watch |
+| --- | ---: | --- | --- |
+| Branching `(:extendedCode)` functions | 60 s | None | Nothing to load. Every lookup runs the branches |
+| `jsonData` resources, one per table | 14 s | The tables you hold, and about twice a table's size while it loads | `loadResource` at each change of table. How long that takes for a big table isn't measured, and mj charges the same for every size |
+
+- **Choose JSON** when the app uses one table at a time, changes table rarely, has memory to spare and gets rebuilt often.
+- **Keep `(:extendedCode)`** when memory is tight, when lookups jump between tables within a frame, or when a hitch at a load would show. A slow build only costs you time, but an app that runs out of memory crashes.
+- **Keep small tables as code.** They build quickly.
+- **Don't drop `(:extendedCode)` to speed up the build.** All that code then counts against app memory, and the compiler refuses a big app.
+- **Returning an array literal from an extended function isn't a way out either.** It builds quickly, but the compiler stores the numbers in the data section, which counts against app memory from launch.
+
+To switch: put what one moment needs in one resource, so a change is one load. Set the old table to `[]` before you load the next. Generate both forms from the same numbers and compare every value. Then compare `memory` and p95 in `mj perf` before and after, and check the change of table on the watch. [Atelier Astra](https://github.com/sbrown345/monkeyjump/tree/main/demos/atelier-astra#tables-as-data) did this.

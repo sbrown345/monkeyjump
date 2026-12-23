@@ -1,35 +1,20 @@
-import { readFileSync, writeFileSync, readdirSync, unlinkSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, readdirSync, unlinkSync } from "node:fs";
 import { decodePNG, encodePNG } from "../../src/gfx/canvas";
 import { sprites } from "./sprites";
 
 import { court, cells, extent, grid, nearest, innerRadius, tapWidth, previewWidth } from "./court";
 import { waterBands, arc, cameras, path, read, view, cache } from "./render";
 import { indexXml, palettes, stamp } from "./palettes";
+import { branch, viewLookups } from "./lookups";
 
 type Table = ReturnType<typeof view>;
 const root = import.meta.dir;
 const art = root + "/resources/drawables/";
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
-function branch(key: string, from: number, to: number, leaf: (i: number) => string, indent = "    "): string {
-  if (to - from === 1) return indent + "return " + leaf(from) + ";\n";
-  const mid = Math.floor((from + to) / 2);
-  return (
-    indent +
-    "if (" +
-    key +
-    " < " +
-    mid +
-    ") {\n" +
-    branch(key, from, mid, leaf, indent + "    ") +
-    indent +
-    "}\n" +
-    branch(key, mid, to, leaf, indent)
-  );
-}
 export function emit(count: number, steps: number, strip: number, tables: Table[]) {
   const xml: string[] = [],
     code: string[] = [
-      "import Toybox.Lang;",
+      "import Toybox.Lang;\nimport Toybox.WatchUi;",
       "const STOPS = " + count + ";",
       "const ARC = " + steps + ";",
       "const EXTENT = " + extent + ";",
@@ -137,12 +122,12 @@ export function emit(count: number, steps: number, strip: number, tables: Table[
   code.push(
     "function pick(index as Number, " + params + ") as Number {\n" + branch("index", 0, 16, (i) => "v" + i) + "}",
   );
-  lookup("visibility", tables.map(({ track }) => track.map((v) => v[0]!)));
-  lookup("mirror", tables.map(({ track }) => track.map((v) => v[1]!)));
-  lookup("shadowClip", tables.map(({ track }) => track.map((v) => v[2]!)));
   if (court.length > 1024) throw new Error("Destination index exceeds ten bits");
-  lookup("tapCells", tables.map(({ taps }) => range(taps.length / 3).map((i) =>
-    taps[i * 3]! | (taps[i * 3 + 1]! << 10) | (taps[i * 3 + 2]! << 20))));
+  const lookups = viewLookups(tables.map(({ track, taps }) => ({
+    track,
+    taps: range(taps.length / 3).map((i) => taps[i * 3]! | (taps[i * 3 + 1]! << 10) | (taps[i * 3 + 2]! << 20)),
+  })));
+  code.push(...lookups.code);
   lookup("cellAt", [cells]);
   lookup("location", [court.map(([x, y]) => (x * grid + extent) | ((y * grid + extent) << 8))]);
   lookup("sunlight", range(3).map((i) => {
@@ -173,6 +158,8 @@ export function emit(count: number, steps: number, strip: number, tables: Table[
     if (/^(View|Detail|Scout|Light|Reflection).*\.png$/.test(file) && !used.has(file)) unlinkSync(art + file);
   }
   writeFileSync(root + "/source/Views.mc", code.join("\n\n") + "\n");
+  mkdirSync(root + "/resources/json", { recursive: true });
+  writeFileSync(root + "/resources/json/views.xml", lookups.xml);
   writeFileSync(art + "drawables.xml", ["<drawables>", ...xml, "</drawables>", ""].join("\n"));
 }
 

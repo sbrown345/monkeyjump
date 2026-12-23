@@ -1,5 +1,6 @@
 {
   "files": {
+    "demos/atelier-astra/lookups.ts": 3,
     "demos/lantern-camera/source/Lantern.mc": 1,
     "demos/raycrawl/source/RayCrawl.mc": 25,
     "demos/tictactoe/source/GameChannel.mc": 1,

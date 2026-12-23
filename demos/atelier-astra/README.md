@@ -121,6 +121,24 @@ Walk to the right past the first bridge lamp in the cathedral. Its cap should st
 
 The watch projects the footprint using the camera angle and distance. The bake converts Blender depth to height above the court and excludes water, raised objects and surfaces below the paving. For each view and grid point it saves the largest rectangle of exposed paving in reach of the moving shadow. The app clips one soft shadow to that rectangle. This can trim part of the shadow beside angled edges or narrow posts. It keeps a lamp or column from going dark as the explorer walks behind it.
 
+### Tables as data
+
+Every camera view has its own tables: which parts of the explorer show at each of the 708 walking spots, where the reflection and shadow go, and where a tap leads. That is 463,104 packed numbers, far more than the watch's app memory holds, so the app loads one view's tables at a time as `jsonData` resources ([lookups.ts](lookups.ts)).
+
+**This is a trade.** The tables used to be branching functions marked `(:extendedCode)`, which take no app memory and need no loading. Garmin's compiler was very slow on them:
+
+| | Tables as `(:extendedCode)` | Tables as `jsonData` |
+| --- | ---: | ---: |
+| Release build from scratch | 7 min 42 s | 56 s |
+| Compiler's memory | 13.2 GB | 10.3 GB |
+| App memory in Monkeyjump | 604 KB of 782 | 611 KB of 782 |
+| Frame p95 in Monkeyjump, walking and turning | 36.2 ms | 35.8 ms |
+| Work at each new camera view | none | one `loadResource` of 2,124 numbers |
+
+Both builds ran on a 32-core Linux computer that was busy with other work. The frame times use the fēnix 9 Pro profile for firmware 8.26. **The load is the open question:** Monkeyjump charges it the same as a small picture, and nobody has timed one this big on a watch. If turning the camera stutters there, the old form is in the Git history of [tables.ts](tables.ts). [When a build takes minutes](../../skills/monkeyjump/perf.md#when-a-build-takes-minutes) covers the choice for other apps.
+
+The smaller tables, such as the map of walking spots, are still `(:extendedCode)`. They build quickly and keep app memory free.
+
 ### Visibility, reflections and palette integrity
 
 For each view and grid point, the bake compares the projected figure with Blender's depth pass and locates water in its material pass. It stores the longest visible span in each of four horizontal bands, with 15 cells across each band. A post can hide the lantern and leave the hood visible. Fine diagonals and gaps can look stepped. A second interval clips an inverted, dimmer copy of the current pose to the visible water. Its palette updates when the heading, pitch, light sample or mood changes. Its position ripples independently.
@@ -133,23 +151,23 @@ It also compares 995,328 light-shaft indices with their source pictures and chec
 
 ## Release measurements
 
-Monkeyjump used the fēnix 9 Pro 51 mm profile for firmware 7.22 and Connect IQ 6.0.3. These are simulator predictions. With the firmware 7.22 palette behaviour enabled, Monkeyjump reproduced the watch screenshot’s black square with the old build and showed clear space around the explorer with the new build. The new build hasn't been checked on a watch. The release PRG is 20,030,732 bytes. The palette test peaked at 603,794 of 781,976 bytes of app heap and 2,357,280 of 8,388,608 bytes of graphics memory.
+Monkeyjump used the fēnix 9 Pro 51 mm profile for firmware 8.26 and Connect IQ 6.0.4. These are simulator predictions. With the firmware 7.22 palette behaviour enabled, Monkeyjump reproduced the watch screenshot’s black square with the old build and showed clear space around the explorer with the new build. The new build hasn't been checked on a watch. The release PRG is 19,964,188 bytes. The palette test peaked at 611,405 of 781,968 bytes of app heap and 2,357,280 of 8,388,608 bytes of graphics memory.
 
 Each full run includes startup, walking and four camera moves with a lighting change during each move. The final column comes from a separate 12-frame window while switching on the floor inlay in rain. Each script ran once per world. A p95 below 50 ms means at least 95% of the frames met the 20 fps budget.
 
 | World | Frames | Mean fps | Median ms | p95 ms | Max ms | Inlay p95 ms |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Cathedral | 386 | 29.17 | 34.48 | 40.78 | 47.80 | 39.70 |
-| Sanctuary | 420 | 29.48 | 33.33 | 40.60 | 47.80 | 39.71 |
-| Pagoda | 414 | 29.79 | 33.10 | 40.78 | 47.80 | 39.76 |
+| Cathedral | 386 | 29.25 | 34.77 | 41.07 | 48.12 | 38.85 |
+| Sanctuary | 420 | 29.66 | 33.95 | 40.98 | 48.12 | 38.80 |
+| Pagoda | 415 | 29.96 | 33.03 | 40.82 | 48.12 | 39.09 |
 
-The separate swipe and ENTER test reached 40.73 ms at p95. The walking check followed 1,091 moving frames across all 12 stops and checked that the explorer reached each destination without crossing the centre or leaving the paving. The [companion lab](../atelier-lab/README.md) isolates two techniques for moving a still image and relighting painted brushstrokes.
+The separate swipe and ENTER test reached 41.55 ms at p95. The walking check followed 1,072 moving frames across all 12 stops and checked that the explorer reached each destination without crossing the centre or leaving the paving. The [companion lab](../atelier-lab/README.md) isolates two techniques for moving a still image and relighting painted brushstrokes.
 
 ## Build and verify
 
-Run from the repository root. The checked-in resources and generated Monkey C tables are enough to build and record the app.
+Run from the repository root. The checked-in resources, tables and generated Monkey C are enough to build and record the app.
 
-**A clean build is slow.** It takes roughly 20 minutes and 13 to 16 GB of memory, because Garmin's compiler has to pack all the artwork. I measured that on a 32-core Linux machine with 125 GB of memory that was busy with other builds, so yours may differ.
+**A clean build takes about a minute** (56 s on a busy 32-core Linux computer), most of it packing the 679 pictures. Garmin prints a warning for each table over 8 KB. They are expected.
 
 The verification scripts write the commands, logs and pictures to `out/visuals/atelier-astra/`.
 

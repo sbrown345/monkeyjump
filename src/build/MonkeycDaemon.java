@@ -3,8 +3,9 @@
 // Started by src/build/warm.ts with `java -cp monkeybrains.jar MonkeycDaemon.java`.
 //
 // Protocol on a Unix socket: the client sends each argument followed by \0,
-// then one more \0. The daemon replies with everything the compiler printed,
-// then \0, the exit status and \n, and closes the connection.
+// then one more \0. The daemon sends \1 when it starts that build, which fails
+// and skips the build if the client has stopped waiting. It then sends everything
+// the compiler printed, \0, the exit status and \n, and closes the connection.
 //
 // Builds run one at a time (the accept loop is serial), each with its own
 // captured stdout/stderr, so concurrent clients never see each other's output.
@@ -85,6 +86,7 @@ public class MonkeycDaemon {
         try (c) {
           List<String> args = readArgs(c);
           if (args == null) continue;
+          writeAll(c, new byte[] { 1 });
           ByteArrayOutputStream buf = new ByteArrayOutputStream();
           PrintStream cap = new PrintStream(buf, true, StandardCharsets.UTF_8);
           int status = 0;
