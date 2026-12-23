@@ -121,7 +121,7 @@
     "src/tools/prof.ts": 1,
     "src/tools/replay.ts": 3,
     "src/tools/test-worker.ts": 1,
-    "src/tools/test.ts": 2,
+    "src/tools/test.ts": 4,
     "src/tools/unit-tests.ts": 6,
     "src/tools/verify-state.ts": 1,
     "src/toybox/ant.ts": 4,

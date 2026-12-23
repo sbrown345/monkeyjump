@@ -2,7 +2,7 @@
 // on first run (needs monkeyc + java).
 
 import { beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decodePNG, Canvas } from "../src/gfx/canvas.ts";
@@ -313,6 +313,42 @@ describe("mj test (unit tests)", () => {
     expect(r.results.find((t) => t.name === "testAssertMessageFails")!.detail).toBe("ASSERTION FAILED: one is not more than two");
     // Logger lines carry the watch clock (10:00 at launch), not the Mac's, so reruns print the same.
     expect(r.results.find((t) => t.name === "testPass")!.log).toContain("DEBUG (10:00): adding");
+  }, 120_000);
+
+  test("--device all tests every watch in the manifest, and names the watch a bug shows on and the watch it couldn't run", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mj-all-watches-")), app = join(dir, "app");
+    const mj = (...args: string[]) => {
+      const r = Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), "test", app, ...args]);
+      return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
+    };
+    const list = (...ids: string[]) => {
+      const xml = readFileSync(join(fx("unittests"), "manifest.xml"), "utf8");
+      writeFileSync(join(app, "manifest.xml"), xml.replace(/<iq:product id=[^>]*>/, ids.map((id) => `<iq:product id="${id}"/>`).join("")));
+    };
+    try {
+      cpSync(fx("unittests"), app, { recursive: true, filter: (p) => !/bin$/.test(p) });
+      writeFileSync(join(app, "source", "Wide.mc"), "import Toybox.Lang;\nimport Toybox.System;\nimport Toybox.Test;\n(:test) function testWide(logger as Logger) as Boolean { return System.getDeviceSettings().screenWidth > 300; }\n");
+      list("venu3s", "fenix7x");
+      const both = mj("--device", "all", "--filter", "testWide|testPass", "--json");
+      expect(both.code).toBe(1);
+      const { watches } = JSON.parse(both.out) as { watches: { device: string; ok: boolean; results: { name: string; status: string }[] }[] };
+      expect(watches.map((w) => [w.device, w.ok, w.results.map((t) => `${t.name} ${t.status}`).sort()])).toEqual([
+        ["venu3s", true, ["testPass PASS", "testWide PASS"]],
+        ["fenix7x", false, ["testPass PASS", "testWide FAIL"]],
+      ]);
+      expect(mj("--device", "all", "--filter", "testWide").out).toContain("FAIL  testWide on fenix7x\n");
+      expect(mj("--device", "venu3s,fenix7x", "--filter", "testPass")).toMatchObject({ code: 0, out: expect.stringContaining("PASSED on 2 watches (passed=2, failed=0, not run=0)") });
+
+      list("venu3s", "nosuchwatch");
+      const missing = mj("--device", "all", "--filter", "testPass");
+      expect(missing.code).toBe(1);
+      expect(missing.out).toMatch(/^NOT RUN {2}nosuchwatch {2}no device files for "nosuchwatch"/m);
+      expect(missing.out).toContain("FAILED on 2 watches (passed=1, failed=0, not run=1)");
+      list();
+      expect(mj("--device", "all")).toMatchObject({ code: 1, err: expect.stringContaining("lists no watches") });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 120_000);
 });
 

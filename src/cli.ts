@@ -103,8 +103,10 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
   mj fuzz [--seed N] [--rounds 5] [--cases 250]  random Monkey C cases, compared with Garmin's simulator
   mj fuzz watch                                  build MJ Probe's fuzz stage (every operator, method and
                                                  format on edge values), calibrated on both simulators
-  mj test [dir] [--filter re] [--jobs N]         build with --unit-test and run every (:test) function,
-                                                 each in a fresh simulator, in parallel; exit 1 on failure
+  mj test [dir] [--filter re] [--jobs N] [--device ID,ID|all]
+                                                 build with --unit-test and run every (:test) function,
+                                                 each in a fresh simulator, in parallel; exit 1 on failure.
+                                                 --device all: on every watch in the app's manifest
   mj profile                                     show the device hardware, buttons, cost table and where each number came from
   mj similar <deviceId> [--json]                 nearest installed watches to an uninstalled Garmin device id
   mj device <wait|ls|pull|put|touch|del|logs|crashes|push|installed>  USB/MTP access to the watch (see README)
@@ -990,21 +992,30 @@ async function main() {
       return;
     }
     case "test": {
-      const { runUnitTests } = await import("./tools/test.ts");
-      const r = await runUnitTests(pos[0] ?? ".", {
-        device,
+      const { printWatches, runOnWatches, runUnitTests, testWatches, WATCHDOG_WARN_OPS, watchdogShare } = await import("./tools/test.ts");
+      const how = {
         filter: flags.filter as string | undefined,
         jobs: flags.jobs !== undefined ? wholeFlag("jobs", flags.jobs, 1) : undefined,
-        prg: flags.prg ? resolve(flags.prg as string) : undefined,
         logFile: !flags["no-log-file"],
         typecheck: typecheckFlag(flags.typecheck),
-      });
+      };
+      if (typeof flags.device === "string" && (flags.device === "all" || flags.device.includes(","))) {
+        if (flags.prg) throw new Error("--prg is a build for one watch: leave it out to test on several, and mj builds for each");
+        const watches = testWatches(pos[0] ?? ".", flags.device);
+        if (!watches.length) throw new Error("--device names no watches");
+        const all = await runOnWatches(pos[0] ?? ".", watches, how);
+        if (json) console.log(JSON.stringify(all, null, 2));
+        else printWatches(all);
+        process.exitCode = all.ok ? 0 : 1;
+        return;
+      }
+      const r = await runUnitTests(pos[0] ?? ".", { ...how, device, prg: flags.prg ? resolve(flags.prg as string) : undefined });
       if (json) console.log(JSON.stringify(r, null, 2));
       else {
         if (r.setupError) console.log(r.setupError);
         const w = Math.max(4, ...r.results.map((t) => t.name.length));
         for (const t of r.results) {
-          console.log(`${t.status.padEnd(5)} ${t.name.padEnd(w)} ${t.watchMs.toFixed(1).padStart(8)} ms watch${t.ops > 120000 ? `  (${t.ops} bytecodes: ${Math.round((t.ops / 240000) * 100)}% of the watchdog)` : ""}`);
+          console.log(`${t.status.padEnd(5)} ${t.name.padEnd(w)} ${t.watchMs.toFixed(1).padStart(8)} ms watch${t.ops > WATCHDOG_WARN_OPS ? `  (${watchdogShare(t.ops)})` : ""}`);
           if (t.status !== "PASS") {
             console.log(`      ${t.assertion ? "assert: " : ""}${t.detail ?? ""}${t.where ? ` at ${t.where}` : ""}`);
             for (const l of t.log.slice(-5)) console.log(`      | ${l}`);
