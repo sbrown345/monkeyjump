@@ -10,5 +10,6 @@
     "touch": "Hold an edge to turn or tilt, flick to spin, tap a treasure to go up to it"
   },
   "background": "#0c0b0d",
-  "accent": "#e0a458"
+  "accent": "#e0a458",
+  "devtools": "devtools.js"
 }

@@ -70,6 +70,10 @@ How far off the pixels are halfway to the next picture, in pixels of the picture
 
 **What it can't do.** Props cast no shadows on each other and don't reflect each other. They can't pass through each other either, because each is sorted as a whole. A picture seen from below or from straight above doesn't exist.
 
+### See it work
+
+Run `mj web demos/vitrine2 out/vitrine2.html --build --debug`, open the page and press **DevTools**. The **Table** tab shows the table from above with you, the lamp and which way each picture faces. Beside it is how the chest, or the treasure you tapped, gets its picture, and below are the 216 pictures with the ones in use lit.
+
 ## Arrange your own table
 
 The scene is the list in [`source/Layout.mc`](source/Layout.mc): which prop, where, how big and how far turned. A prop can stand in it more than once, as the vase does, and the second one shares the first one's pictures.
