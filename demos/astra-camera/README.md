@@ -31,6 +31,8 @@ bun src/cli.ts run demos/astra-camera/bin/release/AstraCamera.prg \
 
 ![Stripes mark the 26 floor strips beside the normal view.](../../assets/graphics/camera-floor.webp)
 
+To see the layers standing apart, run `mj web demos/astra-camera out/astra-camera.html --build --debug`, open the page and press **DevTools**. The **Stage** tab shows every picture at its depth, the camera and what it sees, and where the explorer comes in the draw order.
+
 The [artwork](resources/drawables/) contains separate pictures of the distant scenery, pillars, gates, floor and explorer. The watch loads these in pieces. Once loaded, the same images support many viewpoints.
 
 | Part of the scene | What the watch does |
