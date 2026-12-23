@@ -25,3 +25,5 @@ mj run demos/station --build --state 'time=2026-03-29T10:09' "wait 1s; shot out/
 ```
 
 That shows the face at 10:09, enters sleep mode for the dim dial, and checks AMOLED burn-in over an hour. `maxConsecutiveMinutes` should be 1.
+
+To see how it is built, run `mj web demos/station out/station.html --build --debug`, open the page and press **DevTools**. The **Dial** tab shows the ticks, the facets and the four points of the seconds hand. Press **Sleep** and it shows the three ways the sleeping face saves the screen.
