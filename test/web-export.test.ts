@@ -289,6 +289,7 @@ test("web.json sets the page's words, links and colours, and a flag beats it", (
     ["Blog", "https://example.com/", true, true],
     ["More games", "https://games.example.com/", false, false],
   ]);
+  expect(html).toMatch(/<a [^>]*title="This is a real Garmin watch app[^"]*"[^>]*>Get the watch/);
   expect(unpackApp(/<script id="mj-app"[^>]*>([^<]+)</.exec(html)![1]!).info.controls).toEqual({ up: "Hop", enter: "Fire" });
 });
 

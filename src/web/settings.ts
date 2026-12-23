@@ -12,6 +12,7 @@ export const DEFAULT_THEME = { background: "#0f172a", accent: "#a6e22e" };
 export interface PageLink {
   text: string;
   url: string;
+  tooltip?: string;
 }
 
 export interface PageSettings {
@@ -240,7 +241,7 @@ const STORES: Record<string, string> = { "apps.garmin.com": "Get it on Connect I
 export function pageLinks({ get, watch, links = [] }: PageSettings, profile: Profile): PageLink[] {
   return [
     ...(get ? [{ text: STORES[new URL(get).hostname] ?? "Get the app", url: get }] : []),
-    ...(watch === false ? [] : [{ text: "Get the watch", url: watch ?? watchShop(profile.name) }]),
+    ...(watch === false ? [] : [{ text: "Get the watch", url: watch ?? watchShop(profile.name), tooltip: "This is a real Garmin watch app. See the watch it runs on" }]),
     ...links,
   ];
 }

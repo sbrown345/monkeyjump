@@ -67,6 +67,16 @@ function showStarting() {
 const builds = [...document.querySelectorAll<HTMLScriptElement>("script.mj-app")];
 const askedFor = new URLSearchParams(location.hash.slice(1)).get("watch");
 const build = builds.find((b) => b.dataset.device === askedFor) ?? builds[0]!;
+const bar = byId("bar", HTMLDivElement);
+
+function fitBar() {
+  bar.classList.remove("crowded");
+  const inMenu = getComputedStyle(byId("menu", HTMLButtonElement)).display !== "none";
+  bar.classList.toggle("crowded", !inMenu && [bar, ...bar.querySelectorAll("h1, #links")].some((part) => part.scrollWidth > part.clientWidth));
+}
+
+new ResizeObserver(fitBar).observe(byId("page", HTMLDivElement));
+
 const beside = await window.mjApp;
 await showStarting();
 const packed = beside ?? fromBase64(build.text);
@@ -98,7 +108,6 @@ const sleep = byId("sleep", HTMLButtonElement);
 const glance = byId("glance", HTMLButtonElement);
 const motion = byId("motion", HTMLButtonElement);
 const note = byId("note", HTMLParagraphElement);
-const bar = byId("bar", HTMLDivElement);
 const stage = byId("stage", HTMLDivElement);
 
 const firstRoot = stage.querySelector<HTMLElement>(".seat")!;
@@ -625,6 +634,7 @@ function fit() {
   fullscreen.ariaPressed = String(full);
   // The browser keeps Esc for itself in full screen.
   for (const cap of document.querySelectorAll<HTMLElement>('[data-cap="escape"]')) cap.hidden = full;
+  fitBar();
 }
 
 function toggleExpand() {
@@ -729,6 +739,7 @@ if (info.webmcp) offerTools(agentTools({
 
 if (info.watches === 2) toggleSecond();
 else showSeats();
+fitBar();
 showMode();
 if (info.debug?.tests?.run && debug) debug.runTests();
 addEventListener("gamepadconnected", () => { tell("Gamepad: A is Start, B is Back, X is Light, Y opens the menu."); nextTick(); });

@@ -312,8 +312,8 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     round: profile.round ? " round" : "",
     watch: escapeHtml(profile.name),
     about: boldParts(page.about ?? "").map(({ text, bold }) => (bold ? `<strong>${escapeHtml(text)}</strong>` : escapeHtml(text))).join(""),
-    links: pageLinks(page, profile).map(({ text, url }) => {
-      const as = url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : "";
+    links: pageLinks(page, profile).map(({ text, url, tooltip }) => {
+      const as = (tooltip ? ` title="${escapeHtml(tooltip)}"` : "") + (url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : "");
       return sameSite(url, page.url) ? `<a href="${escapeHtml(url)}"${as}>${escapeHtml(text)}</a>` : `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"${as}>${escapeHtml(text)}${LEAVES}</a>`;
     }).join(""),
     edge,
