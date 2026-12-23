@@ -27,6 +27,10 @@ The bake follows edges in the image to choose a direction for each brush mark. I
 
 The close-up combines the pigment and highlights in a small buffer before scaling. On the fēnix 9 Pro, scaling directly onto the picture ignores additive blending and leaves dark streaks.
 
+## See how it works
+
+Run `mj web demos/atelier-lab out/atelier-lab.html --build --debug`, open the page and press **DevTools**. The **Layers** tab pulls the pagoda's four cut-outs apart and shows how far each one slides. In the painting it shows the 8 groups of brush strokes and which of them the light is catching.
+
 ## Reproduce the recording
 
 Run from the repository root with FFmpeg on PATH. The compiled release is 1,416,956 bytes. A 230-frame sample including the wipe, zoom and isolated strokes averaged 39.98 fps with 30.84 ms at p95 in Monkeyjump using the fēnix 9 Pro 51 mm profile for firmware 7.22. Watch performance is unverified.
