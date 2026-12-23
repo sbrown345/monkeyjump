@@ -5,6 +5,7 @@ import { capOf, isButton, isSwipe, type KeyMap, type KeyTarget, placeOf, SIDES }
 export interface KeyLabel {
   text: string;
   icon?: string;
+  main?: true;
 }
 
 export type KeyLabels = Record<string, KeyLabel>;
@@ -31,11 +32,11 @@ function plainName(target: KeyTarget, place: string): string {
   return place in SIDES ? `Touch ${place}` : "Touch";
 }
 
-export function keyLabels(profile: Profile, keys: KeyMap, controls: Record<string, string>, icons: Record<string, string>): KeyLabels {
+export function keyLabels(profile: Profile, keys: KeyMap, controls: Record<string, string>, icons: Record<string, string>, highlight: string[] = []): KeyLabels {
   const works = (target: KeyTarget) => (isButton(target) ? hasButton(profile, target.button) : profile.touch);
   return Object.fromEntries(Object.entries(keys).filter(([, target]) => works(target)).map(([key, target]) => {
     const place = placeOf(target), icon = icons[place];
-    return [key, { text: controls[place] ?? plainName(target, place), ...(icon && { icon }) }];
+    return [key, { text: controls[place] ?? plainName(target, place), ...(icon && { icon }), ...(highlight.includes(place) && { main: true }) }];
   }));
 }
 
@@ -45,7 +46,7 @@ export class Keyboard {
   show(game: KeyLabels, page: Record<string, string>) {
     const key = (name: string, width: number, column: number, row: number) => {
       const used = game[name], text = used?.text ?? page[name], cap = BLANK.includes(name) ? "" : capOf(name);
-      const element = h("div", { className: used ? "used" : text ? "page" : "", title: text ?? "" }, h("kbd", { textContent: cap }), used?.icon && h("img", { src: used.icon, alt: "" }), text && h("span", { textContent: text }));
+      const element = h("div", { className: used ? `used${used.main ? " main" : ""}` : text ? "page" : "", title: text ?? "" }, h("kbd", { textContent: cap }), used?.icon && h("img", { src: used.icon, alt: "" }), text && h("span", { textContent: text }));
       element.dataset.name = name;
       element.style.gridArea = `${row + 1} / ${column * QUARTERS + 1} / auto / span ${width * QUARTERS}`;
       return element;

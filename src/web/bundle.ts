@@ -20,6 +20,7 @@ export interface AppInfo extends AppFacts {
   title: string;
   controls: Record<string, string>;
   icons?: Record<string, string>;
+  highlight?: string[];
   keys: KeyMap;
   storageKey: string;
   watches?: 1 | 2;

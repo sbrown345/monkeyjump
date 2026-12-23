@@ -20,6 +20,7 @@ export interface SeatOptions {
   title: string;
   controls: Record<string, string>;
   icons: Record<string, string>;
+  highlight: string[];
   keys: KeyMap;
   menuKey: string | undefined;
   storageKey: string;
@@ -262,10 +263,10 @@ export class Seat {
   }
 
   private labelScreen() {
-    const { controls, icons, keys, profile } = this.options;
+    const { controls, highlight, icons, keys, profile } = this.options;
     if (!profile.touch) return;
     const places = new Map<string, { spot: Spot; name: string; icon?: string; keys: string[] }>();
-    for (const [side, spot] of Object.entries(SIDES)) if (controls[side] || icons[side]) places.set(side, { spot, name: controls[side] ?? "", icon: icons[side], keys: [] });
+    for (const [side, spot] of Object.entries(SIDES)) if (controls[side] || icons[side] || highlight.includes(side)) places.set(side, { spot, name: controls[side] ?? "", icon: icons[side], keys: [] });
     for (const [key, target] of Object.entries(keys)) {
       if (isButton(target) || isSwipe(target)) continue;
       const id = placeOf(target), place = places.get(id) ?? { spot: target, name: "", keys: [] };
@@ -276,6 +277,7 @@ export class Seat {
       const element = line("span", "", `spot${place.name || place.icon ? "" : " keys"}`), { x, y } = place.spot;
       element.dataset.keys = place.keys.join("\n");
       element.dataset.side = Object.keys(SIDES).find((side) => SIDES[side]!.x === x && SIDES[side]!.y === y) ?? "";
+      element.classList.toggle("main", highlight.includes(element.dataset.side));
       element.style.setProperty("--x", String(x ?? 0.5));
       element.style.setProperty("--y", String(y ?? 0.5));
       if (place.name || place.icon) element.append(named(place.name, place.icon));
@@ -285,7 +287,7 @@ export class Seat {
   }
 
   private wire(button: HTMLButtonElement) {
-    const key = button.dataset.key!, { profile, controls, icons, keys, menuKey } = this.options;
+    const key = button.dataset.key!, { profile, controls, highlight, icons, keys, menuKey } = this.options;
     button.hidden = !hasButton(profile, key);
     const name = button.textContent!, action = controls[key];
     const holdAction = controls[`hold ${key}`] ?? (key === menuKey ? "Menu" : undefined);
@@ -295,7 +297,8 @@ export class Seat {
       element.dataset.cap = cap;
       names.append(element, " ");
     }
-    button.classList.toggle("corner", key === "light" && profile.round && !action && !holdAction && !icons[key]);
+    button.classList.toggle("main", highlight.includes(key));
+    button.classList.toggle("corner", key === "light" && profile.round && !action && !holdAction && !icons[key] && !highlight.includes(key));
     button.replaceChildren(named(action ?? name, icons[key]), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
     let under = key;
     button.addEventListener("pointerdown", (e) => {

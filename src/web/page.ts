@@ -1,6 +1,7 @@
 import type { Simulator } from "../sim/sim.ts";
 import type { NotificationLaunch } from "../toybox/background.ts";
 import { agentTools, offerTools } from "./agent.ts";
+import { boldParts } from "./bold.ts";
 import { Clip, homeScreenIcon, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { openAppTabs } from "./debug/app-tabs.ts";
 import { DebugPanel } from "./debug/debugger.ts";
@@ -116,7 +117,7 @@ let pose: Pose | null = null;
 const tilt = new Tilt((next) => { pose = next; lie(selected); });
 const tiltControl = info.tiltControl ? new TiltView(TILT_PX, profile.round, profile.width / profile.height, { turn: (by) => tilt.dragBy(by), end: () => tilt.letGo() }) : null;
 if (tiltControl) tiltControl.root.id = "tilt";
-const labels = keyLabels(profile, keys, info.controls, info.icons ?? {});
+const labels = keyLabels(profile, keys, info.controls, info.icons ?? {}, info.highlight);
 const keyboard = new Keyboard();
 const keyboardSwitch = byId("show-keyboard", HTMLButtonElement);
 keyboardSwitch.before(keyboard.root);
@@ -145,7 +146,7 @@ byId("debug", HTMLButtonElement).addEventListener("click", () => debug?.toggle()
 function addSeat(root: HTMLElement): Seat {
   const number = seats.length + 1;
   const seat = new Seat(root, {
-    profile, title: info.title, controls: info.controls, icons: info.icons ?? {}, keys: info.keys, menuKey,
+    profile, title: info.title, controls: info.controls, icons: info.icons ?? {}, highlight: info.highlight ?? [], keys: info.keys, menuKey,
     storageKey: number === 1 ? info.storageKey : `${info.storageKey}:${number}`,
     kind, act,
     touched: select,
@@ -443,7 +444,8 @@ byId("sides", HTMLSpanElement).before(...Object.entries(info.keys).filter(([, ta
 byId("tilt-keys", HTMLSpanElement).hidden = !tiltControl;
 for (const hint of document.querySelectorAll<HTMLElement>(".touch")) {
   hint.hidden = !profile.touch;
-  hint.textContent = info.controls.touch ?? "Tap, hold or swipe the screen";
+  hint.classList.toggle("main", !!info.highlight?.includes("touch"));
+  hint.replaceChildren(...boldParts(info.controls.touch ?? "Tap, hold or swipe the screen").map(({ text, bold }) => (bold ? h("strong", { textContent: text }) : text)));
 }
 
 function name(button: HTMLButtonElement, text: string) {

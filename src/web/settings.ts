@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
 import type { AppKind } from "./app-facts.ts";
+import { boldParts } from "./bold.ts";
 import { type KeyMap, placeOf, readKeyName, readKeyTarget, isButton, SIDES, WATCH_BUTTONS } from "./keys.ts";
 import { loadRoutesFile } from "../sim/phone.ts";
 import { formatButtons, hasButton, type Profile } from "../sim/profile.ts";
@@ -19,6 +20,7 @@ export interface PageSettings {
   controls?: Record<string, string>;
   icons?: Record<string, string>;
   cursor?: string;
+  highlight?: string[];
   keys?: KeyMap;
   get?: string;
   watch?: string | false;
@@ -120,6 +122,7 @@ export function parseControls(text: string, ...profiles: Profile[]): Record<stri
     if (!input || !action) throw new Error(`--controls takes input=action pairs, such as "up=Jump, hold up=Pause, touch=Tap to aim" (got "${entry.trim()}")`);
     const name = inputName(input);
     if (!profiles.some((profile) => isOn(profile, name))) throw new Error(`the controls name "${input.trim()}", which ${profiles.map(({ id, buttons, touch }) => `${id} doesn't have (buttons: ${formatButtons(buttons)}${touch ? "; and touch" : ""})`).join(", and ")}`);
+    if (name === "touch") boldParts(action);
     return [name, action];
   }));
 }
@@ -130,7 +133,15 @@ function iconPlace(input: string): string {
   return name;
 }
 
+export const highlightsOn = (profile: Profile, highlight: string[]) => highlight.filter((input) => isOn(profile, input));
+
 const FIELD_CONTROLS = { enter: "Start / pause", back: "Lap" };
+
+function highlightPlace(input: string): string {
+  const name = inputName(input);
+  if (name.startsWith("hold ") || name.startsWith("swipe ")) throw new Error(`"highlight" can't point out "${input}": use light, up, down, start, back, left, right, top, bottom or touch`);
+  return name;
+}
 
 export const iconsOn = (profile: Profile, icons: Record<string, string>) => Object.fromEntries(Object.entries(icons).filter(([input]) => isOn(profile, input)));
 
@@ -146,6 +157,12 @@ export function keysOn(profile: Profile, keys: KeyMap): KeyMap {
 function text(name: string, value: unknown): string {
   if (typeof value !== "string" || !value.trim()) throw new Error(`"${name}" takes text`);
   return value.trim();
+}
+
+function boldText(name: string, value: unknown): string {
+  const words = text(name, value);
+  boldParts(words);
+  return words;
 }
 
 function yesOrNo(name: string, value: unknown): boolean {
@@ -165,10 +182,14 @@ function entries(name: string, value: unknown): [string, unknown][] {
 
 const READERS: { [K in keyof Required<PageSettings>]: (value: unknown, file: string) => PageSettings[K] } = {
   title: (v) => text("title", v),
-  about: (v) => text("about", v),
-  controls: (v) => Object.fromEntries(entries("controls", v).map(([input, action]) => [inputName(input), text(input, action)])),
+  about: (v) => boldText("about", v),
+  controls: (v) => Object.fromEntries(entries("controls", v).map(([input, action]) => [inputName(input), (inputName(input) === "touch" ? boldText : text)(input, action)])),
   icons: (v, file) => Object.fromEntries(entries("icons", v).map(([input, picture]) => [iconPlace(input), pictureUrl(file, text(input, picture))])),
   cursor: (v, file) => cursorUrl(file, text("cursor", v)),
+  highlight: (v) => {
+    if (!Array.isArray(v)) throw new Error('"highlight" takes a list of controls, such as ["start", "touch"]');
+    return v.map((input) => highlightPlace(text("highlight", input)));
+  },
   keys: (v) => Object.fromEntries(entries("keys", v).map(([key, target]) => [readKeyName(key), readKeyTarget(text(key, target))])),
   get: (v) => webAddress('"get"', text("get", v)),
   watch: (v) => (v === false ? false : webAddress('"watch"', text("watch", v))),

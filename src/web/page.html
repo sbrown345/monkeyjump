@@ -100,6 +100,12 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 :is([data-key], .spot) img { height: 1.45em; max-width: 3em; object-fit: contain; pointer-events: none; }
 [data-key] small { color: var(--muted); font-size: 12px; }
 [data-key].down small { color: inherit; }
+[data-key].main:not(.down) { background: color-mix(in srgb, var(--raised), var(--accent) 34%); box-shadow: inset 0 0 0 2px var(--accent); }
+[data-key].main:not(.down) small { color: inherit; }
+[data-key].main b { font-size: 1.25em; font-weight: 700; }
+.play:has(.main) [data-key]:not(.main, .down) { background: color-mix(in srgb, var(--raised), transparent 55%); box-shadow: none; }
+.play:has(.main) [data-key]:not(.main, .down):hover { background: var(--hover); }
+.play:has(.main) [data-key]:not(.main) b { font-weight: 500; }
 .spot { position: absolute; z-index: 1; left: calc(var(--case) + var(--x) * var(--screen)); top: calc(var(--case) + var(--y) * var(--screen) / var(--shape)); translate: -50% -50%; display: flex; gap: 6px; align-items: center; padding: 3px 9px; border-radius: 99px; background: rgb(0 0 0 / .62); color: #fff; font-size: 13px; line-height: 1.5; pointer-events: none; transition: opacity .6s; }
 .spot b { font-weight: 600; }
 .spot[data-side="left"] { left: calc(var(--case) / 2 + 10px); }
@@ -107,6 +113,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .spot[data-side="top"] { top: calc(var(--case) / 2); }
 .spot[data-side="bottom"] { top: calc(1.5 * var(--case) + var(--screen) / var(--shape)); }
 .spot:not([data-side=""]) { background: #24272c; box-shadow: 0 0 0 1px #ffffff2e; }
+.spot.main[data-side] { box-shadow: 0 0 0 2px var(--accent); font-size: 15px; }
 .spot.used { opacity: .3; }
 .spot.down[data-side] { opacity: 1; background: var(--accent); color: var(--on-accent); }
 .loading { position: absolute; inset: var(--case); display: grid; place-items: center; border-radius: inherit; color: #fff; animation: appear .2s .15s both; }
@@ -169,6 +176,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .untried { color: var(--accent); }
 #about:empty { display: none; }
 #about, #hints .touch { color: var(--fg); font-size: 15px; }
+#about, .touch, .told p { white-space: pre-line; }
+#hints .touch.main { order: -1; flex-basis: 100%; font-size: 17px; line-height: 1.45; }
+#hints:has(.touch.main) #about { color: inherit; font-size: 13px; }
+.told .touch.main { order: -1; color: var(--fg); font-size: 15px; }
 #hints a { color: inherit; }
 #hints:has(#keyboard:not([hidden])) .keys { display: none; }
 #show-keyboard { padding: 3px 12px; border-radius: 99px; background: var(--raised); }
@@ -179,6 +190,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #keyboard span { display: -webkit-box; max-width: 100%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; hyphens: auto; }
 #keyboard img { position: absolute; top: 3px; right: 4px; height: 15px; max-width: 24px; object-fit: contain; }
 #keyboard .used { background: color-mix(in srgb, var(--bg), var(--accent) 42%); box-shadow: inset 0 0 0 1px var(--accent); color: var(--fg); font-weight: 600; letter-spacing: -.02em; }
+#keyboard .used.main:not(.down) { background: color-mix(in srgb, var(--bg), var(--accent) 72%); }
 #keyboard .used kbd { font-weight: 400; opacity: .9; }
 #keyboard div:not(:has(img)) span { -webkit-line-clamp: 3; }
 #keyboard .down { background: var(--accent); color: var(--on-accent); }

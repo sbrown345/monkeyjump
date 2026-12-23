@@ -24,10 +24,11 @@ import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp, unpackAside } from "../src/web/bundle.ts";
 import { browserScript, exportWeb, packWebApp, type WebExportOptions } from "../src/web/export.ts";
 import { faceKnobs, KNOBS, knobsFor, readKnob, settingOf, travel, turnKnob } from "../src/web/knobs.ts";
+import { boldParts } from "../src/web/bold.ts";
 import { keyLabels } from "../src/web/keyboard.ts";
 import { capsFor, fingerAt, pageKeys, placeOf, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
-import { ownRoutes, parseControls, pictureUrl, readSettings, watchShop } from "../src/web/settings.ts";
+import { highlightsOn, ownRoutes, parseControls, pictureUrl, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
 import { sharedPrg } from "./fixtures.ts";
 
@@ -376,6 +377,32 @@ test("web.json puts a picture on a button or a side of the screen, from the app'
   expect(() => read({ up: "web.json" })).toThrow('"icons" takes .png');
   expect(() => read({ up: "huge.png" })).toThrow("196 KB");
   expect(() => read({ "hold up": "dot.svg" })).toThrow('can\'t draw one for "hold up"');
+});
+
+test("web.json points out the controls that matter most", async () => {
+  const file = join(tmp, "highlight.json"), profile = loadProfile();
+  const read = (settings: object) => { writeFileSync(file, JSON.stringify(settings)); return readSettings(file); };
+  const page = read({ highlight: ["start", "touch", "left"] });
+  expect(unpackApp((await exported("basic", { page })).packed).info.highlight).toEqual(["enter", "touch", "left"]);
+  expect(highlightsOn({ ...profile, touch: false }, page.highlight!)).toEqual(["enter"]);
+  const labels = keyLabels(profile, pageKeys({ a: readKeyTarget("left") }), {}, {}, page.highlight);
+  expect([labels.a?.main, labels.enter?.main, labels.escape?.main]).toEqual([true, true, undefined]);
+  expect(() => read({ highlight: "start" })).toThrow('"highlight" takes a list');
+  expect(() => read({ highlight: ["trigger"] })).toThrow('the controls name "trigger"');
+  expect(() => read({ highlight: ["hold up"] })).toThrow('can\'t point out "hold up"');
+});
+
+test("about and the touch control take bold words and new lines, and the link preview gets plain text", async () => {
+  const file = join(tmp, "bold.json"), profile = loadProfile();
+  const read = (settings: object) => { writeFileSync(file, JSON.stringify(settings)); return readSettings(file); };
+  const { html } = await exported("basic", { page: read({ about: "**Tap <far>** to jump.\nRun." }) });
+  expect(html).toContain('<p id="about"><strong>Tap &#60;far&#62;</strong> to jump.\nRun.</p>');
+  expect(html).toContain('content="Tap &#60;far&#62; to jump. Run."');
+  expect(boldParts("a **b** c")).toEqual([{ text: "a ", bold: false }, { text: "b", bold: true }, { text: " c", bold: false }]);
+  expect(() => read({ about: "**Tap" })).toThrow("without its partner");
+  expect(() => read({ controls: { touch: "Tap** to jump" } })).toThrow("without its partner");
+  expect(() => parseControls("touch=**Tap", profile)).toThrow("without its partner");
+  expect(read({ controls: { up: "2 ** 3" } }).controls).toEqual({ up: "2 ** 3" });
 });
 
 test("web.json puts a cursor of the app's own over the screen", async () => {
