@@ -27,6 +27,8 @@ The ink is cut into 12 × 12 tiles. The keyframes use 435,584 of them, and `art/
 
 Hold UP to see the layers by themselves.
 
+Two tabs in DevTools show more. **Valley** is a map with a dot for every picture, and Pip and the camera on it. **How it is drawn** shows the two layers, the pictures being written, and the palettes of a whole day. Run `mj web demos/tilewind out/tilewind.html --build --debug`, open the page and press **DevTools**.
+
 ## Palettes
 
 There are 64 palettes for a day of four minutes, and changing one relights the whole picture.

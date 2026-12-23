@@ -10,5 +10,6 @@
     "touch": "Tap a side to turn, tap the middle to go, swipe up or down to change the time"
   },
   "background": "#0f1716",
-  "accent": "#8fd18a"
+  "accent": "#8fd18a",
+  "devtools": "devtools.js"
 }
