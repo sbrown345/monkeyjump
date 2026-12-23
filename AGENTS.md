@@ -14,7 +14,7 @@ monkeyjump (`mj`) is a headless fenix 9 Pro simulator for Connect IQ apps. These
 ## Checks
 
 - Use Bun, not Node: `bun src/cli.ts …`.
-- Before you call a change done, run `bunx tsc --noEmit -p .` and `bun run test` (about 3 minutes, needs the Connect IQ SDK). If only Markdown changed, `bun test test/skill.test.ts test/timing-docs.test.ts` is enough.
+- Before you call a change done, run `bunx tsc --noEmit -p .` and `bun run test` (runs the test files in parallel, about a minute on a fast machine, needs the Connect IQ SDK). If only Markdown changed, `bun test test/skill.test.ts test/timing-docs.test.ts` is enough.
 - Prove a change you can see or run with the `verify-monkeyjump` skill, and link the evidence.
 
 ## Comments

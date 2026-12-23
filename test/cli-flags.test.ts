@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const CLI = join(ROOT, "src", "cli.ts");
@@ -13,8 +14,7 @@ function mj(...args: string[]) {
 }
 
 beforeAll(() => {
-  const r = mj("build", "fixtures/processes");
-  if (r.code !== 0) throw new Error(r.text);
+  sharedPrg("fixtures/processes");
 }, 120_000);
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));

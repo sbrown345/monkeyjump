@@ -1,22 +1,15 @@
 import { beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { Session } from "../src/session.ts";
 import { detectFindings, type Finding, type FindingKind } from "../src/sim/findings.ts";
 import { FrameTrace } from "../src/sim/frame-trace.ts";
 import { PerfTrace } from "../src/sim/perf-trace.ts";
+import { sharedPrg } from "./fixtures.ts";
 
-const dir = join(import.meta.dir, "..", "fixtures", "findings");
-const prg = join(dir, "bin", "Findings.prg");
-
-beforeAll(() => {
-  const newest = Math.max(...["source", "resources"].flatMap((d) => readdirSync(join(dir, d), { recursive: true, encoding: "utf8" }).map((p) => statSync(join(dir, d, p)).mtimeMs)), statSync(join(dir, "manifest.xml")).mtimeMs);
-  if (existsSync(prg) && statSync(prg).mtimeMs >= newest) return;
-  const r = buildCold(dir, { out: prg });
-  if (!r.ok) throw new Error(r.raw);
-}, 120_000);
+let prg = "";
+beforeAll(() => { prg = sharedPrg("fixtures/findings"); }, 120_000);
 
 function run(script: string, opts: { perfTrace?: PerfTrace; frameTrace?: FrameTrace } = { perfTrace: new PerfTrace() }) {
   const s = new Session(prg, opts);

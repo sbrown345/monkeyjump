@@ -29,6 +29,7 @@ import { capsFor, fingerAt, pageKeys, placeOf, readKeyTarget, SIDES } from "../s
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
 import { ownRoutes, parseControls, pictureUrl, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const CLI = join(ROOT, "src", "cli.ts");
@@ -38,11 +39,8 @@ const prgs: Record<string, string> = {};
 let openApp: (packed: string) => Player;
 
 beforeAll(async () => {
-  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "complications", "web", "hazards", "voice", "tictactoe"]) {
-    const r = await buildAsync(join(ROOT, name === "tictactoe" ? "demos" : "fixtures", name), {});
-    if (!r.ok) throw new Error(r.raw);
-    prgs[name] = r.prg;
-  }
+  for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "complications", "web", "hazards", "voice"] as const) prgs[name] = sharedPrg(`fixtures/${name}`);
+  prgs.tictactoe = sharedPrg("demos/tictactoe");
   const script = join(tmp, "player.js");
   writeFileSync(script, await browserScript("player.ts"));
   ({ openApp } = (await import(script)) as { openApp: typeof openApp });

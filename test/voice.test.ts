@@ -1,8 +1,7 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { lint } from "../src/lint/lint.ts";
 import { enrichPrg } from "../src/prg/debugxml.ts";
 import { parsePrg } from "../src/prg/reader.ts";
@@ -10,18 +9,14 @@ import { Session } from "../src/session.ts";
 import { linkOptions } from "../src/sim/phone.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { encodeWav } from "../src/sim/sound.ts";
+import { sharedPrg } from "./fixtures.ts";
 
-const DIR = join(import.meta.dir, "..", "fixtures", "voice");
-const PRG = join(DIR, "bin", "Voice.prg");
+let PRG = "";
 const tmp = mkdtempSync(join(tmpdir(), "mj-voice-"));
 const tone = (rate: number, secs: number, amp: number) => Float32Array.from({ length: rate * secs }, (_, i) => amp * Math.sin((2 * Math.PI * 440 * i) / rate));
 
 beforeAll(() => {
-  const newest = Math.max(...readdirSync(join(DIR, "source")).map((p) => statSync(join(DIR, "source", p)).mtimeMs), statSync(join(DIR, "manifest.xml")).mtimeMs);
-  if (!existsSync(PRG) || statSync(PRG).mtimeMs < newest) {
-    const r = buildCold(DIR, { out: PRG });
-    if (!r.ok) throw new Error(r.raw);
-  }
+  PRG = sharedPrg("fixtures/voice");
   writeFileSync(join(tmp, "mic.wav"), encodeWav(tone(16000, 2, 0.5), 16000));
   writeFileSync(join(tmp, "reply.wav"), encodeWav(tone(8000, 1, 0.4), 8000));
   writeFileSync(join(tmp, "routes.json"), JSON.stringify({ routes: [{ url: "https://voice.test/up", method: "POST", json: { ok: true } }, { url: "https://voice.test/reply.wav", file: "reply.wav" }] }));
@@ -87,14 +82,15 @@ describe("voice fixture: LTE, microphone, streamed audio", () => {
 
 describe("--wall-clock", () => {
   test("holds watch time to the wall clock, and leaves it alone without the flag", () => {
-    const timed = (wallClock: boolean) => {
+    const timed = (wallClock: boolean, watchMs: number) => {
+      const t0 = performance.now();
       const s = new Session(PRG, { ...linkOptions({ web: join(tmp, "routes.json"), lte: true }), wallClock });
       s.start();
-      const t0 = performance.now();
-      s.sim.runFor(1500);
-      return performance.now() - t0;
+      s.sim.runFor(watchMs);
+      return { realMs: performance.now() - t0, clockMs: s.sim.clock / 1000 };
     };
-    expect(timed(true)).toBeGreaterThanOrEqual(1400);
-    expect(timed(false)).toBeLessThan(1000);
+    const held = timed(true, 1500), free = timed(false, 60_000);
+    expect(held.realMs).toBeGreaterThanOrEqual(held.clockMs - 5);
+    expect(free.realMs).toBeLessThan(free.clockMs / 2);
   });
 });

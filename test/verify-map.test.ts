@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const CLI = join(ROOT, "src", "cli.ts");
@@ -15,10 +16,7 @@ function mj(...args: string[]) {
 
 beforeAll(() => {
   writeFileSync(out("unmarked.json"), JSON.stringify({ mode: "unmarked" }));
-  for (const app of ["fixtures/basic", "fixtures/findings", "fixtures/hazards", "fixtures/unittests", "fixtures/processes", "fixtures/verify", "demos/raycrawl"]) {
-    const r = mj("build", app);
-    if (r.code !== 0) throw new Error(r.text);
-  }
+  for (const app of ["fixtures/basic", "fixtures/findings", "fixtures/hazards", "fixtures/unittests", "fixtures/processes", "fixtures/verify", "demos/raycrawl"] as const) sharedPrg(app);
   const r = mj("build", "fixtures/perflint", "--release");
   if (r.code !== 0) throw new Error(r.text);
 }, 300_000);
@@ -55,7 +53,7 @@ const RECIPES: Recipe[] = [
   { file: "debugging.md", name: "timeline dump", args: () => ["run", "fixtures/basic", `timeline on; wait 1s; timeline dump ${out("t.jsonl")}`], exit: 0, shows: [/"entries":\d+/] },
   { file: "unit-tests.md", name: "known verdicts", args: () => ["test", "fixtures/unittests"], exit: 1,
     shows: ["FAILED (passed=2, failed=1, errors=4): 7 tests", "assert: ASSERTION FAILED: 1 != 1.000000 at globals.testTypesDiffer (source/UtApp.mc:54)"] },
-  { file: "verify.md", name: "planted bugs", args: () => ["verify", "fixtures/verify", "--spec", "fixtures/verify/invariants.ts", "--secs", "6", "--out", out("vault.json")], exit: 1,
+  { file: "verify.md", name: "planted bugs", args: () => ["verify", "fixtures/verify", "--spec", "fixtures/verify/invariants.ts", "--secs", "20", "--out", out("vault.json")], exit: 1,
     shows: [/^crash {2}Null Reference Error/m, /^invariant {2}the dial shows 0 to 3/m, /^frozen {2}no button or tap/m] },
   { file: "verify.md", name: "replay", args: () => ["run", "fixtures/verify", "wait 500ms; press up; press up; press down"], exit: 2, shows: ["cannot read :length of null"] },
   { file: "unit-tests.md", name: "filter", args: () => ["test", "fixtures/unittests", "--filter", "testPass"], exit: 0, shows: ["PASSED (passed=1, failed=0, errors=0): 1 tests"] },

@@ -1,28 +1,20 @@
 import { beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
 import { decodePNG } from "../src/gfx/canvas.ts";
 import { Session, StepError } from "../src/session.ts";
 import { processReport, readable } from "../src/sim/processes.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
-const DIR = join(ROOT, "fixtures", "processes");
-const PRG = join(DIR, "bin", "Proc.prg");
-const BASIC = join(ROOT, "fixtures", "basic", "bin", "Basic.prg");
+let PRG = "", BASIC = "";
 const tmp = mkdtempSync(join(tmpdir(), "mj-processes-"));
 
 beforeAll(() => {
-  const newest = Math.max(...readdirSync(join(DIR, "source")).map((p) => statSync(join(DIR, "source", p)).mtimeMs), statSync(join(DIR, "manifest.xml")).mtimeMs);
-  if (!existsSync(PRG) || statSync(PRG).mtimeMs < newest) {
-    const r = buildCold(DIR, { out: PRG });
-    if (!r.ok) throw new Error(r.raw);
-  }
-  if (!existsSync(BASIC)) {
-    const r = buildCold(join(ROOT, "fixtures", "basic"), { out: BASIC });
-    if (!r.ok) throw new Error(r.raw);
-  }
+  PRG = sharedPrg("fixtures/processes");
+  BASIC = sharedPrg("fixtures/basic");
 }, 240_000);
 
 function run(steps: string[], storage: Record<string, unknown> = {}, process: "app" | "glance" | "background" = "app") {

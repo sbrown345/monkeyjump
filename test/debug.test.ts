@@ -1,21 +1,14 @@
 // Debugging steps: timeline and watches, call and inspect, checkpoints,
 // breakpoints. All on the basic fixture.
 
-import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { Session, splitSteps, StepError } from "../src/session.ts";
+import { sharedPrg } from "./fixtures.ts";
 
-const dir = join(import.meta.dir, "..", "fixtures", "basic");
-const prg = join(dir, "bin", "Basic.prg");
-const basic = () => {
-  if (!existsSync(prg)) {
-    const r = buildCold(dir, { out: prg });
-    if (!r.ok) throw new Error(r.raw);
-  }
-  return new Session(prg).start();
-};
+let prg = "";
+beforeAll(() => { prg = sharedPrg("fixtures/basic"); }, 60_000);
+const basic = () => new Session(prg).start();
 
 test("two runs in one process print the same object text", () => {
   // println(obj) and hashCode() show an object's id; a replay must match.

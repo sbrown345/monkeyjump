@@ -9,6 +9,6 @@ A change is big if it adds or changes a command, a step, a default, a file forma
 5. **Does it fail clearly?** Do the step wrong once: no build, wrong name, missing SDK. The error has to say what to do next, and nothing may fall back silently.
 6. **Does it leak anything?** Look inside release builds and exported pages for source, symbol names, local paths and keys.
 7. **Do all the places that describe it agree?** Help, README, `skills/monkeyjump/`, CONTRIBUTING.md and the verification map.
-8. **Does the full suite pass in that fresh clone?** Run it in one process. Some failures only appear in another file order.
+8. **Does the full suite pass in that fresh clone?** Run it with `bun run test`, then in one process with `bun test --timeout 30000`. Some failures only appear in another file order.
 
 For a change to how people start, share or extend mj, give question 1 or 2 to a fresh agent that has only the clone and the docs. Ask it for every place it got stuck, then reproduce its main findings yourself.

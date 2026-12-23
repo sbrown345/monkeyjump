@@ -18,15 +18,14 @@ import { readSettings } from "../src/web/settings.ts";
 import { launcher } from "../src/web/launch.ts";
 import { Deck, screenHash } from "../src/web/tape.ts";
 import { MDict, MFloat, MLong, type Value } from "../src/vm/values.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-devtools-test-"));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
 let packed = "", info: AppInfo, prg = "";
 
 beforeAll(async () => {
-  const built = await buildAsync(join(import.meta.dir, "..", "fixtures", "basic"), {});
-  if (!built.ok) throw new Error(built.raw);
-  prg = built.prg!;
+  prg = sharedPrg("fixtures/basic");
   packed = packWebApp(new Session(prg, { logFile: false }).sim, { title: "basic", debug: true, garminFonts: true }).app;
   info = unpackApp(packed).info;
 }, 120_000);

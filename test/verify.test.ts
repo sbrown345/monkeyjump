@@ -2,9 +2,9 @@ import { beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { specFor, verify, type VerifyReport } from "../src/tools/verify.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const APP = join(import.meta.dir, "..", "fixtures", "verify");
 let prg = "";
@@ -12,9 +12,7 @@ const run = (o: { actions: string[]; specFile?: string; walkLength?: number }): 
   verify({ prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, ...o });
 
 beforeAll(() => {
-  const b = buildCold(APP, { device: DEFAULT_DEVICE });
-  if (!b.ok) throw new Error(b.raw);
-  prg = b.prg;
+  prg = sharedPrg("fixtures/verify");
 });
 
 test("searches every input order until no state is new", async () => {
@@ -44,9 +42,7 @@ test("invariants.ts is not loaded automatically without --spec", () => {
 });
 
 test("memory an app can never get back fails the run", async () => {
-  const leaks = buildCold(join(APP, "..", "leaks"), { device: DEFAULT_DEVICE });
-  if (!leaks.ok) throw new Error(leaks.raw);
-  const r = await verify({ prg: leaks.prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["wait 3s"], depth: 2, walkLength: 0 });
+  const r = await verify({ prg: sharedPrg("fixtures/leaks"), sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["wait 3s"], depth: 2, walkLength: 0 });
   expect(r.findings.some((f) => f.kind === "leak" && f.title.startsWith("Page.delegate -> PageDelegate.page -> Page"))).toBe(true);
   expect(r.ok).toBe(false);
 });

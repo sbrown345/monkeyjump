@@ -1,23 +1,12 @@
 import { expect, test } from "bun:test";
-import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { Canvas } from "../src/gfx/canvas.ts";
 import { Session } from "../src/session.ts";
 import { DecodedImages, POOL_FULL, surfaceBytes } from "../src/sim/pool.ts";
 import { costOf, DECODE_COST, loadProfile } from "../src/sim/profile.ts";
 import type { Packing } from "../src/sim/resources.ts";
+import { sharedPrg } from "./fixtures.ts";
 
-const dir = join(import.meta.dir, "..", "fixtures", "packing");
-const prg = join(dir, "bin", "Packing.prg");
-let built = false;
-const packing = () => {
-  if (!built) {
-    const r = buildCold(dir, { out: prg });
-    if (!r.ok) throw new Error(r.raw);
-    built = true;
-  }
-  return new Session(prg).start();
-};
+const packing = () => new Session(sharedPrg("fixtures/packing")).start();
 const said = (s: Session, kind: string) => s.sim.warnings.filter((w) => w.kind === kind).map((w) => w.text);
 const DRAW: Packing[] = ["raw", "zip", "pal", "png", "yuv"];
 const NOISE = 5;
@@ -68,7 +57,7 @@ test("a first draw costs its packing's pixels and stored bytes, and one still in
 test("while a clip plays, a cost with its own measured factor uses it instead of the general slowdown", () => {
   const profile = loadProfile();
   profile.costs["Resource.decodeZip"] = { us: 1000, playingFactor: 1.5, source: "estimate" };
-  const { sim } = new Session(prg, { profile }).start();
+  const { sim } = new Session(sharedPrg("fixtures/packing"), { profile }).start();
   const spend = (name: string) => {
     const before = sim.profNative.get(name)?.us ?? 0;
     sim.charge(name, 1000);

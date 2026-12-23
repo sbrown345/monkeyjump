@@ -1,20 +1,16 @@
 // mj perf-suite: scenarios run in parallel workers, each against its own baseline file.
 
-import { expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { readSuite, runSuite } from "../src/tools/perf-suite.ts";
+import { sharedPrg } from "./fixtures.ts";
 
-const dir = join(import.meta.dir, "..", "fixtures", "basic");
-const prg = join(dir, "bin", "Basic.prg");
+let prg = "";
+beforeAll(() => { prg = sharedPrg("fixtures/basic"); }, 60_000);
 
 function suite() {
-  if (!existsSync(prg)) {
-    const r = buildCold(dir, { out: prg });
-    if (!r.ok) throw new Error(r.raw);
-  }
   const tmp = mkdtempSync(join(tmpdir(), "mj-suite-"));
   const file = join(tmp, "suite.json");
   writeFileSync(file, JSON.stringify({
@@ -81,12 +77,7 @@ test("a scenario that fails reports its error and fails the suite", async () => 
 }, 60_000);
 
 test("a new unchangedFrames finding fails the suite, and a baseline written before findings isn't checked for them", async () => {
-  const fdir = join(import.meta.dir, "..", "fixtures", "findings");
-  const fprg = join(fdir, "bin", "Findings.prg");
-  if (!existsSync(fprg)) {
-    const r = buildCold(fdir, { out: fprg });
-    if (!r.ok) throw new Error(r.raw);
-  }
+  const fprg = sharedPrg("fixtures/findings");
   const tmp = mkdtempSync(join(tmpdir(), "mj-suite-"));
   const file = join(tmp, "suite.json");
   writeFileSync(file, JSON.stringify({ prg: fprg, baselines: "base", scenarios: [{ name: "static", script: "wait 200ms", frames: 6 }] }));

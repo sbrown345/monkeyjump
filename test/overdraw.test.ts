@@ -1,10 +1,9 @@
 import { expect, test } from "bun:test";
-import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { Canvas } from "../src/gfx/canvas.ts";
 import { Raster } from "../src/gfx/raster.ts";
 import { Session } from "../src/session.ts";
 import { Overdraw } from "../src/sim/overdraw.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const screen = new Canvas(100, 100);
 
@@ -39,10 +38,7 @@ test("the corners a round screen cuts off don't count as seen", () => {
 });
 
 test("the overdraw step runs for its duration and replays as a wait", () => {
-  const dir = join(import.meta.dir, "..", "fixtures", "basic");
-  const built = buildCold(dir, { out: join(dir, "bin", "Basic.prg") });
-  if (!built.ok) throw new Error(built.raw);
-  const s = new Session(built.prg!, {});
+  const s = new Session(sharedPrg("fixtures/basic"), {});
   s.start();
   const before = s.sim.clock;
   s.run("overdraw 500ms");

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
 import { partsFrom, speedPlan, writeSpeedApp, type SpeedPlan } from "../src/lab/speed.ts";
@@ -18,6 +18,8 @@ function callsApp(): SpeedPlan {
   if (!r.ok) throw new Error(r.raw);
   return plan;
 }
+beforeAll(() => { callsApp(); }, 120_000);
+
 const open = (at?: [string, number, boolean]) => new Session(prg, { deviceId: DEFAULT_DEVICE, ...(at ? { storage: { [STORAGE.at]: at } } : {}) }).start();
 const texts = (s: Session) => s.sim.log.map((l) => l.text);
 const runTo = (s: Session, line: string) => s.sim.runUntil(s.sim.clock + 60e6, () => s.sim.crash !== null || texts(s).some((l) => l.startsWith(line)));

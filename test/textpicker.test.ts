@@ -1,19 +1,9 @@
 import { beforeAll, expect, test } from "bun:test";
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { Session } from "../src/session.ts";
+import { sharedPrg } from "./fixtures.ts";
 
-const DIR = join(import.meta.dir, "..", "fixtures", "textpicker");
-const PRG = join(DIR, "bin", "Text.prg");
-
-beforeAll(() => {
-  const newest = Math.max(...readdirSync(join(DIR, "source")).map((p) => statSync(join(DIR, "source", p)).mtimeMs), statSync(join(DIR, "manifest.xml")).mtimeMs);
-  if (!existsSync(PRG) || statSync(PRG).mtimeMs < newest) {
-    const r = buildCold(DIR, { out: PRG });
-    if (!r.ok) throw new Error(r.raw);
-  }
-}, 120_000);
+let PRG = "";
+beforeAll(() => { PRG = sharedPrg("fixtures/textpicker"); }, 120_000);
 
 test("a script types into a TextPicker, and BACK cancels one", () => {
   const s = new Session(PRG, {});

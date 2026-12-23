@@ -18,7 +18,7 @@
 
 Preconditions: the doctor passes and `fixtures/verify` is built.
 
-- **Planted bugs.** Run `bun src/cli.ts verify fixtures/verify --spec fixtures/verify/invariants.ts --secs 6`. It exits 1 and prints a `crash`, an `invariant` and a `frozen` finding, each with an `mj run` command.
+- **Planted bugs.** Run `bun src/cli.ts verify fixtures/verify --spec fixtures/verify/invariants.ts --secs 20`. It exits 1 and prints a `crash`, an `invariant` and a `frozen` finding, each with an `mj run` command.
 - **Replay.** Run the `mj run` command under the crash. It exits 2 with the same error.
 - **Proof.** Keep the findings, the command and both exit codes.
 

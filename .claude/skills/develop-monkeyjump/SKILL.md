@@ -26,7 +26,7 @@ AGENTS.md has the rules for every session. This skill has the rest. Read only th
 
 - tsconfig is strict plus `noUncheckedIndexedAccess`, `noUnusedLocals` and friends, over `src`, `test` and `tools`.
 - `test/types.test.ts` counts each explicit `any` against `test/any-baseline.json`. Use `unknown` and narrow it, or a real type.
-- Use `bun run test` for the full suite, and `bun test --timeout 30000 <file>` for one file. Most tests build apps with the Connect IQ SDK and need its `--timeout 30000`, because Bun applies `setDefaultTimeout` from a preload to the first test file only.
+- Use `bun run test` for the full suite, and `bun test --timeout 30000 <file>` for one file. `bun run test` ([test/run.ts](../../../test/run.ts)) runs up to 16 test files at once, so a test must not write to a path another file uses. Get a fixture or demo that several files run from `sharedPrg()` in [test/fixtures.ts](../../../test/fixtures.ts), and write everything else to a temporary folder. Most tests build apps with the Connect IQ SDK and need its `--timeout 30000`, because Bun applies `setDefaultTimeout` from a preload to the first test file only.
 - `test/comments.test.ts` counts comments against `test/comment-baseline.json`. A file that gains one raises its baseline in the same change, and a file that loses one lowers it: `bun tools/comments.ts --write-baseline`.
 - Comments in `src/probe/gen.ts`'s templates and in `src/lab/benches.ts` change the probe's build id. Change them only together with a probe rebuild.
 

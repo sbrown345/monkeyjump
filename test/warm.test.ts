@@ -2,7 +2,7 @@
 // including after switching projects and after a compile error.
 
 import { expect, test } from "bun:test";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync, buildCold } from "../src/build/build.ts";
@@ -26,32 +26,37 @@ test.skipIf(!sdk)("warm build matches cold build", async () => {
     expect(buildCold(hazards, { out: outH }).ok).toBe(true);
     const coldH = readFileSync(outH);
 
-    await buildAsync(basic, { out: outB }); // starts the daemon if none is running
+    // Every test file shares the daemon. It exits after MAX_BUILDS, and until the next one is up a build falls back to cold.
+    const warmBuild = async (dir: string, out: string) => {
+      for (;;) {
+        const r = await buildAsync(dir, { out });
+        if (r.warm) return r;
+        await Bun.sleep(100);
+      }
+    };
+    await warmBuild(basic, outB);
     const sock = socketPath(sdk!);
-    for (let i = 0; i < 150 && !existsSync(sock); i++) await Bun.sleep(100);
 
     const silentClient = await Bun.connect({ unix: sock, socket: { data() {} } });
     rmSync(outH);
-    const wH = await buildAsync(hazards, { out: outH });
+    const wH = await warmBuild(hazards, outH);
     silentClient.end();
-    expect(wH.warm).toBe(true);
     expect(wH.ok).toBe(true);
     expect(Buffer.compare(readFileSync(outH), coldH)).toBe(0);
 
     const src = join(basic, "source/BasicApp.mc");
     const orig = readFileSync(src, "utf8");
     writeFileSync(src, orig + "\nfunction broken( {\n");
-    const bad = await buildAsync(basic, { out: outB });
-    expect(bad.warm).toBe(true);
+    const bad = await warmBuild(basic, outB);
     expect(bad.ok).toBe(false);
     expect(bad.errors[0]?.file?.endsWith("/basic/source/BasicApp.mc")).toBe(true);
 
     writeFileSync(src, orig);
     rmSync(outB, { force: true });
-    const wB = await buildAsync(basic, { out: outB });
-    expect(wB.ok && wB.warm).toBe(true);
+    const wB = await warmBuild(basic, outB);
+    expect(wB.ok).toBe(true);
     expect(Buffer.compare(readFileSync(outB), coldB)).toBe(0);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+}, 180_000);

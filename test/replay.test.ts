@@ -2,7 +2,6 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildAsync } from "../src/build/build.ts";
 import { Session } from "../src/session.ts";
 import type { PhoneOptions } from "../src/sim/phone.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
@@ -13,6 +12,7 @@ import { packWebApp } from "../src/web/export.ts";
 import { launcher } from "../src/web/launch.ts";
 import { Deck, type DeckHooks, type Entry, tell } from "../src/web/tape.ts";
 import type { Fn, MModule } from "../src/vm/values.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const CLI = join(ROOT, "src", "cli.ts");
@@ -21,11 +21,8 @@ const prgs: Record<string, string> = {};
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
 
 beforeAll(async () => {
-  for (const name of ["basic", "web", "zones", "tictactoe"]) {
-    const built = await buildAsync(join(ROOT, name === "tictactoe" ? "demos" : "fixtures", name), {});
-    if (!built.ok) throw new Error(built.raw);
-    prgs[name] = built.prg;
-  }
+  for (const name of ["basic", "web", "zones"] as const) prgs[name] = sharedPrg(`fixtures/${name}`);
+  prgs.tictactoe = sharedPrg("demos/tictactoe");
 }, 120_000);
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));

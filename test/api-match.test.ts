@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
 import { apiMember, loadApi, signatureArity } from "../src/api/apimir.ts";
@@ -10,14 +10,14 @@ import { Session } from "../src/session.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { Simulator } from "../src/sim/sim.ts";
 import { VM } from "../src/vm/vm.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 // Members Garmin's VM has although api.mir doesn't declare them, each
 // confirmed in Garmin's simulator.
 const UNDECLARED_ON_GARMIN = new Set(["Char", "Boolean", "Symbol", "String", "Array", "Dictionary"].map((c) => `Toybox.Lang.${c}.format`));
 const ANY_ARITY = new Set(["Toybox.Lang.Method.invoke"]);
 
-const fixture = join(import.meta.dir, "..", "fixtures", "basic");
-const prg = join(fixture, "bin", "Basic.prg");
+let prg = "";
 
 function nativesMjDefines(): string[] {
   const defined: string[] = [];
@@ -37,10 +37,7 @@ function nativesMjDefines(): string[] {
 const api = loadApi();
 let natives: string[] = [];
 beforeAll(() => {
-  if (!existsSync(prg)) {
-    const r = buildCold(fixture, { out: prg });
-    if (!r.ok) throw new Error(r.raw);
-  }
+  prg = sharedPrg("fixtures/basic");
   natives = nativesMjDefines();
 }, 120_000);
 const declaration = (path: string) => {

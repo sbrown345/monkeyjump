@@ -1,7 +1,4 @@
 import { expect, test } from "bun:test";
-import { existsSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { parseErrLog } from "../src/device/mtp.ts";
 import { Canvas } from "../src/gfx/canvas.ts";
 import { blit, Raster } from "../src/gfx/raster.ts";
@@ -9,6 +6,7 @@ import { parseDuration, Session } from "../src/session.ts";
 import { carriedOver, filmCosts, leastHeap } from "../src/tools/probe.ts";
 import { storageKey } from "../src/toybox/ui.ts";
 import { MLong, newStr } from "../src/vm/values.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 test("storage keys of different types, and property-like strings, never share a slot", () => {
   const keys = [1, "#1", "prop:x", "\\prop:x", "l:1", new MLong(1n), true, "b:true"].map((k) => storageKey(k as never));
@@ -82,17 +80,10 @@ test("smoothing leaves no dark rim round a cut-out", () => {
 });
 
 test("--wall-clock keeps an app that redraws continuously to real time", () => {
-  const dir = join(import.meta.dir, "..", "demos", "raycrawl");
-  const prg = join(dir, "bin", "Ray.prg");
-  const newest = Math.max(...readdirSync(join(dir, "source")).map((p) => statSync(join(dir, "source", p)).mtimeMs));
-  if (!existsSync(prg) || statSync(prg).mtimeMs < newest) {
-    const r = buildCold(dir, { out: prg });
-    if (!r.ok) throw new Error(r.raw);
-  }
+  const prg = sharedPrg("demos/raycrawl"), t0 = performance.now();
   const s = new Session(prg, { wallClock: true });
   s.start();
-  const t0 = performance.now(), c0 = s.sim.clock;
   s.step("wait 600ms");
   expect(s.sim.frameCount).toBeGreaterThan(3);
-  expect(performance.now() - t0).toBeGreaterThanOrEqual((s.sim.clock - c0) / 1000 - 5);
+  expect(performance.now() - t0).toBeGreaterThanOrEqual(s.sim.clock / 1000 - 5);
 }, 60_000);

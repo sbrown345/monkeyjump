@@ -1,16 +1,11 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
 import { Session } from "../src/session.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const dir = join(import.meta.dir, "..", "fixtures", "leaks");
-const prg = join(dir, "bin", "Leak.prg");
-const built = buildCold(dir, { out: prg });
-const app = () => {
-  if (!built.ok) throw new Error(built.raw);
-  return new Session(prg).start();
-};
+const app = () => new Session(sharedPrg("fixtures/leaks")).start();
 const said = (s: Session, kind: string) => s.sim.warnings.filter((w) => w.kind === kind).map((w) => w.text);
 
 test("what the app drops comes back, or doesn't, as in Garmin's simulator", () => {

@@ -2,11 +2,10 @@
 // on first run (needs monkeyc + java).
 
 import { beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decodePNG, Canvas } from "../src/gfx/canvas.ts";
-import { buildCold } from "../src/build/build.ts";
 import { lint } from "../src/lint/lint.ts";
 import { enrichPrg } from "../src/prg/debugxml.ts";
 import { parsePrg } from "../src/prg/reader.ts";
@@ -27,19 +26,11 @@ import { codeRows } from "../src/sim/prof.ts";
 import { captureProfile, readProfile } from "../src/tools/prof.ts";
 import { OP, OP_GETFIELDK_PRIM, VM } from "../src/vm/vm.ts";
 import { MMethod } from "../src/vm/values.ts";
+import { sharedPrg, type SharedApp } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
-const fx = (name: string) => (name.includes("/") ? join(ROOT, name) : join(ROOT, "fixtures", name));
-const prgOf = (name: string) => {
-  const dir = fx(name);
-  const out = join(dir, "bin", `${({ aa: "Aa", basic: "Basic", packing: "Packing", textpicker: "Text", complications: "Cx", "demos/tictactoe": "TicTacToe", "lab/drag": "MJDrag", "lab/finger": "MJFinger", "lab/hold": "Hold", "lab/mix": "Mix", extcode: "Ext", hazards: "Hazard", semantics: "Sem", sound: "Sound", web: "Web", zones: "Zones" } as Record<string, string>)[name]}.prg`);
-  const newest = Math.max(...["source", "resources"].flatMap((d) => readdirSync(join(dir, d), { recursive: true, encoding: "utf8" }).map((p) => statSync(join(dir, d, p)).mtimeMs)), statSync(join(dir, "manifest.xml")).mtimeMs);
-  if (!existsSync(out) || statSync(out).mtimeMs < newest) {
-    const r = buildCold(dir, { out });
-    if (!r.ok) throw new Error(r.raw);
-  }
-  return out;
-};
+const fx = (name: string) => join(ROOT, "fixtures", name);
+const prgOf = (name: string) => sharedPrg((name.includes("/") ? name : `fixtures/${name}`) as SharedApp);
 
 beforeAll(() => {
   for (const fixture of ["basic", "hazards", "semantics"]) prgOf(fixture);
@@ -1259,10 +1250,7 @@ describe("hazards fixture", () => {
   });
 
   test("warns once at the array allocation site in a drawing loop", () => {
-    const prg = join(fx("hazards"), "bin", "Hazard.prg");
-    const result = buildCold(fx("hazards"), { out: prg });
-    if (!result.ok) throw new Error(result.raw);
-    const s = new Session(prg).start();
+    const s = new Session(prgOf("hazards")).start();
     const warnings = () => s.sim.warnings.filter((w) => w.kind === "perf" && w.text.includes("Array allocation"));
     s.run("press down; wait 400ms");
     expect(warnings()).toHaveLength(0);

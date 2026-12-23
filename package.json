@@ -15,7 +15,7 @@
     "mj": "./src/cli.ts"
   },
   "scripts": {
-    "test": "bun test --timeout 30000"
+    "test": "bun test/run.ts"
   },
   "devDependencies": {
     "bun-types": "^1.4.4",

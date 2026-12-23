@@ -12,17 +12,14 @@ import { unpackApp } from "../src/web/bundle.ts";
 import { packWebApp } from "../src/web/export.ts";
 import { launcher } from "../src/web/launch.ts";
 import { Deck, screenHash } from "../src/web/tape.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-watchdata-test-"));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
 const prgs: Record<string, string> = {};
 
 beforeAll(async () => {
-  for (const name of ["watchdata", "processes"]) {
-    const built = await buildAsync(join(import.meta.dir, "..", "fixtures", name), {});
-    if (!built.ok) throw new Error(built.raw);
-    prgs[name] = built.prg;
-  }
+  for (const name of ["watchdata", "processes"] as const) prgs[name] = sharedPrg(`fixtures/${name}`);
 }, 120_000);
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));

@@ -8,6 +8,7 @@ import { newApp } from "../src/app/new.ts";
 import { Session } from "../src/session.ts";
 import { watchBurnIn } from "../src/sim/burnin.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const CLI = join(import.meta.dir, "..", "src", "cli.ts");
 const tmp = mkdtempSync(join(tmpdir(), "mj-usability-"));
@@ -364,7 +365,7 @@ class BleTestView extends WatchUi.View {
 }, 60_000);
 
 test("mj diff --garmin-from --show and mj record --sheet work offline", () => {
-  const sem = join(import.meta.dir, "..", "fixtures", "semantics", "bin", "Sem.prg");
+  const sem = sharedPrg("fixtures/semantics");
   const expected = join(import.meta.dir, "..", "fixtures", "semantics", "expected-garmin.txt");
   const savedJson = join(tmp, "sem-garmin.json");
   writeFileSync(savedJson, JSON.stringify({ garmin: readFileSync(expected, "utf8").trim().split("\n") }));

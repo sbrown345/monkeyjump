@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
 import { lint } from "../src/lint/lint.ts";
@@ -9,9 +9,10 @@ import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { Session } from "../src/session.ts";
 import type { PhoneOptions } from "../src/sim/phone.ts";
 import { WEB_FIXTURE_PORT } from "./web-server.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const DIR = join(import.meta.dir, "..", "fixtures", "web");
-const PRG = join(DIR, "bin", "Web.prg");
+let PRG = "";
 const BASE = `http://127.0.0.1:${WEB_FIXTURE_PORT}`;
 let server: ReturnType<typeof Bun.spawn> | null = null;
 
@@ -24,11 +25,7 @@ const serving = async () => {
 };
 
 beforeAll(async () => {
-  const newest = Math.max(...["source", "resources"].flatMap((d) => readdirSync(join(DIR, d), { recursive: true, encoding: "utf8" }).map((p) => statSync(join(DIR, d, p)).mtimeMs)), statSync(join(DIR, "manifest.xml")).mtimeMs);
-  if (!existsSync(PRG) || statSync(PRG).mtimeMs < newest) {
-    const r = buildCold(DIR, { out: PRG });
-    if (!r.ok) throw new Error(r.raw);
-  }
+  PRG = sharedPrg("fixtures/web");
   // Its own process: a live request blocks this one until the reply is in.
   if (await serving()) return;
   server = Bun.spawn([process.execPath, join(import.meta.dir, "web-server.ts")], { stdout: "ignore", stderr: "inherit" });
@@ -39,7 +36,8 @@ afterAll(() => server?.kill());
 const run = (phone: PhoneOptions | undefined) => {
   const s = new Session(PRG, { phone });
   s.start();
-  s.sim.runFor(120_000);
+  // A live request's real wait counts as watch time, so a busy machine takes longer to get here.
+  s.sim.runUntil(s.sim.clock + 600e6, () => s.sim.log.some((l) => l.text === "done"));
   return { s, lines: s.sim.log.map((l) => l.text).join("\n").split("\n") };
 };
 const line = (lines: string[], name: string) => lines.find((l) => l.startsWith(name + " "));
