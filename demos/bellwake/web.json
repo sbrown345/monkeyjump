@@ -9,5 +9,6 @@
     "touch": "Tap where to walk, swipe sideways to turn"
   },
   "background": "#0f191c",
-  "accent": "#ffc56b"
+  "accent": "#ffc56b",
+  "devtools": "devtools.js"
 }
