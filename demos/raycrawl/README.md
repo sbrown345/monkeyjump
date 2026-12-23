@@ -22,6 +22,8 @@ mj record demos/raycrawl out/raycrawl-walk.png "wait 1s; press enter; wait 1s; p
 
 The app starts in a demo walk that times each column width in turn and prints `#B w=… cols=… frame=… work=…` lines. UP, DOWN or START takes over: UP and DOWN walk, START and BACK turn, and MENU goes back to the demo walk. During the demo walk, MENU cycles the column width and BACK exits.
 
+To see how it works, run `mj web demos/raycrawl out/raycrawl.html --build --debug` and open DevTools. The **Rays** tab ([`devtools.js`](devtools.js)) shows the maze from above with every ray of the frame and the wall it hits. One ray is yellow, with the column and the slice of wall picture it leads to.
+
 ## How it compares with the watch
 
 MJ Probe runs the same benchmark on the watch (`raycrawl` in [`src/lab/benches.ts`](../../src/lab/benches.ts)). The watch's frame time at each column width, next to mj's prediction, is in [WATCH-PERF.md](../../WATCH-PERF.md) (search for "RayCrawl").
