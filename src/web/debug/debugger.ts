@@ -10,7 +10,7 @@ import { download, fileName } from "../capture.ts";
 import { ChecksTab } from "./checks.ts";
 import { ConsoleTab } from "./console.ts";
 import css from "./debugger.css" with { type: "text" };
-import { button, h, iconButton } from "./dom.ts";
+import { button, h, iconButton, slime } from "./dom.ts";
 import { ElementsTab } from "./elements.ts";
 import { HistoryTab } from "./history.ts";
 import { LayersTab } from "./layers.ts";
@@ -177,7 +177,7 @@ export class DebugPanel {
     this.nav = h("nav", {}, ...Object.values(this.tabs));
     this.main = h("main", {}, ...Object.values(this.bodies));
     this.root = h("div", { id: "mj-devtools", hidden: true }, edge,
-      h("div", { className: "top" }, this.pickButton, this.nav, h("span", { className: "gap" }), h("span", { className: "docks" }, dockAt("bottom"), dockAt("right")), iconButton("close", "Close", () => this.toggle())),
+      h("div", { className: "top" }, h("span", { className: "brand", title: "monkeyjump DevTools" }, slime(), "mj"), this.pickButton, this.nav, h("span", { className: "gap" }), h("span", { className: "docks" }, dockAt("bottom"), dockAt("right")), iconButton("close", "Close", () => this.toggle())),
       h("div", { className: "second" }, this.freezeButton, iconButton("frame", "Next frame (F9)", () => this.next()), h("span", { className: "speeds" }, ...speeds), renderingMenu(overlay, () => overlay.show(tools.shot()))),
       this.main);
     this.root.classList.toggle("round", round);

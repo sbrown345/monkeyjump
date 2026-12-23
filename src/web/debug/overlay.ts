@@ -119,9 +119,9 @@ export class Overlay {
     let x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0;
     for (const d of draws) { x0 = Math.min(x0, d.x); y0 = Math.min(y0, d.y); x1 = Math.max(x1, d.x + d.w); y1 = Math.max(y1, d.y + d.h); }
     const w = x1 - x0, hgt = y1 - y0, px = new Uint32Array(w * hgt);
-    for (const d of draws) for (let y = 0, s = 0; y < d.h; y++) for (let x = 0; x < d.w; x++, s++) if (d.px[s]) px[(y + d.y - y0) * w + x + d.x - x0] = 0xa0eba66f;
+    for (const d of draws) for (let y = 0, s = 0; y < d.h; y++) for (let x = 0; x < d.w; x++, s++) if (d.px[s]) px[(y + d.y - y0) * w + x + d.x - x0] = 0xa02ee2a6;
     this.layer(g, px, w, hgt, x0, y0);
-    g.strokeStyle = "#8ab4f8";
+    g.strokeStyle = "#a6e22e";
     g.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, hgt - 1);
     const k = this.screen.offsetWidth / this.screen.width;
     this.tip.replaceChildren(h("b", { textContent: name }), ` ${w} × ${hgt} at ${x0}, ${y0}`);

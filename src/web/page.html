@@ -147,7 +147,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .loading.failed svg { display: none; }
 @keyframes appear { from { opacity: 0; } }
 @keyframes turn { to { transform: rotate(1turn); } }
-.message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
+.watch > .message { position: absolute; inset: var(--case); padding: 15%; border-radius: inherit; background: rgb(0 0 0 / .86); color: #fff; white-space: pre-line; overflow: hidden; }
 .typing { position: absolute; inset: var(--case); display: grid; gap: calc(var(--screen) * .05); align-content: center; padding: 12%; border-radius: inherit; background: #000; color: #fff; }
 .typing input { width: 100%; min-width: 0; padding: .4em .6em; border: 1px solid #ffffff4d; border-radius: 12px; background: #1c1f24; color: inherit; font: inherit; font-size: max(16px, calc(var(--screen) * .06)); text-align: center; -webkit-user-select: text; user-select: text; }
 .typing div { display: flex; gap: 10px; justify-content: center; }
@@ -348,6 +348,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 </style>
 </head>
 <body>
+<svg hidden><symbol id="slime" viewBox="-14 -11.5 28 21.5"><g stroke="none"><path d="M-14 5C-14 -7 -8 -11.5 0 -11.5S14 -7 14 5C14 11.5 -14 11.5 -14 5Z" fill="#a6e22e"/><circle cx="-4.5" cy="-1.5" r="4.2" fill="#fff"/><circle cx="6" cy="-1.5" r="4.2" fill="#fff"/><circle cx="-3.5" cy="-1" r="2.3" fill="#0f172a"/><circle cx="7" cy="-1" r="2.3" fill="#0f172a"/></g></symbol></svg>
 <div id="page">
   <div id="bar">
     {{icon}}
@@ -378,15 +379,15 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
         <p class="touch"></p>
         <p class="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
         <p id="installs" hidden>To play without the browser's bars, choose Add to Home Screen in its share menu.</p>
-        <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener noreferrer">monkeyjump</a> <svg class="slime" viewBox="-14 -11.5 28 21.5" aria-hidden="true"><path d="M-14 5C-14 -7 -8 -11.5 0 -11.5S14 -7 14 5C14 11.5 -14 11.5 -14 5Z" fill="#a6e22e"/><circle cx="-4.5" cy="-1.5" r="4.2" fill="#fff"/><circle cx="6" cy="-1.5" r="4.2" fill="#fff"/><circle cx="-3.5" cy="-1" r="2.3" fill="#0f172a"/><circle cx="7" cy="-1" r="2.3" fill="#0f172a"/></svg></p>
+        <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener noreferrer">monkeyjump</a> <svg class="slime" aria-hidden="true"><use href="#slime"/></svg></p>
       </div>
     </div>
     <button id="mute" aria-pressed="false" aria-label="Mute" title="Mute (M)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="off" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="on" d="m17 9.5 5 5m0-5-5 5"/></svg>
     </button>
-    <button id="debug" aria-label="DevTools" title="DevTools" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>
-      <span>DevTools</span>
+    <button id="debug" aria-label="mj DevTools" title="mj DevTools" hidden>
+      <svg class="slime" aria-hidden="true"><use href="#slime"/></svg>
+      <span>mj DevTools</span>
     </button>
     <button id="expand" aria-pressed="false" aria-label="Expand" title="Expand (E)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/><path class="on" d="M13 5v6h6M13 11l7-7M11 19v-6H5M11 13l-7 7"/></svg>
@@ -439,7 +440,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <p class="touch"></p>
     <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys" hidden><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
     <button id="show-keyboard" hidden></button>
-    <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener noreferrer">monkeyjump</a> <svg class="slime" viewBox="-14 -11.5 28 21.5" aria-hidden="true"><path d="M-14 5C-14 -7 -8 -11.5 0 -11.5S14 -7 14 5C14 11.5 -14 11.5 -14 5Z" fill="#a6e22e"/><circle cx="-4.5" cy="-1.5" r="4.2" fill="#fff"/><circle cx="6" cy="-1.5" r="4.2" fill="#fff"/><circle cx="-3.5" cy="-1" r="2.3" fill="#0f172a"/><circle cx="7" cy="-1" r="2.3" fill="#0f172a"/></svg></p>
+    <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener noreferrer">monkeyjump</a> <svg class="slime" aria-hidden="true"><use href="#slime"/></svg></p>
   </div>
 </div>
 <script>
