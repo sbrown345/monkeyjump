@@ -21,4 +21,6 @@ mj run $T --peer $T "wait 500ms; press enter; 2: press down; wait 1s; tap 232 24
 
 To play both sides in a browser, run `mj web demos/tictactoe out/tictactoe.html` and open the page.
 
+To see what the two watches say to each other, run `mj web demos/tictactoe out/tictactoe.html --build --debug`, open the page and press **DevTools**. The **Game** tab shows the bytes on the radio, the board and the eight lines, as the chosen watch knows them.
+
 In the script above, watch 1 hosts and watch 2 joins, and X wins down the diagonal. The screenshot shows both watches.
