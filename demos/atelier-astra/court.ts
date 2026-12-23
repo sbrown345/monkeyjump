@@ -15,6 +15,11 @@ for (let y = -extent; y <= extent; y++) {
   }
 }
 
+// The view tables are cut into blocks of spots, so spots that are close together come one after another.
+const tile = 6;
+const tileOf = (v: number) => Math.floor((v * grid + extent) / tile);
+court.sort(([ax, ay], [bx, by]) => tileOf(ay) - tileOf(by) || tileOf(ax) - tileOf(bx));
+
 export function nearest(points: Vec[], x: number, y: number) {
   let best = -1, distance = Infinity;
   for (let i = 0; i < points.length; i++) {

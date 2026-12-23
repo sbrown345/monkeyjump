@@ -131,7 +131,9 @@ The time goes into Garmin's compiler. Find out which part before you change anyt
 | Where the numbers are | Build | App memory | On the watch |
 | --- | ---: | --- | --- |
 | Branching `(:extendedCode)` functions | 60 s | None | Nothing to load. Every lookup runs the branches |
-| `jsonData` resources, one per table | 14 s | The tables you hold, and about twice a table's size while it loads | `loadResource` at each change of table. How long that takes for a big table isn't measured, and mj charges the same for every size |
+| `jsonData` resources, one per table | 14 s | The tables you hold, and about twice a table's size while it loads | `loadResource` at each change of table, which holds up that frame: 6.6 ms for these |
+
+**A load takes about 4.4 ms, plus 3 ms for every 1,000 numbers**, on the fenix 9 Pro (firmware 8.26). mj charges that, so compare the frames where a table changes. Count the loads as well as their size. Atelier Astra first loaded 2,124 numbers at each of the 16 views of a camera turn, and its turning frames went from 27 to 43 ms on the watch. It now keeps a whole turn for a few nearby spots in one table, which makes two loads a turn.
 
 - **Choose JSON** when the app uses one table at a time, changes table rarely, has memory to spare and gets rebuilt often.
 - **Keep `(:extendedCode)`** when memory is tight, when lookups jump between tables within a frame, or when a hitch at a load would show. A slow build only costs you time, but an app that runs out of memory crashes.
@@ -139,4 +141,4 @@ The time goes into Garmin's compiler. Find out which part before you change anyt
 - **Don't drop `(:extendedCode)` to speed up the build.** All that code then counts against app memory, and the compiler refuses a big app.
 - **Returning an array literal from an extended function isn't a way out either.** It builds quickly, but the compiler stores the numbers in the data section, which counts against app memory from launch.
 
-To switch: put what one moment needs in one resource, so a change is one load. Set the old table to `[]` before you load the next. Generate both forms from the same numbers and compare every value. Then compare `memory` and p95 in `mj perf` before and after, and check the change of table on the watch. [Atelier Astra](https://github.com/sbrown345/monkeyjump/tree/main/demos/atelier-astra#tables-as-data) did this.
+To switch: cut the tables by what the app needs over the next second, not by how the data was made, so one load lasts many frames. Set the old table to `[]` before you load the next. Generate both forms from the same numbers and compare every value. Then compare `memory` and p95 in `mj perf` before and after, and check the change of table on the watch. [Atelier Astra](https://github.com/sbrown345/monkeyjump/tree/main/demos/atelier-astra#tables-as-data) did this.

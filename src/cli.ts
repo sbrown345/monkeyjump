@@ -127,6 +127,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  build|push speed --from PART leaves out earlier parts;
                                                  read --offline reuses the logs already pulled
   mj lab read cadence --from FILE [--write]      fit JPEG and Opus costs from paired frame data
+  mj lab read loads --from FILE [--write]        fit the cost of jsonData loads by size
 
 script steps (';' or newline separated):
   wait 2s | press enter|up|down|back|light [ms] | hold up 1s | tap X Y | swipe left

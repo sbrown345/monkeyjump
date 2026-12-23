@@ -224,6 +224,10 @@ export class Resources {
     return make(vm);
   }
 
+  jsonBytes(sym: number): number {
+    return this.jsonPayload(this.bySymbol.get(sym)!).length;
+  }
+
   // The constant container of a JSON resource.
   private jsonPayload(e: ResEntry): Uint8Array {
     const start = e.offset + 5;

@@ -7190,6 +7190,12 @@
       "us": 12.32,
       "source": "watch",
       "note": "sortGrid comparator.n32 4833 µs against packed.n32 2630 µs, less compare()'s four bytecodes, which mj charges as code; fenix9pro51mm probe 2026-12-21"
+    },
+    "Resource.json": {
+      "us": 2588,
+      "perByte": 0.6161,
+      "source": "watch",
+      "note": "Astra Test 2026-12-23: first loads of 24 jsonData arrays of 100 to 8000 Numbers, on top of WatchUi.loadResource. Loading the same one again straight away took a third to two thirds as long, which mj does not model."
     }
   },
   "fontPx": {

@@ -21,6 +21,7 @@ import { DEFAULT_DEVICE, loadProfile, type Cost } from "../sim/profile.ts";
 import { printProbeCompare, probeBuild, probeCli } from "../tools/probe.ts";
 import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
+import { fitJsonLoads } from "./loads.ts";
 import { fitFinger } from "./finger.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
 import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
@@ -689,13 +690,13 @@ function pick(ids: string[], crash: boolean, device: string): Experiment[] {
 export async function labCli(pos: string[], flags: Record<string, string | boolean>) {
   const device = (flags.device as string) ?? DEFAULT_DEVICE;
   const sub = pos[0] ?? "plan";
-  if (sub === "read" && pos[1] === "cadence") {
-    if (pos.length !== 2 || typeof flags.from !== "string") throw new Error("usage: mj lab read cadence --from FILE [--write] [--device ID]");
+  if (sub === "read" && (pos[1] === "cadence" || pos[1] === "loads")) {
+    if (pos.length !== 2 || typeof flags.from !== "string") throw new Error(`usage: mj lab read ${pos[1]} --from FILE [--write] [--device ID]`);
     const path = join(ROOT, "profiles", `${device}.json`);
     const profile = JSON.parse(readFileSync(path, "utf8"));
-    if (profile.device !== device || !profile.measuredOn?.firmware) throw new Error("cadence requires a measured profile for this device");
+    if (profile.device !== device || !profile.measuredOn?.firmware) throw new Error(`${pos[1]} requires a measured profile for this device`);
     const data: unknown = JSON.parse(readFileSync(flags.from, "utf8"));
-    const costs = fitCadence(data, device, profile.measuredOn.firmware, profile.costs);
+    const costs = (pos[1] === "cadence" ? fitCadence : fitJsonLoads)(data, device, profile.measuredOn.firmware, profile.costs);
     if (flags.write) {
       Object.assign(profile.costs, costs);
       writeFileSync(path, JSON.stringify(profile, null, 2));

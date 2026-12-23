@@ -32,7 +32,7 @@ interface Recipe {
 const RECIPES: Recipe[] = [
   { file: "SKILL.md", name: "doctor run", args: () => ["run", "fixtures/basic", "wait 1s"], exit: 0, shows: ["DONE"] },
   { file: "run-and-capture.md", name: "log and input", args: () => ["run", "fixtures/basic", "wait 1s; press enter; wait 500ms"], exit: 0,
-    shows: [/\[\s+133\d\.\d ms\] KEY 4/, "1881 ms watch time, 17 frames"] },
+    shows: [/\[\s+133\d\.\d ms\] KEY 4/, "1889 ms watch time, 17 frames"] },
   { file: "run-and-capture.md", name: "recording", args: () => ["record", "demos/raycrawl", out("walk.png"), "wait 1s; press enter; wait 1s; press down; wait 1s"], exit: 0,
     shows: ["recorded 40 frames (3.5 s watch time)"] },
   { file: "run-and-capture.md", name: "record cap counts every frame", args: () => ["record", "demos/raycrawl", out("cap.png"), "wait 1s; press enter; wait 1s; press down; wait 1s", "--frames", "20"], exit: 0,
@@ -45,7 +45,7 @@ const RECIPES: Recipe[] = [
     shows: ["select: no menu is open"] },
   { file: "run-and-capture.md", name: "perf", args: () => ["run", "fixtures/basic", "wait 1s; perf"], exit: 0, shows: ["frame ms p50 21.7 ", /measured|estimate/] },
   { file: "debugging.md", name: "watch, set, until, call", args: () => ["run", "fixtures/basic", "watch view.keys; wait 500ms; press enter; wait 300ms; press up; wait 300ms; inspect view; set view.keys 9; until view.keys == 9 1s; call Util.bump 2; inspect Util.counter"], exit: 0,
-    shows: ["watch view.keys = 0", /\[\s+83\d\.\d ms\] watch view.keys = 1/, /\[\s+128\d\.\d ms\] watch view.keys = 2/, "keys=2}", '"matched":true', '"result":"21"', '> inspect Util.counter: "7"'] },
+    shows: ["watch view.keys = 0", /\[\s+84\d\.\d ms\] watch view.keys = 1/, /\[\s+129\d\.\d ms\] watch view.keys = 2/, "keys=2}", '"matched":true', '"result":"21"', '> inspect Util.counter: "7"'] },
   { file: "debugging.md", name: "checkpoint and restore", args: () => ["run", "fixtures/basic", `wait 500ms; press enter; wait 300ms; checkpoint a ${out("a.json")}; press up; wait 300ms; inspect view; restore ${out("a.json")}; inspect view`], exit: 0,
     shows: ['lastKey=\\"key13\\", timer=Timer{…}, keys=2', 'lastKey=\\"key4\\", timer=Timer{…}, keys=1', /"checkpoint":"a","steps":3,"watchMs":(\d+\.?\d*)[\s\S]*"restored":[^\n]*"watchMs":\1/] },
   { file: "debugging.md", name: "break", args: () => ["run", "fixtures/basic", "break BasicApp.mc:144; relaunch 100ms; break"], exit: 0,

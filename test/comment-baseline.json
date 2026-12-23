@@ -1,5 +1,6 @@
 {
   "files": {
+    "demos/atelier-astra/court.ts": 1,
     "demos/atelier-astra/lookups.ts": 3,
     "demos/lantern-camera/source/Lantern.mc": 1,
     "demos/raycrawl/source/RayCrawl.mc": 25,
@@ -76,6 +77,7 @@
     "src/lab/finger.ts": 1,
     "src/lab/glow.ts": 1,
     "src/lab/lab.ts": 13,
+    "src/lab/loads.ts": 2,
     "src/lab/pool.ts": 11,
     "src/lab/size.ts": 5,
     "src/lab/speed.ts": 1,

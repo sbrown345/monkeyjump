@@ -126,7 +126,7 @@ export function emit(count: number, steps: number, strip: number, tables: Table[
   const lookups = viewLookups(tables.map(({ track, taps }) => ({
     track,
     taps: range(taps.length / 3).map((i) => taps[i * 3]! | (taps[i * 3 + 1]! << 10) | (taps[i * 3 + 2]! << 20)),
-  })));
+  })), steps);
   code.push(...lookups.code);
   lookup("cellAt", [cells]);
   lookup("location", [court.map(([x, y]) => (x * grid + extent) | ((y * grid + extent) << 8))]);

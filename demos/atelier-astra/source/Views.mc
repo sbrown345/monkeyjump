@@ -3067,29 +3067,37 @@ function pick(index as Number, v0 as Number, v1 as Number, v2 as Number, v3 as N
 
 const PLACES = 708;
 
-var trackKey as Number = -1;
+const BLOCK = 24;
+
+const BLOCKS = 30;
+
+var trackId as Number? = null;
 
 var trackTable as Array<Number> = [];
 
-function track(key as Number) as Array<Number> {
-    if (key != trackKey) {
+function track(key as Number, p as Number, column as Number) as Number {
+    var turn = key / ARC;
+    var step = key % ARC;
+    var block = turn * BLOCKS + p / BLOCK;
+    var id = step == 0 ? -1 - turn : block;
+    if (id != trackId) {
         trackTable = [];
-        trackTable = WatchUi.loadResource(trackId(key)) as Array<Number>;
-        trackKey = key;
+        trackTable = WatchUi.loadResource(step == 0 ? stopId(turn) : turnId(block)) as Array<Number>;
+        trackId = id;
     }
-    return trackTable;
+    return trackTable[step == 0 ? column * PLACES + p : (column * (ARC - 1) + step - 1) * BLOCK + p % BLOCK];
 }
 
 function visibility(key as Number, p as Number) as Number {
-    return track(key)[p];
+    return track(key, p, 0);
 }
 
 function mirror(key as Number, p as Number) as Number {
-    return track(key)[PLACES + p];
+    return track(key, p, 1);
 }
 
 function shadowClip(key as Number, p as Number) as Number {
-    return track(key)[PLACES * 2 + p];
+    return track(key, p, 2);
 }
 
 function tapCells(key as Number, index as Number) as Number {
@@ -3097,1156 +3105,1698 @@ function tapCells(key as Number, index as Number) as Number {
 }
 
 (:extendedCode)
-function trackId(key as Number) as ResourceId {
-    if (key < 96) {
-        if (key < 48) {
-            if (key < 24) {
-                if (key < 12) {
-                    if (key < 6) {
-                        if (key < 3) {
-                            if (key < 1) {
-                                return Rez.JsonData.Track0;
-                            }
-                            if (key < 2) {
-                                return Rez.JsonData.Track1;
-                            }
-                            return Rez.JsonData.Track2;
-                        }
-                        if (key < 4) {
-                            return Rez.JsonData.Track3;
-                        }
-                        if (key < 5) {
-                            return Rez.JsonData.Track4;
-                        }
-                        return Rez.JsonData.Track5;
-                    }
-                    if (key < 9) {
-                        if (key < 7) {
-                            return Rez.JsonData.Track6;
-                        }
-                        if (key < 8) {
-                            return Rez.JsonData.Track7;
-                        }
-                        return Rez.JsonData.Track8;
-                    }
-                    if (key < 10) {
-                        return Rez.JsonData.Track9;
-                    }
-                    if (key < 11) {
-                        return Rez.JsonData.Track10;
-                    }
-                    return Rez.JsonData.Track11;
-                }
-                if (key < 18) {
-                    if (key < 15) {
-                        if (key < 13) {
-                            return Rez.JsonData.Track12;
-                        }
-                        if (key < 14) {
-                            return Rez.JsonData.Track13;
-                        }
-                        return Rez.JsonData.Track14;
-                    }
-                    if (key < 16) {
-                        return Rez.JsonData.Track15;
-                    }
-                    if (key < 17) {
-                        return Rez.JsonData.Track16;
-                    }
-                    return Rez.JsonData.Track17;
-                }
-                if (key < 21) {
-                    if (key < 19) {
-                        return Rez.JsonData.Track18;
-                    }
-                    if (key < 20) {
-                        return Rez.JsonData.Track19;
-                    }
-                    return Rez.JsonData.Track20;
-                }
-                if (key < 22) {
-                    return Rez.JsonData.Track21;
-                }
-                if (key < 23) {
-                    return Rez.JsonData.Track22;
-                }
-                return Rez.JsonData.Track23;
+function stopId(i as Number) as ResourceId {
+    if (i < 6) {
+        if (i < 3) {
+            if (i < 1) {
+                return Rez.JsonData.Stop0;
             }
-            if (key < 36) {
-                if (key < 30) {
-                    if (key < 27) {
-                        if (key < 25) {
-                            return Rez.JsonData.Track24;
-                        }
-                        if (key < 26) {
-                            return Rez.JsonData.Track25;
-                        }
-                        return Rez.JsonData.Track26;
-                    }
-                    if (key < 28) {
-                        return Rez.JsonData.Track27;
-                    }
-                    if (key < 29) {
-                        return Rez.JsonData.Track28;
-                    }
-                    return Rez.JsonData.Track29;
-                }
-                if (key < 33) {
-                    if (key < 31) {
-                        return Rez.JsonData.Track30;
-                    }
-                    if (key < 32) {
-                        return Rez.JsonData.Track31;
-                    }
-                    return Rez.JsonData.Track32;
-                }
-                if (key < 34) {
-                    return Rez.JsonData.Track33;
-                }
-                if (key < 35) {
-                    return Rez.JsonData.Track34;
-                }
-                return Rez.JsonData.Track35;
+            if (i < 2) {
+                return Rez.JsonData.Stop1;
             }
-            if (key < 42) {
-                if (key < 39) {
-                    if (key < 37) {
-                        return Rez.JsonData.Track36;
-                    }
-                    if (key < 38) {
-                        return Rez.JsonData.Track37;
-                    }
-                    return Rez.JsonData.Track38;
-                }
-                if (key < 40) {
-                    return Rez.JsonData.Track39;
-                }
-                if (key < 41) {
-                    return Rez.JsonData.Track40;
-                }
-                return Rez.JsonData.Track41;
-            }
-            if (key < 45) {
-                if (key < 43) {
-                    return Rez.JsonData.Track42;
-                }
-                if (key < 44) {
-                    return Rez.JsonData.Track43;
-                }
-                return Rez.JsonData.Track44;
-            }
-            if (key < 46) {
-                return Rez.JsonData.Track45;
-            }
-            if (key < 47) {
-                return Rez.JsonData.Track46;
-            }
-            return Rez.JsonData.Track47;
+            return Rez.JsonData.Stop2;
         }
-        if (key < 72) {
-            if (key < 60) {
-                if (key < 54) {
-                    if (key < 51) {
-                        if (key < 49) {
-                            return Rez.JsonData.Track48;
-                        }
-                        if (key < 50) {
-                            return Rez.JsonData.Track49;
-                        }
-                        return Rez.JsonData.Track50;
-                    }
-                    if (key < 52) {
-                        return Rez.JsonData.Track51;
-                    }
-                    if (key < 53) {
-                        return Rez.JsonData.Track52;
-                    }
-                    return Rez.JsonData.Track53;
-                }
-                if (key < 57) {
-                    if (key < 55) {
-                        return Rez.JsonData.Track54;
-                    }
-                    if (key < 56) {
-                        return Rez.JsonData.Track55;
-                    }
-                    return Rez.JsonData.Track56;
-                }
-                if (key < 58) {
-                    return Rez.JsonData.Track57;
-                }
-                if (key < 59) {
-                    return Rez.JsonData.Track58;
-                }
-                return Rez.JsonData.Track59;
-            }
-            if (key < 66) {
-                if (key < 63) {
-                    if (key < 61) {
-                        return Rez.JsonData.Track60;
-                    }
-                    if (key < 62) {
-                        return Rez.JsonData.Track61;
-                    }
-                    return Rez.JsonData.Track62;
-                }
-                if (key < 64) {
-                    return Rez.JsonData.Track63;
-                }
-                if (key < 65) {
-                    return Rez.JsonData.Track64;
-                }
-                return Rez.JsonData.Track65;
-            }
-            if (key < 69) {
-                if (key < 67) {
-                    return Rez.JsonData.Track66;
-                }
-                if (key < 68) {
-                    return Rez.JsonData.Track67;
-                }
-                return Rez.JsonData.Track68;
-            }
-            if (key < 70) {
-                return Rez.JsonData.Track69;
-            }
-            if (key < 71) {
-                return Rez.JsonData.Track70;
-            }
-            return Rez.JsonData.Track71;
+        if (i < 4) {
+            return Rez.JsonData.Stop3;
         }
-        if (key < 84) {
-            if (key < 78) {
-                if (key < 75) {
-                    if (key < 73) {
-                        return Rez.JsonData.Track72;
-                    }
-                    if (key < 74) {
-                        return Rez.JsonData.Track73;
-                    }
-                    return Rez.JsonData.Track74;
-                }
-                if (key < 76) {
-                    return Rez.JsonData.Track75;
-                }
-                if (key < 77) {
-                    return Rez.JsonData.Track76;
-                }
-                return Rez.JsonData.Track77;
-            }
-            if (key < 81) {
-                if (key < 79) {
-                    return Rez.JsonData.Track78;
-                }
-                if (key < 80) {
-                    return Rez.JsonData.Track79;
-                }
-                return Rez.JsonData.Track80;
-            }
-            if (key < 82) {
-                return Rez.JsonData.Track81;
-            }
-            if (key < 83) {
-                return Rez.JsonData.Track82;
-            }
-            return Rez.JsonData.Track83;
+        if (i < 5) {
+            return Rez.JsonData.Stop4;
         }
-        if (key < 90) {
-            if (key < 87) {
-                if (key < 85) {
-                    return Rez.JsonData.Track84;
-                }
-                if (key < 86) {
-                    return Rez.JsonData.Track85;
-                }
-                return Rez.JsonData.Track86;
-            }
-            if (key < 88) {
-                return Rez.JsonData.Track87;
-            }
-            if (key < 89) {
-                return Rez.JsonData.Track88;
-            }
-            return Rez.JsonData.Track89;
-        }
-        if (key < 93) {
-            if (key < 91) {
-                return Rez.JsonData.Track90;
-            }
-            if (key < 92) {
-                return Rez.JsonData.Track91;
-            }
-            return Rez.JsonData.Track92;
-        }
-        if (key < 94) {
-            return Rez.JsonData.Track93;
-        }
-        if (key < 95) {
-            return Rez.JsonData.Track94;
-        }
-        return Rez.JsonData.Track95;
+        return Rez.JsonData.Stop5;
     }
-    if (key < 144) {
-        if (key < 120) {
-            if (key < 108) {
-                if (key < 102) {
-                    if (key < 99) {
-                        if (key < 97) {
-                            return Rez.JsonData.Track96;
-                        }
-                        if (key < 98) {
-                            return Rez.JsonData.Track97;
-                        }
-                        return Rez.JsonData.Track98;
-                    }
-                    if (key < 100) {
-                        return Rez.JsonData.Track99;
-                    }
-                    if (key < 101) {
-                        return Rez.JsonData.Track100;
-                    }
-                    return Rez.JsonData.Track101;
-                }
-                if (key < 105) {
-                    if (key < 103) {
-                        return Rez.JsonData.Track102;
-                    }
-                    if (key < 104) {
-                        return Rez.JsonData.Track103;
-                    }
-                    return Rez.JsonData.Track104;
-                }
-                if (key < 106) {
-                    return Rez.JsonData.Track105;
-                }
-                if (key < 107) {
-                    return Rez.JsonData.Track106;
-                }
-                return Rez.JsonData.Track107;
-            }
-            if (key < 114) {
-                if (key < 111) {
-                    if (key < 109) {
-                        return Rez.JsonData.Track108;
-                    }
-                    if (key < 110) {
-                        return Rez.JsonData.Track109;
-                    }
-                    return Rez.JsonData.Track110;
-                }
-                if (key < 112) {
-                    return Rez.JsonData.Track111;
-                }
-                if (key < 113) {
-                    return Rez.JsonData.Track112;
-                }
-                return Rez.JsonData.Track113;
-            }
-            if (key < 117) {
-                if (key < 115) {
-                    return Rez.JsonData.Track114;
-                }
-                if (key < 116) {
-                    return Rez.JsonData.Track115;
-                }
-                return Rez.JsonData.Track116;
-            }
-            if (key < 118) {
-                return Rez.JsonData.Track117;
-            }
-            if (key < 119) {
-                return Rez.JsonData.Track118;
-            }
-            return Rez.JsonData.Track119;
+    if (i < 9) {
+        if (i < 7) {
+            return Rez.JsonData.Stop6;
         }
-        if (key < 132) {
-            if (key < 126) {
-                if (key < 123) {
-                    if (key < 121) {
-                        return Rez.JsonData.Track120;
-                    }
-                    if (key < 122) {
-                        return Rez.JsonData.Track121;
-                    }
-                    return Rez.JsonData.Track122;
-                }
-                if (key < 124) {
-                    return Rez.JsonData.Track123;
-                }
-                if (key < 125) {
-                    return Rez.JsonData.Track124;
-                }
-                return Rez.JsonData.Track125;
-            }
-            if (key < 129) {
-                if (key < 127) {
-                    return Rez.JsonData.Track126;
-                }
-                if (key < 128) {
-                    return Rez.JsonData.Track127;
-                }
-                return Rez.JsonData.Track128;
-            }
-            if (key < 130) {
-                return Rez.JsonData.Track129;
-            }
-            if (key < 131) {
-                return Rez.JsonData.Track130;
-            }
-            return Rez.JsonData.Track131;
+        if (i < 8) {
+            return Rez.JsonData.Stop7;
         }
-        if (key < 138) {
-            if (key < 135) {
-                if (key < 133) {
-                    return Rez.JsonData.Track132;
-                }
-                if (key < 134) {
-                    return Rez.JsonData.Track133;
-                }
-                return Rez.JsonData.Track134;
-            }
-            if (key < 136) {
-                return Rez.JsonData.Track135;
-            }
-            if (key < 137) {
-                return Rez.JsonData.Track136;
-            }
-            return Rez.JsonData.Track137;
-        }
-        if (key < 141) {
-            if (key < 139) {
-                return Rez.JsonData.Track138;
-            }
-            if (key < 140) {
-                return Rez.JsonData.Track139;
-            }
-            return Rez.JsonData.Track140;
-        }
-        if (key < 142) {
-            return Rez.JsonData.Track141;
-        }
-        if (key < 143) {
-            return Rez.JsonData.Track142;
-        }
-        return Rez.JsonData.Track143;
+        return Rez.JsonData.Stop8;
     }
-    if (key < 168) {
-        if (key < 156) {
-            if (key < 150) {
-                if (key < 147) {
-                    if (key < 145) {
-                        return Rez.JsonData.Track144;
-                    }
-                    if (key < 146) {
-                        return Rez.JsonData.Track145;
-                    }
-                    return Rez.JsonData.Track146;
-                }
-                if (key < 148) {
-                    return Rez.JsonData.Track147;
-                }
-                if (key < 149) {
-                    return Rez.JsonData.Track148;
-                }
-                return Rez.JsonData.Track149;
-            }
-            if (key < 153) {
-                if (key < 151) {
-                    return Rez.JsonData.Track150;
-                }
-                if (key < 152) {
-                    return Rez.JsonData.Track151;
-                }
-                return Rez.JsonData.Track152;
-            }
-            if (key < 154) {
-                return Rez.JsonData.Track153;
-            }
-            if (key < 155) {
-                return Rez.JsonData.Track154;
-            }
-            return Rez.JsonData.Track155;
-        }
-        if (key < 162) {
-            if (key < 159) {
-                if (key < 157) {
-                    return Rez.JsonData.Track156;
-                }
-                if (key < 158) {
-                    return Rez.JsonData.Track157;
-                }
-                return Rez.JsonData.Track158;
-            }
-            if (key < 160) {
-                return Rez.JsonData.Track159;
-            }
-            if (key < 161) {
-                return Rez.JsonData.Track160;
-            }
-            return Rez.JsonData.Track161;
-        }
-        if (key < 165) {
-            if (key < 163) {
-                return Rez.JsonData.Track162;
-            }
-            if (key < 164) {
-                return Rez.JsonData.Track163;
-            }
-            return Rez.JsonData.Track164;
-        }
-        if (key < 166) {
-            return Rez.JsonData.Track165;
-        }
-        if (key < 167) {
-            return Rez.JsonData.Track166;
-        }
-        return Rez.JsonData.Track167;
+    if (i < 10) {
+        return Rez.JsonData.Stop9;
     }
-    if (key < 180) {
-        if (key < 174) {
-            if (key < 171) {
-                if (key < 169) {
-                    return Rez.JsonData.Track168;
-                }
-                if (key < 170) {
-                    return Rez.JsonData.Track169;
-                }
-                return Rez.JsonData.Track170;
-            }
-            if (key < 172) {
-                return Rez.JsonData.Track171;
-            }
-            if (key < 173) {
-                return Rez.JsonData.Track172;
-            }
-            return Rez.JsonData.Track173;
-        }
-        if (key < 177) {
-            if (key < 175) {
-                return Rez.JsonData.Track174;
-            }
-            if (key < 176) {
-                return Rez.JsonData.Track175;
-            }
-            return Rez.JsonData.Track176;
-        }
-        if (key < 178) {
-            return Rez.JsonData.Track177;
-        }
-        if (key < 179) {
-            return Rez.JsonData.Track178;
-        }
-        return Rez.JsonData.Track179;
+    if (i < 11) {
+        return Rez.JsonData.Stop10;
     }
-    if (key < 186) {
-        if (key < 183) {
-            if (key < 181) {
-                return Rez.JsonData.Track180;
-            }
-            if (key < 182) {
-                return Rez.JsonData.Track181;
-            }
-            return Rez.JsonData.Track182;
-        }
-        if (key < 184) {
-            return Rez.JsonData.Track183;
-        }
-        if (key < 185) {
-            return Rez.JsonData.Track184;
-        }
-        return Rez.JsonData.Track185;
-    }
-    if (key < 189) {
-        if (key < 187) {
-            return Rez.JsonData.Track186;
-        }
-        if (key < 188) {
-            return Rez.JsonData.Track187;
-        }
-        return Rez.JsonData.Track188;
-    }
-    if (key < 190) {
-        return Rez.JsonData.Track189;
-    }
-    if (key < 191) {
-        return Rez.JsonData.Track190;
-    }
-    return Rez.JsonData.Track191;
+    return Rez.JsonData.Stop11;
 }
 
 (:extendedCode)
-function tapsId(key as Number) as ResourceId {
-    if (key < 96) {
-        if (key < 48) {
-            if (key < 24) {
-                if (key < 12) {
-                    if (key < 6) {
-                        if (key < 3) {
-                            if (key < 1) {
+function turnId(i as Number) as ResourceId {
+    if (i < 180) {
+        if (i < 90) {
+            if (i < 45) {
+                if (i < 22) {
+                    if (i < 11) {
+                        if (i < 5) {
+                            if (i < 2) {
+                                if (i < 1) {
+                                    return Rez.JsonData.Turn0Block0;
+                                }
+                                return Rez.JsonData.Turn0Block1;
+                            }
+                            if (i < 3) {
+                                return Rez.JsonData.Turn0Block2;
+                            }
+                            if (i < 4) {
+                                return Rez.JsonData.Turn0Block3;
+                            }
+                            return Rez.JsonData.Turn0Block4;
+                        }
+                        if (i < 8) {
+                            if (i < 6) {
+                                return Rez.JsonData.Turn0Block5;
+                            }
+                            if (i < 7) {
+                                return Rez.JsonData.Turn0Block6;
+                            }
+                            return Rez.JsonData.Turn0Block7;
+                        }
+                        if (i < 9) {
+                            return Rez.JsonData.Turn0Block8;
+                        }
+                        if (i < 10) {
+                            return Rez.JsonData.Turn0Block9;
+                        }
+                        return Rez.JsonData.Turn0Block10;
+                    }
+                    if (i < 16) {
+                        if (i < 13) {
+                            if (i < 12) {
+                                return Rez.JsonData.Turn0Block11;
+                            }
+                            return Rez.JsonData.Turn0Block12;
+                        }
+                        if (i < 14) {
+                            return Rez.JsonData.Turn0Block13;
+                        }
+                        if (i < 15) {
+                            return Rez.JsonData.Turn0Block14;
+                        }
+                        return Rez.JsonData.Turn0Block15;
+                    }
+                    if (i < 19) {
+                        if (i < 17) {
+                            return Rez.JsonData.Turn0Block16;
+                        }
+                        if (i < 18) {
+                            return Rez.JsonData.Turn0Block17;
+                        }
+                        return Rez.JsonData.Turn0Block18;
+                    }
+                    if (i < 20) {
+                        return Rez.JsonData.Turn0Block19;
+                    }
+                    if (i < 21) {
+                        return Rez.JsonData.Turn0Block20;
+                    }
+                    return Rez.JsonData.Turn0Block21;
+                }
+                if (i < 33) {
+                    if (i < 27) {
+                        if (i < 24) {
+                            if (i < 23) {
+                                return Rez.JsonData.Turn0Block22;
+                            }
+                            return Rez.JsonData.Turn0Block23;
+                        }
+                        if (i < 25) {
+                            return Rez.JsonData.Turn0Block24;
+                        }
+                        if (i < 26) {
+                            return Rez.JsonData.Turn0Block25;
+                        }
+                        return Rez.JsonData.Turn0Block26;
+                    }
+                    if (i < 30) {
+                        if (i < 28) {
+                            return Rez.JsonData.Turn0Block27;
+                        }
+                        if (i < 29) {
+                            return Rez.JsonData.Turn0Block28;
+                        }
+                        return Rez.JsonData.Turn0Block29;
+                    }
+                    if (i < 31) {
+                        return Rez.JsonData.Turn1Block0;
+                    }
+                    if (i < 32) {
+                        return Rez.JsonData.Turn1Block1;
+                    }
+                    return Rez.JsonData.Turn1Block2;
+                }
+                if (i < 39) {
+                    if (i < 36) {
+                        if (i < 34) {
+                            return Rez.JsonData.Turn1Block3;
+                        }
+                        if (i < 35) {
+                            return Rez.JsonData.Turn1Block4;
+                        }
+                        return Rez.JsonData.Turn1Block5;
+                    }
+                    if (i < 37) {
+                        return Rez.JsonData.Turn1Block6;
+                    }
+                    if (i < 38) {
+                        return Rez.JsonData.Turn1Block7;
+                    }
+                    return Rez.JsonData.Turn1Block8;
+                }
+                if (i < 42) {
+                    if (i < 40) {
+                        return Rez.JsonData.Turn1Block9;
+                    }
+                    if (i < 41) {
+                        return Rez.JsonData.Turn1Block10;
+                    }
+                    return Rez.JsonData.Turn1Block11;
+                }
+                if (i < 43) {
+                    return Rez.JsonData.Turn1Block12;
+                }
+                if (i < 44) {
+                    return Rez.JsonData.Turn1Block13;
+                }
+                return Rez.JsonData.Turn1Block14;
+            }
+            if (i < 67) {
+                if (i < 56) {
+                    if (i < 50) {
+                        if (i < 47) {
+                            if (i < 46) {
+                                return Rez.JsonData.Turn1Block15;
+                            }
+                            return Rez.JsonData.Turn1Block16;
+                        }
+                        if (i < 48) {
+                            return Rez.JsonData.Turn1Block17;
+                        }
+                        if (i < 49) {
+                            return Rez.JsonData.Turn1Block18;
+                        }
+                        return Rez.JsonData.Turn1Block19;
+                    }
+                    if (i < 53) {
+                        if (i < 51) {
+                            return Rez.JsonData.Turn1Block20;
+                        }
+                        if (i < 52) {
+                            return Rez.JsonData.Turn1Block21;
+                        }
+                        return Rez.JsonData.Turn1Block22;
+                    }
+                    if (i < 54) {
+                        return Rez.JsonData.Turn1Block23;
+                    }
+                    if (i < 55) {
+                        return Rez.JsonData.Turn1Block24;
+                    }
+                    return Rez.JsonData.Turn1Block25;
+                }
+                if (i < 61) {
+                    if (i < 58) {
+                        if (i < 57) {
+                            return Rez.JsonData.Turn1Block26;
+                        }
+                        return Rez.JsonData.Turn1Block27;
+                    }
+                    if (i < 59) {
+                        return Rez.JsonData.Turn1Block28;
+                    }
+                    if (i < 60) {
+                        return Rez.JsonData.Turn1Block29;
+                    }
+                    return Rez.JsonData.Turn2Block0;
+                }
+                if (i < 64) {
+                    if (i < 62) {
+                        return Rez.JsonData.Turn2Block1;
+                    }
+                    if (i < 63) {
+                        return Rez.JsonData.Turn2Block2;
+                    }
+                    return Rez.JsonData.Turn2Block3;
+                }
+                if (i < 65) {
+                    return Rez.JsonData.Turn2Block4;
+                }
+                if (i < 66) {
+                    return Rez.JsonData.Turn2Block5;
+                }
+                return Rez.JsonData.Turn2Block6;
+            }
+            if (i < 78) {
+                if (i < 72) {
+                    if (i < 69) {
+                        if (i < 68) {
+                            return Rez.JsonData.Turn2Block7;
+                        }
+                        return Rez.JsonData.Turn2Block8;
+                    }
+                    if (i < 70) {
+                        return Rez.JsonData.Turn2Block9;
+                    }
+                    if (i < 71) {
+                        return Rez.JsonData.Turn2Block10;
+                    }
+                    return Rez.JsonData.Turn2Block11;
+                }
+                if (i < 75) {
+                    if (i < 73) {
+                        return Rez.JsonData.Turn2Block12;
+                    }
+                    if (i < 74) {
+                        return Rez.JsonData.Turn2Block13;
+                    }
+                    return Rez.JsonData.Turn2Block14;
+                }
+                if (i < 76) {
+                    return Rez.JsonData.Turn2Block15;
+                }
+                if (i < 77) {
+                    return Rez.JsonData.Turn2Block16;
+                }
+                return Rez.JsonData.Turn2Block17;
+            }
+            if (i < 84) {
+                if (i < 81) {
+                    if (i < 79) {
+                        return Rez.JsonData.Turn2Block18;
+                    }
+                    if (i < 80) {
+                        return Rez.JsonData.Turn2Block19;
+                    }
+                    return Rez.JsonData.Turn2Block20;
+                }
+                if (i < 82) {
+                    return Rez.JsonData.Turn2Block21;
+                }
+                if (i < 83) {
+                    return Rez.JsonData.Turn2Block22;
+                }
+                return Rez.JsonData.Turn2Block23;
+            }
+            if (i < 87) {
+                if (i < 85) {
+                    return Rez.JsonData.Turn2Block24;
+                }
+                if (i < 86) {
+                    return Rez.JsonData.Turn2Block25;
+                }
+                return Rez.JsonData.Turn2Block26;
+            }
+            if (i < 88) {
+                return Rez.JsonData.Turn2Block27;
+            }
+            if (i < 89) {
+                return Rez.JsonData.Turn2Block28;
+            }
+            return Rez.JsonData.Turn2Block29;
+        }
+        if (i < 135) {
+            if (i < 112) {
+                if (i < 101) {
+                    if (i < 95) {
+                        if (i < 92) {
+                            if (i < 91) {
+                                return Rez.JsonData.Turn3Block0;
+                            }
+                            return Rez.JsonData.Turn3Block1;
+                        }
+                        if (i < 93) {
+                            return Rez.JsonData.Turn3Block2;
+                        }
+                        if (i < 94) {
+                            return Rez.JsonData.Turn3Block3;
+                        }
+                        return Rez.JsonData.Turn3Block4;
+                    }
+                    if (i < 98) {
+                        if (i < 96) {
+                            return Rez.JsonData.Turn3Block5;
+                        }
+                        if (i < 97) {
+                            return Rez.JsonData.Turn3Block6;
+                        }
+                        return Rez.JsonData.Turn3Block7;
+                    }
+                    if (i < 99) {
+                        return Rez.JsonData.Turn3Block8;
+                    }
+                    if (i < 100) {
+                        return Rez.JsonData.Turn3Block9;
+                    }
+                    return Rez.JsonData.Turn3Block10;
+                }
+                if (i < 106) {
+                    if (i < 103) {
+                        if (i < 102) {
+                            return Rez.JsonData.Turn3Block11;
+                        }
+                        return Rez.JsonData.Turn3Block12;
+                    }
+                    if (i < 104) {
+                        return Rez.JsonData.Turn3Block13;
+                    }
+                    if (i < 105) {
+                        return Rez.JsonData.Turn3Block14;
+                    }
+                    return Rez.JsonData.Turn3Block15;
+                }
+                if (i < 109) {
+                    if (i < 107) {
+                        return Rez.JsonData.Turn3Block16;
+                    }
+                    if (i < 108) {
+                        return Rez.JsonData.Turn3Block17;
+                    }
+                    return Rez.JsonData.Turn3Block18;
+                }
+                if (i < 110) {
+                    return Rez.JsonData.Turn3Block19;
+                }
+                if (i < 111) {
+                    return Rez.JsonData.Turn3Block20;
+                }
+                return Rez.JsonData.Turn3Block21;
+            }
+            if (i < 123) {
+                if (i < 117) {
+                    if (i < 114) {
+                        if (i < 113) {
+                            return Rez.JsonData.Turn3Block22;
+                        }
+                        return Rez.JsonData.Turn3Block23;
+                    }
+                    if (i < 115) {
+                        return Rez.JsonData.Turn3Block24;
+                    }
+                    if (i < 116) {
+                        return Rez.JsonData.Turn3Block25;
+                    }
+                    return Rez.JsonData.Turn3Block26;
+                }
+                if (i < 120) {
+                    if (i < 118) {
+                        return Rez.JsonData.Turn3Block27;
+                    }
+                    if (i < 119) {
+                        return Rez.JsonData.Turn3Block28;
+                    }
+                    return Rez.JsonData.Turn3Block29;
+                }
+                if (i < 121) {
+                    return Rez.JsonData.Turn4Block0;
+                }
+                if (i < 122) {
+                    return Rez.JsonData.Turn4Block1;
+                }
+                return Rez.JsonData.Turn4Block2;
+            }
+            if (i < 129) {
+                if (i < 126) {
+                    if (i < 124) {
+                        return Rez.JsonData.Turn4Block3;
+                    }
+                    if (i < 125) {
+                        return Rez.JsonData.Turn4Block4;
+                    }
+                    return Rez.JsonData.Turn4Block5;
+                }
+                if (i < 127) {
+                    return Rez.JsonData.Turn4Block6;
+                }
+                if (i < 128) {
+                    return Rez.JsonData.Turn4Block7;
+                }
+                return Rez.JsonData.Turn4Block8;
+            }
+            if (i < 132) {
+                if (i < 130) {
+                    return Rez.JsonData.Turn4Block9;
+                }
+                if (i < 131) {
+                    return Rez.JsonData.Turn4Block10;
+                }
+                return Rez.JsonData.Turn4Block11;
+            }
+            if (i < 133) {
+                return Rez.JsonData.Turn4Block12;
+            }
+            if (i < 134) {
+                return Rez.JsonData.Turn4Block13;
+            }
+            return Rez.JsonData.Turn4Block14;
+        }
+        if (i < 157) {
+            if (i < 146) {
+                if (i < 140) {
+                    if (i < 137) {
+                        if (i < 136) {
+                            return Rez.JsonData.Turn4Block15;
+                        }
+                        return Rez.JsonData.Turn4Block16;
+                    }
+                    if (i < 138) {
+                        return Rez.JsonData.Turn4Block17;
+                    }
+                    if (i < 139) {
+                        return Rez.JsonData.Turn4Block18;
+                    }
+                    return Rez.JsonData.Turn4Block19;
+                }
+                if (i < 143) {
+                    if (i < 141) {
+                        return Rez.JsonData.Turn4Block20;
+                    }
+                    if (i < 142) {
+                        return Rez.JsonData.Turn4Block21;
+                    }
+                    return Rez.JsonData.Turn4Block22;
+                }
+                if (i < 144) {
+                    return Rez.JsonData.Turn4Block23;
+                }
+                if (i < 145) {
+                    return Rez.JsonData.Turn4Block24;
+                }
+                return Rez.JsonData.Turn4Block25;
+            }
+            if (i < 151) {
+                if (i < 148) {
+                    if (i < 147) {
+                        return Rez.JsonData.Turn4Block26;
+                    }
+                    return Rez.JsonData.Turn4Block27;
+                }
+                if (i < 149) {
+                    return Rez.JsonData.Turn4Block28;
+                }
+                if (i < 150) {
+                    return Rez.JsonData.Turn4Block29;
+                }
+                return Rez.JsonData.Turn5Block0;
+            }
+            if (i < 154) {
+                if (i < 152) {
+                    return Rez.JsonData.Turn5Block1;
+                }
+                if (i < 153) {
+                    return Rez.JsonData.Turn5Block2;
+                }
+                return Rez.JsonData.Turn5Block3;
+            }
+            if (i < 155) {
+                return Rez.JsonData.Turn5Block4;
+            }
+            if (i < 156) {
+                return Rez.JsonData.Turn5Block5;
+            }
+            return Rez.JsonData.Turn5Block6;
+        }
+        if (i < 168) {
+            if (i < 162) {
+                if (i < 159) {
+                    if (i < 158) {
+                        return Rez.JsonData.Turn5Block7;
+                    }
+                    return Rez.JsonData.Turn5Block8;
+                }
+                if (i < 160) {
+                    return Rez.JsonData.Turn5Block9;
+                }
+                if (i < 161) {
+                    return Rez.JsonData.Turn5Block10;
+                }
+                return Rez.JsonData.Turn5Block11;
+            }
+            if (i < 165) {
+                if (i < 163) {
+                    return Rez.JsonData.Turn5Block12;
+                }
+                if (i < 164) {
+                    return Rez.JsonData.Turn5Block13;
+                }
+                return Rez.JsonData.Turn5Block14;
+            }
+            if (i < 166) {
+                return Rez.JsonData.Turn5Block15;
+            }
+            if (i < 167) {
+                return Rez.JsonData.Turn5Block16;
+            }
+            return Rez.JsonData.Turn5Block17;
+        }
+        if (i < 174) {
+            if (i < 171) {
+                if (i < 169) {
+                    return Rez.JsonData.Turn5Block18;
+                }
+                if (i < 170) {
+                    return Rez.JsonData.Turn5Block19;
+                }
+                return Rez.JsonData.Turn5Block20;
+            }
+            if (i < 172) {
+                return Rez.JsonData.Turn5Block21;
+            }
+            if (i < 173) {
+                return Rez.JsonData.Turn5Block22;
+            }
+            return Rez.JsonData.Turn5Block23;
+        }
+        if (i < 177) {
+            if (i < 175) {
+                return Rez.JsonData.Turn5Block24;
+            }
+            if (i < 176) {
+                return Rez.JsonData.Turn5Block25;
+            }
+            return Rez.JsonData.Turn5Block26;
+        }
+        if (i < 178) {
+            return Rez.JsonData.Turn5Block27;
+        }
+        if (i < 179) {
+            return Rez.JsonData.Turn5Block28;
+        }
+        return Rez.JsonData.Turn5Block29;
+    }
+    if (i < 270) {
+        if (i < 225) {
+            if (i < 202) {
+                if (i < 191) {
+                    if (i < 185) {
+                        if (i < 182) {
+                            if (i < 181) {
+                                return Rez.JsonData.Turn6Block0;
+                            }
+                            return Rez.JsonData.Turn6Block1;
+                        }
+                        if (i < 183) {
+                            return Rez.JsonData.Turn6Block2;
+                        }
+                        if (i < 184) {
+                            return Rez.JsonData.Turn6Block3;
+                        }
+                        return Rez.JsonData.Turn6Block4;
+                    }
+                    if (i < 188) {
+                        if (i < 186) {
+                            return Rez.JsonData.Turn6Block5;
+                        }
+                        if (i < 187) {
+                            return Rez.JsonData.Turn6Block6;
+                        }
+                        return Rez.JsonData.Turn6Block7;
+                    }
+                    if (i < 189) {
+                        return Rez.JsonData.Turn6Block8;
+                    }
+                    if (i < 190) {
+                        return Rez.JsonData.Turn6Block9;
+                    }
+                    return Rez.JsonData.Turn6Block10;
+                }
+                if (i < 196) {
+                    if (i < 193) {
+                        if (i < 192) {
+                            return Rez.JsonData.Turn6Block11;
+                        }
+                        return Rez.JsonData.Turn6Block12;
+                    }
+                    if (i < 194) {
+                        return Rez.JsonData.Turn6Block13;
+                    }
+                    if (i < 195) {
+                        return Rez.JsonData.Turn6Block14;
+                    }
+                    return Rez.JsonData.Turn6Block15;
+                }
+                if (i < 199) {
+                    if (i < 197) {
+                        return Rez.JsonData.Turn6Block16;
+                    }
+                    if (i < 198) {
+                        return Rez.JsonData.Turn6Block17;
+                    }
+                    return Rez.JsonData.Turn6Block18;
+                }
+                if (i < 200) {
+                    return Rez.JsonData.Turn6Block19;
+                }
+                if (i < 201) {
+                    return Rez.JsonData.Turn6Block20;
+                }
+                return Rez.JsonData.Turn6Block21;
+            }
+            if (i < 213) {
+                if (i < 207) {
+                    if (i < 204) {
+                        if (i < 203) {
+                            return Rez.JsonData.Turn6Block22;
+                        }
+                        return Rez.JsonData.Turn6Block23;
+                    }
+                    if (i < 205) {
+                        return Rez.JsonData.Turn6Block24;
+                    }
+                    if (i < 206) {
+                        return Rez.JsonData.Turn6Block25;
+                    }
+                    return Rez.JsonData.Turn6Block26;
+                }
+                if (i < 210) {
+                    if (i < 208) {
+                        return Rez.JsonData.Turn6Block27;
+                    }
+                    if (i < 209) {
+                        return Rez.JsonData.Turn6Block28;
+                    }
+                    return Rez.JsonData.Turn6Block29;
+                }
+                if (i < 211) {
+                    return Rez.JsonData.Turn7Block0;
+                }
+                if (i < 212) {
+                    return Rez.JsonData.Turn7Block1;
+                }
+                return Rez.JsonData.Turn7Block2;
+            }
+            if (i < 219) {
+                if (i < 216) {
+                    if (i < 214) {
+                        return Rez.JsonData.Turn7Block3;
+                    }
+                    if (i < 215) {
+                        return Rez.JsonData.Turn7Block4;
+                    }
+                    return Rez.JsonData.Turn7Block5;
+                }
+                if (i < 217) {
+                    return Rez.JsonData.Turn7Block6;
+                }
+                if (i < 218) {
+                    return Rez.JsonData.Turn7Block7;
+                }
+                return Rez.JsonData.Turn7Block8;
+            }
+            if (i < 222) {
+                if (i < 220) {
+                    return Rez.JsonData.Turn7Block9;
+                }
+                if (i < 221) {
+                    return Rez.JsonData.Turn7Block10;
+                }
+                return Rez.JsonData.Turn7Block11;
+            }
+            if (i < 223) {
+                return Rez.JsonData.Turn7Block12;
+            }
+            if (i < 224) {
+                return Rez.JsonData.Turn7Block13;
+            }
+            return Rez.JsonData.Turn7Block14;
+        }
+        if (i < 247) {
+            if (i < 236) {
+                if (i < 230) {
+                    if (i < 227) {
+                        if (i < 226) {
+                            return Rez.JsonData.Turn7Block15;
+                        }
+                        return Rez.JsonData.Turn7Block16;
+                    }
+                    if (i < 228) {
+                        return Rez.JsonData.Turn7Block17;
+                    }
+                    if (i < 229) {
+                        return Rez.JsonData.Turn7Block18;
+                    }
+                    return Rez.JsonData.Turn7Block19;
+                }
+                if (i < 233) {
+                    if (i < 231) {
+                        return Rez.JsonData.Turn7Block20;
+                    }
+                    if (i < 232) {
+                        return Rez.JsonData.Turn7Block21;
+                    }
+                    return Rez.JsonData.Turn7Block22;
+                }
+                if (i < 234) {
+                    return Rez.JsonData.Turn7Block23;
+                }
+                if (i < 235) {
+                    return Rez.JsonData.Turn7Block24;
+                }
+                return Rez.JsonData.Turn7Block25;
+            }
+            if (i < 241) {
+                if (i < 238) {
+                    if (i < 237) {
+                        return Rez.JsonData.Turn7Block26;
+                    }
+                    return Rez.JsonData.Turn7Block27;
+                }
+                if (i < 239) {
+                    return Rez.JsonData.Turn7Block28;
+                }
+                if (i < 240) {
+                    return Rez.JsonData.Turn7Block29;
+                }
+                return Rez.JsonData.Turn8Block0;
+            }
+            if (i < 244) {
+                if (i < 242) {
+                    return Rez.JsonData.Turn8Block1;
+                }
+                if (i < 243) {
+                    return Rez.JsonData.Turn8Block2;
+                }
+                return Rez.JsonData.Turn8Block3;
+            }
+            if (i < 245) {
+                return Rez.JsonData.Turn8Block4;
+            }
+            if (i < 246) {
+                return Rez.JsonData.Turn8Block5;
+            }
+            return Rez.JsonData.Turn8Block6;
+        }
+        if (i < 258) {
+            if (i < 252) {
+                if (i < 249) {
+                    if (i < 248) {
+                        return Rez.JsonData.Turn8Block7;
+                    }
+                    return Rez.JsonData.Turn8Block8;
+                }
+                if (i < 250) {
+                    return Rez.JsonData.Turn8Block9;
+                }
+                if (i < 251) {
+                    return Rez.JsonData.Turn8Block10;
+                }
+                return Rez.JsonData.Turn8Block11;
+            }
+            if (i < 255) {
+                if (i < 253) {
+                    return Rez.JsonData.Turn8Block12;
+                }
+                if (i < 254) {
+                    return Rez.JsonData.Turn8Block13;
+                }
+                return Rez.JsonData.Turn8Block14;
+            }
+            if (i < 256) {
+                return Rez.JsonData.Turn8Block15;
+            }
+            if (i < 257) {
+                return Rez.JsonData.Turn8Block16;
+            }
+            return Rez.JsonData.Turn8Block17;
+        }
+        if (i < 264) {
+            if (i < 261) {
+                if (i < 259) {
+                    return Rez.JsonData.Turn8Block18;
+                }
+                if (i < 260) {
+                    return Rez.JsonData.Turn8Block19;
+                }
+                return Rez.JsonData.Turn8Block20;
+            }
+            if (i < 262) {
+                return Rez.JsonData.Turn8Block21;
+            }
+            if (i < 263) {
+                return Rez.JsonData.Turn8Block22;
+            }
+            return Rez.JsonData.Turn8Block23;
+        }
+        if (i < 267) {
+            if (i < 265) {
+                return Rez.JsonData.Turn8Block24;
+            }
+            if (i < 266) {
+                return Rez.JsonData.Turn8Block25;
+            }
+            return Rez.JsonData.Turn8Block26;
+        }
+        if (i < 268) {
+            return Rez.JsonData.Turn8Block27;
+        }
+        if (i < 269) {
+            return Rez.JsonData.Turn8Block28;
+        }
+        return Rez.JsonData.Turn8Block29;
+    }
+    if (i < 315) {
+        if (i < 292) {
+            if (i < 281) {
+                if (i < 275) {
+                    if (i < 272) {
+                        if (i < 271) {
+                            return Rez.JsonData.Turn9Block0;
+                        }
+                        return Rez.JsonData.Turn9Block1;
+                    }
+                    if (i < 273) {
+                        return Rez.JsonData.Turn9Block2;
+                    }
+                    if (i < 274) {
+                        return Rez.JsonData.Turn9Block3;
+                    }
+                    return Rez.JsonData.Turn9Block4;
+                }
+                if (i < 278) {
+                    if (i < 276) {
+                        return Rez.JsonData.Turn9Block5;
+                    }
+                    if (i < 277) {
+                        return Rez.JsonData.Turn9Block6;
+                    }
+                    return Rez.JsonData.Turn9Block7;
+                }
+                if (i < 279) {
+                    return Rez.JsonData.Turn9Block8;
+                }
+                if (i < 280) {
+                    return Rez.JsonData.Turn9Block9;
+                }
+                return Rez.JsonData.Turn9Block10;
+            }
+            if (i < 286) {
+                if (i < 283) {
+                    if (i < 282) {
+                        return Rez.JsonData.Turn9Block11;
+                    }
+                    return Rez.JsonData.Turn9Block12;
+                }
+                if (i < 284) {
+                    return Rez.JsonData.Turn9Block13;
+                }
+                if (i < 285) {
+                    return Rez.JsonData.Turn9Block14;
+                }
+                return Rez.JsonData.Turn9Block15;
+            }
+            if (i < 289) {
+                if (i < 287) {
+                    return Rez.JsonData.Turn9Block16;
+                }
+                if (i < 288) {
+                    return Rez.JsonData.Turn9Block17;
+                }
+                return Rez.JsonData.Turn9Block18;
+            }
+            if (i < 290) {
+                return Rez.JsonData.Turn9Block19;
+            }
+            if (i < 291) {
+                return Rez.JsonData.Turn9Block20;
+            }
+            return Rez.JsonData.Turn9Block21;
+        }
+        if (i < 303) {
+            if (i < 297) {
+                if (i < 294) {
+                    if (i < 293) {
+                        return Rez.JsonData.Turn9Block22;
+                    }
+                    return Rez.JsonData.Turn9Block23;
+                }
+                if (i < 295) {
+                    return Rez.JsonData.Turn9Block24;
+                }
+                if (i < 296) {
+                    return Rez.JsonData.Turn9Block25;
+                }
+                return Rez.JsonData.Turn9Block26;
+            }
+            if (i < 300) {
+                if (i < 298) {
+                    return Rez.JsonData.Turn9Block27;
+                }
+                if (i < 299) {
+                    return Rez.JsonData.Turn9Block28;
+                }
+                return Rez.JsonData.Turn9Block29;
+            }
+            if (i < 301) {
+                return Rez.JsonData.Turn10Block0;
+            }
+            if (i < 302) {
+                return Rez.JsonData.Turn10Block1;
+            }
+            return Rez.JsonData.Turn10Block2;
+        }
+        if (i < 309) {
+            if (i < 306) {
+                if (i < 304) {
+                    return Rez.JsonData.Turn10Block3;
+                }
+                if (i < 305) {
+                    return Rez.JsonData.Turn10Block4;
+                }
+                return Rez.JsonData.Turn10Block5;
+            }
+            if (i < 307) {
+                return Rez.JsonData.Turn10Block6;
+            }
+            if (i < 308) {
+                return Rez.JsonData.Turn10Block7;
+            }
+            return Rez.JsonData.Turn10Block8;
+        }
+        if (i < 312) {
+            if (i < 310) {
+                return Rez.JsonData.Turn10Block9;
+            }
+            if (i < 311) {
+                return Rez.JsonData.Turn10Block10;
+            }
+            return Rez.JsonData.Turn10Block11;
+        }
+        if (i < 313) {
+            return Rez.JsonData.Turn10Block12;
+        }
+        if (i < 314) {
+            return Rez.JsonData.Turn10Block13;
+        }
+        return Rez.JsonData.Turn10Block14;
+    }
+    if (i < 337) {
+        if (i < 326) {
+            if (i < 320) {
+                if (i < 317) {
+                    if (i < 316) {
+                        return Rez.JsonData.Turn10Block15;
+                    }
+                    return Rez.JsonData.Turn10Block16;
+                }
+                if (i < 318) {
+                    return Rez.JsonData.Turn10Block17;
+                }
+                if (i < 319) {
+                    return Rez.JsonData.Turn10Block18;
+                }
+                return Rez.JsonData.Turn10Block19;
+            }
+            if (i < 323) {
+                if (i < 321) {
+                    return Rez.JsonData.Turn10Block20;
+                }
+                if (i < 322) {
+                    return Rez.JsonData.Turn10Block21;
+                }
+                return Rez.JsonData.Turn10Block22;
+            }
+            if (i < 324) {
+                return Rez.JsonData.Turn10Block23;
+            }
+            if (i < 325) {
+                return Rez.JsonData.Turn10Block24;
+            }
+            return Rez.JsonData.Turn10Block25;
+        }
+        if (i < 331) {
+            if (i < 328) {
+                if (i < 327) {
+                    return Rez.JsonData.Turn10Block26;
+                }
+                return Rez.JsonData.Turn10Block27;
+            }
+            if (i < 329) {
+                return Rez.JsonData.Turn10Block28;
+            }
+            if (i < 330) {
+                return Rez.JsonData.Turn10Block29;
+            }
+            return Rez.JsonData.Turn11Block0;
+        }
+        if (i < 334) {
+            if (i < 332) {
+                return Rez.JsonData.Turn11Block1;
+            }
+            if (i < 333) {
+                return Rez.JsonData.Turn11Block2;
+            }
+            return Rez.JsonData.Turn11Block3;
+        }
+        if (i < 335) {
+            return Rez.JsonData.Turn11Block4;
+        }
+        if (i < 336) {
+            return Rez.JsonData.Turn11Block5;
+        }
+        return Rez.JsonData.Turn11Block6;
+    }
+    if (i < 348) {
+        if (i < 342) {
+            if (i < 339) {
+                if (i < 338) {
+                    return Rez.JsonData.Turn11Block7;
+                }
+                return Rez.JsonData.Turn11Block8;
+            }
+            if (i < 340) {
+                return Rez.JsonData.Turn11Block9;
+            }
+            if (i < 341) {
+                return Rez.JsonData.Turn11Block10;
+            }
+            return Rez.JsonData.Turn11Block11;
+        }
+        if (i < 345) {
+            if (i < 343) {
+                return Rez.JsonData.Turn11Block12;
+            }
+            if (i < 344) {
+                return Rez.JsonData.Turn11Block13;
+            }
+            return Rez.JsonData.Turn11Block14;
+        }
+        if (i < 346) {
+            return Rez.JsonData.Turn11Block15;
+        }
+        if (i < 347) {
+            return Rez.JsonData.Turn11Block16;
+        }
+        return Rez.JsonData.Turn11Block17;
+    }
+    if (i < 354) {
+        if (i < 351) {
+            if (i < 349) {
+                return Rez.JsonData.Turn11Block18;
+            }
+            if (i < 350) {
+                return Rez.JsonData.Turn11Block19;
+            }
+            return Rez.JsonData.Turn11Block20;
+        }
+        if (i < 352) {
+            return Rez.JsonData.Turn11Block21;
+        }
+        if (i < 353) {
+            return Rez.JsonData.Turn11Block22;
+        }
+        return Rez.JsonData.Turn11Block23;
+    }
+    if (i < 357) {
+        if (i < 355) {
+            return Rez.JsonData.Turn11Block24;
+        }
+        if (i < 356) {
+            return Rez.JsonData.Turn11Block25;
+        }
+        return Rez.JsonData.Turn11Block26;
+    }
+    if (i < 358) {
+        return Rez.JsonData.Turn11Block27;
+    }
+    if (i < 359) {
+        return Rez.JsonData.Turn11Block28;
+    }
+    return Rez.JsonData.Turn11Block29;
+}
+
+(:extendedCode)
+function tapsId(i as Number) as ResourceId {
+    if (i < 96) {
+        if (i < 48) {
+            if (i < 24) {
+                if (i < 12) {
+                    if (i < 6) {
+                        if (i < 3) {
+                            if (i < 1) {
                                 return Rez.JsonData.Taps0;
                             }
-                            if (key < 2) {
+                            if (i < 2) {
                                 return Rez.JsonData.Taps1;
                             }
                             return Rez.JsonData.Taps2;
                         }
-                        if (key < 4) {
+                        if (i < 4) {
                             return Rez.JsonData.Taps3;
                         }
-                        if (key < 5) {
+                        if (i < 5) {
                             return Rez.JsonData.Taps4;
                         }
                         return Rez.JsonData.Taps5;
                     }
-                    if (key < 9) {
-                        if (key < 7) {
+                    if (i < 9) {
+                        if (i < 7) {
                             return Rez.JsonData.Taps6;
                         }
-                        if (key < 8) {
+                        if (i < 8) {
                             return Rez.JsonData.Taps7;
                         }
                         return Rez.JsonData.Taps8;
                     }
-                    if (key < 10) {
+                    if (i < 10) {
                         return Rez.JsonData.Taps9;
                     }
-                    if (key < 11) {
+                    if (i < 11) {
                         return Rez.JsonData.Taps10;
                     }
                     return Rez.JsonData.Taps11;
                 }
-                if (key < 18) {
-                    if (key < 15) {
-                        if (key < 13) {
+                if (i < 18) {
+                    if (i < 15) {
+                        if (i < 13) {
                             return Rez.JsonData.Taps12;
                         }
-                        if (key < 14) {
+                        if (i < 14) {
                             return Rez.JsonData.Taps13;
                         }
                         return Rez.JsonData.Taps14;
                     }
-                    if (key < 16) {
+                    if (i < 16) {
                         return Rez.JsonData.Taps15;
                     }
-                    if (key < 17) {
+                    if (i < 17) {
                         return Rez.JsonData.Taps16;
                     }
                     return Rez.JsonData.Taps17;
                 }
-                if (key < 21) {
-                    if (key < 19) {
+                if (i < 21) {
+                    if (i < 19) {
                         return Rez.JsonData.Taps18;
                     }
-                    if (key < 20) {
+                    if (i < 20) {
                         return Rez.JsonData.Taps19;
                     }
                     return Rez.JsonData.Taps20;
                 }
-                if (key < 22) {
+                if (i < 22) {
                     return Rez.JsonData.Taps21;
                 }
-                if (key < 23) {
+                if (i < 23) {
                     return Rez.JsonData.Taps22;
                 }
                 return Rez.JsonData.Taps23;
             }
-            if (key < 36) {
-                if (key < 30) {
-                    if (key < 27) {
-                        if (key < 25) {
+            if (i < 36) {
+                if (i < 30) {
+                    if (i < 27) {
+                        if (i < 25) {
                             return Rez.JsonData.Taps24;
                         }
-                        if (key < 26) {
+                        if (i < 26) {
                             return Rez.JsonData.Taps25;
                         }
                         return Rez.JsonData.Taps26;
                     }
-                    if (key < 28) {
+                    if (i < 28) {
                         return Rez.JsonData.Taps27;
                     }
-                    if (key < 29) {
+                    if (i < 29) {
                         return Rez.JsonData.Taps28;
                     }
                     return Rez.JsonData.Taps29;
                 }
-                if (key < 33) {
-                    if (key < 31) {
+                if (i < 33) {
+                    if (i < 31) {
                         return Rez.JsonData.Taps30;
                     }
-                    if (key < 32) {
+                    if (i < 32) {
                         return Rez.JsonData.Taps31;
                     }
                     return Rez.JsonData.Taps32;
                 }
-                if (key < 34) {
+                if (i < 34) {
                     return Rez.JsonData.Taps33;
                 }
-                if (key < 35) {
+                if (i < 35) {
                     return Rez.JsonData.Taps34;
                 }
                 return Rez.JsonData.Taps35;
             }
-            if (key < 42) {
-                if (key < 39) {
-                    if (key < 37) {
+            if (i < 42) {
+                if (i < 39) {
+                    if (i < 37) {
                         return Rez.JsonData.Taps36;
                     }
-                    if (key < 38) {
+                    if (i < 38) {
                         return Rez.JsonData.Taps37;
                     }
                     return Rez.JsonData.Taps38;
                 }
-                if (key < 40) {
+                if (i < 40) {
                     return Rez.JsonData.Taps39;
                 }
-                if (key < 41) {
+                if (i < 41) {
                     return Rez.JsonData.Taps40;
                 }
                 return Rez.JsonData.Taps41;
             }
-            if (key < 45) {
-                if (key < 43) {
+            if (i < 45) {
+                if (i < 43) {
                     return Rez.JsonData.Taps42;
                 }
-                if (key < 44) {
+                if (i < 44) {
                     return Rez.JsonData.Taps43;
                 }
                 return Rez.JsonData.Taps44;
             }
-            if (key < 46) {
+            if (i < 46) {
                 return Rez.JsonData.Taps45;
             }
-            if (key < 47) {
+            if (i < 47) {
                 return Rez.JsonData.Taps46;
             }
             return Rez.JsonData.Taps47;
         }
-        if (key < 72) {
-            if (key < 60) {
-                if (key < 54) {
-                    if (key < 51) {
-                        if (key < 49) {
+        if (i < 72) {
+            if (i < 60) {
+                if (i < 54) {
+                    if (i < 51) {
+                        if (i < 49) {
                             return Rez.JsonData.Taps48;
                         }
-                        if (key < 50) {
+                        if (i < 50) {
                             return Rez.JsonData.Taps49;
                         }
                         return Rez.JsonData.Taps50;
                     }
-                    if (key < 52) {
+                    if (i < 52) {
                         return Rez.JsonData.Taps51;
                     }
-                    if (key < 53) {
+                    if (i < 53) {
                         return Rez.JsonData.Taps52;
                     }
                     return Rez.JsonData.Taps53;
                 }
-                if (key < 57) {
-                    if (key < 55) {
+                if (i < 57) {
+                    if (i < 55) {
                         return Rez.JsonData.Taps54;
                     }
-                    if (key < 56) {
+                    if (i < 56) {
                         return Rez.JsonData.Taps55;
                     }
                     return Rez.JsonData.Taps56;
                 }
-                if (key < 58) {
+                if (i < 58) {
                     return Rez.JsonData.Taps57;
                 }
-                if (key < 59) {
+                if (i < 59) {
                     return Rez.JsonData.Taps58;
                 }
                 return Rez.JsonData.Taps59;
             }
-            if (key < 66) {
-                if (key < 63) {
-                    if (key < 61) {
+            if (i < 66) {
+                if (i < 63) {
+                    if (i < 61) {
                         return Rez.JsonData.Taps60;
                     }
-                    if (key < 62) {
+                    if (i < 62) {
                         return Rez.JsonData.Taps61;
                     }
                     return Rez.JsonData.Taps62;
                 }
-                if (key < 64) {
+                if (i < 64) {
                     return Rez.JsonData.Taps63;
                 }
-                if (key < 65) {
+                if (i < 65) {
                     return Rez.JsonData.Taps64;
                 }
                 return Rez.JsonData.Taps65;
             }
-            if (key < 69) {
-                if (key < 67) {
+            if (i < 69) {
+                if (i < 67) {
                     return Rez.JsonData.Taps66;
                 }
-                if (key < 68) {
+                if (i < 68) {
                     return Rez.JsonData.Taps67;
                 }
                 return Rez.JsonData.Taps68;
             }
-            if (key < 70) {
+            if (i < 70) {
                 return Rez.JsonData.Taps69;
             }
-            if (key < 71) {
+            if (i < 71) {
                 return Rez.JsonData.Taps70;
             }
             return Rez.JsonData.Taps71;
         }
-        if (key < 84) {
-            if (key < 78) {
-                if (key < 75) {
-                    if (key < 73) {
+        if (i < 84) {
+            if (i < 78) {
+                if (i < 75) {
+                    if (i < 73) {
                         return Rez.JsonData.Taps72;
                     }
-                    if (key < 74) {
+                    if (i < 74) {
                         return Rez.JsonData.Taps73;
                     }
                     return Rez.JsonData.Taps74;
                 }
-                if (key < 76) {
+                if (i < 76) {
                     return Rez.JsonData.Taps75;
                 }
-                if (key < 77) {
+                if (i < 77) {
                     return Rez.JsonData.Taps76;
                 }
                 return Rez.JsonData.Taps77;
             }
-            if (key < 81) {
-                if (key < 79) {
+            if (i < 81) {
+                if (i < 79) {
                     return Rez.JsonData.Taps78;
                 }
-                if (key < 80) {
+                if (i < 80) {
                     return Rez.JsonData.Taps79;
                 }
                 return Rez.JsonData.Taps80;
             }
-            if (key < 82) {
+            if (i < 82) {
                 return Rez.JsonData.Taps81;
             }
-            if (key < 83) {
+            if (i < 83) {
                 return Rez.JsonData.Taps82;
             }
             return Rez.JsonData.Taps83;
         }
-        if (key < 90) {
-            if (key < 87) {
-                if (key < 85) {
+        if (i < 90) {
+            if (i < 87) {
+                if (i < 85) {
                     return Rez.JsonData.Taps84;
                 }
-                if (key < 86) {
+                if (i < 86) {
                     return Rez.JsonData.Taps85;
                 }
                 return Rez.JsonData.Taps86;
             }
-            if (key < 88) {
+            if (i < 88) {
                 return Rez.JsonData.Taps87;
             }
-            if (key < 89) {
+            if (i < 89) {
                 return Rez.JsonData.Taps88;
             }
             return Rez.JsonData.Taps89;
         }
-        if (key < 93) {
-            if (key < 91) {
+        if (i < 93) {
+            if (i < 91) {
                 return Rez.JsonData.Taps90;
             }
-            if (key < 92) {
+            if (i < 92) {
                 return Rez.JsonData.Taps91;
             }
             return Rez.JsonData.Taps92;
         }
-        if (key < 94) {
+        if (i < 94) {
             return Rez.JsonData.Taps93;
         }
-        if (key < 95) {
+        if (i < 95) {
             return Rez.JsonData.Taps94;
         }
         return Rez.JsonData.Taps95;
     }
-    if (key < 144) {
-        if (key < 120) {
-            if (key < 108) {
-                if (key < 102) {
-                    if (key < 99) {
-                        if (key < 97) {
+    if (i < 144) {
+        if (i < 120) {
+            if (i < 108) {
+                if (i < 102) {
+                    if (i < 99) {
+                        if (i < 97) {
                             return Rez.JsonData.Taps96;
                         }
-                        if (key < 98) {
+                        if (i < 98) {
                             return Rez.JsonData.Taps97;
                         }
                         return Rez.JsonData.Taps98;
                     }
-                    if (key < 100) {
+                    if (i < 100) {
                         return Rez.JsonData.Taps99;
                     }
-                    if (key < 101) {
+                    if (i < 101) {
                         return Rez.JsonData.Taps100;
                     }
                     return Rez.JsonData.Taps101;
                 }
-                if (key < 105) {
-                    if (key < 103) {
+                if (i < 105) {
+                    if (i < 103) {
                         return Rez.JsonData.Taps102;
                     }
-                    if (key < 104) {
+                    if (i < 104) {
                         return Rez.JsonData.Taps103;
                     }
                     return Rez.JsonData.Taps104;
                 }
-                if (key < 106) {
+                if (i < 106) {
                     return Rez.JsonData.Taps105;
                 }
-                if (key < 107) {
+                if (i < 107) {
                     return Rez.JsonData.Taps106;
                 }
                 return Rez.JsonData.Taps107;
             }
-            if (key < 114) {
-                if (key < 111) {
-                    if (key < 109) {
+            if (i < 114) {
+                if (i < 111) {
+                    if (i < 109) {
                         return Rez.JsonData.Taps108;
                     }
-                    if (key < 110) {
+                    if (i < 110) {
                         return Rez.JsonData.Taps109;
                     }
                     return Rez.JsonData.Taps110;
                 }
-                if (key < 112) {
+                if (i < 112) {
                     return Rez.JsonData.Taps111;
                 }
-                if (key < 113) {
+                if (i < 113) {
                     return Rez.JsonData.Taps112;
                 }
                 return Rez.JsonData.Taps113;
             }
-            if (key < 117) {
-                if (key < 115) {
+            if (i < 117) {
+                if (i < 115) {
                     return Rez.JsonData.Taps114;
                 }
-                if (key < 116) {
+                if (i < 116) {
                     return Rez.JsonData.Taps115;
                 }
                 return Rez.JsonData.Taps116;
             }
-            if (key < 118) {
+            if (i < 118) {
                 return Rez.JsonData.Taps117;
             }
-            if (key < 119) {
+            if (i < 119) {
                 return Rez.JsonData.Taps118;
             }
             return Rez.JsonData.Taps119;
         }
-        if (key < 132) {
-            if (key < 126) {
-                if (key < 123) {
-                    if (key < 121) {
+        if (i < 132) {
+            if (i < 126) {
+                if (i < 123) {
+                    if (i < 121) {
                         return Rez.JsonData.Taps120;
                     }
-                    if (key < 122) {
+                    if (i < 122) {
                         return Rez.JsonData.Taps121;
                     }
                     return Rez.JsonData.Taps122;
                 }
-                if (key < 124) {
+                if (i < 124) {
                     return Rez.JsonData.Taps123;
                 }
-                if (key < 125) {
+                if (i < 125) {
                     return Rez.JsonData.Taps124;
                 }
                 return Rez.JsonData.Taps125;
             }
-            if (key < 129) {
-                if (key < 127) {
+            if (i < 129) {
+                if (i < 127) {
                     return Rez.JsonData.Taps126;
                 }
-                if (key < 128) {
+                if (i < 128) {
                     return Rez.JsonData.Taps127;
                 }
                 return Rez.JsonData.Taps128;
             }
-            if (key < 130) {
+            if (i < 130) {
                 return Rez.JsonData.Taps129;
             }
-            if (key < 131) {
+            if (i < 131) {
                 return Rez.JsonData.Taps130;
             }
             return Rez.JsonData.Taps131;
         }
-        if (key < 138) {
-            if (key < 135) {
-                if (key < 133) {
+        if (i < 138) {
+            if (i < 135) {
+                if (i < 133) {
                     return Rez.JsonData.Taps132;
                 }
-                if (key < 134) {
+                if (i < 134) {
                     return Rez.JsonData.Taps133;
                 }
                 return Rez.JsonData.Taps134;
             }
-            if (key < 136) {
+            if (i < 136) {
                 return Rez.JsonData.Taps135;
             }
-            if (key < 137) {
+            if (i < 137) {
                 return Rez.JsonData.Taps136;
             }
             return Rez.JsonData.Taps137;
         }
-        if (key < 141) {
-            if (key < 139) {
+        if (i < 141) {
+            if (i < 139) {
                 return Rez.JsonData.Taps138;
             }
-            if (key < 140) {
+            if (i < 140) {
                 return Rez.JsonData.Taps139;
             }
             return Rez.JsonData.Taps140;
         }
-        if (key < 142) {
+        if (i < 142) {
             return Rez.JsonData.Taps141;
         }
-        if (key < 143) {
+        if (i < 143) {
             return Rez.JsonData.Taps142;
         }
         return Rez.JsonData.Taps143;
     }
-    if (key < 168) {
-        if (key < 156) {
-            if (key < 150) {
-                if (key < 147) {
-                    if (key < 145) {
+    if (i < 168) {
+        if (i < 156) {
+            if (i < 150) {
+                if (i < 147) {
+                    if (i < 145) {
                         return Rez.JsonData.Taps144;
                     }
-                    if (key < 146) {
+                    if (i < 146) {
                         return Rez.JsonData.Taps145;
                     }
                     return Rez.JsonData.Taps146;
                 }
-                if (key < 148) {
+                if (i < 148) {
                     return Rez.JsonData.Taps147;
                 }
-                if (key < 149) {
+                if (i < 149) {
                     return Rez.JsonData.Taps148;
                 }
                 return Rez.JsonData.Taps149;
             }
-            if (key < 153) {
-                if (key < 151) {
+            if (i < 153) {
+                if (i < 151) {
                     return Rez.JsonData.Taps150;
                 }
-                if (key < 152) {
+                if (i < 152) {
                     return Rez.JsonData.Taps151;
                 }
                 return Rez.JsonData.Taps152;
             }
-            if (key < 154) {
+            if (i < 154) {
                 return Rez.JsonData.Taps153;
             }
-            if (key < 155) {
+            if (i < 155) {
                 return Rez.JsonData.Taps154;
             }
             return Rez.JsonData.Taps155;
         }
-        if (key < 162) {
-            if (key < 159) {
-                if (key < 157) {
+        if (i < 162) {
+            if (i < 159) {
+                if (i < 157) {
                     return Rez.JsonData.Taps156;
                 }
-                if (key < 158) {
+                if (i < 158) {
                     return Rez.JsonData.Taps157;
                 }
                 return Rez.JsonData.Taps158;
             }
-            if (key < 160) {
+            if (i < 160) {
                 return Rez.JsonData.Taps159;
             }
-            if (key < 161) {
+            if (i < 161) {
                 return Rez.JsonData.Taps160;
             }
             return Rez.JsonData.Taps161;
         }
-        if (key < 165) {
-            if (key < 163) {
+        if (i < 165) {
+            if (i < 163) {
                 return Rez.JsonData.Taps162;
             }
-            if (key < 164) {
+            if (i < 164) {
                 return Rez.JsonData.Taps163;
             }
             return Rez.JsonData.Taps164;
         }
-        if (key < 166) {
+        if (i < 166) {
             return Rez.JsonData.Taps165;
         }
-        if (key < 167) {
+        if (i < 167) {
             return Rez.JsonData.Taps166;
         }
         return Rez.JsonData.Taps167;
     }
-    if (key < 180) {
-        if (key < 174) {
-            if (key < 171) {
-                if (key < 169) {
+    if (i < 180) {
+        if (i < 174) {
+            if (i < 171) {
+                if (i < 169) {
                     return Rez.JsonData.Taps168;
                 }
-                if (key < 170) {
+                if (i < 170) {
                     return Rez.JsonData.Taps169;
                 }
                 return Rez.JsonData.Taps170;
             }
-            if (key < 172) {
+            if (i < 172) {
                 return Rez.JsonData.Taps171;
             }
-            if (key < 173) {
+            if (i < 173) {
                 return Rez.JsonData.Taps172;
             }
             return Rez.JsonData.Taps173;
         }
-        if (key < 177) {
-            if (key < 175) {
+        if (i < 177) {
+            if (i < 175) {
                 return Rez.JsonData.Taps174;
             }
-            if (key < 176) {
+            if (i < 176) {
                 return Rez.JsonData.Taps175;
             }
             return Rez.JsonData.Taps176;
         }
-        if (key < 178) {
+        if (i < 178) {
             return Rez.JsonData.Taps177;
         }
-        if (key < 179) {
+        if (i < 179) {
             return Rez.JsonData.Taps178;
         }
         return Rez.JsonData.Taps179;
     }
-    if (key < 186) {
-        if (key < 183) {
-            if (key < 181) {
+    if (i < 186) {
+        if (i < 183) {
+            if (i < 181) {
                 return Rez.JsonData.Taps180;
             }
-            if (key < 182) {
+            if (i < 182) {
                 return Rez.JsonData.Taps181;
             }
             return Rez.JsonData.Taps182;
         }
-        if (key < 184) {
+        if (i < 184) {
             return Rez.JsonData.Taps183;
         }
-        if (key < 185) {
+        if (i < 185) {
             return Rez.JsonData.Taps184;
         }
         return Rez.JsonData.Taps185;
     }
-    if (key < 189) {
-        if (key < 187) {
+    if (i < 189) {
+        if (i < 187) {
             return Rez.JsonData.Taps186;
         }
-        if (key < 188) {
+        if (i < 188) {
             return Rez.JsonData.Taps187;
         }
         return Rez.JsonData.Taps188;
     }
-    if (key < 190) {
+    if (i < 190) {
         return Rez.JsonData.Taps189;
     }
-    if (key < 191) {
+    if (i < 191) {
         return Rez.JsonData.Taps190;
     }
     return Rez.JsonData.Taps191;
@@ -4266,223 +4816,223 @@ function cellAt0(block as Number, index as Number) as Number {
                     if (block < 4) {
                         if (block < 2) {
                             if (block < 1) {
-                                return pick(index, 105, 105, 82, 82, 82, 82, 82, 82, 82, 46, 46, 46, 46, 46, 0, 0);
+                                return pick(index, 40, 40, 35, 35, 35, 35, 35, 35, 35, 30, 30, 30, 30, 30, 0, 0);
                             }
-                            return pick(index, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 4, 4, 4, 4, 4);
+                            return pick(index, 0, 0, 0, 0, 0, 0, 0, 1, 12, 13, 14, 14, 14, 14, 14, 14);
                         }
                         if (block < 3) {
-                            return pick(index, 4, 4, 4, 62, 62, 62, 62, 62, 104, 104, 104, 104, 104, 104, 104, 129);
+                            return pick(index, 14, 14, 14, 112, 112, 112, 112, 112, 122, 122, 122, 122, 122, 122, 122, 129);
                         }
-                        return pick(index, 129, 130, 105, 105, 82, 82, 82, 82, 82, 82, 82, 46, 46, 46, 46, 46);
+                        return pick(index, 129, 130, 40, 40, 35, 35, 35, 35, 35, 35, 35, 30, 30, 30, 30, 30);
                     }
                     if (block < 6) {
                         if (block < 5) {
-                            return pick(index, 5, 5, 5, 5, 5, 5, 5, 5, 6, 7, 8, 9, 9, 9, 9, 9);
+                            return pick(index, 2, 2, 2, 2, 2, 2, 2, 2, 3, 15, 16, 17, 17, 17, 17, 17);
                         }
-                        return pick(index, 9, 9, 9, 62, 62, 62, 62, 62, 104, 104, 104, 104, 104, 104, 104, 129);
+                        return pick(index, 17, 17, 17, 112, 112, 112, 112, 112, 122, 122, 122, 122, 122, 122, 122, 129);
                     }
                     if (block < 7) {
-                        return pick(index, 129, 156, 130, 130, 105, 105, 82, 82, 82, 82, 82, 82, 46, 46, 46, 46);
+                        return pick(index, 129, 218, 130, 130, 40, 40, 35, 35, 35, 35, 35, 35, 30, 30, 30, 30);
                     }
                     if (block < 8) {
-                        return pick(index, 46, 46, 35, 10, 10, 10, 10, 10, 10, 11, 12, 13, 14, 14, 14, 14);
+                        return pick(index, 30, 30, 48, 4, 4, 4, 4, 4, 4, 5, 18, 19, 20, 20, 20, 20);
                     }
-                    return pick(index, 14, 14, 45, 62, 62, 62, 62, 62, 62, 104, 104, 104, 104, 104, 104, 129);
+                    return pick(index, 20, 20, 85, 112, 112, 112, 112, 112, 112, 122, 122, 122, 122, 122, 122, 129);
                 }
                 if (block < 13) {
                     if (block < 11) {
                         if (block < 10) {
-                            return pick(index, 129, 156, 156, 157, 130, 130, 105, 105, 82, 82, 82, 82, 82, 82, 46, 46);
+                            return pick(index, 129, 218, 218, 131, 130, 130, 40, 40, 35, 35, 35, 35, 35, 35, 30, 30);
                         }
-                        return pick(index, 46, 46, 46, 35, 35, 15, 15, 15, 15, 15, 16, 17, 18, 19, 19, 19);
+                        return pick(index, 30, 30, 30, 48, 48, 6, 6, 6, 6, 6, 7, 21, 22, 23, 23, 23);
                     }
                     if (block < 12) {
-                        return pick(index, 19, 19, 45, 45, 62, 62, 62, 62, 62, 104, 104, 104, 104, 104, 104, 129);
+                        return pick(index, 23, 23, 85, 85, 112, 112, 112, 112, 112, 122, 122, 122, 122, 122, 122, 129);
                     }
-                    return pick(index, 129, 156, 156, 176, 157, 157, 130, 130, 105, 105, 82, 82, 82, 82, 82, 82);
+                    return pick(index, 129, 218, 218, 221, 131, 131, 130, 130, 40, 40, 35, 35, 35, 35, 35, 35);
                 }
                 if (block < 15) {
                     if (block < 14) {
-                        return pick(index, 46, 46, 46, 46, 46, 35, 35, 20, 20, 20, 20, 21, 22, 23, 24, 24);
+                        return pick(index, 30, 30, 30, 30, 30, 48, 48, 8, 8, 8, 8, 9, 24, 25, 26, 26);
                     }
-                    return pick(index, 24, 24, 45, 45, 62, 62, 62, 62, 62, 104, 104, 104, 104, 104, 104, 129);
+                    return pick(index, 26, 26, 85, 85, 112, 112, 112, 112, 112, 122, 122, 122, 122, 122, 122, 129);
                 }
                 if (block < 16) {
-                    return pick(index, 129, 156, 156, 176, 176, 157, 157, 157, 130, 130, 105, 105, 82, 82, 82, 82);
+                    return pick(index, 129, 218, 218, 221, 221, 131, 131, 131, 130, 130, 40, 40, 35, 35, 35, 35);
                 }
                 if (block < 17) {
-                    return pick(index, 82, 46, 46, 46, 46, 46, 35, 35, 35, 25, 25, 25, 26, 27, 28, 29);
+                    return pick(index, 35, 30, 30, 30, 30, 30, 48, 48, 48, 10, 10, 10, 11, 27, 28, 29);
                 }
-                return pick(index, 29, 29, 45, 45, 45, 62, 62, 62, 62, 62, 104, 104, 104, 104, 104, 129);
+                return pick(index, 29, 29, 85, 85, 85, 112, 112, 112, 112, 112, 122, 122, 122, 122, 122, 129);
             }
             if (block < 27) {
                 if (block < 22) {
                     if (block < 20) {
                         if (block < 19) {
-                            return pick(index, 129, 156, 156, 176, 176, 176, 157, 157, 157, 157, 130, 130, 105, 105, 82, 82);
+                            return pick(index, 129, 218, 218, 221, 221, 221, 131, 131, 131, 131, 130, 130, 40, 40, 35, 35);
                         }
-                        return pick(index, 82, 82, 82, 46, 46, 46, 46, 47, 35, 35, 36, 30, 30, 31, 32, 33);
+                        return pick(index, 35, 35, 35, 30, 30, 30, 30, 31, 48, 48, 49, 46, 46, 47, 77, 78);
                     }
                     if (block < 21) {
-                        return pick(index, 34, 34, 44, 45, 45, 61, 62, 62, 62, 62, 104, 104, 104, 104, 104, 129);
+                        return pick(index, 79, 79, 84, 85, 85, 111, 112, 112, 112, 112, 122, 122, 122, 122, 122, 129);
                     }
-                    return pick(index, 129, 156, 156, 176, 176, 176, 176, 157, 157, 157, 157, 157, 130, 130, 105, 105);
+                    return pick(index, 129, 218, 218, 221, 221, 221, 221, 131, 131, 131, 131, 131, 130, 130, 40, 40);
                 }
                 if (block < 24) {
                     if (block < 23) {
-                        return pick(index, 82, 82, 82, 82, 63, 46, 46, 46, 47, 35, 35, 36, 37, 38, 39, 40);
+                        return pick(index, 35, 35, 35, 35, 32, 30, 30, 30, 31, 48, 48, 49, 50, 51, 52, 80);
                     }
-                    return pick(index, 41, 42, 43, 44, 45, 45, 61, 62, 62, 62, 81, 104, 104, 104, 104, 129);
+                    return pick(index, 81, 82, 83, 84, 85, 85, 111, 112, 112, 112, 116, 122, 122, 122, 122, 129);
                 }
                 if (block < 25) {
-                    return pick(index, 129, 156, 156, 176, 176, 176, 176, 176, 157, 157, 157, 157, 157, 157, 130, 130);
+                    return pick(index, 129, 218, 218, 221, 221, 221, 221, 221, 131, 131, 131, 131, 131, 131, 130, 130);
                 }
                 if (block < 26) {
-                    return pick(index, 105, 105, 82, 82, 82, 82, 63, 46, 46, 47, 48, 49, 50, 51, 52, 53);
+                    return pick(index, 40, 40, 35, 35, 35, 35, 32, 30, 30, 31, 53, 54, 55, 56, 57, 58);
                 }
-                return pick(index, 54, 55, 56, 57, 58, 59, 60, 61, 62, 62, 81, 104, 104, 104, 104, 129);
+                return pick(index, 86, 87, 88, 89, 90, 91, 110, 111, 112, 112, 116, 122, 122, 122, 122, 129);
             }
             if (block < 32) {
                 if (block < 29) {
                     if (block < 28) {
-                        return pick(index, 129, 156, 156, 176, 176, 176, 176, 176, 176, 209, 157, 157, 157, 157, 157, 157);
+                        return pick(index, 129, 218, 218, 221, 221, 221, 221, 221, 221, 138, 131, 131, 131, 131, 131, 131);
                     }
-                    return pick(index, 130, 130, 105, 105, 82, 82, 82, 63, 63, 64, 65, 66, 67, 68, 69, 70);
+                    return pick(index, 130, 130, 40, 40, 35, 35, 35, 32, 32, 33, 34, 59, 60, 61, 62, 63);
                 }
                 if (block < 30) {
-                    return pick(index, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 81, 104, 104, 104, 129);
+                    return pick(index, 64, 92, 93, 94, 95, 96, 97, 113, 114, 115, 116, 116, 122, 122, 122, 129);
                 }
                 if (block < 31) {
-                    return pick(index, 129, 156, 156, 176, 176, 176, 176, 176, 176, 224, 209, 209, 209, 157, 157, 157);
+                    return pick(index, 129, 218, 218, 221, 221, 221, 221, 221, 221, 233, 138, 138, 138, 131, 131, 131);
                 }
-                return pick(index, 157, 157, 130, 130, 105, 105, 82, 82, 83, 84, 85, 86, 87, 88, 89, 90);
+                return pick(index, 131, 131, 130, 130, 40, 40, 35, 35, 36, 37, 38, 39, 65, 66, 67, 68);
             }
             if (block < 34) {
                 if (block < 33) {
-                    return pick(index, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 104, 129);
+                    return pick(index, 69, 70, 98, 99, 100, 101, 102, 103, 117, 118, 119, 120, 121, 122, 122, 129);
                 }
-                return pick(index, 129, 156, 156, 176, 176, 176, 176, 176, 224, 224, 224, 209, 209, 209, 209, 157);
+                return pick(index, 129, 218, 218, 221, 221, 221, 221, 221, 233, 233, 233, 138, 138, 138, 138, 131);
             }
             if (block < 35) {
-                return pick(index, 157, 157, 157, 157, 130, 130, 105, 105, 106, 107, 108, 109, 110, 111, 112, 113);
+                return pick(index, 131, 131, 131, 131, 130, 130, 40, 40, 41, 42, 43, 44, 45, 71, 72, 73);
             }
             if (block < 36) {
-                return pick(index, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129);
+                return pick(index, 74, 75, 76, 104, 105, 106, 107, 108, 109, 123, 124, 125, 126, 127, 128, 129);
             }
-            return pick(index, 129, 156, 156, 176, 176, 176, 176, 176, 224, 224, 224, 224, 209, 209, 209, 209);
+            return pick(index, 129, 218, 218, 221, 221, 221, 221, 221, 233, 233, 233, 233, 138, 138, 138, 138);
         }
         if (block < 56) {
             if (block < 46) {
                 if (block < 41) {
                     if (block < 39) {
                         if (block < 38) {
-                            return pick(index, 209, 193, 157, 157, 157, 157, 130, 130, 131, 132, 133, 134, 135, 136, 137, 138);
+                            return pick(index, 138, 135, 131, 131, 131, 131, 130, 130, 146, 147, 148, 149, 150, 151, 176, 177);
                         }
-                        return pick(index, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154);
+                        return pick(index, 178, 179, 180, 181, 184, 185, 186, 187, 188, 189, 191, 192, 193, 194, 195, 196);
                     }
                     if (block < 40) {
-                        return pick(index, 155, 156, 156, 176, 176, 176, 176, 208, 224, 224, 224, 224, 224, 209, 209, 209);
+                        return pick(index, 217, 218, 218, 221, 221, 221, 221, 228, 233, 233, 233, 233, 233, 138, 138, 138);
                     }
-                    return pick(index, 209, 209, 209, 193, 193, 157, 157, 157, 158, 159, 160, 161, 162, 163, 164, 165);
+                    return pick(index, 138, 138, 138, 135, 135, 131, 131, 131, 132, 152, 153, 154, 155, 156, 157, 182);
                 }
                 if (block < 43) {
                     if (block < 42) {
-                        return pick(index, 166, 139, 140, 141, 142, 143, 144, 145, 146, 147, 167, 168, 169, 170, 171, 172);
+                        return pick(index, 183, 178, 179, 180, 181, 184, 185, 186, 187, 188, 190, 197, 198, 199, 200, 201);
                     }
-                    return pick(index, 173, 174, 175, 176, 176, 176, 208, 208, 224, 224, 224, 224, 224, 224, 289, 209);
+                    return pick(index, 202, 219, 220, 221, 221, 221, 228, 228, 233, 233, 233, 233, 233, 233, 239, 138);
                 }
                 if (block < 44) {
-                    return pick(index, 209, 209, 209, 209, 209, 193, 193, 177, 177, 178, 179, 180, 181, 182, 183, 184);
+                    return pick(index, 138, 138, 138, 138, 138, 135, 135, 133, 133, 134, 158, 159, 160, 161, 162, 163);
                 }
                 if (block < 45) {
-                    return pick(index, 165, 166, 166, 140, 141, 142, 143, 144, 145, 146, 167, 167, 168, 185, 186, 187);
+                    return pick(index, 182, 183, 183, 179, 180, 181, 184, 185, 186, 187, 190, 190, 197, 203, 204, 205);
                 }
-                return pick(index, 188, 189, 190, 191, 192, 192, 208, 208, 224, 224, 224, 224, 224, 224, 314, 289);
+                return pick(index, 206, 207, 222, 223, 224, 224, 228, 228, 233, 233, 233, 233, 233, 233, 339, 239);
             }
             if (block < 51) {
                 if (block < 48) {
                     if (block < 47) {
-                        return pick(index, 290, 209, 209, 209, 209, 209, 209, 193, 193, 194, 195, 196, 197, 198, 199, 200);
+                        return pick(index, 240, 138, 138, 138, 138, 138, 138, 135, 135, 136, 137, 164, 165, 166, 167, 168);
                     }
-                    return pick(index, 184, 184, 166, 166, 166, 141, 142, 143, 144, 145, 167, 167, 167, 185, 185, 201);
+                    return pick(index, 163, 163, 183, 183, 183, 180, 181, 184, 185, 186, 190, 190, 190, 203, 203, 208);
                 }
                 if (block < 49) {
-                    return pick(index, 202, 203, 204, 205, 206, 207, 208, 208, 224, 224, 224, 224, 224, 224, 313, 314);
+                    return pick(index, 209, 210, 211, 225, 226, 227, 228, 228, 233, 233, 233, 233, 233, 233, 332, 339);
                 }
                 if (block < 50) {
-                    return pick(index, 289, 290, 251, 209, 209, 209, 209, 209, 209, 210, 211, 212, 213, 214, 215, 216);
+                    return pick(index, 239, 240, 255, 138, 138, 138, 138, 138, 138, 139, 140, 141, 169, 170, 171, 172);
                 }
-                return pick(index, 200, 200, 184, 184, 166, 166, 141, 142, 143, 144, 145, 167, 167, 185, 185, 201);
+                return pick(index, 168, 168, 163, 163, 183, 183, 180, 181, 184, 185, 186, 190, 190, 203, 203, 208);
             }
             if (block < 53) {
                 if (block < 52) {
-                    return pick(index, 201, 217, 218, 219, 220, 221, 222, 223, 224, 224, 224, 224, 224, 224, 264, 313);
+                    return pick(index, 208, 212, 213, 214, 229, 230, 231, 232, 233, 233, 233, 233, 233, 233, 302, 332);
                 }
-                return pick(index, 314, 289, 290, 291, 251, 251, 251, 225, 225, 225, 226, 227, 228, 229, 230, 231);
+                return pick(index, 339, 239, 240, 241, 255, 255, 255, 142, 142, 142, 143, 144, 145, 173, 174, 175);
             }
             if (block < 54) {
-                return pick(index, 216, 216, 200, 200, 184, 166, 166, 141, 142, 143, 144, 145, 167, 167, 185, 201);
+                return pick(index, 172, 172, 168, 168, 163, 183, 183, 180, 181, 184, 185, 186, 190, 190, 203, 208);
             }
             if (block < 55) {
-                return pick(index, 201, 217, 217, 232, 233, 234, 235, 236, 237, 238, 238, 238, 264, 264, 264, 312);
+                return pick(index, 208, 212, 212, 215, 216, 234, 235, 236, 237, 238, 238, 238, 302, 302, 302, 331);
             }
-            return pick(index, 313, 314, 289, 290, 291, 292, 251, 251, 251, 239, 239, 240, 241, 242, 243, 244);
+            return pick(index, 332, 339, 239, 240, 241, 242, 255, 255, 255, 251, 251, 252, 253, 254, 282, 283);
         }
         if (block < 65) {
             if (block < 60) {
                 if (block < 58) {
                     if (block < 57) {
-                        return pick(index, 231, 231, 216, 216, 200, 200, 184, 166, 166, 142, 143, 144, 167, 167, 185, 201);
+                        return pick(index, 175, 175, 172, 172, 168, 168, 163, 183, 183, 181, 184, 185, 190, 190, 203, 208);
                     }
-                    return pick(index, 201, 217, 217, 232, 232, 245, 246, 247, 248, 249, 250, 250, 264, 264, 264, 311);
+                    return pick(index, 208, 212, 212, 215, 215, 290, 292, 293, 294, 295, 296, 296, 302, 302, 302, 330);
                 }
                 if (block < 59) {
-                    return pick(index, 312, 313, 314, 289, 290, 291, 292, 251, 251, 251, 251, 252, 253, 254, 255, 256);
+                    return pick(index, 331, 332, 339, 239, 240, 241, 242, 255, 255, 255, 255, 256, 257, 258, 259, 284);
                 }
-                return pick(index, 257, 257, 257, 231, 216, 216, 200, 200, 166, 166, 142, 143, 144, 167, 167, 201);
+                return pick(index, 285, 285, 285, 175, 172, 172, 168, 168, 183, 183, 181, 184, 185, 190, 190, 208);
             }
             if (block < 62) {
                 if (block < 61) {
-                    return pick(index, 201, 217, 217, 232, 258, 258, 258, 259, 260, 261, 262, 263, 264, 264, 264, 264);
+                    return pick(index, 208, 212, 212, 215, 291, 291, 291, 297, 298, 299, 300, 301, 302, 302, 302, 302);
                 }
-                return pick(index, 311, 312, 313, 314, 289, 290, 291, 292, 293, 265, 265, 265, 266, 267, 268, 269);
+                return pick(index, 330, 331, 332, 339, 239, 240, 241, 242, 243, 260, 260, 260, 261, 262, 263, 264);
             }
             if (block < 63) {
-                return pick(index, 270, 257, 257, 257, 257, 257, 216, 216, 200, 200, 166, 142, 143, 144, 167, 201);
+                return pick(index, 286, 285, 285, 285, 285, 285, 172, 172, 168, 168, 183, 181, 184, 185, 190, 208);
             }
             if (block < 64) {
-                return pick(index, 201, 217, 217, 258, 258, 258, 258, 258, 271, 272, 273, 274, 275, 276, 276, 276);
+                return pick(index, 208, 212, 212, 291, 291, 291, 291, 291, 303, 304, 305, 306, 307, 308, 308, 308);
             }
-            return pick(index, 310, 311, 312, 313, 314, 289, 290, 291, 292, 293, 294, 277, 277, 278, 279, 280);
+            return pick(index, 329, 330, 331, 332, 339, 239, 240, 241, 242, 243, 244, 265, 265, 266, 267, 268);
         }
         if (block < 70) {
             if (block < 67) {
                 if (block < 66) {
-                    return pick(index, 281, 282, 282, 282, 257, 257, 257, 257, 257, 216, 200, 200, 166, 143, 167, 201);
+                    return pick(index, 269, 287, 287, 287, 285, 285, 285, 285, 285, 172, 168, 168, 183, 184, 190, 208);
                 }
-                return pick(index, 201, 217, 258, 258, 258, 258, 258, 283, 283, 283, 284, 285, 286, 287, 288, 288);
+                return pick(index, 208, 212, 291, 291, 291, 291, 291, 309, 309, 309, 310, 311, 312, 313, 314, 314);
             }
             if (block < 68) {
-                return pick(index, 309, 310, 311, 312, 313, 314, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298);
+                return pick(index, 328, 329, 330, 331, 332, 339, 239, 240, 241, 242, 243, 244, 270, 271, 272, 273);
             }
             if (block < 69) {
-                return pick(index, 299, 300, 301, 301, 301, 301, 301, 257, 257, 257, 257, 216, 200, 166, 143, 167);
+                return pick(index, 274, 275, 288, 288, 288, 288, 288, 285, 285, 285, 285, 172, 168, 183, 184, 190);
             }
-            return pick(index, 201, 217, 258, 258, 258, 258, 302, 302, 302, 302, 302, 303, 304, 305, 306, 307);
+            return pick(index, 208, 212, 291, 291, 291, 291, 315, 315, 315, 315, 315, 316, 317, 318, 319, 320);
         }
         if (block < 72) {
             if (block < 71) {
-                return pick(index, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323);
+                return pick(index, 327, 328, 329, 330, 331, 332, 339, 245, 246, 247, 248, 249, 250, 276, 277, 278);
             }
-            return pick(index, 324, 325, 326, 327, 327, 327, 327, 327, 327, 327, 327, 327, 257, 257, 200, 143);
+            return pick(index, 279, 280, 281, 289, 289, 289, 289, 289, 289, 289, 289, 289, 285, 285, 168, 184);
         }
         if (block < 73) {
-            return pick(index, 201, 258, 258, 328, 328, 328, 328, 328, 328, 328, 328, 328, 329, 330, 331, 332);
+            return pick(index, 208, 291, 291, 321, 321, 321, 321, 321, 321, 321, 321, 321, 322, 323, 324, 325);
         }
         if (block < 74) {
-            return pick(index, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348);
+            return pick(index, 326, 333, 334, 335, 336, 337, 338, 340, 341, 342, 343, 344, 345, 346, 359, 360);
         }
-        return pick(index, 349, 350, 351, 352, 353, 353, 353, 353, 353, 353, 353, 353, 353, 353, 353, 353);
+        return pick(index, 361, 362, 363, 364, 392, 392, 392, 392, 392, 392, 392, 392, 392, 392, 392, 392);
     }
     if (block < 113) {
         if (block < 94) {
@@ -4490,226 +5040,226 @@ function cellAt0(block as Number, index as Number) as Number {
                 if (block < 79) {
                     if (block < 77) {
                         if (block < 76) {
-                            return pick(index, 143, 354, 354, 354, 354, 354, 354, 354, 354, 354, 354, 354, 354, 355, 356, 357);
+                            return pick(index, 184, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 401, 402, 403);
                         }
-                        return pick(index, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373);
+                        return pick(index, 404, 405, 436, 437, 438, 439, 440, 441, 454, 347, 348, 349, 350, 351, 352, 365);
                     }
                     if (block < 78) {
-                        return pick(index, 374, 375, 376, 377, 378, 379, 379, 379, 379, 379, 379, 379, 379, 379, 449, 449);
+                        return pick(index, 366, 367, 368, 369, 370, 393, 393, 393, 393, 393, 393, 393, 393, 393, 398, 398);
                     }
-                    return pick(index, 490, 564, 491, 450, 450, 380, 380, 380, 380, 380, 380, 380, 380, 380, 381, 382);
+                    return pick(index, 484, 609, 508, 399, 399, 406, 406, 406, 406, 406, 406, 406, 406, 406, 407, 408);
                 }
                 if (block < 81) {
                     if (block < 80) {
-                        return pick(index, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398);
+                        return pick(index, 409, 410, 411, 442, 443, 444, 445, 446, 447, 455, 353, 354, 355, 356, 357, 358);
                     }
-                    return pick(index, 399, 400, 401, 402, 403, 404, 405, 405, 405, 405, 405, 405, 449, 449, 449, 490);
+                    return pick(index, 371, 372, 373, 374, 375, 376, 394, 394, 394, 394, 394, 394, 398, 398, 398, 484);
                 }
                 if (block < 82) {
-                    return pick(index, 490, 540, 564, 541, 491, 491, 450, 450, 450, 406, 406, 406, 406, 406, 406, 407);
+                    return pick(index, 484, 503, 609, 504, 508, 508, 399, 399, 399, 412, 412, 412, 412, 412, 412, 413);
                 }
                 if (block < 83) {
-                    return pick(index, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 393, 394, 395, 396, 397);
+                    return pick(index, 414, 415, 416, 417, 448, 449, 450, 451, 452, 453, 456, 353, 354, 355, 356, 357);
                 }
-                return pick(index, 398, 399, 419, 420, 421, 422, 423, 424, 424, 424, 449, 449, 449, 449, 449, 490);
+                return pick(index, 358, 371, 377, 378, 379, 380, 381, 395, 395, 395, 398, 398, 398, 398, 398, 484);
             }
             if (block < 89) {
                 if (block < 86) {
                     if (block < 85) {
-                        return pick(index, 490, 506, 540, 564, 541, 507, 491, 491, 450, 450, 450, 450, 450, 425, 425, 425);
+                        return pick(index, 484, 489, 503, 609, 504, 511, 508, 508, 399, 399, 399, 399, 399, 418, 418, 418);
                     }
-                    return pick(index, 426, 427, 428, 429, 430, 412, 413, 414, 415, 416, 417, 418, 393, 394, 395, 396);
+                    return pick(index, 419, 420, 421, 422, 423, 448, 449, 450, 451, 452, 453, 456, 353, 354, 355, 356);
                 }
                 if (block < 87) {
-                    return pick(index, 397, 398, 431, 431, 432, 433, 434, 435, 436, 436, 449, 449, 449, 449, 475, 490);
+                    return pick(index, 357, 358, 382, 382, 383, 384, 385, 386, 396, 396, 398, 398, 398, 398, 480, 484);
                 }
                 if (block < 88) {
-                    return pick(index, 490, 506, 540, 563, 564, 565, 541, 507, 491, 491, 476, 450, 450, 450, 450, 437);
+                    return pick(index, 484, 489, 503, 579, 609, 610, 504, 511, 508, 508, 506, 399, 399, 399, 399, 424);
                 }
-                return pick(index, 437, 438, 439, 440, 441, 442, 442, 413, 414, 415, 416, 417, 418, 393, 394, 395);
+                return pick(index, 424, 425, 426, 427, 428, 429, 429, 449, 450, 451, 452, 453, 456, 353, 354, 355);
             }
             if (block < 91) {
                 if (block < 90) {
-                    return pick(index, 396, 397, 443, 443, 443, 444, 445, 446, 447, 448, 449, 449, 449, 475, 475, 490);
+                    return pick(index, 356, 357, 387, 387, 387, 388, 389, 390, 391, 397, 398, 398, 398, 480, 480, 484);
                 }
-                return pick(index, 490, 506, 540, 540, 563, 564, 565, 541, 541, 507, 491, 491, 476, 476, 450, 450);
+                return pick(index, 484, 489, 503, 503, 579, 609, 610, 504, 504, 511, 508, 508, 506, 506, 399, 399);
             }
             if (block < 92) {
-                return pick(index, 450, 451, 452, 453, 454, 455, 456, 456, 456, 414, 415, 416, 417, 418, 393, 394);
+                return pick(index, 399, 430, 431, 432, 433, 434, 435, 435, 435, 450, 451, 452, 453, 456, 353, 354);
             }
             if (block < 93) {
-                return pick(index, 395, 396, 443, 443, 443, 443, 457, 458, 459, 460, 461, 462, 462, 475, 475, 490);
+                return pick(index, 355, 356, 387, 387, 387, 387, 457, 458, 459, 460, 476, 477, 477, 480, 480, 484);
             }
-            return pick(index, 490, 506, 506, 540, 540, 563, 564, 565, 541, 541, 507, 507, 491, 491, 476, 476);
+            return pick(index, 484, 489, 489, 503, 503, 579, 609, 610, 504, 504, 511, 511, 508, 508, 506, 506);
         }
         if (block < 103) {
             if (block < 98) {
                 if (block < 96) {
                     if (block < 95) {
-                        return pick(index, 463, 463, 464, 465, 466, 467, 468, 456, 456, 456, 456, 415, 416, 417, 418, 393);
+                        return pick(index, 505, 505, 526, 527, 528, 529, 530, 435, 435, 435, 435, 451, 452, 453, 456, 353);
                     }
-                    return pick(index, 394, 395, 443, 443, 443, 469, 469, 469, 470, 471, 472, 473, 474, 475, 475, 490);
+                    return pick(index, 354, 355, 387, 387, 387, 461, 461, 461, 462, 463, 464, 478, 479, 480, 480, 484);
                 }
                 if (block < 97) {
-                    return pick(index, 490, 506, 506, 540, 540, 540, 563, 564, 565, 541, 541, 541, 507, 507, 491, 491);
+                    return pick(index, 484, 489, 489, 503, 503, 503, 579, 609, 610, 504, 504, 504, 511, 511, 508, 508);
                 }
-                return pick(index, 476, 476, 477, 478, 479, 480, 481, 482, 482, 482, 456, 456, 456, 416, 417, 418);
+                return pick(index, 506, 506, 507, 531, 532, 533, 534, 535, 535, 535, 435, 435, 435, 452, 453, 456);
             }
             if (block < 100) {
                 if (block < 99) {
-                    return pick(index, 393, 394, 443, 443, 483, 483, 483, 483, 483, 484, 485, 486, 487, 488, 489, 490);
+                    return pick(index, 353, 354, 387, 387, 465, 465, 465, 465, 465, 466, 467, 468, 481, 482, 483, 484);
                 }
-                return pick(index, 490, 506, 506, 522, 540, 540, 562, 563, 564, 565, 566, 541, 541, 523, 507, 507);
+                return pick(index, 484, 489, 489, 495, 503, 503, 578, 579, 609, 610, 611, 504, 504, 515, 511, 511);
             }
             if (block < 101) {
-                return pick(index, 491, 491, 492, 493, 494, 495, 496, 497, 498, 498, 498, 498, 498, 456, 456, 417);
+                return pick(index, 508, 508, 509, 510, 536, 537, 538, 539, 540, 540, 540, 540, 540, 435, 435, 453);
             }
             if (block < 102) {
-                return pick(index, 418, 393, 394, 483, 483, 483, 483, 483, 483, 483, 499, 500, 501, 502, 503, 504);
+                return pick(index, 456, 353, 354, 465, 465, 465, 465, 465, 465, 465, 469, 470, 471, 485, 486, 487);
             }
-            return pick(index, 505, 506, 506, 522, 540, 540, 540, 562, 563, 564, 565, 566, 541, 541, 541, 523);
+            return pick(index, 488, 489, 489, 495, 503, 503, 503, 578, 579, 609, 610, 611, 504, 504, 504, 515);
         }
         if (block < 108) {
             if (block < 105) {
                 if (block < 104) {
-                    return pick(index, 507, 507, 508, 509, 510, 511, 512, 513, 514, 498, 498, 498, 498, 498, 498, 498);
+                    return pick(index, 511, 511, 512, 513, 514, 541, 542, 543, 544, 540, 540, 540, 540, 540, 540, 540);
                 }
-                return pick(index, 417, 418, 393, 483, 483, 483, 483, 483, 483, 483, 499, 499, 515, 516, 517, 518);
+                return pick(index, 453, 456, 353, 465, 465, 465, 465, 465, 465, 465, 469, 469, 472, 473, 490, 491);
             }
             if (block < 106) {
-                return pick(index, 519, 520, 521, 522, 522, 540, 540, 561, 562, 563, 564, 565, 566, 567, 541, 541);
+                return pick(index, 492, 493, 494, 495, 495, 503, 503, 577, 578, 579, 609, 610, 611, 612, 504, 504);
             }
             if (block < 107) {
-                return pick(index, 523, 523, 524, 525, 526, 527, 528, 529, 530, 514, 514, 498, 498, 498, 498, 498);
+                return pick(index, 515, 515, 516, 517, 518, 519, 545, 546, 547, 544, 544, 540, 540, 540, 540, 540);
             }
-            return pick(index, 498, 498, 418, 483, 483, 483, 483, 483, 483, 483, 499, 531, 531, 531, 532, 533);
+            return pick(index, 540, 540, 456, 465, 465, 465, 465, 465, 465, 465, 469, 474, 474, 474, 475, 496);
         }
         if (block < 110) {
             if (block < 109) {
-                return pick(index, 534, 535, 536, 537, 538, 539, 540, 540, 561, 562, 563, 564, 565, 566, 567, 541);
+                return pick(index, 497, 498, 499, 500, 501, 502, 503, 503, 577, 578, 579, 609, 610, 611, 612, 504);
             }
-            return pick(index, 541, 542, 543, 544, 545, 546, 547, 548, 549, 550, 550, 550, 514, 498, 498, 498);
+            return pick(index, 504, 520, 521, 522, 523, 524, 525, 548, 549, 550, 550, 550, 544, 540, 540, 540);
         }
         if (block < 111) {
-            return pick(index, 498, 498, 498, 498, 483, 483, 483, 483, 483, 483, 531, 531, 531, 531, 531, 551);
+            return pick(index, 540, 540, 540, 540, 465, 465, 465, 465, 465, 465, 474, 474, 474, 474, 474, 551);
         }
         if (block < 112) {
-            return pick(index, 552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567);
+            return pick(index, 552, 553, 554, 555, 556, 557, 574, 575, 576, 577, 578, 579, 609, 610, 611, 612);
         }
-        return pick(index, 568, 569, 570, 571, 572, 573, 574, 575, 576, 577, 550, 550, 550, 550, 550, 498);
+        return pick(index, 613, 614, 645, 646, 647, 648, 649, 650, 670, 671, 550, 550, 550, 550, 550, 540);
     }
     if (block < 132) {
         if (block < 122) {
             if (block < 117) {
                 if (block < 115) {
                     if (block < 114) {
-                        return pick(index, 498, 498, 498, 498, 498, 483, 483, 483, 483, 531, 531, 531, 531, 531, 531, 551);
+                        return pick(index, 540, 540, 540, 540, 540, 465, 465, 465, 465, 474, 474, 474, 474, 474, 474, 551);
                     }
-                    return pick(index, 551, 578, 579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591, 592);
+                    return pick(index, 551, 558, 559, 560, 561, 562, 563, 580, 581, 582, 583, 584, 585, 615, 616, 617);
                 }
                 if (block < 116) {
-                    return pick(index, 593, 594, 595, 596, 597, 598, 599, 600, 601, 602, 577, 577, 550, 550, 550, 550);
+                    return pick(index, 618, 619, 620, 651, 652, 653, 654, 655, 656, 672, 671, 671, 550, 550, 550, 550);
                 }
-                return pick(index, 550, 550, 498, 498, 498, 498, 483, 483, 483, 531, 531, 531, 531, 531, 531, 551);
+                return pick(index, 550, 550, 540, 540, 540, 540, 465, 465, 465, 474, 474, 474, 474, 474, 474, 551);
             }
             if (block < 119) {
                 if (block < 118) {
-                    return pick(index, 551, 578, 578, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615);
+                    return pick(index, 551, 558, 558, 564, 565, 566, 567, 568, 586, 587, 588, 589, 590, 591, 621, 622);
                 }
-                return pick(index, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625, 602, 602, 577, 577, 550, 550);
+                return pick(index, 623, 624, 625, 626, 657, 658, 659, 660, 661, 662, 672, 672, 671, 671, 550, 550);
             }
             if (block < 120) {
-                return pick(index, 550, 550, 550, 550, 498, 498, 498, 483, 531, 531, 531, 531, 531, 531, 531, 551);
+                return pick(index, 550, 550, 550, 550, 540, 540, 540, 465, 474, 474, 474, 474, 474, 474, 474, 551);
             }
             if (block < 121) {
-                return pick(index, 551, 578, 578, 603, 603, 604, 626, 627, 628, 629, 630, 631, 632, 633, 634, 635);
+                return pick(index, 551, 558, 558, 564, 564, 565, 569, 570, 571, 592, 593, 594, 595, 596, 597, 627);
             }
-            return pick(index, 636, 637, 638, 639, 640, 641, 642, 643, 644, 624, 625, 625, 602, 602, 577, 577);
+            return pick(index, 628, 629, 630, 631, 632, 663, 664, 665, 666, 661, 662, 662, 672, 672, 671, 671);
         }
         if (block < 127) {
             if (block < 124) {
                 if (block < 123) {
-                    return pick(index, 550, 550, 550, 550, 550, 550, 550, 498, 531, 531, 531, 531, 531, 531, 531, 551);
+                    return pick(index, 550, 550, 550, 550, 550, 550, 550, 540, 474, 474, 474, 474, 474, 474, 474, 551);
                 }
-                return pick(index, 551, 578, 578, 603, 603, 603, 626, 626, 645, 646, 647, 648, 649, 650, 651, 652);
+                return pick(index, 551, 558, 558, 564, 564, 564, 569, 569, 572, 573, 598, 599, 600, 601, 602, 603);
             }
             if (block < 125) {
-                return pick(index, 653, 654, 655, 656, 657, 658, 659, 660, 661, 644, 644, 625, 625, 625, 602, 602);
+                return pick(index, 633, 634, 635, 636, 637, 638, 667, 668, 669, 666, 666, 662, 662, 662, 672, 672);
             }
             if (block < 126) {
-                return pick(index, 577, 577, 550, 550, 550, 550, 550, 550, 550, 531, 531, 531, 531, 531, 531, 551);
+                return pick(index, 671, 671, 550, 550, 550, 550, 550, 550, 550, 474, 474, 474, 474, 474, 474, 551);
             }
-            return pick(index, 551, 578, 578, 603, 603, 603, 626, 626, 645, 645, 646, 647, 662, 663, 664, 665);
+            return pick(index, 551, 558, 558, 564, 564, 564, 569, 569, 572, 572, 573, 598, 604, 605, 606, 607);
         }
         if (block < 129) {
             if (block < 128) {
-                return pick(index, 666, 667, 668, 669, 670, 671, 672, 659, 660, 661, 661, 644, 644, 625, 625, 625);
+                return pick(index, 608, 639, 640, 641, 642, 643, 644, 667, 668, 669, 669, 666, 666, 662, 662, 662);
             }
-            return pick(index, 602, 602, 577, 577, 550, 550, 550, 550, 550, 550, 531, 531, 531, 531, 531, 551);
+            return pick(index, 672, 672, 671, 671, 550, 550, 550, 550, 550, 550, 474, 474, 474, 474, 474, 551);
         }
         if (block < 130) {
-            return pick(index, 551, 578, 578, 603, 603, 603, 603, 626, 645, 645, 645, 646, 662, 662, 663, 664);
+            return pick(index, 551, 558, 558, 564, 564, 564, 564, 569, 572, 572, 572, 573, 604, 604, 605, 606);
         }
         if (block < 131) {
-            return pick(index, 673, 674, 675, 676, 677, 670, 671, 672, 672, 660, 661, 661, 661, 644, 625, 625);
+            return pick(index, 673, 674, 685, 686, 687, 642, 643, 644, 644, 668, 669, 669, 669, 666, 662, 662);
         }
-        return pick(index, 625, 625, 602, 602, 577, 577, 550, 550, 550, 550, 550, 531, 531, 531, 531, 551);
+        return pick(index, 662, 662, 672, 672, 671, 671, 550, 550, 550, 550, 550, 474, 474, 474, 474, 551);
     }
     if (block < 141) {
         if (block < 136) {
             if (block < 134) {
                 if (block < 133) {
-                    return pick(index, 551, 578, 578, 603, 603, 603, 603, 626, 645, 645, 645, 645, 662, 662, 662, 663);
+                    return pick(index, 551, 558, 558, 564, 564, 564, 564, 569, 572, 572, 572, 572, 604, 604, 604, 605);
                 }
-                return pick(index, 678, 678, 679, 680, 681, 682, 682, 671, 672, 672, 672, 661, 661, 661, 661, 644);
+                return pick(index, 675, 675, 676, 688, 689, 690, 690, 643, 644, 644, 644, 669, 669, 669, 669, 666);
             }
             if (block < 135) {
-                return pick(index, 625, 625, 625, 625, 602, 602, 577, 577, 550, 550, 550, 550, 531, 531, 531, 551);
+                return pick(index, 662, 662, 662, 662, 672, 672, 671, 671, 550, 550, 550, 550, 474, 474, 474, 551);
             }
-            return pick(index, 551, 578, 578, 603, 603, 603, 603, 603, 645, 645, 645, 645, 645, 662, 662, 662);
+            return pick(index, 551, 558, 558, 564, 564, 564, 564, 564, 572, 572, 572, 572, 572, 604, 604, 604);
         }
         if (block < 138) {
             if (block < 137) {
-                return pick(index, 683, 683, 683, 684, 685, 686, 687, 687, 687, 672, 672, 672, 661, 661, 661, 661);
+                return pick(index, 677, 677, 677, 678, 691, 692, 693, 693, 693, 644, 644, 644, 669, 669, 669, 669);
             }
-            return pick(index, 661, 625, 625, 625, 625, 625, 602, 602, 577, 577, 550, 550, 550, 531, 531, 551);
+            return pick(index, 669, 662, 662, 662, 662, 662, 672, 672, 671, 671, 550, 550, 550, 474, 474, 551);
         }
         if (block < 139) {
-            return pick(index, 551, 578, 578, 603, 603, 603, 603, 603, 645, 645, 645, 645, 645, 645, 662, 688);
+            return pick(index, 551, 558, 558, 564, 564, 564, 564, 564, 572, 572, 572, 572, 572, 572, 604, 679);
         }
         if (block < 140) {
-            return pick(index, 688, 688, 688, 688, 689, 690, 691, 692, 692, 692, 692, 692, 672, 661, 661, 661);
+            return pick(index, 679, 679, 679, 679, 680, 694, 695, 696, 696, 696, 696, 696, 644, 669, 669, 669);
         }
-        return pick(index, 661, 661, 661, 625, 625, 625, 625, 625, 602, 602, 577, 577, 550, 550, 531, 551);
+        return pick(index, 669, 669, 669, 662, 662, 662, 662, 662, 672, 672, 671, 671, 550, 550, 474, 551);
     }
     if (block < 146) {
         if (block < 143) {
             if (block < 142) {
-                return pick(index, 551, 578, 578, 603, 603, 603, 603, 603, 645, 645, 645, 645, 645, 645, 662, 693);
+                return pick(index, 551, 558, 558, 564, 564, 564, 564, 564, 572, 572, 572, 572, 572, 572, 604, 681);
             }
-            return pick(index, 693, 693, 693, 693, 693, 694, 695, 696, 697, 697, 697, 697, 697, 697, 672, 661);
+            return pick(index, 681, 681, 681, 681, 681, 682, 697, 698, 699, 699, 699, 699, 699, 699, 644, 669);
         }
         if (block < 144) {
-            return pick(index, 661, 661, 661, 661, 661, 625, 625, 625, 625, 625, 602, 602, 577, 577, 550, 551);
+            return pick(index, 669, 669, 669, 669, 669, 662, 662, 662, 662, 662, 672, 672, 671, 671, 550, 551);
         }
         if (block < 145) {
-            return pick(index, 551, 578, 578, 603, 603, 603, 603, 603, 603, 645, 645, 645, 645, 645, 698, 698);
+            return pick(index, 551, 558, 558, 564, 564, 564, 564, 564, 564, 572, 572, 572, 572, 572, 683, 683);
         }
-        return pick(index, 698, 698, 698, 698, 698, 698, 699, 700, 701, 702, 702, 702, 702, 702, 702, 702);
+        return pick(index, 683, 683, 683, 683, 683, 683, 684, 700, 701, 702, 702, 702, 702, 702, 702, 702);
     }
     if (block < 148) {
         if (block < 147) {
-            return pick(index, 702, 661, 661, 661, 661, 661, 625, 625, 625, 625, 625, 625, 602, 602, 577, 577);
+            return pick(index, 702, 669, 669, 669, 669, 669, 662, 662, 662, 662, 662, 662, 672, 672, 671, 671);
         }
-        return pick(index, 551, 578, 578, 603, 603, 603, 603, 603, 603, 645, 645, 645, 645, 645, 703, 703);
+        return pick(index, 551, 558, 558, 564, 564, 564, 564, 564, 564, 572, 572, 572, 572, 572, 703, 703);
     }
     if (block < 149) {
         return pick(index, 703, 703, 703, 703, 703, 703, 703, 704, 705, 706, 707, 707, 707, 707, 707, 707);
     }
     if (block < 150) {
-        return pick(index, 707, 707, 707, 661, 661, 661, 661, 661, 625, 625, 625, 625, 625, 625, 602, 602);
+        return pick(index, 707, 707, 707, 669, 669, 669, 669, 669, 662, 662, 662, 662, 662, 662, 672, 672);
     }
-    return 577;
+    return 671;
 }
 
 (:extendedCode)
@@ -4724,132 +5274,132 @@ function location0(block as Number, index as Number) as Number {
             if (block < 5) {
                 if (block < 2) {
                     if (block < 1) {
-                        return pick(index, 22, 23, 24, 25, 26, 278, 279, 280, 281, 282, 534, 535, 536, 537, 538, 790);
+                        return pick(index, 22, 23, 278, 279, 534, 535, 790, 791, 1046, 1047, 1302, 1303, 24, 25, 26, 280);
                     }
-                    return pick(index, 791, 792, 793, 794, 1046, 1047, 1048, 1049, 1050, 1302, 1303, 1304, 1305, 1306, 1558, 1559);
+                    return pick(index, 281, 282, 536, 537, 538, 792, 793, 794, 1048, 1049, 1050, 1304, 1305, 1306, 2064, 2065);
                 }
                 if (block < 3) {
-                    return pick(index, 1560, 1561, 1562, 1811, 1812, 1813, 1814, 1815, 1816, 1817, 1818, 1819, 1820, 1821, 2064, 2065);
+                    return pick(index, 2319, 2320, 2321, 2573, 2574, 2575, 2576, 2577, 2828, 2829, 2830, 2831, 2832, 2833, 1558, 1559);
                 }
                 if (block < 4) {
-                    return pick(index, 2066, 2067, 2068, 2069, 2070, 2071, 2072, 2073, 2074, 2075, 2076, 2077, 2078, 2079, 2080, 2319);
+                    return pick(index, 1811, 1812, 1813, 1814, 1815, 2066, 2067, 2068, 2069, 2070, 2071, 2322, 2323, 2324, 2325, 2326);
                 }
-                return pick(index, 2320, 2321, 2322, 2323, 2324, 2325, 2326, 2327, 2328, 2329, 2330, 2331, 2332, 2333, 2334, 2335);
+                return pick(index, 2327, 2578, 2579, 2580, 2581, 2582, 2583, 2834, 2835, 2836, 2837, 2838, 2839, 1560, 1561, 1562);
             }
             if (block < 8) {
                 if (block < 6) {
-                    return pick(index, 2336, 2337, 2573, 2574, 2575, 2576, 2577, 2578, 2579, 2580, 2581, 2582, 2583, 2584, 2585, 2586);
+                    return pick(index, 1816, 1817, 1818, 1819, 1820, 1821, 2072, 2073, 2074, 2075, 2076, 2077, 2328, 2329, 2330, 2331);
                 }
                 if (block < 7) {
-                    return pick(index, 2587, 2588, 2589, 2590, 2591, 2592, 2593, 2594, 2595, 2828, 2829, 2830, 2831, 2832, 2833, 2834);
+                    return pick(index, 2332, 2333, 2584, 2585, 2586, 2587, 2588, 2589, 2840, 2841, 2842, 2843, 2844, 2845, 2078, 2079);
                 }
-                return pick(index, 2835, 2836, 2837, 2838, 2839, 2840, 2841, 2842, 2843, 2844, 2845, 2846, 2847, 2848, 2849, 2850);
+                return pick(index, 2080, 2334, 2335, 2336, 2337, 2590, 2591, 2592, 2593, 2594, 2595, 2846, 2847, 2848, 2849, 2850);
             }
             if (block < 9) {
-                return pick(index, 2851, 2852, 3083, 3084, 3085, 3086, 3087, 3088, 3089, 3090, 3091, 3092, 3093, 3094, 3095, 3096);
+                return pick(index, 2851, 2852, 3083, 3338, 3339, 3594, 3595, 3849, 3850, 3851, 4104, 4105, 4106, 4107, 4360, 4361);
             }
             if (block < 10) {
-                return pick(index, 3097, 3098, 3099, 3100, 3101, 3102, 3103, 3104, 3105, 3106, 3107, 3108, 3109, 3338, 3339, 3340);
+                return pick(index, 4362, 4363, 3084, 3085, 3086, 3087, 3088, 3089, 3340, 3341, 3342, 3343, 3344, 3345, 3596, 3597);
             }
-            return pick(index, 3341, 3342, 3343, 3344, 3345, 3346, 3347, 3357, 3358, 3359, 3360, 3361, 3362, 3363, 3364, 3365);
+            return pick(index, 3598, 3599, 3600, 3601, 3852, 3853, 3854, 3855, 3856, 4108, 4109, 4110, 4111, 4364, 4365, 4366);
         }
         if (block < 16) {
             if (block < 13) {
                 if (block < 12) {
-                    return pick(index, 3366, 3594, 3595, 3596, 3597, 3598, 3599, 3600, 3601, 3615, 3616, 3617, 3618, 3619, 3620, 3621);
+                    return pick(index, 3090, 3091, 3092, 3093, 3094, 3095, 3346, 3347, 3096, 3097, 3098, 3099, 3100, 3101, 3357, 3102);
                 }
-                return pick(index, 3622, 3849, 3850, 3851, 3852, 3853, 3854, 3855, 3856, 3872, 3873, 3874, 3875, 3876, 3877, 3878);
+                return pick(index, 3103, 3104, 3105, 3106, 3107, 3358, 3359, 3360, 3361, 3362, 3363, 3615, 3616, 3617, 3618, 3619);
             }
             if (block < 14) {
-                return pick(index, 3879, 4104, 4105, 4106, 4107, 4108, 4109, 4110, 4111, 4129, 4130, 4131, 4132, 4133, 4134, 4135);
+                return pick(index, 3872, 3873, 3874, 3875, 4129, 4130, 4131, 4386, 4387, 3108, 3109, 3364, 3365, 3366, 3620, 3621);
             }
             if (block < 15) {
-                return pick(index, 4136, 4360, 4361, 4362, 4363, 4364, 4365, 4366, 4386, 4387, 4388, 4389, 4390, 4391, 4392, 4616);
+                return pick(index, 3622, 3876, 3877, 3878, 3879, 4132, 4133, 4134, 4135, 4136, 4388, 4389, 4390, 4391, 4392, 5632);
             }
-            return pick(index, 4617, 4618, 4619, 4620, 4621, 4643, 4644, 4645, 4646, 4647, 4648, 4871, 4872, 4873, 4874, 4875);
+            return pick(index, 5633, 5634, 5635, 5636, 5637, 5888, 5889, 5890, 5891, 5892, 5893, 4616, 4617, 4618, 4619, 4871);
         }
         if (block < 19) {
             if (block < 17) {
-                return pick(index, 4876, 4877, 4899, 4900, 4901, 4902, 4903, 4904, 4905, 5127, 5128, 5129, 5130, 5131, 5132, 5156);
+                return pick(index, 4872, 4873, 4874, 4875, 5127, 5128, 5129, 5130, 5131, 5383, 5384, 5385, 5386, 5387, 5638, 5639);
             }
             if (block < 18) {
-                return pick(index, 5157, 5158, 5159, 5160, 5161, 5383, 5384, 5385, 5386, 5387, 5388, 5412, 5413, 5414, 5415, 5416);
+                return pick(index, 5640, 5641, 5642, 5643, 5894, 5895, 5896, 5897, 5898, 5899, 4620, 4621, 4876, 4877, 5132, 5388);
             }
-            return pick(index, 5417, 5632, 5633, 5634, 5635, 5636, 5637, 5638, 5639, 5640, 5641, 5642, 5643, 5644, 5668, 5669);
+            return pick(index, 5644, 5900, 4643, 4899, 4644, 4645, 4646, 4647, 4648, 4900, 4901, 4902, 4903, 4904, 4905, 5156);
         }
         if (block < 20) {
-            return pick(index, 5670, 5671, 5672, 5673, 5674, 5675, 5676, 5677, 5678, 5679, 5680, 5888, 5889, 5890, 5891, 5892);
+            return pick(index, 5157, 5158, 5159, 5160, 5161, 5412, 5413, 5414, 5415, 5416, 5417, 5668, 5669, 5670, 5671, 5672);
         }
         if (block < 21) {
-            return pick(index, 5893, 5894, 5895, 5896, 5897, 5898, 5899, 5900, 5924, 5925, 5926, 5927, 5928, 5929, 5930, 5931);
+            return pick(index, 5673, 5924, 5925, 5926, 5927, 5928, 5929, 5674, 5675, 5676, 5677, 5678, 5679, 5930, 5931, 5932);
         }
-        return pick(index, 5932, 5933, 5934, 5935, 5936, 6144, 6145, 6146, 6147, 6148, 6149, 6150, 6151, 6152, 6153, 6154);
+        return pick(index, 5933, 5934, 5935, 5680, 5936, 6144, 6145, 6146, 6147, 6148, 6149, 6400, 6401, 6402, 6403, 6404);
     }
     if (block < 33) {
         if (block < 27) {
             if (block < 24) {
                 if (block < 23) {
-                    return pick(index, 6155, 6156, 6180, 6181, 6182, 6183, 6184, 6185, 6186, 6187, 6188, 6189, 6190, 6191, 6192, 6400);
+                    return pick(index, 6405, 6656, 6657, 6658, 6659, 6660, 6661, 6150, 6151, 6152, 6153, 6154, 6155, 6406, 6407, 6408);
                 }
-                return pick(index, 6401, 6402, 6403, 6404, 6405, 6406, 6407, 6408, 6409, 6410, 6411, 6412, 6436, 6437, 6438, 6439);
+                return pick(index, 6409, 6410, 6411, 6662, 6663, 6664, 6665, 6666, 6667, 6919, 6920, 6921, 6922, 6923, 7175, 7176);
             }
             if (block < 25) {
-                return pick(index, 6440, 6441, 6442, 6443, 6444, 6445, 6446, 6447, 6448, 6656, 6657, 6658, 6659, 6660, 6661, 6662);
+                return pick(index, 7177, 7178, 7179, 7431, 7432, 7433, 7434, 7435, 6156, 6412, 6668, 6924, 7180, 7436, 7437, 7459);
             }
             if (block < 26) {
-                return pick(index, 6663, 6664, 6665, 6666, 6667, 6668, 6692, 6693, 6694, 6695, 6696, 6697, 6698, 6699, 6700, 6701);
+                return pick(index, 6180, 6181, 6182, 6183, 6184, 6185, 6436, 6437, 6438, 6439, 6440, 6441, 6692, 6693, 6694, 6695);
             }
-            return pick(index, 6702, 6703, 6704, 6919, 6920, 6921, 6922, 6923, 6924, 6948, 6949, 6950, 6951, 6952, 6953, 7175);
+            return pick(index, 6696, 6697, 6948, 6949, 6950, 6951, 6952, 6953, 7204, 7205, 7206, 7207, 7208, 7209, 7460, 7461);
         }
         if (block < 30) {
             if (block < 28) {
-                return pick(index, 7176, 7177, 7178, 7179, 7180, 7204, 7205, 7206, 7207, 7208, 7209, 7431, 7432, 7433, 7434, 7435);
+                return pick(index, 7462, 7463, 7464, 7465, 6186, 6187, 6188, 6189, 6190, 6191, 6442, 6443, 6444, 6445, 6446, 6447);
             }
             if (block < 29) {
-                return pick(index, 7436, 7437, 7459, 7460, 7461, 7462, 7463, 7464, 7465, 7688, 7689, 7690, 7691, 7692, 7693, 7715);
+                return pick(index, 6698, 6699, 6700, 6701, 6702, 6703, 6192, 6448, 6704, 7688, 7689, 7690, 7691, 7944, 7945, 7946);
             }
-            return pick(index, 7716, 7717, 7718, 7719, 7720, 7944, 7945, 7946, 7947, 7948, 7949, 7950, 7970, 7971, 7972, 7973);
+            return pick(index, 7947, 8200, 8201, 8202, 8203, 8457, 8458, 8459, 8714, 8715, 8970, 8971, 7692, 7693, 7948, 7949);
         }
         if (block < 31) {
-            return pick(index, 7974, 7975, 7976, 8200, 8201, 8202, 8203, 8204, 8205, 8206, 8207, 8225, 8226, 8227, 8228, 8229);
+            return pick(index, 7950, 8204, 8205, 8206, 8207, 8460, 8461, 8462, 8463, 8464, 8716, 8717, 8718, 8719, 8720, 8721);
         }
         if (block < 32) {
-            return pick(index, 8230, 8231, 8232, 8457, 8458, 8459, 8460, 8461, 8462, 8463, 8464, 8480, 8481, 8482, 8483, 8484);
+            return pick(index, 8972, 8973, 8974, 8975, 8976, 8977, 8978, 8979, 8989, 7715, 7970, 7971, 8225, 8226, 8227, 8480);
         }
-        return pick(index, 8485, 8486, 8487, 8714, 8715, 8716, 8717, 8718, 8719, 8720, 8721, 8735, 8736, 8737, 8738, 8739);
+        return pick(index, 8481, 8482, 8483, 8735, 8736, 8737, 8738, 8739, 8990, 8991, 8992, 8993, 8994, 8995, 7716, 7717);
     }
     if (block < 39) {
         if (block < 36) {
             if (block < 34) {
-                return pick(index, 8740, 8741, 8742, 8970, 8971, 8972, 8973, 8974, 8975, 8976, 8977, 8978, 8979, 8989, 8990, 8991);
+                return pick(index, 7718, 7719, 7720, 7972, 7973, 7974, 7975, 7976, 8228, 8229, 8230, 8231, 8232, 8484, 8485, 8486);
             }
             if (block < 35) {
-                return pick(index, 8992, 8993, 8994, 8995, 8996, 8997, 8998, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9234, 9235);
+                return pick(index, 8487, 8740, 8741, 8742, 8996, 8997, 8998, 9227, 9228, 9229, 9230, 9231, 9232, 9233, 9484, 9485);
             }
-            return pick(index, 9236, 9237, 9238, 9239, 9240, 9241, 9242, 9243, 9244, 9245, 9246, 9247, 9248, 9249, 9250, 9251);
+            return pick(index, 9486, 9487, 9488, 9489, 9741, 9742, 9743, 9744, 9745, 9999, 10000, 10001, 10256, 10257, 9234, 9235);
         }
         if (block < 37) {
-            return pick(index, 9252, 9253, 9484, 9485, 9486, 9487, 9488, 9489, 9490, 9491, 9492, 9493, 9494, 9495, 9496, 9497);
+            return pick(index, 9236, 9237, 9238, 9239, 9490, 9491, 9492, 9493, 9494, 9495, 9746, 9747, 9748, 9749, 9750, 9751);
         }
         if (block < 38) {
-            return pick(index, 9498, 9499, 9500, 9501, 9502, 9503, 9504, 9505, 9506, 9507, 9508, 9741, 9742, 9743, 9744, 9745);
+            return pick(index, 10002, 10003, 10004, 10005, 10006, 10007, 10258, 10259, 10260, 10261, 10262, 10263, 10515, 10516, 10517, 10518);
         }
-        return pick(index, 9746, 9747, 9748, 9749, 9750, 9751, 9752, 9753, 9754, 9755, 9756, 9757, 9758, 9759, 9760, 9761);
+        return pick(index, 10519, 9240, 9241, 9242, 9243, 9244, 9245, 9496, 9497, 9498, 9499, 9500, 9501, 9752, 9753, 9754);
     }
     if (block < 42) {
         if (block < 40) {
-            return pick(index, 9762, 9763, 9999, 10000, 10001, 10002, 10003, 10004, 10005, 10006, 10007, 10008, 10009, 10010, 10011, 10012);
+            return pick(index, 9755, 9756, 9757, 10008, 10009, 10010, 10011, 10012, 10013, 10264, 10265, 10266, 10267, 10268, 10269, 10520);
         }
         if (block < 41) {
-            return pick(index, 10013, 10014, 10015, 10016, 10017, 10256, 10257, 10258, 10259, 10260, 10261, 10262, 10263, 10264, 10265, 10266);
+            return pick(index, 10521, 10522, 10523, 10524, 10525, 9246, 9247, 9248, 9249, 9250, 9251, 9502, 9503, 9504, 9505, 9506);
         }
-        return pick(index, 10267, 10268, 10269, 10270, 10271, 10272, 10515, 10516, 10517, 10518, 10519, 10520, 10521, 10522, 10523, 10524);
+        return pick(index, 9507, 9758, 9759, 9760, 9761, 9762, 9763, 10014, 10015, 10016, 10017, 10270, 10271, 10272, 9252, 9253);
     }
     if (block < 43) {
-        return pick(index, 10525, 10774, 10775, 10776, 10777, 10778, 11030, 11031, 11032, 11033, 11034, 11286, 11287, 11288, 11289, 11290);
+        return pick(index, 9508, 10774, 10775, 11030, 11031, 11286, 11287, 11542, 11543, 11798, 11799, 12054, 12055, 10776, 10777, 10778);
     }
     if (block < 44) {
-        return pick(index, 11542, 11543, 11544, 11545, 11546, 11798, 11799, 11800, 11801, 11802, 12054, 12055, 12056, 12057, 12058, 12310);
+        return pick(index, 11032, 11033, 11034, 11288, 11289, 11290, 11544, 11545, 11546, 11800, 11801, 11802, 12056, 12057, 12058, 12310);
     }
     return pick(index, 12311, 12312, 12313, 12314, 12314, 12314, 12314, 12314, 12314, 12314, 12314, 12314, 12314, 12314, 12314, 12314);
 }
@@ -4872,132 +5422,132 @@ function sunlight0(block as Number, index as Number) as Number {
             if (block < 5) {
                 if (block < 2) {
                     if (block < 1) {
-                        return pick(index, -67091441, -134217697, -201310177, -201326545, -268435393, -67091441, -134217697, -201310177, -201326545, -268435393, -67092465, -134217697, -201310177, -201326545, -268435393, -67092465);
+                        return pick(index, -67091441, -134217697, -67091441, -134217697, -67092465, -134217697, -67092465, -134217697, -67092465, -134184945, -67092465, -134184945, -201310177, -201326545, -268435393, -201310177);
                     }
-                    return pick(index, -134217697, -201310177, -201326545, -268435393, -67092465, -134184945, -201310177, -268435393, -268435393, -67092465, -134184945, -201310177, -268435393, -268435393, -134201329, -134184945);
+                    return pick(index, -201326545, -268435393, -201310177, -201326545, -268435393, -201310177, -201326545, -268435393, -201310177, -268435393, -268435393, -201310177, -268435393, -268435393, 1408237573, -1545601018);
                 }
                 if (block < 3) {
-                    return pick(index, -201310177, -268435393, -536854481, -419430393, -83886057, -117440485, -134201329, -134184945, -201310177, -268435393, -536854481, -536870801, -738197265, -805305894, 1408237573, -1545601018);
+                    return pick(index, 1391460354, 1408237574, -1814036470, 32243713, 32243714, 1392246786, 1391460354, 1408237573, 15663104, 32243713, 32243969, 1105985538, 1391460354, 1408237574, -134201329, -134184945);
                 }
                 if (block < 4) {
-                    return pick(index, -1480589305, -419430393, -83886057, -117440485, -134201329, -134184945, -201310177, -268435393, -536854481, -536870801, -738197265, -805305894, -1879047206, -1610609719, -1879044219, 1391460354);
+                    return pick(index, -419430393, -83886057, -117440485, -134201329, -134184945, -1480589305, -419430393, -83886057, -117440485, -134201329, -134184945, -1480585209, -411041781, -419430381, -100658933, -133955557);
                 }
-                return pick(index, 1408237574, -1814036470, -1480585209, -411041781, -419430381, -100658933, -133955557, -134184945, -201310177, -268435393, -469762001, -536870737, -1073741601, -805305638, -805305382, 1627393993);
+                return pick(index, -134184945, -1545601018, -1484783609, -419430397, -100663285, -133955557, -67091441, -1814036470, -1480585209, -419430393, -83886057, -134216677, -67091441, -201310177, -268435393, -536854481);
             }
             if (block < 8) {
                 if (block < 6) {
-                    return pick(index, -2146431099, -2080370811, 32243713, 32243714, 1392246786, 1391460354, 1408237573, -1545601018, -1484783609, -419430397, -100663285, -133955557, -67091441, -201310177, -268435393, -469762001);
+                    return pick(index, -201310177, -268435393, -536854481, -536870801, -738197265, -805305894, -201310177, -268435393, -536854481, -536870801, -738197265, -805305894, -201310177, -268435393, -469762001, -536870737);
                 }
                 if (block < 7) {
-                    return pick(index, -805306129, -805306150, -805288998, -1610609719, -1879044219, -2147479675, -2147467388, 1073756992, 1073756992, 15663104, 32243713, 32243969, 1105985538, 1391460354, 1408237574, -1814036470);
+                    return pick(index, -1073741601, -805305638, -201310177, -268435393, -469762001, -805306129, -805306150, -805288998, -201310177, -268435393, -469762001, -738197265, -805305894, -805305382, -1879047206, -1610609719);
                 }
-                return pick(index, -1480585209, -419430393, -83886057, -134216677, -67091441, -201310177, -268435393, -469762001, -738197265, -805305894, -805305382, 1627393993, -2146431099, -2080370811, -2147468476, 1073756992);
+                return pick(index, -1879044219, -805305382, 1627393993, -2146431099, -2080370811, -1610609719, -1879044219, -2147479675, -2147467388, 1073756992, 1073756992, 1627393993, -2146431099, -2080370811, -2147468476, 1073756992);
             }
             if (block < 9) {
-                return pick(index, 1073756928, 64256, 81463296, 81462272, 15663104, 32243713, 32243969, 1123811330, 1391460354, 1408237573, -1480589305, -411041781, -83886057, -134216677, -67091441, -201310177);
+                return pick(index, 1073756928, 64256, 81463296, 148357440, 81461504, 144162816, 144163328, 411562112, 411549760, 143114304, 490991632, 490991632, 474476544, 411562112, 1027860480, 1027864576);
             }
             if (block < 10) {
-                return pick(index, -268435393, -469762001, -738197265, -805305638, -805305382, -1879044219, -2147479675, -2147467452, 1073756992, 1073756992, 64256, 1107728, 2156304, 148357440, 81461504, 81463296);
+                return pick(index, 490991632, 490991632, 81462272, 15663104, 32243713, 32243969, 1123811330, 1391460354, 81463296, 81462272, 15663104, 32243713, 32243714, 1392246786, 81510720, 81463296);
             }
-            return pick(index, 81462272, 15663104, 32243713, 32243714, 1392246786, 1408237574, -1814036470, 1627393993, -2146431099, -2147467388, 1073756992, 1073756992, 64256, 1107728, 2156304, 4253472);
+            return pick(index, 81462272, 15466497, 32243713, 1105985538, 144163328, 81510720, 81461248, 81462272, 15466497, 143114320, 144162816, 148357440, 81461248, 407367684, 411549760, 143114304);
         }
         if (block < 16) {
             if (block < 13) {
                 if (block < 12) {
-                    return pick(index, 21222944, 144162816, 144163328, 81510720, 81463296, 81462272, 15466497, 32243713, 1105985538, -2147468476, 1073756992, 64256, 1107728, 2156304, 4445968, 8640032);
+                    return pick(index, 1408237573, -1480589305, -411041781, -83886057, -134216677, -67091441, 1408237574, -1814036470, -201310177, -268435393, -469762001, -738197265, -805305638, -805305382, 1627393993, -1879044219);
                 }
-                return pick(index, 17028640, 411562112, 411549760, 143114304, 144163328, 81510720, 81461248, 81462272, 15466497, 64256, 1107728, 59152, 4445968, 8640032, 17028640, 17814052);
+                return pick(index, -2147479675, -2147467452, 1073756992, 1073756992, 64256, -2146431099, -2147467388, 1073756992, 1073756992, 64256, 1107728, -2147468476, 1073756992, 64256, 1107728, 2156304);
             }
             if (block < 14) {
-                return pick(index, 1032544, 490991632, 490991632, 474476544, 411562112, 143114320, 144162816, 148357440, 81461248, 59152, 21222944, 17028640, 17027620, 1032544, 68141428, 68141428);
+                return pick(index, 64256, 1107728, 59152, 4445968, 59152, 21222944, 17028640, 17028640, 17814052, 1107728, 2156304, 2156304, 4253472, 21222944, 4445968, 8640032);
             }
             if (block < 15) {
-                return pick(index, 68141428, 1027860480, 1027864576, 490991632, 490991632, 407367684, 411549760, 143114304, 17028640, 17814052, 1032484, 68141428, 68141428, 2867580, 2867580, 960752640);
+                return pick(index, 17028640, 8640032, 17028640, 17814052, 1032544, 17027620, 1032544, 68141428, 68141428, 68141428, 1032484, 68141428, 68141428, 2867580, 2867580, 1058984381);
             }
-            return pick(index, 1027861504, 1027860480, 1027864576, 490991632, 490991632, 68141428, 68141428, 2867580, 2867580, 3916152, 3915900, 1057611596, 1024978176, 1024715776, 622062592, 1027861504);
+            return pick(index, 1058984381, 1058984381, 1060029437, 1059855350, 790944759, 1058984381, 1058984381, 1058984381, 1060029437, 1043139576, 1059855350, 960752640, 1027861504, 1027860480, 1027864576, 1057611596);
         }
         if (block < 19) {
             if (block < 17) {
-                return pick(index, 1027860484, 1027864576, 2867580, 271303032, 3916152, 3915964, 8115384, 8098984, 838279388, 990437324, 1026137936, 1024892160, 1024974080, 1024978176, 1024715776, 8115384);
+                return pick(index, 1024978176, 1024715776, 622062592, 1027861504, 990437324, 1026137936, 1024892160, 1024974080, 1024978176, 990437324, 1057611596, 1026137936, 760651008, 1029086464, 1058069475, 1057021911);
             }
             if (block < 18) {
-                return pick(index, 8098984, 24614040, 7836860, 100099196, 871829756, 990437324, 1057611596, 1026137936, 760651008, 1029086464, 1029086464, 7836860, 7836860, 7771324, 100099196, 838279388);
+                return pick(index, 1057611596, 1026137936, 1013358080, 1013358080, 790944759, 1057021911, 990437324, 1026137936, 1013358080, 1013358080, 490991632, 490991632, 1027860484, 1027864576, 1024715776, 1029086464);
             }
-            return pick(index, 871829756, 1058984381, 1058984381, 1058984381, 1060029437, 1059855350, 790944759, 1058069475, 1057021911, 1057611596, 1026137936, 1013358080, 1013358080, 1013358080, 217486716, 217486716);
+            return pick(index, 1013358080, 1013358080, 68141428, 2867580, 68141428, 2867580, 2867580, 3916152, 3915900, 271303032, 3916152, 3915964, 8115384, 8098984, 838279388, 8115384);
         }
         if (block < 20) {
-            return pick(index, 217486716, 100099196, 838279388, -672726788, -874052360, -806939400, -1343998788, 2143532284, 2114368764, 2114368764, 2114368764, 1058984381, 1058984381, 1058984381, 1060029437, 1043139576);
+            return pick(index, 8098984, 24614040, 7836860, 100099196, 871829756, 7836860, 7836860, 7771324, 100099196, 838279388, 871829756, 217486716, 217486716, 217486716, 100099196, 838279388);
         }
         if (block < 21) {
-            return pick(index, 1059855350, 790944759, 1057021911, 990437324, 1026137936, 1013358080, 1013358080, 1013358080, 217486716, 217486716, 217486716, 100099196, 871829756, -672726788, -806939400, -1343998788);
+            return pick(index, -672726788, 217486716, 217486716, 217486716, 100099196, 871829756, -672726788, -874052360, -806939400, -1343998788, 2143532284, 2114368764, 2114368764, -806939400, -1343998788, 802190524);
         }
-        return pick(index, 802190524, 2143532284, 2114368764, 2114368764, 2114368764, 1058984381, 1058984381, 1058984381, 1058984381, 1060029437, 1043139576, 790944759, 1058069475, 990437324, 1057611596, 1013358080);
+        return pick(index, 2143532284, 2114368764, 2114368764, 2114368764, 2114368764, 1058984381, 1058984381, 1058984381, 1058984381, 1060029437, 1043139576, 1058984381, 1058984381, 1058984381, 1060028925, -81919235);
     }
     if (block < 33) {
         if (block < 27) {
             if (block < 24) {
                 if (block < 23) {
-                    return pick(index, 1013358080, 1013358080, 784608558, 784608558, 784608558, 1069890672, 1069627522, 1069707435, 2143421631, 2139142396, 2135140540, 2114368764, 2114368764, 2114368764, 2114368764, 1058984381);
+                    return pick(index, -13106179, 1058984381, 1058984381, 1058984381, 1060028925, -13106179, -14646276, 790944759, 1058069475, 990437324, 1057611596, 1013358080, 1013358080, -14646276, -1606663172, -2126756868);
                 }
-                return pick(index, 1058984381, 1058984381, 1060028925, -81919235, -13106179, -14646276, -1606663172, -2126756868, 947655608, -1132719184, -1132719184, -1132719184, 784608558, 784608558, 784608558, 784612412);
+                return pick(index, 947655608, -1132719184, -1132719184, -368802820, -1606663172, 205263800, 947655608, -1132719184, -1132719184, -2126756868, 205263800, 947655608, -121891912, -54783048, -2126756868, 947655608);
             }
             if (block < 25) {
-                return pick(index, 1069627522, 1069692938, 2143421631, 2143300863, 2139142396, 2135140540, 2114368764, 2114368764, 2114368764, 1058984381, 1058984381, 1058984381, 1060028925, -13106179, -14646276, -368802820);
+                return pick(index, -54783060, -591649940, -55827604, 205263800, -55827604, -54779026, -51633297, -50584737, 1013358080, -1132719184, -1132719184, -54783048, -54779026, -121887905, -319261857, -171164097);
             }
             if (block < 26) {
-                return pick(index, -1606663172, 205263800, 947655608, -1132719184, -1132719184, -1132719184, 784608558, 784608558, 784608558, 784612412, 1069890672, 1069692938, 1069707435, 2143421631, 2143300863, 2135140540);
+                return pick(index, 784608558, 784608558, 784608558, 1069890672, 1069627522, 1069707435, 784608558, 784608558, 784608558, 784612412, 1069627522, 1069692938, 784608558, 784608558, 784608558, 784612412);
             }
-            return pick(index, 2114368764, 2114368764, 2114368764, -2126756868, 205263800, 947655608, -121891912, -54783048, -54783048, 985939263, 985939263, 717499694, 784612412, 1069890672, 1069627522, -2126756868);
+            return pick(index, 1069890672, 1069692938, 985939263, 985939263, 717499694, 784612412, 1069890672, 1069627522, -1178059969, 986201663, 969424447, 985939519, 784612412, 1069627522, -171427009, -171427009);
         }
         if (block < 30) {
             if (block < 28) {
-                return pick(index, 947655608, -54783060, -591649940, -55827604, -54779026, -1178059969, 986201663, 969424447, 985939519, 784612412, 1069627522, 205263800, -55827604, -54779026, -51633297, -50584737);
+                return pick(index, -104317377, -1178059969, 986201663, 1069890672, 2143421631, 2139142396, 2135140540, 2114368764, 2114368764, 2114368764, 2143421631, 2143300863, 2139142396, 2135140540, 2114368764, 2114368764);
             }
             if (block < 29) {
-                return pick(index, -121887905, -319261857, -171164097, -171427009, -171427009, -104317377, -1178059969, 986201663, 1069890672, -50584721, -50584737, -50568353, -319261857, -318999777, -54757617, -253935813);
+                return pick(index, 1069707435, 2143421631, 2143300863, 2135140540, 2114368764, 2114368764, 2114368764, 2114368764, 2114368764, -50584721, -50584737, -50568353, -319261857, -50568353, -319261857, -318999777);
             }
-            return pick(index, -186831045, -171164097, -171425985, -171427009, -104318401, -50568353, -319261857, -318999777, -54757617, -1195591921, -120801521, -386091505, -259114193, -253870290, -253940178, -253935813);
+            return pick(index, -54757617, -318999777, -54757617, 2025616143, -1191397617, -1191397617, -120801521, -386091505, -520292849, -256330225, -222775793, -222496241, -318999777, -54757617, -1195591921, -120801521);
         }
         if (block < 31) {
-            return pick(index, -186831045, -171164097, -171425985, -318999777, -54757617, 2025616143, -1191397617, -118704369, -520292849, -222775793, -201786785, -458277233, -258003185, -257017041, -253871313, -253870546);
+            return pick(index, -386091505, -118704369, -520292849, -222775793, -201786785, -256330225, -222497265, -201786785, -487802529, -205981350, -222497265, -218318501, -487802529, -205981350, -202050394, -203311962);
         }
         if (block < 32) {
-            return pick(index, -253936065, -253935813, -186831045, -1191397617, -120801521, -386091505, -256330225, -222497265, -201786785, -487802529, -205981350, -714129457, -445760625, -458277233, -256954737, -256950513);
+            return pick(index, -218318501, -487802529, -201787045, -206259802, -488589146, -470615834, -1829506831, -940330767, 1326418883, -253935813, -259114193, -253870290, -458277233, -258003185, -257017041, -714129457);
         }
-        return pick(index, -259114193, -253870290, -253870546, -520292849, -256330225, -222497265, -218318501, -487802529, -205981350, -202050394, -203311962, -1976627317, -1703993650, -714129457, -445760625, -458276913);
+        return pick(index, -445760625, -458277233, -256954737, -1976627317, -1703993650, -714129457, -445760625, -458276913, 1311494090, -1976610865, -1709236337, -1703989554, -714719345, -445760625, -186831045, -171164097);
     }
     if (block < 39) {
         if (block < 36) {
             if (block < 34) {
-                return pick(index, -256954737, -256950513, -257017041, -222775793, -222496241, -218318501, -487802529, -201787045, -206259802, -488589146, -470615834, -1829506831, -940330767, 1326418883, 1311494090, -1976610865);
+                return pick(index, -171425985, -171427009, -104318401, -253940178, -253935813, -186831045, -171164097, -171425985, -253871313, -253870546, -253936065, -253935813, -186831045, -256950513, -259114193, -253870290);
             }
             if (block < 35) {
-                return pick(index, -1709236337, -1703989554, -714719345, -445760625, -458276913, -525386097, -258003185, -218318501, -487802529, -201787045, -206259802, -218826586, -202245978, -1544297231, -1008537359, -877416208);
+                return pick(index, -253870546, -256954737, -256950513, -257017041, -458276913, -525386097, -258003185, -218318501, -487802529, -201787045, -206259802, -218826586, -202245978, -1544297231, -201787045, -1279985258);
             }
-            return pick(index, -1897668128, -807144720, -809307408, -1882475551, 1338962673, 248505138, 244304867, 261083122, 252694515, 1326436306, 1326174151, -1909485877, -1976676405, -1708253234, -1703989554, -714719345);
+            return pick(index, -218826586, -203311962, -479004447, -1829506831, -202050394, -488589146, -470615834, -1544302351, -1008537359, -479004447, -1829506831, -940330767, -1008537359, -940330767, -1008537359, -877416208);
         }
         if (block < 37) {
-            return pick(index, -445760625, -458276913, -201787045, -1279985258, -218826586, -203311962, -479004447, -1829506831, -940330767, -877399824, -1897729552, -807144720, -809307408, -1882475551, 1338962673, 248505138);
+            return pick(index, -1897668128, -807144720, -809307408, -1882475551, -940330767, -877399824, -1897729552, -807144720, -809307408, -1882475551, -940330767, -806166304, -1879837968, -811338768, -1899301904, -1882475551);
         }
         if (block < 38) {
-            return pick(index, 244304867, 261083122, 189516786, 1326370515, 1326418883, 1311494090, -1892708401, -1976627317, -1708253234, -647025201, -714719345, -202050394, -488589146, -470615834, -1544302351, -1008537359);
+            return pick(index, -877399824, -1897668128, -874253584, -878447888, -1899301904, -1882475551, -806096672, -1897729552, -807144720, -874253648, 1321989104, -1882475551, -1897729552, -807144720, -874253648, 1321989104);
         }
-        return pick(index, -940330767, -806166304, -1879837968, -811338768, -1899301904, -1882475551, 1338962673, 248505138, 261080051, 261082099, 189500338, 252694259, 1326436307, 1326174151, -1909469237, -1976610865);
+        return pick(index, -1882475551, 1338962673, 248505138, 244304867, 261083122, 252694515, 1326436306, 1338962673, 248505138, 244304867, 261083122, 189516786, 1326370515, 1338962673, 248505138, 261080051);
     }
     if (block < 42) {
         if (block < 40) {
-            return pick(index, -1709236337, -1703993650, -479004447, -1829506831, -940330767, -877399824, -1897668128, -874253584, -878447888, -1899301904, -1882475551, 1338962673, 265282546, 261080051, 265145075, 193711090);
+            return pick(index, 261082099, 189500338, 252694259, 1338962673, 265282546, 261080051, 265145075, 193711090, 252694515, 1338962673, 265282546, 265020403, 261081843, 261083122, 189516786, 1338962673);
         }
         if (block < 41) {
-            return pick(index, 252694515, 1326370515, 1326418883, 1311494090, -1892708401, -1008537359, -940330767, -806096672, -1897729552, -807144720, -874253648, 1321989104, -1882475551, 1338962673, 265282546, 265020403);
+            return pick(index, 265282546, 265020403, 261081843, 261083122, 189516786, 1326174151, -1909485877, -1976676405, -1708253234, -1703989554, -714719345, 1326418883, 1311494090, -1892708401, -1976627317, -1708253234);
         }
-        return pick(index, 261081843, 261083122, 189516786, 252694243, 1326436307, 1326174151, -1897729552, -807144720, -874253648, 1321989104, -1882475551, 1338962673, 265282546, 265020403, 261081843, 261083122);
+        return pick(index, -647025201, 1326436307, 1326174151, -1909469237, -1976610865, -1709236337, -1703993650, 1326370515, 1326418883, 1311494090, -1892708401, 252694243, 1326436307, 1326174151, -445760625, -458276913);
     }
     if (block < 43) {
-        return pick(index, 189516786, 1321989104, -1882475551, 1338962673, 265282546, 265020403, 1321988848, -1882475551, 1338962673, 265282546, 248505266, 1321988848, -1882475551, 1338962673, 265282546, 248505266);
+        return pick(index, -714719345, 1321989104, -1882475551, 1321988848, -1882475551, 1321988848, -1882475551, 1321988848, -1953795087, 1321988848, -1953795087, -1882475551, -1953795087, 1338962673, 265282546, 265020403);
     }
     if (block < 44) {
-        return pick(index, 1321988848, -1953795087, 1338962673, 1267655666, 248505266, 1321988848, -1953795087, 1338962673, 1267655666, 248505266, -1882475551, -1953795087, 1338962673, 1267655666, 248505138, -1882475551);
+        return pick(index, 1338962673, 265282546, 248505266, 1338962673, 265282546, 248505266, 1338962673, 1267655666, 248505266, 1338962673, 1267655666, 248505266, 1338962673, 1267655666, 248505138, -1882475551);
     }
     return pick(index, -1953795087, 1338962673, 1267655666, 248505138, 248505138, 248505138, 248505138, 248505138, 248505138, 248505138, 248505138, 248505138, 248505138, 248505138, 248505138, 248505138);
 }
@@ -5009,107 +5559,107 @@ function sunlight1(block as Number, index as Number) as Number {
             if (block < 5) {
                 if (block < 2) {
                     if (block < 1) {
-                        return pick(index, -402651393, -469758209, -201062145, -452983297, -737137921, -402651393, -469758209, -201062145, -452983297, -737137921, -402651649, -469758209, -201062145, -452983297, -737136897, -402651649);
+                        return pick(index, -402651393, -469758209, -402651393, -469758209, -402651649, -469758209, -402651649, -469758209, -402651649, -385873153, -402651649, -385873153, -201062145, -452983297, -737137921, -201062145);
                     }
-                    return pick(index, -469758209, -201062145, -452983297, -737136897, -402651649, -385873153, -201062145, -716175617, -737136897, -402651649, -385873153, -201062145, -716175617, -737136897, -113243649, -385873153);
+                    return pick(index, -452983297, -737137921, -201062145, -452983297, -737136897, -201062145, -452983297, -737136897, -201062145, -716175617, -737136897, -201062145, -716175617, -737136897, -1834993, -2097137);
                 }
                 if (block < 3) {
-                    return pick(index, -201062145, -716175617, -1542439169, -29359809, -100662913, -50331201, -113243649, -385873153, -201062145, -716175617, -1542439169, -1723841537, -1606379521, -1790793729, -1834993, -2097137);
+                    return pick(index, -524283, -786421, -1048561, -67371007, -67371008, -245755, -720889, -1834993, -419495936, -352448512, -67371008, -67354623, -524283, -786421, -113243649, -385873153);
                 }
                 if (block < 4) {
-                    return pick(index, -3145601, -29359809, -100662913, -50331201, -113243649, -385873153, -201062145, -716175617, -1542439169, -1723841537, -1606379521, -1790793729, -1576989697, -1056845825, -2079809537, -524283);
+                    return pick(index, -29359809, -100662913, -50331201, -113243649, -385873153, -3145601, -29359809, -100662913, -50331201, -113243649, -385873153, -3145601, -4193921, -20971137, -33553793, -167768833);
                 }
-                return pick(index, -786421, -1048561, -3145601, -4193921, -20971137, -33553793, -167768833, -385873153, -201062145, -716175617, -1810845697, -1807723521, -1874823169, -1778209793, -1862119425, -1845108737);
+                return pick(index, -385873153, -2097137, -8388545, -8388225, -16776833, -167768833, -402651393, -1048561, -3145601, -29359809, -100662913, -50331137, -402651393, -201062145, -716175617, -1542439169);
             }
             if (block < 8) {
                 if (block < 6) {
-                    return pick(index, -2146869249, 2013933567, -67371007, -67371008, -245755, -720889, -1834993, -2097137, -8388545, -8388225, -16776833, -167768833, -402651393, -201062145, -737137921, -1810845697);
+                    return pick(index, -201062145, -716175617, -1542439169, -1723841537, -1606379521, -1790793729, -201062145, -716175617, -1542439169, -1723841537, -1606379521, -1790793729, -201062145, -716175617, -1810845697, -1807723521);
                 }
                 if (block < 7) {
-                    return pick(index, -1606396929, -1606387713, -1576981505, -1056845825, -2079809537, -1811390465, 671825919, 270614511, -2144321553, -419495936, -352448512, -67371008, -67354623, -524283, -786421, -1048561);
+                    return pick(index, -1874823169, -1778209793, -201062145, -737137921, -1810845697, -1606396929, -1606387713, -1576981505, -201062145, -737137921, -1795135489, -1606379521, -1790793729, -1862119425, -1576989697, -1056845825);
                 }
-                return pick(index, -3145601, -29359809, -100662913, -50331137, -402651393, -201062145, -737137921, -1795135489, -1606379521, -1790793729, -1862119425, -1845108737, -2146869249, 2013933567, 3227631, 270614511);
+                return pick(index, -2079809537, -1862119425, -1845108737, -2146869249, 2013933567, -1056845825, -2079809537, -1811390465, 671825919, 270614511, -2144321553, -1845108737, -2146869249, 2013933567, 3227631, 270614511);
             }
             if (block < 9) {
-                return pick(index, -534216785, -1869561957, -637599488, -352387072, -419495936, -84017152, -67371008, -245759, -786426, -1834993, -2097041, -4193921, -100662913, -50331137, -402651393, -201062145);
+                return pick(index, -534216785, -1869561957, -637599488, -620773312, -620788480, -1983922112, -624967616, 448786496, 1790959744, -1983921984, 780139552, 780138528, 511701024, 448786496, 2122316816, 1048574992);
             }
             if (block < 10) {
-                return pick(index, -737137921, -1795135489, -1606379521, -1778209793, -2063429633, -2079809537, 1745428479, 337854447, 270614511, -534478929, -1869561957, 8454059, 1086390123, -620773312, -620788480, -637599488);
+                return pick(index, 780139552, 780138528, -352387072, -419495936, -84017152, -67371008, -245759, -786426, -637599488, -352387072, -419495936, -84017152, -67371008, -245755, -620787392, -637599488);
             }
-            return pick(index, -352387072, -419495936, -84017152, -67371008, -245755, -786421, -1048561, -1845108737, -2146869249, 671825919, 270614511, -534478929, -1869561957, 8454059, 1086390123, 1082195895);
+            return pick(index, -352387072, -352448512, -67371007, -67354623, -624967616, -620787392, -620787456, -352387072, -352448512, 1254088832, -1983922112, -620773312, -620787456, 444592160, 1790959744, -1983921984);
         }
         if (block < 16) {
             if (block < 13) {
                 if (block < 12) {
-                    return pick(index, 37944999, -1983922112, -624967616, -620787392, -637599488, -352387072, -352448512, -67371007, -67354623, 3227631, -2144321553, -261849169, 8454059, 1086390123, 1115750295, 33750695);
+                    return pick(index, -1834993, -2097041, -4193921, -100662913, -50331137, -402651393, -786421, -1048561, -201062145, -737137921, -1795135489, -1606379521, -1778209793, -2063429633, -1845108737, -2079809537);
                 }
-                return pick(index, 33734242, 448786496, 1790959744, -1983921984, -624967616, -620787392, -620787456, -352387072, -352448512, -261849169, 8454059, 1086390183, 1115750295, 33750695, 33734242, 34012837);
+                return pick(index, 1745428479, 337854447, 270614511, -534478929, -1869561957, -2146869249, 671825919, 270614511, -534478929, -1869561957, 8454059, 3227631, -2144321553, -261849169, 8454059, 1086390123);
             }
             if (block < 14) {
-                return pick(index, 458148, 780139552, 780138528, 511701024, 448786496, 1254088832, -1983922112, -620773312, -620787456, 1086390183, 37944999, 33734242, 33734309, 458148, 134675892, 67567028);
+                return pick(index, -261849169, 8454059, 1086390183, 1115750295, 1086390183, 37944999, 33734242, 33734242, 34012837, 8454059, 1086390123, 1086390123, 1082195895, 37944999, 1115750295, 33750695);
             }
             if (block < 15) {
-                return pick(index, 458168, 2122316816, 1048574992, 780139552, 780138528, 444592160, 1790959744, -1983921984, 33734242, 34012837, 67550628, 67567028, 458168, 392636, 654781, -8388864);
+                return pick(index, 33734242, 33750695, 33734242, 34012837, 458148, 33734309, 458148, 134675892, 67567028, 458168, 67550628, 67567028, 458168, 392636, 654781, 2147479999);
             }
-            return pick(index, -1098907900, 2122316816, 1048574992, 780139552, 780138528, 67567028, 458168, 392636, 654781, 538312126, 538377406, -14680072, -12583040, -12583168, -12583168, -1098907900);
+            return pick(index, 2147479999, 2147479999, 2147469311, -1073987585, -1074462721, 2147479999, 2147479999, 2147479999, 2147469311, 2147422207, -1073987585, -8388864, -1098907900, 2122316816, 1048574992, -14680072);
         }
         if (block < 19) {
             if (block < 17) {
-                return pick(index, -1098908156, 1048574992, 392636, 270138814, 538312126, 457983, 457983, 457983, 1044735, -7340035, -29360136, -29360192, -12582976, -12583040, -12583168, 457983);
+                return pick(index, -12583040, -12583168, -12583168, -1098907900, -7340035, -29360136, -29360192, -12582976, -12583040, -7340035, -14680072, -29360136, -25165856, -25165888, -1075576833, -3932163);
             }
             if (block < 18) {
-                return pick(index, 457983, 457919, 1309887, 17038527, 68154111, -7340035, -14680072, -29360136, -25165856, -25165888, -25165888, 5504191, 5504191, 4455615, 17038527, 1044735);
+                return pick(index, -14680072, -29360136, -41943056, -41943056, -1074462721, -3932163, -7340035, -29360136, -41943056, -41943056, 780139552, 780138528, -1098908156, 1048574992, -12583168, -25165888);
             }
-            return pick(index, 68154111, 2147479999, 2147479999, 2147479999, 2147469311, -1073987585, -1074462721, -1075576833, -3932163, -14680072, -29360136, -41943056, -41943056, -41943056, 261503, 261503);
+            return pick(index, -41943056, -41943056, 67567028, 392636, 458168, 392636, 654781, 538312126, 538377406, 270138814, 538312126, 457983, 457983, 457983, 1044735, 457983);
         }
         if (block < 20) {
-            return pick(index, 261503, 17038527, 1044735, 270517247, 71289855, 343875583, 352075775, 1388576767, 1175453695, 1175453695, 1175453695, 2147479999, 2147479999, 2147479999, 2147469311, 2147422207);
+            return pick(index, 457983, 457919, 1309887, 17038527, 68154111, 5504191, 5504191, 4455615, 17038527, 1044735, 68154111, 261503, 261503, 261503, 17038527, 1044735);
         }
         if (block < 21) {
-            return pick(index, -1073987585, -1074462721, -3932163, -7340035, -29360136, -41943056, -41943056, -41943056, 261503, 261503, 261503, 17038527, 68154111, 270517247, 343875583, 352075775);
+            return pick(index, 270517247, 261503, 261503, 261503, 17038527, 68154111, 270517247, 71289855, 343875583, 352075775, 1388576767, 1175453695, 1175453695, 343875583, 352075775, 1374748671);
         }
-        return pick(index, 1374748671, 1388576767, 1175453695, 1175453695, 1175453695, 2147479999, 2147479999, 2147479999, 2147479999, 2147469311, 2147422207, -1074462721, -1075576833, -7340035, -14680072, -41943056);
+        return pick(index, 1388576767, 1175453695, 1175453695, 1175453695, 1175453695, 2147479999, 2147479999, 2147479999, 2147479999, 2147469311, 2147422207, 2147479999, 2147479999, 2147479999, -1073757697, -62721);
     }
     if (block < 33) {
         if (block < 27) {
             if (block < 24) {
                 if (block < 23) {
-                    return pick(index, -41943056, -41943056, 113246206, 113246206, 113246206, 46137328, 29360066, 33550507, 50268927, 1134624767, 1128529919, 1175453695, 1175453695, 1175453695, 1175453695, 2147479999);
+                    return pick(index, -512001, 2147479999, 2147479999, 2147479999, -1073757697, -512001, -6225921, -1074462721, -1075576833, -7340035, -14680072, -41943056, -41943056, -6225921, -1606418433, -2080374785);
                 }
-                return pick(index, 2147479999, 2147479999, -1073757697, -62721, -512001, -6225921, -1606418433, -2080374785, 1073741823, -1073741825, -1073741825, -1073741825, 113246206, 113246206, 113246206, 62914556);
+                return pick(index, 1073741823, -1073741825, -1073741825, -368050177, -1606418433, 268435455, 1073741823, -1073741825, -1073741825, -2080374785, 268435455, 1073741823, -1, -1, -2080374785, 1073741823);
             }
             if (block < 25) {
-                return pick(index, 29360066, 33553418, 50268927, 49819647, 1134624767, 1128529919, 1175453695, 1175453695, 1175453695, 2147479999, 2147479999, 2147479999, -1073757697, -512001, -6225921, -368050177);
+                return pick(index, -1, -1, -1, 268435455, -1, -1, -1, -1, -41943056, -1073741825, -1073741825, -1, -1, -1, -1, 1879048191);
             }
             if (block < 26) {
-                return pick(index, -1606418433, 268435455, 1073741823, -1073741825, -1073741825, -1073741825, 113246206, 113246206, 113246206, 62914556, 46137328, 33553418, 33550507, 50268927, 49819647, 1128529919);
+                return pick(index, 113246206, 113246206, 113246206, 46137328, 29360066, 33550507, 113246206, 113246206, 113246206, 62914556, 29360066, 33553418, 113246206, 113246206, 113246206, 62914556);
             }
-            return pick(index, 1175453695, 1175453695, 1175453695, -2080374785, 268435455, 1073741823, -1, -1, -1, 113246207, 113246207, 113246207, 62914556, 46137328, 29360066, -2080374785);
+            return pick(index, 46137328, 33553418, 113246207, 113246207, 113246207, 62914556, 46137328, 29360066, 402653183, 1476395007, 402653183, 381681663, 62914556, 29360066, 1879048191, 1610612735);
         }
         if (block < 30) {
             if (block < 28) {
-                return pick(index, 1073741823, -1, -1, -1, -1, 402653183, 1476395007, 402653183, 381681663, 62914556, 29360066, 268435455, -1, -1, -1, -1);
+                return pick(index, 738197503, 402653183, 1476395007, 46137328, 50268927, 1134624767, 1128529919, 1175453695, 1175453695, 1175453695, 50268927, 49819647, 1134624767, 1128529919, 1175453695, 1175453695);
             }
             if (block < 29) {
-                return pick(index, -1, -1, 1879048191, 1879048191, 1610612735, 738197503, 402653183, 1476395007, 46137328, -1, -1, -1, -1, -1, -1, -1342177281);
+                return pick(index, 33550507, 50268927, 49819647, 1128529919, 1175453695, 1175453695, 1175453695, 1175453695, 1175453695, -1, -1, -1, -1, -1, -1, -1);
             }
-            return pick(index, -1342177281, 1879048191, 1879048191, 1610612735, 738197503, -1, -1, -1, -1, -1, -1, -1, -1, -1073741825, -1, -1342177281);
+            return -1;
         }
         if (block < 31) {
-            return pick(index, -1342177281, 1879048191, 1879048191, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1073741825);
+            return -1;
         }
         if (block < 32) {
-            return pick(index, -1073741825, -1342177281, -1342177281, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+            return pick(index, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1342177281, -1, -1073741825, -1, -1, -1, -1);
         }
-        return pick(index, -1, -1073741825, -1073741825, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+        return pick(index, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1342177281, 1879048191);
     }
     if (block < 39) {
         if (block < 36) {
             if (block < 34) {
-                return -1;
+                return pick(index, 1879048191, 1610612735, 738197503, -1, -1342177281, -1342177281, 1879048191, 1879048191, -1, -1073741825, -1073741825, -1342177281, -1342177281, -1, -1, -1073741825);
             }
             if (block < 35) {
-                return -1;
+                return pick(index, -1073741825, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
             }
             return -1;
         }
@@ -5146,104 +5696,104 @@ function sunlight2(block as Number, index as Number) as Number {
             if (block < 5) {
                 if (block < 2) {
                     if (block < 1) {
-                        return pick(index, -515899281, -721420177, -721420161, -721420161, -1795161985, -515899281, -721420177, -721420161, -721420161, -1795161985, -1862270881, -721420177, -721420161, -721420161, -721420113, -1862270881);
+                        return pick(index, -515899281, -721420177, -515899281, -721420177, -1862270881, -721420177, -1862270881, -721420177, -1862270881, -452984721, -1862270881, -452984721, -721420161, -721420161, -1795161985, -721420161);
                     }
-                    return pick(index, -721420177, -721420161, -721420161, -721420113, -1862270881, -452984721, -721420161, -1795161985, -721420113, -1862270881, -452984721, -721420161, -1795161985, -721420113, -536870817, -452984721);
+                    return pick(index, -721420161, -1795161985, -721420161, -721420161, -721420113, -721420161, -721420161, -721420113, -721420161, -1795161985, -721420113, -721420161, -1795161985, -721420113, -184549373, -201326585);
                 }
                 if (block < 3) {
-                    return pick(index, -721420161, -1795161985, -452984657, -201326581, -469762021, -469762017, -536870817, -452984721, -721420161, -1795161985, -452984657, -1543503761, -1543503761, -1610612353, -184549373, -201326585);
+                    return pick(index, -46137343, -117440509, -134217721, -1097859072, -92274688, -29360127, -180355070, -184549373, -270270464, -274464768, -25165824, -12582911, -46137343, -117440509, -536870817, -452984721);
                 }
                 if (block < 4) {
-                    return pick(index, -402653173, -201326581, -469762021, -469762017, -536870817, -452984721, -721420161, -1795161985, -452984657, -1543503761, -1543503761, -1610612353, -536870529, -1073741441, -1073741761, -46137343);
+                    return pick(index, -201326581, -469762021, -469762017, -536870817, -452984721, -402653173, -201326581, -469762021, -469762017, -536870817, -452984721, -201326581, -268435445, -134217701, -738197477, -268435409);
                 }
-                return pick(index, -117440509, -134217721, -201326581, -268435445, -134217701, -738197477, -268435409, -452984721, -721420161, -1795161985, -1526726545, -1543503761, -1543503489, -536870529, -536870529, -1073741761);
+                return pick(index, -452984721, -201326585, -268435445, -469762021, -201326565, -268435409, -515899281, -134217721, -201326581, -201326581, -469762021, -268435345, -515899281, -721420161, -1795161985, -452984657);
             }
             if (block < 8) {
                 if (block < 6) {
-                    return pick(index, -2147483265, 1073741951, -1097859072, -92274688, -29360127, -180355070, -184549373, -201326585, -268435445, -469762021, -201326565, -268435409, -515899281, -721420161, -1795161985, -1526726545);
+                    return pick(index, -721420161, -1795161985, -452984657, -1543503761, -1543503761, -1610612353, -721420161, -1795161985, -452984657, -1543503761, -1543503761, -1610612353, -721420161, -1795161985, -1526726545, -1543503761);
                 }
                 if (block < 7) {
-                    return pick(index, -469761937, -469761665, -536870529, -1073741441, -1073741761, -2147483521, 1073741951, 447, 255, -270270464, -274464768, -25165824, -12582911, -46137343, -117440509, -134217721);
+                    return pick(index, -1543503489, -536870529, -721420161, -1795161985, -1526726545, -469761937, -469761665, -536870529, -721420161, -1795161985, -1543503697, -1543503761, -1610612353, -536870529, -536870529, -1073741441);
                 }
-                return pick(index, -201326581, -201326581, -469762021, -268435345, -515899281, -721420161, -1795161985, -1543503697, -1543503761, -1610612353, -536870529, -1073741761, -2147483265, 1073741951, 1073741951, 191);
+                return pick(index, -1073741761, -536870529, -1073741761, -2147483265, 1073741951, -1073741441, -1073741761, -2147483521, 1073741951, 447, 255, -1073741761, -2147483265, 1073741951, 1073741951, 191);
             }
             if (block < 9) {
-                return pick(index, 187, 443, 1810436096, -1343930368, -270270464, -1080033280, -25165824, -29360127, -180355071, -184549373, -469762037, -268435445, -469762021, -268435345, -515899281, -721420161);
+                return pick(index, 187, 443, 1810436096, 1543394304, 1811759104, -1677814784, -1677814784, 385852416, 654287872, -1694870528, 452983040, 385873920, 385853440, 385852416, 432011520, 432011520);
             }
             if (block < 10) {
-                return pick(index, -1795161985, -1543503697, -1543503761, -536870529, -805304961, -1073741761, 1073741887, 1073741951, 191, 187, 443, 506, 746, 1543394304, 1811759104, 1810436096);
+                return pick(index, 452983040, 385873920, -1343930368, -270270464, -1080033280, -25165824, -29360127, -180355071, 1810436096, -1343930368, -270270464, -1080033280, -92274688, -29360127, 1543323648, 1810436096);
             }
-            return pick(index, -1343930368, -270270464, -1080033280, -92274688, -29360127, -117440509, -134217721, -1073741761, -2147483265, 1073741951, 447, 187, 443, 506, 746, 741);
+            return pick(index, -1343930368, -270270464, -1097859072, -12582911, -1677814784, 1543323648, 1811562496, -1343930368, -270270464, 1526637568, -1677814784, 1543394304, 1811562496, 385853440, 654287872, -1694870528);
         }
         if (block < 16) {
             if (block < 13) {
                 if (block < 12) {
-                    return pick(index, 741, -1677814784, -1677814784, 1543323648, 1810436096, -1343930368, -270270464, -1097859072, -12582911, 1073741951, 255, 187, 506, 746, 1765, 742);
+                    return pick(index, -184549373, -469762037, -268435445, -469762021, -268435345, -515899281, -117440509, -134217721, -721420161, -1795161985, -1543503697, -1543503761, -536870529, -805304961, -1073741761, -1073741761);
                 }
-                return pick(index, 5030, 385852416, 654287872, -1694870528, -1677814784, 1543323648, 1811562496, -1343930368, -270270464, 187, 506, 745, 1765, 742, 934, 5016);
+                return pick(index, 1073741887, 1073741951, 191, 187, 443, -2147483265, 1073741951, 447, 187, 443, 506, 1073741951, 255, 187, 506, 746);
             }
             if (block < 14) {
-                return pick(index, 916, 452983040, 385873920, 385853440, 385852416, 1526637568, -1677814784, 1543394304, 1811562496, 745, 741, 5030, 937, 916, 71572, 6036);
+                return pick(index, 187, 506, 745, 1765, 745, 741, 5030, 934, 5016, 506, 746, 746, 741, 741, 1765, 742);
             }
             if (block < 15) {
-                return pick(index, 26532, 432011520, 432011520, 452983040, 385873920, 385853440, 654287872, -1694870528, 934, 5016, 6036, 6036, 26532, 38500, 370276, -1715470784);
+                return pick(index, 5030, 742, 934, 5016, 916, 937, 916, 71572, 6036, 26532, 6036, 6036, 26532, 38500, 370276, -3649);
             }
-            return pick(index, 1505754624, 432011520, 432011520, 452983040, 385873920, 6036, 26532, 38500, 370276, 1157733, 109157, -367001692, -1497366912, -1514143872, -1715470464, 1505754624);
+            return pick(index, -3649, -3649, -14338, -245763, -720900, -3649, -3649, -3649, -14338, -61442, -245763, -1715470784, 1505754624, 432011520, 432011520, -367001692);
         }
         if (block < 19) {
             if (block < 17) {
-                return pick(index, 1505754368, 432011520, 38500, 113253, 1157733, 16890454, 109210, 4319898, 73135275, -28311580, -1469055072, -1501561216, -1497366912, -1497366912, -1514143872, 109210);
+                return pick(index, -1497366912, -1514143872, -1715470464, 1505754624, -28311580, -1469055072, -1501561216, -1497366912, -1497366912, -28311580, -367001692, -1469055072, -1501560944, -1501560960, -2883592, -8126476);
             }
             if (block < 18) {
-                return pick(index, 4319898, 16902554, 17234330, 73070890, 11268543, -28311580, -367001692, -1469055072, -1501560944, -1501560960, -1501560960, 18546074, 18546074, 18546074, 73070890, 73135275);
+                return pick(index, -367001692, -1469055072, -1518338160, -1518338160, -720900, -8126476, -28311580, -1469055072, -1518338160, -1518338160, 452983040, 385873920, 1505754368, 432011520, -1514143872, -1501560960);
             }
-            return pick(index, 11268543, -3649, -3649, -3649, -14338, -245763, -720900, -2883592, -8126476, -367001692, -1469055072, -1518338160, -1518338160, -1518338160, 68877658, 68877658);
+            return pick(index, -1518338160, -1518338160, 6036, 38500, 26532, 38500, 370276, 1157733, 109157, 113253, 1157733, 16890454, 109210, 4319898, 73135275, 109210);
         }
         if (block < 20) {
-            return pick(index, 68877658, 73070890, 73135275, 24101631, 24102911, 11476991, 1102856191, 109314047, 1091567615, 1091567615, 1091567615, -3649, -3649, -3649, -14338, -61442);
+            return pick(index, 4319898, 16902554, 17234330, 73070890, 11268543, 18546074, 18546074, 18546074, 73070890, 73135275, 11268543, 68877658, 68877658, 68877658, 73070890, 73135275);
         }
         if (block < 21) {
-            return pick(index, -245763, -720900, -8126476, -28311580, -1469055072, -1518338160, -1518338160, -1518338160, 68877658, 68877658, 68877658, 73070890, 11268543, 24101631, 11476991, 1102856191);
+            return pick(index, 24101631, 68877658, 68877658, 68877658, 73070890, 11268543, 24101631, 24102911, 11476991, 1102856191, 109314047, 1091567615, 1091567615, 11476991, 1102856191, 28377087);
         }
-        return pick(index, 28377087, 109314047, 1091567615, 1091567615, 1091567615, -3649, -3649, -3649, -3649, -14338, -61442, -720900, -2883592, -28311580, -367001692, -1518338160);
+        return pick(index, 109314047, 1091567615, 1091567615, 1091567615, 1091567615, -3649, -3649, -3649, -3649, -14338, -61442, -3649, -3649, -3649, -15873, -62721);
     }
     if (block < 33) {
         if (block < 27) {
             if (block < 24) {
                 if (block < 23) {
-                    return pick(index, -1518338160, -1518338160, 2080374782, 2080374782, 2080374782, 1811939296, 1795161986, 452976811, 1476332287, 396427263, 1178861567, 1091567615, 1091567615, 1091567615, 1091567615, -3649);
+                    return pick(index, -512002, -3649, -3649, -3649, -15873, -512002, -6225922, -720900, -2883592, -28311580, -367001692, -1518338160, -1518338160, -6225922, -1606418435, -2097152003);
                 }
-                return pick(index, -3649, -3649, -15873, -62721, -512002, -6225922, -1606418435, -2097152003, 805306366, -1073741831, -1073741831, -1073741831, 2080374782, 2080374782, 2080374782, 2147483640);
+                return pick(index, 805306366, -1073741831, -1073741831, -368312322, -1606418435, 201326589, 805306366, -1073741831, -1073741831, -2097152003, 201326589, 805306366, -1073741827, -1073741827, -2097152003, 805306366);
             }
             if (block < 25) {
-                return pick(index, 1795161986, 1795161098, 1476332287, 1475883007, 396427263, 1178861567, 1091567615, 1091567615, 1091567615, -3649, -3649, -3649, -15873, -512002, -6225922, -368312322);
+                return pick(index, -1073741826, -2, -1, 201326589, -1, -1, -1, -6, -1518338160, -1073741831, -1073741831, -1073741827, -1, -2, -2, -1073741825);
             }
             if (block < 26) {
-                return pick(index, -1606418435, 201326589, 805306366, -1073741831, -1073741831, -1073741831, 2080374782, 2080374782, 2080374782, 2147483640, 1811939296, 1795161098, 452976811, 1476332287, 1475883007, 1178861567);
+                return pick(index, 2080374782, 2080374782, 2080374782, 1811939296, 1795161986, 452976811, 2080374782, 2080374782, 2080374782, 2147483640, 1795161986, 1795161098, 2080374782, 2080374782, 2080374782, 2147483640);
             }
-            return pick(index, 1091567615, 1091567615, 1091567615, -2097152003, 201326589, 805306366, -1073741827, -1073741827, -1073741827, -1140850690, -1140850690, 2080374782, 2147483640, 1811939296, 1795161986, -2097152003);
+            return pick(index, 1811939296, 1795161098, -1140850690, -1140850690, 2080374782, 2147483640, 1811939296, 1795161986, -1, -1, -1073741825, -1073741826, 2147483640, 1795161986, -1073741825, -1342177281);
         }
         if (block < 30) {
             if (block < 28) {
-                return pick(index, 805306366, -1073741826, -2, -1, -1, -1, -1, -1073741825, -1073741826, 2147483640, 1795161986, 201326589, -1, -1, -1, -6);
+                return pick(index, -1, -1, -1, 1811939296, 1476332287, 396427263, 1178861567, 1091567615, 1091567615, 1091567615, 1476332287, 1475883007, 396427263, 1178861567, 1091567615, 1091567615);
             }
             if (block < 29) {
-                return pick(index, -2, -2, -1073741825, -1073741825, -1342177281, -1, -1, -1, 1811939296, -6, -6, -2, -2, -1, -1, -1);
+                return pick(index, 452976811, 1476332287, 1475883007, 1178861567, 1091567615, 1091567615, 1091567615, 1091567615, 1091567615, -6, -6, -2, -2, -2, -2, -1);
             }
-            return pick(index, -1, -1073741825, -1073741825, -1342177281, -1342177281, -2, -2, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+            return -1;
         }
         if (block < 31) {
-            return pick(index, -1, -1073741825, -1073741825, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+            return -1;
         }
         if (block < 32) {
             return -1;
         }
-        return -1;
+        return pick(index, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1073741825);
     }
     if (block < 39) {
         if (block < 36) {
             if (block < 34) {
-                return -1;
+                return pick(index, -1073741825, -1342177281, -1342177281, -1, -1, -1, -1073741825, -1073741825, -1, -1, -1, -1, -1, -1, -1, -1);
             }
             if (block < 35) {
                 return -1;

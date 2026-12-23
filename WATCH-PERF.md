@@ -192,7 +192,6 @@ None of these is settled. Where a line gives numbers, they are on firmware 7.22 
 - Does a suspended app's graphics memory count against the next app's? Tilewind 3D (firmware 8.26, 2026-12-22) closed unexpectedly while mj put its buffers at up to 88% of the pool, then opened to a black screen: `Graphics.OutOfGraphicsMemoryException` while loading. Its objects held each other in a circle, which Garmin's simulator never frees ([fixtures/leaks](fixtures/leaks/source/LeakApp.mc)), and it kept its buffers when covered. The first exit left no log, so neither cause is confirmed. The player was touching the screen and may have covered it: a palm over the screen [goes to the watch face](https://www8.garmin.com/manuals/webhelp/GUID-708A8F4D-9A78-49CF-9528-DE109BBCC472/EN-US/GUID-A4D40DF6-F774-41FF-9831-7ACCA2E1366F.html). Whether the app then gets `onHide` alone, or `onStop` too, isn't measured: run MJ Hold and cover the screen. MJ Hold's 0.9 MB left room for 2.2 MB more ("Opening another app suspends this one"), too little to tell.
 - How full may locked buffers make the graphics pool before drawing a resource restarts the watch? Once, at 85% ("Settled by MJ Speed"). MJ Pool's close is probably related: it was filling the pool too.
 - Why is a large anti-aliased polygon cheaper than one without anti-aliasing?
-- How long does `loadResource` take for a `jsonData` table, by its size? mj charges every load the price of a small bitmap. Atelier Astra loads one of 2,124 numbers at each new camera view.
 - Does turning your wrist away pause `onUpdate`? Not measured.
 - Why are 4-bit buffers broken (white blocks with `drawBitmap2`, nothing with `drawBitmap`, build 97807b5287)? Seen on firmware 6.74, and not looked at again on 7.22. 16-bit buffers work and cost about the same, so nothing waits on it.
 - Why did a buffer come out empty after a copy out, a clear and a copy back? A 3D game (firmware 8.26, 2026-12-23) moved its drawn ground by copying buffer A into B, clearing the part of A inside a clip and drawing B back into A, all in one callback. The watch's screenshot shows the near ground black. mj drew it whole, and gave the same black when the clear came before the first copy. That fits the watch doing the clear first, but one screenshot doesn't prove it. Two things on the same firmware worked: Tilewind 3D's copy out and back without a clear, and a buffer that is copied out and cleared but never drawn back into. mj warns (`hazard`) about all three steps in one callback.
@@ -685,6 +684,16 @@ Can an app read continuous input without paying `drag.event` for every move of a
 - **What the inputs feel like** (MJ Feel, same firmware and day). One panorama picture ran at 22–23 ms a frame with no finger, 43–62 ms with a finger sliding and 0–10 ms of added work, and 119 ms reading the accelerometer with `Sensor.getInfo()`. Holding a side of the screen to turn the view felt best. The compass and the microphone update about 20 times a second, so a view that jumps to each reading looks slow at 44 fps too.
 - **A busy app or music doesn't freeze the compass.** In 6 s each, MJ Feel got 34 new headings with 30 ms of work a frame and music (the first after 1.2 s, from cold), 80 with the work alone, 128 with music alone and 115 idle.
 - **What's unknown:** why the compass froze once. In one Starwake session `currentHeading` gave -2.239 in all 129 log lines. In the next, with the same call, it was live from the start. Whether a new touch is heard straight after touch is switched back on also isn't clear from this run.
+
+## Settled by Astra Test (firmware 8.26, 2026-12-23)
+
+Astra Test was Atelier Astra turning its camera by itself, with timers around its tables. Two runs.
+
+- **Loading a `jsonData` table takes 4.4 ms plus 3.1 µs for each number.** 100 numbers took 5–6 ms, 2,124 took 8–15 and 8,000 took 29–30. mj used to charge every size 1.8 ms.
+- **Loading the same table again straight away is cheaper**, 1.5 ms plus 2.1 µs a number. An app that moves through many tables never saw that price: 17 tables in turn took 12–14 ms each. So mj always charges the first load.
+- **A load holds up its frame.** With a table of 2,124 numbers at each of 16 views, a camera turn's frames averaged 43.0 ms (p95 62), against 26.8 (p95 41) with the loads switched off.
+
+The [raw loads](profiles/samples/fenix9pro51mm-json-loads.json) are archived. `mj lab read loads --from FILE` fits `Resource.json` from them.
 
 ## Settled by build 75bafac48c (firmware 6.74, 2026-11-22)
 

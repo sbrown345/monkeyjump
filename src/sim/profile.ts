@@ -137,6 +137,7 @@ export const COSTS: Record<string, Cost> = {
   "Audio.play.opus": { us: 12000, source: "estimate", note: "added to a play of an Ogg Opus resource" },
   "Attention.vibrate": { us: 2000, source: "estimate" },
   "WatchUi.loadResource": { us: 3000, source: "estimate" },
+  "Resource.json": { us: 2500, perByte: 0.6, source: "estimate", note: "added to a load of a jsonData resource" },
   "web.roundTrip": { us: 1_000_000, perByte: 100, source: "estimate", note: "watch to phone over Bluetooth, Garmin Connect to the server and back, per request plus per byte sent and received; when the response callback runs, not CPU time" },
   "web.roundTrip.lte": { us: 700_000, perByte: 20, source: "estimate", note: "watch to the server over its own LTE modem and back, per request plus per byte sent and received; when the response callback runs" },
   "lte.connect": { us: 4_000_000, source: "estimate", note: "Communications.enableConnection of LTE to the update that says connected" },
