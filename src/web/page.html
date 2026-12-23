@@ -50,6 +50,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #bar h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 #bar button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 10px; background: none; }
 #bar button:hover { background: var(--raised); }
+#exact b { min-width: 22px; font-weight: 600; text-align: center; }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #bar :is(#debug, #second, #simulated) { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
 #bar :is(#debug, #second, #simulated):hover { background: var(--hover); }
@@ -79,11 +80,12 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .two .seat.selected .watch { outline: 3px solid var(--accent); }
 .play {
   --shape: calc(var(--wide) / var(--tall)); --most: 700px; --side: clamp(104px, 17cqw, 180px); --gap: clamp(12px, 2.4cqw, 28px); --case: clamp(8px, 2.2cqmin, 16px); --below: 0px;
-  --screen: min(var(--most), 100cqw - 2 * (var(--side) + var(--gap) + var(--case)), (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
+  --room: min(100cqw - 2 * (var(--side) + var(--gap) + var(--case)), (100cqh - 2 * var(--case) - var(--below)) * var(--shape)); --screen: min(var(--most), var(--room));
   height: 100%; display: grid; grid-template-columns: minmax(var(--side), 1fr) auto minmax(var(--side), 1fr); gap: var(--gap); align-content: center; align-items: center;
 }
 .watch { grid-area: 1 / 2; position: relative; padding: var(--case); border-radius: calc(var(--screen) * .06 + var(--case)); --metal: calc(var(--screen) * .006 + 1px); background: #000; box-shadow: inset 0 1px 1px #ffffff30, 0 0 0 1px #000, 0 0 0 var(--metal) #5a6068, 0 0 0 calc(var(--metal) + 1px) #0b0c0e, 0 18px 50px #0009; }
 .play { isolation: isolate; }
+.room { position: absolute; width: var(--room); visibility: hidden; }
 .pusher { --out: clamp(8px, var(--screen) * .028, 16px); position: absolute; z-index: -1; width: calc(2 * var(--out)); height: calc(var(--screen) * .13); padding: 0; translate: -50% -50%; border-radius: calc(var(--out) * .45); background: linear-gradient(90deg, #2b2e33 50%, #7d848e 82%, #555b64); box-shadow: 0 0 0 1px #0006; touch-action: none; transition: transform .06s; }
 .pusher::before { content: ""; position: absolute; inset: -8px -10px -8px 50%; }
 .pusher:hover { background: linear-gradient(90deg, #2b2e33 50%, #b9c0c9 82%, #858c96); }
@@ -303,7 +305,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 @container page (max-width: 900px) and (min-aspect-ratio: 4 / 3) { .big:not(.two):has(.screen.round) #volume { display: none; } }
 @container seat (max-aspect-ratio: 1 / 1) {
   .play {
-    --below: 176px; --screen: min(var(--most), 100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
+    --below: 176px; --room: min(100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
     grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 0 12px;
   }
   .play:has([data-key="light"]:not([hidden], .corner)) { --below: 232px; }
@@ -322,11 +324,11 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   .play [data-key="light"].corner { grid-area: 1 / 1; z-index: 1; place-self: start; width: auto; min-width: 60px; min-height: 40px; padding: 4px 12px; font-size: 13px; }
   .corner small { display: none; }
   #tilt { grid-area: 2 / 2 / 4 / 3; place-self: center; margin: -10px; scale: .85; }
-  .big .play { --screen: min(var(--most), 100cqw, (100cqh - var(--below)) * var(--shape)); }
+  .big .play { --room: min(100cqw, (100cqh - var(--below)) * var(--shape)); }
   .big .watch { margin-inline: -12px; }
 }
 @container seat (max-width: 480px) and (max-height: 480px) {
-  .play, .play:has([data-key]) { --below: 78px; --screen: min(var(--most), 100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape)); position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; padding: 0 12px; }
+  .play, .play:has([data-key]) { --below: 78px; --room: min(100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape)); position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; padding: 0 12px; }
   .play .side { display: contents; }
   .play .watch { margin: 0 calc(50cqw - var(--screen) / 2 - var(--case) - 12px); }
   .play .side > * { flex: 1 1 0; width: auto; min-width: 0; max-width: none; min-height: 52px; padding: 4px 6px; translate: none !important; font-size: 13px; line-height: 1.2; }
@@ -384,8 +386,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17"/><circle class="off" cx="12" cy="12" r="4.5"/><path class="on" d="M7 7h10v10H7z"/></svg>
         <span></span>
       </button>
-      <button id="exact" aria-pressed="false" aria-label="1:1 pixels" title="Show each watch pixel as one pixel of this screen (O)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 8 3-2v12M16 8l3-2v12M12 10h.01M12 15h.01"/></svg>
+      <button id="exact" aria-pressed="false" aria-label="1:1 pixels" title="Show each watch pixel as 1, 2 or more whole pixels of this screen (O)">
+        <b>1:1</b>
       </button>
       <button id="simulated" aria-pressed="false" aria-label="Simulate" title="Set what the watch measures and what the web answers" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4M9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4"/></svg>
@@ -429,6 +431,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   <div id="stage">
     <div class="seat">
       <div class="play">
+        <i class="room"></i>
         <div class="watch">
           <canvas class="screen{{round}}" width="{{width}}" height="{{height}}" aria-label="{{title}} on a watch"></canvas>
           <div class="loading" role="progressbar" aria-label="Loading {{title}}">

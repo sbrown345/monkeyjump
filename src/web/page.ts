@@ -639,16 +639,27 @@ function toggleFullscreen() {
   else document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch((e: unknown) => console.warn(e));
 }
 
+let wantedScale = 0;
+let shownScale = 0;
 let sizedFor = 0;
 
+const mostScale = () => Math.floor((selected.root.querySelector(".room")!.getBoundingClientRect().width * devicePixelRatio + 0.5) / profile.width);
+const scaleName = (scale: number) => (scale > 1 ? `${scale}×` : "1:1");
+
 function keepExact() {
-  const ratio = devicePixelRatio, { classList } = document.body, wasTight = classList.contains("tight");
-  if (ratio !== sizedFor) document.documentElement.style.setProperty("--exact", `${profile.width / ratio}px`);
-  sizedFor = ratio;
-  const tight = classList.contains("exact") && selected.screen.getBoundingClientRect().width * ratio < profile.width - 1;
+  const { classList } = document.body, ratio = devicePixelRatio, most = wantedScale && mostScale(), scale = Math.min(wantedScale, Math.max(1, most)), tight = scale > most;
+  if (tight && !classList.contains("tight")) tell("There isn't room for 1:1 here, so the watch is smaller. Make the window bigger or zoom out.");
+  classList.toggle("exact", scale > 0);
   classList.toggle("tight", tight);
-  if (tight && !wasTight) tell("There isn't room for 1:1 here, so the watch is smaller. Make the window bigger or zoom out.");
-  if (classList.contains("exact")) for (const { screen } of seats) putOnGrid(screen, screen.parentElement!.style, ratio);
+  if (scale !== shownScale || ratio !== sizedFor) {
+    document.documentElement.style.setProperty("--exact", `${(scale * profile.width) / ratio}px`);
+    exact.ariaPressed = String(scale > 0);
+    exact.ariaLabel = `${scaleName(scale)} pixels`;
+    exact.querySelector("b")!.textContent = scaleName(scale);
+    shownScale = scale;
+    sizedFor = ratio;
+  }
+  if (scale) for (const { screen } of seats) putOnGrid(screen, screen.parentElement!.style, ratio);
 }
 
 // Off the grid, the browser draws a column or row of the watch twice and leaves out another.
@@ -660,12 +671,12 @@ function putOnGrid(screen: HTMLElement, watch: CSSStyleDeclaration, ratio: numbe
   }
 }
 
-function toggleExact() {
-  exact.ariaPressed = String(document.body.classList.toggle("exact"));
+function nextScale() {
+  wantedScale = shownScale && shownScale >= mostScale() ? 0 : shownScale + 1;
   keepExact();
 }
 
-const SHORTCUTS: Record<string, () => void> = { m: toggleMute, o: toggleExact, e: toggleExpand, f: toggleFullscreen, p: picture, ...(Clip.supported && { r: () => void film() }), 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
+const SHORTCUTS: Record<string, () => void> = { m: toggleMute, o: nextScale, e: toggleExpand, f: toggleFullscreen, p: picture, ...(Clip.supported && { r: () => void film() }), 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
 
 fullscreen.hidden = !document.fullscreenEnabled;
 byId("installs", HTMLParagraphElement).hidden = document.fullscreenEnabled || !matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: standalone)").matches;
@@ -674,7 +685,7 @@ for (const button of more.querySelectorAll("button")) button.addEventListener("c
 const icon = document.querySelector<HTMLImageElement>("#icon");
 if (icon) void homeScreenIcon(icon, look.background);
 document.addEventListener("fullscreenchange", fit);
-exact.addEventListener("click", toggleExact);
+exact.addEventListener("click", nextScale);
 expand.addEventListener("click", toggleExpand);
 fullscreen.addEventListener("click", toggleFullscreen);
 // A mouse click leaves focus on the button, where Enter and Space would press it again instead of the watch's Start.
