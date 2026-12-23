@@ -1010,14 +1010,15 @@ describe("recording with sound", () => {
 
   test("a recording that reaches --frames ends at its last frame, sound and all", async () => {
     const s = new Session(prgOf("sound")).start();
-    const rec = new Recorder(s.sim, 5).attach();
+    const dir = mkdtempSync(join(tmpdir(), "mj-cap-"));
+    const rec = new Recorder(s.sim, 5, dir).attach();
     s.run("wait 2s");
     rec.detach();
-    const dir = mkdtempSync(join(tmpdir(), "mj-cap-"));
     try {
       const r = await rec.write(join(dir, "run.png"), { audio: true });
       expect(r.capped).toBe(true);
       expect(r.frames).toBe(5);
+      expect(readdirSync(dir).sort()).toEqual(["run.html", "run.png", "run.wav"]);
       const ranMs = (s.sim.clock - rec.frames[0]!.atUs) / 1000;
       expect(r.watchMs).toBeGreaterThan((rec.frames.at(-1)!.atUs - rec.frames[0]!.atUs) / 1000);
       expect(r.watchMs).toBeLessThan(ranMs - 500);

@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
-import { Canvas, encodeAPNG, encodePNG } from "../gfx/canvas.ts";
+import { Canvas, encodePNG, streamAPNG } from "../gfx/canvas.ts";
 import { blit, Raster, sideBySide } from "../gfx/raster.ts";
 import { fontFor } from "../toybox/graphics.ts";
 import type { Simulator } from "./sim.ts";
@@ -32,28 +32,52 @@ interface Frame {
   readonly atUs: number;
 }
 
-// Packed, a 466x466 frame of a 3D game takes about 125 KB instead of 870, so a long recording fits in memory.
-class PackedFrame implements Frame {
-  private readonly packed: Uint8Array;
-  constructor(px: Uint32Array, readonly atUs: number) {
-    this.packed = deflateSync(new Uint8Array(px.buffer, px.byteOffset, px.byteLength), { level: 1 });
+// Frames wait here until the recording is written, so its length doesn't matter to memory. The file loses its name as
+// soon as it is open, so nothing is left behind however mj ends.
+class FrameFile {
+  private readonly fd: number;
+  private end = 0;
+  constructor(dir: string) {
+    mkdirSync(dir, { recursive: true });
+    const holder = mkdtempSync(join(dir, ".mj-frames-"));
+    this.fd = openSync(join(holder, "frames"), "wx+");
+    rmSync(holder, { recursive: true });
   }
-  get px(): Uint32Array {
-    return new Uint32Array(new Uint8Array(inflateSync(this.packed)).buffer);
+
+  add(px: Uint32Array, atUs: number): Frame {
+    const packed = deflateSync(new Uint8Array(px.buffer, px.byteOffset, px.byteLength), { level: 1 });
+    const { fd, end: at } = this, size = packed.length;
+    writeAt(fd, packed, at);
+    this.end += size;
+    return {
+      atUs,
+      get px() {
+        const from = new Uint8Array(size);
+        readSync(fd, from, 0, size, at);
+        return new Uint32Array(new Uint8Array(inflateSync(from)).buffer);
+      },
+    };
   }
+}
+
+function writeAt(fd: number, bytes: Uint8Array, at: number) {
+  for (let done = 0; done < bytes.length; ) done += writeSync(fd, bytes, done, bytes.length - done, at + done);
 }
 
 export class Recorder {
   frames: Frame[] = [];
   capped = false;
   private cappedAtUs = 0;
+  private readonly waiting: FrameFile;
   private size: { width: number; height: number };
   private detachFn: (() => void) | null = null;
   constructor(
     private sim: Simulator,
     private maxFrames = 600,
+    scratchDir = tmpdir(),
   ) {
     this.size = sim.profile;
+    this.waiting = new FrameFile(scratchDir);
   }
 
   attach() {
@@ -73,7 +97,7 @@ export class Recorder {
         }
         const frame = watches.length === 1 ? shot : sideBySide(shots);
         this.size = { width: frame.w, height: frame.h };
-        this.frames.push(new PackedFrame(frame.px, atUs));
+        this.frames.push(this.waiting.add(frame.px, atUs));
       }
     };
     const restore = watches.map((watch, index) => {
@@ -169,7 +193,12 @@ export class Recorder {
     const wavPath = `${base}.wav`;
     const writeApng = () => {
       const frames = this.frames.map((f, i) => ({ get px() { return f.px; }, ms: ((this.frames[i + 1]?.atUs ?? endUs) - f.atUs) / 1000 }));
-      writeFileSync(pngPath, encodeAPNG(this.size.width, this.size.height, frames));
+      const fd = openSync(pngPath, "w");
+      try {
+        streamAPNG(this.size.width, this.size.height, frames, (bytes, at) => writeAt(fd, bytes, at));
+      } finally {
+        closeSync(fd);
+      }
       result.files.push(pngPath);
     };
     if (ext === ".png" && !audio) {

@@ -343,16 +343,25 @@ export function decodePNG(buf: Uint8Array): Canvas {
 // Animated PNG: full frames with per-frame delays in ms (browsers and most
 // viewers play it; tools that don't show the first frame). Identical
 // consecutive frames are merged into one longer frame.
-export function encodeAPNG(w: number, h: number, frames: { readonly px: Uint32Array; ms: number }[], loops = 0): Uint8Array {
-  const merged: { frame: { readonly px: Uint32Array }; ms: number }[] = [];
-  let shown: Uint32Array | undefined;
-  for (const f of frames) {
-    const px = f.px;
-    if (shown?.length === px.length && shown.every((v, i) => v === px[i])) merged.at(-1)!.ms += f.ms;
-    else merged.push({ frame: f, ms: f.ms });
-    shown = px;
-  }
-  const parts: Uint8Array[] = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])];
+export function encodeAPNG(w: number, h: number, frames: Iterable<ApngFrame>, loops = 0): Uint8Array {
+  const parts: { bytes: Uint8Array; at: number }[] = [];
+  streamAPNG(w, h, frames, (bytes, at) => parts.push({ bytes, at }), loops);
+  const out = new Uint8Array(Math.max(...parts.map((p) => p.at + p.bytes.length)));
+  for (const p of parts) out.set(p.bytes, p.at);
+  return out;
+}
+
+export interface ApngFrame {
+  readonly px: Uint32Array;
+  ms: number;
+}
+
+export function streamAPNG(w: number, h: number, frames: Iterable<ApngFrame>, write: (bytes: Uint8Array, at: number) => void, loops = 0) {
+  let end = 0;
+  const append = (bytes: Uint8Array) => {
+    write(bytes, end);
+    end += bytes.length;
+  };
   const chunk = (type: string, data: Uint8Array) => {
     const b = new Uint8Array(12 + data.length);
     const dv = new DataView(b.buffer);
@@ -360,27 +369,28 @@ export function encodeAPNG(w: number, h: number, frames: { readonly px: Uint32Ar
     for (let i = 0; i < 4; i++) b[4 + i] = type.charCodeAt(i);
     b.set(data, 8);
     dv.setUint32(8 + data.length, crc32(b, 4, 8 + data.length));
-    parts.push(b);
-  };
-  const u32 = (n: number) => {
-    const b = new Uint8Array(4);
-    new DataView(b.buffer).setUint32(0, n);
     return b;
   };
+  const animation = (count: number) => {
+    const actl = new Uint8Array(8);
+    new DataView(actl.buffer).setUint32(0, count);
+    new DataView(actl.buffer).setUint32(4, loops);
+    return chunk("acTL", actl);
+  };
+  append(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]));
   const ihdr = new Uint8Array(13);
   const idv = new DataView(ihdr.buffer);
   idv.setUint32(0, w);
   idv.setUint32(4, h);
   ihdr[8] = 8;
   ihdr[9] = 2;
-  chunk("IHDR", ihdr);
-  const actl = new Uint8Array(8);
-  new DataView(actl.buffer).setUint32(0, merged.length);
-  new DataView(actl.buffer).setUint32(4, loops);
-  chunk("acTL", actl);
-  let seq = 0;
-  merged.forEach((f, i) => {
-    const raw = new Uint8Array((w * 3 + 1) * h), px = f.frame.px;
+  append(chunk("IHDR", ihdr));
+  const animationAt = end;
+  append(animation(0));
+
+  let count = 0, seq = 0;
+  const raw = new Uint8Array((w * 3 + 1) * h);
+  const frame = (px: Uint32Array, ms: number) => {
     let o = 0;
     for (let y = 0; y < h; y++) {
       raw[o++] = 0;
@@ -398,30 +408,31 @@ export function encodeAPNG(w: number, h: number, frames: { readonly px: Uint32Ar
     fdv.setUint32(8, h);
     fdv.setUint32(12, 0);
     fdv.setUint32(16, 0);
-    fdv.setUint16(20, Math.max(1, Math.min(65535, Math.round(f.ms))));
+    fdv.setUint16(20, Math.max(1, Math.min(65535, Math.round(ms))));
     fdv.setUint16(22, 1000);
     fctl[24] = APNG_DISPOSE_NONE;
     fctl[25] = APNG_BLEND_SOURCE;
-    chunk("fcTL", fctl);
+    append(chunk("fcTL", fctl));
     const z = deflateSync(raw, { level: 6 });
-    if (i === 0) chunk("IDAT", z);
+    if (count++ === 0) append(chunk("IDAT", z));
     else {
       const d = new Uint8Array(4 + z.length);
-      d.set(u32(seq++), 0);
+      new DataView(d.buffer).setUint32(0, seq++);
       d.set(z, 4);
-      chunk("fdAT", d);
+      append(chunk("fdAT", d));
     }
-  });
-  chunk("IEND", new Uint8Array(0));
-  let len = 0;
-  for (const p of parts) len += p.length;
-  const out = new Uint8Array(len);
-  let off = 0;
-  for (const p of parts) {
-    out.set(p, off);
-    off += p.length;
+  };
+  let shown: { px: Uint32Array; ms: number } | undefined;
+  for (const { px, ms } of frames) {
+    if (shown?.px.length === px.length && shown.px.every((v, i) => v === px[i])) shown.ms += ms;
+    else {
+      if (shown) frame(shown.px, shown.ms);
+      shown = { px, ms };
+    }
   }
-  return out;
+  if (shown) frame(shown.px, shown.ms);
+  append(chunk("IEND", new Uint8Array(0)));
+  write(animation(count), animationAt);
 }
 
 // 8-bit value -> panel channel level, bits repeated to fill a byte.

@@ -832,7 +832,7 @@ async function main() {
       const timelinePath = flags.timeline ? resolve(String(flags.timeline)) : undefined;
       if (timelinePath) s.debugger().recording = true;
       const maxFrames = flags.frames ? Number(flags.frames) : 600;
-      const recorder = recordPath ? new Recorder(s.sim, maxFrames).attach() : null;
+      const recorder = recordPath ? new Recorder(s.sim, maxFrames, dirname(recordPath)).attach() : null;
       const t0 = performance.now();
       s.start();
       let results: StepResult[];
