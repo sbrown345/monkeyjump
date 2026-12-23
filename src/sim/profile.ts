@@ -199,7 +199,11 @@ export interface DeviceButton {
   behavior?: string;
   hold?: boolean;
   holdOn?: string;
+  at?: ScreenFraction;
 }
+
+// 0 to 1 is across the screen, so a button beside it is below 0 or above 1.
+export interface ScreenFraction { x: number; y: number }
 
 export type TimingTier = "measured" | "same-generation" | "older-generation";
 
@@ -472,9 +476,11 @@ export function requireDevice(deviceId: string): void {
   throw new Error(`no device files for "${deviceId}" in ${join(ciqHome(), "Devices")}: unknown Garmin device id${hint}; download watches in Garmin's SDK Manager (mj doctor lists the installed ones)`);
 }
 
-function parseButtons(keys: unknown): DeviceButton[] {
+interface Box { x: number; y: number; width: number; height: number }
+
+function parseButtons(keys: unknown, screen: Box): DeviceButton[] {
   if (!Array.isArray(keys)) return [];
-  const raw = keys as { id?: string; behavior?: string; isHold?: boolean; location?: { x: number; y: number } }[];
+  const raw = keys as { id?: string; behavior?: string; isHold?: boolean; location?: Box }[];
   const pressKeys = raw.filter((k) => k.id && !k.isHold);
   return raw
     .filter((k) => typeof k.id === "string" && k.id.length > 0)
@@ -483,7 +489,8 @@ function parseButtons(keys: unknown): DeviceButton[] {
       if (k.isHold && k.location) {
         holdOn = pressKeys.find((p) => p.location && Math.abs(p.location.x - k.location!.x) <= 8 && Math.abs(p.location.y - k.location!.y) <= 8)?.id;
       }
-      return { id: k.id!, behavior: k.behavior, ...(k.isHold ? { hold: true, ...(holdOn ? { holdOn } : {}) } : {}) };
+      const at = k.location && { x: (k.location.x + k.location.width / 2 - screen.x) / screen.width, y: (k.location.y + k.location.height / 2 - screen.y) / screen.height };
+      return { id: k.id!, behavior: k.behavior, ...(at && { at }), ...(k.isHold ? { hold: true, ...(holdOn ? { holdOn } : {}) } : {}) };
     });
 }
 
@@ -578,7 +585,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   const { raw: plain, ...packed } = DECODE_COST;
   if (costs[plain]) for (const key of Object.values(packed)) costs[key] ??= { ...costs[plain], source: "estimate", note: "Extrapolated from the default bitmap packing until MJ Film measures this one." };
   for (const [i, px] of Object.entries(cal.fontPx ?? {})) if (fonts[Number(i)]) fonts[Number(i)]!.emPx = px as number;
-  const buttons = parseButtons(sim.keys);
+  const buttons = parseButtons(sim.keys, sim.display.location);
   const ciqVersion: string = part?.connectIQVersion ?? "6.0.0";
   const hasTtf = fonts.some((f) => f.file.endsWith(".ttf"));
   const timingTier: TimingTier = costsFrom === deviceId ? "measured" : cmpVersion(ciqVersion, "6.0.0") >= 0 || hasTtf ? "same-generation" : "older-generation";

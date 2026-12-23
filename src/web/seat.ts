@@ -4,6 +4,7 @@ import { type Simulator, type SwipeDirection, valueToJson } from "../sim/sim.ts"
 import type { MObj } from "../vm/values.ts";
 import type { AppKind } from "./app-facts.ts";
 import { capOf, capsFor, fingerAt, isButton, isSwipe, type KeyMap, type KeyTarget, menuButton, placeOf, SIDES, type Spot, SWIPE_EDGES } from "./keys.ts";
+import { pusherFor } from "./pushers.ts";
 import { recall, remember } from "./remember.ts";
 import type { Action } from "./tape.ts";
 
@@ -116,7 +117,7 @@ export class Seat {
   use(sim: Simulator) {
     this.held.clear();
     this.finger = null;
-    for (const button of this.root.querySelectorAll("[data-key].down")) button.classList.remove("down");
+    for (const button of this.root.querySelectorAll(":is([data-key], [data-pusher]).down")) button.classList.remove("down");
     this.message.hidden = true;
     this.form.hidden = true;
     this.asking = null;
@@ -171,7 +172,9 @@ export class Seat {
     this.context.putImageData(image, (profile.width - w) >> 1, (profile.height - h) >> 1);
   }
 
-  private buttonFor(key: string) { return this.root.querySelector(`[data-key="${key}"]`); }
+  private light(key: string, down: boolean) {
+    for (const button of this.root.querySelectorAll(`[data-key="${key}"], [data-pusher="${key}"]`)) button.classList.toggle("down", down);
+  }
 
   press(key: string) {
     if (this.held.has(key) || this.down || !hasButton(this.options.profile, key)) return;
@@ -181,7 +184,7 @@ export class Seat {
     const taken = this.options.kind === "field" && this.runActivity(key);
     if (!taken) this.act("press", key);
     // On the watch a held DOWN leaves the app for the watch's own shortcut. Here it stays, so it hears the release.
-    this.buttonFor(key)?.classList.add("down");
+    this.light(key, true);
     this.held.set(key, () => {
       if (taken) return;
       if (key === "down") this.act("release", key, Math.min(sim.clock, pressedUs + (DOWN_SHORTCUT_MS - 1) * 1000));
@@ -204,7 +207,7 @@ export class Seat {
   release(key: string) {
     this.held.get(key)?.();
     this.held.delete(key);
-    this.buttonFor(key)?.classList.remove("down");
+    this.light(key, false);
   }
 
   releaseAll() {
@@ -313,6 +316,23 @@ export class Seat {
     button.classList.toggle("main", highlight.includes(key));
     button.classList.toggle("corner", key === "light" && profile.round && !action && !holdAction && !icons[key] && !highlight.includes(key));
     button.replaceChildren(named(action ?? name, icons[key]), names, ...(holdAction ? [line("small", `Hold: ${holdAction}`)] : []));
+    this.pressWith(button, key);
+    if (!button.hidden) this.addPusher(key, [action ? `${name}: ${action}` : name, ...(holdAction ? [`Hold: ${holdAction}`] : [])].join("\n"));
+  }
+
+  private addPusher(key: string, title: string) {
+    const place = pusherFor(this.options.profile, key);
+    if (!place) return;
+    const pusher = Object.assign(document.createElement("button"), { className: "pusher", title, tabIndex: -1, ariaHidden: "true" });
+    pusher.dataset.pusher = key;
+    pusher.style.left = `${place.x * 100}%`;
+    pusher.style.top = `${place.y * 100}%`;
+    pusher.style.rotate = `${place.turnDeg}deg`;
+    this.pressWith(pusher, key);
+    this.screen.after(pusher);
+  }
+
+  private pressWith(button: HTMLButtonElement, key: string) {
     let under = key;
     button.addEventListener("pointerdown", (e) => {
       e.preventDefault();

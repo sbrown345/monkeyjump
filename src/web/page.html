@@ -75,13 +75,19 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #chooser [aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 #stage { grid-row: 3; position: relative; container: stage / size; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .seat { container: seat / size; touch-action: none; }
-.two .seat.selected .watch { outline: 3px solid var(--accent); outline-offset: 3px; }
+.two .seat.selected .watch { outline: 3px solid var(--accent); }
 .play {
   --shape: calc(var(--wide) / var(--tall)); --most: 700px; --side: clamp(104px, 17cqw, 180px); --gap: clamp(12px, 2.4cqw, 28px); --case: clamp(8px, 2.2cqmin, 16px); --below: 0px;
   --screen: min(var(--most), 100cqw - 2 * (var(--side) + var(--gap) + var(--case)), (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
   height: 100%; display: grid; grid-template-columns: minmax(var(--side), 1fr) auto minmax(var(--side), 1fr); gap: var(--gap); align-content: center; align-items: center;
 }
 .watch { grid-area: 1 / 2; position: relative; padding: var(--case); border-radius: calc(var(--screen) * .06 + var(--case)); background: linear-gradient(145deg, #4a4f57, #24272c 45%, #1b1d21); box-shadow: 0 18px 50px #0009, inset 0 0 0 1px #ffffff14; }
+.play { isolation: isolate; }
+.pusher { --out: clamp(8px, var(--screen) * .028, 16px); position: absolute; z-index: -1; width: calc(2 * var(--out)); height: calc(var(--screen) * .13); padding: 0; translate: -50% -50%; border-radius: calc(var(--out) * .45); background: linear-gradient(90deg, #2b2e33 50%, #7d848e 82%, #555b64); box-shadow: 0 0 0 1px #0006; touch-action: none; transition: transform .06s; }
+.pusher::before { content: ""; position: absolute; inset: -8px -10px -8px 50%; }
+.pusher:hover { background: linear-gradient(90deg, #2b2e33 50%, #b9c0c9 82%, #858c96); }
+.pusher.down { background: var(--accent); transform: translateX(calc(var(--out) * -.4)); }
+.big .pusher { display: none; }
 .screen { width: var(--screen); height: auto; border-radius: calc(var(--screen) * .06); background: #000; cursor: var(--cursor, auto); }
 .covered .screen { filter: brightness(.25); }
 .screen.round, .watch:has(.screen.round) { border-radius: 50% !important; }
