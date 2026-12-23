@@ -129,7 +129,7 @@ It also compares 995,328 light-shaft indices with their source pictures and chec
 
 ## Release measurements
 
-Monkeyjump used the fēnix 9 Pro 51 mm profile for firmware 7.22 and Connect IQ 6.0.3. These are simulator predictions. With the firmware 7.22 palette behaviour enabled, Monkeyjump reproduced the watch screenshot’s black square with the old build and showed clear space around the explorer with the new build. The new build still needs a physical watch check. The release PRG is 20,030,732 bytes. The palette test peaked at 603,794 of 781,976 bytes of app heap and 2,357,280 of 8,388,608 bytes of graphics memory.
+Monkeyjump used the fēnix 9 Pro 51 mm profile for firmware 7.22 and Connect IQ 6.0.3. These are simulator predictions. With the firmware 7.22 palette behaviour enabled, Monkeyjump reproduced the watch screenshot’s black square with the old build and showed clear space around the explorer with the new build. The new build hasn't been checked on a watch. The release PRG is 20,030,732 bytes. The palette test peaked at 603,794 of 781,976 bytes of app heap and 2,357,280 of 8,388,608 bytes of graphics memory.
 
 Each full run includes startup, walking and four camera moves with a lighting change during each move. The final column comes from a separate 12-frame window while switching on the floor inlay in rain. Each script ran once per world. A p95 below 50 ms means at least 95% of the frames met the 20 fps budget.
 

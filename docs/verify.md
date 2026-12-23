@@ -1,6 +1,6 @@
 # Formal verification of watch apps
 
-`mj verify` looks for an input order that crashes an app or breaks one of its rules. This page lists the command, what it reports and how to write rules, then says how it works, what a clean run proves, and what could come next.
+`mj verify` looks for an input order that crashes an app or breaks one of its rules. This page lists the command, what it reports and how to write rules, then says how it works, what a clean run proves, and what it leaves out.
 
 ## Look for a crash in every input order: `mj verify`
 
@@ -32,7 +32,7 @@ export default {
 };
 ```
 
-**A clean run is a proof only when it says "no new states are left"**, and then only for the inputs it tried, on `mj`'s model of the watch. For most apps it means that nothing turned up in the time given. [Formal verification of watch apps](verify.md) says how the search works, what it can miss, how to run it with less memory, and what could come next.
+**A clean run is a proof only when it says "no new states are left"**, and then only for the inputs it tried, on `mj`'s model of the watch. For most apps it means that nothing turned up in the time given. The sections below say how the search works, what it can miss and how to run it with less memory.
 
 `fixtures/contracts` calls the drawing API with values at the edge (-1, 0, 0.5, 5000, NaN) in Garmin's simulator, and `test/contracts.test.ts` holds `mj` to the same answers. `bun tools/contracts.ts` collects them again.
 
@@ -80,16 +80,13 @@ export default {
 };
 ```
 
-## Where it could go
+## What it leaves out
 
-In the order that looks most useful. None of this is built.
-
-1. **Break the outside world on purpose.** Run each app with part of the graphics pool taken, storage full, the phone gone, web requests failing or late, and sensors that answer null. Memory is the first one to do, because it is what stopped a real game, and `--boost pool=` already does half of it.
-2. **Leave and come back like a person.** A palm over the screen, a held button's shortcut, a notification and a call all cover the app. `suspend` stands for all of them today. What a covered or closed app does to the next one's graphics memory has to be measured on the watch first.
-3. **Find an app that is stuck, not only one that has crashed.** `frozen` needs an app that stops drawing. The better question is whether some input still leads back to play, for every state the search reached. It has those states already.
-4. **Start from a real session.** Turn a watch log or a report from `mj web` into the steps to start from, and search around the moment it went wrong.
-5. **Change the timing.** Let frames take longer and timers fire in another order, within what the watch was measured to do. That reaches the bugs the state leaves out.
-6. **Lose messages between watches.** Two linked watches never drop or reorder one in `mj verify`. Tic-tac-toe may be small enough to prove with every loss tried.
-7. **Prove small functions for every value.** Turn a function's bytecode into logic for a solver such as Z3, and prove that an index stays inside its array or a divisor is never 0 for all inputs, not only the ones that were played. This suits rules, scoring and camera limits. Whole games are out of reach.
-8. **Compare more of `mj` with Garmin's simulator.** Extend `fixtures/contracts` past drawing to Storage, Timer, Sensor and Communications, and run the drawing cases on the watch. Every missing refusal is a crash that `mj verify` can't see.
-9. **Run it on every change.** Keep each script that found a bug as a test, and give every demo a short run before a push.
+- **The outside world going wrong.** It doesn't fill the storage, drop the phone, fail or delay web requests, or make sensors answer null. `--boost pool=` runs the app with less graphics memory.
+- **The different ways an app gets covered.** A palm over the screen, a held button's shortcut, a notification and a call all cover the app. `suspend` stands for all of them. What a covered or closed app does to the next one's graphics memory isn't known.
+- **An app that is stuck but still drawing.** `frozen` needs an app that stops drawing. It doesn't check that some input still leads back to play, so write a rule for that.
+- **Real sessions.** It can't start from a watch log or a report from `mj web`. Put the steps in `setup` yourself.
+- **Other timings.** Frames always take the time `mj` predicts, and timers fire in one order.
+- **Lost messages between watches.** Two linked watches never drop or reorder one.
+- **Every possible value.** It checks the values that were played. It doesn't prove that an index stays inside its array for all inputs.
+- **Refusals `mj` doesn't copy.** `fixtures/contracts` compares drawing calls with Garmin's simulator, but not Storage, Timer, Sensor or Communications. `mj verify` can't see a crash that `mj` doesn't reproduce.

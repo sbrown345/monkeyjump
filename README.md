@@ -156,8 +156,6 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 | [Firebridge](https://sbrown345.github.io/watch-games/firebridge/) | Run-and-gun over a desert bridge | [Clip](assets/firebridge.mp4) · [Source](demos/firebridge) |
 | [Duat](https://sbrown345.github.io/watch-games/duat/) | First-person tomb crawler | [Clip](assets/duat.mp4) · [Source](demos/duat) |
 
-I also ported some 90s PC games to see whether the watch could run them: [WristDoom](https://github.com/sbrown345/wristdoom), [WristWolf](https://github.com/sbrown345/wristwolf), [WristQuake](https://github.com/sbrown345/wristquake#play-e1m1), [WristDuke](https://github.com/sbrown345/wristduke#play-e1l1), [WristROTT](https://github.com/sbrown345/wristrott) and [WristDark](https://github.com/sbrown345/wristdark). Some run slowly, and you need your own copy of each game's data.
-
 ## Documentation
 
 | Page | What it covers |
@@ -173,7 +171,7 @@ I also ported some 90s PC games to see whether the watch could run them: [WristD
 | [Watch graphics by example](docs/graphics.md) | Lighting, cameras and 3D tricks in moving pictures |
 | [Demos](docs/demos.md) | The apps in `demos/` |
 
-There are also pages on [what the watch measured](WATCH-PERF.md), [the PRG format](docs/prg-format.md), [wishes for the Connect IQ SDK](docs/sdk-wishes.md) and [what isn't done yet](docs/not-done.md).
+There are also pages on [what the watch measured](WATCH-PERF.md), [the PRG format](docs/prg-format.md), [wishes for the Connect IQ SDK](docs/sdk-wishes.md) and [what `mj` doesn't do](docs/not-done.md).
 
 ## Contributing
 
@@ -184,5 +182,3 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the clean-room rule, keeping a fork u
 MIT, see [LICENSE](LICENSE).
 
 Garmin, Connect IQ, fēnix and Monkey C are trademarks of Garmin Ltd. or its subsidiaries. monkeyjump is an independent project, not affiliated with or endorsed by Garmin. It needs Garmin's Connect IQ SDK, installed separately under Garmin's own licence, and includes none of it.
-
-Doom, Quake, Wolfenstein 3-D, Duke Nukem 3D, Rise of the Triad and Alone in the Dark belong to their respective owners. The ports are unofficial fan projects, not affiliated with or endorsed by those owners, and this repo includes none of their art or game data.

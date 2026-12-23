@@ -2,7 +2,7 @@
 
 Report a vulnerability privately through [GitHub's private vulnerability reporting](https://github.com/sbrown345/monkeyjump/security/advisories/new), not in a public issue. Leave out other people's saved data, and don't attach a report that holds any.
 
-Only the `main` branch is supported.
+Reports should be about the `main` branch. This is a personal project, so a reply or a fix isn't promised.
 
 In scope:
 

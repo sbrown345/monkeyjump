@@ -51,7 +51,7 @@ When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, 
 
 - **Works:** its screen size, shape and colours, fonts, memory limits, touch, API level and firmware gaps, so the app looks and fails as it would there.
 - **A guess:** timings. Only the fenix 9 Pro has been measured, so another watch borrows its costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), and every timing says so (`costsFrom`). Read fps and frame ms as relative: faster or slower than before, not what that watch will show.
-- **Not yet:** measured timings for watches other than the fenix 9 Pro. Measuring another watch's own costs needs MJ Probe run on that watch.
+- **Missing:** measured timings for watches other than the fenix 9 Pro. Measuring another watch's own costs needs MJ Probe run on that watch.
 
 ## In Docker or CI
 

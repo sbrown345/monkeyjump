@@ -3,7 +3,7 @@
 Noughts and crosses for two watches over ANT. One watch hosts and plays X; the other joins and plays O. Play with a tap on a cell, or move the highlight with UP and DOWN and press START. The host starts a new round with START when one ends.
 
 > [!WARNING]
-> This has only been played on simulated watches. Nobody has tried it on two real ones yet.
+> This has only been played on simulated watches. Nobody has tried it on two real ones.
 
 ## What to read
 

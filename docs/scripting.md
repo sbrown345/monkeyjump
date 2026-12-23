@@ -100,7 +100,7 @@ mj run app --background "wait 5s; inspect app"                     # the service
 
 `fixtures/processes` (`test/processes.test.ts`) is one app as all three, with a storage setting for each way it can go wrong.
 
-Not measured on the watch, nor against Garmin's simulator yet:
+Not measured on the watch, nor against Garmin's simulator:
 
 - The error for unmarked code is the one developers report from the watch. mj's detail line is its own.
 - The first event of an interval comes as soon as five minutes since the last event allow, at once when there was none. The SDK docs don't say.
@@ -175,7 +175,7 @@ Against a live server whose own delays are real (a bot that takes seconds to ans
 
 `fixtures/voice` (`test/voice.test.ts`) does all of it in one run: LTE up, a recording uploaded window by window, the reply streamed and played, then played again as a `DynamicAudioSource`.
 
-One recording is measured (8 kHz mono LPCM, `:windowSize` 8000, on a fenix 9 Pro): each `onData` is a WAV file of its own, a 44-byte header and then 16-bit little-endian PCM, and `:windowSize` counts the header, so a window holds 7956 bytes of sound. Strip the headers before joining windows. The rest isn't measured yet, and mj assumes:
+One recording is measured (8 kHz mono LPCM, `:windowSize` 8000, on a fenix 9 Pro): each `onData` is a WAV file of its own, a 44-byte header and then 16-bit little-endian PCM, and `:windowSize` counts the header, so a window holds 7956 bytes of sound. Strip the headers before joining windows. The rest isn't measured, and mj assumes:
 
 - The same layout in other LPCM formats, and a default `:windowSize` of 1 s of audio.
 - A stream's `:bufferSize` defaults to 32 KB.
@@ -189,7 +189,7 @@ One recording is measured (8 kHz mono LPCM, `:windowSize` 8000, on a fenix 9 Pro
 [Watch Scholar’s mate on two watches (42-second MP4)](../assets/rooklight-ant.mp4). White hosts a table and Black joins it. Follow the taps and notation as each move reaches the other board. Both watches run the release build of Rooklight in `mj`.
 
 > [!WARNING]
-> Multiplayer has only ever run in the simulator. Nobody has tried it on two real watches yet, so expect surprises with pairing, range, dropped messages and timing.
+> Multiplayer has only ever run in the simulator. Nobody has tried it on two real watches, so expect surprises with pairing, range, dropped messages and timing.
 
 `--peer APP` runs another watch beside the first, and the two share an ANT radio, so apps that talk over `Ant.GenericChannel` can be tested against each other. Repeat it for more watches. A step goes to the first watch unless it starts with the watch's number: `2: press down` presses DOWN on the second. `shot` puts every watch side by side, watch 1 on the left; `2: shot b.png` takes one watch alone. Each watch prints its log lines with its number, and the run fails if any watch crashes.
 
@@ -212,4 +212,4 @@ The watches take turns running 5 ms of watch time, always in the same order, so 
 - A slave that finds no master within `searchTimeoutLowPriority` plus `searchTimeoutHighPriority` (units of 2.5 s; ANT's defaults, 2 and 10, when unset) hears `EVENT_RX_SEARCH_TIMEOUT` and then `EVENT_CHANNEL_CLOSED`. A paired slave that misses its master hears `EVENT_RX_FAIL`, and after 8 misses `EVENT_RX_FAIL_GO_TO_SEARCH`.
 - A burst arrives whole in the next slot, with `onTransmitComplete`, or with `onTransmitFail` when no slave is listening.
 
-Without `--peer`, a channel reaches no one, and the simulator warns once. Real sensors, encryption and shared channels aren't simulated, and `relaunch`, `checkpoint` and `restore` don't work yet in a run with peers.
+Without `--peer`, a channel reaches no one, and the simulator warns once. Real sensors, encryption and shared channels aren't simulated, and `relaunch`, `checkpoint` and `restore` don't work in a run with peers.

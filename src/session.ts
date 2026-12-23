@@ -673,7 +673,7 @@ export class Session {
       case "menu":
         return sim.menuState();
       case "relaunch": {
-        if (this.peers.length) throw new Error("relaunch: not yet for a run with --peer watches");
+        if (this.peers.length) throw new Error("relaunch: doesn't work in a run with --peer watches");
         const crashed = sim.crash;
         this.relaunch();
         const ms = stepDuration(a[0] ?? "1s");
@@ -739,7 +739,7 @@ export class Session {
         return callPath(sim, m[1]!, m[2]!);
       }
       case "checkpoint": {
-        if (this.peers.length) throw new Error("checkpoint: not yet for a run with --peer watches");
+        if (this.peers.length) throw new Error("checkpoint: doesn't work in a run with --peer watches");
         if (!a[0]) throw new Error("checkpoint: expected <name> [file.json]");
         const cp = this.checkpoint();
         this.checkpoints.set(a[0], cp);
@@ -752,7 +752,7 @@ export class Session {
         return { checkpoint: a[0], steps: cp.steps.length, watchMs: Math.round(sim.clock / 100) / 10, ...(file ? { file } : {}) };
       }
       case "restore": {
-        if (this.peers.length) throw new Error("restore: not yet for a run with --peer watches");
+        if (this.peers.length) throw new Error("restore: doesn't work in a run with --peer watches");
         if (!rest) throw new Error("restore: expected <name> or <file.json>");
         const cp = this.findCheckpoint(rest);
         this.restore(cp);

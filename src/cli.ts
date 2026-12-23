@@ -416,7 +416,7 @@ function printPerf(p: any, costs: Record<string, Cost> = COSTS) {
     const label = k.startsWith(ASSUMED_PREFIX) ? "assumed" : src === "watch" ? (borrowed ? `measured on ${p.costsFrom}` : "measured") + (older ? ` on firmware ${older}` : "") : src ? "estimate" : "";
     console.log(`    ${k.padEnd(30)} ${String(v).padStart(8)}  ${label}`);
   }
-  if (p.costsFrom !== p.device) console.log(`  all of it is a guess: ${p.device} has no probe runs yet, so these are the ${p.costsFrom}'s costs (mj lab push --device ${p.device} measures it)`);
+  if (p.costsFrom !== p.device) console.log(`  all of it is a guess: ${p.device} has no probe runs, so these are the ${p.costsFrom}'s costs (mj lab push --device ${p.device} measures it)`);
   else if (p.estimatedShare !== undefined) console.log(`  ${Math.round(p.estimatedShare * 100)}% of frame time comes from estimated (unmeasured) costs: run \`mj probe\` to measure them`);
   printFindings(p.findings, "since launch");
 }

@@ -60,4 +60,4 @@ In Monkeyjump the first release prototype with 56 beads had a late button releas
 
 In a separate line profile of the first 25 frames after START, the sphere draw line fell from 11.07 to 8.70 ms per frame. The profiles covered 614.03 and 542.50 ms of simulated watch time. The final run reached the simulator's frame floor.
 
-mj has since learned from watch logs that a frame costs more after `onUpdate` returns. On its timings for firmware 8.26, the same script on the release build takes 2444 ms and draws 72 frames, with a p50 and p95 of 27.55 ms. These are predictions for the 51 mm model. Afterglow has yet to be timed on hardware.
+mj has since learned from watch logs that a frame costs more after `onUpdate` returns. On its timings for firmware 8.26, the same script on the release build takes 2444 ms and draws 72 frames, with a p50 and p95 of 27.55 ms. These are predictions for the 51 mm model. Afterglow hasn't been timed on hardware.
