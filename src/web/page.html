@@ -114,6 +114,21 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .spot[data-side="bottom"] { top: calc(1.5 * var(--case) + var(--screen) / var(--shape)); }
 .spot:not([data-side=""]) { background: #24272c; box-shadow: 0 0 0 1px #ffffff2e; }
 .spot.main[data-side] { box-shadow: 0 0 0 2px var(--accent); font-size: 15px; }
+.spot.swipe { left: 50%; min-height: 34px; padding: 4px 14px; pointer-events: auto; cursor: pointer; }
+.spot.swipe[data-side="top"] { top: 4px; translate: -50% 0; }
+.spot.swipe[data-side="bottom"] { top: calc(100% - 4px); translate: -50% -100%; }
+.spot.swipe[data-side="left"] { left: calc(var(--case) / 2 + 10px); top: 50%; }
+.spot.swipe[data-side="right"] { left: calc(1.5 * var(--case) + var(--screen) - 10px); top: 50%; }
+.spot.swipe i { color: var(--accent); font-size: 1.35em; font-style: normal; font-weight: 700; line-height: 1; animation: nudge 1.4s ease-in-out infinite alternate; }
+.spot.swipe[data-side="top"] i { --to: 0 -3px; }
+.spot.swipe[data-side="bottom"] i { --to: 0 3px; }
+.spot.swipe[data-side="left"] i { --to: -3px 0; }
+.spot.swipe[data-side="right"] i { --to: 3px 0; }
+.spot.swipe:hover { background: #3a3f47; }
+.spot.swipe:active { background: var(--accent); color: var(--on-accent); }
+.spot.swipe:active i { color: inherit; }
+@keyframes nudge { to { translate: var(--to); } }
+@media (prefers-reduced-motion: reduce) { .spot.swipe i { animation: none; } }
 .spot.used { opacity: .3; }
 .spot.down[data-side] { opacity: 1; background: var(--accent); color: var(--on-accent); }
 .loading { position: absolute; inset: var(--case); display: grid; place-items: center; border-radius: inherit; color: #fff; animation: appear .2s .15s both; }
@@ -317,7 +332,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   .keys { display: none; }
   .spot[data-side="left"] { left: calc(var(--case) + 6px); translate: 0 -50%; }
   .spot[data-side="right"] { left: calc(var(--case) + var(--screen) - 6px); translate: -100% -50%; }
-  .touched .spot { opacity: 0; }
+  .touched .spot:not(.swipe) { opacity: 0; }
+  .touched .spot.swipe { opacity: .7; }
   .values :is(input:not([type="checkbox"], [type="range"]), select, textarea) { font-size: 16px; }
   .values button { min-height: 40px; }
   .values input[type="range"] { height: 32px; }

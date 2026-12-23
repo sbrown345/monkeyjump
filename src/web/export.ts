@@ -16,7 +16,7 @@ import { appFacts, usesAnt } from "./app-facts.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
 import { boldParts, withoutBold } from "./bold.ts";
-import { controlsOn, CURSOR_PX, DEFAULT_THEME, highlightsOn, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, watchShop } from "./settings.ts";
+import { checkSwipeButtons, controlsOn, CURSOR_PX, DEFAULT_THEME, highlightsOn, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, watchShop } from "./settings.ts";
 
 export const LICENCES = readFileSync(join(import.meta.dir, "licenses.txt"), "utf8");
 const CARD = { width: 1200, height: 630, background: 0xff15171a, bezel: 0xff2a2d31, bezelPx: 14 };
@@ -234,6 +234,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
   if (tiltControl && !facts.tilt) throw new Error("the page has no use for a tilt control: this app doesn't read the accelerometer");
   const keys = keysOn(profile, o.page?.keys ?? {}), tilting = tiltControl ? Object.keys(keys).filter((key) => "wasd".includes(key)) : [];
   if (tilting.length) throw new Error(`W, A, S and D tilt the watch on this page, so its keys can't use ${tilting.map(capOf).join(", ")}: choose others, or leave out "tilt"`);
+  if (o.page) checkSwipeButtons(o.page);
   const micWav = micRecording(sim, o.mic);
   const debug = o.debug ? debugInfo(sim, o) : undefined;
   const app = packApp({

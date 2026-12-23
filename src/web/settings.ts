@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, extname, resolve, sep } from "node:path";
 import type { AppKind } from "./app-facts.ts";
 import { boldParts } from "./bold.ts";
-import { type KeyMap, placeOf, readKeyName, readKeyTarget, isButton, SIDES, WATCH_BUTTONS } from "./keys.ts";
+import { type KeyMap, placeOf, readKeyName, readKeyTarget, isButton, SIDES, SWIPE_EDGES, WATCH_BUTTONS } from "./keys.ts";
 import { loadRoutesFile } from "../sim/phone.ts";
 import { formatButtons, hasButton, type Profile } from "../sim/profile.ts";
 
@@ -139,8 +139,15 @@ const FIELD_CONTROLS = { enter: "Start / pause", back: "Lap" };
 
 function highlightPlace(input: string): string {
   const name = inputName(input);
-  if (name.startsWith("hold ") || name.startsWith("swipe ")) throw new Error(`"highlight" can't point out "${input}": use light, up, down, start, back, left, right, top, bottom or touch`);
+  if (name.startsWith("hold ")) throw new Error(`"highlight" can't point out "${input}": use light, up, down, start, back, left, right, top, bottom, touch or a swipe such as "swipe up"`);
   return name;
+}
+
+export function checkSwipeButtons({ controls = {}, icons = {}, keys = {}, highlight = [] }: PageSettings) {
+  for (const [way, edge] of Object.entries(SWIPE_EDGES)) {
+    const taken = edge in controls || edge in icons || highlight.includes(edge) || Object.values(keys).some((target) => placeOf(target) === edge);
+    if (taken && highlight.includes(`swipe ${way}`)) throw new Error(`"highlight" puts a button for "swipe ${way}" at the watch's ${edge} edge, and another setting uses "${edge}": leave one of them out`);
+  }
 }
 
 export const iconsOn = (profile: Profile, icons: Record<string, string>) => Object.fromEntries(Object.entries(icons).filter(([input]) => isOn(profile, input)));

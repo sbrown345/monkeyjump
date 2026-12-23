@@ -13,6 +13,8 @@ export type KeyMap = Record<string, KeyTarget>;
 
 export const SIDES: Record<string, Spot> = { left: { x: 0.2 }, right: { x: 0.8 }, top: { y: 0.15 }, bottom: { y: 0.85 } };
 
+export const SWIPE_EDGES: Record<SwipeDirection, string> = { up: "top", down: "bottom", left: "left", right: "right" };
+
 const DEFAULT_KEYS: KeyMap = {
   arrowup: { button: "up" }, arrowdown: { button: "down" }, arrowleft: SIDES.left!, arrowright: SIDES.right!,
   enter: { button: "enter" }, control: { button: "enter" }, " ": { button: "enter" }, escape: { button: "back" }, backspace: { button: "back" }, l: { button: "light" },

@@ -28,7 +28,7 @@ import { boldParts } from "../src/web/bold.ts";
 import { keyLabels } from "../src/web/keyboard.ts";
 import { capsFor, fingerAt, pageKeys, placeOf, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
-import { highlightsOn, ownRoutes, parseControls, pictureUrl, readSettings, watchShop } from "../src/web/settings.ts";
+import { checkSwipeButtons, highlightsOn, ownRoutes, parseControls, pictureUrl, readSettings, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
 import { sharedPrg } from "./fixtures.ts";
 
@@ -390,6 +390,11 @@ test("web.json points out the controls that matter most", async () => {
   expect(() => read({ highlight: "start" })).toThrow('"highlight" takes a list');
   expect(() => read({ highlight: ["trigger"] })).toThrow('the controls name "trigger"');
   expect(() => read({ highlight: ["hold up"] })).toThrow('can\'t point out "hold up"');
+  const swipe = read({ highlight: ["swipe up"], controls: { "swipe up": "Next camera", bottom: "Duck" } });
+  expect(unpackApp((await exported("basic", { page: swipe })).packed).info.highlight).toEqual(["swipe up"]);
+  for (const other of [{ controls: { top: "Jump" } }, { icons: { top: "data:image/png;base64,AAAA" } }, { keys: { w: "top" } }, { highlight: ["swipe up", "top"] }]) {
+    expect(() => checkSwipeButtons(read({ highlight: ["swipe up"], ...other }))).toThrow('at the watch\'s top edge, and another setting uses "top"');
+  }
 });
 
 test("about and the touch control take bold words and new lines, and the link preview gets plain text", async () => {

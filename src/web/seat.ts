@@ -3,7 +3,7 @@ import { hasButton, type Profile } from "../sim/profile.ts";
 import { type Simulator, type SwipeDirection, valueToJson } from "../sim/sim.ts";
 import type { MObj } from "../vm/values.ts";
 import type { AppKind } from "./app-facts.ts";
-import { capOf, capsFor, fingerAt, isButton, isSwipe, type KeyMap, type KeyTarget, menuButton, placeOf, SIDES, type Spot } from "./keys.ts";
+import { capOf, capsFor, fingerAt, isButton, isSwipe, type KeyMap, type KeyTarget, menuButton, placeOf, SIDES, type Spot, SWIPE_EDGES } from "./keys.ts";
 import { recall, remember } from "./remember.ts";
 import type { Action } from "./tape.ts";
 
@@ -14,6 +14,8 @@ const JOGGING_M_PER_S = 2.8;
 const ENTER_MEANT_FOR_THE_APP_MS = 600;
 // A thumb rolls between these without lifting. Sliding onto BACK would leave the app by accident.
 const SLIDES_TO = new Set(["up", "down", "enter"]);
+
+const SWIPE_ARROWS: Record<SwipeDirection, string> = { up: "↑", down: "↓", left: "←", right: "→" };
 
 export interface SeatOptions {
   profile: Profile;
@@ -233,6 +235,16 @@ export class Seat {
     if (button !== undefined) this.release(button);
   }
 
+  private swipeButton(way: SwipeDirection) {
+    const { controls, keys } = this.options, id = `swipe ${way}`, caps = Object.entries(keys).filter(([, target]) => placeOf(target) === id).map(([key]) => line("kbd", capOf(key), "keys"));
+    const element = line("button", "", "spot main swipe");
+    element.dataset.side = SWIPE_EDGES[way];
+    element.append(line("i", SWIPE_ARROWS[way]), line("b", controls[id] ?? `Swipe ${way}`), ...caps);
+    element.addEventListener("pointerdown", (e) => e.preventDefault());
+    element.addEventListener("click", () => this.swipe(way));
+    return element;
+  }
+
   private swipe(way: SwipeDirection) {
     if (this.finger !== null || this.down || this.showsGlance) return;
     this.liftKeys();
@@ -250,7 +262,7 @@ export class Seat {
     if (this.keyFinger) this.act("lift");
     this.keyFinger = this.spots.size > 0;
     if (this.keyFinger) this.act("touch", Math.round(width * x), Math.round(height * y));
-    for (const element of this.root.querySelectorAll<HTMLElement>(".spot")) {
+    for (const element of this.root.querySelectorAll<HTMLElement>(".spot:not(.swipe)")) {
       const down = element.dataset.keys!.split("\n").some((key) => this.spots.has(key));
       element.classList.toggle("down", down);
       if (down) element.classList.add("used");
@@ -284,6 +296,7 @@ export class Seat {
       for (const key of place.keys) element.append(line("kbd", capOf(key), "keys"));
       this.screen.after(element);
     }
+    for (const way of Object.keys(SWIPE_EDGES) as SwipeDirection[]) if (highlight.includes(`swipe ${way}`)) this.screen.after(this.swipeButton(way));
   }
 
   private wire(button: HTMLButtonElement) {
