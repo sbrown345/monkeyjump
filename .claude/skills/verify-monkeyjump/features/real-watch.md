@@ -11,7 +11,7 @@ A plugged-in watch is reachable over MTP. A user lists its apps and logs, pulls 
 
 ## How to get to it (user POV)
 
-- CLI: `mj device wait|ls|logs` and `mj lab plan` (README, "Commands" and "Watch experiments in one place").
+- CLI: `mj device wait|ls|logs` and `mj lab plan` ([Commands](../../../../docs/commands.md) and [Watch experiments in one place](../../../../docs/accuracy.md#watch-experiments-in-one-place-mj-lab)).
 
 ## Driving it with mj
 

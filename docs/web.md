@@ -1,0 +1,145 @@
+# Play an app in a browser: `mj web`
+
+`mj web Game.prg game.html` writes one self-contained HTML file with the PRG and mj's simulator in it. Open it from disk, or put it on any web host (GitHub Pages, itch.io, Netlify). It runs the PRG's real bytecode at the speed `mj` estimates for the watch, on any computer fast enough to simulate it. Given an app's folder, it takes the newest build, or with `--release` the newest release build. A plain page is about 1.3 MB plus the PRG.
+
+- **Input.** Tap, hold, drag and swipe the screen, press the on-screen buttons, or use the keyboard: the up and down arrows for UP and DOWN, `Enter`, `Space` or `Ctrl` for START, `Esc` or `Backspace` for BACK, `L` for LIGHT, and a held UP for the menu. How far and how long separates a tap from a hold, a drag or a swipe is a guess; the watch's limits aren't measured. A held DOWN stays in the app, where the watch would open its own shortcut.
+- **Typing.** When the app opens a `TextPicker`, the watch's keyboard, the page puts a text box on the watch with the cursor in it. The visitor types on their own keyboard, or their phone's. `Enter` or Done accepts the text, and `Esc` or Cancel cancels as BACK does.
+- **State.** `Application.Storage` is kept in the visitor's browser (`localStorage`). A page saves only when its own app writes something, so an idle tab doesn't put old progress over a newer tab's. If the browser won't let the page save, as in a sandboxed frame, the page says so. The clock and time zone are the visitor's, unless `--state` sets them. `--seed` gives a first visit its storage, and `--ciq` works as for `run`.
+- **Controls.** The page can't tell what an app does with a button, so name it: `--controls "up=Jump, hold up=Pause, start=Fire, touch=Hold a side to run"`. `Hold: Menu` appears by itself when the app has an `onMenu`. Each action goes on its button, above the button's name and key, and the `touch` one goes under the watch. On a touch watch the left and right arrow keys hold the sides of the screen. An action can also belong to a part of the screen: `left`, `right`, `top` or `bottom`. The page writes it on that edge of the watch. It fades once its key has been used, and on a phone it goes after the first touch.
+- **Icons on the controls.** `"icons"` in `web.json` puts a picture beside a control's name: `"icons": { "down": "art/grenade.png", "start": "art/swap.svg" }`. It takes `light`, `up`, `down`, `start`, `back`, `left`, `right`, `top` and `bottom`, and PNG, SVG, WebP, GIF or JPEG files in the app's folder, up to 100 KB each. They are drawn about 22 pixels high.
+- **The controls that matter most.** `"highlight": ["down", "touch"]` in `web.json` makes those controls stand out: a bigger button in the accent colour, and a brighter key on the drawn keyboard. The other buttons fade back. With `touch` in the list, the `touch` text comes first under the watch, in larger type, and `about` goes small below it. It takes the names `"icons"` takes, and `touch`. A swipe is hard to guess, so `"highlight": ["swipe up"]` puts a button for it on the edge of the watch it goes towards, with its `"controls"` name and key. A click or tap on the button swipes.
+- **A cursor of your own.** `"cursor": "art/aim.svg"` in `web.json` replaces the mouse pointer over the watch's screen, for a game where the pointer aims. It takes a PNG or SVG in the app's folder, 64 by 64 pixels, and its middle is the point that touches.
+- **Keys of your own.** `"keys"` in `web.json` maps the keyboard to the screen and the buttons, so nobody needs a mouse: `"keys": { "a": "left", "d": "right", "w": "top", "s": "bottom", "j": "up", "k": "down" }`.
+  - A key puts the finger on `left`, `right`, `top`, `bottom`, `middle` or an exact spot such as `"20% 70%"`, or presses `light`, `up`, `down`, `start` or `back`. `swipe left` (or `right`, `up`, `down`) swipes. `tap left` touches and lets go at once, for an app that acts on a tap: with plain `left` the tap only counts when the key comes up. `"controls"` can name a swipe too, such as `"swipe left": "Beam"`. Name a key by its character, or `space`, `enter`, `shift`, `backspace`, `up arrow` and so on.
+  - The watch feels one finger, so two sides held together touch the corner between them. The finger is lifted and put down again each time, never slid.
+  - Your keys win over the page's own, such as `L` for LIGHT and `E` for Expand. With letters in the list, `Ctrl` stops being START, because the browser closes the tab on `Ctrl` and `W`.
+  - `W` `A` `S` `D` can't be both keys and the tilt.
+- **The keyboard on the page.** A drawing of the whole keyboard shows what each key does, with your `"controls"` names and icons, and the keys light up as you press them. It shows by itself where the page is tall enough (1130 pixels) for a watch of full size above it. In a smaller window a **Show the keyboard** button brings it up and shrinks the watch to make room, and the browser remembers that choice. Touch screens and watch faces don't get it, and it waits for the button on an app without `"controls"` or `"keys"`.
+- **Loading.** A ring on the watch's screen shows how much of the page has arrived, then spins until the app draws. If the download breaks off, the page says so.
+- **A big app opens faster in two files.** `--split` puts the app in a `.zip` beside the page, so the page is about 1.2 MB and opens at once, and the ring follows the rest. In desktop Chromium the 31 MB page of a hover racer showed nothing for 1.1 s after a click while GitHub Pages prepared it. Host both files together: a browser won't let a page opened from disk read the second one. The `.zip`'s address changes only when the app does, so the browser keeps it and a second visit doesn't download it again.
+- **Icon.** The app's launcher icon sits beside the title and on the browser tab.
+- **Size and shape.** The page lays itself out for the watch it was exported for (`--device`): its screen's size and shape, and only the buttons it has. The Expand button, or `E`, fills the window with the screen, and Full screen, or `F`, the whole display. In full screen the browser keeps `Esc` for itself, so use `Backspace` for Back.
+- **On a phone.** Held upright, the watch fills the width with the buttons under your thumbs. On its side, they sit left and right of the watch. The rest is behind the **⋮** button: volume, screenshot, recording, Simulate, the second watch and your links.
+  - Two thumbs can hold two buttons, and one can slide between UP, DOWN and START without lifting. A slide never presses BACK.
+  - An app's `Attention.vibrate` shakes the phone (not on an iPhone, whose browsers can't), and the screen stays on until 10 minutes after the last touch.
+  - An iPhone has no full screen for web pages. The menu there suggests **Add to Home Screen**, which opens the page without the browser's bars.
+  - Tilting, the share sheet and keeping the screen on need an `https` address.
+- **Several watches to choose from.** `--device fenix9pro51mm,venu3s,fenix7x` builds the app's folder for each and puts a menu above the watch. Each has its own build, screen, buttons and fonts, so this also shows how a layout holds up on another screen. Picking one starts the app again, and each keeps its own saved data. `#watch=venu3s` at the end of the address opens on that watch. A watch adds its PRG and fonts to the page: about 0.7 MB for Firebridge. `--try` builds for a watch that `manifest.xml` doesn't list. Only the fenix 9 Pro has been measured, so the speed on any other watch is a guess.
+- **Two watches.** An app with the `Ant` permission gets a **Second watch** button, so you can play both sides of [a game over ANT](scripting.md#two-watches-over-ant) on one page. `--watches 2`, or `"watches": 2` in `web.json`, opens with both. The keyboard goes to the watch you last touched, or press `1` or `2`. A phone held upright shows one watch at a time. Each keeps its own storage, and the sound is the chosen watch's. Both watches are in the same browser, so two people can't play from two computers. **Nobody has tried ANT multiplayer on two real watches yet**, and the page says so.
+- **Restart.** The round arrow at the top closes the app and opens it again, with what it saved. **Erase and start over** then clears that too. On a phone it is in the **⋮** menu. With two watches it restarts the one you last touched.
+- **Pictures and clips.** The camera button, or `P`, saves the watch as a 1080 × 1080 PNG. The button beside it, or `R`, records a clip with sound, up to 2 min 20 s, which is X's limit for a free account. On a phone both open the share sheet. Clips are MP4 where the browser can record it, else WebM. X asks for MP4 with AAC sound, and the page says when the browser recorded something else.
+- **Tilt.** For an app that reads the accelerometer, `--tilt`, or `"tilt": true` in `web.json`, puts a small watch between Start and Back. Drag it to tilt the watch, or hold `W` `A` `S` `D`, and let go to lay it flat again. On a phone, **Tilt with the phone** uses its motion sensor and compass, which browsers allow only on an `https` page. Without `--tilt` the page has no tilt control, and `mj web` tells you that the app could use one. DevTools always has one, in Sensors. Tilt lags as it does on the watch: `Sensor.getInfo()` stalls the frame for as long as it did there, and `registerSensorDataListener` delivers a second's samples at once, so the app learns of a movement up to a second late. The tilt has mj's axes: `+x` at 3 o'clock, `+y` at 12. Nobody has checked their signs on the watch.
+- **Gamepad.** A is START, B is BACK, X is LIGHT and Y opens the menu. The d-pad presses UP and DOWN and holds the sides of the screen. The left stick tilts the watch, or doubles as the d-pad on a page without a tilt control. With two watches and two gamepads, each plays its own.
+- **Simulate: the watch's sensors.** Every page, with or without DevTools, has a **Simulate** button when the app reads something it can set: time, time zone, battery, heart rate, steps, GPS position, speed, heading, altitude, weather and its forecast, the user's profile and heart rate zones, sensor history, complications, and a watch face's own style and colours. It lists only what the app uses. A data field can also play a GPX or CSV file of an activity, as `--activity` does. **Use my location** asks the browser for the visitor's position. With GPS on and a speed set, the watch travels along its heading.
+- **Simulate: web requests.** The same panel lists each request an app makes and lets you write the reply: an address (end it with `*` to match everything that starts that way), a status or a watch error such as `-300`, a delay, and JSON or text. **Mock** beside a request starts from it. The browser remembers your mocks, and **Copy as routes.json** gives you the file for `mj --web`.
+  - `--web routes.json`, or `"web": "routes.json"` in `web.json`, puts [canned replies](scripting.md#web-requests-and-the-phone) in the page. Anyone with the page can read them, so leave out keys and private data. What `web.json` names has to be in the app's folder, so exporting someone else's app can't pick up your files.
+  - Exported pages answer web requests from mocked routes only and never make live internet requests from a visitor's browser.
+  - With neither, the page starts with no phone connected, and requests fail with -104 as they do on the watch.
+- **Sound.** `Audio.Output` clips play after the first touch or key, as browsers require. The slider at the top, or the `-` and `+` keys, set the volume, and the button beside it, or `M`, mutes it. The volume starts at half, and the browser remembers it. Tones are silent when they are on the watch.
+- **Microphone.** `--mic voice.wav` puts a recording in the page, and `Audio.Capture` hears it [as it does in `mj run`](scripting.md#microphone-and-streamed-audio), from the beginning at each `start()`. The page never asks for the visitor's microphone. Without `--mic` the app records silence, and `mj web` says so. The whole WAV goes in as it is, tags included, and anyone with the page can take it out.
+- **Where to get it.** The page links to the watch in Garmin's shop. `--get https://apps.garmin.com/…` adds a button to the app itself, in the Connect IQ store, on GitHub or anywhere else.
+- **Your own page.** Put a `web.json` in the app's folder and `mj web` uses it each time (`--page FILE` names another one, and a flag beats the file). Every setting is optional:
+
+  ```json
+  {
+    "title": "Firebridge",
+    "about": "A run-and-gun over a desert bridge.",
+    "controls": { "up": "Jump", "hold up": "Pause", "start": "Fire", "touch": "Tap to shoot", "right": "Run" },
+    "highlight": ["start", "touch"],
+    "icons": { "start": "art/fire.png" },
+    "keys": { "d": "right", "j": "start" },
+    "get": "https://github.com/you/firebridge",
+    "watch": "https://www.garmin.com/…",
+    "links": [{ "text": "Made by me", "url": "https://example.com" }],
+    "background": "#17110f",
+    "accent": "#ff8a3d",
+    "watches": 1,
+    "tilt": true,
+    "webmcp": false,
+    "devtools": "devtools.js",
+    "web": "routes.json",
+    "url": "https://example.com/firebridge/"
+  }
+  ```
+
+  In `about` and the `touch` control, `**bold**` makes words bold and `\n` starts a new line. `about` is also the text of the link preview, without the bold. `"watch": false` drops the shop link. Text turns dark on a light background. Controls for buttons a watch lacks are left out when you export for it. `"tilt": true` is an error for an app that doesn't read the accelerometer.
+- **AI agents (WebMCP).** `--webmcp`, or `"webmcp": true` in `web.json`, lets an agent in the browser play through named tools instead of guessing at the page: `watch_status`, `press_button`, `touch_screen`, `wait`, `restart` and `simulate`. The watch's clock stands still between an agent's calls, so it has time to think, and any key or click of yours takes over. `--debug` turns this on and adds `evaluate`, `frame_draws`, `slow_frames`, `read_source`, `break_at` (with a condition), `watch_values`, `step`, `go_back` and `bug_report`; `--no-webmcp` or `"webmcp": false` leaves it out. [WebMCP](https://github.com/webmachinelearning/webmcp) is a draft that browsers don't have on by default yet. The page registers with `window.toolManager`, the draft's current name, or `document.modelContext`, which Chromium 159 has behind a flag. An agent that drives a browser some other way can call the same tools now: `await window.mj.press_button({ button: "enter" })`.
+- **Sharing a link.** X and most chat apps don't host HTML, so host the page and post its address. `--url https://example.com/game/` adds the tags for a link preview and writes its picture, `game.png`, beside the page. The picture is the screen after `script`: `mj web demos/firebridge out/firebridge.html "wait 12s" --url https://example.com/firebridge.html`. `--name` sets the title.
+- **DevTools.** `--debug` adds a DevTools button, for seeing how an app makes its picture. The panel opens on the right of a wide window, and at the bottom of a portrait one. Dock it to the other side and it stays there next time. On a phone it is a sheet: drag its handle to size it, or tap the handle to fill the screen and to bring the watch back. One tap edits a value, and two fingers zoom the timeline and the layers:
+  - **Elements** lists every draw call of the frame under the function that made it. Point at something on the watch to find its call, change the call's numbers or colour, or untick it to see the frame without it.
+  - **Console** shows what the app prints, and reads, sets and calls its objects by path (`view.mLevel = 3`).
+  - **Sources** has the code with each line's drawing cost, and breakpoints. A stopped frame steps forwards and backwards (F10, F11), and the watch shows the picture so far.
+    - A breakpoint can have a **condition**, such as `i > 3 && mFoes.size() > 0`, and then stops only when it is true as the line is about to run. The list says how often each line was reached, and why a condition couldn't be read. Conditions and pinned values read locals, fields, lists, sums and comparisons. They can't call the app's methods, because that could change the app.
+    - **Watch** pins values. They update while the app plays, and while it is stopped each shows what it was at that very line. Under **Variables**, an object or a list shows what is in it once the callback has ended. While the app plays there are no locals, so a pinned name has to be in the open view, or have its path: `view.mScene.mHeroX`.
+  - **Performance** starts with a timeline of the last 4,000 to 5,000 frames, with what the player did above them. Scroll to zoom and drag to move. **The slowest** lists the worst stutters, with what each spent over the usual frame. A timer or key callback that ran just before a frame, and held it up, counts as part of it. Click one, then **Go back to this frame**, and the recording plays up to it, with its draw calls and a flame chart of its functions. The later frames stay in the timeline until you play on.
+  - **Memory** and **Layers** show the app's memory, every bitmap in graphics memory, and the frame pulled apart in 3D.
+    - Memory starts with how much of the app's memory is in use, its peak and the limit. Two lists split it by what holds it (the code, `view.mLevel`, `app`) and by type, such as 40 `Foe` objects. Anything reachable two ways counts once, under its shortest path. `leaked` is what [the app can't get back](using-mj.md), with the circle that keeps it. Click a row to see what is in it: a path opens that object, and a type lists each one, largest first. Double-click or tap a value to change it. Sizes are mj's estimates, the same ones `System.getSystemStats()` answers with.
+    - Click a picture in Memory that has a palette. Point at a colour to see which pixels use it, or at a pixel for its number. It keeps up while the app plays, so you can watch `setPalette` recolour the picture. **Show the stored numbers** gives each number its own bright colour.
+  - **Application** has the app's live objects, and what the watch does to it from outside:
+    - Open another app over it and come back, to check `onHide` and `onShow`.
+    - Run its background service now. Each run is listed with how it ended, its time, its memory and what it handed back. A service here gets [mocked replies](scripting.md#web-requests-and-the-phone) only, because it runs to its end at once.
+    - Answer its notifications, also after the app has closed.
+    - Start, pause, lap and reset a data field's activity timer.
+  - **Storage** has a table for each place an app keeps data: `Application.Storage`, `Application.Properties` (the settings people change in Garmin Connect) and the object store of old apps, `AppBase.setProperty()`. Change or delete a value, add one to `Application.Storage`, clear it all, copy it as JSON for `--seed`, or restart the app with it. Changing a setting calls `onSettingsChanged()`, as Garmin Connect does.
+  - **Sensors** has a 3D watch to turn, with set positions such as *Held up to read*, an angle for each axis, and the `x y z` the app reads. The watch stays where you leave it. A **compass** beside it sets the heading, for `Sensor.Info`, `Position.Info` and `Activity.Info`. **Play a recorded movement** takes the CSV file that the `replay` step does. The Simulate panel's values are here too, and the Simulate button opens this tab.
+  - **Network** lists the app's web requests, with the phone switch and the mocks. It appears when the app uses the web.
+  - **Recorder** keeps every input since the app opened. Click a picture or an input to go back to it, or **Back a frame**, and play on from there. **The launch before** brings back a run that crashed. It gets there by playing the recording again from the start. In desktop Chromium three minutes of Firebridge took 4.5 s, so a long session is slow to go back in.
+  - **Tests** runs the app's `(:test)` functions, each in a fresh simulator as `mj test` does, and links a failure to its line. The tests are in the page when you export the app's folder. `--tests` turns DevTools on and runs them as soon as the page opens.
+  - **Checks** lists what [`mj lint`](profiling.md#stack-and-loop-checks) found in the build, each with a link to its line. For a watch face on an AMOLED watch it also checks **burn-in**: a copy of the face sleeps for 10 minutes, an hour or a day, and the parts that stayed lit for over 3 minutes in a row are marked in red. The face you are playing carries on undisturbed. [The rule](scripting.md#script-steps) depends on the watch.
+
+  - **Your app's own tabs** come first in the bar. See [below](#give-devtools-a-tab-of-your-own).
+
+  The bar pauses the app (F8), draws one frame (F9) and slows the watch down. With `--debug` or `--tests` the page holds the app's whole source, so don't publish it unless the source is public. `--debug --no-source` makes a page to publish: the code, the tests, the lint findings and the app's own tabs stay out, and the rest of DevTools works. Export a release build with it, which cuts the names of functions and fields. File names, line numbers and local variable names stay in. Sources needs the code still on this disk, and for a release build the `.debug.xml` the compiler wrote beside the PRG.
+- **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API, but not the SDK's declarations.
+- **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
+- **Licences.** The page ends with the licences of the software and the font in it. Keep them there when you host it.
+- **Not in a page.** ANT sensors, BLE, the visitor's own microphone, the watch's own LTE and a companion phone app.
+- **App types.** A watch app, a watch face and a data field all run.
+  - A **watch face** is redrawn every second, with a button to put it to sleep. Asleep, it is redrawn every minute until you wake it with the button, a key or a tap.
+  - For a **data field**, START runs and pauses the activity and BACK marks a lap, as in an activity on the watch. If no speed is set, starting turns GPS on and sets 2.8 m/s, a slow run, so distance grows.
+  - An app with a **glance** gets a Glance button. START or a tap opens the app from it.
+  - A **background service** runs when its temporal event falls due, while the page is open and the app hasn't closed.
+
+## Give DevTools a tab of your own
+
+The watch shows one small part of a game. A tab of your own can show all of it: the whole map with the player and the enemies on it, or a side-scroller's level from end to end. Put `"devtools": "devtools.js"` in `web.json`, and that file beside it:
+
+```js
+export default [{
+  name: "Map",
+  size: ({ view }) => (view.mGrid ? [32, 32] : null),
+  draw(ctx, { view }, px) {
+    view.mGrid.forEach((wall, i) => { if (wall) ctx.fillRect(i % 32, Math.floor(i / 32), 1, 1); });
+    ctx.lineWidth = 2 * px;
+    ctx.strokeRect(view.mX - 0.5, view.mY - 0.5, 1, 1);
+  },
+}];
+```
+
+`mj web <app> out/app.html --build --debug` then has a **Map** tab, drawn again after each frame of the app. Scroll or pinch to zoom, drag to move, and **Fit** shows all of it again. The corner gives the position under the pointer.
+
+- `size` is the width and height of your world, in any unit: cells, metres or pixels. Return `null` while there is nothing to show, such as on a title screen.
+- `draw` gets a [canvas context](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D) in that unit, and `px`, the size of one pixel of the page in it.
+- Both get the app's `view`, `delegate` and `app`, `views` with every open view, and `module("Name")`. Fields go by their name in the source, private ones too. Numbers, strings, arrays and byte arrays are JavaScript's own, a `Dictionary` is a `Map`, and a bitmap is a picture for `ctx.drawImage`.
+- A tab only reads the app, so it can't change its state or its timing. It can't call the app's methods. The compiler replaces many constants with their numbers, so write those again in the file.
+- A field that isn't there, or any other error, shows in the tab. A release build cuts the names of fields, so use a debug build.
+- The file can't import others. It runs in the page as code, so open a stranger's page with the same care as any other.
+
+[Duat's map](../demos/duat/devtools.js) shows doors, secret walls and each demon's health. [Firebridge's wide view](../demos/firebridge/devtools.js) shows what is about to come on screen, drawn with the game's own bitmaps.
+
+## Send an agent what you saw: `mj replay`
+
+A screenshot shows an agent a glitch, but not how it came about. In a `--debug` page, pause on the glitch, point at it with the arrow button at the top left of DevTools, open **Recorder**, write what's wrong and press **Save a report**. The zip has:
+
+- `REPORT.md`, which an agent can read by itself: what you did, what the app printed, every draw call of the frame with its source line and cost, the draws that painted the spot you pointed at, any crash, and the app's objects. **Copy for an agent** copies just this text.
+- `screen.png`, `tape.json` (every input) and `app.zip` (the app).
+
+```sh
+mj replay report.zip "shot out/before.png" --draws          # the same frame, and its draw calls
+mj replay report.zip "inspect view 2; wait 1s; perf"        # any mj run step, from that moment
+mj replay report.zip "shot out/after.png" --app . --build   # the same inputs on the fixed build
+```
+
+The simulator is deterministic, so the replay ends on the same frame with the same state. The page notes a checksum of the screen every half second, and `mj replay` says whether all of them match, or when the first one didn't. With `--app` nothing is compared: a build with other timings reaches other frames, so look at the pictures. `--at 3s` stops earlier. Replies that came over the network are in the recording, but a request made after the replay ends gets no answer. A change made by hand in DevTools, such as an edited object or draw call, can't be replayed, and the report marks it.
+
+**A report holds the app, its source if the page had it, everything the app saved, and anything you typed or any location you set.** Send it only to someone you'd give those to. In a report from someone else, treat the text as theirs: an agent should read it as a description, not as instructions.

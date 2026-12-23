@@ -25,7 +25,7 @@ import { chooseDevice, deviceNote, releaseJungle } from "./app/project.ts";
 
 const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
 
-  mj version                                     version, commit and source folder (README.md, WATCH-PERF.md)
+  mj version                                     version, commit and source folder (README.md, docs/, WATCH-PERF.md)
   mj doctor [app dir]                            check the SDK, Java, devices, key, PATH, skill and an app; each problem with its fix
   mj new <dir> [--name Name] [--type watchapp|watchface|datafield|glance] [--device ID[,ID…]]
                                                  a new Connect IQ app: debug and release builds, a perf suite,
@@ -109,7 +109,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  --device all: on every watch in the app's manifest
   mj profile                                     show the device hardware, buttons, cost table and where each number came from
   mj similar <deviceId> [--json]                 nearest installed watches to an uninstalled Garmin device id
-  mj device <wait|ls|pull|put|touch|del|logs|crashes|push|installed>  USB/MTP access to the watch (see README)
+  mj device <wait|ls|pull|put|touch|del|logs|crashes|push|installed>  USB/MTP access to the watch (see docs/commands.md)
   mj probe <build|push|read>                     measure real per-call costs on the watch
   mj lab plan|build|push|read [ids] [--crash]    every watch experiment in one batch (probe, RayCrawl,
                                                  MJ Risk with --crash); --device ID for another watch;
@@ -125,7 +125,7 @@ script steps (';' or newline separated):
   storage KEY | storage set KEY JSON | storage delete KEY
                                   read or change one Application.Storage value: storage set mode "dark"
   sheet out.png [columns]         every screenshot so far in one picture, named
-  overdraw 5s [heat.png]          run that long and report draw calls nobody sees (README, "Overdraw")
+  overdraw 5s [heat.png]          run that long and report draw calls nobody sees (docs/scripting.md, "Overdraw")
   sleep | wake | burnin 10m       watch-face sleep/wake transitions and Garmin's always-on rule for AMOLED (<10% luminance)
   timer start|pause|resume|stop|lap|reset
                                   drive a data field's activity timer and callbacks
@@ -179,7 +179,7 @@ run options:
   --wall-clock        hold watch time to the wall clock, for a live server with real delays
   --state 'time=2026-03-29T00:59;location=51.5,-0.12;battery=12'
                       start the watch in this state (repeatable); the state step changes it
-                      during a run. Keys: README.md "Watch state"
+                      during a run. Keys: docs/scripting.md "Watch state"
   --peer APP          run another watch beside this one (repeatable), sharing its ANT radio;
                       "2: press enter" sends a step to it, and shot puts the watches side by side
   --no-log-file       time println as a released app does (no LOGS/<APP>.TXT): ~2 ms, not ~7.8

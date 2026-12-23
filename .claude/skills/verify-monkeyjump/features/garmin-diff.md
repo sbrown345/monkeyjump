@@ -1,6 +1,6 @@
 # Garmin diff
 
-`mj diff` runs one PRG in Garmin's simulator and in monkeyjump, then compares their println output line by line. It checks language and API behaviour, not timing. Garmin's output is the reference except for the cases README.md lists under "Where the watch and Garmin's simulator differ".
+`mj diff` runs one PRG in Garmin's simulator and in monkeyjump, then compares their println output line by line. It checks language and API behaviour, not timing. Garmin's output is the reference except for the cases listed under ["Where the watch and Garmin's simulator differ"](../../../../docs/accuracy.md#where-the-watch-and-garmins-simulator-differ).
 
 ## Sub-features
 
@@ -11,7 +11,7 @@
 
 ## How to get to it (user POV)
 
-- CLI: `mj diff <prg> [--device ID]` (README, "Commands", which lists the exit codes).
+- CLI: `mj diff <prg> [--device ID]` ([Commands](../../../../docs/commands.md), which lists the exit codes).
 - For a language change: add a line to `fixtures/semantics`, as [develop-monkeyjump](../../develop-monkeyjump/SKILL.md) says.
 
 ## Driving it with mj

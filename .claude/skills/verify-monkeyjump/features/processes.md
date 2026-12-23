@@ -15,7 +15,7 @@ A watch app runs as up to three processes: the app, a background service and a g
 
 ## How to get to it (user POV)
 
-- CLI: the steps `background`, `glance`, `close`, `open`, `notifications`, `notification`, `expect` and `sheet` in any `mj run` script, and the flags `--glance`, `--background`, `--seed` and `--build` (README, "Background services, glances and notifications").
+- CLI: the steps `background`, `glance`, `close`, `open`, `notifications`, `notification`, `expect` and `sheet` in any `mj run` script, and the flags `--glance`, `--background`, `--seed` and `--build` ([Background services, glances and notifications](../../../../docs/scripting.md#background-services-glances-and-notifications)).
 
 ## Driving it with mj
 
@@ -31,7 +31,7 @@ Preconditions: the doctor passes, and `bun src/cli.ts build fixtures/processes` 
 
 ## Gotchas
 
-- None of this is measured on the watch or against Garmin's simulator. README lists what mj assumes; don't cite a run as proof of what the watch does there.
+- None of this is measured on the watch or against Garmin's simulator. That page lists what mj assumes; don't cite a run as proof of what the watch does there.
 - `glance` and `background` start a new process each time, as the watch does: nothing in memory carries over, only storage.
 - After `open` or `relaunch`, `expect /regex/` looks at the new launch's log only.
 - `--storage` writes the file back as the app saves. Use `--seed` for a fixed starting state.

@@ -17,7 +17,7 @@ Before designing, changing or troubleshooting a Connect IQ app, read the relevan
 
 ## Setup
 
-`mj version` prints the commit and the monkeyjump folder. That folder's README.md documents every command and script step, and its WATCH-PERF.md is the watch's measured performance profile. `mj help` lists the commands and steps.
+`mj version` prints the commit and the monkeyjump folder. That folder's `docs/commands.md` documents every command and `docs/scripting.md` every script step. Its README.md lists the other pages, and its WATCH-PERF.md is the watch's measured performance profile. `mj help` lists the commands and steps.
 
 Run `mj doctor` (in the app's folder) when a build or run fails for a reason outside the app's code: it checks the SDK, Java, the watch's device files and the signing key, and names each fix. Inside the monkeyjump repo itself, run `bun src/cli.ts` instead of `mj`, so you test the checkout you're changing.
 

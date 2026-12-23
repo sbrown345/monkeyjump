@@ -12,7 +12,7 @@
 
 ## How to get to it (user POV)
 
-- CLI: `mj test [dir] [--filter re] [--jobs N] [--device ID,ID|all]` (README, "Commands").
+- CLI: `mj test [dir] [--filter re] [--jobs N] [--device ID,ID|all]` ([Commands](../../../../docs/commands.md)).
 
 ## Driving it with mj
 

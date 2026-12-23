@@ -28,7 +28,7 @@ Every app gets both builds from the start. Check this before optimising anything
 ## What to expect
 
 - `-r` already optimises: in SDK 9.3.0 WristQuake's release PRG was byte-identical at the default, `-O 2p` and `-O 3p`. Without `-r` the default matched `-O 1` in size and timing. `-O 0` was about 20% slower (three paused views in mj).
-- The gain depends on how much logging is in the hot path. WristQuake logs once every 30 frames and gained about 1% in mj from dropping it. An app that prints every frame gains far more (mj's README.md, "Performance notes for app authors", has the cost of `println`).
+- The gain depends on how much logging is in the hot path. WristQuake logs once every 30 frames and gained about 1% in mj from dropping it. An app that prints every frame gains far more (mj's `docs/profiling.md`, "Performance notes for app authors", has the cost of `println`).
 - mj charges for bytecodes and API calls. Whether the watch itself runs a stripped PRG faster has not been measured.
 
 ## Pushing

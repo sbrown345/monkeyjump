@@ -12,7 +12,7 @@
 
 ## When mj may be wrong
 
-Who is right depends on the question. For language and API behaviour (what a program prints, `keys()` order, exceptions), Garmin's simulator is the reference, and `mj diff` checks it. For timing, the watch is, and mj's costs come from it. Where the watch and Garmin's simulator are known to differ, the README's "Where the watch and Garmin's simulator differ" table lists it and mj follows the watch. Anything not in that table has been checked against Garmin's simulator only.
+Who is right depends on the question. For language and API behaviour (what a program prints, `keys()` order, exceptions), Garmin's simulator is the reference, and `mj diff` checks it. For timing, the watch is, and mj's costs come from it. Where the watch and Garmin's simulator are known to differ, the "Where the watch and Garmin's simulator differ" table in mj's `docs/accuracy.md` lists it and mj follows the watch. Anything not in that table has been checked against Garmin's simulator only.
 
 1. Reproduce it in a startup-only app that prints each value, and run `mj diff app.prg --json` (save the JSON so you can iterate quickly with `mj diff app.prg --garmin-from saved.json`).
 2. If Garmin's simulator agrees with mj but the user's watch doesn't, mj can't tell: report it with the app and both outputs.

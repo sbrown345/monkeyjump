@@ -24,7 +24,7 @@ Open the file whenever `code` alone doesn't settle it.
   watch's measured behaviour, OS or file-format limits.
 - `rationale`: why our own code does something a reader would otherwise "fix" (a guard that looks
   redundant, an order that matters). Not forced from outside, not something a name could say.
-- `decision`: a design choice spanning modules. Check the README first; it usually holds these.
+- `decision`: a design choice spanning modules. Check `docs/` first; it usually holds these.
 - `contract`: a public interface: CLI or step-script syntax, units or meaning of an
   exported field.
 - `directive`: text tools need (`GENERATED ... Do not edit`, `@ts-...`, a license), or text that feeds
@@ -41,7 +41,7 @@ Open the file whenever `code` alone doesn't settle it.
   Monkey C case. Not for: fatal errors (one crash ends the fixture app), behaviour where the watch and
   Garmin's simulator differ (the fixture checks against Garmin's), timings, file formats.
 - `issue`: an excuse, or a stale comment over a real bug. `target` is the issue title.
-- `readme`: a contract the README holds or should. `target` is the README section. If the README already
+- `readme`: a contract the docs hold or should. `target` is the page in `docs/` and its section. If the docs already
   says it, this means delete.
 
 ## Fences

@@ -531,7 +531,7 @@ export class Session {
       case "state": {
         if (!a[0]) return watchJson(sim);
         const value = rest.slice(a[0].length).trim();
-        if (!value) throw new Error(`state ${a[0]}: expected a value (README.md "Watch state" lists the keys)`);
+        if (!value) throw new Error(`state ${a[0]}: expected a value (docs/scripting.md "Watch state" lists the keys)`);
         return setWatch(sim, a[0], value, !this.restoring);
       }
       case "replay":

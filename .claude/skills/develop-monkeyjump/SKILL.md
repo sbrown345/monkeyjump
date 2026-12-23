@@ -11,7 +11,7 @@ AGENTS.md has the rules for every session. This skill has the rest. Read only th
 
 | Task | Read |
 | --- | --- |
-| Find where something lives | README.md, "Layout". Don't read the whole README. |
+| Find where something lives | [CONTRIBUTING.md, "Layout"](../../../CONTRIBUTING.md#layout). The README's "Documentation" table lists the pages in `docs/`. |
 | Add a script step or a command | [CONTRIBUTING.md](../../../CONTRIBUTING.md), "Add a script step or a command" |
 | Change the VM or language behaviour | "Language behaviour" below, then [garmin-diff.md](../verify-monkeyjump/features/garmin-diff.md) |
 | Change screen, colour, fonts, input or timings, or support another watch | "Other devices" below |
@@ -51,6 +51,6 @@ Only the watch named by `MEASURED_DEVICE` in `src/sim/profile.ts` has been measu
 ## Drawing performance
 
 - [WATCH-PERF.md](../../../WATCH-PERF.md) is what the fenix 9 Pro measured, and the techniques under test. Read it before suggesting a drawing technique, and update it when a probe run settles one.
-- Every figure there and in README.md names its firmware. A newer result replaces the old figure.
+- Every figure there, in README.md and in `docs/` names its firmware. A newer result replaces the old figure.
 - After a refit, `test/timing-docs.test.ts` fails until both name the new firmware and build. Check their figures against the profile before you change those lines.
 - [perf.md](../../../skills/monkeyjump/perf.md) has the loop for speeding up an app. If a finding is wrong for this watch, fix the detector in `src/sim/findings.ts` with a test.

@@ -1,6 +1,6 @@
 ---
 name: delete-comment
-description: Sweep monkeyjump's code comments. Label each one (tautology, stale, excuse, external fact, rationale, decision, contract, directive), delete the ones that earn no place, move the rest into names, types, fixtures, issues or the README, and lower the comment ratchet. Use for /delete-comment, "clean up comments", or "comment sweep", on the whole repo or given paths.
+description: Sweep monkeyjump's code comments. Label each one (tautology, stale, excuse, external fact, rationale, decision, contract, directive), delete the ones that earn no place, move the rest into names, types, fixtures, issues or the docs, and lower the comment ratchet. Use for /delete-comment, "clean up comments", or "comment sweep", on the whole repo or given paths.
 metadata:
   internal: true
 ---
@@ -32,7 +32,7 @@ The tools do the work, so every step can be rerun:
    Then `bun .claude/skills/delete-comment/triage.ts merge out/comments/<date>`. It fails unless every
    comment has exactly one valid verdict. Read the reviewers' "didn't fit" notes before going on.
 
-4. **Delete.** From `triage.jsonl`, take the `delete` rows and the `readme` rows whose text the README
+4. **Delete.** From `triage.jsonl`, take the `delete` rows and the `readme` rows whose text the docs
    already holds. Leave out anything whose `why` says `probe input`. Then:
    - `bun tools/comments.ts --delete <list.jsonl>` (it skips any comment no longer at its line)
    - `bun tools/comments.ts --verify` must print "only comments changed"

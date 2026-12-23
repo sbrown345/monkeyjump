@@ -1,4 +1,4 @@
-// None of this is measured on the watch yet: README.md, "Microphone and
+// None of this is measured on the watch yet: docs/scripting.md, "Microphone and
 // streamed audio", lists what mj assumes.
 import { readFileSync } from "node:fs";
 import type { Simulator } from "../sim/sim.ts";

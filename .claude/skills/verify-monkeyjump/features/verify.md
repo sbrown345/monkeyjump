@@ -12,7 +12,7 @@
 
 ## How to get to it (user POV)
 
-- CLI: `mj verify <prg|dir> [--secs 30] [--spec F]` (README, "Look for a crash in every input order").
+- CLI: `mj verify <prg|dir> [--secs 30] [--spec F]` ([Finding crashes](../../../../docs/verify.md)).
 
 ## Driving it with mj
 

@@ -140,7 +140,7 @@ The live numbers are the `Gpu.*` costs in `bun src/cli.ts profile`. `mj perf` sh
 
 ## 8. Limits around a frame
 
-- The SDK lists 240,000 bytecodes per callback. [MJ Risk](README.md#what-the-probe-runs-found) put the watchdog between 195,000 and 260,000 on firmware 6.74.
+- The SDK lists 240,000 bytecodes per callback. [MJ Risk](docs/accuracy.md#what-the-probe-runs-found) put the watchdog between 195,000 and 260,000 on firmware 6.74.
 - The SDK lists 786,432 bytes (768 KiB) for a watch app. MJ Probe saw 781,976 bytes (about 764 KiB) in `System.getSystemStats().totalMemory`. Bitmap pixels live in a separate graphics pool.
 - The minimum interval between updates is 21.7 ms on firmware 8.26 (22.0 on 7.22), about 46 fps. A busy frame takes its callback time, the GPU's time still left when it returns, and a push of 3.2 ms. With one clear that is about 7.4 ms after the callback.
 - The shortest timer period is 50 ms.

@@ -38,7 +38,7 @@ git merge upstream/main
 bun install
 ```
 
-Merge rather than rebase, so you can push your fork's `main` without forcing it. Put new code in new files where you can: `README.md`, `src/cli.ts` and `test/comment-baseline.json` change often upstream. If the comment counts disagree after a merge, run `bun tools/comments.ts --write-baseline`.
+Merge rather than rebase, so you can push your fork's `main` without forcing it. Put new code in new files where you can: `docs/commands.md`, `src/cli.ts` and `test/comment-baseline.json` change often upstream. If the comment counts disagree after a merge, run `bun tools/comments.ts --write-baseline`.
 
 To change only an app, you don't need a fork. `mj new <dir> --from <demo>` makes a copy outside this repo.
 
@@ -48,8 +48,31 @@ There is no plugin system, so both are edits to core files.
 
 - **A script step** is a `case` in `src/session.ts`. If it changes the simulation, add its name to `JOURNALED` there, or checkpoints and replays skip it. If it writes files too, journal it as a plain `wait`, as `overdraw` does, or a restored checkpoint writes the files again.
 - **A command** is a `case` in `src/cli.ts`. Put its code in its own file and import it there. Add new flags to `BOOLEAN_FLAGS` or `VALUE_FLAGS`.
-- For both, update `HELP` in `src/cli.ts` and the README's "Script steps" or "Commands". Add a test that runs it on a fixture. If agents should use it, add it to `skills/monkeyjump/` too.
+- For both, update `HELP` in `src/cli.ts` and [Script steps](docs/scripting.md#script-steps) or [Commands](docs/commands.md). Add a test that runs it on a fixture. If agents should use it, add it to `skills/monkeyjump/` too.
 
 ## Use another watch by default
 
 `--device ID` picks a watch for one command, and an app's manifest picks it for that app. To change the default everywhere, edit `DEFAULT_DEVICE` in `src/sim/profile.ts`. Leave `MEASURED_DEVICE` alone: it names the watch whose timings the others borrow. Some tests expect the original default and will fail.
+
+## Layout
+
+```
+src/cli.ts     commands, flags and help
+src/session.ts script steps
+src/app        mj new, mj doctor, an app's manifest and watch
+src/prg        PRG reader, debug-xml symbols, disassembler
+src/vm         values and the bytecode interpreter
+src/toybox     Lang, System/Math/Timer/Time/Sensor/Audio, Graphics, WatchUi/Application
+src/gfx        canvas, PNG, rasteriser, TTF text
+src/sim        simulator (clock, events, input, frames), device profile, resources
+src/web        the page mj web exports, its DevTools (debug/), and stand-ins for Node's modules in it
+src/lint       static checks          src/device   MTP          src/tools   diff, probe CLI
+src/probe      probe suites, app generator, fit
+skills/monkeyjump  the agent skill for working on an app with mj
+fixtures/      basic (language self-test), hazards (every watch trap in one app), leaks (what frees memory)
+tools/mtp.py   libmtp front end
+```
+
+## Speeding up the simulator
+
+`bun tools/simspeed.ts` runs fixed workloads: MJ Probe's first 120 s (`--probe-seconds N`), its look pages, and the demos and fixtures with a few button presses. Add more devices with `--devices a,b`, and pick workloads by name with `--only TEXT`. For each workload it prints the time spent simulating and a digest of every screen, clock and log line. `--write FILE` saves the digests and times. `--check FILE` compares against a saved file and exits 1 on any changed output, so a speed-up must keep every pixel the same. Wall times on a busy machine vary up to 3× between runs. Compare old and new code by alternating runs, not by one pair.

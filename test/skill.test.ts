@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const ROOT = join(import.meta.dir, "..");
@@ -70,21 +70,26 @@ test("mj version names the folder that holds README.md and WATCH-PERF.md", () =>
 
 test("every link to monkeyjump on GitHub names a path that exists", () => {
   const missing = pages.flatMap(({ file, text }) =>
-    [...text.matchAll(/https:\/\/github\.com\/sbrown345\/monkeyjump\/(?:tree|blob)\/main\/([^)#\s]+)/g)].map((m) => m[1]!).filter((path) => !existsSync(join(ROOT, path))).map((path) => `${file} -> ${path}`),
+    [...text.matchAll(/https:\/\/github\.com\/sbrown345\/monkeyjump\/(?:tree|blob)\/main\/([^)#\s]+)(?:#([^)\s]+))?/g)].filter(([, path, anchor]) => !existsSync(join(ROOT, path!)) || (anchor && path!.endsWith(".md") && !anchors(join(ROOT, path!)).has(anchor))).map(([link]) => `${file} -> ${link}`),
   );
   expect(missing).toEqual([]);
 });
 
-const anchors = (file: string) => new Set([...readFileSync(file, "utf8").replace(/^```[\s\S]*?^```/gm, "").matchAll(/^#+ (.+)$/gm)].map((m) => m[1]!.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s/g, "-")));
+const markdown = Bun.spawnSync(["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.md"], { cwd: ROOT }).stdout.toString().trim().split("\n").filter((f) => existsSync(join(ROOT, f)));
+const prose = (file: string) => readFileSync(file, "utf8").replace(/^```[\s\S]*?^```/gm, "");
+const anchors = (file: string) => new Set([
+  ...[...prose(file).matchAll(/^#+ (.+)$/gm)].map((m) => m[1]!.replace(/\]\([^)]*\)/g, "").toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, "").trim().replace(/\s/g, "-")),
+  ...[...prose(file).matchAll(/<a id="([^"]+)"/g)].map((m) => m[1]!),
+]);
 
-test("every link in the README, AGENTS.md, CONTRIBUTING.md and the contributor skills resolves", () => {
-  const skills = join(".claude", "skills");
-  const files = ["README.md", "AGENTS.md", "CONTRIBUTING.md", ...readdirSync(join(ROOT, skills), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".md")).map((f) => join(skills, f))];
-  const broken = files.flatMap((file) =>
-    [...readFileSync(join(ROOT, file), "utf8").matchAll(/\]\(([^)#:\s]*)(?:#([^)\s]*))?\)/g)].filter(([, path, anchor]) => {
+test("every local link and picture in the repo's Markdown resolves, down to the heading", () => {
+  expect(markdown).toContain("docs/commands.md");
+  const broken = markdown.flatMap((file) =>
+    [...prose(join(ROOT, file)).matchAll(/\]\(([^)\s]+)\)|\b(?:src|srcset|href)="([^"]+)"/g)].map((m) => m[1] ?? m[2]!).filter((link) => !/^[a-z]+:/.test(link)).filter((link) => {
+      const [path, anchor] = link.split("#");
       const target = path ? resolve(ROOT, dirname(file), path) : join(ROOT, file);
-      return !existsSync(target) || (anchor && target.endsWith(".md") && !anchors(target).has(anchor));
-    }).map(([link]) => `${file} -> ${link}`),
+      return !existsSync(target) || (anchor && (statSync(target).isDirectory() || (target.endsWith(".md") && !anchors(target).has(anchor))));
+    }).map((link) => `${file} -> ${link}`),
   );
   expect(broken).toEqual([]);
 });

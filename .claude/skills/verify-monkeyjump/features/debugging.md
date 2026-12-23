@@ -1,6 +1,6 @@
 # Debugging steps
 
-The debugging steps let a user see inside a running app without adding println calls. `timeline` records events, `watch` follows a value, `inspect` reads one, `call` runs a method, `break` adds a log-point, and `checkpoint`/`restore` replays a run to the same state. README.md, "Debugging an app", has the grammar and the path syntax.
+The debugging steps let a user see inside a running app without adding println calls. `timeline` records events, `watch` follows a value, `inspect` reads one, `call` runs a method, `break` adds a log-point, and `checkpoint`/`restore` replays a run to the same state. [Debugging an app](../../../../docs/debugging.md) has the grammar and the path syntax.
 
 ## Sub-features
 
@@ -14,7 +14,7 @@ The debugging steps let a user see inside a running app without adding println c
 ## How to get to it (user POV)
 
 - Steps inside `mj run` scripts.
-- Steps not covered below: `set PATH VALUE` (and `PATH[*]`), `until PATH OP V [timeout]`, `until break`, `unwatch`, `unbreak`, `break F:L if PATH OP V`, `timeline on mem`, and `mj run --timeline FILE` (README, "Debugging an app"). `set`, like `call`, is a debugging step, not proof of a feature.
+- Steps not covered below: `set PATH VALUE` (and `PATH[*]`), `until PATH OP V [timeout]`, `until break`, `unwatch`, `unbreak`, `break F:L if PATH OP V`, `timeline on mem`, and `mj run --timeline FILE` ([Debugging an app](../../../../docs/debugging.md)). `set`, like `call`, is a debugging step, not proof of a feature.
 
 ## Driving it with mj
 

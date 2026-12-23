@@ -1,6 +1,6 @@
 # Finding out why an app misbehaves
 
-Use these script steps before adding `println`s. They work inside any `mj run` script and are described in full in mj's README.md (the folder `mj version` prints), "Debugging an app".
+Use these script steps before adding `println`s. They work inside any `mj run` script and are described in full in `docs/debugging.md` in the folder `mj version` prints.
 
 Paths start at `app`, `view` (the top view), `delegate`, `$` (globals) or a module name, then add `.field` and `[index]`: `view.mScore`, `app.mState[2]`, `Util.counter`.
 

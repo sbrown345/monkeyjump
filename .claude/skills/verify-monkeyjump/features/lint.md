@@ -10,7 +10,7 @@
 
 ## How to get to it (user POV)
 
-- CLI: `mj has <Scope.member> [--ciq X]` and `mj lint <prg|dir> [--ciq X]` (README, "Commands").
+- CLI: `mj has <Scope.member> [--ciq X]` and `mj lint <prg|dir> [--ciq X]` ([Commands](../../../../docs/commands.md)).
 
 ## Driving it with mj
 

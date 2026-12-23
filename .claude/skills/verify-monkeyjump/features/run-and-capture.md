@@ -15,7 +15,7 @@
 
 ## How to get to it (user POV)
 
-- CLI: `mj new <dir>`, `mj new <dir> --from <demo>` (a copy with its own app IDs that builds outside the repo, `test/new-app.test.ts`), `mj run|shot|record|perf|prof|web <prg|dir> …` (README, "Commands" and "Script steps").
+- CLI: `mj new <dir>`, `mj new <dir> --from <demo>` (a copy with its own app IDs that builds outside the repo, `test/new-app.test.ts`), `mj run|shot|record|perf|prof|web <prg|dir> …` ([Commands](../../../../docs/commands.md) and [Script steps](../../../../docs/scripting.md#script-steps)).
 - A `shot path` or `perf` step inside any script.
 
 ## Driving it with mj

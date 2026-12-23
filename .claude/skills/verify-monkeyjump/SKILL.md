@@ -24,7 +24,7 @@ Run `bun src/cli.ts version` and check the commit and folder against this checko
 
 ## Drive
 
-Use a fresh CLI process for each run. Keep steps that share app state in one script. Follow the README's "Script steps" and "Debugging an app" sections.
+Use a fresh CLI process for each run. Keep steps that share app state in one script. Follow [Script steps](../../../docs/scripting.md#script-steps) and [Debugging an app](../../../docs/debugging.md).
 
 Drive the app with `press`, `hold`, `tap`, `swipe`, `menu` and `select`. Reserve `call` and `set` for debugging or configuring a fixture. To prove an app feature, reach it through its controls.
 

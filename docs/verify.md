@@ -1,6 +1,40 @@
 # Formal verification of watch apps
 
-`mj verify` looks for an input order that crashes an app or breaks one of its rules. The [README](../README.md#look-for-a-crash-in-every-input-order-mj-verify) lists the command, what it reports and how to write rules. This page says how it works, what a clean run proves, and what could come next.
+`mj verify` looks for an input order that crashes an app or breaks one of its rules. This page lists the command, what it reports and how to write rules, then says how it works, what a clean run proves, and what could come next.
+
+## Look for a crash in every input order: `mj verify`
+
+`mj verify <app>` plays an app by itself. Half its time goes to trying every order of the inputs, one step deeper at a time, and skipping any state it has already seen. The other half goes to random play that starts again from wherever new code was reached. Each finding is cut down to the fewest steps that still show it and printed as an `mj run` command. This is what it prints for the first Tilewind 3D, which crashed on the watch and has since been fixed:
+
+```text
+crash  Unhandled Exception: InvalidValueException: The x offset should not be a negative value
+  at Shop.<globals/Shop/<>begin> (source/Shop.mc:165)
+  mj run demos/tilewind-3d/bin/Town3d.prg --no-log-file "wait 500ms; wait 6s"
+```
+
+| It reports | When | Exit 1 |
+| --- | --- | --- |
+| `crash` | the app would stop on the watch: an uncaught exception, the watchdog, memory, the stack | yes |
+| `invariant` | a rule of yours is broken | yes |
+| `leak` | the app dropped objects it can never get back, with [the circle that keeps them](using-mj.md) | yes |
+| `frozen` | no button or tap draws a frame any more. A finished screen that ignores input looks the same | no |
+| `trapped` | neither BACK nor MENU then BACK leaves the app. A game may use BACK for something else | no |
+| `warning` | `mj` warned about something the watch does differently, or a number in the app became NaN | no |
+| `simulator` | the app reached something `mj` can't do | no |
+
+**Your own rules** go in a TypeScript file such as `invariants.ts`, loaded only when you pass `--spec <file>` (it executes as TypeScript on this machine, so inspect it first on an app you didn't write). `peers: 1` runs a second watch beside the first, driven by steps that start with `2:`. [Tic-tac-toe's](../demos/tictactoe/invariants.ts) does that and checks the turns, the winner and the cursor after every step.
+
+```ts
+export default {
+  setup: "wait 1s; press enter",
+  actions: ["press up", "tap 233 233", "wait 1s"],
+  invariants: { "the score is never negative": (read) => read("view.mScore") >= 0 },
+};
+```
+
+**A clean run is a proof only when it says "no new states are left"**, and then only for the inputs it tried, on `mj`'s model of the watch. For most apps it means that nothing turned up in the time given. [Formal verification of watch apps](verify.md) says how the search works, what it can miss, how to run it with less memory, and what could come next.
+
+`fixtures/contracts` calls the drawing API with values at the edge (-1, 0, 0.5, 5000, NaN) in Garmin's simulator, and `test/contracts.test.ts` holds `mj` to the same answers. `bun tools/contracts.ts` collects them again.
 
 ## Is it formal verification?
 

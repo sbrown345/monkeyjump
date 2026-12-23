@@ -1,6 +1,6 @@
 # Making a watch app fast
 
-mj's frame times are predictions for the fenix 9 Pro, built from costs measured on it. `mj perf` prints which firmware they were measured on. Before you pick a drawing technique, read WATCH-PERF.md and README.md's "Performance notes for app authors" in the folder `mj version` prints. Many tricks from PCs, consoles and phones are slower here.
+mj's frame times are predictions for the fenix 9 Pro, built from costs measured on it. `mj perf` prints which firmware they were measured on. Before you pick a drawing technique, read WATCH-PERF.md and "Performance notes for app authors" in `docs/profiling.md`, both in the folder `mj version` prints. Many tricks from PCs, consoles and phones are slower here.
 
 ## The loop
 
@@ -19,7 +19,7 @@ mj's frame times are predictions for the fenix 9 Pro, built from costs measured 
 - **Before a stretch of optimisation:** `mj perf <app> "<steps>" --assume 'Game.step=0'` makes the named logic free and keeps the drawing real. If frames still miss the target, tuning Monkey C can't reach it, so change the drawing plan first. An assumption replaces everything under the function, draws included, so name functions that don't draw, and split logic out of drawing code first if you must. An assumed run is never a prediction.
 - **Overdraw:** the script step `overdraw 5s out/heat.png` lists draw calls that left no pixel in the finished picture, by source line.
 - **Timing a load, not frames:** `mj prof <app> "<steps>" --measure "until view.mMode == 1 120s"`.
-- **Keeping a gain:** add the scenario to the app's perf suite and run `mj perf-suite <suite.json> --write` (mj's README.md, "Performance suites"). The suite fails on cost growth and on new `unchangedFrames`, `redrawnBuffers` or `droppedTicks`.
+- **Keeping a gain:** add the scenario to the app's perf suite and run `mj perf-suite <suite.json> --write` (mj's `docs/profiling.md`, "Performance suites"). The suite fails on cost growth and on new `unchangedFrames`, `redrawnBuffers` or `droppedTicks`.
 - **Where a number comes from:** `mj profile` lists every cost and marks it measured or `estimate`. Say so when a result rests on an estimate.
 
 ## What the fenix 9 Pro rewards
@@ -43,10 +43,10 @@ Measured on the fenix 9 Pro 51 mm with firmware 8.26. WATCH-PERF.md has the numb
 
 ## Video and other timed pictures
 
-Starwake's [opening film](https://github.com/sbrown345/monkeyjump/blob/main/README.md#video-clips-from-bitmap-resources) uses a queue of pre-rendered bitmaps. [Film Lab](https://github.com/sbrown345/starwake/tree/main/demos/film-lab#seventh-watch-run) tested the player on the fēnix 9 Pro 51 mm with firmware 7.22.
+Starwake's [opening film](https://github.com/sbrown345/monkeyjump/blob/main/docs/profiling.md#video-clips-from-bitmap-resources) uses a queue of pre-rendered bitmaps. [Film Lab](https://github.com/sbrown345/starwake/tree/main/demos/film-lab#seventh-watch-run) tested the player on the fēnix 9 Pro 51 mm with firmware 7.22.
 
 - **Pace by elapsed time.** Counting pairs of updates gave uneven gaps when a decode took longer than one update. In Film Lab v7 with music, both 23 fps runs showed all 379 pictures and kept at least seven ready. Both 24 fps runs emptied the queue. At 23 fps you have about 43 ms per picture.
-- **Measure the first draw.** Starwake uses `automaticPalette="true"`, with 17 full-size pictures at the start, then 233 × 233 pictures drawn at double size. A separate title strip stays sharp. A fixed blue-noise pattern softens colour bands. [JPEG saves space](https://github.com/sbrown345/monkeyjump/blob/main/README.md#expected-sizes), but a new 233 × 233 JPEG took 54 ms in [MJ Film's silent test](#loading-bitmaps).
+- **Measure the first draw.** Starwake uses `automaticPalette="true"`, with 17 full-size pictures at the start, then 233 × 233 pictures drawn at double size. A separate title strip stays sharp. A fixed blue-noise pattern softens colour bands. [JPEG saves space](https://github.com/sbrown345/monkeyjump/blob/main/docs/profiling.md#expected-sizes), but a new 233 × 233 JPEG took 54 ms in [MJ Film's silent test](#loading-bitmaps).
 - **Decode ahead behind a cover.** Starwake draws the first 45 pictures and the title strips before it starts the clock. It then loads ahead when time allows, drops old pictures and redraws waiting ones to keep them in the 8 MiB pool. Tune the queue for your images and watch.
 - **Load first, then draw on the deadline.** This simplified loop assumes an initial queue and a measured load time. The [full player](https://github.com/sbrown345/starwake/blob/main/demos/starwake/intro/pictures/PursuitFilm.mc) also handles the sharp opening, title strips and a low queue.
 

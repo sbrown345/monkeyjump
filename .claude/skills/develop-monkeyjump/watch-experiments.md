@@ -1,6 +1,6 @@
 # Measuring the real watch
 
-Connecting, signing and installing work the same for every app, so read [watch.md](../../../skills/monkeyjump/watch.md) first. README.md's "Watch experiments in one place" describes each experiment. This page describes the owner's watch and routine. In a fork, use what fits yours.
+Connecting, signing and installing work the same for every app, so read [watch.md](../../../skills/monkeyjump/watch.md) first. ["Watch experiments in one place"](../../../docs/accuracy.md#watch-experiments-in-one-place-mj-lab) describes each experiment. This page describes the owner's watch and routine. In a fork, use what fits yours.
 
 ## mj's own watch apps
 

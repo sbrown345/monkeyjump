@@ -70,7 +70,7 @@ export function installDevice(vm: VM, sim: Simulator) {
   const made = (what: string) => {
     if (once.has(what)) return;
     once.add(what);
-    sim.warn("data", `${what}: made-up values unless a state step sets them (README.md "Watch state")`);
+    sim.warn("data", `${what}: made-up values unless a state step sets them (docs/scripting.md "Watch state")`);
   };
 
   const AM = vm.nativeModule("Toybox.ActivityMonitor");

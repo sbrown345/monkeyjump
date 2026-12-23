@@ -19,7 +19,7 @@ monkeyjump (`mj`) is a headless fenix 9 Pro simulator for Connect IQ apps. These
 
 ## Comments
 
-Write a comment only for what the code can't say: a fact forced from outside (Garmin's VM, compiler or formats, a watch measurement, an OS limit), or why our code does something a reader would otherwise "fix". Put units and meanings in names or types, language facts in `fixtures/semantics`, and CLI docs in README.md. For a timing, name the profile key instead of copying the number. Fix a workaround or file an issue for it. A test counts comments, so delete one that says what the code already says.
+Write a comment only for what the code can't say: a fact forced from outside (Garmin's VM, compiler or formats, a watch measurement, an OS limit), or why our code does something a reader would otherwise "fix". Put units and meanings in names or types, language facts in `fixtures/semantics`, and CLI docs in `docs/`. For a timing, name the profile key instead of copying the number. Fix a workaround or file an issue for it. A test counts comments, so delete one that says what the code already says.
 
 ## Accuracy claims
 
