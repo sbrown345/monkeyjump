@@ -6,7 +6,7 @@ Every folder in `demos/` is a complete Connect IQ app to read, and [`mj new --fr
 
 [Tic-tac-toe](../demos/tictactoe) pairs [two watches over ANT](scripting.md#two-watches-over-ant). The host broadcasts the board and the guest sends moves. Use `--peer` to play both sides in one script and capture both screens together.
 
-[Firebridge](../demos/firebridge) is a small run-and-gun, and the only demo with sound. It was the proof of concept for [Sorry We Missed You](https://sbrown345.github.io/watch-games/sorry-we-missed-you/). Copy it to start a sprite game: `mj new ice-bridge --from firebridge`.
+[Firebridge](../demos/firebridge) is a small run-and-gun, and the only demo that plays sound files. It was the proof of concept for [Sorry We Missed You](https://sbrown345.github.io/watch-games/sorry-we-missed-you/). Copy it to start a sprite game: `mj new ice-bridge --from firebridge`.
 
 [Station](../demos/station) is a Swiss railway watch face with a red disc on the seconds hand, weekday, date and battery percentage. Run `mj run demos/station --build --state 'time=2026-03-29T10:09' "wait 1s; shot out/station.png; sleep; shot out/sleep.png; burnin 1h"` to preview both dials and check AMOLED burn-in. Copy its [burn-in protection](../demos/station/README.md): the sleeping dial slowly shrinks and grows around a fixed centre and rests alternate rows, so no pixel is lit for two minutes in a row.
 
