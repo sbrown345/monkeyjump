@@ -133,7 +133,7 @@ Every demo has a tab to copy from:
 
 ## Send an agent what you saw: `mj replay`
 
-A screenshot shows an agent a glitch, but not how it came about. In a `--debug` page, pause on the glitch, point at it with the arrow button at the top left of DevTools, open **Recorder**, write what's wrong and press **Save a report**. The zip has:
+A screenshot shows an agent a glitch, but not how it came about. In a `--debug` page (`--debug --no-source` for a tester who shouldn't get your code), pause on the glitch, point at it with the arrow button at the top left of DevTools, open **Recorder**, write what's wrong and press **Save a report**. The zip has:
 
 - `REPORT.md`, which an agent can read by itself: what you did, what the app printed, every draw call of the frame with its source line and cost, the draws that painted the spot you pointed at, any crash, and the app's objects. **Copy for an agent** copies just this text.
 - `screen.png`, `tape.json` (every input) and `app.zip` (the app).

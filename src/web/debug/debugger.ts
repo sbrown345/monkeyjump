@@ -155,7 +155,7 @@ export class DebugPanel {
     this.tests = new TestsTab(page.freshTest, tools.openSource);
     this.checks = new ChecksTab({ lint, files: Object.keys(files), sleepingFace: page.sleepingFace, openSource: tools.openSource });
     this.history = new HistoryTab({
-      tape: () => deck.tape, before: () => deck.before, now: () => deck.now, packed: page.packed, screen: () => page.seat().screen, goTo: page.goTo, freeze: () => this.freeze(true),
+      tape: () => deck.tape, before: () => deck.before, now: () => deck.now, packed: page.packed, hasSource: Object.keys(files).length > 0, screen: () => page.seat().screen, goTo: page.goTo, freeze: () => this.freeze(true),
       keepLater: () => { const first = deck.sim(0); if (first) this.track.keep(first); }, forgetLater: () => this.track.forget(),
       isExact: () => this.recorder?.latest?.frame === sim().frameCount,
       save: (wrong) => this.save(wrong), text: (wrong) => this.report(wrong),

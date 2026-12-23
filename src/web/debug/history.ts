@@ -14,6 +14,7 @@ export interface HistoryHooks {
   before(): { tape: Entry[]; end: Moment } | null;
   now(): Moment;
   packed: Uint8Array;
+  hasSource: boolean;
   isExact(): boolean;
   screen(): HTMLCanvasElement;
   goTo(tape: Entry[], end: Moment, stopAtFrame?: number): Promise<void>;
@@ -57,7 +58,7 @@ export class HistoryTab {
           button("Save a report", () => void this.exact().then(() => hooks.save(this.wrong.value)), "A zip with the recording, the app, a picture and the frame's draw calls. Give it to an agent, or open it here"),
           button("Copy for an agent", (b) => void this.copy(b), "The report's text, to paste into a chat"),
           button("Open a report", () => file.click()), file),
-        h("p", { className: "hint", textContent: "To show an agent a glitch, pause on it, point at it with the arrow button at the top left, then save or copy a report. A report holds the app, its source and everything it saved." })),
+        h("p", { className: "hint", textContent: `To show an agent a glitch, pause on it, point at it with the arrow button at the top left, then save or copy a report. A report holds the app${hooks.hasSource ? ", its source" : ""} and everything it saved.` })),
       h("div", { className: "tools" }, button("Back a frame", () => void this.back(), "Plays the recording again up to the frame before"), this.earlier, this.sum),
       this.strip, this.list);
   }
