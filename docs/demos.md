@@ -6,7 +6,7 @@ Every folder in `demos/` is a complete Connect IQ app to read, and [`mj new --fr
 
 Press a picture to play it in your browser.
 
-| | |
+| &numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp; | |
 | --- | --- |
 | <a href="https://sbrown345.github.io/watch-games/sunflower/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/thumbs/sunflower-still.webp"><img src="../assets/thumbs/sunflower.webp" width="140" alt="Light moves over a thickly painted sunflower"></picture></a> | [Sunflower](../demos/sunflower/README.md) is the one to start with for lighting. |
 | <a href="https://sbrown345.github.io/watch-games/astra-camera/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/thumbs/astra-camera-still.webp"><img src="../assets/thumbs/astra-camera.webp" width="140" alt="The camera circles a cathedral court"></picture></a> | [Astra Camera](../demos/astra-camera/README.md) is the one to start with for perspective. |

@@ -143,7 +143,7 @@ Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, poi
 
 I made these to see how far I could push Connect IQ, and some are rough around the edges. **[Play them all here](https://sbrown345.github.io/watch-games/)**, along with more worlds, graphics experiments and watch faces.
 
-| | Play it | What it is | More |
+| &numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp;&numsp; | Play it | What it is | More |
 | --- | --- | --- | --- |
 | <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/thumbs/sorry-we-missed-you-still.webp"><img src="assets/thumbs/sorry-we-missed-you.webp" width="110" alt="Dash fights cardboard soldiers in a warehouse, and explosions light the walls"></picture></a> | [Sorry We Missed You](https://sbrown345.github.io/watch-games/sorry-we-missed-you/) | Run-and-gun about one parcel, where every explosion relights the level | [Clip](assets/missed-you.mp4) · [Source](https://github.com/sbrown345/sorry-we-missed-you) |
 | <a href="https://sbrown345.github.io/watch-games/tilewind-3d/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/thumbs/tilewind-3d-still.webp"><img src="assets/thumbs/tilewind-3d.webp" width="110" alt="A small hero walks round a muddy field full of pigs"></picture></a> | [Tilewind 3D](https://sbrown345.github.io/watch-games/tilewind-3d/) | A 3D town to walk and fly around, on a watch with no 3D drawing calls | [Clip](assets/tilewind-3d.mp4) · [How it works](demos/tilewind-3d/README.md#how-it-draws-a-town) · [Source](demos/tilewind-3d) |
