@@ -202,6 +202,7 @@
     "tools/any.ts": 1,
     "tools/comments.ts": 4,
     "tools/sweep-samples.ts": 2,
+    "tools/tabshot.ts": 1,
     "tools/tones.ts": 1
   },
   "timings": 33
