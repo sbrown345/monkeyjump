@@ -247,5 +247,5 @@ export function pageLinks({ get, watch, links = [] }: PageSettings, profile: Pro
 
 export function readableOn(background: string): string {
   const [r, g, b] = [1, 3, 5].map((at) => (parseInt(background.slice(at, at + 2), 16) / 255) ** 2.2) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#0f172a" : "#f1f3f5";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#16181b" : "#f1f3f5";
 }
