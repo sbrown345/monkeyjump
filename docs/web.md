@@ -120,12 +120,16 @@ export default [{
 
 - `size` is the width and height of your world, in any unit: cells, metres or pixels. Return `null` while there is nothing to show, such as on a title screen.
 - `draw` gets a [canvas context](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D) in that unit, and `px`, the size of one pixel of the page in it.
-- Both get the app's `view`, `delegate` and `app`, `views` with every open view, and `module("Name")`. Fields go by their name in the source, private ones too. Numbers, strings, arrays and byte arrays are JavaScript's own, a `Dictionary` is a `Map`, and a bitmap is a picture for `ctx.drawImage`.
+- Both get the app's `view`, `delegate` and `app`, `views` with every open view, and `module("Name")`. `module("globals")` has what the app declares outside any class or module. Fields go by their name in the source, private ones too. Numbers, strings, arrays and byte arrays are JavaScript's own, a `Dictionary` is a `Map`, and a bitmap is a picture for `ctx.drawImage`.
 - A tab only reads the app, so it can't change its state or its timing. It can't call the app's methods. The compiler replaces many constants with their numbers, so write those again in the file.
 - A field that isn't there, or any other error, shows in the tab. A release build cuts the names of fields, so use a debug build.
 - The file can't import others. It runs in the page as code, so open a stranger's page with the same care as any other.
 
-[Duat's map](../demos/duat/devtools.js) shows doors, secret walls and each demon's health. [Firebridge's wide view](../demos/firebridge/devtools.js) shows what is about to come on screen, drawn with the game's own bitmaps.
+Every demo has a tab to copy from:
+
+- **A map.** [Duat](../demos/duat/devtools.js) shows doors, secret walls and each demon's health. [RayCrawl](../demos/raycrawl/devtools.js) shows every ray it casts.
+- **More than the screen shows.** [Firebridge](../demos/firebridge/devtools.js) shows what is about to come on screen, drawn with the game's own bitmaps.
+- **How a picture is made.** [Tilewind](../demos/tilewind/devtools.js) shows its layers and palettes, and [Vitrine II](../demos/vitrine2/devtools.js) shows how a flat picture is lit and bent.
 
 ## Send an agent what you saw: `mj replay`
 
