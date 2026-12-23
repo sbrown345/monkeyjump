@@ -344,6 +344,8 @@ describe("mj test (unit tests)", () => {
       expect(missing.code).toBe(1);
       expect(missing.out).toMatch(/^NOT RUN {2}nosuchwatch {2}no device files for "nosuchwatch"/m);
       expect(missing.out).toContain("FAILED on 2 watches (passed=1, failed=0, not run=1)");
+      list("../Devices/venu3s");
+      expect(mj("--device", "all")).toMatchObject({ code: 1, out: expect.stringContaining('no device files for "../Devices/venu3s"') });
       list();
       expect(mj("--device", "all")).toMatchObject({ code: 1, err: expect.stringContaining("lists no watches") });
     } finally {

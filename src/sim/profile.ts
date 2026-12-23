@@ -314,7 +314,7 @@ function scaleCost(c: Cost, factor: number, source: string): Cost {
 }
 
 export function deviceInstalled(deviceId: string): boolean {
-  return existsSync(join(ciqHome(), "Devices", deviceId, "compiler.json"));
+  return basename(deviceId) === deviceId && existsSync(join(ciqHome(), "Devices", deviceId, "compiler.json"));
 }
 
 export function installedDevices(): string[] {
