@@ -125,7 +125,7 @@ The watch projects the footprint using the camera angle and distance. The bake c
 
 Every camera view has its own tables: which parts of the explorer show at each of the 708 walking spots, where the reflection and shadow go, and where a tap leads. That is 463,104 packed numbers, far more than the watch's app memory holds, so the app loads them in pieces as `jsonData` resources ([lookups.ts](lookups.ts)). Each of the 12 stops has one table for the whole court. The 15 views between two stops share a table for each block of 24 nearby spots.
 
-**This is a trade.** The tables used to be branching functions marked `(:extendedCode)`, which take no app memory and need no loading. Garmin's compiler was very slow on them:
+**This is a trade.** The tables used to be branching functions marked `(:extendedCode)`, which take no app memory. Garmin's compiler was very slow on them:
 
 | | Tables as `(:extendedCode)` | Tables as `jsonData` |
 | --- | ---: | ---: |
@@ -133,11 +133,15 @@ Every camera view has its own tables: which parts of the explorer show at each o
 | Compiler's memory | 13.2 GB | 10.3 GB |
 | App memory in Monkeyjump | 604 KB of 782 | 613 KB of 782 |
 | Frame p95 in Monkeyjump, walking and turning | 36.2 ms | 36.2 ms |
-| Loading during a camera turn | none | two tables, about 8 and 11 ms, plus one for each block the explorer walks into |
+| Loading during a camera turn | none | two tables, plus one for each block the explorer walks into |
+| Average frame of a camera turn, on the watch | 37.6 ms | 30.5 ms |
+| Frame p95 of a camera turn, on the watch | 54 ms | 49 ms |
 
 Both builds ran on a 32-core Linux computer that was busy with other work. The build was timed with one table per view. Sharing tables across a turn, as now, took as long: 136 s against 141 s side by side, while the computer was busier. The frame times use the fēnix 9 Pro profile for firmware 8.26.
 
-**The pieces matter more than the format.** The first `jsonData` version had one table of 2,124 numbers for each view, so a turn loaded 16 of them. On the watch (firmware 8.26) its turning frames averaged 43 ms, against 27 ms with the loads switched off, and 29% of them took over 50 ms. Sharing one table across the turn leaves two loads.
+**The pieces matter more than the format.** The first `jsonData` version had one table of 2,124 numbers for each view, so a turn loaded 16 of them. On the watch (firmware 8.26) its turning frames averaged 43 ms, against 27 ms with the loads switched off, and 29% of them took over 50 ms. Sharing one table across the turn leaves two loads. A second test ran 16 turns of each kind with the explorer standing still, and 16 more while walking, which averaged 31.7 ms. With nothing to look up or load, the average was 28.9 ms. The first frame of each turn wasn't logged, one old turn's single 333 ms frame is left out, and the old tables covered only the 17 views in the test.
+
+**The old functions weren't free either.** Their three lookups took about 8 ms of each turning frame on the watch, where Monkeyjump predicts about half a millisecond.
 
 [When a build takes minutes](../../skills/monkeyjump/perf.md#when-a-build-takes-minutes) covers the choice for other apps.
 

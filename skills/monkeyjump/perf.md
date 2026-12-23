@@ -130,13 +130,15 @@ The time goes into Garmin's compiler. Find out which part before you change anyt
 
 | Where the numbers are | Build | App memory | On the watch |
 | --- | ---: | --- | --- |
-| Branching `(:extendedCode)` functions | 60 s | None | Nothing to load. Every lookup runs the branches |
+| Branching `(:extendedCode)` functions | 60 s | None | Nothing to load, but a lookup in a table the app has not just used can take milliseconds |
 | `jsonData` resources, one per table | 14 s | The tables you hold, and about twice a table's size while it loads | `loadResource` at each change of table, which holds up that frame: 6.6 ms for these |
 
-**A load takes about 4.4 ms, plus 3 ms for every 1,000 numbers**, on the fenix 9 Pro (firmware 8.26). mj charges that, so compare the frames where a table changes. Count the loads as well as their size. Atelier Astra first loaded 2,124 numbers at each of the 16 views of a camera turn, and its turning frames went from 27 to 43 ms on the watch. It now keeps a whole turn for a few nearby spots in one table, which makes two loads a turn.
+**A load takes about 4.4 ms, plus 3 ms for every 1,000 numbers**, on the fenix 9 Pro (firmware 8.26). mj charges that, so compare the frames where a table changes. Count the loads as well as their size. Atelier Astra first loaded 2,124 numbers at each of the 16 views of a camera turn, and its turning frames went from 27 to 43 ms on the watch. It now keeps a whole turn for a few nearby spots in one table, which makes two loads a turn and frames of 30.5 ms.
 
-- **Choose JSON** when the app uses one table at a time, changes table rarely, has memory to spare and gets rebuilt often.
-- **Keep `(:extendedCode)`** when memory is tight, when lookups jump between tables within a frame, or when a hitch at a load would show. A slow build only costs you time, but an app that runs out of memory crashes.
+**Big `(:extendedCode)` tables are slow to read on the watch, and mj doesn't show it.** Atelier Astra's old functions made three lookups in a frame, in tables of 708 numbers that changed with every view. They took about 8 ms, and mj predicts about 0.5. Its turning frames averaged 37.6 ms with them.
+
+- **Choose JSON** when one table can last many frames and there is memory to spare.
+- **Keep `(:extendedCode)`** when memory is tight, or when lookups jump between tables so often that JSON would load one every frame or two. A slow build only costs you time, but an app that runs out of memory crashes.
 - **Keep small tables as code.** They build quickly.
 - **Don't drop `(:extendedCode)` to speed up the build.** All that code then counts against app memory, and the compiler refuses a big app.
 - **Returning an array literal from an extended function isn't a way out either.** It builds quickly, but the compiler stores the numbers in the data section, which counts against app memory from launch.

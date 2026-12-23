@@ -209,6 +209,7 @@ Settled: the screen keeps nothing between updates (build 75bafac48c, firmware 6.
 
 ## Where mj still differs from the watch
 
+- **Reading big `(:extendedCode)` tables:** mj charges only the bytecodes, 0.5 ms a frame for three lookups that took 8 ms on the watch ([Astra Test](#settled-by-astra-test-firmware-826-2026-12-23)).
 - **Monkey C loops in some apps:** MJ Speed's work loop takes 40 µs a pass on the watch and 36 in mj, so its sweeps come out about 2 ms short in the callback. MJ Probe's own bytecode tests are within 5%.
 - **Big triangles:** MJ Drag's heavy frame (12 of them, 466 px wide) leaves 17 ms after the callback on the watch and 10 in mj, so the 39 to 42 ms frame comes out at 36.
 - **A tiny buffer scaled up with point sampling:** 64×64 drawn six times larger costs the watch's GPU under half of what mj charges per pixel.
@@ -687,11 +688,13 @@ Can an app read continuous input without paying `drag.event` for every move of a
 
 ## Settled by Astra Test (firmware 8.26, 2026-12-23)
 
-Astra Test was Atelier Astra turning its camera by itself, with timers around its tables. Two runs.
+Astra Test was Atelier Astra turning its camera by itself, with timers around its tables. The first app ran twice, the second once.
 
-- **Loading a `jsonData` table takes 4.4 ms plus 3.1 µs for each number.** 100 numbers took 5–6 ms, 2,124 took 8–15 and 8,000 took 29–30. mj used to charge every size 1.8 ms.
+- **Loading a `jsonData` table takes 4.4 ms plus 3.1 µs for each number.** 100 numbers took 5–6 ms, 2,124 took 8–15 and 8,000 took 29–30. mj used to charge every size 1.8 ms. A load at the end of a camera turn took longer, 15–19 ms for 2,124 numbers.
 - **Loading the same table again straight away is cheaper**, 1.5 ms plus 2.1 µs a number. An app that moves through many tables never saw that price: 17 tables in turn took 12–14 ms each. So mj always charges the first load.
 - **A load holds up its frame.** With a table of 2,124 numbers at each of 16 views, a camera turn's frames averaged 43.0 ms (p95 62), against 26.8 (p95 41) with the loads switched off.
+
+- **Tables in `(:extendedCode)` functions cost more to read than to load.** A second app compared both kinds over 16 turns each. Three lookups a frame, in functions of nested `if`s holding 708 numbers per view, took a median 8 ms while the view changed every frame, and the turn's frames averaged 37.6 ms. One JSON table for the whole turn averaged 30.5, and no table at all 28.9. mj predicts 0.5 ms for the lookups. A likely cause is the watch fetching code it hasn't just run, as in [MJ Pages](#extended-code-isnt-charged-to-app-memory-mj-pages), but this test doesn't prove it.
 
 The [raw loads](profiles/samples/fenix9pro51mm-json-loads.json) are archived. `mj lab read loads --from FILE` fits `Resource.json` from them.
 
