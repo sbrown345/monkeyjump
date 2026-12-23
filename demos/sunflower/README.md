@@ -32,6 +32,8 @@ The generator groups the normals into 16 directions around the canvas and 16 slo
 3. Add narrow highlights where light reflects towards the viewer.
 4. Shift a soft circle of light across the picture so the far side gets darker.
 
+To watch the four steps, run `mj web demos/sunflower out/sunflower.html --build --debug`, open the page and press **DevTools**. The **Light** tab shows each picture by itself, and two wheels with the 256 colours the lamp picks.
+
 The last pass alone would look like a torch moving over a print. The middle passes let adjacent brushstrokes catch the light at different times. The outline of the flower never changes.
 
 ## Reuse the effect

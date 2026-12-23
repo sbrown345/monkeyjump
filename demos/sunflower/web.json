@@ -9,5 +9,6 @@
     "touch": "Tap near an edge to bring the lamp there"
   },
   "background": "#0d1424",
-  "accent": "#ffc53d"
+  "accent": "#ffc53d",
+  "devtools": "devtools.js"
 }
