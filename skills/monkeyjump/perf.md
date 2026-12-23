@@ -9,7 +9,7 @@ mj's frame times are predictions for the fenix 9 Pro, built from costs measured 
 3. **Measure before changing anything:** `mj perf <app> "<steps>"`. Keep p50, p95 and the findings block.
 4. **Find the single biggest cost:** `mj prof <app> "<warm-up steps>" --frames 30 --by fn`, then `--by line` for the slowest source lines. Save one with `--json > out/before.json` and compare later runs with `--compare out/before.json`.
 5. **Change one thing**, then run the same `mj perf` and `mj prof` again.
-6. **If the frame time didn't move, revert.** It fixed the wrong thing. Profile again rather than stacking another guess on top.
+6. **If neither the frame time nor the cost you aimed at moved, revert.** It fixed the wrong thing. Under the frame floor, only the cost can move. Profile again rather than stacking another guess on top.
 7. Report before and after as p50 and p95 with the `prof` rows that moved, and log the idea in the app's perf ledger (for example `PERF-LEDGER.md`), kept or not.
 
 ## The other tools

@@ -7,7 +7,7 @@ metadata:
 
 # Verify monkeyjump
 
-Find the changed feature in the [verification map](features/README.md). Each recipe names the app, the script and the result to check. Here `mj` means `bun src/cli.ts` from the repo root.
+Find the changed feature in the [verification map](features/README.md). Each recipe names the app, the script and the result to check. Run only the steps your change could affect, and stop when they pass. Here `mj` means `bun src/cli.ts` from the repo root.
 
 ## Launch
 
@@ -34,7 +34,7 @@ Drive the app with `press`, `hold`, `tap`, `swipe`, `menu` and `select`. Reserve
 - Save visuals under `out/visuals/` and link them by absolute path in local chat (never commit or paste local absolute paths into public issues or PRs). Use `shot` for a static result. For motion, transitions or input responses, use `record` and inspect a contact sheet or shots before and after the action. A rendering fix gets `<name>-before.png` and `<name>-after.png`.
 - Open each image before citing it. A blank frame or unchanged start screen after input needs investigation.
 - Check side effects independently. Open exported files. Use `storage` after a save and `relaunch` to check persistence. For a dry run, check which files or external systems actually changed.
-- State the app, watch time and frame count with speed claims. Follow "Accuracy claims" in AGENTS.md. For code that runs every frame, compare `perf` findings before and after. Capture a `--trace` for any slowdown. Treat any new finding as a regression even when the frame floor hides it. See [Profiling](features/profiling.md).
+- State the app, watch time and frame count with speed claims. Follow "Accuracy claims" in AGENTS.md. If the change could affect timings or `perf` findings, compare the findings before and after. Capture a `--trace` for any slowdown. Treat any new finding as a regression even when the frame floor hides it. See [Profiling](features/profiling.md).
 
 ## Isolation
 
@@ -48,4 +48,4 @@ After each attempt, remove only scratch files and stop only processes you starte
 
 ## Helpers
 
-Run `bun test test/verify-map.test.ts` for the automated CLI checks. A failure names the relevant feature file. Update the corresponding test when a covered recipe changes. Run the remaining steps directly, including visual inspection, live Garmin comparisons and watch checks.
+`test/verify-map.test.ts` holds the automated CLI checks. `bun run test` includes it, so don't run it again after the full suite. A failure names the relevant feature file. Update the corresponding test when a covered recipe changes. Run a step it doesn't cover directly, such as visual inspection, a live Garmin comparison or a watch check, when your change affects it.

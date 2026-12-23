@@ -1,6 +1,6 @@
 # Release and debug builds
 
-Every app gets both builds from the start. Check this before optimising anything else and before every `mj device push`. WristDoom (`release.jungle`, `DIAGNOSTICS` in `source/App.mc`) is the model. A release jungle and app name alone are not a split: WristQuake had both and still shipped its frame stats and `println`s.
+Every new app gets both builds from the start. Check this before optimising anything else and before every `mj device push`. WristDoom (`release.jungle`, `DIAGNOSTICS` in `source/App.mc`) is the model. A release jungle and app name alone are not a split: WristQuake had both and still shipped its frame stats and `println`s.
 
 ## Set it up
 

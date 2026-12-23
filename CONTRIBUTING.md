@@ -13,7 +13,7 @@ monkeyjump is a personal project. Issues and pull requests are welcome, but don'
 
 ## Checks
 
-Run `bunx tsc --noEmit -p .` and `bun run test` before you push. The tests need the Connect IQ SDK, because they build apps with it. CI has no SDK, so it runs the type check and only the tests that need no SDK. A green CI run doesn't mean the full suite passed.
+Run `bunx tsc --noEmit -p .` and `bun run test` before you push. For a change to Markdown only, [AGENTS.md](AGENTS.md#checks) has a shorter check. The tests need the Connect IQ SDK, because they build apps with it. CI has no SDK, so it runs the type check and only the tests that need no SDK. A green CI run doesn't mean the full suite passed.
 
 ## Turn a clone into a fork
 

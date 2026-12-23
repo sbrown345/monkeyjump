@@ -42,8 +42,7 @@ The tools do the work, so every step can be rerun:
    Commit.
 
 5. **Code the comments pointed at.** A stale comment often sits on dead code, and an excuse on a small
-   bug. Remove the dead code and fix bugs that take a few lines, each with its proof (tsc, tests, or a
-   `mj diff` run). Commit separately from step 4.
+   bug. List both in the report and leave the code alone, unless the user asked for fixes too.
 
 6. **Trim and reshape.** `trim` rows: edit the comment down to `target`. `reshape` rows: make the rename,
    type, constant or extraction, then delete the comment. Behaviour must not change. Skip a reshape that

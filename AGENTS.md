@@ -10,17 +10,18 @@ monkeyjump (`mj`) is a headless fenix 9 Pro simulator for Connect IQ apps. These
 - **Never fall back quietly.** If a device needs something mj can't do, add it to `Profile.gaps` and fail with a clear error.
 - **The watch is the user's own.** Read [watch.md](skills/monkeyjump/watch.md) before any `device` command, and ask the user before writing to, pushing to, or deleting from the watch. MJ Risk crashes the watch on purpose, so push it only when the user says a crash is OK. If mj prints `OLD TIMINGS`, tell the user and read [watch-experiments.md](.claude/skills/develop-monkeyjump/watch-experiments.md) while the watch is still plugged in.
 - **Mute test browsers.** A page from `mj web` plays the game's sound out loud, even in a headless browser. Launch every browser you test with using `--mute-audio`.
-- Include only the changes the task needs.
+- Include only the changes the task needs. If you notice other work worth doing, list it at the end and leave it alone.
 
 ## Checks
 
 - Use Bun, not Node: `bun src/cli.ts …`.
-- Before you call a change done, run `bunx tsc --noEmit -p .` and `bun run test` (runs the test files in parallel, about a minute on a fast machine, needs the Connect IQ SDK). If only Markdown changed, `bun test test/skill.test.ts test/timing-docs.test.ts` is enough.
+- While you work, run the tests for what you changed. Once the change is finished, run `bunx tsc --noEmit -p .` and `bun run test` (runs the test files in parallel, about a minute on a fast machine, needs the Connect IQ SDK). If only Markdown changed, `bun test test/skill.test.ts test/timing-docs.test.ts` is enough.
+- Don't repeat a check that passed unless its inputs changed, you're chasing a failure, or the comparison is the point, as with timings.
 - Prove a change you can see or run with the `verify-monkeyjump` skill, and link the evidence.
 
 ## Comments
 
-Write a comment only for what the code can't say: a fact forced from outside (Garmin's VM, compiler or formats, a watch measurement, an OS limit), or why our code does something a reader would otherwise "fix". Put units and meanings in names or types, language facts in `fixtures/semantics`, and CLI docs in `docs/`. For a timing, name the profile key instead of copying the number. Fix a workaround or file an issue for it. A test counts comments, so delete one that says what the code already says.
+Write a comment only for what the code can't say: a fact forced from outside (Garmin's VM, compiler or formats, a watch measurement, an OS limit), or why our code does something a reader would otherwise "fix". Put units and meanings in names or types, language facts in `fixtures/semantics`, and CLI docs in `docs/`. For a timing, name the profile key instead of copying the number. Fix your own workaround instead of excusing it in a comment, and tell the user about one you find. A test counts comments, so delete one that says what the code already says.
 
 ## Accuracy claims
 
