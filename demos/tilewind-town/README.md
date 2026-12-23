@@ -34,6 +34,8 @@ The camera could be at any point, so no set of pictures covers every view. Three
 
 What still shows when the spot changes is the grain of the tiles, and the edges of things within about 2 m.
 
+To see it work, run `mj web demos/tilewind-town out/town.html --build --debug` and open DevTools. The **Spots** tab ([`devtools.js`](devtools.js)) shows every spot from above, with the camera, the spot on screen and the next one. **Bent panorama** shows that spot's panorama, and the mesh that bends it to where the camera is.
+
 ## Tiles and palettes
 
 The layers are Tilewind's: a colour layer that names materials, relit by its palette, and an ink layer cut into 12 × 12 tiles. The panoramas use 486,024 tiles, and 11,000 in a font stand in for all of them. The village shares Tilewind's palettes, Pip and `source/shared`.
