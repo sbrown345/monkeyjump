@@ -153,7 +153,6 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 | [Oddyssey](https://sbrown345.github.io/watch-games/oddyssey/) | Walk the island where Odysseus washed ashore | [Clip](assets/oddyssey.mp4) |
 | [Sunreef](https://sbrown345.github.io/watch-games/sunreef/) | A tiny block island to dig and build on | [Clip](assets/sunreef.mp4) |
 | [Atelier Astra](https://sbrown345.github.io/watch-games/atelier-astra/) | Three scenes with moving light, shadows and reflections | [Clip](assets/astra.mp4) · [Source](demos/atelier-astra) |
-| [Firebridge](https://sbrown345.github.io/watch-games/firebridge/) | Run-and-gun over a desert bridge | [Clip](assets/firebridge.mp4) · [Source](demos/firebridge) |
 | [Duat](https://sbrown345.github.io/watch-games/duat/) | First-person tomb crawler | [Clip](assets/duat.mp4) · [Source](demos/duat) |
 
 ## Documentation

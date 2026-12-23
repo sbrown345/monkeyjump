@@ -1,6 +1,8 @@
 # MJ Firebridge
 
-A side-scrolling run-and-gun demo for the Garmin fēnix 9 Pro (`466×466` round OLED). The commando runs by itself and you tap to shoot. The pixel-art sprites are generated, in a 16-bit arcade style.
+A side-scrolling run-and-gun demo for the Garmin fēnix 9 Pro (`466×466` round OLED). The commando runs by itself and you tap to shoot. The pixel-art sprites are generated, in a 16-bit arcade style. [Play it](https://sbrown345.github.io/watch-games/firebridge/) or [watch the clip](../../assets/firebridge.mp4).
+
+Firebridge was the proof of concept for [Sorry We Missed You](https://sbrown345.github.io/watch-games/sorry-we-missed-you/), a full run-and-gun with five missions. Firebridge stays here because it is small enough to read and copy, and it is the only demo with sound.
 
 ## Gameplay & Controls
 
