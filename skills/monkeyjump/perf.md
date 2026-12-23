@@ -43,7 +43,7 @@ Measured on the fenix 9 Pro 51 mm with firmware 8.26. WATCH-PERF.md has the numb
 
 ## Video and other timed pictures
 
-Starwake's [opening film](https://github.com/sbrown345/monkeyjump/blob/main/README.md#starwake-grand-prix) uses a queue of pre-rendered bitmaps. [Film Lab](https://github.com/sbrown345/starwake/tree/main/demos/film-lab#seventh-watch-run) tested the player on the fēnix 9 Pro 51 mm with firmware 7.22.
+Starwake's [opening film](https://github.com/sbrown345/monkeyjump/blob/main/README.md#video-clips-from-bitmap-resources) uses a queue of pre-rendered bitmaps. [Film Lab](https://github.com/sbrown345/starwake/tree/main/demos/film-lab#seventh-watch-run) tested the player on the fēnix 9 Pro 51 mm with firmware 7.22.
 
 - **Pace by elapsed time.** Counting pairs of updates gave uneven gaps when a decode took longer than one update. In Film Lab v7 with music, both 23 fps runs showed all 379 pictures and kept at least seven ready. Both 24 fps runs emptied the queue. At 23 fps you have about 43 ms per picture.
 - **Measure the first draw.** Starwake uses `automaticPalette="true"`, with 17 full-size pictures at the start, then 233 × 233 pictures drawn at double size. A separate title strip stays sharp. A fixed blue-noise pattern softens colour bands. [JPEG saves space](https://github.com/sbrown345/monkeyjump/blob/main/README.md#expected-sizes), but a new 233 × 233 JPEG took 54 ms in [MJ Film's silent test](#loading-bitmaps).

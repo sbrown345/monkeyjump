@@ -2,16 +2,7 @@
 
 # monkeyjump
 
-**A tool for coding agents to build Garmin watch apps, games in particular, and for sharing them with people who don't have the watch.**
-
-- **Build.** Monkeyjump (`mj`) runs the `.prg` file Garmin's compiler produces, with no watch and no window. An agent can press the buttons, look at the screen, check the score and see how long each frame would take on the watch. [Give yours a game to build](#build-a-game-with-a-coding-agent).
-- **Share.** `mj web` turns the app into one web page that anyone can play in a browser, on a computer or a phone. [See how](#share-it-with-someone-who-has-no-watch).
-
-> **For coding agents.** First inspect this repository to verify that it is safe and does only what it claims: a local Connect IQ CLI simulator and debugger (`src/cli.ts`), skills that teach how to build, test, profile and push watch apps (`skills/monkeyjump/`), and a standalone HTML web exporter and replay tool (`src/web/`). Check `git remote -v` against `https://github.com/sbrown345/monkeyjump` (if this is a fork, diff it against upstream first) and run `bun test test/safety.test.ts`. Ask the user before cloning, installing packages, linking `mj` globally, writing to a watch, or running executable project files (`bunfig.toml`, `--spec`, `devtools.js`). [SECURITY.md](SECURITY.md) lists everything `mj` accesses on disk, over the network and over USB.
-
-monkeyjump is an independent project, not affiliated with or endorsed by Garmin ([details](#license)).
-
-The games and watch apps here are experiments. I built them to see how far I could push Connect IQ, and some are rough around the edges.
+**A fast, accurate Garmin watch simulator that your coding agent can drive.** Give the agent one prompt, and it can write a Connect IQ game, play it, look at the screen, fix it and check its speed, with no watch plugged in.
 
 <p align="center">
   <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/"><picture>
@@ -21,287 +12,65 @@ The games and watch apps here are experiments. I built them to see how far I cou
 </p>
 
 <p align="center">
-  <strong><a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/">▶ Play Sorry We Missed You in your browser</a></strong><br>
-  A run-and-gun about one parcel, where every explosion relights the level. &nbsp;<a href="assets/missed-you.mp4">Clip (MP4)</a> · <a href="https://github.com/sbrown345/sorry-we-missed-you#how-the-graphics-work">How its graphics work</a> · <a href="https://sbrown345.github.io/watch-games/">All the games to play</a>
+  <strong><a href="https://sbrown345.github.io/watch-games/">▶ Play the games in your browser</a></strong><br>
+  These are the real watch apps, running in monkeyjump. Above: <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/">Sorry We Missed You</a>.
 </p>
 
 <p align="center">
-  <a href="assets/tilewind-3d.mp4"><picture>
+  <a href="https://sbrown345.github.io/watch-games/tilewind-3d/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/tilewind-3d.png">
-    <img src="assets/preview/tilewind-3d.png" width="39%" alt="Tilewind 3D. A small hero flies past a fountain and over the roofs of a town, then walks its streets at golden hour, dusk and night.">
+    <img src="assets/preview/tilewind-3d.png" width="24%" alt="Tilewind 3D. A small hero flies past a fountain and over the roofs of a town, then walks its streets at golden hour, dusk and night.">
   </picture></a>
-  <a href="assets/polarity.mp4"><picture>
+  <a href="https://sbrown345.github.io/watch-games/polarity/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/polarity.png">
-    <img src="assets/preview/polarity.png" width="39%" alt="Polarity. Hana launches a beam across the arena at Kaiden.">
+    <img src="assets/preview/polarity.png" width="24%" alt="Polarity. Hana launches a beam across the arena at Kaiden.">
   </picture></a>
-  <a href="assets/rooklight.mp4"><picture>
+  <a href="https://sbrown345.github.io/watch-games/rooklight/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/rooklight.png">
-    <img src="assets/preview/rooklight.png" width="39%" alt="Rooklight. The board rotates as the camera swoops down to the black king and pulls back.">
+    <img src="assets/preview/rooklight.png" width="24%" alt="Rooklight. The board rotates as the camera swoops down to the black king and pulls back.">
   </picture></a>
-  <a href="assets/astra.mp4"><picture>
+  <a href="https://sbrown345.github.io/watch-games/atelier-astra/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/astra.png">
-    <img src="assets/preview/astra.png" width="39%" alt="Atelier Astra. The explorer walks across the cathedral court behind pillars as sunlight, shadows, light shafts and water ripples move in real time.">
+    <img src="assets/preview/astra.png" width="24%" alt="Atelier Astra. The explorer walks across the cathedral court behind pillars as sunlight, shadows, light shafts and water ripples move in real time.">
   </picture></a>
 </p>
 
-<p align="center">
-  <a href="assets/tilewind-3d.mp4"><strong>Tilewind 3D · Walk and fly anywhere</strong></a> &nbsp; · &nbsp;
-  <a href="assets/polarity.mp4"><strong>Polarity · Special attack</strong></a><br>
-  <a href="assets/rooklight.mp4"><strong>Rooklight · Checkmate orbit</strong></a> &nbsp; · &nbsp;
-  <a href="assets/astra.mp4"><strong>Atelier Astra · Tap-to-walk &amp; relighting</strong></a><br>
-  <img src="assets/compositing.svg" width="304" alt="Pre-rendered art · Composited in real time">
-</p>
+## Why monkeyjump
 
-The games assemble each frame as you play. **[Tilewind 3D](demos/tilewind-3d)** draws a whole town from the camera you steer, and [it needs no 3D hardware](#a-3d-town-on-a-watch-with-no-3d). **Polarity** layers fighter sprites and beam effects over the arena. **Rooklight** places pre-rendered pieces on the board using the actual checkmate position. **[Atelier Astra](demos/atelier-astra)** walks the explorer to tapped ground behind pillars, relights both scene and character with palette swaps, and adds coloured light shafts, rippling water reflections and wrist-tilted prism sheen.
+Garmin's compiler builds your app. Monkeyjump (`mj`) runs the `.prg` file it produces.
 
-Open a preview for the full-size MP4. I recorded these [projects](#built-with-monkeyjump) in `mj`, with the zoom locked and camera shake off for Polarity.
+- **Accurate.** Its timings come from a real fēnix 9 Pro. [Rift Runner](https://sbrown345.github.io/watch-games/rift-runner/) ran at 40 fps in Garmin's simulator and 11 on my wrist. `mj` predicted 11.6. It also copies the watch's memory limits, and its quirks where they differ from Garmin's simulator. [How accurate is it?](#how-accurate-is-it)
+- **Fast.** On a 10-core M4, 30 seconds of [RayCrawl](demos/raycrawl) takes 4.3 seconds to run. With no window to open, you can run many replays at once: 24 of them, 12 minutes of play, take 32 seconds.
+- **Made for agents.** One command presses buttons, taps, waits, checks values and saves screenshots. The [skill](skills/monkeyjump/SKILL.md) teaches your agent to build, look, test and speed up an app.
+- **Tools for the whole job.** [Debug](#debugging-an-app) with state, stepping and timelines. [Profile](#profiling-app-code) down to the source line. Run [unit tests](#commands), [search for crashes](#look-for-a-crash-in-every-input-order-mj-verify) and [compare with Garmin's simulator](#commands).
+- **Easy to share.** [`mj web`](#share-it-with-someone-who-has-no-watch) turns an app into one web page that anyone can play on a computer or phone.
 
-[Run the demo](#quick-start) · [Share a game as a web page](#share-it-with-someone-who-has-no-watch) · [Watch graphics by example](docs/graphics.md) · [What the watch can do](#what-the-watch-can-do) · [Try a game prompt](#build-a-game-with-a-coding-agent) · [Starwake and more videos](#built-with-monkeyjump) · [Test your app](#using-mj-with-your-app) · [Profile a frame](#profiling-app-code) · [Look for crashes](docs/verify.md) · [Check the accuracy](#how-accurate-is-it)
+Only the fēnix 9 Pro has measured timings. `mj` can simulate [other watches](#using-mj-with-your-app) too, but their speeds are estimates, good for comparing one change with another.
 
-## Share it with someone who has no watch
+## Make a game with one prompt
 
-```sh
-bun src/cli.ts web demos/firebridge out/firebridge.html --build --release
-```
-
-That writes a single HTML file with the game inside. Send the file to a friend with a computer, or put it on any web host and send the link. It plays with touch, mouse or keyboard, has sound, and runs at the speed `mj` estimates for the watch. The page can carry your own title, colours and controls, and a link to where people can get the app.
-
-[<img src="assets/web-devtools.webp" alt="Firebridge playing in a browser, paused in a boss fight, with DevTools beside it listing every draw call of the frame and its cost.">](#play-an-app-in-a-browser-mj-web)
-
-Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, point at anything on the watch to find the code that drew it, change it, step through the source, or look at what the app has saved. When something looks wrong, go back to that moment and [save a report](#send-an-agent-what-you-saw-mj-replay) that an agent can play again. That page holds the app's source, so keep it for people you'd show the code to, or add `--no-source`.
-
-[Everything `mj web` can do](#play-an-app-in-a-browser-mj-web) · [Pages made with it: my games, worlds and watch faces](https://sbrown345.github.io/watch-games/)
-
-## Why I built it
-
-<a href="https://github.com/sbrown345/rift-runner"><img src="assets/rift-runner.png" align="right" width="180" alt="Rift Runner in mj. The ship banks left towards a line of green crystals in a canyon at sunset."></a>
-
-[Rift Runner](https://github.com/sbrown345/rift-runner) ran at 40 frames a second in Garmin's simulator. On my wrist it managed 11. To find out whether a change helped, I had to plug in the watch, copy the build, unplug it, play the same stretch of game and plug it back in to collect the log.
-
-I built `mj` so I could play that stretch again with the same inputs after every change. For Rift Runner on the 51 mm fēnix 9 Pro, it predicted **11.6 fps**.
-
-There's no window, so you can run replays in parallel. On a 10-core M4, a 30-second replay of [RayCrawl](demos/raycrawl) takes 4.3 s. Ten at once take 12.5 s and 24 take 32 s, which is 12 minutes of play.
-
-## What the watch can do
-
-The 51 mm fēnix 9 Pro has room for a lot of artwork and very little time to work out where to put it. These [measurements on firmware 7.22 and 8.26](WATCH-PERF.md) shaped the games.
-
-<a href="assets/vitrine.mp4"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/vitrine.png">
-  <img src="assets/preview/vitrine.png" align="right" width="214" alt="Vitrine. A rotating chest opens. Green outlines reveal the texture strips, then disappear.">
-</picture></a>
-
-[Watch Vitrine open the chest (MP4)](assets/vitrine.mp4). Each green outline marks one bitmap draw. As the chest turns, the renderer splits a plank into narrower strips where perspective would stretch the wood grain. [Run it yourself](demos/vitrine#build-and-record), press START to open the lid and tap to toggle the outlines.
-
-- **Graphics have their own memory.** A watch app gets about 764 KiB for code, data and the heap. The watch has a separate [8 MiB graphics pool](WATCH-PERF.md#the-graphics-pool) for bitmap pixels. Garmin's desktop simulator allowed 3 MiB for the same device with SDK 9.3.0. If the watch evicts an image to make room, the next draw has to decode it again.
-- **The frame budget runs out long before the watchdog.** The SDK lists 240,000 bytecodes per callback, consistent with [a watchdog test on firmware 6.74](#what-the-probe-runs-found). At 30 fps you have 33 ms for the whole frame. Just 10,000 [simple bytecodes](WATCH-PERF.md#1-calls-have-a-fixed-cost) take about 7 ms. Array access and function calls cost more. [Duat](demos/duat/source/Art.mc) builds its textures a piece at a time during loading and reuses them as you play.
-- **You supply the perspective.** Garmin's [AffineTransform](https://developer.garmin.com/connect-iq/api-docs/Toybox/Graphics/AffineTransform.html) moves, scales, rotates and shears an image in two dimensions. It has no 3D perspective transform. [RayCrawl](demos/raycrawl) builds a corridor from vertical slices, making nearby walls taller. [Vitrine](demos/vitrine#how-it-draws) calculates perspective in Monkey C and splits a texture into strips where a single draw would visibly distort it.
-- **Drawing continues after your code returns.** In a [watch test](WATCH-PERF.md#the-gpu-draws-behind-the-app), eight screen fills took 19 ms inside `onUpdate` and another 25 ms afterwards. That's why `mj perf` reports `Gpu.afterUpdate` alongside the cost of the drawing calls.
-
-## Quick start
-
-Install [Bun](https://bun.sh/), Java 21 and the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/). Sign in to Garmin's SDK Manager and install the fēnix 9 Pro 51 mm device files. From the repository root, run the following commands.
-
-```sh
-bun install
-bun src/cli.ts build demos/afterglow --typecheck 3
-bun src/cli.ts run demos/afterglow \
-  "wait 750ms; press up; wait 700ms; expect view.page == 3; tap 102 250; expect view.scene.strikes == 1; wait 600ms; shot out/boost.png; perf"
-```
-
-<a href="assets/afterglow.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/slipstream.png">
-    <img src="assets/preview/slipstream.png" align="right" width="180" alt="Afterglow. The ship banks through a tunnel of rotating gates.">
-  </picture></a>
-
-UP wraps from the first scene to **Slipstream**. The tap banks the ship to the left and sends a gold wave down the tunnel. Look for two `"ok":true` results, then open `out/boost.png`. The assertions check the scene and the boost count. The picture lets you check the turn.
-
-[Watch the four-scene tour (MP4)](assets/afterglow.mp4) or [record it yourself](demos/afterglow#build-and-replay) with the same [input script](demos/afterglow/tour.mj).
-
-### Where does a frame go?
-
-The [tunnel renderer](demos/afterglow/source/effects/Slipstream.mc) draws the gates from back to front. It switches to a larger texture as each gate gets closer. Try changing the switch at `if (i == 5)`, then rebuild and replay the same turn. Compare the distant edges in the screenshot and the frame times in `perf`.
-
-In my run of the script above, Afterglow drew 71 frames in 2.59 seconds of simulated watch time. Across the last 60 frames, `perf` attributed 1.25 ms per frame to `Dc.drawBitmap2` and 19.41 ms to `Gpu.afterUpdate`. Timing only the calls inside `onUpdate` would miss most of the work.
-
-These are **simulated times** using the fēnix 9 Pro profile for firmware 8.26. The label `measured` means a [probe](#measuring-the-real-watch-mj-probe) timed that operation on the watch. If the change mostly affects costs marked `estimate`, try it on hardware before drawing conclusions.
-
-## Build a game with a coding agent
-
-[Set up the CLI and skill](#set-up-the-cli-and-coding-agent), then give your agent this prompt in a folder where it can create a new project.
+[Set up `mj` and the skill](#set-up-the-cli-and-coding-agent), then give your coding agent this in an empty folder:
 
 ```text
-Use the monkeyjump skill and mj new to build Night Bell, a 20-second
-Monkey C fighting game for a round fēnix 9 Pro. Draw two clockwork
-boxers on a rooftop. Give them brass fists, spring arms and a skyline
-that scrolls more slowly than the roof. Use original art.
+Use the monkeyjump skill and mj new to build a 20-second Monkey C
+fighting game for a round fēnix 9 Pro. Draw two clockwork boxers on
+a rooftop. Give them brass fists, spring arms and a skyline that
+scrolls more slowly than the roof. Use original art.
 
 Tap left to duck a punch, then right to counter. Support UP and DOWN
 too. Flash the opponent's glove just before each punch. On a perfect
-counter, zoom in on the impact, hold for a beat, throw off sparks and
-pull back far enough to see both fighters. Keep the score in view.
-Let START restart the bout.
+counter, zoom in on the impact and throw off sparks. Keep the score
+in view. Let START restart the bout.
 
-Give the opponent a repeatable opening. Script a miss and a perfect
-counter in mj, assert the score after each and record the exchange
-as an MP4. Build for release, profile the same exchange with mj perf
-and tell me which part of the zoom costs the most. Show me the clip,
-the replay commands and the simulated frame times.
+Test a miss and a perfect counter in mj, and check the score after
+each. Show me a clip and the simulated frame times.
 ```
 
-## The bugs that needed a watch
-
-While building Rift Runner and Sprite Lab, I found that a call to `Sensor.getInfo()` could stall the watch for 75 to 110 ms. At 30 fps, a frame gets about 33 ms. You can spend more than two frames standing still before you draw a single pixel. [The probe](#what-the-probe-runs-found) times the call at 94 ms on firmware 7.22.
-
-Some failures took a second launch to show up. A bad setting survived a restart and crashed the app every time it opened. A test that starts with empty storage will pass forever. The [`relaunch` step](#script-steps) keeps the setting. You can reproduce that failure with a [deliberately broken app](fixtures/hazards/source/HazardApp.mc).
-
-```sh
-bun src/cli.ts build fixtures/hazards
-bun src/cli.ts run fixtures/hazards "wait 500ms; press enter; wait 500ms; relaunch 300ms"
-```
-
-Here, **exit code 2 is the expected result**. START saves the setting. On the second launch, look for `divide by zero` in `HazardApp.onStart`. You get a source line for a crash that happens before the watch draws its first frame.
-
-| What happened on the watch | How to check it with `mj` |
-| --- | --- |
-| Starting a sound blocked the app for 20 to 240 ms. | Check the audio cost in `perf`. The simulator models one sound source at a time. |
-| Filling the screen with a repeating 6 × 3 texture hung the watch. | Replay the scene and check the runtime warning for the source line. |
-| Clearing a paletted buffer with `COLOR_TRANSPARENT` painted solid boxes on the watch. | `mj` reproduces the quirk (`-1` maps to `0xFFFFFF`) and warns with the source line ([MJ PalTest](WATCH-PERF.md#settled-by-mj-paltest-firmware-722-2026-12-21)). |
-| An audio API needed newer firmware than the watch had. | Run `lint` and replay with `--ciq 5.2.0` to hide newer APIs. |
-
-The fēnix 9 Pro is the watch behind the timing model. Other devices borrow its costs. Use those runs to compare changes, and [check the result on the target watch](#measuring-the-real-watch-mj-probe).
-
-## Built with monkeyjump
-
-### Sorry We Missed You
-
-<img src="assets/graphics/missed-you-relight.webp" alt="A light circles a brick wall with crates and a shutter. The bitmap of numbers stays the same, the palette's colours change, and the wall looks lit from each side in turn.">
-
-A run-and-gun with five missions, five bosses and a very polite machine. The levels are Blender models. Each pixel stores the number of a material, which is a colour and a direction it faces, so an explosion relights a piece of wall with one `setPalette`. [How its graphics work](https://github.com/sbrown345/sorry-we-missed-you#how-the-graphics-work) shows each step, with the models and a frame pulled apart in `mj`'s DevTools.
-
-**[Play it in your browser](https://sbrown345.github.io/watch-games/sorry-we-missed-you/)** · [Clip with sound (MP4, 15 seconds)](assets/missed-you.mp4) · [Source](https://github.com/sbrown345/sorry-we-missed-you)
-
-### A 3D town on a watch with no 3D
-
-<a href="assets/tilewind-3d.mp4"><img src="assets/tilewind-3d-hours.png" alt="Four views of the town: flying past the fountain by day, then walking at golden hour, dusk and night with the lamps lit."></a>
-
-**[Tilewind 3D · Fly over the roofs, then walk until night (MP4, 36 seconds)](assets/tilewind-3d.mp4)**
-
-Walk down any street in [Tilewind 3D](demos/tilewind-3d), or leap and fly onto a roof. There is no set path, but there are five letters to deliver before dawn, one of them to [three pigs with bells on](assets/tilewind-3d-pigs.mp4). Connect IQ has no 3D drawing calls, but it can stretch and shear flat pictures. So the watch cuts each wall into triangles and lays the paving out in strips, every frame, for wherever you stand.
-
-Tap the sky for the next hour. The walls are stored once as plain paint, made in Blender. Each hour adds one sheet of light for the whole town, and the watch multiplies the two. That brings sunset, lamplight and glowing windows without painting the town again for each hour.
-
-It runs on my fēnix 9 Pro. `mj` predicts 12 to 22 fps, depending on how much of the town is in view, and I haven't timed it on the watch. [How it draws a town](demos/tilewind-3d#how-it-draws-a-town) · [Build it](demos/tilewind-3d#build)
-
-### Starwake Grand Prix
-
-<a href="assets/starwake.mp4"><picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/starwake.png">
-  <img src="assets/preview/starwake.png" align="right" width="276" alt="Starwake switches from the pre-rendered opening film to gameplay behind the racer and then over its nose.">
-</picture></a>
-
-**[Watch the opening film and race with sound (MP4)](assets/starwake.mp4)**
-
-The purple badge marks *Pursuit*, the [opening film](#video-clips-from-bitmap-resources). Blender rendered those frames ahead of time. At 0:17 the badge turns green and the starting lights count down. Now the game projects the road and places the racers as you drive.
-
-The chase camera shows the pack banking into the first tunnel. At 0:25 the view cuts to the nose camera for a drift, a boost and a jump towards the gravity well.
-
-I recorded the film and both races in `mj` and added the badges to the video. [Starwake's source and controls](https://github.com/sbrown345/starwake/tree/main/demos/starwake#driving) are in a separate repo.
-
-<br clear="right">
-
-### Two islands in 3D
-
-<p align="center">
-  <a href="assets/oddyssey.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/oddyssey.png">
-    <img src="assets/preview/oddyssey.png" width="39%" alt="Oddyssey. Walk along the river, pan all the way around Twin Harbours and open the island map.">
-  </picture></a>
-  <a href="assets/sunreef.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/sunreef.png">
-    <img src="assets/preview/sunreef.png" width="39%" alt="Sunreef. A sheep earns a flower crown. The player digs into a cavern and builds a way back up.">
-  </picture></a>
-</p>
-
-**[Oddyssey · Walk to Twin Harbours (MP4, 49 seconds)](assets/oddyssey.mp4)**
-
-Tap the ground to walk. The camera stays put until you recenter it. At the harbour, the app draws four views and joins them into a panorama you can drag through 360°. The walk ends on the island map.
-
-**[Sunreef · From the meadow to the cavern (MP4, 55 seconds)](assets/sunreef.mp4)**
-
-Dig beneath the sheep, mine a window and try to walk through it. The block below the opening still stops you. Mine that too and you can step inside. I’m still figuring out how to fit walking, aiming and building comfortably on a watch.
-
-### Sprite capacity & watch graphics experiments
-
-<p align="center">
-  <a href="assets/firebridge.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/firebridge.png">
-    <img src="assets/preview/firebridge.png" width="39%" alt="Firebridge. An auto-running commando taps to blast fuel barrels, an attack helicopter and a multi-part boss tank on a desert bridge.">
-  </picture></a>
-  <a href="assets/atelier-lab.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/atelier-lab.png">
-    <img src="assets/preview/atelier-lab.png" width="39%" alt="Atelier Lab. A moonlit pagoda sways across four depth layers, followed by an astrolabe painted from 6,400 custom-font brush strokes with sweeping light.">
-  </picture></a>
-</p>
-
-**[Firebridge · Tap-to-shoot boss run with sound (MP4)](assets/firebridge.mp4)**
-
-Auto-running run-and-gun sprite-capacity demo you can [build and play here](demos/firebridge). Tap anywhere to lock on and fire 3-round tracer bursts at barrels, crates, helicopters and a 4-part boss tank. Every dynamic sprite stays ≤ 64 × 64 in 16-bit partial-alpha buffers with point-filtered scaling and A/B ping-pong 16 kHz WAV SFX — running at **28.2 fps** (p50 33.8 ms) in `mj` on the fēnix 9 Pro firmware 7.22 profile with 37 KB of app heap.
-
-**[Atelier Lab · Depth parallax &amp; 6,400-stroke painted lighting (MP4)](assets/atelier-lab.mp4)**
-
-[Atelier Lab](demos/atelier-lab) moves four layers of a pagoda scene at different speeds to create depth. Its second study draws 6,400 angled brush marks with an embedded bitmap font. Swapping eight palette entries sweeps light across the astrolabe.
-
-### More game clips
-
-<p align="center">
-  <a href="assets/queen.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/queen.png">
-    <img src="assets/preview/queen.png" width="24%" alt="Rooklight. The camera follows the queen taking a pawn, then the knight taking the queen.">
-  </picture></a>
-  <a href="assets/meridian.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/meridian.png">
-    <img src="assets/preview/meridian.png" width="24%" alt="The Drowned Meridian. Nell leaves a lamplit office for the harbour.">
-  </picture></a>
-  <a href="assets/mirage2.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/mirage2.png">
-    <img src="assets/preview/mirage2.png" width="24%" alt="Mirage 2. The camera pulls back from a racing car and separates the track into layers.">
-  </picture></a>
-  <a href="assets/duat.mp4"><picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="assets/duat.png">
-    <img src="assets/preview/duat.png" width="24%" alt="Duat. A tomb door slides open and a fireball flies straight at the player.">
-  </picture></a>
-</p>
-
-[Queen capture](assets/queen.mp4) · [The Drowned Meridian](assets/meridian.mp4) · [Mirage 2](assets/mirage2.mp4) · [Duat](assets/duat.mp4) (MP4)
-
-**Try it here.** Walk behind an orange tree and turn the camera to find the fox in [Bellwake](demos/bellwake). Blast through [Firebridge](demos/firebridge), change the camera in [Mirage 2](demos/mirage2), fly through [Afterglow](demos/afterglow), walk and fly through a Blender valley in [Tilewind](demos/tilewind), wander its village without paths in [Tilewind Town](demos/tilewind-town), walk and fly through real 3D streets in [Tilewind 3D](demos/tilewind-3d), move a lamp around a table of treasure in [Vitrine II](demos/vitrine2), explore the tomb in [Duat](demos/duat) or play [Tic-tac-toe](demos/tictactoe) on [two simulated watches over ANT](#two-watches-over-ant). All ten include source and build instructions.
-
-**Watch graphics.** [Build the three 3D worlds](demos/atelier-astra/README.md#rebuild-the-artwork), [move the cathedral camera](demos/astra-camera), or [compare the lighting techniques](docs/graphics.md).
-
-Some project links below require repository access. All the clips live here.
-
-### Original games & watch faces
-
-| Project | What it is |
-| --- | --- |
-| [Sorry We Missed You](https://github.com/sbrown345/sorry-we-missed-you) | Run-and-gun across five missions, with levels that explosions relight, replays, and a lesson that teaches the controls. [Play it](https://sbrown345.github.io/watch-games/sorry-we-missed-you/) |
-| [Starwake Grand Prix](https://github.com/sbrown345/starwake) | Touch-steered 3D hover racer with 12 league courses, an on-watch course builder, Blender Track Lab, Starwake Radio and a 23 fps opening film |
-| [Polarity](https://github.com/sbrown345/polarity) | Six-chapter fighter with swipe attacks, an original score and a narrated intro. [Watch Hana fight Kaiden (MP4)](assets/polarity.mp4) |
-| [Rooklight](https://github.com/sbrown345/rooklight) | Play chess against the watch or [a friend over ANT](#two-watches-over-ant). Watch a [queen capture](assets/queen.mp4) or see checkmate from both sides as [White wins](assets/rooklight.mp4) and [Black wins](assets/checkmate.mp4). |
-| [The Drowned Meridian](https://github.com/sbrown345/drowned-meridian) | 1937 Azores point-and-click adventure across 14 painted depth-mapped scenes, compiled from a TypeScript scene DSL to watch bytecode, with three endings. [Walk to the harbour (MP4)](assets/meridian.mp4) |
-| [Heliopolis](https://github.com/sbrown345/heliopolis) | Golden-city OLED analog watch face with an automated 24-hour pixel lit-time and coverage sweep in `mj` |
-| [Rift Runner](https://github.com/sbrown345/rift-runner) | 3D canyon flyer with fixed-point terrain, compass twist steering and the watch benchmark that started `mj` |
-| [Sunreef](https://github.com/sbrown345/sunreef) | First-person editable 17×17×10 voxel island prototype with meadow animals. [Dig into the cavern](assets/sunreef.mp4) |
-| [Oddyssey](https://github.com/sbrown345/oddyssey) | 3D walking explorer of Scheria with double-buffered timer-sliced scenery and projected sun shadows. [Walk to Twin Harbours](assets/oddyssey.mp4) |
-
-### Classic PC game ports
-
-I also ported some 90s PC games to see whether the watch could run them: [WristDoom](https://github.com/sbrown345/wristdoom), [WristWolf](https://github.com/sbrown345/wristwolf), [WristQuake](https://github.com/sbrown345/wristquake#play-e1m1), [WristDuke](https://github.com/sbrown345/wristduke#play-e1l1), [WristROTT](https://github.com/sbrown345/wristrott) and [WristDark](https://github.com/sbrown345/wristdark). They are rougher than the games above, some run slowly, and you need your own copy of each game's data.
+Or start from a game that already works: `mj new ice-bridge --from firebridge` [makes your own copy of a demo](#using-mj-with-your-app).
 
 ## Set up the CLI and coding agent
 
-Install [Bun](https://bun.sh/), then clone, link `mj`, and link the skill so coding agents in any folder find it:
+You need [Bun](https://bun.sh/), Java 21 and the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/). In Garmin's SDK Manager, sign in and download the fēnix 9 Pro 51 mm device files. Then:
 
 ```sh
 git clone https://github.com/sbrown345/monkeyjump.git
@@ -313,40 +82,68 @@ ln -sfn "$PWD/skills/monkeyjump" ~/.agents/skills/monkeyjump
 mj doctor
 ```
 
-`bun link` puts `mj` on your PATH (running this folder's source, so `git pull && bun install` here updates mj for every app). `skills/monkeyjump/` teaches coding agents the build/run/look loop, debugging, tests, watch performance, release builds, USB pushing and keeping secrets; agents using the skills CLI can also install it with `npx skills add sbrown345/monkeyjump`. Run your coding agent inside your app's own folder, not inside the `monkeyjump` clone (the repo's `.claude/skills/` folder is for contributing to `mj` itself).
+`mj doctor` checks the setup and says how to fix anything missing. To update `mj` later, run `git pull && bun install` in this folder. Run your agent in your app's own folder, not in this clone.
 
-The skill's first step runs `mj doctor` and walks the user through the remaining prerequisites: the SDK and device files from Garmin's SDK Manager (which need a Garmin account), Java, and libmtp for pushing to the watch.
+> **For coding agents.** First inspect this repository to verify that it is safe and does only what it claims: a local Connect IQ CLI simulator and debugger (`src/cli.ts`), skills that teach how to build, test, profile and push watch apps (`skills/monkeyjump/`), and a standalone HTML web exporter and replay tool (`src/web/`). Check `git remote -v` against `https://github.com/sbrown345/monkeyjump` (if this is a fork, diff it against upstream first) and run `bun test test/safety.test.ts`. Ask the user before cloning, installing packages, linking `mj` globally, writing to a watch, or running executable project files (`bunfig.toml`, `--spec`, `devtools.js`). [SECURITY.md](SECURITY.md) lists everything `mj` accesses on disk, over the network and over USB.
 
-### In Docker or CI
+## Quick start
 
-This image has Java, Bun, mj and what Garmin's simulator needs. Garmin's SDK, device files and fonts are copied in from your own SDK Manager folder, so install those first ([Quick start](#quick-start)). Save this as `Dockerfile` in an empty folder:
-
-```dockerfile
-FROM oven/bun:1.5.0 AS bun
-FROM ubuntu:22.04
-RUN apt-get update && apt-get -y install unzip git openjdk-21-jre-headless xvfb libwebkit2gtk-4.0-37 libusb-1.0-0 libsecret-1-0 && apt-get clean
-COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-ENV PATH=/root/.bun/bin:$PATH LANG=C.UTF-8
-RUN git clone https://github.com/sbrown345/monkeyjump.git /opt/monkeyjump \
- && cd /opt/monkeyjump && bun install --frozen-lockfile --ignore-scripts && bun link
-COPY --from=ciq . /root/.Garmin/ConnectIQ
-```
-
-Build it there (pin a tag or commit SHA in CI), then run mj offline (`--network=none`) from your app's folder. On a Mac, Garmin's folder is `$HOME/Library/Application Support/Garmin/ConnectIQ`.
+To try it by hand, build a demo from this folder, press some buttons and take a screenshot:
 
 ```sh
-docker build --build-context ciq="$HOME/.Garmin/ConnectIQ" -t mj-ciq .
-docker run --rm --network=none -v "$PWD":/app -w /app mj-ciq mj test .
-docker run --rm --network=none -v "$PWD":/app -w /app mj-ciq sh -c 'mj build . && mj diff bin/App.prg'
+mj build demos/afterglow --typecheck 3
+mj run demos/afterglow \
+  "wait 750ms; press up; wait 700ms; expect view.page == 3; tap 102 250; expect view.scene.strikes == 1; wait 600ms; shot out/boost.png; perf"
 ```
 
-- **A Linux SDK for `mj diff`.** The SDK that SDK Manager installs on a Mac has the Mac simulator, which can't run in the container. Building and testing with a Mac's SDK copied in hasn't been tried; the image was tested with a Linux SDK.
-- **No display needed.** With no `DISPLAY`, mj starts Garmin's simulator under `xvfb-run`.
-- **Keep `LANG=C.UTF-8`.** Without a UTF-8 locale, Garmin's simulator prints `°` as `???`, and `mj diff` reports those lines as different.
-- **Signing key.** Each fresh container makes its own key. That's fine for tests. Set `CIQ_KEY` to your key's path to sign a build you will push to a watch.
-- **amd64 only.** On Apple Silicon, run it under Rosetta (with Colima: `colima start --vm-type vz --vz-rosetta`). A build takes 6–9 s there, against under 1 s on the Mac with the compiler warm. Garmin's Linux simulator also prints three lines of `fixtures/semantics` differently from the one on macOS (`fmt.dBigFloat`, `dbl.toNumberSat` and `loc.lon200`); mj prints the same lines on both.
+<a href="https://sbrown345.github.io/watch-games/afterglow/"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/slipstream.png">
+    <img src="assets/preview/slipstream.png" align="right" width="180" alt="Afterglow. The ship banks through a tunnel of rotating gates.">
+  </picture></a>
 
-**Keep the image to yourself.** It holds Garmin's SDK, device files and fonts, and Garmin's licence doesn't let you pass them on, so don't push it to a public registry. monkeyjump itself ships none of them.
+UP opens the tunnel scene, and the tap banks the ship to the left. Look for two `"ok":true` results, then open `out/boost.png`. `perf` lists what each frame would cost on the watch, including the drawing that continues after `onUpdate` returns.
+
+Next, [use `mj` with your own app](#using-mj-with-your-app).
+
+<br clear="right">
+
+## Share it with someone who has no watch
+
+```sh
+mj web demos/firebridge out/firebridge.html --build --release
+```
+
+That writes one HTML file with the game inside. Send it to a friend or put it on any web host. It plays with touch, mouse or keyboard, has sound, and runs at the speed `mj` estimates for the watch.
+
+[<img src="assets/web-devtools.webp" alt="Firebridge playing in a browser, paused in a boss fight, with DevTools beside it listing every draw call of the frame and its cost.">](#play-an-app-in-a-browser-mj-web)
+
+Add `--debug` and the page gets its own DevTools, shown here. Pause a frame, point at anything to find the code that drew it, step through the source, or [save a report](#send-an-agent-what-you-saw-mj-replay) that an agent can play again. That page holds the app's source unless you add `--no-source`. [Everything `mj web` can do](#play-an-app-in-a-browser-mj-web).
+
+## Built with monkeyjump
+
+I made these to see how far I could push Connect IQ, and some are rough around the edges. **[Play them all here](https://sbrown345.github.io/watch-games/)**, along with more worlds, graphics experiments and watch faces.
+
+| Play it | What it is | More |
+| --- | --- | --- |
+| [Sorry We Missed You](https://sbrown345.github.io/watch-games/sorry-we-missed-you/) | Run-and-gun about one parcel, where every explosion relights the level | [Clip](assets/missed-you.mp4) |
+| [Tilewind 3D](https://sbrown345.github.io/watch-games/tilewind-3d/) | A 3D town to walk and fly around, on a watch with no 3D drawing calls | [Clip](assets/tilewind-3d.mp4) · [How it works](demos/tilewind-3d#how-it-draws-a-town) |
+| [Starwake Grand Prix](https://sbrown345.github.io/watch-games/starwake/) | Hover racer with tunnels, loops, jumps and an [opening film](#video-clips-from-bitmap-resources) | [Clip](assets/starwake.mp4) |
+| [Polarity](https://sbrown345.github.io/watch-games/polarity/) | One-on-one fighter in six chapters | [Clip](assets/polarity.mp4) |
+| [Rooklight](https://sbrown345.github.io/watch-games/rooklight/) | Chess against the watch, or [a friend over ANT](#two-watches-over-ant) | [Clip](assets/rooklight.mp4) |
+| [The Drowned Meridian](https://sbrown345.github.io/watch-games/drowned-meridian/) | Point-and-click adventure in the Azores, 1937 | [Clip](assets/meridian.mp4) |
+| [Oddyssey](https://sbrown345.github.io/watch-games/oddyssey/) | Walk the island where Odysseus washed ashore | [Clip](assets/oddyssey.mp4) |
+| [Sunreef](https://sbrown345.github.io/watch-games/sunreef/) | A tiny block island to dig and build on | [Clip](assets/sunreef.mp4) |
+| [Atelier Astra](https://sbrown345.github.io/watch-games/atelier-astra/) | Three scenes with moving light, shadows and reflections | [Clip](assets/astra.mp4) · [Source](demos/atelier-astra) |
+| [Firebridge](https://sbrown345.github.io/watch-games/firebridge/) | Run-and-gun over a desert bridge | [Clip](assets/firebridge.mp4) · [Source](demos/firebridge) |
+| [Duat](https://sbrown345.github.io/watch-games/duat/) | First-person tomb crawler | [Clip](assets/duat.mp4) · [Source](demos/duat) |
+
+The [demos](#demos) in this repo come with source and build instructions. [Watch graphics by example](docs/graphics.md) explains the lighting and 3D tricks, and [WATCH-PERF.md](WATCH-PERF.md) has the watch measurements behind them.
+
+I also ported some 90s PC games to see whether the watch could run them: [WristDoom](https://github.com/sbrown345/wristdoom), [WristWolf](https://github.com/sbrown345/wristwolf), [WristQuake](https://github.com/sbrown345/wristquake#play-e1m1), [WristDuke](https://github.com/sbrown345/wristduke#play-e1l1), [WristROTT](https://github.com/sbrown345/wristrott) and [WristDark](https://github.com/sbrown345/wristdark). Some run slowly, and you need your own copy of each game's data.
+
+---
+
+The rest of this page is the reference: [your app](#using-mj-with-your-app) · [script steps](#script-steps) · [debugging](#debugging-an-app) · [commands](#commands) · [profiling](#profiling-app-code) · [measuring a watch](#measuring-the-real-watch-mj-probe) · [accuracy](#how-accurate-is-it) · [demos](#demos) · [contributing](#contributing) · [license](#license)
 
 ## Using mj with your app
 
@@ -402,6 +199,37 @@ When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, 
 - **Works:** its screen size, shape and colours, fonts, memory limits, touch, API level and firmware gaps, so the app looks and fails as it would there.
 - **A guess:** timings. Only the fenix 9 Pro has been measured, so another watch borrows its costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), and every timing says so (`costsFrom`). Read fps and frame ms as relative: faster or slower than before, not what that watch will show.
 - **Not yet:** measured timings for watches other than the fenix 9 Pro. Measuring another watch's own costs needs MJ Probe run on that watch.
+
+### In Docker or CI
+
+This image has Java, Bun, mj and what Garmin's simulator needs. Garmin's SDK, device files and fonts are copied in from your own SDK Manager folder, so install those first ([Quick start](#quick-start)). Save this as `Dockerfile` in an empty folder:
+
+```dockerfile
+FROM oven/bun:1.5.0 AS bun
+FROM ubuntu:22.04
+RUN apt-get update && apt-get -y install unzip git openjdk-21-jre-headless xvfb libwebkit2gtk-4.0-37 libusb-1.0-0 libsecret-1-0 && apt-get clean
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
+ENV PATH=/root/.bun/bin:$PATH LANG=C.UTF-8
+RUN git clone https://github.com/sbrown345/monkeyjump.git /opt/monkeyjump \
+ && cd /opt/monkeyjump && bun install --frozen-lockfile --ignore-scripts && bun link
+COPY --from=ciq . /root/.Garmin/ConnectIQ
+```
+
+Build it there (pin a tag or commit SHA in CI), then run mj offline (`--network=none`) from your app's folder. On a Mac, Garmin's folder is `$HOME/Library/Application Support/Garmin/ConnectIQ`.
+
+```sh
+docker build --build-context ciq="$HOME/.Garmin/ConnectIQ" -t mj-ciq .
+docker run --rm --network=none -v "$PWD":/app -w /app mj-ciq mj test .
+docker run --rm --network=none -v "$PWD":/app -w /app mj-ciq sh -c 'mj build . && mj diff bin/App.prg'
+```
+
+- **A Linux SDK for `mj diff`.** The SDK that SDK Manager installs on a Mac has the Mac simulator, which can't run in the container. Building and testing with a Mac's SDK copied in hasn't been tried; the image was tested with a Linux SDK.
+- **No display needed.** With no `DISPLAY`, mj starts Garmin's simulator under `xvfb-run`.
+- **Keep `LANG=C.UTF-8`.** Without a UTF-8 locale, Garmin's simulator prints `°` as `???`, and `mj diff` reports those lines as different.
+- **Signing key.** Each fresh container makes its own key. That's fine for tests. Set `CIQ_KEY` to your key's path to sign a build you will push to a watch.
+- **amd64 only.** On Apple Silicon, run it under Rosetta (with Colima: `colima start --vm-type vz --vz-rosetta`). A build takes 6–9 s there, against under 1 s on the Mac with the compiler warm. Garmin's Linux simulator also prints three lines of `fixtures/semantics` differently from the one on macOS (`fmt.dBigFloat`, `dbl.toNumberSat` and `loc.lon200`); mj prints the same lines on both.
+
+**Keep the image to yourself.** It holds Garmin's SDK, device files and fonts, and Garmin's licence doesn't let you pass them on, so don't push it to a public registry. monkeyjump itself ships none of them.
 
 ## What it does
 
@@ -683,7 +511,7 @@ Without `--peer`, a channel reaches no one, and the simulator warns once. Real s
 
 **For smooth full-screen motion, start with palette images.** At 23 fps each picture has about 43 ms. In [MJ Film's silent test](skills/monkeyjump/perf.md#loading-bitmaps) on the 51 mm fēnix 9 Pro with firmware 7.22, loading and drawing a new 233 × 233 photo-like image took 25 ms with `automaticPalette="true"` and 54 ms with `packingFormat="jpg"`. A 466 × 466 palette image took 64 ms.
 
-[Starwake's opening film](#starwake-grand-prix) starts with 17 full-size pictures, then doubles 233 × 233 pictures with `Dc.drawScaledBitmap`. The player draws the first 45 pictures behind a cover to pay the decode cost before playback. It loads ahead as the film plays and draws the title separately at full resolution. See the [playback loop](skills/monkeyjump/perf.md#video-and-other-timed-pictures) and [Film Lab's watch runs](https://github.com/sbrown345/starwake/tree/main/demos/film-lab#seventh-watch-run).
+[Starwake's opening film](assets/starwake.mp4) starts with 17 full-size pictures, then doubles 233 × 233 pictures with `Dc.drawScaledBitmap`. The player draws the first 45 pictures behind a cover to pay the decode cost before playback. It loads ahead as the film plays and draws the title separately at full resolution. See the [playback loop](skills/monkeyjump/perf.md#video-and-other-timed-pictures) and [Film Lab's watch runs](https://github.com/sbrown345/starwake/tree/main/demos/film-lab#seventh-watch-run).
 
 **For a longer clip in a small package, try JPEG.** The [size comparisons below](#expected-sizes) use smaller pictures at 10 fps. Time a busy scene on the watch before picking the rate. Keep the aspect ratio, fill any margins with black and use elapsed time to skip ahead after a late redraw. You can play a separate mono Opus track with `Audio.Output.play`.
 
@@ -1345,7 +1173,7 @@ My biggest wish is for controls that feel as smooth as the graphics. In a first-
 
 ### Measuring a frame
 
-- **Label desktop frame rates and offer a frame profiler on the watch.** [Rift Runner](#why-i-built-it) ran at 40 fps in Garmin's simulator and 11 on my wrist. Timing just `onUpdate` misses part of the frame. [Eight screen fills](WATCH-PERF.md#the-gpu-draws-behind-the-app) took 19 ms inside the callback and another 25 ms after it. [`mj perf` and frame traces](#profiling-app-code) separate the two.
+- **Label desktop frame rates and offer a frame profiler on the watch.** [Rift Runner](#why-monkeyjump) ran at 40 fps in Garmin's simulator and 11 on my wrist. Timing just `onUpdate` misses part of the frame. [Eight screen fills](WATCH-PERF.md#the-gpu-draws-behind-the-app) took 19 ms inside the callback and another 25 ms after it. [`mj perf` and frame traces](#profiling-app-code) separate the two.
 - **Put the graphics pool size in each device profile and expose usage at runtime.** [Garmin's simulator with SDK 9.3.0](WATCH-PERF.md#graphics-memory) allowed 3 MB where the watch had 8 MB. Starwake initially freed 18 chase camera angles to fit. [mj models the pool](WATCH-PERF.md#the-graphics-pool) and warns when an image needs decoding again.
 - **Expose the watchdog budget per callback and a microsecond clock.** [Developers report](WATCH-PERF.md#what-others-have-found) limits of 80,000 bytecodes on the fēnix 3 and 240,000 on the Epix Gen 2. The [probe profile](profiles/fenix9pro51mm.json) records whole-millisecond steps for `System.getTimer()` under `timerResolution`. [`mj perf`](#profiling-app-code) shows the worst frame's bytecode count against the limit. [MJ Probe](#measuring-the-real-watch-mj-probe) times repeated calls to measure shorter operations.
 
