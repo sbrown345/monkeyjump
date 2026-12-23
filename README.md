@@ -13,7 +13,8 @@
 
 <p align="center">
   <strong><a href="https://sbrown345.github.io/watch-games/">▶ Play the games in your browser</a></strong><br>
-  These are the real watch apps, running in monkeyjump. Above: <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/">Sorry We Missed You</a>.
+  These are the real watch apps, running in monkeyjump. Above: <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/">Sorry We Missed You</a>.<br>
+  <strong><a href="https://sbrown345.github.io/watch-games/videos/">▶ Watch how it works</a></strong>, or <a href="https://sbrown345.github.io/watch-games/videos/#fast">how to make watch graphics fast</a>.
 </p>
 
 <p align="center">
