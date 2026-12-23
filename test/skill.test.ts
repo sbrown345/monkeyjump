@@ -94,7 +94,7 @@ test("every local link and picture in the repo's Markdown resolves, down to the 
   expect(broken).toEqual([]);
 });
 
-test("npx skills add offers app makers only the app skill", () => {
+test("every contributor skill is marked internal, so app makers are offered only the app skill", () => {
   const contributor = join(ROOT, ".claude", "skills");
   const offered = readdirSync(contributor).filter((d) => !/^---\n[\s\S]*?^metadata:\n  internal: true$[\s\S]*?^---$/m.test(readFileSync(join(contributor, d, "SKILL.md"), "utf8")));
   expect(offered).toEqual([]);

@@ -9,6 +9,7 @@ monkeyjump (`mj`) is a headless fenix 9 Pro simulator for Connect IQ apps. These
 - **Other watches have to keep working.** Read screen size, shape, colours, fonts, memory and limits from `Profile`. Never hardcode one watch's numbers.
 - **Never fall back quietly.** If a device needs something mj can't do, add it to `Profile.gaps` and fail with a clear error.
 - **The watch is the user's own.** Read [watch.md](skills/monkeyjump/watch.md) before any `device` command, and ask the user before writing to, pushing to, or deleting from the watch. MJ Risk crashes the watch on purpose, so push it only when the user says a crash is OK. If mj prints `OLD TIMINGS`, tell the user and read [watch-experiments.md](.claude/skills/develop-monkeyjump/watch-experiments.md) while the watch is still plugged in.
+- **No skills.sh.** Never use skills.sh, `npx skills`, `bunx skills` or `convex ai-files`: skills.sh has listed malicious skills.
 - **Mute test browsers.** A page from `mj web` plays the game's sound out loud, even in a headless browser. Launch every browser you test with using `--mute-audio`.
 - Include only the changes the task needs. If you notice other work worth doing, list it at the end and leave it alone.
 
