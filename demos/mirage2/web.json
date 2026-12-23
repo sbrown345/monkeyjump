@@ -10,5 +10,6 @@
     "touch": "Tap a side to steer, tap the middle for the special move: fire, nitro, ripples, dragon breath or a new view"
   },
   "background": "#14101c",
-  "accent": "#ff6fae"
+  "accent": "#ff6fae",
+  "devtools": "devtools.js"
 }

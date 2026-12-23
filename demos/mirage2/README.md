@@ -18,6 +18,10 @@ MJ Mirage 2 pushes the Garmin fenix 9 Pro further with six advanced graphics dem
 - **START** or **Tap center**: Trigger each scene's signature effect.
 - **BACK**: Exit.
 
+## See how each scene works
+
+Run `mj web demos/mirage2 out/mirage2.html --build --debug`, open the page and press **DevTools**. The tab called **The trick** takes the scene on the watch apart: the island's five pictures, the strips that make a floor and a mirror, the bent road from above, the dragon's joints, and the 32 colours that make the waterfall run.
+
 ## Artwork
 
 `bake.ts` draws almost all of it in code. Three images reuse MJ Mirage's AI-generated art: the Sky Trench floor (Mirage's astrolabe sea), the Sky Trench ship (Mirage's Cloudwing plane) and the Clockwork Wyrm backdrop (Mirage's diorama wall).
