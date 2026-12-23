@@ -40,9 +40,11 @@
 Garmin's compiler builds your app. Monkeyjump (`mj`) runs the `.prg` file it produces.
 
 - **Accurate.** Its timings come from a real fēnix 9 Pro. [Rift Runner](https://sbrown345.github.io/watch-games/rift-runner/) ran at 40 fps in Garmin's simulator and 11 on my wrist. `mj` predicted 11.6. It also copies the watch's memory limits, and its quirks where they differ from Garmin's simulator. [How accurate is it?](#how-accurate-is-it)
-- **Fast.** On a 10-core M4, 30 seconds of [RayCrawl](demos/raycrawl) takes 4.3 seconds to run. With no window to open, you can run many replays at once: 24 of them, 12 minutes of play, take 32 seconds.
+- **Fast.** On a 10-core M4, 30 seconds of [RayCrawl](demos/raycrawl) takes 4.3 seconds to run.
+- **Many at once.** There's no window, so you can run lots of simulators side by side: 24 of them play 12 minutes of RayCrawl in 32 seconds. Unit tests, [performance checks](#performance-suites) and the crash search spread over your CPU cores by themselves.
 - **Made for agents.** One command presses buttons, taps, waits, checks values and saves screenshots. The [skill](skills/monkeyjump/SKILL.md) teaches your agent to build, look, test and speed up an app.
 - **Tools for the whole job.** [Debug](#debugging-an-app) with state, stepping and timelines. [Profile](#profiling-app-code) down to the source line. Run [unit tests](#commands), [search for crashes](#look-for-a-crash-in-every-input-order-mj-verify) and [compare with Garmin's simulator](#commands).
+- **Bug reports that replay.** See a glitch in a web page made with `--debug`? [Save a report](#send-an-agent-what-you-saw-mj-replay). It records the app, its saved data and every input, so an agent can return to the same frame with the same state, look around, then try the same inputs on a fix.
 - **Easy to share.** [`mj web`](#share-it-with-someone-who-has-no-watch) turns an app into one web page that anyone can play on a computer or phone.
 
 Only the fēnix 9 Pro has measured timings. `mj` can simulate [other watches](#using-mj-with-your-app) too, but their speeds are estimates, good for comparing one change with another.
@@ -66,7 +68,24 @@ Test a miss and a perfect counter in mj, and check the score after
 each. Show me a clip and the simulated frame times.
 ```
 
-Or start from a game that already works: `mj new ice-bridge --from firebridge` [makes your own copy of a demo](#using-mj-with-your-app).
+Or start from something that already works: `mj new ice-bridge --from firebridge` [makes your own copy of a demo](#using-mj-with-your-app).
+
+## Push the watch to its limits
+
+Connect IQ has no 3D drawing calls and a frame is over in milliseconds, so the 20 [demos](demos) show ways round that. Copy one, or have your agent borrow its tricks.
+
+<p align="center">
+  <a href="docs/graphics.md#move-a-light"><img src="assets/graphics/thumb-light.webp" width="24%" alt="Light circling a painted sunflower."></a>
+  <a href="docs/graphics.md#move-the-camera"><img src="assets/graphics/thumb-camera.webp" width="24%" alt="The view swaying around a cathedral."></a>
+  <a href="docs/graphics.md#walk-through-a-scene"><img src="assets/graphics/thumb-walk.webp" width="24%" alt="An explorer walking while the view turns."></a>
+  <a href="docs/graphics.md#bring-a-picture-to-life"><img src="assets/graphics/thumb-layers.webp" width="24%" alt="Branches swaying in front of a pagoda."></a>
+</p>
+
+- **3D worlds:** a [textured town](demos/tilewind-3d) you walk and fly through, a [first-person tomb crawler](demos/duat) and [Blender models](demos/vitrine2) you can turn and relight.
+- **Moving light:** [paint that catches a lamp](demos/sunflower), and [shadows, light shafts and rippling water](demos/atelier-astra).
+- **Classic console tricks:** [Mode 7 floors](demos/mirage), and [stacked sprites and a jointed boss](demos/mirage2).
+
+[Watch graphics by example](docs/graphics.md) shows how the tricks work in moving pictures. [Example apps to start from](skills/monkeyjump/examples.md) says which demo to copy for what, and [WATCH-PERF.md](WATCH-PERF.md) has the watch measurements behind them.
 
 ## Set up the CLI and coding agent
 
@@ -136,8 +155,6 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 | [Atelier Astra](https://sbrown345.github.io/watch-games/atelier-astra/) | Three scenes with moving light, shadows and reflections | [Clip](assets/astra.mp4) · [Source](demos/atelier-astra) |
 | [Firebridge](https://sbrown345.github.io/watch-games/firebridge/) | Run-and-gun over a desert bridge | [Clip](assets/firebridge.mp4) · [Source](demos/firebridge) |
 | [Duat](https://sbrown345.github.io/watch-games/duat/) | First-person tomb crawler | [Clip](assets/duat.mp4) · [Source](demos/duat) |
-
-The [demos](#demos) in this repo come with source and build instructions. [Watch graphics by example](docs/graphics.md) explains the lighting and 3D tricks, and [WATCH-PERF.md](WATCH-PERF.md) has the watch measurements behind them.
 
 I also ported some 90s PC games to see whether the watch could run them: [WristDoom](https://github.com/sbrown345/wristdoom), [WristWolf](https://github.com/sbrown345/wristwolf), [WristQuake](https://github.com/sbrown345/wristquake#play-e1m1), [WristDuke](https://github.com/sbrown345/wristduke#play-e1l1), [WristROTT](https://github.com/sbrown345/wristrott) and [WristDark](https://github.com/sbrown345/wristdark). Some run slowly, and you need your own copy of each game's data.
 
