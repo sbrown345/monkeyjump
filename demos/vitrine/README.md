@@ -12,6 +12,10 @@ Vitrine is a fenix 9 Pro graphics demo that shows textured models on a turntable
 
 The debug build (`MJ Vitrine Debug`) prints a `#V frame= work= quads= draws= mode= lid= model=` line every 3 s and shows fps and work time at the top of the screen. The release build (`MJ Vitrine`) does neither.
 
+## See its faces
+
+Run `mj web demos/vitrine out/vitrine.html --build --debug`, open the page and press **DevTools**. The **Faces** tab pulls the model apart, shows from behind which faces the watch leaves out, and lists every picture the model is made of. After a rebake, copy the new numbers from `source/Chest.mc` and `source/Models.mc` into `devtools.js`.
+
 ## Build and record
 
 From the repository root:

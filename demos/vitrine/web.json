@@ -10,5 +10,6 @@
     "touch": "Drag to orbit, swipe for the next model, tap for outlines"
   },
   "background": "#141215",
-  "accent": "#e0a458"
+  "accent": "#e0a458",
+  "devtools": "devtools.js"
 }
