@@ -28,6 +28,10 @@ On the watch, **START** is **ENTER** in Monkeyjump. For continuous camera placem
 
 You can walk around the paved court and onto the near end of each of the four bridges. Tapping a wall, water or sky picks the closest visible walking spot on screen. Try tapping one side of the court, then the opposite side. The explorer curves around the centre. Each world opens at the front, keeping the explorer’s position and any walk in progress.
 
+## See how it works
+
+Run `mj web demos/atelier-astra out/atelier-astra.html --build --debug`, open the page and press **DevTools**. The **Court** tab shows the court from above: the explorer's route, the sun, the 64 camera views and the floor the current one can see. The **Layers of light** tab shows each picture that makes up the screen, and its strips as they load. The first build is [slow](#build-and-verify).
+
 ## Graphics effects in this build
 
 | Effect | Where to see it | What the watch does |
