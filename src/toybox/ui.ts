@@ -926,9 +926,8 @@ function checkStorable(vm: VM, v: Value, depth = 0) {
     }
     return;
   }
-  const n = v.constructor?.name;
-  if (n === "MFloat" || n === "MDouble" || n === "MLong" || n === "MChar") return;
-  vm.throwException("Toybox.Lang.UnexpectedTypeException", `cannot store ${n}`);
+  if (v instanceof MFloat || v instanceof MDouble || v instanceof MLong || v instanceof MChar) return;
+  vm.throwException("Toybox.Lang.UnexpectedTypeException", `cannot store ${v.constructor?.name}`);
 }
 
 export function loadResource(vm: VM, sim: Simulator, id: Value): Value {

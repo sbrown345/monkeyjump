@@ -72,6 +72,7 @@ xf.setMatrix3 = InvalidValueException
 storage.symKey = UnexpectedTypeException
 storage.big = ok
 storage.bytes = [1, 200]
+storage.numbers = [1.500000, 2.500000, 3, c]
 scope.bare = class
 scope.global = global
 const.dyn = 16711680
