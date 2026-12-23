@@ -23,6 +23,7 @@ import { boostText, parseBoost } from "./sim/boost.ts";
 import { FullPool } from "./sim/pool.ts";
 import { ASSUMED_PREFIX, assumedText, type AssumedFn } from "./sim/assume.ts";
 import { chooseDevice, deviceNote, releaseJungle } from "./app/project.ts";
+import { LayerExport, parseSplit } from "./tools/layers.ts";
 
 const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
 
@@ -46,6 +47,9 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  plays the animation and sound together.
                                                  --from 9s starts the recording at that watch time
                                                  --sheet out.png also writes a contact sheet of frames
+                                                 --layers DIR also saves what each function draws as its own
+                                                 see-through PNGs (.mp4 only). --by line|draw splits it finer,
+                                                 --values view.mX,view.mY notes those for every picture
   mj web <app.prg|dir> <out.html> [script] [--build --release]  export the app as one web page that plays it in a browser
                                                  (touch, keyboard and sound). --name sets its title. --controls
                                                  "up=Jump, hold up=Pause, touch=Tap to aim" labels its
@@ -259,7 +263,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool"]);
-const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "walk", "web"]);
+const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -833,6 +837,14 @@ async function main() {
       if (timelinePath) s.debugger().recording = true;
       const maxFrames = flags.frames ? Number(flags.frames) : 600;
       const recorder = recordPath ? new Recorder(s.sim, maxFrames, dirname(recordPath)).attach() : null;
+      const fromUs = recorder && flags.from !== undefined ? parseDuration(String(flags.from)) * 1000 : undefined;
+      if (flags.layers === true) throw new Error("--layers takes a folder");
+      if (flags.layers !== undefined && !recordPath?.toLowerCase().endsWith(".mp4")) throw new Error("--layers requires mj record with .mp4 output");
+      if (flags.layers !== undefined && (peers.length || frameTrace)) throw new Error("--layers can't be combined with --peer or --trace");
+      for (const flag of ["by", "values"]) if (flags[flag] !== undefined && flags.layers === undefined) throw new Error(`--${flag} needs --layers`);
+      const layers = recorder && flags.layers !== undefined ? new LayerExport(s.sim, resolve(String(flags.layers)), {
+        fps: fps ?? 30, split: parseSplit(flags.by === undefined ? undefined : String(flags.by)), values: String(flags.values ?? "").split(",").filter(Boolean), fromUs, stopped: () => recorder.capped,
+      }) : null;
       const t0 = performance.now();
       s.start();
       let results: StepResult[];
@@ -861,13 +873,15 @@ async function main() {
       if (shotPath) s.shot(shotPath);
       if (recorder && recordPath) {
         recorder.detach();
-        if (flags.from !== undefined) recorder.startAt(parseDuration(String(flags.from)) * 1000);
+        const split = layers?.finish(s.sim, recorder.endUs);
+        if (fromUs !== undefined) recorder.startAt(fromUs);
         const r = await recorder.write(recordPath, { audio: !!flags.audio, fps });
         const sheetInfo = typeof flags.sheet === "string" ? recorder.writeSheet(resolve(flags.sheet)) : null;
         if (!json) {
           const sound = r.sound ? `; sound: ${r.sound.clips} clip${r.sound.clips === 1 ? "" : "s"}, ${r.sound.tones} tone${r.sound.tones === 1 ? "" : "s"}${r.sound.mutedTones ? ` (${r.sound.mutedTones} silent: the watch's tones setting is off)` : ""}${r.sound.undecoded ? `, ${r.sound.undecoded} clips not WAV PCM and left silent` : ""}` : "";
           console.log(`recorded ${r.frames} frames (${(r.watchMs / 1000).toFixed(1)} s watch time${r.capped ? `, stopped at --frames ${maxFrames}: raise --frames to record the rest` : ""}${sound}) to ${r.files.join(", ")}`);
           if (sheetInfo) console.log(`contact sheet (${sheetInfo.frames} frames, ${sheetInfo.cols}x${sheetInfo.rows}) to ${sheetInfo.path}`);
+          if (split) console.log(`${split.layers.length} layers of ${split.images.length} pictures at ${split.fps} fps to ${resolve(String(flags.layers))}${split.stacked.pixelsOff ? `; stacked, up to ${split.stacked.pixelsOff} pixels of a frame differ, by ${split.stacked.worstChannel} of 255 at most` : "; stacked, they match the recording"}`);
           if (r.note) console.log(r.note);
         }
       }

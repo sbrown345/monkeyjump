@@ -122,6 +122,11 @@ export class Recorder {
     this.detachFn = null;
   }
 
+  get endUs(): number {
+    const { sim } = this;
+    return this.capped ? this.cappedAtUs : sim.group ? Math.max(...sim.group.map((w) => w.clock)) : sim.clock;
+  }
+
   startAt(us: number) {
     const first = this.frames.findLastIndex((f) => f.atUs <= us);
     if (first < 0) return;
@@ -181,7 +186,7 @@ export class Recorder {
 
   async write(out: string, { audio = false, fps = 30 } = {}): Promise<Recording> {
     const sim = this.sim;
-    const endUs = this.capped ? this.cappedAtUs : sim.group ? Math.max(...sim.group.map((w) => w.clock)) : sim.clock;
+    const { endUs } = this;
     if (!this.frames.length) throw new Error("no frames were drawn: nothing to record");
     const ext = extname(out).toLowerCase();
     if (ext !== ".png" && ext !== ".mp4") throw new Error(`record writes .png (animated PNG) or .mp4, not ${ext || "no extension"}`);

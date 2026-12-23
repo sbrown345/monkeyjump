@@ -49,3 +49,18 @@ Recording them is off unless one of these asks for it, and it never changes watc
 mj run fixtures/basic "break BasicApp.mc:144; relaunch 100ms; break"
 # [    89.1 ms] break source/BasicApp.mc:144 #1 in BasicApp.selfTest: self=BasicApp{} a=7 b=3 ... i=0 ...
 ```
+
+## Take a recording apart: `mj record --layers`
+
+```sh
+mj record demos/firebridge out/boss.mp4 "wait 9s; press enter; wait 5s" --from 9s --layers out/boss --build
+```
+
+The video comes out as usual. `out/boss` gets a folder for each function that draws, numbered from the back of the picture to the front. Each holds a see-through PNG for every picture of the video, so Blender, After Effects, Kdenlive or FFmpeg can load it as an image sequence. Stack the folders in order over black and you have the recording again. mj checks that as it writes, and says how many pixels differ and by how much.
+
+- **Finer layers.** `--by line` gives each line of code that draws its own layer. `--by draw` gives one to each draw call, which suits a single frame: a call keeps its number, not its object, from frame to frame.
+- **A function can have two layers.** When it draws, lets another function draw and then draws again, the second part becomes `Shots.draw 2`. Otherwise the stack would be in the wrong order.
+- **What moved.** `--values view.mCamX,view.mCamY` writes those fields down for every picture, so a 3D camera can follow the game's.
+- **`layers.json`** has the frame rate and, for each layer and picture, the number of draws, their milliseconds in the app and on the GPU, and the box they cover. It also names the source lines.
+
+A few things don't come apart. A layer holds only what reached the screen, so a sprite is cut off at the screen's edge. A glow or a shadow is worked out from how it changed the picture under it, so it is right in its place and only close to right over something else. An app that paints its scene into a buffer and copies that to the screen has one layer. `--layers` needs `.mp4`, and doesn't work with `--peer`, `--trace`, the `overdraw` step or steps that open the app again.

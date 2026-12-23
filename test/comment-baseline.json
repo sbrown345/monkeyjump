@@ -118,6 +118,7 @@
     "src/tools/diff.ts": 7,
     "src/tools/fuzz.ts": 21,
     "src/tools/fuzzwatch.ts": 21,
+    "src/tools/layers.ts": 1,
     "src/tools/perf-suite.ts": 1,
     "src/tools/probe.ts": 37,
     "src/tools/prof.ts": 1,
