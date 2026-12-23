@@ -47,6 +47,8 @@ The watch has no 3D calls. It can stretch, turn and shear a bitmap, and everythi
 - **Near and far.** Every face has a small picture in memory. Within 9 m it gets a sharp one, painted a little in every frame, and the farthest make room when they pass 700 KB.
 - **The distance.** Hills, sea and clouds are one picture all the way round.
 
+To see it work, run `mj web demos/tilewind-3d out/town3d.html --build --debug` and open DevTools. The **Town** tab ([`devtools.js`](devtools.js)) shows the town from above with Pip, the camera's view, the walls and roofs it draws, the stars and where each letter goes. **One wall** follows the biggest wall in view from the light on it to its triangles to the screen.
+
 ## Light
 
 Blender photographs each wall, roof and tree straight on, and keeps the colour of the paint apart from the light on it. The PRG holds the paint once, and for each hour one 384 × 528 sheet with the light of the whole town. The watch multiplies the two. That is the old palette trick with full colour: a new hour takes one small picture, and lamps, shadows and glowing windows come with it. The curtain closes for 2.2 seconds in `mj` while the town is painted again.

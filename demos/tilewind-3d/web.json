@@ -10,5 +10,6 @@
     "touch": "Hold a side (or ← →) to turn, hold above Pip to walk, tap Pip to leap and fly, tap the sky for the next hour or to read your letter again"
   },
   "background": "#101a2c",
-  "accent": "#f0693c"
+  "accent": "#f0693c",
+  "devtools": "devtools.js"
 }
