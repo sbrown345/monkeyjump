@@ -1,5 +1,6 @@
 {
   "title": "Steps",
   "about": "Today's steps against your goal. Press Glance to see it in the watch's glance list, and change the steps under Simulate.",
-  "accent": "#3fd08a"
+  "accent": "#3fd08a",
+  "devtools": "devtools.js"
 }

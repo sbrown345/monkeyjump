@@ -17,3 +17,5 @@ mj web demos/steps out/steps.html --state 'steps=6420'
 ```
 
 On the page, **Glance** shows the glance, and **Simulate** changes the steps while you watch.
+
+To see where the numbers come from, run `mj web demos/steps out/steps.html --build --debug`, open the page and press **DevTools**. The **Path** tab shows what the app asks the watch for and when, which of the two programs is running, and the steps of each past day. It can't show today's count, because the app reads it again for each frame and doesn't keep it.
