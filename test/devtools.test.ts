@@ -8,7 +8,7 @@ import { Session } from "../src/session.ts";
 import type { FrameRec } from "../src/sim/sim.ts";
 import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
 import { foldSmall, heapUse, pickedThings } from "../src/web/debug/heap.ts";
-import { readAppTabs } from "../src/web/debug/app-tabs.ts";
+import { pixelSize, readAppTabs } from "../src/web/debug/app-tabs.ts";
 import { liveApp } from "../src/web/debug/live-app.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
 import { CODE, costsAgainst, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
@@ -200,6 +200,12 @@ test("devtools.js says what is wrong with it", async () => {
   expect(readAppTabs('export default [{ name: "Map" }]')).rejects.toThrow("needs a name, a size() and a draw()");
   const tab = '{ name: "Map", size() {}, draw() {} }';
   expect(readAppTabs(`export default [${tab}, ${tab}]`)).rejects.toThrow("two tabs are called Map");
+});
+
+test("a tab's words shrink with its picture on a small panel, and keep their size on a roomy one", () => {
+  const size: [number, number] = [1000, 700], phone = 0.25, desktop = 0.767, pinched = 2;
+  expect(12 * pixelSize(size, phone) * phone).toBeLessThan(5);
+  for (const zoom of [desktop, pinched]) expect(12 * pixelSize(size, zoom) * zoom).toBe(12);
 });
 
 test("web.json names the app's tabs, and only a page with its source carries them", () => {

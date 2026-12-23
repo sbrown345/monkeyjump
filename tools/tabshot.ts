@@ -63,7 +63,7 @@ try {
   await send("Page.enable");
   await send("Page.navigate", { url: `file://${page}` });
   await until("the app", "window.mj?.wait");
-  await run(`[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "DevTools").click()`);
+  await run(`document.getElementById("debug").click()`);
   await until("the app's tabs", `document.querySelector("#mj-devtools .app-tab")`);
   const all = await run<string[]>(`[...document.querySelectorAll("#mj-devtools nav button")].slice(0, document.querySelectorAll("#mj-devtools .app-tab").length).map((b) => b.textContent)`);
   const tabs = values.tab ?? all;

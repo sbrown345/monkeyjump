@@ -119,7 +119,7 @@ export default [{
 `mj web <app> out/app.html --build --debug` then has a **Map** tab, drawn again after each frame of the app. Scroll or pinch to zoom, drag to move, and **Fit** shows all of it again. The corner gives the position under the pointer.
 
 - `size` is the width and height of your world, in any unit: cells, metres or pixels. Return `null` while there is nothing to show, such as on a title screen.
-- `draw` gets a [canvas context](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D) in that unit, and `px`, the size of one pixel of the page in it.
+- `draw` gets a [canvas context](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D) in that unit, and `px`, the size of one pixel of the page in it. On a small panel, such as a phone's, `px` is smaller, so that text sized with it shrinks along with the picture until you zoom in.
 - Both get the app's `view`, `delegate` and `app`, `views` with every open view, and `module("Name")`. `module("globals")` has what the app declares outside any class or module. Fields go by their name in the source, private ones too. Numbers, strings, arrays and byte arrays are JavaScript's own, a `Dictionary` is a `Map`, and a bitmap is a picture for `ctx.drawImage`.
 - A tab only reads the app, so it can't change its state or its timing. It can't call the app's methods. The compiler replaces many constants with their numbers, so write those again in the file.
 - A field that isn't there, or any other error, shows in the tab. A release build cuts the names of fields, so use a debug build.

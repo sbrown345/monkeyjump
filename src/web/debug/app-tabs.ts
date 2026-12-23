@@ -10,6 +10,7 @@ export interface AppTab {
 }
 
 const MARGIN_PX = 12;
+const ROOMY_STAGE_PX = [780, 700] as const;
 const MOST_ZOOM = 400;
 const EXAMPLE = '[{ name: "Map", size: (app) => [32, 32], draw(ctx, app, px) { … } }]';
 
@@ -35,6 +36,10 @@ export async function openAppTabs(source: string): Promise<AppTab[]> {
     return [{ name: "devtools.js", size() { throw wrong; }, draw() {} }];
   }
 }
+
+const fitting = ([w, h]: [number, number], wide: number, tall: number) => Math.max(0.001, Math.min((wide - 2 * MARGIN_PX) / w, (tall - 2 * MARGIN_PX) / h));
+
+export const pixelSize = (size: [number, number], zoom: number) => 1 / Math.max(zoom, fitting(size, ...ROOMY_STAGE_PX));
 
 const pictures = new WeakMap<Canvas, { version: number; image: HTMLCanvasElement }>();
 function pictureOf(from: Canvas): HTMLCanvasElement {
@@ -87,7 +92,7 @@ export class AppTabView {
       if (!size) { this.wrong.textContent = "The app has nothing to show here yet."; return; }
       const [w, h] = size;
       if (!(w > 0 && h > 0)) throw new Error(`size() has to return [width, height], both above 0 (got ${JSON.stringify(size)})`);
-      const fit = Math.max(0.001, Math.min((wide - 2 * MARGIN_PX) / w, (tall - 2 * MARGIN_PX) / h));
+      const fit = fitting(size, wide, tall);
       this.shown = this.camera ?? { zoom: fit, x: (wide - w * fit) / 2, y: (tall - h * fit) / 2 };
       const { zoom, x, y } = this.shown, ctx = canvas.getContext("2d")!;
       ctx.imageSmoothingEnabled = zoom * sharp < 1;
@@ -95,7 +100,7 @@ export class AppTabView {
       ctx.beginPath();
       ctx.rect(0, 0, w, h);
       ctx.clip();
-      tab.draw(ctx, app, 1 / zoom);
+      tab.draw(ctx, app, pixelSize(size, zoom));
     } catch (e) {
       this.wrong.textContent = `${tab.name}: ${message(e)}`;
     }
