@@ -180,6 +180,8 @@ export async function browserScript(entry: string): Promise<string> {
 
 export const inlineScript = (code: string) => code.replace(/<\/script/gi, "<\\/script").replaceAll("<!--", "\\x3C!--");
 
+const LEAVES = '<svg viewBox="0 0 12 12" role="img" aria-label="(opens in a new tab)"><path d="M4 2h6v6M10 2 2.5 9.5"/></svg>';
+const sameSite = (url: string, page?: string) => page !== undefined && new URL(url).origin === new URL(page).origin;
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function cardImage(sim: Simulator, hex: string): Canvas {
@@ -310,7 +312,10 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
     round: profile.round ? " round" : "",
     watch: escapeHtml(profile.name),
     about: boldParts(page.about ?? "").map(({ text, bold }) => (bold ? `<strong>${escapeHtml(text)}</strong>` : escapeHtml(text))).join(""),
-    links: pageLinks(page, profile).map(({ text, url }) => `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"${url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : ""}>${escapeHtml(text)}</a>`).join(""),
+    links: pageLinks(page, profile).map(({ text, url }) => {
+      const as = url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : "";
+      return sameSite(url, page.url) ? `<a href="${escapeHtml(url)}"${as}>${escapeHtml(text)}</a>` : `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"${as}>${escapeHtml(text)}${LEAVES}</a>`;
+    }).join(""),
     background: bg,
     theme: `--bg: ${bg}; --fg: ${readableOn(bg)}; --accent: ${acc}; --on-accent: ${readableOn(acc)};${page.cursor ? ` --cursor: url("${page.cursor}") ${CURSOR_PX / 2} ${CURSOR_PX / 2}, crosshair;` : ""}`,
     size: String(o.split ? script.length : builds.reduce((sum, b) => sum + b.app.length, script.length)),

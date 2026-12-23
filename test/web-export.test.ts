@@ -277,11 +277,18 @@ test("web.json sets the page's words, links and colours, and a flag beats it", (
   const app = join(tmp, "app"), out = join(tmp, "own.html");
   mkdirSync(join(app, "bin"), { recursive: true });
   copyFileSync(prgs.basic!, join(app, "bin", "app.prg"));
-  writeFileSync(join(app, "web.json"), JSON.stringify({ title: "Own", about: "Jump <far>.", controls: { up: "Jump", start: "Fire" }, get: "https://github.com/a/b", links: [{ text: "Blog", url: "https://example.com/" }], background: "#ffffff" }));
+  writeFileSync(join(app, "web.json"), JSON.stringify({ title: "Own", about: "Jump <far>.", controls: { up: "Jump", start: "Fire" }, get: "https://github.com/a/b", links: [{ text: "Blog", url: "https://example.com/" }, { text: "More games", url: "https://games.example.com/" }], url: "https://games.example.com/own/", background: "#ffffff" }));
   const r = Bun.spawnSync(["bun", CLI, "web", app, out, "--controls", "up=Hop"], { cwd: ROOT });
   expect(r.stderr.toString()).not.toContain("Error");
   const html = readFileSync(out, "utf8");
-  for (const part of ["<title>Own</title>", "Jump &#60;far&#62;.", 'href="https://github.com/a/b"', "Get it on GitHub</a>", "Get the watch</a>", "Blog</a>", "--bg: #ffffff; --fg: #16181b"]) expect(html).toContain(part);
+  for (const part of ["<title>Own</title>", "Jump &#60;far&#62;.", "--bg: #ffffff; --fg: #16181b"]) expect(html).toContain(part);
+  const links = [.../<nav id="links">(.*?)<\/nav>/s.exec(html)![1]!.matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)(.*?)<\/a>/g)].map(([, url, attributes, text, icon]) => [text, url, attributes!.includes('target="_blank"'), icon!.includes('aria-label="(opens in a new tab)"')]);
+  expect(links).toEqual([
+    ["Get it on GitHub", "https://github.com/a/b", true, true],
+    ["Get the watch", expect.stringContaining("garmin.com"), true, true],
+    ["Blog", "https://example.com/", true, true],
+    ["More games", "https://games.example.com/", false, false],
+  ]);
   expect(unpackApp(/<script id="mj-app"[^>]*>([^<]+)</.exec(html)![1]!).info.controls).toEqual({ up: "Hop", enter: "Fire" });
 });
 
