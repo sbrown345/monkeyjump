@@ -6,9 +6,13 @@ import { faceKnobs, knobsFor } from "./knobs.ts";
 const KINDS = { 0: "face", 1: "app", 2: "field" } as const;
 export type AppKind = (typeof KINDS)[keyof typeof KINDS];
 
+const TAP_HANDLERS = ["onTap", "onHold", "onRelease", "onPress", "onSelectable", "onSelect"];
+const SWIPE_HANDLERS = ["onSwipe", "onFlick", "onDrag", "onNextPage", "onPreviousPage", "onBack"];
+
 export interface AppFacts {
   kind: AppKind;
   menu: boolean;
+  touch: boolean;
   glance: boolean;
   tilt: boolean;
   web: boolean;
@@ -26,10 +30,12 @@ export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
   // The watch hands a data field its Activity.Info, so it never calls the module.
   if (kind === "field") calls.push("Activity.getActivityInfo");
   const reads = (...names: string[]) => names.some((name) => scan.fields.has(name));
+  const handlers = new Set([...prg.classdefs.values()].flatMap((c) => c.fields.map((f) => vm.symName(f.sym))));
   const web = calls.some((c) => /^Communications\.(make\w+Request|transmit|openWebPage)$/.test(c));
   return {
     kind,
-    menu: [...prg.classdefs.values()].some((c) => c.fields.some((f) => vm.symName(f.sym) === "onMenu")),
+    menu: handlers.has("onMenu"),
+    touch: [...TAP_HANDLERS, ...SWIPE_HANDLERS].some((name) => handlers.has(name)),
     glance: prg.header.glanceData > 0 && !!profile.glance,
     tilt: calls.some((c) => c.startsWith("Sensor.")) && reads("accel", "accelerometerData"),
     web,

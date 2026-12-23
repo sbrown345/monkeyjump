@@ -41,7 +41,7 @@ let openApp: (packed: string) => Player;
 
 beforeAll(async () => {
   for (const name of ["basic", "semantics", "zones", "textpicker", "processes", "complications", "web", "hazards", "voice"] as const) prgs[name] = sharedPrg(`fixtures/${name}`);
-  prgs.tictactoe = sharedPrg("demos/tictactoe");
+  for (const name of ["station", "steps", "tictactoe"] as const) prgs[name] = sharedPrg(`demos/${name}`);
   const script = join(tmp, "player.js");
   writeFileSync(script, await browserScript("player.ts"));
   ({ openApp } = (await import(script)) as { openApp: typeof openApp });
@@ -215,6 +215,11 @@ test("a font drawn as Roboto keeps the line height and digit width of Garmin's",
   drawn.forEach((f, i) => expect(Math.abs(f.width("0123456789") - real[i]!.width("0123456789"))).toBeLessThanOrEqual(5));
 });
 
+test("a page carries a font the app names inside an array", async () => {
+  const { packed } = await exported("station");
+  expect(Object.keys(unpackApp(packed).fonts)).toContain("RobotoCondensed-Bold.ttf");
+});
+
 test("a glyph whose strokes overlap has no hole where they cross", () => {
   const { alpha, w, h } = new Font({ file: join(ciqHome(), "Fonts", "Roboto-Medium.ttf"), emPx: 90 }).glyph("+".codePointAt(0)!);
   expect(alpha![(h >> 1) * w + (w >> 1)]).toBe(255);
@@ -353,6 +358,11 @@ test("the watch link searches Garmin's shop for the model alone", () => {
 test("a page offers a menu only for an app that has one", () => {
   const offers = (name: string) => appFacts(new Session(prgs[name]!, { logFile: false }).sim).menu;
   expect({ textpicker: offers("textpicker"), zones: offers("zones") }).toEqual({ textpicker: true, zones: false });
+});
+
+test("a page says to touch the screen only for an app that handles touch", () => {
+  const touch = (name: string) => appFacts(new Session(prgs[name]!, { logFile: false }).sim).touch;
+  expect({ tictactoe: touch("tictactoe"), steps: touch("steps"), station: touch("station") }).toEqual({ tictactoe: true, steps: false, station: false });
 });
 
 test("the keyboard names what each key does, and leaves out what the watch can't do", () => {

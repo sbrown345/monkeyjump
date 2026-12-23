@@ -438,12 +438,13 @@ function afterRun(seat: Seat, stepping: boolean) {
   if (seat.down) act(seat, "leave");
 }
 
-byId("sides", HTMLSpanElement).hidden = !profile.touch || "arrowleft" in info.keys || "arrowright" in info.keys;
+const touchable = profile.touch && (info.touch || "touch" in info.controls);
+byId("sides", HTMLSpanElement).hidden = !touchable || "arrowleft" in info.keys || "arrowright" in info.keys;
 for (const hint of document.querySelectorAll<HTMLElement>("[data-shortcut]")) hint.hidden = hint.dataset.shortcut! in info.keys;
 byId("sides", HTMLSpanElement).before(...Object.entries(info.keys).filter(([, target]) => isSwipe(target)).map(([key]) => h("span", {}, h("kbd", { textContent: capOf(key) }), ` ${labels[key]?.text} \u00a0 `)));
 byId("tilt-keys", HTMLSpanElement).hidden = !tiltControl;
 for (const hint of document.querySelectorAll<HTMLElement>(".touch")) {
-  hint.hidden = !profile.touch;
+  hint.hidden = !touchable;
   hint.classList.toggle("main", !!info.highlight?.includes("touch"));
   hint.replaceChildren(...boldParts(info.controls.touch ?? "Tap, hold or swipe the screen").map(({ text, bold }) => (bold ? h("strong", { textContent: text }) : text)));
 }

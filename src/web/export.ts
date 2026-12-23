@@ -7,7 +7,7 @@ import { Font } from "../gfx/font.ts";
 import { blit, Raster, ring } from "../gfx/raster.ts";
 import { lint } from "../lint/lint.ts";
 import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
-import { isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
+import { containerStrings, isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
 import { ciqHome, type FontEntry } from "../sim/profile.ts";
 import { routeFilePath, type PhoneOptions } from "../sim/phone.ts";
 import type { Simulator } from "../sim/sim.ts";
@@ -97,7 +97,8 @@ function chooseFonts(sim: Simulator, keepGarmin: boolean) {
     return { ...chosen, file: basename(chosen.file) };
   });
   const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const named = new Set([...sim.prg.strings.values()].map(plain));
+  const { strings, containers } = sim.prg;
+  const named = new Set([strings, ...[...containers.values()].map((c) => containerStrings(c).strings)].flatMap((found) => [...found.values()].map(plain)));
   const dir = join(ciqHome(), "Fonts");
   for (const name of existsSync(dir) ? readdirSync(dir) : []) {
     if (!name.endsWith(".ttf") || !named.has(plain(name.slice(0, -4)))) continue;

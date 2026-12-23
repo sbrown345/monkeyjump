@@ -307,6 +307,20 @@ function readData(prg: Prg) {
   }
 }
 
+export function containerStrings(container: Uint8Array): { strings: Map<number, string>; end: number } {
+  const dv = view(container), strings = new Map<number, string>();
+  if (dv.getUint32(0) !== 0xabcdabcd) return { strings, end: 0 };
+  const start = 8, end = start + dv.getUint32(4);
+  for (let p = start; p < end; ) {
+    const len = dv.getUint16(p);
+    let bytes = container.subarray(p + 2, p + 2 + len);
+    while (bytes.length && bytes[bytes.length - 1] === 0) bytes = bytes.subarray(0, -1);
+    strings.set(p - start, utf8KeepBom.decode(bytes));
+    p += 2 + len;
+  }
+  return { strings, end };
+}
+
 export function parsePrg(bytes: Uint8Array): Prg {
   const prg: Prg = {
     bytes,

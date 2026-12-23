@@ -5,7 +5,7 @@
 // fixtures/semantics).
 
 import type { LongShiftRule } from "../sim/profile.ts";
-import { codePc, FIELD_STATIC, FIELD_HIDDEN, lineFor, SPACE, space, utf8KeepBom, VT, type ClassDef, type Prg } from "../prg/reader.ts";
+import { codePc, containerStrings, FIELD_STATIC, FIELD_HIDDEN, lineFor, SPACE, space, VT, type ClassDef, type Prg } from "../prg/reader.ts";
 import {
   f32,
   fmtFloat,
@@ -491,20 +491,8 @@ export class VM {
   // A constant container (docs/prg-format.md). Returns a function that makes a fresh copy (cloneConst) per use.
   parseContainerBytes(buf: Uint8Array): (vm: VM) => Value {
     const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-    let p = 0;
-    const strings = new Map<number, string>();
-    if (dv.getUint32(0) === 0xabcdabcd) {
-      const start = 8, end = start + dv.getUint32(4);
-      for (p = start; p < end; ) {
-        const len = dv.getUint16(p);
-        let bytes = buf.subarray(p + 2, p + 2 + len);
-        while (bytes.length && bytes[bytes.length - 1] === 0) bytes = bytes.subarray(0, -1);
-        strings.set(p - start, utf8KeepBom.decode(bytes));
-        p += 2 + len;
-      }
-      p = end;
-    }
-    p += 8;
+    const { strings, end } = containerStrings(buf);
+    let p = end + 8;
     type Pending = { count: number; out: Value };
     const queue: Pending[] = [];
     const open = (type: number, count: number): Value => {
