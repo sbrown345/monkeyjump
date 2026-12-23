@@ -194,8 +194,32 @@ function fullDepth(sim: Simulator) {
 // Four bytes: the fenix 9 Pro held 137 but not 138 8-bit 233x233 frames (Film Lab v4), so a 256-colour palette takes over 798 bytes.
 const PALETTE_ENTRY_BYTES = 4;
 
+interface BufferCopy {
+  copiedAt: string;
+  sourceClearedAt?: string;
+}
+export type BufferCopies = Map<BitmapNat, Map<BitmapNat, BufferCopy>>;
+
+function noteBufferCopy({ sim, bitmap: destination }: DcState, source: BitmapNat) {
+  if (source.kind !== "buffered" || !destination || destination === source) return;
+  const copies = sim.cbBufferCopies, at = sim.vm.where();
+  const taken = copies.get(destination)?.get(source);
+  if (taken?.sourceClearedAt) {
+    sim.warn("hazard", `a buffer copied into another at ${taken.copiedAt} was cleared at ${taken.sourceClearedAt} and got its pixels back at ${at}, all in one callback. On a fenix 9 Pro (firmware 8.26) that buffer came out empty, so the area stayed black; why isn't known. Don't clear it between the two copies: draw over the old pixels, or keep the picture in a buffer you don't copy back`);
+  }
+  if (!copies.has(source)) copies.set(source, new Map());
+  copies.get(source)!.set(destination, { copiedAt: at });
+}
+
+function noteBufferCleared({ sim, bitmap }: DcState) {
+  const copies = bitmap && sim.cbBufferCopies.get(bitmap);
+  if (!copies) return;
+  for (const copy of copies.values()) copy.sourceClearedAt ??= sim.vm.where();
+}
+
 const drawnResources = new WeakMap<BitmapNat, number>();
 export function drawResource(st: DcState, b: BitmapNat) {
+  noteBufferCopy(st, b);
   if (b.kind !== "resource") return;
   const sim = st.sim;
   const image = b.canvas;
@@ -1017,6 +1041,7 @@ function palettedTransparentHazard(where: string, op: string): string {
 }
 
 export function clearDc(sim: Simulator, st: DcState) {
+  noteBufferCleared(st);
   const c = st.r.clip;
   if (!st.isScreen && c.x0 === 0 && c.y0 === 0 && c.xEnd === st.cv.w && c.yEnd === st.cv.h) sim.overdraw?.begin(st.cv);
   const px0 = st.r.pixels;

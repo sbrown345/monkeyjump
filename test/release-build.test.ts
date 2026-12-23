@@ -3,8 +3,9 @@ import { copyFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
-import { buildNote } from "../src/device/mtp.ts";
+import { buildNote, lintBeforePush } from "../src/device/mtp.ts";
 import { Session } from "../src/session.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const fixture = join(import.meta.dir, "../fixtures/basic");
 const temp = mkdtempSync(join(tmpdir(), "mj-release-"));
@@ -38,6 +39,13 @@ test("device push names the build and points a debug one at the skill", () => {
   expect(buildNote(debug).build).toBe("debug");
   expect(buildNote(debug).note).toContain("skills/monkeyjump/release-build.md");
   expect(buildNote(join(temp, "missing.prg"))).toEqual({});
+});
+
+test("device push reports lint's warnings, without its notes and speed hints", () => {
+  const rules = lintBeforePush(sharedPrg("fixtures/hazards")).map((line) => line.split(/\s+/).slice(0, 2).join(" "));
+  expect(rules).toEqual(expect.arrayContaining(["warn timer-period", "warn slow-sensor-read"]));
+  expect(rules.filter((rule) => !/^(error|warn) (?!perf-)/.test(rule))).toEqual([]);
+  expect(lintBeforePush(join(temp, "missing.prg"))[0]).toStartWith("not checked by mj lint: ");
 });
 
 test("a release PRG on its own fills a constant list of resources, as an exported page needs", () => {

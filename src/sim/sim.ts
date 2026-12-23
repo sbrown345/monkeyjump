@@ -20,7 +20,7 @@ import { apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../ap
 import { Canvas, roundSpans } from "../gfx/canvas.ts";
 import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type Prg } from "../prg/reader.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
-import { installGraphics, DcState } from "../toybox/graphics.ts";
+import { installGraphics, DcState, type BufferCopies } from "../toybox/graphics.ts";
 import { installLang } from "../toybox/lang.ts";
 import { installSystem } from "../toybox/system.ts";
 import type { DynamicClip } from "../toybox/audio.ts";
@@ -199,6 +199,7 @@ export class Simulator implements SimHost {
   private callDepth = 0;
   private inAssumed: { fn: AssumedFn; depth: number; bankUs: number; nativeUs: number } | null = null;
   private cbArrayAllocations = new Map<number, number>();
+  readonly cbBufferCopies: BufferCopies = new Map();
   private warnedArraySites = new Set<number>();
   private cbRepeatedArraySite = false;
   private opWeight = new Float64Array(80);
@@ -657,6 +658,7 @@ export class Simulator implements SimHost {
       this.cbNative = 0;
       this.cbNativeBy = {};
       this.cbArrayAllocations.clear();
+      this.cbBufferCopies.clear();
       this.cbRepeatedArraySite = false;
       this.vm.watchdogBase = this.vm.ops;
     }

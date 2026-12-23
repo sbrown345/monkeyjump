@@ -14,6 +14,9 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameS
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { z } from "zod";
+import { chooseDevice } from "../app/project.ts";
+import { findingLine, lintReport } from "../lint/lint.ts";
+import { enrichPrg } from "../prg/debugxml.ts";
 import { isReleaseBuild, parsePrg, signerOf } from "../prg/reader.ts";
 import { stringResource } from "../sim/resources.ts";
 import { deviceInstalled, loadProfile, timingsFrom, WATCH_LOG_FILE_KB } from "../sim/profile.ts";
@@ -96,6 +99,18 @@ export function buildNote(file: string): { build?: "debug" | "release"; note?: s
     return {};
   }
   return { build: "debug", note: "Debug build: use it to collect logs, and push a release build to play (skills/monkeyjump/release-build.md in the monkeyjump repo)." };
+}
+
+export function lintBeforePush(file: string): string[] {
+  const { device } = chooseDevice(file, undefined, { prg: file });
+  try {
+    const prg = parsePrg(readFileSync(file)), profile = loadProfile(device);
+    enrichPrg(prg, file, device);
+    const { findings } = lintReport(prg, { ciq: profile.ciqVersion, profile });
+    return findings.filter((f) => f.severity !== "info" && !f.rule.startsWith("perf-")).map(findingLine);
+  } catch (error) {
+    return [`not checked by mj lint: ${error instanceof Error ? error.message : String(error)}`];
+  }
 }
 
 let connected: ConnectedWatch | null | undefined;
@@ -396,6 +411,7 @@ export function parseErrLog(text: string, file: string): FirmwareCrash[] {
 }
 
 export async function deviceCli(pos: string[], flags: Record<string, string | boolean>) {
+  if (pos[0] === "push" && pos[1]) for (const line of lintBeforePush(resolve(pos[1]))) console.error(line);
   const r = await deviceRun(flags["new-signer"] ? [...pos, "--new-signer"] : pos);
   if (pos[0] === "crashes" && r?.ok) {
     for (const c of r.crashes as FirmwareCrash[]) {

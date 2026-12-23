@@ -1294,6 +1294,20 @@ describe("hazards fixture", () => {
     }
   });
 
+  test("warns when a buffer is copied out, cleared and copied back in one callback, and only then", () => {
+    const warned = (steps: string) => {
+      const s = new Session(prgOf("hazards")).start();
+      s.run(steps);
+      return s.sim.warnings.filter((w) => w.kind === "hazard" && w.text.includes("came out empty")).map((w) => w.text);
+    };
+    const text = warned("call shiftGround true true; call shiftGround true true");
+    expect(text).toHaveLength(1);
+    const lines = readFileSync(join(fx("hazards"), "source", "HazardApp.mc"), "utf8").split("\n");
+    const named = [...text[0]!.matchAll(/HazardApp\.mc:(\d+)/g)].map((m) => lines[Number(m[1]) - 1]!.trim());
+    expect(named).toEqual(["spare.getDc().drawBitmap(0, 0, ground);", "if (clearBetween) { groundDc.clear(); }", "if (copyBack) { groundDc.drawBitmap(4, 0, spare); }"]);
+    for (const harmless of ["false true", "true false"]) expect(warned(`call shiftGround ${harmless}`)).toEqual([]);
+  });
+
   test("warns once at the array allocation site in a drawing loop", () => {
     const s = new Session(prgOf("hazards")).start();
     const warnings = () => s.sim.warnings.filter((w) => w.kind === "perf" && w.text.includes("Array allocation"));

@@ -21,6 +21,8 @@ export interface Finding {
   message: string;
 }
 
+export const findingLine = (f: Finding) => `${f.severity.padEnd(5)} ${f.rule.padEnd(18)} ${f.at ? f.at + "  " : ""}${f.message}`;
+
 // Measured on the user's fenix 9 Pro 51mm unless noted.
 const HAZARDS: Record<string, { rule: string; severity: Finding["severity"]; message: string }> = {
   "Sensor.getInfo": {

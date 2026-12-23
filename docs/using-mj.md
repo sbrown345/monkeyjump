@@ -45,6 +45,8 @@ warning [leak] Pip.mShop -> Shop.mTown -> Town.mPip -> Pip: the app dropped thes
 
 mj also reports a `hazard` when BufferedBitmaps fill 85% of the graphics pool, and when an app that `suspend` covered kept over half of it. `mj perf` prints the pool's peak, and how much of the app's memory and of the pool leaked. When BufferedBitmaps took a quarter of the pool or more, it also lists the lines that made them, with the line that called each one, biggest first.
 
+When one callback copies buffer A into B, clears A and draws B back into A, mj reports a `hazard` with the three lines. On a fenix 9 Pro (firmware 8.26) A came out empty, and [why isn't known](../WATCH-PERF.md#open-questions). mj still draws the picture.
+
 When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, mj reports a `hazard` at load. It names the resource and both sizes. [MJ Film](../WATCH-PERF.md#compresstrue-noise-ends-the-app) crashed drawing noise packed this way. mj still draws compressed images as grey placeholders.
 
 **Another watch.** `mj build` reads the app's manifest: it builds for the fenix 9 Pro when the manifest lists it, otherwise the first watch listed, and says so (`[device] venu3, the first watch in manifest.xml`). Each build writes the watch it was for beside the PRG (`<App>.prg.mj.json`), and `run`, `shot`, `record`, `perf`, `prof`, `lint` and `diff` simulate that watch, so a PRG never runs on a screen it wasn't built for. `--device ID` picks any watch whose device files are installed (Garmin's SDK Manager downloads them; `mj doctor` lists them). What carries over to another watch:

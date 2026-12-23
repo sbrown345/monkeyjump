@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } 
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { buildAsync } from "./build/build.ts";
-import { lintRelease, lintReport } from "./lint/lint.ts";
+import { findingLine, lintRelease, lintReport } from "./lint/lint.ts";
 import { checkPerfBaseline, perfBaseline } from "./lint/perf-baseline.ts";
 import { enrichPrg } from "./prg/debugxml.ts";
 import { disasm } from "./prg/disasm.ts";
@@ -986,7 +986,7 @@ async function main() {
       const f = [...regressions, ...findings];
       if (json) console.log(JSON.stringify(f, null, 2));
       else {
-        for (const x of f) console.log(`${x.severity.padEnd(5)} ${x.rule.padEnd(18)} ${x.at ? x.at + "  " : ""}${x.message}`);
+        for (const x of f) console.log(findingLine(x));
         if (!f.length) console.log("no findings");
         if (write) console.log(`wrote ${outputFile}`);
       }

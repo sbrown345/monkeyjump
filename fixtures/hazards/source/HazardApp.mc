@@ -135,3 +135,16 @@ function callHiddenOn(o) { return o.secretFn(); }
 function readHiddenField() { return readHiddenOn(new HazardHidden()); }
 function writeHiddenField() { writeHiddenOn(new HazardHidden()); }
 function callHiddenMethod() { return callHiddenOn(new HazardHidden()); }
+
+// The fenix 9 Pro drew nothing where a buffer was copied out, cleared and copied back in one callback (firmware 8.26).
+function hazardBuffer() as Graphics.BufferedBitmap {
+    return Graphics.createBufferedBitmap({ :width => 40, :height => 40 }).get() as Graphics.BufferedBitmap;
+}
+function shiftGround(clearBetween, copyBack) {
+    var ground = hazardBuffer(), spare = hazardBuffer();
+    var groundDc = ground.getDc();
+    spare.getDc().drawBitmap(0, 0, ground);
+    if (clearBetween) { groundDc.clear(); }
+    if (copyBack) { groundDc.drawBitmap(4, 0, spare); }
+    return true;
+}

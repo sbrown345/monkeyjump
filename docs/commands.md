@@ -23,7 +23,7 @@
 | `mj verify <prg\|dir> [--secs 30] [--depth N] [--walk 40] [--spec F] [--actions "a;b"] [--saves F,F\|DIR] [--full-pool] [--seed N] [--jobs N] [--out F.json] [--json]` | plays the app by itself, looking for an input order that [crashes it or breaks a rule](verify.md#look-for-a-crash-in-every-input-order-mj-verify). Exit 1 when it finds one |
 | `mj profile [--device ID]` | hardware summary (screen, buttons, touch, display, timing tier) and the cost table with where each number came from |
 | `mj similar <deviceId>` | find the closest installed watch when a target device isn't downloaded in Garmin's SDK Manager yet |
-| `mj device wait\|ls\|push\|put\|pull\|touch\|del\|logs\|crashes\|installed` | the watch over USB (MTP); `put <file> <dir> [name]` copies any file, e.g. an MP3 to `Music`; `touch` creates an empty file and `del` removes one file |
+| `mj device wait\|ls\|push\|put\|pull\|touch\|del\|logs\|crashes\|installed` | the watch over USB (MTP); `push` first prints the errors and warnings `mj lint` finds, except the `perf-` ones, then copies; `put <file> <dir> [name]` copies any file, e.g. an MP3 to `Music`; `touch` creates an empty file and `del` removes one file |
 | `mj probe build\|push\|read\|compare\|sim\|cards` | measure the real watch and feed the numbers back |
 | `mj probe risky build\|push`, `mj probe read-risky` | crash-on-purpose limit tests, run by hand |
 | `mj lab plan\|build\|push\|read [ids] [--crash] [--device ID]` | [every watch experiment](accuracy.md#watch-experiments-in-one-place-mj-lab) in one batch. `--crash` adds MJ Risk, which crashes the watch on purpose |
