@@ -3,10 +3,10 @@ import type { LogLine, Simulator } from "../../sim/sim.ts";
 import type { NotificationLaunch } from "../../toybox/background.ts";
 import type { AppInfo } from "../bundle.ts";
 import type { Seat } from "../seat.ts";
+import { saveReport } from "../report-dialog.ts";
 import type { Action, Deck, Entry, Moment } from "../tape.ts";
 import { type AppTab, AppTabView } from "./app-tabs.ts";
 import { type HeldBitmap, heldBitmaps } from "./bitmaps.ts";
-import { download, fileName } from "../capture.ts";
 import { ChecksTab } from "./checks.ts";
 import { ConsoleTab } from "./console.ts";
 import css from "./debugger.css" with { type: "text" };
@@ -19,7 +19,7 @@ import { ApplicationTab } from "./objects.ts";
 import { Overlay, renderingMenu } from "./overlay.ts";
 import { ProcessList } from "./processes.ts";
 import { type Edit, Recorder } from "./recorder.ts";
-import { type ReportOf, reportText, reportZip, type Said } from "./report.ts";
+import { type ReportOf, reportText, type Said } from "./report.ts";
 import { type SensorHooks, SensorsTab } from "./sensors.ts";
 import { SourcesTab } from "./sources.ts";
 import { StorageTab } from "./storage.ts";
@@ -288,16 +288,10 @@ export class DebugPanel {
     return { info, sim: this.sim(), tape: deck.tape, end: deck.now, said, shot: this.shot, spot: this.elements.spot, wrong };
   }
 
-  private get reportName() { return fileName(`${this.page.info.title} report`, "zip"); }
-
   report(wrong: string) { return reportText(this.of(wrong)); }
 
   private async save(wrong: string) {
-    const pngs = await Promise.all(this.page.screens().map(async (screen) => {
-      const png = await new Promise<Blob | null>((done) => screen.toBlob(done, "image/png"));
-      return new Uint8Array(await (png ?? new Blob()).arrayBuffer());
-    }));
-    download(new File([Uint8Array.from(reportZip(this.of(wrong), this.reportName, this.page.packed, pngs))], this.reportName, { type: "application/zip" }));
+    await saveReport(this.of(wrong), this.page.packed, this.page.screens());
   }
 
   private key(e: KeyboardEvent) {

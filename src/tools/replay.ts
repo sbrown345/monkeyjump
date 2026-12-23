@@ -36,10 +36,10 @@ function readReport(path: string): { app: WebApp; saved: SavedTape } {
     if (statSync(path).size > UNPACKED_AT_MOST) throw new Error(`it is larger than ${UNPACKED_AT_MOST >> 20} MB`);
     files = unzipWithin(new Uint8Array(readFileSync(path)));
   } catch (e) {
-    throw new Error(`${path} isn't a report from a page's DevTools: ${e instanceof Error ? e.message : String(e)}`);
+    throw new Error(`${path} isn't a report from an mj web page: ${e instanceof Error ? e.message : String(e)}`);
   }
   const tape = files["tape.json"], app = files["app.zip"];
-  if (!tape || !app) throw new Error(`${path} isn't a report from a page's DevTools: it has no ${tape ? "app.zip" : "tape.json"}`);
+  if (!tape || !app) throw new Error(`${path} isn't a report from an mj web page: it has no ${tape ? "app.zip" : "tape.json"}`);
   const saved = JSON.parse(strFromU8(tape)) as SavedTape;
   if (saved.mj !== 1) throw new Error(`${path} was written by a newer mj`);
   const report = { app: unpackAppBytes(app), saved };

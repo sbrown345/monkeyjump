@@ -8,4 +8,3 @@
 - Values left on the operand stack during a call don't count toward the stack limit (fitted from two recursions that pass only their arguments).
 - Communications pieces: messages from a companion phone app, FIT, GPX, audio and HLS downloads, Wi-Fi sync mode, and web requests from `mj test` unit tests. How long a request takes on the watch hasn't been measured.
 - Setting up the SDK without Garmin's SDK Manager. The SDK and device files need the user's Garmin login. `mj` doesn't install libmtp either.
-- Bug reports from an ordinary `mj web` page. Only a `--debug` page keeps the player's inputs and can [save a report](web.md#send-an-agent-what-you-saw-mj-replay), so testers need one made with `--debug --no-source`. A **Report a problem** button could do it without DevTools.

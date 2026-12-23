@@ -16,6 +16,7 @@ import { type Pose, Tilt } from "./motion.ts";
 import { fromBase64 } from "./bundle.ts";
 import { openAside } from "./player.ts";
 import { recall, remember } from "./remember.ts";
+import { ReportDialog, saveReport } from "./report-dialog.ts";
 import { ScreenLight } from "./screen-light.ts";
 import { Seat } from "./seat.ts";
 import { SimulatePanel } from "./simulate.ts";
@@ -108,7 +109,7 @@ const seats: Seat[] = [];
 const sims = () => seats.map((s) => s.sim).filter(Boolean);
 const said: { atMs: number; text: string }[] = [];
 const travelled = new WeakMap<Simulator, number>();
-const deck = new Deck(player.launch, { opened }, !!info.debug);
+const deck = new Deck(player.launch, { opened });
 const act = (seat: Seat, ...action: Action) => (deck.replaying ? undefined : deck.act(seats.indexOf(seat), ...action));
 const actOnAll = (...action: Action) => { for (const seat of seats) if (seat.sim) act(seat, ...action); };
 const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, (phone) => actOnAll("phone", phone)) : null;
@@ -135,6 +136,14 @@ const debug = info.debug && new DebugPanel({
   sleepingFace: kind === "face" && profile.display === "amoled" ? sleepingFace : undefined,
   loadAppTabs: info.debug?.tabs === undefined ? undefined : () => openAppTabs(info.debug!.tabs!),
 });
+const report = new ReportDialog({
+  opened: () => { speaker.halt(); releaseAll(); },
+  save: (wrong) => saveReport({ info, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot: null, wrong }, packed, screens()),
+  tell,
+});
+document.body.append(report.root);
+const reportProblem = () => { if (debug) debug.open("recorder"); else report.open(); };
+byId("problem", HTMLButtonElement).addEventListener("click", reportProblem);
 let startedAt = 0;
 let tickedAt = performance.now();
 let ticking = 0;
@@ -351,14 +360,19 @@ let markedUs = 0;
 
 function mark() {
   const { clock } = seats[0]!.sim;
-  if (!debug || seats[0]!.down || (clock >= markedUs && clock - markedUs < MARK_EVERY_US)) return;
+  if (seats[0]!.down || (clock >= markedUs && clock - markedUs < MARK_EVERY_US)) return;
   markedUs = clock;
   deck.mark();
-  debug.marked();
+  debug?.marked();
 }
 
 function tick(now: number) {
   if (deck.replaying) return;
+  if (report.isOpen) {
+    startedAt += now - tickedAt;
+    tickedAt = now;
+    return nextTick();
+  }
   const leading = selected.down ? seats.find((s) => !s.down) : selected;
   pads.poll();
   screenLight.update(!!leading);
@@ -434,6 +448,7 @@ function afterRun(seat: Seat, stepping: boolean) {
     console.error(sim.crash);
     if (chosen) debug?.crashed();
     seat.show(`${info.title} crashed\n${sim.crash.kind}\n${sim.crash.detail}\n\nTap to restart`);
+    if (!debug) tell(`${info.title} crashed.`, { label: "Report a problem", run: reportProblem });
   } else if (sim.exited) seat.show(`${info.title} closed\n\nTap to open it again`);
   if (seat.down) act(seat, "leave");
 }
@@ -542,7 +557,7 @@ new ResizeObserver(fitKeyboard).observe(byId("page", HTMLDivElement));
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target !== volume && e.target.matches("input, textarea, select");
 
 document.addEventListener("keydown", (e) => {
-  if (typing(e)) return;
+  if (typing(e) || report.isOpen) return;
   const key = e.key.toLowerCase(), own = key in info.keys, target = keys[key];
   // Ctrl is Start, so the watch's other keys have to work while it's down. Ctrl with a letter stays the browser's.
   const browserShortcut = e.ctrlKey && (key.length === 1 || !target);

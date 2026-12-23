@@ -13,6 +13,8 @@ const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark
 const MAX_TAPE_ENTRIES = 500_000;
 const MAX_REPLAY_US = 24 * 3600 * 1e6;
 
+export const tooLong = (tape: Entry[], end: Moment) => tape.length > MAX_TAPE_ENTRIES || end.clockUs > MAX_REPLAY_US;
+
 export function validateTape(tape: unknown, end: unknown, where = "report"): void {
   if (!Array.isArray(tape) || tape.length === 0 || tape.length > MAX_TAPE_ENTRIES) throw new Error(`${where} can't be trusted: its recording is malformed or too long`);
   const validTime = (us: unknown) => typeof us === "number" && Number.isFinite(us) && us >= 0 && us <= MAX_REPLAY_US;
@@ -113,6 +115,7 @@ export class Deck {
 
   run(seat: number, untilUs: number, stop?: () => boolean) {
     const { sim } = this.watches[seat]!;
+    if (untilUs < sim.clock) return;
     sim.runUntil(untilUs, stop);
     if (this.keep && this.watches.length > 1) this.tape.push([seat, sim.ticks, sim.clock, "ran", untilUs]);
   }

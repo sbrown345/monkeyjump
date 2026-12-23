@@ -75,7 +75,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  one opens at once and shows how far it has loaded
                                                  --webmcp offers the page's controls to an AI agent as
                                                  WebMCP tools (on with --debug; --no-webmcp leaves them out)
-  mj replay <report.zip> [script]                play a report saved in a page's DevTools again, to the same
+  mj replay <report.zip> [script]                play a report saved in an mj web page again, to the same
                                                  frame, then run the script's steps there
     --app <dir|prg> [--build]                    give the same inputs to this build, to check a fix
     --at 3s                                      stop there instead of at the end

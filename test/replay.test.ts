@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { strFromU8, unzipSync } from "fflate";
 import { Session } from "../src/session.ts";
 import type { PhoneOptions } from "../src/sim/phone.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
@@ -27,8 +28,8 @@ beforeAll(async () => {
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-function page(name: string, hooks: DeckHooks = {}) {
-  const packed = packWebApp(new Session(prgs[name]!, { logFile: false }).sim, { title: name, debug: true, garminFonts: true }).app;
+function page(name: string, hooks: DeckHooks = {}, debug = true) {
+  const packed = packWebApp(new Session(prgs[name]!, { logFile: false }).sim, { title: name, debug, garminFonts: true }).app;
   const app = unpackApp(packed), fonts = mkdtempSync(join(tmp, "fonts-"));
   return { packed, info: app.info, deck: new Deck(launcher(app, fonts, writeFileSync), hooks) };
 }
@@ -71,6 +72,31 @@ test("a saved recording replays in mj to the same frame, screen and log", () => 
     expect(r.session.sim.log).toEqual(sim.log);
     expect(sim.log.length).toBeGreaterThan(0);
   } finally { r.dispose(); }
+});
+
+test("a report from a page without DevTools replays too, and says where its draw calls are", () => {
+  const it = page("basic", {}, false), { deck } = it;
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  runFor(deck, 900);
+  deck.act(0, "press", "enter");
+  runFor(deck, 300);
+  const path = save("plain", it), r = replayReport(path, { draws: true });
+  r.dispose();
+  expect(it.info.debug).toBeUndefined();
+  expect(r.checks).toEqual({ same: 2, of: 2 });
+  expect(r.draws).toMatch(/1\. \w+\(.*\)/);
+  expect(strFromU8(unzipSync(readFileSync(path))["REPORT.md"]!)).toContain("`mj replay` with `--draws` lists them");
+});
+
+test("a browser's first frame can be dated before the app's start, and the recording still replays", () => {
+  const it = page("tictactoe"), { deck } = it;
+  for (const seat of [0, 1]) { deck.act(seat, "open", VISITOR); deck.act(seat, "start"); }
+  deck.run(0, -1000);
+  runFor(deck, 300);
+  const r = replayReport(save("early", it));
+  r.dispose();
+  expect(r.checks).toEqual({ same: 2, of: 2 });
 });
 
 test("a replay stops where it is asked, and lists the frame's draws", () => {

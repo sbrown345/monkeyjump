@@ -111,7 +111,7 @@ export function reportText({ info, sim, tape, said, shot, spot, wrong }: ReportO
     ...(said.length ? fenced(said.slice(-LAST_LINES).map((l) => `${at(l.atMs)} ${l.text}`)) : ["Nothing."]), "",
     ...(sim.reportedWarnings.length ? ["## What mj warned about", "", ...sim.reportedWarnings.map((w) => `- [${w.kind}] ${w.text}`), ""] : []),
     "## The frame", "",
-    shot ? frameText(sim, shot, spot) : "DevTools wasn't watching when this frame was drawn.", "",
+    shot ? frameText(sim, shot, spot) : "The page wasn't keeping draw calls when this frame was drawn. `mj replay` with `--draws` lists them.", "",
     "## The app's objects", "", ...state(sim), "",
   ].join("\n");
 }
