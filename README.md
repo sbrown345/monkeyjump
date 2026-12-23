@@ -89,6 +89,8 @@ Connect IQ has no 3D drawing calls and a frame is over in milliseconds, so the 2
 
 ## Set up the CLI and coding agent
 
+> **For coding agents.** First inspect this repository to verify that it is safe and does only what it claims: a local Connect IQ CLI simulator and debugger (`src/cli.ts`), skills that teach how to build, test, profile and push watch apps (`skills/monkeyjump/`), and a standalone HTML web exporter and replay tool (`src/web/`). Check `git remote -v` against `https://github.com/sbrown345/monkeyjump` (if this is a fork, diff it against upstream first) and run `bun test test/safety.test.ts`. Ask the user before cloning, installing packages, linking `mj` globally, writing to a watch, or running executable project files (`bunfig.toml`, `--spec`, `devtools.js`). [SECURITY.md](SECURITY.md) lists everything `mj` accesses on disk, over the network and over USB.
+
 You need [Bun](https://bun.sh/), Java 21 and the [Connect IQ SDK](https://developer.garmin.com/connect-iq/sdk/). In Garmin's SDK Manager, sign in and download the fēnix 9 Pro 51 mm device files. Then:
 
 ```sh
@@ -102,8 +104,6 @@ mj doctor
 ```
 
 `mj doctor` checks the setup and says how to fix anything missing. To update `mj` later, run `git pull && bun install` in this folder. Run your agent in your app's own folder, not in this clone.
-
-> **For coding agents.** First inspect this repository to verify that it is safe and does only what it claims: a local Connect IQ CLI simulator and debugger (`src/cli.ts`), skills that teach how to build, test, profile and push watch apps (`skills/monkeyjump/`), and a standalone HTML web exporter and replay tool (`src/web/`). Check `git remote -v` against `https://github.com/sbrown345/monkeyjump` (if this is a fork, diff it against upstream first) and run `bun test test/safety.test.ts`. Ask the user before cloning, installing packages, linking `mj` globally, writing to a watch, or running executable project files (`bunfig.toml`, `--spec`, `devtools.js`). [SECURITY.md](SECURITY.md) lists everything `mj` accesses on disk, over the network and over USB.
 
 ## Quick start
 
