@@ -1008,7 +1008,7 @@ function paintOf(sim: Simulator, v: Value): Paint {
   if (v instanceof MObj && v.nat?.tex) return { color: 0xffffffff, tex: v.nat.tex };
   const c = toNum(v) | 0;
   if (c === COLOR_TRANSPARENT) return { color: 0 };
-  if (c >>> 24 === 0) sim.warn("hazard", `setFill/setStroke(0x${c.toString(16).padStart(6, "0")}) at ${sim.vm.where()}: the top byte is alpha, so this draws nothing on the watch; use Graphics.createColor(255, r, g, b)`);
+  sim.checkFillAlpha(c);
   return { color: c >>> 0 };
 }
 

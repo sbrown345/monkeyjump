@@ -740,6 +740,7 @@ export class Session {
       }
       case "checkpoint": {
         if (this.peers.length) throw new Error("checkpoint: doesn't work in a run with --peer watches");
+        if (this.opts.fullPool) throw new Error("checkpoint: doesn't work with --full-pool-at");
         if (!a[0]) throw new Error("checkpoint: expected <name> [file.json]");
         const cp = this.checkpoint();
         this.checkpoints.set(a[0], cp);

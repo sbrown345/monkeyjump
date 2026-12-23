@@ -343,12 +343,14 @@ export function decodePNG(buf: Uint8Array): Canvas {
 // Animated PNG: full frames with per-frame delays in ms (browsers and most
 // viewers play it; tools that don't show the first frame). Identical
 // consecutive frames are merged into one longer frame.
-export function encodeAPNG(w: number, h: number, frames: { px: Uint32Array; ms: number }[], loops = 0): Uint8Array {
-  const merged: { px: Uint32Array; ms: number }[] = [];
+export function encodeAPNG(w: number, h: number, frames: { readonly px: Uint32Array; ms: number }[], loops = 0): Uint8Array {
+  const merged: { frame: { readonly px: Uint32Array }; ms: number }[] = [];
+  let shown: Uint32Array | undefined;
   for (const f of frames) {
-    const last = merged[merged.length - 1];
-    if (last && last.px.length === f.px.length && last.px.every((v, i) => v === f.px[i])) last.ms += f.ms;
-    else merged.push({ px: f.px, ms: f.ms });
+    const px = f.px;
+    if (shown?.length === px.length && shown.every((v, i) => v === px[i])) merged.at(-1)!.ms += f.ms;
+    else merged.push({ frame: f, ms: f.ms });
+    shown = px;
   }
   const parts: Uint8Array[] = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])];
   const chunk = (type: string, data: Uint8Array) => {
@@ -378,12 +380,12 @@ export function encodeAPNG(w: number, h: number, frames: { px: Uint32Array; ms: 
   chunk("acTL", actl);
   let seq = 0;
   merged.forEach((f, i) => {
-    const raw = new Uint8Array((w * 3 + 1) * h);
+    const raw = new Uint8Array((w * 3 + 1) * h), px = f.frame.px;
     let o = 0;
     for (let y = 0; y < h; y++) {
       raw[o++] = 0;
       for (let x = 0; x < w; x++) {
-        const v = f.px[y * w + x]!;
+        const v = px[y * w + x]!;
         raw[o++] = (v >>> 16) & 255;
         raw[o++] = (v >>> 8) & 255;
         raw[o++] = v & 255;

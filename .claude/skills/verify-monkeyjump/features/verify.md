@@ -7,6 +7,8 @@
 - `verify-crash` finds an input order that crashes the app and shrinks it.
 - `verify-invariant` checks the rules in the `--spec` file (`invariants.ts`) after every step.
 - `verify-leak` names a circle of objects the app dropped and can never get back, and the `peak` line gives the graphics memory used.
+- `verify-full-pool` leaves no room for one BufferedBitmap at a time and names the callback that crashes.
+- `verify-saves` starts from saved games, and a finding names the save it needs.
 - `verify-advice` reports `frozen`, `trapped` and `warning` without failing the run.
 - `verify-exit` exits 1 for a crash, a broken rule or a leak, and 0 otherwise.
 
@@ -16,10 +18,11 @@
 
 ## Driving it with mj
 
-Preconditions: the doctor passes and `fixtures/verify` is built.
+Preconditions: the doctor passes and `fixtures/verify` and `fixtures/fullpool` are built.
 
 - **Planted bugs.** Run `bun src/cli.ts verify fixtures/verify --spec fixtures/verify/invariants.ts --secs 20`. It exits 1 and prints a `crash`, an `invariant` and a `frozen` finding, each with an `mj run` command.
 - **Replay.** Run the `mj run` command under the crash. It exits 2 with the same error.
+- **Full pool.** Run `bun src/cli.ts verify fixtures/fullpool --full-pool --secs 5`. It exits 1 with a crash in `FullInput.onKey`, and its command carries `--full-pool-at`.
 - **Proof.** Keep the findings, the command and both exit codes.
 
 ## Gotchas

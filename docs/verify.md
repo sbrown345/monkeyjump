@@ -34,6 +34,8 @@ export default {
 
 **A clean run is a proof only when it says "no new states are left"**, and then only for the inputs it tried, on `mj`'s model of the watch. For most apps it means that nothing turned up in the time given. The sections below say how the search works, what it can miss and how to run it with less memory.
 
+**From saved games.** `--saves a.json,b.json`, or a folder of them, plays from each one, and a finding's `mj run` command names the save it needs. A save is `Application.Storage` as JSON, which `mj run <app> --storage a.json` writes. For a longer hunt, raise `--secs` and the steps in each random walk: `--saves saves --secs 600 --walk 200`. A rule can read what the app saved, as in `read('storage["story"]') !== null`.
+
 `fixtures/contracts` calls the drawing API with values at the edge (-1, 0, 0.5, 5000, NaN) in Garmin's simulator, and `test/contracts.test.ts` holds `mj` to the same answers. `bun tools/contracts.ts` collects them again.
 
 ## Is it formal verification?
@@ -70,6 +72,14 @@ The code is in `src/tools/verify*.ts`.
 mj verify demos/tilewind-3d --boost pool=6M
 ```
 
+`--full-pool` finds what one size of pool misses. After the search, it plays again to each place that makes a BufferedBitmap and leaves no room for that one, taking one place from each callback in turn, for up to `--secs` more:
+
+```sh
+mj verify . --full-pool --saves saves
+```
+
+An app that catches `OutOfGraphicsMemoryException` in `onUpdate` can still crash in a key press. The finding's command carries `--full-pool-at N`, which `mj run` also takes by hand.
+
 The Tilewind 3D build that opened to a black screen on the watch (firmware 8.26) runs out of graphics memory this way, as the watch's log said it did. The build after it no longer crashes, but it needs about 6.2 MB. With less it waits for ever. A game that waits still draws, so only a rule finds that:
 
 ```ts
@@ -82,7 +92,7 @@ export default {
 
 ## What it leaves out
 
-- **The outside world going wrong.** It doesn't fill the storage, drop the phone, fail or delay web requests, or make sensors answer null. `--boost pool=` runs the app with less graphics memory.
+- **The outside world going wrong.** It doesn't fill the storage, drop the phone, fail or delay web requests, or make sensors answer null. `--boost pool=` runs the app with less graphics memory, and `--full-pool` with none for one BufferedBitmap at a time.
 - **The different ways an app gets covered.** A palm over the screen, a held button's shortcut, a notification and a call all cover the app. `suspend` stands for all of them. What a covered or closed app does to the next one's graphics memory isn't known.
 - **An app that is stuck but still drawing.** `frozen` needs an app that stops drawing. It doesn't check that some input still leads back to play, so write a rule for that.
 - **Real sessions.** It can't start from a watch log or a report from `mj web`. Put the steps in `setup` yourself.

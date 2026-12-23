@@ -3,6 +3,7 @@ import { Session } from "../session.ts";
 import { resolvePath } from "../sim/debug.ts";
 import { readable } from "../sim/processes.ts";
 import { nanPath } from "./verify-state.ts";
+import { FullPool } from "../sim/pool.ts";
 import { valueToJson, type CrashInfo, type SimOptions, type Simulator } from "../sim/sim.ts";
 import { MObj } from "../vm/values.ts";
 
@@ -20,6 +21,17 @@ export interface Target {
   opts: SimOptions;
   spec: VerifySpec;
   setup: string[];
+  saves: Save[];
+}
+
+export interface Save {
+  file: string;
+  storage: Record<string, unknown>;
+}
+
+export interface Path {
+  save: number;
+  steps: string[];
 }
 
 export type FailureKind = "crash" | "invariant" | "leak" | "frozen" | "trapped" | "simulator" | "warning";
@@ -29,6 +41,7 @@ export interface Failure {
   title: string;
   where: string;
   stack?: string[];
+  fullPoolAt?: number;
 }
 
 export const signature = (f: Failure) => `${f.kind}|${f.title.replace(/\d+(\.\d+)?/g, "N")}|${f.where}`;
@@ -54,9 +67,11 @@ export class Run {
   readonly warnings = new Map<string, { failure: Failure; steps: string[] }>();
 
   readonly peak: Peak;
+  readonly pool: FullPool;
 
-  constructor(private readonly target: Target, private readonly covered?: Uint8Array) {
-    this.session = new Session(target.prg, { ...target.opts, logFile: false, profileCode: covered !== undefined });
+  constructor(private readonly target: Target, readonly save: number, private readonly covered?: Uint8Array, fullAt?: string) {
+    this.pool = new FullPool(fullAt);
+    this.session = new Session(target.prg, { ...target.opts, storage: target.saves[save]?.storage, fullPool: this.pool, logFile: false, profileCode: covered !== undefined });
     for (let i = 0; i < (target.spec.peers ?? 0); i++) this.session.addPeer(target.prg);
     this.session.start();
     const { vm, profile } = this.session.sim;
@@ -144,7 +159,7 @@ export class Run {
       this.peak.pool = Math.max(this.peak.pool, s.sim.graphicsPoolPeak);
       const crash = s.sim.crash ?? s.sim.sys.crashes[0]?.crash;
       if (crash) {
-        this.failure = crashFailure(crash, i);
+        this.failure = this.pool.refused ? fullPoolFailure(crash, this.pool.refused.n) : crashFailure(crash, i);
         return;
       }
       for (const w of s.sim.reportedWarnings) {
@@ -190,6 +205,12 @@ function markCovered(sim: Simulator, covered: Uint8Array): boolean {
     }
   }
   return reachedNew;
+}
+
+// Every place that makes a buffer in one callback needs the same catch, so they count as one finding.
+function fullPoolFailure(c: CrashInfo, n: number): Failure {
+  const { kind, title, stack } = crashFailure(c, 0);
+  return { kind, title: `with graphics memory full: ${title}`, where: c.stack.at(-1) ?? c.during, stack, fullPoolAt: n };
 }
 
 function crashFailure(c: CrashInfo, watch: number): Failure {

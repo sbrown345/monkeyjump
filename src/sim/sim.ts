@@ -33,7 +33,7 @@ import { isFn, isStr, MClass, MMethod, MObj, MSym, newBytes, newStr, type Fn, ty
 import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, WATCH_LOG_KB, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
-import { DecodedImages } from "./pool.ts";
+import { DecodedImages, type FullPool } from "./pool.ts";
 import { Resources } from "./resources.ts";
 import { propertyDefaults } from "./settings.ts";
 import type { Debugger } from "./debug.ts";
@@ -156,6 +156,7 @@ export interface SimOptions {
   activityFile?: string;
   bleFile?: string;
   assume?: readonly Assumption[];
+  fullPool?: FullPool;
   process?: Process;
   system?: AppSystem;
 }
@@ -214,6 +215,8 @@ export class Simulator implements SimHost {
   crash: CrashInfo | null = null;
   log: LogLine[] = [];
   reportedWarnings: Warning[] = [];
+  private fadesAt = new Set<number>();
+  private unseenFills = new Map<number, string>();
   get warnings(): Warning[] {
     const bytes = this.sys.logBytes;
     if (this.opts.child || bytes <= WATCH_LOG_KB * 1024) return this.reportedWarnings;
@@ -264,6 +267,8 @@ export class Simulator implements SimHost {
   peakHeap = 0;
   graphicsPoolPeak = 0;
   private bufferedPeak = 0;
+  private bufferMadeAt = new WeakMap<object, string>();
+  private peakBuffers = new Map<string, { count: number; bytes: number }>();
   private frameImages = new Set<Canvas>();
   private frameImageBytes = 0;
   private decodedImages = new DecodedImages();
@@ -729,6 +734,22 @@ export class Simulator implements SimHost {
   differs(key: string, text: string) {
     this.warn("watch-vs-garmin", text);
     this.onDiffers?.(key);
+  }
+
+  // A line that also fills with a part-see-through colour is a fade, and one end of a fade draws nothing on purpose.
+  checkFillAlpha(colour: number) {
+    const alpha = colour >>> 24;
+    if (alpha === 255) return;
+    const pc = this.vm.frames.at(-1)?.pc ?? -1;
+    if (alpha > 0) {
+      this.fadesAt.add(pc);
+      const text = this.unseenFills.get(pc);
+      if (text) this.reportedWarnings = this.reportedWarnings.filter((w) => w.text !== text);
+    } else if (!this.fadesAt.has(pc) && !this.unseenFills.has(pc)) {
+      const text = `setFill/setStroke(0x${colour.toString(16).padStart(6, "0")}) at ${this.vm.where()}: the top byte is alpha, so this draws nothing on the watch; use Graphics.createColor(255, r, g, b)`;
+      this.unseenFills.set(pc, text);
+      this.warn("hazard", text);
+    }
   }
 
   warn(kind: string, text: string) {
@@ -1689,16 +1710,27 @@ export class Simulator implements SimHost {
   // Charges a new bitmap (not yet reachable) to the graphics pool; false if the bitmaps the app holds leave no room.
   // One it only has a BufferedBitmapReference to doesn't count: MJ Pool made 12 MB of those without an error.
   chargeGraphicsPool(bitmap: MObj, bytes: number): boolean {
-    const nat = bitmap.nat as { poolBytes?: number };
+    const nat = bitmap.nat as { poolBytes?: number; canvas: object };
+    if (this.opts.fullPool?.refuses(() => this.vm.stackTrace())) return false;
     nat.poolBytes = bytes;
-    const { pool, referenceOnly } = this.walk(undefined, [bitmap]);
+    const from = this.vm.where(1);
+    this.bufferMadeAt.set(nat.canvas, `${this.vm.where()}${from && ` from ${from}`}`);
+    const { pool, referenceOnly, held } = this.walk(undefined, [bitmap]);
     if (pool - referenceOnly > this.poolCapacity()) {
       nat.poolBytes = 0;
       return false;
     }
     this.buffersAtMost = pool;
     this.decodedImages.shrinkTo(this.poolCapacity() - pool);
-    this.bufferedPeak = Math.max(this.bufferedPeak, pool);
+    if (pool > this.bufferedPeak) {
+      this.bufferedPeak = pool;
+      this.peakBuffers.clear();
+      for (const [canvas, size] of held) {
+        const at = this.bufferMadeAt.get(canvas) ?? "?";
+        const sum = this.peakBuffers.get(at) ?? { count: 0, bytes: 0 };
+        this.peakBuffers.set(at, { count: sum.count + 1, bytes: sum.bytes + size });
+      }
+    }
     this.leakCheckDue = true;
     const locked = pool - referenceOnly;
     if (locked >= this.poolCapacity() * LOCKED_POOL_RISK && !this.warnedPoolNearlyFull) {
@@ -1765,7 +1797,7 @@ export class Simulator implements SimHost {
   }
 
   // Breadth first, so a visitor hears of each value under its shortest path.
-  private walk(each: HeapVisitor | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number } {
+  private walk(each: HeapVisitor | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number; held: Map<object, number> } {
     const { vm, mem } = this;
     const seen = new Set<object>();
     const held = new Map<object, number>(), referenced = new Map<object, number>();
@@ -1829,7 +1861,7 @@ export class Simulator implements SimHost {
     const total = (by: Map<object, number>) => [...by.values()].reduce((sum, b) => sum + b, 0);
     for (const canvas of held.keys()) referenced.delete(canvas);
     const referenceOnly = total(referenced);
-    return { heap, pool: total(held) + referenceOnly, referenceOnly };
+    return { heap, pool: total(held) + referenceOnly, referenceOnly, held };
   }
 
   private deliverSensorBatch() {
@@ -2375,8 +2407,12 @@ export class Simulator implements SimHost {
       msPerFrame: breakdown,
       watchdog: { limit: this.vm.watchdogOpsPerCallback, worstFrameOps: Math.max(0, ...fr.map((f) => f.ops)) },
       memory: { usedApprox: this.memoryUsed(), limit: this.memoryLimit(), leaked: this.leakedHeap },
-      graphicsPool: { peak: this.graphicsPoolPeak, limit: this.profile.graphicsPool, leaked: this.leakedPool },
+      graphicsPool: { peak: this.graphicsPoolPeak, limit: this.profile.graphicsPool, leaked: this.leakedPool, buffers: this.buffersAtPeak() },
     };
+  }
+
+  buffersAtPeak(): { bytes: number; by: { at: string; count: number; bytes: number }[] } {
+    return { bytes: this.bufferedPeak, by: [...this.peakBuffers].map(([at, b]) => ({ at, ...b })).sort((a, b) => b.bytes - a.bytes) };
   }
 
   hotspots(top = 12) {

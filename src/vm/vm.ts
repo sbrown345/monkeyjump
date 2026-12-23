@@ -876,8 +876,8 @@ export class VM {
     return out;
   }
 
-  where(): string {
-    const fr = this.frames[this.frames.length - 1];
+  where(callsUp = 0): string {
+    const fr = this.frames[this.frames.length - 1 - callsUp];
     if (!fr) return "";
     const l = lineFor(this.prg, fr.pc);
     return l ? `${shortPath(l.file)}:${l.line}` : `pc ${fr.pc}`;

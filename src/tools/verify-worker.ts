@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { splitSteps } from "../session.ts";
 import { mulberry32, randomStep, type InputDevice } from "./verify-inputs.ts";
-import { Run, signature, type Failure, type Peak, type Target, type VerifySpec } from "./verify-run.ts";
+import { Run, signature, type Failure, type Path, type Peak, type Save, type Target, type VerifySpec } from "./verify-run.ts";
 import { stateKey } from "./verify-state.ts";
 import type { SimOptions } from "../sim/sim.ts";
 
@@ -10,25 +10,28 @@ export interface WorkerInit {
   opts: SimOptions;
   specFile?: string;
   actions?: string[];
+  saves: Save[];
   inputs: InputDevice;
   codeSize: number;
   boost: string | undefined;
 }
 
 export type Job =
-  | { kind: "path"; steps: string[] }
+  | ({ kind: "path" } & Path)
   | { kind: "walk"; seed: number; length: number }
-  | { kind: "shrink"; steps: string[]; signature: string; deadlineMs: number }
+  | ({ kind: "full-pool"; at: string } & Path)
+  | ({ kind: "shrink"; signature: string; at?: string; deadlineMs: number } & Path)
   | { kind: "coverage" };
 
-export interface Found {
+export interface Found extends Path {
   failure: Failure;
-  steps: string[];
+  at?: string;
 }
 
 export type JobResult =
-  | { kind: "path"; key: string; exited: boolean; found: Found[] }
-  | { kind: "walk"; steps: number; found: Found[] }
+  | { kind: "path"; key: string; exited: boolean; found: Found[]; buffers: string[] }
+  | ({ kind: "walk"; found: Found[]; buffers: string[] } & Path)
+  | { kind: "full-pool"; found: Found[] }
   | { kind: "shrink"; steps: string[]; reproduced: boolean; failure?: Failure }
   | { kind: "coverage"; covered: Uint8Array; peak: Peak | undefined };
 
@@ -41,7 +44,7 @@ let init: WorkerInit;
 let target: Target;
 let covered: Uint8Array;
 let peak: Peak | undefined;
-const corpus: string[][] = [];
+const corpus: Path[] = [];
 
 export async function loadSpec(file: string | undefined, actions: string[] | undefined): Promise<VerifySpec> {
   const spec: VerifySpec = file ? ((await import(pathToFileURL(file).href)) as { default: VerifySpec }).default : {};
@@ -55,40 +58,47 @@ export function higher(a: Peak | undefined, b: Peak | undefined): Peak | undefin
 
 function found(run: Run): Found[] {
   peak = higher(peak, run.peak);
-  const out: Found[] = [...run.warnings.values()];
-  if (run.failure) out.push({ failure: run.failure, steps: run.steps.slice() });
+  const { save } = run, at = run.pool.refused?.at;
+  const out: Found[] = [...run.warnings.values()].map((w) => ({ ...w, save }));
+  if (run.failure) out.push({ failure: run.failure, steps: run.steps.slice(), save, at });
   return out;
 }
 
 function walk(seed: number, length: number): JobResult {
   const random = mulberry32(seed);
-  const run = new Run(target, covered);
-  const from = corpus.length && random() < CORPUS_SHARE ? corpus[Math.floor(random() * corpus.length)]! : [];
-  run.replay(from);
-  while (!run.over && run.steps.length < from.length + length) {
+  const from: Path = corpus.length && random() < CORPUS_SHARE ? corpus[Math.floor(random() * corpus.length)]! : { save: Math.floor(random() * target.saves.length), steps: [] };
+  const run = new Run(target, from.save, covered).replay(from.steps);
+  while (!run.over && run.steps.length < from.steps.length + length) {
     const actions = target.spec.actions;
     const step = run.exited ? "relaunch 500ms" : actions ? actions[Math.floor(random() * actions.length)]! : randomStep(random, init.inputs);
     if (run.exited && run.session.peers.length) break;
-    if (run.step(step)) corpus.push(run.steps.slice());
+    if (run.step(step)) corpus.push({ save: from.save, steps: run.steps.slice() });
   }
   run.finish(init.inputs);
-  return { kind: "walk", steps: run.steps.length, found: found(run) };
+  return { kind: "walk", save: run.save, steps: run.steps, found: found(run), buffers: [...run.pool.sites.keys()] };
 }
 
-function fails(steps: string[], want: string): Failure | undefined {
-  const run = new Run(target).replay(steps);
+function crashOnlyWhenFull({ save, steps }: Path, at: string): Found[] {
+  const crashes = found(new Run(target, save, undefined, at).replay(steps)).filter((f) => f.failure.fullPoolAt);
+  const crashesAnyway = crashes.length > 0 && new Run(target, save).replay(steps).failure?.kind === "crash";
+  return crashesAnyway ? [] : crashes;
+}
+
+function fails({ save, steps }: Path, want: string, at: string | undefined): Failure | undefined {
+  if (at) return crashOnlyWhenFull({ save, steps }, at).find((f) => signature(f.failure) === want)?.failure;
+  const run = new Run(target, save).replay(steps);
   if (FOUND_AT_THE_END.test(want)) run.finish(init.inputs);
   return found(run).find((f) => signature(f.failure) === want)?.failure;
 }
 
-function shrink(steps: string[], want: string, deadlineMs: number): JobResult {
+function shrink({ save, steps, signature: want, at: fullAt, deadlineMs }: Job & { kind: "shrink" }): JobResult {
   const deadline = performance.now() + deadlineMs;
-  let failure = fails(steps, want);
+  let failure = fails({ save, steps }, want, fullAt);
   if (!failure) return { kind: "shrink", steps, reproduced: false };
   for (let size = Math.ceil(steps.length / 2); size >= 1; size = size === 1 ? 0 : Math.ceil(size / 2)) {
     for (let at = 0; at < steps.length && performance.now() < deadline; ) {
       const shorter = [...steps.slice(0, at), ...steps.slice(at + size)];
-      const still = fails(shorter, want);
+      const still = fails({ save, steps: shorter }, want, fullAt);
       if (still) [steps, failure] = [shorter, still];
       else at += size;
     }
@@ -99,11 +109,12 @@ function shrink(steps: string[], want: string, deadlineMs: number): JobResult {
 function perform(job: Job): JobResult {
   switch (job.kind) {
     case "path": {
-      const run = new Run(target, covered).replay(job.steps);
-      return { kind: "path", key: run.over ? "" : stateKey(run.session), exited: run.exited, found: found(run) };
+      const run = new Run(target, job.save, covered).replay(job.steps);
+      return { kind: "path", key: run.over ? "" : stateKey(run.session), exited: run.exited, found: found(run), buffers: [...run.pool.sites.keys()] };
     }
     case "walk": return walk(job.seed, job.length);
-    case "shrink": return shrink(job.steps, job.signature, job.deadlineMs);
+    case "full-pool": return { kind: "full-pool", found: crashOnlyWhenFull(job, job.at) };
+    case "shrink": return shrink(job);
     case "coverage": return { kind: "coverage", covered, peak };
   }
 }
@@ -114,7 +125,7 @@ if (!Bun.isMainThread) {
       init = ev.data.init;
       if (init.boost) process.env.MJ_BOOST = init.boost;
       const spec = await loadSpec(init.specFile, init.actions);
-      target = { prg: init.prg, opts: init.opts, spec, setup: splitSteps(spec.setup ?? "wait 500ms") };
+      target = { prg: init.prg, opts: init.opts, spec, setup: splitSteps(spec.setup ?? "wait 500ms"), saves: init.saves };
       covered = new Uint8Array(init.codeSize);
       self.postMessage("ready");
       return;

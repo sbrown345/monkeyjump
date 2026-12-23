@@ -118,3 +118,18 @@ test("a JSON resource keeps the arrays and dictionaries nested inside it", () =>
   s.run("call app.nested");
   expect(s.sim.log.at(-1)!.text).toBe("nested [[1, 2], {a=>[3, {b=>c}]}, 5, [[6], true], []]");
 });
+
+test("mj knows which lines made the BufferedBitmaps held at the peak", () => {
+  const s = new Session(sharedPrg("fixtures/fullpool")).start();
+  s.run("wait 500ms; press enter; wait 100ms");
+  const { bytes, by } = s.sim.buffersAtPeak();
+  expect(by.map((b) => [b.count, b.at.replace(/\d+/g, "N")])).toEqual([[1, "source/Full.mc:N from source/Full.mc:N"], [1, "source/Full.mc:N from source/Full.mc:N"]]);
+  expect(new Set(by.map((b) => b.at)).size).toBe(2);
+  expect(by[0]!.bytes + by[1]!.bytes).toBe(bytes);
+});
+
+test("a fill without alpha is a hazard, and the end of a fade isn't", () => {
+  const s = new Session(sharedPrg("fixtures/fullpool")).start();
+  s.run("wait 500ms; press down; wait 100ms; press down; wait 100ms");
+  expect(said(s, "hazard").filter((w) => w.includes("top byte is alpha"))).toHaveLength(1);
+});

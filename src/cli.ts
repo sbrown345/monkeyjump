@@ -20,6 +20,7 @@ import { costBehind, COSTS, DEFAULT_DEVICE, formatButtons, formatTier, loadProfi
 import { firmwareNotice, type Timings } from "./device/firmware.ts";
 import { PROFILE_GROUPS, type ProfileCost, type ProfileRow } from "./sim/prof.ts";
 import { boostText, parseBoost } from "./sim/boost.ts";
+import { FullPool } from "./sim/pool.ts";
 import { ASSUMED_PREFIX, assumedText, type AssumedFn } from "./sim/assume.ts";
 import { chooseDevice, deviceNote, releaseJungle } from "./app/project.ts";
 
@@ -96,10 +97,14 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  compare println output with Garmin's simulator (--garmin-from
                                                  re-checks a saved Garmin output without launching it; --show prints lines)
   mj verify <app.prg|dir> [--secs 30] [--depth N] [--walk 40] [--spec FILE] [--actions "a;b"]
+          [--saves a.json,b.json|DIR] [--full-pool]
           [--seed N] [--jobs N] [--state K=V] [--web routes.json] [--out FILE] [--json]
                                                  look for a way to crash the app or break rules in --spec FILE:
                                                  every input order up to a depth, then random walks. Prints the
-                                                 shortest script for each finding; exit 1 on a crash or broken invariant
+                                                 shortest script for each finding; exit 1 on a crash or broken invariant.
+                                                 --saves starts from saved games (Application.Storage as JSON).
+                                                 --full-pool then plays again to each place that makes a
+                                                 BufferedBitmap, with no graphics memory left for that one
   mj fuzz [--seed N] [--rounds 5] [--cases 250]  random Monkey C cases, compared with Garmin's simulator
   mj fuzz watch                                  build MJ Probe's fuzz stage (every operator, method and
                                                  format on edge values), calibrated on both simulators
@@ -164,6 +169,7 @@ run options:
   --storage s.json    persist Application.Storage across runs (catches crash-on-relaunch);
                       a script's end doesn't close the app: finish with close to test saving on exit
   --seed s.json       start with this Application.Storage; the file is only read
+  --full-pool-at N    graphics memory has no room for the Nth BufferedBitmap the app makes
   --build             compile the app directory first (mj warns when its .prg is older than its sources)
   --glance            run the app's glance instead of the app: the screen is the glance's box
   --background        run the app's background service instead of the app
@@ -252,8 +258,8 @@ async function buildEach(target: string, devices: string[], how: { release: bool
   return prgs;
 }
 
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws"]);
-const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "walk", "web"]);
+const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool"]);
+const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -397,6 +403,9 @@ function printFirmwareNotice(timings: Timings) {
   if (notice) console.log(notice);
 }
 
+const BUFFERS_WORTH_LISTING = 0.25;
+const BUFFER_LINES = 8;
+
 function printPerf(p: any, costs: Record<string, Cost> = COSTS) {
   console.log(`\nperf (last ${p.frames} frames, watch time${p.assumed || parseBoost(process.env.MJ_BOOST) ? ", hypothetical" : ""}):`);
   printAssumed(p.assumed);
@@ -407,6 +416,12 @@ function printPerf(p: any, costs: Record<string, Cost> = COSTS) {
   console.log(`  memory ~${Math.round(p.memory.usedApprox / 1024)} KB of ${Math.round(p.memory.limit / 1024)} KB${leaked(p.memory.leaked)}`);
   const pool = p.graphicsPool;
   if (pool.peak && pool.limit) console.log(`  graphics pool peak ${(pool.peak / 1048576).toFixed(1)} of ${(pool.limit / 1048576).toFixed(1)} MB${leaked(pool.leaked)}`);
+  const { bytes, by } = pool.buffers;
+  if (pool.limit && bytes >= pool.limit * BUFFERS_WORTH_LISTING) {
+    console.log(`  the most BufferedBitmaps at once, ${(bytes / 1048576).toFixed(1)} MB:`);
+    for (const b of by.slice(0, BUFFER_LINES)) console.log(`    ${(b.bytes / 1048576).toFixed(2).padStart(5)} MB  ${String(b.count).padStart(4)}  ${b.at}`);
+    if (by.length > BUFFER_LINES) console.log(`    and ${by.length - BUFFER_LINES} more places`);
+  }
   console.log(`  ms per frame:`);
   for (const [k, v] of Object.entries(p.msPerFrame)) {
     const cost = k === "bytecode" ? costs["op.simple"] ?? costs.bytecode : costBehind(costs, k);
@@ -790,6 +805,7 @@ async function main() {
       const traceFrom = flags["trace-from"] === undefined ? 0 : parseDuration(String(flags["trace-from"]));
       if (!Number.isFinite(traceFrom) || traceFrom < 0) throw new Error("--trace-from takes a watch duration, such as 3s");
       const frameTrace = tracePath ? new FrameTrace(wholeFlag("trace-frames", flags["trace-frames"] ?? "24", 1), traceFrom * 1000) : undefined;
+      const fullPool = flags["full-pool-at"] === undefined ? undefined : new FullPool(wholeFlag("full-pool-at", flags["full-pool-at"], 1));
       const wantsPerf = cmd === "perf" || splitSteps(script).some((step) => /^perf(?:\s|$)/.test(step));
       const s = new Session(prgPath, {
         frameTrace,
@@ -798,6 +814,7 @@ async function main() {
         ...appFlags(flags),
         profileCode: wantsPerf,
         assume,
+        fullPool,
       });
       const peerArgs = typeof flags.peer === "string" ? flags.peer.split(",").filter(Boolean) : [];
       const peers = peerArgs.map((p) => s.addPeer(resolve(p) === resolve(pos[0]!) ? prgPath : Session.resolvePrg(p)));
@@ -835,6 +852,8 @@ async function main() {
         console.error(`mj: ${failed.message}`);
         process.exit(1);
       }
+      if (fullPool && !fullPool.refused) throw new Error(`--full-pool-at ${flags["full-pool-at"]}: the app made only ${fullPool.made} BufferedBitmap${fullPool.made === 1 ? "" : "s"}`);
+      if (fullPool?.refused && !json) console.log(`graphics memory was full for BufferedBitmap ${fullPool.refused.n}: ${fullPool.refused.at}`);
       const forArg = flags.for === undefined ? undefined : String(flags.for);
       const forMs = forArg === undefined ? (script ? 0 : 1000) : /^[\d.]+$/.test(forArg) ? Number(forArg) * 1000 : parseDuration(forArg);
       if (!Number.isFinite(forMs) || forMs < 0) throw new Error(`bad --for "${forArg}" (use 3s, 500ms, 2m or plain seconds)`);
@@ -1027,7 +1046,7 @@ async function main() {
       return;
     }
     case "verify": {
-      const { printVerify, saveVerify, specFor, verify } = await import("./tools/verify.ts");
+      const { printVerify, saveFiles, saveVerify, specFor, verify } = await import("./tools/verify.ts");
       const at = pos[0] ?? ".";
       const prg = (await buildFlag(at, device, flags)) ?? Session.resolvePrg(at);
       const count = (name: string, min: number) => (flags[name] === undefined ? undefined : wholeFlag(name, flags[name], min));
@@ -1042,6 +1061,8 @@ async function main() {
         secs: count("secs", 1),
         jobs: count("jobs", 1),
         seed: count("seed", 0),
+        saves: typeof flags.saves === "string" ? saveFiles(flags.saves) : undefined,
+        fullPool: !!flags["full-pool"],
       });
       const out = saveVerify(r, prg, flags.out as string | undefined);
       if (json) console.log(JSON.stringify(r, null, 2));

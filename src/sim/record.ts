@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
+import { deflateSync, inflateSync } from "node:zlib";
 import { Canvas, encodeAPNG, encodePNG } from "../gfx/canvas.ts";
 import { blit, Raster, sideBySide } from "../gfx/raster.ts";
 import { fontFor } from "../toybox/graphics.ts";
@@ -26,8 +27,24 @@ export interface Recording {
   note?: string;
 }
 
+interface Frame {
+  readonly px: Uint32Array;
+  readonly atUs: number;
+}
+
+// Packed, a 466x466 frame of a 3D game takes about 125 KB instead of 870, so a long recording fits in memory.
+class PackedFrame implements Frame {
+  private readonly packed: Uint8Array;
+  constructor(px: Uint32Array, readonly atUs: number) {
+    this.packed = deflateSync(new Uint8Array(px.buffer, px.byteOffset, px.byteLength), { level: 1 });
+  }
+  get px(): Uint32Array {
+    return new Uint32Array(new Uint8Array(inflateSync(this.packed)).buffer);
+  }
+}
+
 export class Recorder {
-  frames: { px: Uint32Array; atUs: number }[] = [];
+  frames: Frame[] = [];
   capped = false;
   private cappedAtUs = 0;
   private size: { width: number; height: number };
@@ -56,7 +73,7 @@ export class Recorder {
         }
         const frame = watches.length === 1 ? shot : sideBySide(shots);
         this.size = { width: frame.w, height: frame.h };
-        this.frames.push({ px: frame.px, atUs });
+        this.frames.push(new PackedFrame(frame.px, atUs));
       }
     };
     const restore = watches.map((watch, index) => {
@@ -92,7 +109,7 @@ export class Recorder {
     const sim = this.sim;
     const fromUs = this.frames[0]!.atUs;
     const lastUs = this.frames[this.frames.length - 1]!.atUs;
-    const picked: { px: Uint32Array; atUs: number }[] = [];
+    const picked: Frame[] = [];
     if (everyMs && everyMs > 0) {
       const stepUs = everyMs * 1000;
       let next = fromUs;
@@ -151,7 +168,7 @@ export class Recorder {
     const pngPath = ext === ".png" ? out : `${base}.png`;
     const wavPath = `${base}.wav`;
     const writeApng = () => {
-      const frames = this.frames.map((f, i) => ({ px: f.px, ms: ((this.frames[i + 1]?.atUs ?? endUs) - f.atUs) / 1000 }));
+      const frames = this.frames.map((f, i) => ({ get px() { return f.px; }, ms: ((this.frames[i + 1]?.atUs ?? endUs) - f.atUs) / 1000 }));
       writeFileSync(pngPath, encodeAPNG(this.size.width, this.size.height, frames));
       result.files.push(pngPath);
     };
@@ -216,10 +233,11 @@ export class Recorder {
     );
     const ticks = (atUs: number) => Math.round((atUs - fromUs) * fps);
     const endTicks = ticks(toUs);
-    let k = 0;
+    let k = 0, px = this.frames[0]!.px;
     for (let sample = 0; sample < endTicks; sample += 1_000_000) {
+      const before = k;
       while (k + 1 < this.frames.length && ticks(this.frames[k + 1]!.atUs) <= sample) k++;
-      const px = this.frames[k]!.px;
+      if (k !== before) px = this.frames[k]!.px;
       proc.stdin.write(new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
       await proc.stdin.flush();
     }

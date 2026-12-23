@@ -11,6 +11,7 @@ Each file proves one thing a user of `mj` relies on. Read [../SKILL.md](../SKILL
   - `fixtures/hazards` has the general watch traps lint knows. Use `fixtures/perflint` for stack and loop rules, `fixtures/sound` for Audio firmware and `fixtures/weblint` for web rules.
   - `fixtures/semantics` is the language reference checked against Garmin.
   - `fixtures/verify` has a crash, a broken rule and a freeze planted a few inputs deep.
+  - `fixtures/fullpool` crashes in a key press when graphics memory is full.
   - `fixtures/contracts` calls the drawing API with edge values, and `expected-garmin.txt` holds Garmin's answers.
   - `fixtures/unittests` holds `(:test)` functions with known verdicts.
   - `fixtures/findings` shows each perf finding on demand through `set view.…` knobs.

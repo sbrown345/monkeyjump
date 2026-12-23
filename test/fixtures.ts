@@ -16,6 +16,7 @@ const SHARED = {
   "fixtures/extcode": "Ext",
   "fixtures/findings": "Findings",
   "fixtures/fontsheet": "FontSheet",
+  "fixtures/fullpool": "Full",
   "fixtures/hazards": "Hazard",
   "fixtures/leaks": "Leak",
   "fixtures/packing": "Packing",

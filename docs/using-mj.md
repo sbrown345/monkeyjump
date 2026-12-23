@@ -43,7 +43,7 @@ warning [leak] Pip.mShop -> Shop.mTown -> Town.mPip -> Pip: the app dropped thes
 
 [`fixtures/leaks`](../fixtures/leaks/source/LeakApp.mc) runs 15 cases against [Garmin's simulator](../fixtures/leaks/expected-garmin.txt). A popped view leaks when it holds its delegate and the delegate holds it, or when it keeps `method(:x)` of itself in a field. `weak()`, a field set to null and a stopped timer don't leak. mj looks when a callback has ended, so it can miss a circle built and dropped between two looks if it is made only of Arrays and Dictionaries, and it reports a leak once it reaches 1% of the app's memory.
 
-mj also reports a `hazard` when BufferedBitmaps fill 85% of the graphics pool, and when an app that `suspend` covered kept over half of it. `mj perf` prints the pool's peak, and how much of the app's memory and of the pool leaked.
+mj also reports a `hazard` when BufferedBitmaps fill 85% of the graphics pool, and when an app that `suspend` covered kept over half of it. `mj perf` prints the pool's peak, and how much of the app's memory and of the pool leaked. When BufferedBitmaps took a quarter of the pool or more, it also lists the lines that made them, with the line that called each one, biggest first.
 
 When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, mj reports a `hazard` at load. It names the resource and both sizes. [MJ Film](../WATCH-PERF.md#compresstrue-noise-ends-the-app) crashed drawing noise packed this way. mj still draws compressed images as grey placeholders.
 

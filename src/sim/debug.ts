@@ -221,8 +221,12 @@ export function resolvePath(sim: Simulator, path: string, scope?: Map<string, Va
   } else if (root === "$") v = vm.globals;
   else {
     const g = vm.member(vm.globals, vm.idOf(root));
-    if (g === undefined) throw new Error(`unknown root "${root}": use app, view, delegate, $ or a global name`);
-    v = g;
+    if (g !== undefined) v = g;
+    else if (root === "storage") {
+      const saved = new MDict();
+      for (const [k, x] of sim.storage) saved.put(newStr(k), x);
+      v = saved;
+    } else throw new Error(`unknown root "${root}": use app, view, delegate, storage, $ or a global name`);
   }
   let rest = path.trim().slice(root.length);
   let at = root;

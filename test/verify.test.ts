@@ -3,10 +3,11 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
-import { specFor, verify, type VerifyReport } from "../src/tools/verify.ts";
+import { saveFiles, specFor, verify, type VerifyReport } from "../src/tools/verify.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 const APP = join(import.meta.dir, "..", "fixtures", "verify");
+const CLI = join(import.meta.dir, "..", "src", "cli.ts");
 let prg = "";
 const run = (o: { actions: string[]; specFile?: string; walkLength?: number }): Promise<VerifyReport> =>
   verify({ prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, ...o });
@@ -65,4 +66,45 @@ test("an app that stops drawing is reported and doesn't fail the run", async () 
   const r = await run({ actions: ["press up", "swipe right"], walkLength: 20 });
   expect(r.findings.find((f) => f.kind === "frozen")?.steps).toEqual(["swipe right"]);
   expect(r.ok).toBe(true);
+});
+
+test("--full-pool finds the callback that doesn't survive a full graphics pool, and its script shows it again", async () => {
+  const full = sharedPrg("fixtures/fullpool");
+  const r = await verify({ prg: full, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["press enter", "wait 100ms"], depth: 2, walkLength: 0, fullPool: true });
+  expect(r.fullPool).toEqual({ places: 2, tried: 2 });
+  expect(r.findings.filter((f) => f.kind === "crash")).toMatchObject([{ where: expect.stringContaining("FullInput.onKey"), steps: ["press enter"], fullPoolAt: 2 }]);
+  expect(r.ok).toBe(false);
+  const again = Bun.spawnSync(["bun", CLI, "run", full, "--full-pool-at", "2", "wait 500ms; press enter"]);
+  expect(again.exitCode).toBe(2);
+  expect(again.stdout.toString()).toMatch(/graphics memory was full for BufferedBitmap 2: .*Full\.mc/);
+  const never = Bun.spawnSync(["bun", CLI, "run", full, "--full-pool-at", "9", "wait 500ms"]);
+  expect(never.exitCode).toBe(1);
+  expect(never.stderr.toString()).toContain("the app made only 1 BufferedBitmap");
+});
+
+test("--saves starts from each saved game and names the one a finding needs", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-saves-"));
+  for (const level of [1, 3]) writeFileSync(join(dir, `level${level}.json`), JSON.stringify({ level }));
+  const r = await verify({ prg: sharedPrg("fixtures/fullpool"), sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["press up"], depth: 1, walkLength: 0, saves: saveFiles(dir) });
+  expect(r.findings.filter((f) => f.kind === "crash")).toMatchObject([{ steps: ["press up"], save: expect.stringContaining("level3.json") }]);
+  expect(() => saveFiles(mkdtempSync(join(tmpdir(), "mj-saves-")))).toThrow("no .json files");
+  expect(() => saveFiles(join(dir, "none.json"))).toThrow("no file or folder");
+});
+
+test("--full-pool doesn't report a crash that also happens with room in the pool", async () => {
+  const level3 = join(mkdtempSync(join(tmpdir(), "mj-saves-")), "level3.json");
+  writeFileSync(level3, JSON.stringify({ level: 3 }));
+  const r = await verify({ prg: sharedPrg("fixtures/fullpool"), sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["press up"], depth: 1, walkLength: 0, saves: [level3], fullPool: true });
+  expect(r.fullPool?.tried).toBe(1);
+  expect(r.findings.filter((f) => f.kind === "crash").map((f) => f.fullPoolAt)).toEqual([undefined]);
+});
+
+test("a rule reads what the app saved", async () => {
+  const specFile = join(mkdtempSync(join(tmpdir(), "mj-verify-")), "spec.ts");
+  writeFileSync(specFile, `export default { invariants: { "the level is kept": (read) => read('storage["level"]') === 1 } };`);
+  const dir = mkdtempSync(join(tmpdir(), "mj-saves-"));
+  writeFileSync(join(dir, "one.json"), JSON.stringify({ level: 1 }));
+  const o = { prg: sharedPrg("fixtures/fullpool"), sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 1, secs: 2, actions: ["press up"], depth: 1, walkLength: 0, specFile };
+  expect((await verify({ ...o, saves: saveFiles(dir) })).ok).toBe(true);
+  expect((await verify(o)).ok).toBe(false);
 });
