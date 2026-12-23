@@ -68,7 +68,7 @@
     "src/gfx/canvas.ts": 4,
     "src/gfx/cft.ts": 1,
     "src/gfx/font.ts": 3,
-    "src/gfx/raster.ts": 16,
+    "src/gfx/raster.ts": 17,
     "src/lab/benches.ts": 11,
     "src/lab/drag.ts": 3,
     "src/lab/film.ts": 9,

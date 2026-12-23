@@ -1,4 +1,4 @@
-import type { Canvas } from "../../gfx/canvas.ts";
+import { Canvas } from "../../gfx/canvas.ts";
 import { BLEND } from "../../gfx/raster.ts";
 import { lineFor } from "../../prg/reader.ts";
 import { plain } from "../../sim/debug.ts";
@@ -9,7 +9,15 @@ import type { Simulator } from "../../sim/sim.ts";
 import { bitmapOf, type BitmapNat, type DcState } from "../../toybox/graphics.ts";
 import { isStr, MClass, MDict, MObj, type Fn, type NativeImpl, type Value } from "../../vm/values.ts";
 
-export interface Draw {
+export interface Patch {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  px: Uint32Array;
+}
+
+export interface Draw extends Patch {
   fn: string;
   caller: string;
   file: string;
@@ -21,11 +29,7 @@ export interface Draw {
   cpuUs: number;
   gpuUs: number;
   touched: number;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  px: Uint32Array;
+  past?: Patch;
   args: Value[];
   style: Style;
   off: boolean;
@@ -96,7 +100,7 @@ function veil(was: number, now: number): number {
   return out >>> 0;
 }
 
-export function stamp(out: Uint32Array, width: number, d: Draw) {
+export function stamp(out: Uint32Array, width: number, d: Patch) {
   for (let y = 0; y < d.h; y++) for (let x = 0, s = y * d.w, t = (y + d.y) * width + d.x; x < d.w; x++, s++, t++) {
     const c = d.px[s]!, a = c >>> 24;
     if (!a) continue;
@@ -175,7 +179,12 @@ export class Recorder {
   private calls: Span[] = [];
   private undo: (() => void)[] = [];
 
-  constructor(private sim: Simulator, private edits: Map<number, Edit>, private every: () => boolean) {
+  constructor(private sim: Simulator, private edits: Map<number, Edit>, private every: () => boolean, margin = 0) {
+    const { screen } = sim;
+    if (margin) {
+      screen.overscan = { canvas: new Canvas(screen.w + 2 * margin, screen.h + 2 * margin), margin };
+      this.undo.push(() => { screen.overscan = undefined; });
+    }
     sim.overdraw = { begin: (cv: Canvas) => this.begin(cv), draw: (cv: Canvas, name: string, _px: number, us: number) => this.draw(cv, name, us), finish: () => {} } as unknown as Overdraw;
     const queue = sim.queueOnGpu;
     sim.queueOnGpu = (draw: GpuDraw) => {
@@ -264,6 +273,10 @@ export class Recorder {
     this.wanted = false;
     this.calls = [];
     const screen = this.watch(cv);
+    if (cv.overscan) {
+      cv.overscan.canvas.px.fill(0xff000000);
+      this.watch(cv.overscan.canvas);
+    }
     this.shot = { frame: 0, from: this.sim.now(), to: 0, screen, buffers: [], spans: [], roots: [], base: cv.px.slice(), repainted: new Set() };
   }
 
@@ -288,7 +301,19 @@ export class Recorder {
     const pass = this.open.get(cv);
     this.last = null;
     if (!pass || !this.shot) return;
-    const { w, h, px } = cv, { before } = pass, paints = cv.paints!, owner = cv.owner!, pairs = new Uint32Array(paints.buffer);
+    const past = cv.overscan && this.past(cv.overscan);
+    this.last = this.note(name.replace(/^Dc\./, "").replace(/\.\w+$/, ""), { cpuUs: us, ...this.changed(pass), ...(past && { past }), on: cv, off: false });
+    pass.draws.push(this.last);
+  }
+
+  private past({ canvas, margin }: NonNullable<Canvas["overscan"]>): Patch | undefined {
+    const { touched, ...patch } = this.changed(this.open.get(canvas)!), { w, h, px } = patch, x = patch.x - margin, y = patch.y - margin, { screen } = this.sim;
+    for (let j = Math.max(0, -y); j < Math.min(h, screen.h - y); j++) px.fill(0, j * w + Math.min(w, Math.max(0, -x)), j * w + Math.min(w, Math.max(0, screen.w - x)));
+    return px.some((c) => c >>> 24) ? { ...patch, x, y } : undefined;
+  }
+
+  private changed({ canvas: cv, before }: OpenPass): Patch & { touched: number } {
+    const { w, h, px } = cv, paints = cv.paints!, owner = cv.owner!, pairs = new Uint32Array(paints.buffer);
     let x0 = w, y0 = h, x1 = -1, y1 = -1;
     for (let p = 0; p < pairs.length; p++) {
       if (pairs[p] === 0) continue;
@@ -312,16 +337,15 @@ export class Recorder {
         before[i] = px[i]!;
       }
     }
-    this.last = this.note(name.replace(/^Dc\./, "").replace(/\.\w+$/, ""), { cpuUs: us, touched, x: x0, y: y0, w: cw, h: ch, px: out, on: cv, off: false });
-    pass.draws.push(this.last);
     cv.drawNo++;
+    return { touched, x: x0, y: y0, w: cw, h: ch, px: out };
   }
 
   private skipped(name: string, st: DcState) {
     if (this.shot) this.note(name, { cpuUs: 0, touched: 0, x: 0, y: 0, w: 0, h: 0, px: new Uint32Array(0), on: st.cv, off: true });
   }
 
-  private note(call: string, what: Pick<Draw, "cpuUs" | "touched" | "x" | "y" | "w" | "h" | "px" | "on" | "off">): Draw {
+  private note(call: string, what: Pick<Draw, "cpuUs" | "touched" | "past" | "x" | "y" | "w" | "h" | "px" | "on" | "off">): Draw {
     const { frames } = this.sim.vm;
     const label = (at: number) => {
       const fn = frames[at]?.fn;

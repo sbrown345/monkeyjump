@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { encodePNG } from "../gfx/canvas.ts";
-import { type Draw, Recorder as DrawRecorder, stamp } from "../web/debug/recorder.ts";
+import { type Draw, type Patch, Recorder as DrawRecorder, stamp } from "../web/debug/recorder.ts";
 import { render, resolvePath } from "../sim/debug.ts";
 import type { Simulator } from "../sim/sim.ts";
 
@@ -11,6 +11,7 @@ export type Split = (typeof SPLITS)[number];
 const INDEX = "layers.json";
 const UNFINISHED = /^unfinished-\d+$/;
 const OPAQUE_BLACK = 0xff000000;
+const MOST_MARGIN = 1000;
 
 export interface LayerImage {
   draws: number;
@@ -23,6 +24,7 @@ export interface LayerIndex {
   device: string;
   width: number;
   height: number;
+  margin: number;
   round: boolean;
   fps: number;
   split: Split;
@@ -45,6 +47,12 @@ interface Frame {
   draws: Draw[];
   px: Uint32Array;
   values: Record<string, number | string>;
+}
+
+export function parseMargin(text: string | undefined): number {
+  const margin = Number(text ?? 0);
+  if (!Number.isInteger(margin) || margin < 0 || margin > MOST_MARGIN) throw new Error(`--margin takes whole pixels, up to ${MOST_MARGIN} (got ${text})`);
+  return margin;
 }
 
 export function parseSplit(text: string | undefined): Split {
@@ -84,15 +92,20 @@ export class LayerExport {
   private serial = 0;
   private made = 0;
   private blank: Uint8Array;
+  private margin: number;
+  private wide: number;
+  private tall: number;
   private startUs: number | undefined;
   private onFrame: Simulator["onFrame"];
 
-  constructor(private sim: Simulator, private dir: string, private opts: { fps: number; split: Split; values: string[]; fromUs?: number; stopped: () => boolean }) {
+  constructor(private sim: Simulator, private dir: string, private opts: { fps: number; split: Split; margin?: number; values: string[]; fromUs?: number; stopped: () => boolean }) {
     claimFolder(dir);
-    const { w, h } = sim.screen;
-    this.blank = encodePNG(w, h, new Uint32Array(w * h), true);
+    this.margin = opts.margin ?? 0;
+    this.wide = sim.screen.w + 2 * this.margin;
+    this.tall = sim.screen.h + 2 * this.margin;
+    this.blank = encodePNG(this.wide, this.tall, new Uint32Array(this.wide * this.tall), true);
     this.startUs = opts.fromUs;
-    this.draws = new DrawRecorder(sim, new Map(), () => true);
+    this.draws = new DrawRecorder(sim, new Map(), () => true, this.margin);
     this.onFrame = sim.onFrame;
     sim.onFrame = (startUs, endUs) => {
       this.onFrame?.(startUs, endUs);
@@ -112,7 +125,7 @@ export class LayerExport {
       const value = this.read(path);
       if (value !== undefined) values[path] = value;
     }
-    this.held = { n: shot.frame, atUs, draws: shot.screen.draws.filter((d) => !d.off && d.w && d.h), px: shot.screen.canvas.px.slice(), values };
+    this.held = { n: shot.frame, atUs, draws: shot.screen.draws.filter((d) => !d.off && (d.touched || d.past)), px: shot.screen.canvas.px.slice(), values };
   }
 
   private read(path: string): number | string | undefined {
@@ -127,28 +140,28 @@ export class LayerExport {
   private ticks(us: number) { return Math.round((us - this.startUs!) * this.opts.fps); }
 
   private write(frame: Frame, untilUs: number) {
-    const until = this.ticks(untilUs), { w, h } = this.sim.screen;
+    const until = this.ticks(untilUs), { w, h } = this.sim.screen, { margin, wide, tall } = this;
     let last = this.made;
     while (last * 1_000_000 < until) last++;
     if (last === this.made) return;
     const parts = this.split(frame.draws), stack = new Uint32Array(w * h).fill(OPAQUE_BLACK);
     const written = new Map<Layer, { png: Uint8Array; about: LayerImage }>();
     for (const { layer, draws } of parts) {
-      const px = new Uint32Array(w * h);
+      const px = new Uint32Array(wide * tall), patches = draws.flatMap((d): Patch[] => [...(d.touched ? [d] : []), ...(d.past ? [d.past] : [])]);
+      for (const { x, y, ...patch } of patches) stamp(px, wide, { ...patch, x: x + margin, y: y + margin });
       for (const d of draws) {
-        stamp(px, w, d);
         stamp(stack, w, d);
         if (d.file) layer.source.add(`${basename(d.file)}:${d.line}`);
         layer.calls.add(d.call);
       }
-      const x = Math.min(...draws.map((d) => d.x)), y = Math.min(...draws.map((d) => d.y));
+      const x = Math.min(...patches.map((p) => p.x)), y = Math.min(...patches.map((p) => p.y));
       written.set(layer, {
-        png: encodePNG(w, h, px, true),
+        png: encodePNG(wide, tall, px, true),
         about: {
           draws: draws.length,
           cpuMs: draws.reduce((sum, d) => sum + d.cpuUs, 0) / 1000,
           gpuMs: draws.reduce((sum, d) => sum + d.gpuUs, 0) / 1000,
-          box: [x, y, Math.max(...draws.map((d) => d.x + d.w)) - x, Math.max(...draws.map((d) => d.y + d.h)) - y],
+          box: [x, y, Math.max(...patches.map((p) => p.x + p.w)) - x, Math.max(...patches.map((p) => p.y + p.h)) - y],
         },
       });
     }
@@ -220,7 +233,7 @@ export class LayerExport {
       renameSync(join(this.dir, layer.folder), join(this.dir, folder));
       return { name, folder, source: [...layer.source], calls: [...layer.calls], images: layer.images };
     });
-    const index: LayerIndex = { device: profile.id, width: this.sim.screen.w, height: this.sim.screen.h, round: profile.round, fps: this.opts.fps, split: this.opts.split, images: this.images, layers, stacked: this.stacked };
+    const index: LayerIndex = { device: profile.id, width: this.sim.screen.w, height: this.sim.screen.h, margin: this.margin, round: profile.round, fps: this.opts.fps, split: this.opts.split, images: this.images, layers, stacked: this.stacked };
     writeFileSync(join(this.dir, INDEX), JSON.stringify(index));
     return index;
   }

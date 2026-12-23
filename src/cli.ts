@@ -23,7 +23,7 @@ import { boostText, parseBoost } from "./sim/boost.ts";
 import { FullPool } from "./sim/pool.ts";
 import { ASSUMED_PREFIX, assumedText, type AssumedFn } from "./sim/assume.ts";
 import { chooseDevice, deviceNote, releaseJungle } from "./app/project.ts";
-import { LayerExport, parseSplit } from "./tools/layers.ts";
+import { LayerExport, parseMargin, parseSplit } from "./tools/layers.ts";
 
 const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
 
@@ -49,6 +49,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  --sheet out.png also writes a contact sheet of frames
                                                  --layers DIR also saves what each function draws as its own
                                                  see-through PNGs (.mp4 only). --by line|draw splits it finer,
+                                                 --margin 100 keeps what is drawn up to 100 px off the screen,
                                                  --values view.mX,view.mY notes those for every picture
   mj web <app.prg|dir> <out.html> [script] [--build --release]  export the app as one web page that plays it in a browser
                                                  (touch, keyboard and sound). --name sets its title. --controls
@@ -263,7 +264,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool"]);
-const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "walk", "web"]);
+const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -841,9 +842,9 @@ async function main() {
       if (flags.layers === true) throw new Error("--layers takes a folder");
       if (flags.layers !== undefined && !recordPath?.toLowerCase().endsWith(".mp4")) throw new Error("--layers requires mj record with .mp4 output");
       if (flags.layers !== undefined && (peers.length || frameTrace)) throw new Error("--layers can't be combined with --peer or --trace");
-      for (const flag of ["by", "values"]) if (flags[flag] !== undefined && flags.layers === undefined) throw new Error(`--${flag} needs --layers`);
+      for (const flag of ["by", "margin", "values"]) if (flags[flag] !== undefined && flags.layers === undefined) throw new Error(`--${flag} needs --layers`);
       const layers = recorder && flags.layers !== undefined ? new LayerExport(s.sim, resolve(String(flags.layers)), {
-        fps: fps ?? 30, split: parseSplit(flags.by === undefined ? undefined : String(flags.by)), values: String(flags.values ?? "").split(",").filter(Boolean), fromUs, stopped: () => recorder.capped,
+        fps: fps ?? 30, split: parseSplit(flags.by === undefined ? undefined : String(flags.by)), margin: parseMargin(flags.margin === undefined ? undefined : String(flags.margin)), values: String(flags.values ?? "").split(",").filter(Boolean), fromUs, stopped: () => recorder.capped,
       }) : null;
       const t0 = performance.now();
       s.start();

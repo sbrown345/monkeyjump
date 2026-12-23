@@ -23,6 +23,7 @@ export class Canvas {
   blended = false;
   version = 0;
   fullyDrawn = false;
+  overscan?: { canvas: Canvas; margin: number };
   private qCache: QuantCache | null = null;
   constructor(
     public w: number,

@@ -4,15 +4,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { decodePNG } from "../src/gfx/canvas.ts";
 import { Session } from "../src/session.ts";
-import { LayerExport, type LayerIndex, parseSplit, type Split } from "../src/tools/layers.ts";
-import { sharedPrg } from "./fixtures.ts";
+import { LayerExport, type LayerIndex, parseMargin, parseSplit, type Split } from "../src/tools/layers.ts";
+import { type SharedApp, sharedPrg } from "./fixtures.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-layers-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-function exported(name: string, split: Split, values: string[] = [], fromUs?: number) {
-  const dir = join(tmp, name), session = new Session(sharedPrg("fixtures/basic"));
-  const layers = new LayerExport(session.sim, dir, { fps: 10, split, values, fromUs, stopped: () => false });
+function exported(name: string, split: Split, values: string[] = [], { app = "fixtures/basic", margin = 0 }: { app?: SharedApp; margin?: number } = {}) {
+  const dir = join(tmp, name), session = new Session(sharedPrg(app));
+  const layers = new LayerExport(session.sim, dir, { fps: 10, split, margin, values, stopped: () => false });
   session.start();
   session.run("wait 1s");
   const index = layers.finish(session.sim, session.sim.clock);
@@ -57,6 +57,32 @@ test("--by draw has a layer for each call, at least as many as by function", () 
   expect(byDraw.layers.length).toBeGreaterThanOrEqual(byFn.layers.length);
   for (const layer of byDraw.layers) for (const image of layer.images) if (image) expect(image.draws).toBe(1);
   expect(() => parseSplit("colour")).toThrow("--by takes fn, line, draw");
+});
+
+test("a margin adds what was drawn past the screen's edge and changes nothing inside it", () => {
+  const app = "demos/raycrawl", margin = 40;
+  const near = exported("near", "fn", [], { app }), far = exported("far", "fn", [], { app, margin });
+  const { w, h } = near.session.sim.screen, wide = w + 2 * margin;
+  expect(far.session.sim.clock).toBe(near.session.sim.clock);
+  expect(far.session.sim.screen.px).toEqual(near.session.sim.screen.px);
+  expect(far.session.sim.screen.overscan).toBeUndefined();
+  expect(far.index).toMatchObject({ width: w, height: h, margin, stacked: near.index.stacked });
+  let outside = 0;
+  for (const layer of far.index.layers) {
+    const file = `${String(far.index.images.length - 1).padStart(5, "0")}.png`, picture = decodePNG(readFileSync(join(far.dir, layer.folder, file)));
+    expect([picture.w, picture.h]).toEqual([wide, h + 2 * margin]);
+    const inside = new Uint32Array(w * h);
+    picture.px.forEach((c, i) => {
+      const x = (i % wide) - margin, y = Math.floor(i / wide) - margin;
+      if (x >= 0 && x < w && y >= 0 && y < h) inside[y * w + x] = c;
+      else if (c >>> 24) outside++;
+    });
+    const same = near.index.layers.find((l) => l.name === layer.name);
+    const expected = same ? decodePNG(readFileSync(join(near.dir, same.folder, file))).px : new Uint32Array(w * h);
+    expect(Buffer.from(inside.buffer).equals(Buffer.from(expected.buffer))).toBe(true);
+  }
+  expect(outside).toBeGreaterThan(0);
+  for (const bad of ["-1", "2.5", "wide", "1001"]) expect(() => parseMargin(bad)).toThrow("--margin takes whole pixels");
 });
 
 test("an export replaces its own folder and refuses any other", () => {

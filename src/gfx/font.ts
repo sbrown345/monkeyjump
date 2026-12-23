@@ -157,6 +157,7 @@ export class Font {
   }
 
   draw(r: Raster, penX: number, topY: number, text: string, color: Argb) {
+    if (r.cv.overscan) r.repeat((far, by) => this.draw(far, penX + by, topY + by, text, color));
     if (this.cft) {
       this.drawCft(r, penX, topY, text, color);
       return;

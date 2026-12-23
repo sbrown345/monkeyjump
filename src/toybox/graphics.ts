@@ -648,7 +648,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const x0 = N(a, 0) + 0.5, y0 = N(a, 1) + 0.5, x1 = N(a, 2) + 0.5, y1 = N(a, 3) + 0.5;
-      if (st.pen <= 1 && !st.r.aa) bresenham(st, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
+      if (st.pen <= 1 && !st.r.aa) bresenham(st.r, st.stroke.color, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
       else st.r.fill([thickLine(x0, y0, x1, y1, st.pen)], st.stroke);
       const pad = st.pen / 2;
       const box = { x0: Math.min(x0, x1) - pad, y0: Math.min(y0, y1) - pad, xEnd: Math.max(x0, x1) + pad, yEnd: Math.max(y0, y1) + pad };
@@ -1020,15 +1020,12 @@ export function clearDc(sim: Simulator, st: DcState) {
   const c = st.r.clip;
   if (!st.isScreen && c.x0 === 0 && c.y0 === 0 && c.xEnd === st.cv.w && c.yEnd === st.cv.h) sim.overdraw?.begin(st.cv);
   const px0 = st.r.pixels;
-  const blend = st.r.blend;
-  st.r.blend = 1;
   let color = st.bg ?? (st.cv.hasAlpha ? 0 : 0xff000000);
   if (st.bitmap?.paletted && st.bg === null) {
     sim.warn("hazard", palettedTransparentHazard(sim.vm.where(), "clear"));
     color = 0xffffffff;
   }
-  st.r.fillRect(0, 0, st.cv.w, st.cv.h, { color });
-  st.r.blend = blend;
+  st.r.clear(color);
   charge(sim, st, "Dc.clear", px0, null, { gpu: shapeWork(st, "Dc.clear", { x0: 0, y0: 0, xEnd: st.cv.w, yEnd: st.cv.h }) });
 }
 
@@ -1134,14 +1131,14 @@ export function newPlainBuffered(vm: VM, sim: Simulator, w: number, h: number): 
   return { bitmap, canvas };
 }
 
-function bresenham(st: DcState, x0: number, y0: number, x1: number, y1: number) {
+function bresenham(r: Raster, col: Argb, x0: number, y0: number, x1: number, y1: number) {
+  if (r.cv.overscan) r.repeat((far, by) => bresenham(far, col, x0 + by, y0 + by, x1 + by, y1 + by));
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
   const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx + dy;
-  const c = st.r.clip;
-  const col = st.stroke.color;
+  const c = r.clip;
   for (let i = 0; i < 4096; i++) {
-    if (x0 >= c.x0 && x0 < c.xEnd && y0 >= c.y0 && y0 < c.yEnd) st.r.plot(x0, y0, col);
+    if (x0 >= c.x0 && x0 < c.xEnd && y0 >= c.y0 && y0 < c.yEnd) r.plot(x0, y0, col);
     if (x0 === x1 && y0 === y1) break;
     const e2 = 2 * err;
     if (e2 >= dy) {
