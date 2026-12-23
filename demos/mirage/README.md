@@ -16,6 +16,10 @@ MJ Mirage is a four-scene graphics showcase for the Garmin fenix 9 Pro, pairing 
 - **START** or **Tap center**: Trigger each scene's signature effect (turbo boost, radial inventory & portrait, land/takeoff iris transition, or arcane rune burst).
 - **BACK**: Exit.
 
+## See how it works
+
+The **How it works** tab in DevTools shows the trick of the open scene. For a flight or the diorama, that is the ground picture with the camera and the strips cut from it. For the alley and the chamber, it is the layers one by one. Run `mj web demos/mirage out/mirage.html --build --debug`, open the page and press **DevTools**.
+
 ## Artwork
 
 The painted art is AI-generated: every image `bake.ts` loads from `out/mirage-raw/*.jpg` (the Cloudwing map, plane and lighthouse; the noir room, foreground, detective and portrait; the astrolabe sea, airship and shrine; the diorama floor, wall and hero). `bake.ts` resizes and keys those, and draws the glows, shadows, skies, rings and masks itself. The source JPGs aren't in the repo, only the baked PNGs, so `bake.ts` reruns only where they exist.
