@@ -18,11 +18,15 @@ function lamp(ctx, size, angle, reach) {
 // The generator numbers the groups by the way a patch of paint faces, then by how steep it is.
 function wheel(ctx, size, colours) {
   const c = size / 2, ring = (c - 48) / SLOPES, turn = 2 * Math.PI / DIRECTIONS;
-  for (let slope = SLOPES - 1; slope >= 0; slope--) for (let direction = 0; direction < DIRECTIONS; direction++) {
+  ctx.fillStyle = rgb(colours[0]);
+  ctx.beginPath();
+  ctx.arc(c, c, 2 * ring, 0, 2 * Math.PI);
+  ctx.fill();
+  for (let slope = SLOPES - 1; slope > 0; slope--) for (let direction = 0; direction < DIRECTIONS; direction++) {
     ctx.fillStyle = rgb(colours[slope * DIRECTIONS + direction]);
     ctx.beginPath();
-    ctx.moveTo(c, c);
-    ctx.arc(c, c, ring * (slope + 1), (direction - 0.51) * turn, (direction + 0.51) * turn);
+    ctx.arc(c, c, ring * (slope + 1), (direction - 0.54) * turn, (direction + 0.54) * turn);
+    ctx.arc(c, c, ring * slope - 4, (direction + 0.54) * turn, (direction - 0.54) * turn, true);
     ctx.fill();
   }
   ctx.strokeStyle = "#5a6a8c";
