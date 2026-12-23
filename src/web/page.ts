@@ -33,6 +33,7 @@ const KEYBOARD_KEY = "mj-keyboard";
 const PAGE_FOR_KEYBOARD_AND_FULL_WATCH = { width: 900, height: 1130 };
 const PAGE_FOR_KEYBOARD = { width: 700, height: 600 };
 const NOTE_MS = 6000;
+const OFF_GRID_PX = 0.1;
 const TILT_PX = 104;
 const MARK_EVERY_US = 500_000;
 const KEEP_LINES = 200;
@@ -86,6 +87,7 @@ addEventListener("hashchange", () => location.reload());
 
 const mute = byId("mute", HTMLButtonElement);
 const volume = byId("volume", HTMLInputElement);
+const exact = byId("exact", HTMLButtonElement);
 const expand = byId("expand", HTMLButtonElement);
 const fullscreen = byId("fullscreen", HTMLButtonElement);
 const second = byId("second", HTMLButtonElement);
@@ -367,6 +369,7 @@ function mark() {
 }
 
 function tick(now: number) {
+  keepExact();
   if (deck.replaying) return;
   if (report.isOpen) {
     startedAt += now - tickedAt;
@@ -529,7 +532,7 @@ byId("restart", HTMLButtonElement).addEventListener("click", () => restartByHand
 
 function drawKeyboard() {
   keyboard.show(labels, {
-    p: "Picture", e: "Expand", m: "Mute", "-": "Quieter", "=": "Louder",
+    p: "Picture", o: "1:1 pixels", e: "Expand", m: "Mute", "-": "Quieter", "=": "Louder",
     ...(Clip.supported && { r: "Record" }),
     ...(document.fullscreenEnabled && { f: "Full screen" }),
     ...(tiltControl && { w: "Tilt", a: "Tilt", s: "Tilt", d: "Tilt" }),
@@ -636,7 +639,33 @@ function toggleFullscreen() {
   else document.documentElement.requestFullscreen({ navigationUI: "hide" }).catch((e: unknown) => console.warn(e));
 }
 
-const SHORTCUTS: Record<string, () => void> = { m: toggleMute, e: toggleExpand, f: toggleFullscreen, p: picture, ...(Clip.supported && { r: () => void film() }), 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
+let sizedFor = 0;
+
+function keepExact() {
+  const ratio = devicePixelRatio, { classList } = document.body, wasTight = classList.contains("tight");
+  if (ratio !== sizedFor) document.documentElement.style.setProperty("--exact", `${profile.width / ratio}px`);
+  sizedFor = ratio;
+  const tight = classList.contains("exact") && selected.screen.getBoundingClientRect().width * ratio < profile.width - 1;
+  classList.toggle("tight", tight);
+  if (tight && !wasTight) tell("There isn't room for 1:1 here, so the watch is smaller. Make the window bigger or zoom out.");
+  if (classList.contains("exact")) for (const { screen } of seats) putOnGrid(screen, screen.parentElement!.style, ratio);
+}
+
+// Off the grid, the browser draws a column or row of the watch twice and leaves out another.
+function putOnGrid(screen: HTMLElement, watch: CSSStyleDeclaration, ratio: number) {
+  const { x, y } = screen.getBoundingClientRect();
+  for (const [side, at] of [["left", x], ["top", y]] as const) {
+    const moved = parseFloat(watch[side]) || 0, unmoved = (at - moved) * ratio;
+    if (Math.abs(at * ratio - Math.round(at * ratio)) > OFF_GRID_PX) watch[side] = `${(Math.round(unmoved) - unmoved) / ratio}px`;
+  }
+}
+
+function toggleExact() {
+  exact.ariaPressed = String(document.body.classList.toggle("exact"));
+  keepExact();
+}
+
+const SHORTCUTS: Record<string, () => void> = { m: toggleMute, o: toggleExact, e: toggleExpand, f: toggleFullscreen, p: picture, ...(Clip.supported && { r: () => void film() }), 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
 
 fullscreen.hidden = !document.fullscreenEnabled;
 byId("installs", HTMLParagraphElement).hidden = document.fullscreenEnabled || !matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: standalone)").matches;
@@ -645,6 +674,7 @@ for (const button of more.querySelectorAll("button")) button.addEventListener("c
 const icon = document.querySelector<HTMLImageElement>("#icon");
 if (icon) void homeScreenIcon(icon, look.background);
 document.addEventListener("fullscreenchange", fit);
+exact.addEventListener("click", toggleExact);
 expand.addEventListener("click", toggleExpand);
 fullscreen.addEventListener("click", toggleFullscreen);
 // A mouse click leaves focus on the button, where Enter and Space would press it again instead of the watch's Start.

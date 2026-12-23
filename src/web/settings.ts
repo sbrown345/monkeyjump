@@ -245,7 +245,21 @@ export function pageLinks({ get, watch, links = [] }: PageSettings, profile: Pro
   ];
 }
 
+const DARK_TEXT = "#16181b", LIGHT_TEXT = "#f1f3f5";
+
 export function readableOn(background: string): string {
   const [r, g, b] = [1, 3, 5].map((at) => (parseInt(background.slice(at, at + 2), 16) / 255) ** 2.2) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? "#16181b" : "#f1f3f5";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.18 ? DARK_TEXT : LIGHT_TEXT;
+}
+
+function mix(from: string, to: string, part: number): string {
+  return "#" + [1, 3, 5].map((at) => {
+    const [a, b] = [from, to].map((c) => parseInt(c.slice(at, at + 2), 16)) as [number, number];
+    return Math.round(a + (b - a) * part).toString(16).padStart(2, "0");
+  }).join("");
+}
+
+export function surround(background: string): { middle: string; edge: string } {
+  if (readableOn(background) === DARK_TEXT) return { middle: mix(background, DARK_TEXT, 0.08), edge: background };
+  return { middle: mix(background, "#000000", 0.3), edge: mix(background, "#000000", 0.62) };
 }

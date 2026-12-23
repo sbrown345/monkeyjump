@@ -14,7 +14,7 @@ The licences of the software and the font in this page are at its end.
 <meta property="og:type" content="website">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
-<meta name="theme-color" content="{{background}}">
+<meta name="theme-color" content="{{edge}}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -27,7 +27,7 @@ The licences of the software and the font in this page are at its end.
 html { touch-action: manipulation; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
 body {
-  background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif;
+  background: var(--page-edge); color: var(--fg); font: 15px/1.4 system-ui, sans-serif;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 [hidden] { display: none !important; }
@@ -38,7 +38,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 
 #page {
   position: relative; container: page / size; width: calc(100% - var(--dock-right, 0px)); height: calc(100vh - var(--dock-bottom, 0px)); height: calc(100dvh - var(--dock-bottom, 0px));
-  display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--bg), var(--fg) 8%), var(--bg) 70%);
+  display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, var(--page-middle), var(--page-edge) 75%);
 }
 #bar { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); }
 #icon { flex: none; width: 34px; height: 34px; margin-right: 4px; object-fit: contain; }
@@ -61,7 +61,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #links a:hover { background: var(--hover); }
 #links svg { width: .72em; height: .72em; margin-left: .45em; stroke-width: 1.5; opacity: .75; }
 #links .get { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-#bar :is(#mute, #second, #simulated)[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent); }
+#bar :is(#mute, #second, #simulated, #exact)[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent); }
 [aria-pressed="true"] .off, [aria-pressed="false"] .on { display: none; }
 #volume { flex: 0 20 130px; min-width: 60px; height: 44px; margin: 0 8px 0 2px; accent-color: var(--accent); cursor: pointer; }
 
@@ -82,7 +82,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   --screen: min(var(--most), 100cqw - 2 * (var(--side) + var(--gap) + var(--case)), (100cqh - 2 * var(--case) - var(--below)) * var(--shape));
   height: 100%; display: grid; grid-template-columns: minmax(var(--side), 1fr) auto minmax(var(--side), 1fr); gap: var(--gap); align-content: center; align-items: center;
 }
-.watch { grid-area: 1 / 2; position: relative; padding: var(--case); border-radius: calc(var(--screen) * .06 + var(--case)); background: linear-gradient(145deg, #4a4f57, #24272c 45%, #1b1d21); box-shadow: 0 18px 50px #0009, inset 0 0 0 1px #ffffff14; }
+.watch { grid-area: 1 / 2; position: relative; padding: var(--case); border-radius: calc(var(--screen) * .06 + var(--case)); --metal: calc(var(--screen) * .006 + 1px); background: #000; box-shadow: inset 0 1px 1px #ffffff30, 0 0 0 1px #000, 0 0 0 var(--metal) #5a6068, 0 0 0 calc(var(--metal) + 1px) #0b0c0e, 0 18px 50px #0009; }
 .play { isolation: isolate; }
 .pusher { --out: clamp(8px, var(--screen) * .028, 16px); position: absolute; z-index: -1; width: calc(2 * var(--out)); height: calc(var(--screen) * .13); padding: 0; translate: -50% -50%; border-radius: calc(var(--out) * .45); background: linear-gradient(90deg, #2b2e33 50%, #7d848e 82%, #555b64); box-shadow: 0 0 0 1px #0006; touch-action: none; transition: transform .06s; }
 .pusher::before { content: ""; position: absolute; inset: -8px -10px -8px 50%; }
@@ -233,6 +233,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .big #bar { justify-content: flex-end; }
 .big .play { --most: 100cqw; --case: 0px; }
 .big .watch { box-shadow: none; }
+.exact .play:not(:has(:is(.typing, .message):not([hidden]))) { --most: var(--exact); }
+.exact:not(.tight) .screen { image-rendering: pixelated; }
 .big .spot[data-side="left"] { left: 6px; translate: 0 -50%; }
 .big .spot[data-side="right"] { left: calc(100% - 6px); translate: -100% -50%; }
 .big .spot[data-side="top"] { top: 6px; translate: -50% 0; }
@@ -240,13 +242,13 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .big #page { --bg: #000; --fg: #f1f3f5; --muted: #b4b9c0; --raised: #1c1e21; --hover: #2b2e33; background: #000; color: var(--fg); }
 
 @container page (min-width: 761px) { #page:has(#simulate:not([hidden])) :is(#row, #stage, #hints) { margin-right: 362px; } }
-@container page (max-width: 810px) {
+@container page (max-width: 860px) {
   #bar { flex-wrap: wrap; }
   #bar h1 { flex: 1 1 0; }
   #links { margin: 0; }
   body:not(.big) #bar::after { content: ""; order: 1; flex: 0 0 100%; }
   body:not(.big) :is(#links, #mute) { order: 2; }
-  body:not(.big) :is(#volume, #restart, #picture, #record, #problem) { order: 3; }
+  body:not(.big) :is(#volume, #restart, #picture, #record, #exact, #problem) { order: 3; }
 }
 @container page ((max-width: 480px) or (max-height: 480px)) {
   body #bar { position: relative; z-index: 2; flex-wrap: nowrap; gap: 0; padding: calc(6px + env(safe-area-inset-top)) 6px 4px 14px; }
@@ -255,7 +257,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   #bar #expand, :is(#debug, #second, #simulated) span { display: none; }
   #bar #menu { display: grid; }
   #bar #debug { width: 44px; padding: 0; background: none; }
-  body :is(#mute, #links, #volume, #restart, #picture, #record, #problem) { order: 0 !important; }
+  body :is(#mute, #links, #volume, #restart, #picture, #record, #exact, #problem) { order: 0 !important; }
   #more { position: fixed; inset: calc(58px + env(safe-area-inset-top)) calc(8px + var(--dock-right, 0px) + env(safe-area-inset-right)) auto auto; width: min(290px, 100vw - 16px); max-height: calc(100dvh - 74px - env(safe-area-inset-top)); display: none; overflow: hidden auto; margin: 0; padding: 8px; border: 1px solid color-mix(in srgb, var(--fg), transparent 82%); border-radius: 16px; background: var(--raised); box-shadow: 0 14px 40px #000b; }
   #more:popover-open { display: grid; }
   #more #links { flex-wrap: wrap; margin: 0; padding: 6px 8px; }
@@ -320,11 +322,11 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   .play [data-key="light"].corner { grid-area: 1 / 1; z-index: 1; place-self: start; width: auto; min-width: 60px; min-height: 40px; padding: 4px 12px; font-size: 13px; }
   .corner small { display: none; }
   #tilt { grid-area: 2 / 2 / 4 / 3; place-self: center; margin: -10px; scale: .85; }
-  .big .play { --screen: min(100cqw, (100cqh - var(--below)) * var(--shape)); }
+  .big .play { --screen: min(var(--most), 100cqw, (100cqh - var(--below)) * var(--shape)); }
   .big .watch { margin-inline: -12px; }
 }
 @container seat (max-width: 480px) and (max-height: 480px) {
-  .play, .play:has([data-key]) { --below: 78px; --screen: min(100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape)); position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; padding: 0 12px; }
+  .play, .play:has([data-key]) { --below: 78px; --screen: min(var(--most), 100cqw - 2 * var(--case) - 24px, (100cqh - 2 * var(--case) - var(--below)) * var(--shape)); position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-content: center; padding: 0 12px; }
   .play .side { display: contents; }
   .play .watch { margin: 0 calc(50cqw - var(--screen) / 2 - var(--case) - 12px); }
   .play .side > * { flex: 1 1 0; width: auto; min-width: 0; max-width: none; min-height: 52px; padding: 4px 6px; translate: none !important; font-size: 13px; line-height: 1.2; }
@@ -381,6 +383,9 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
       <button id="record" aria-pressed="false" aria-label="Record a clip" title="Record a clip with sound (R)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="off" d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17"/><circle class="off" cx="12" cy="12" r="4.5"/><path class="on" d="M7 7h10v10H7z"/></svg>
         <span></span>
+      </button>
+      <button id="exact" aria-pressed="false" aria-label="1:1 pixels" title="Show each watch pixel as one pixel of this screen (O)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4.5 8 3-2v12M16 8l3-2v12M12 10h.01M12 15h.01"/></svg>
       </button>
       <button id="simulated" aria-pressed="false" aria-label="Simulate" title="Set what the watch measures and what the web answers" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4M9 14.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4"/></svg>
@@ -453,7 +458,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
     <p id="about">{{about}}</p>
     <p class="untried" hidden>⚠ The two watches talk over a simulated ANT radio. This hasn't been tried on two real watches.</p>
     <p class="touch"></p>
-    <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys" hidden><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
+    <p class="keys"><span id="sides"><kbd>←</kbd> <kbd>→</kbd> touch the left and right &nbsp; </span><span id="choose-keys" hidden><kbd>1</kbd> <kbd>2</kbd> choose the watch &nbsp; </span><span id="tilt-keys" hidden><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> tilt &nbsp; </span><span data-shortcut="p"><kbd>P</kbd> picture &nbsp; </span><span data-shortcut="r"><kbd>R</kbd> record &nbsp; </span><span data-shortcut="o"><kbd>O</kbd> 1:1 pixels &nbsp; </span><span data-shortcut="e"><kbd>E</kbd> expand &nbsp; </span><span data-shortcut="f"><kbd>F</kbd> full screen &nbsp; </span><span data-shortcut="m"><kbd>M</kbd> mute &nbsp; </span><kbd>-</kbd> <kbd>+</kbd> volume</p>
     <button id="show-keyboard" hidden></button>
     <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener noreferrer">monkeyjump</a> <svg class="slime" aria-hidden="true"><use href="#slime"/></svg></p>
   </div>

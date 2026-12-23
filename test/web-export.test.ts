@@ -28,7 +28,7 @@ import { boldParts } from "../src/web/bold.ts";
 import { keyLabels } from "../src/web/keyboard.ts";
 import { capsFor, fingerAt, pageKeys, placeOf, readKeyTarget, SIDES } from "../src/web/keys.ts";
 import { type Pose, poseOfPhone, Tilt } from "../src/web/motion.ts";
-import { checkSwipeButtons, highlightsOn, ownRoutes, parseControls, pictureUrl, readSettings, watchShop } from "../src/web/settings.ts";
+import { checkSwipeButtons, highlightsOn, ownRoutes, parseControls, pictureUrl, readSettings, surround, watchShop } from "../src/web/settings.ts";
 import type { Player } from "../src/web/player.ts";
 import { sharedPrg } from "./fixtures.ts";
 
@@ -290,6 +290,11 @@ test("web.json sets the page's words, links and colours, and a flag beats it", (
     ["More games", "https://games.example.com/", false, false],
   ]);
   expect(unpackApp(/<script id="mj-app"[^>]*>([^<]+)</.exec(html)![1]!).info.controls).toEqual({ up: "Hop", enter: "Fire" });
+});
+
+test("a dark page darkens around the watch, and a light one keeps its colour", () => {
+  expect(surround("#0f172a")).toEqual({ middle: "#0b101d", edge: "#060910" });
+  expect(surround("#ffffff").edge).toBe("#ffffff");
 });
 
 test("web.json says what is wrong with it", () => {

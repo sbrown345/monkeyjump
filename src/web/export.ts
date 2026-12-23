@@ -16,7 +16,7 @@ import { appFacts, usesAnt } from "./app-facts.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
 import { boldParts, withoutBold } from "./bold.ts";
-import { checkSwipeButtons, controlsOn, CURSOR_PX, DEFAULT_THEME, highlightsOn, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, watchShop } from "./settings.ts";
+import { checkSwipeButtons, controlsOn, CURSOR_PX, DEFAULT_THEME, highlightsOn, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, surround, watchShop } from "./settings.ts";
 
 export const LICENCES = readFileSync(join(import.meta.dir, "licenses.txt"), "utf8");
 const CARD = { width: 1200, height: 630, bezel: 0xff2a2d31, bezelPx: 14 };
@@ -288,7 +288,7 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
   ].map(([property, content]) => `<meta property="${property}" content="${escapeHtml(String(content))}">`).concat('<meta name="twitter:card" content="summary_large_image">').join("\n");
   const { background, accent } = { ...DEFAULT_THEME, ...page };
   const safeHex = (c: string, fallback: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : fallback);
-  const bg = safeHex(background, DEFAULT_THEME.background), acc = safeHex(accent, DEFAULT_THEME.accent);
+  const bg = safeHex(background, DEFAULT_THEME.background), acc = safeHex(accent, DEFAULT_THEME.accent), { middle, edge } = surround(bg);
   // The version keeps a browser from playing a new page with the app it cached for the old one.
   const beside = o.split ? builds.map(({ sim: { profile: { id } }, app }) => {
     const zip = Buffer.from(app, "base64"), name = `${basename(path).replace(/\.html?$/i, "")}-${id}.zip`;
@@ -316,8 +316,8 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
       const as = url === page.get ? ' class="get"' : url === watchShop(profile.name) ? ' class="shop"' : "";
       return sameSite(url, page.url) ? `<a href="${escapeHtml(url)}"${as}>${escapeHtml(text)}</a>` : `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"${as}>${escapeHtml(text)}${LEAVES}</a>`;
     }).join(""),
-    background: bg,
-    theme: `--bg: ${bg}; --fg: ${readableOn(bg)}; --accent: ${acc}; --on-accent: ${readableOn(acc)};${page.cursor ? ` --cursor: url("${page.cursor}") ${CURSOR_PX / 2} ${CURSOR_PX / 2}, crosshair;` : ""}`,
+    edge,
+    theme: `--bg: ${bg}; --fg: ${readableOn(bg)}; --page-middle: ${middle}; --page-edge: ${edge}; --accent: ${acc}; --on-accent: ${readableOn(acc)};${page.cursor ? ` --cursor: url("${page.cursor}") ${CURSOR_PX / 2} ${CURSOR_PX / 2}, crosshair;` : ""}`,
     size: String(o.split ? script.length : builds.reduce((sum, b) => sum + b.app.length, script.length)),
     files: JSON.stringify(o.split ? Object.fromEntries(beside.map(({ device, url, zip, sha256 }) => [device, { url, bytes: zip.length, sha256 }])) : null).replaceAll("<", "\\u003c"),
     apps: builds.map((b, i) => appScript(b, i, o.split)).join("\n"),
