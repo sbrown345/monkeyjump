@@ -14,7 +14,7 @@ const LISTED = 8;
 const COSTS_SHOWN = 8;
 const STUDY_EVERY_MS = 1000;
 const SLOW = 1.5;
-const INK = "#e3e3e3", QUIET = "#9aa0a6", LATE = "#f2c94c";
+const INK = "#e8edf6", QUIET = "#97a5bd", LATE = "#f2c94c", SLIME = "#a6e22e";
 
 export interface TimelineHooks {
   sim(): Simulator;
@@ -164,9 +164,9 @@ export class TimelineView {
     }
     worst.forEach((us, x) => { if (us) { const tall = Math.min(1, us / this.tallest) * (ALL_PX - 2); g.fillStyle = late[x] ? LATE : "#7d8590"; g.fillRect(x, ALL_PX - tall, 1, tall); } });
     const x = (this.view.from / end) * wide, w = Math.max(3, ((this.view.to - this.view.from) / end) * wide);
-    g.fillStyle = "#a8c7fa33";
+    g.fillStyle = `${SLIME}33`;
     g.fillRect(x, 0, w, ALL_PX);
-    g.strokeStyle = "#a8c7fa";
+    g.strokeStyle = SLIME;
     g.strokeRect(x + 0.5, 0.5, w - 1, ALL_PX - 1);
   }
 
@@ -190,7 +190,7 @@ export class TimelineView {
     }
     g.globalAlpha = 1;
     for (const [us, name] of [[33_333, "33 ms"], [16_667, "17 ms"]] as const) {
-      g.fillStyle = "#1f1f1fd0";
+      g.fillStyle = "#0f172ad0";
       g.fillRect(0, y(us) - 7, 38, 14);
       g.fillStyle = QUIET;
       g.fillText(name, 3, y(us) + 4);
@@ -214,7 +214,7 @@ export class TimelineView {
     const { from, to } = this.view, seen = this.hooks().inputs().filter((t) => t.atMs * 1000 >= from && t.atMs * 1000 <= to);
     seen.forEach(({ atMs, what }, i) => {
       const x = (atMs * 1000 - from) * k, next = seen[i + 1], room = (next ? (next.atMs * 1000 - from) * k : wide) - x - 6;
-      g.fillStyle = "#a8c7fa";
+      g.fillStyle = SLIME;
       g.fillRect(x, 0, 1, INPUTS_PX);
       if (g.measureText(what).width > room) return;
       g.fillStyle = INK;

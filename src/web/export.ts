@@ -19,7 +19,7 @@ import { boldParts, withoutBold } from "./bold.ts";
 import { checkSwipeButtons, controlsOn, CURSOR_PX, DEFAULT_THEME, highlightsOn, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, watchShop } from "./settings.ts";
 
 export const LICENCES = readFileSync(join(import.meta.dir, "licenses.txt"), "utf8");
-const CARD = { width: 1200, height: 630, background: 0xff15171a, bezel: 0xff2a2d31, bezelPx: 14 };
+const CARD = { width: 1200, height: 630, bezel: 0xff2a2d31, bezelPx: 14 };
 const DIGITS = "0123456789";
 // Google's Roboto, under the Apache licence. The other fonts Garmin installs are Garmin's, or changed by it.
 export const OPEN_FONT = /^Roboto(Condensed)?-(Regular|Medium|Bold|Italic)\.ttf$/;
@@ -182,8 +182,8 @@ export const inlineScript = (code: string) => code.replace(/<\/script/gi, "<\\/s
 
 const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function cardImage(sim: Simulator): Canvas {
-  const { width, height, background, bezel, bezelPx } = CARD;
+function cardImage(sim: Simulator, hex: string): Canvas {
+  const { width, height, bezel, bezelPx } = CARD, background = 0xff000000 + parseInt(hex.slice(1), 16);
   const shot = sim.screenshot(), card = new Canvas(width, height, false), raster = new Raster(card);
   raster.fillRect(0, 0, width, height, { color: background });
   const x = Math.round((width - shot.w) / 2), y = Math.round((height - shot.h) / 2);
@@ -323,7 +323,7 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, html);
   for (const { path: file, zip } of beside) writeFileSync(file, zip);
-  if (address) writeFileSync(cardPath, cardImage(sim).toPNG());
+  if (address) writeFileSync(cardPath, cardImage(sim, bg).toPNG());
   return { path, bytes: Buffer.byteLength(html), beside: beside.map((b) => b.path), ...(address && { card: cardPath }), devices: builds.map((b) => ({ id: b.sim.profile.id, name: b.sim.profile.name, bytes: b.app.length })), ...(first.watches && { watches: first.watches }), sourceFiles: first.sourceFiles, routes: o.link?.routes?.length ?? 0, hiddenTilt: first.hiddenTilt, ...(first.microphone && { microphone: first.microphone }),
     standIns: [...new Map(builds.flatMap((b) => b.standIns).map((s) => [`${s.font} ${s.drawnWith}`, s])).values()], garminFonts: [...new Set(builds.flatMap((b) => b.garminFonts))] };
 }
