@@ -54,6 +54,7 @@ Crashes print in Garmin's format (`Error:`, `Details:`, `Stack:` with file:line)
 |---|---|---|
 | `time` | `2026-03-29T00:59` (watch-local), `…Z` or `…+02:00`, or epoch seconds | `Time.now`, `today`, `getClockTime`, everything dated. Timers keep counting in watch time |
 | `timezone` | an IANA zone, like `Europe/London`; default `UTC` | `getClockTime` (with DST), `Gregorian.info`, `today`, the date complications |
+| `is24Hour` | `on` / `off` (default on) | `DeviceSettings.is24Hour` |
 | `location` | `lat,lon` in degrees; also sets `timezone` from it | Weather, sunrise and sunset complications, the GPS fix |
 | `gps` | `on` / `off` (default off) | `Position.getInfo`, `enableLocationEvents` (a fix each second), `Activity.Info.currentLocation` |
 | `battery`, `batteryInDays`, `charging` | number, number, `on` / `off` | `getSystemStats`, the battery complication |
@@ -116,8 +117,8 @@ Not measured on the watch, nor against Garmin's simulator:
 Without a flag, the watch has no phone, as before: web requests answer -104 `BLE_CONNECTION_UNAVAILABLE` after 300 ms. Connect one with:
 
 ```
-mj run app --phone                    # real HTTP: requests reach the network from your Mac
-mj run app --web routes.json          # answers from a file, nothing leaves the Mac
+mj run app --phone                    # real HTTP: requests reach the network from your computer
+mj run app --web routes.json          # answers from a file, nothing leaves your computer
 mj run app --web routes.json --phone  # the file first, the network for the rest
 mj run app --phone --allow-http       # let plain http:// through, e.g. a local dev server
 mj run app --lte                      # no phone: the watch's own LTE modem, real HTTP once it's up
@@ -154,7 +155,7 @@ What follows Garmin's simulator (`fixtures/web`, 69 lines that match it, run aga
 
 What only mj checks, because Garmin's simulator can't:
 
-- `makeImageRequest` downloads the image, shrinks it to `:maxWidth`/`:maxHeight` and reduces it to `:palette` (Floyd-Steinberg unless `IMAGE_DITHERING_NONE`) or to the screen's colours. PNG decodes directly, other formats through macOS `sips`. Garmin's simulator sends image requests to Garmin's image service (`api.gcs.garmin.com`, after a Garmin sign-in), which can't reach a local address, so mj warns about one. For images from a private server, use `makeWebRequest` with `OCTET_STREAM`.
+- `makeImageRequest` downloads the image, shrinks it to `:maxWidth`/`:maxHeight` and reduces it to `:palette` (Floyd-Steinberg unless `IMAGE_DITHERING_NONE`) or to the screen's colours. mj decodes PNG and JPEG itself. Other formats need macOS, where it uses `sips`. Garmin's simulator sends image requests to Garmin's image service (`api.gcs.garmin.com`, after a Garmin sign-in), which can't reach a local address, so mj warns about one. For images from a private server, use `makeWebRequest` with `OCTET_STREAM`.
 - `openWebPage` logs the page the phone would offer, `transmit` calls `onComplete`, `checkWifiConnection` answers "not available", and `DeviceSettings` shows the phone as connected.
 
 When a reply arrives is an estimate (`web.roundTrip` in `mj profile`, 1 s per request plus 100 µs a byte), not a measurement from the watch.
@@ -169,7 +170,7 @@ Guesses, not measured on the watch: `lte.connect`, `web.roundTrip.lte`, and that
 
 `Audio.Capture` records from `--mic voice.wav` (any rate, mono or stereo PCM WAV, resampled to the format the app asks for). Without it the microphone hears silence and mj warns. Each `start()` plays the file from its beginning. `onData` gets a ByteArray each time `:windowSize` bytes have been heard, in watch time. With `WINDOW_FILLED_STOP` that first window ends the capture (`onData`, then `onComplete`); with `WINDOW_FILLED_CONTINUE` it carries on until `stop()`, which hands over what was heard since the last window and then calls `onComplete`. It needs the `AudioInput` permission, which `mj lint` checks.
 
-Against a live server whose own delays are real (a bot that takes seconds to answer), add `--wall-clock`: watch time then never runs ahead of the wall clock, so a run lasts as long as it would on the watch and polls see the server's pace. Without it, watch time runs as fast as the Mac allows and a slow server looks slower than it is. It also starts the watch's date and time (`Time.now`, `getClockTime`) at the real time, where runs otherwise start at a fixed date so they repeat. A server that checks timestamps, such as signed requests, needs that.
+Against a live server whose own delays are real (a bot that takes seconds to answer), add `--wall-clock`: watch time then never runs ahead of the wall clock, so a run lasts as long as it would on the watch and polls see the server's pace. Without it, watch time runs as fast as your computer allows and a slow server looks slower than it is. It also starts the watch's date and time (`Time.now`, `getClockTime`) at the real time, where runs otherwise start at a fixed date so they repeat. A server that checks timestamps, such as signed requests, needs that.
 
 `Audio.Output.play` takes a `StreamingAudioSource` subclass or a `DynamicAudioSource` as well as a resource. A stream calls `onReadyForData(freeSpace)` when it starts and again each time its buffer falls to half, `append` takes what fits and returns how much, and playback drains the buffer at the format's byte rate (a WAV header in the first bytes counts as the format when there's no `:format`). It stops once `end()` was called and the buffer is empty, and waits, with a note, when it runs dry. `mj record --audio` plays both kinds.
 

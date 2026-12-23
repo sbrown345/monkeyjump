@@ -55,7 +55,7 @@ When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, 
 
 ## In Docker or CI
 
-This image has Java, Bun, mj and what Garmin's simulator needs. Garmin's SDK, device files and fonts are copied in from your own SDK Manager folder, so install those first ([Quick start](../README.md#quick-start)). Save this as `Dockerfile` in an empty folder:
+This image has Java, Bun, mj and what Garmin's simulator needs. Garmin's SDK, device files and fonts are copied in from your own SDK Manager folder, so install those first ([Set up the CLI](../README.md#set-up-the-cli-and-coding-agent)). Save this as `Dockerfile` in an empty folder:
 
 ```dockerfile
 FROM oven/bun:1.5.0 AS bun

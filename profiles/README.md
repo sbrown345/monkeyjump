@@ -5,7 +5,8 @@ Each `<device>.json` holds what one real watch was measured to do, on the firmwa
 | File | What it is |
 |---|---|
 | `fenix9pro51mm.json` | The current profile. The simulator uses it. |
-| `fenix9pro51mm.firmware-6.74.json` | The same watch on its earlier firmware 6.74, kept to compare. The simulator never reads it, and its numbers are out of date. |
+| `fenix9pro51mm.firmware-6.74.json`, `fenix9pro51mm.firmware-7.22.json` | The same watch on earlier firmware, kept to compare. The simulator never reads them, and their numbers are out of date. |
+| `scaling.json` | How much faster or slower other watches are in WristBench, for scaling borrowed costs. |
 | `samples/` | Logs that single costs are fitted from. Each file names its device and firmware. |
 
 `mj lab read` and `mj probe read` write the profiles. Don't edit the numbers by hand.

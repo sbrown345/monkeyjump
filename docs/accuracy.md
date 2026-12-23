@@ -6,7 +6,7 @@ What mj models, how close it gets, and how to measure a real watch.
 
 **Runs the real bytecode.** The loader reads Garmin's `.prg` format and runs all 77 opcodes. Release builds work too: names come from `<app>.prg.debug.xml`, plus an API symbol table taken from a debug build once per SDK. The basic fixture's output matches Garmin's simulator line for line (`fixtures/basic/expected-garmin.txt`).
 
-**Watch time, not Mac time.** Each callback advances a virtual clock by weighted bytecodes plus the cost of every native call. Costs live in `src/sim/profile.ts`, and each one says whether it was measured on the watch or is an estimate. `perf` prints frame times, a per-API breakdown, the slowest source lines, and what share of the frame rests on estimates.
+**Watch time, not computer time.** Each callback advances a virtual clock by weighted bytecodes plus the cost of every native call. Costs live in `src/sim/profile.ts`, and each one says whether it was measured on the watch or is an estimate. `perf` prints frame times, a per-API breakdown, the slowest source lines, and what share of the frame rests on estimates.
 
 **Watch limits.** 466x466 round RGB565 screen. 240,000-bytecode watchdog per callback, the number from the device's `simulator.json`. 768 KiB SDK watch app limit (the [watch profile](../profiles/fenix9pro51mm.json) reports 781,976 bytes available), 50 ms fastest timer, 3 timers, one sensor listener with a period of at least 1 s, one sound source, and any sound playing (an effect, music or a silent clip) slowing the app by about 17%. Missing APIs follow `api.mir` `minSdk` at the chosen `--ciq` level, so `has` checks answer the way an older watch would.
 
@@ -73,9 +73,9 @@ What they showed in November 2026, against a watch on firmware 6.74 and with the
 - Ortho3D's Sniper, TrisModels and udoom call `drawBitmap2` on 8-bit paletted resources, so the simulator predicted crashes. udoom crashed on the watch at the predicted line, UDoomView.mc:906, with the same three-frame stack. A paletted resource is fine as a `BitmapTexture`: the probe filled with one, and udoom built its sky texture from one.
 - monkey-react's frames are 80–90% `println`.
 
-`println` costs about 6 ms when the app's log file (`GARMIN/Apps/LOGS/<APP>.TXT`) exists (firmware 7.22), and about 2 ms when it doesn't (MJ Print, firmware 6.74). `mj device push` creates the log file, so the simulator assumes it; `--no-log-file` times a released app instead.
+`println` costs about 6 ms when the app's log file (`GARMIN/Apps/LOGS/<APP>.TXT`) exists (firmware 8.26), and about 2 ms when it doesn't (MJ Print, firmware 6.74). `mj device push` creates the log file, so the simulator assumes it; `--no-log-file` times a released app instead.
 
-**Language edge cases.** `fixtures/semantics` runs ~70 edge cases taken from the Connect IQ docs and compares each line with Garmin's simulator. Fixing the misses changed:
+**Language edge cases.** `fixtures/semantics` runs edge cases, many taken from the Connect IQ docs, and compares each line with Garmin's simulator. Fixing the misses changed:
 
 - `substring` with negative or reversed indices
 - `toNumber` overflow (null)
@@ -88,7 +88,7 @@ What they showed in November 2026, against a watch on firmware 6.74 and with the
 - `drawBitmap2` source rectangles outside the bitmap (`InvalidValueException`)
 - `Selectable.setState` with an unknown state
 
-All 73 lines now match, and the test suite checks them.
+The test suite checks every line (356 in December 2026).
 
 ### The SDK's sample apps
 
@@ -188,7 +188,7 @@ What it measures:
 
 | Suite | Tests |
 | --- | --- |
-| Timing loops (128) | bytecode by opcode class (locals, fields, module vars, arrays, dicts, calls, `new`, string concat, Long/Double maths); every Dc call at several sizes, with and without anti-aliasing, alpha, textures, clipping and blend modes; resource vs buffered bitmaps; `drawBitmap2` with transform, tint, bilinear and sub-rects (sprite-stack slices); 2× and 3× upscales; cached text bitmaps vs `drawText`; drawing into a BufferedBitmap; system calls (sensors, storage, clock, `loadResource`, println) |
+| Timing loops (about 700) | bytecode by opcode class (locals, fields, module vars, arrays, dicts, calls, `new`, string concat, Long/Double maths); every Dc call at several sizes, with and without anti-aliasing, alpha, textures, clipping and blend modes; resource vs buffered bitmaps; `drawBitmap2` with transform, tint, bilinear and sub-rects (sprite-stack slices); 2× and 3× upscales; cached text bitmaps vs `drawText`; drawing into a BufferedBitmap; system calls (sensors, storage, clock, `loadResource`, println) |
 | One-off | memory per object, array slot, string, dict entry and Long; font heights and widths for every font; `getTimer` resolution; `Sensor.getInfo` with sensors on and off; tone and vibrate blocking, back-to-back tones; storage of large and non-serialisable values; number formatting edge cases |
 | Async | 50 ms and 10 ms timers, a one-shot timer, timers while the CPU is busy, `requestUpdate` latency, chained-frame rate (empty and with drawing), sensor listener batches, period 0, a second listener; WAV effect start cost and state callbacks; music start, resume mid-file, how much playback slows bytecode, stop |
 | Cards (8) | anti-aliasing, alpha, texture anchoring, `drawBitmap2` options, blend modes, fonts, shapes, clip and justification. `mj probe cards` renders the same cards here (`out/cards/`) to compare with a photo of the watch |

@@ -8,7 +8,7 @@ Everything below was checked on the fenix 9 Pro over MTP on 2026-12-06 by pullin
 | --- | --- | --- | --- |
 | `Application.Storage` | `GARMIN/Apps/DATA/<APP>.DAT` and `.IDX` | No. The watch encrypts it: two apps' `.DAT` files start with the same 8-byte header (`70 11 94 7e 00 00 00 04`), then bytes with no readable text (7.99 bits of entropy per byte over one app's 21 KB) | **The only place for them** |
 | Properties and settings | `GARMIN/Apps/SETTINGS/<APP>.SET` | Yes, plain: a test app's `.SET` shows its server URL as text. The owner can also change settings from Garmin Connect on the phone | Never |
-| Constants in the source | The PRG | Yes: a PRG is plain bytecode and data. It sits in `GARMIN/Apps` until the watch installs it at the next unplug, and in `bin/` or `out/` on the Mac | At most one bootstrap key, once (below) |
+| Constants in the source | The PRG | Yes: a PRG is plain bytecode and data. It sits in `GARMIN/Apps` until the watch installs it at the next unplug, and in `bin/` or `out/` on the computer that built it | At most one bootstrap key, once (below) |
 | `System.println` | `GARMIN/Apps/LOGS/<APP>.TXT` | Yes, plain text. Crash reports in `CIQ_LOG.TXT`/`.BAK` are plain too, with file, line and function | Never, not even in a debug build |
 
 Installed apps leave `GARMIN/Apps`, and the installed copy isn't visible over MTP. Storage is erased when the app is deleted from the watch, so a design that keeps a key there needs a way to get a new one (pair again, or a new USB key).

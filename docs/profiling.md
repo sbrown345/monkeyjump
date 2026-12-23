@@ -92,7 +92,7 @@ Commit the generated baseline with the app. Keep the device and compiler setting
 From the probe and the compiler's output:
 
 - **`switch` costs a method call per case.** The compiler turns each `case` into `k.equals(i)`. On the watch, reaching the 20th of 20 cases takes 174 µs, against 85 µs for an if/else chain and 63–65 µs for a dictionary or array of methods. The 1st case takes 35 µs, so a short switch is fine.
-- **`drawText` is per glyph:** about 350 µs plus 170 per non-space character. Static text drawn into a BufferedBitmap once and blitted costs about 260 µs instead of 2 ms for 10 characters.
+- **`drawText` is per glyph:** about 380 µs plus 190 per non-space character. Static text drawn into a BufferedBitmap once and blitted costs about 260 µs instead of 2 ms for 10 characters.
 - **Enums and `const`s are free in an optimised build and lookups in an unoptimised one.** With today's default optimisation, `MY_ENUM`, `Graphics.COLOR_RED` and `Module.CONST` become literal numbers. With `-O 0` each one is a `find` or `findfield` lookup, about 9–11 µs on the watch. A global `var` is always looked up. The probe's `scope.*` tests time a local, an instance field, a bare global, `$.global`, a module variable and a class static against each other.
 - **`drawBitmap2` refuses paletted resources**, and the compiler palettes bitmaps by default. Set `automaticPalette="false"`.
 - **`println` costs about 6 ms with a log file and about 2 ms without** (the second on firmware 6.74). Take debug prints out of hot paths.

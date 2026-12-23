@@ -59,8 +59,8 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  --tilt puts a tilt control beside the watch.
                                                  --device ID,ID… builds the app for each of them and adds
                                                  a menu to pick one (--try for one manifest.xml lacks).
-                                                 --web F.json puts canned web replies in the page, and
-                                                 and --web routes.json gives mocked web replies. --debug adds
+                                                 --web routes.json answers the app's web requests from that
+                                                 file (a page never uses the internet). --debug adds
                                                  DevTools to the page, with the app's source and its
                                                  (:test) functions in it; --tests also runs them at once,
                                                  and --debug --no-source leaves both out.
@@ -110,7 +110,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
   mj profile                                     show the device hardware, buttons, cost table and where each number came from
   mj similar <deviceId> [--json]                 nearest installed watches to an uninstalled Garmin device id
   mj device <wait|ls|pull|put|touch|del|logs|crashes|push|installed>  USB/MTP access to the watch (see docs/commands.md)
-  mj probe <build|push|read>                     measure real per-call costs on the watch
+  mj probe <build|push|read|compare|sim|cards>   measure real per-call costs on the watch (see docs/commands.md)
   mj lab plan|build|push|read [ids] [--crash]    every watch experiment in one batch (probe, RayCrawl,
                                                  MJ Risk with --crash); --device ID for another watch;
                                                  build checks an app without the watch (MJ Speed);
@@ -182,7 +182,7 @@ run options:
                       during a run. Keys: docs/scripting.md "Watch state"
   --peer APP          run another watch beside this one (repeatable), sharing its ANT radio;
                       "2: press enter" sends a step to it, and shot puts the watches side by side
-  --no-log-file       time println as a released app does (no LOGS/<APP>.TXT): ~2 ms, not ~7.8
+  --no-log-file       time println as a released app does (no LOGS/<APP>.TXT): ~2 ms, not ~6
   --timeline t.jsonl  record the run's timeline (as timeline on) and write it as JSON lines
   --trace t.json      export a Chrome trace: every frame, callback and input, plus calls,
                       draws and screenshots for the slowest 24 frames, and the findings

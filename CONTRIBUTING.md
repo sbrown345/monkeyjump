@@ -62,15 +62,22 @@ src/session.ts script steps
 src/app        mj new, mj doctor, an app's manifest and watch
 src/prg        PRG reader, debug-xml symbols, disassembler
 src/vm         values and the bytecode interpreter
+src/api        what the SDK declares, and which APIs mj stubs
+src/build      runs monkeyc and keeps it warm, signing key
 src/toybox     Lang, System/Math/Timer/Time/Sensor/Audio, Graphics, WatchUi/Application
 src/gfx        canvas, PNG, rasteriser, TTF text
 src/sim        simulator (clock, events, input, frames), device profile, resources
 src/web        the page mj web exports, its DevTools (debug/), and stand-ins for Node's modules in it
 src/lint       static checks          src/device   MTP          src/tools   diff, probe CLI
 src/probe      probe suites, app generator, fit
+src/lab        mj lab: experiments on a real watch
+src/types      types for packages without their own
 skills/monkeyjump  the agent skill for working on an app with mj
-fixtures/      basic (language self-test), hazards (every watch trap in one app), leaks (what frees memory)
-tools/mtp.py   libmtp front end
+fixtures/      small test apps, such as basic (language self-test), hazards (every watch trap in one app), leaks (what frees memory)
+lab, probe*    apps that measure a real watch
+profiles       what each watch was measured to do
+demos          example apps            docs         the reference pages       test         the test suite
+tools          scripts, such as mtp.py (libmtp front end) and simspeed.ts
 ```
 
 ## Speeding up the simulator
