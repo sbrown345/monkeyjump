@@ -22,6 +22,8 @@ Swipe left or press **DOWN** to advance. Swipe right or press **UP** to go back.
 
 Slipstream shares its renderer with [Starwake](https://github.com/sbrown345/starwake). The watch accepts a paletted sky in `drawScaledBitmap`, but rejects paletted buffers in `drawBitmap2` ([watch measurements](../../WATCH-PERF.md#drawbitmap2-by-source-format-at-wristdooms-chunk-sizes)). Each gate uses a full-colour texture with a separate tint. The closest six gates use the 248-pixel version. The rest use a 62-pixel version that averages each block of 16 pixels by opacity. The ship keeps its own colours.
 
+The **How it works** tab in DevTools takes the open scene apart: the numbers and colour wheels behind the black hole, the jellyfish's strips, the order of the pearls, or the tunnel from above. Run `mj web demos/afterglow out/afterglow.html --build --debug`, open the page and press **DevTools**.
+
 ## Build and replay
 
 Run these commands from the repository root. The generated art and curve tables are checked in. Run `bun demos/afterglow/bake.ts` to regenerate them.
