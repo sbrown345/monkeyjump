@@ -29,7 +29,7 @@ The close-up combines the pigment and highlights in a small buffer before scalin
 
 ## See how it works
 
-Run `mj web demos/atelier-lab out/atelier-lab.html --build --debug`, open the page and press **DevTools**. The **Layers** tab pulls the pagoda's four cut-outs apart and shows how far each one slides. In the painting it shows the 8 groups of brush strokes and which of them the light is catching.
+Run `mj web demos/atelier-lab out/atelier-lab.html --build --debug`, open the page and press **DevTools**. The **How it works** tab pulls the pagoda's four cut-outs apart and shows how far each one slides. In the painting it shows the 8 groups of brush strokes and which of them the light is catching.
 
 ## Reproduce the recording
 

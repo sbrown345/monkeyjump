@@ -120,7 +120,7 @@ function paint(ctx, { layers, relief, ink, rows, split, isolated }, px) {
 }
 
 export default [{
-  name: "Layers",
+  name: "How it works",
   size: () => [WIDE, TALL],
   draw(ctx, { view }, px) {
     ctx.fillStyle = "#0d0917";

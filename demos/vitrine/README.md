@@ -14,7 +14,7 @@ The debug build (`MJ Vitrine Debug`) prints a `#V frame= work= quads= draws= mod
 
 ## See its faces
 
-Run `mj web demos/vitrine out/vitrine.html --build --debug`, open the page and press **DevTools**. The **Faces** tab pulls the model apart, shows from behind which faces the watch leaves out, and lists every picture the model is made of. After a rebake, copy the new numbers from `source/Chest.mc` and `source/Models.mc` into `devtools.js`.
+Run `mj web demos/vitrine out/vitrine.html --build --debug`, open the page and press **DevTools**. The **Faces** tab pulls the model apart, shows from behind which faces the watch leaves out, and lists every picture the model is made of. After a rebake, run `bun demos/vitrine/faces.ts` to copy the new faces into `devtools.js`.
 
 ## Build and record
 
