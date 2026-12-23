@@ -8,9 +8,10 @@ import { sharedPrg } from "./fixtures.ts";
 
 const APP = join(import.meta.dir, "..", "fixtures", "verify");
 const CLI = join(import.meta.dir, "..", "src", "cli.ts");
+const HUNG_SECS = 100;
 let prg = "";
-const run = (o: { actions: string[]; specFile?: string; walkLength?: number }): Promise<VerifyReport> =>
-  verify({ prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, ...o });
+const run = (o: { actions: string[]; specFile?: string; depth?: number; walkLength?: number; maxWalks?: number }): Promise<VerifyReport> =>
+  verify({ prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: HUNG_SECS, ...o });
 
 beforeAll(() => {
   prg = sharedPrg("fixtures/verify");
@@ -24,7 +25,7 @@ test("searches every input order until no state is new", async () => {
 });
 
 test("finds the crash and its shortest script", async () => {
-  const r = await run({ actions: ["press up", "press down", "wait 100ms"], walkLength: 0 });
+  const r = await run({ actions: ["press up", "press down", "wait 100ms"], depth: 3, walkLength: 0 });
   const crash = r.findings.find((f) => f.kind === "crash")!;
   expect(crash.where).toContain("Vault.mc");
   expect(crash.steps).toHaveLength(3);
@@ -33,7 +34,7 @@ test("finds the crash and its shortest script", async () => {
 });
 
 test("a walk's broken rule shrinks to the step that breaks it", async () => {
-  const r = await run({ actions: ["press up", "swipe left", "wait 100ms"], specFile: specFor(APP, join(APP, "invariants.ts")), walkLength: 20 });
+  const r = await run({ actions: ["press up", "swipe left", "wait 100ms"], specFile: specFor(APP, join(APP, "invariants.ts")), depth: 0, walkLength: 20, maxWalks: 4 });
   expect(r.findings.find((f) => f.kind === "invariant")).toMatchObject({ title: "the dial shows 0 to 3", steps: ["swipe left"] });
   expect(r.ok).toBe(false);
 });
@@ -43,13 +44,13 @@ test("invariants.ts is not loaded automatically without --spec", () => {
 });
 
 test("memory an app can never get back fails the run", async () => {
-  const r = await verify({ prg: sharedPrg("fixtures/leaks"), sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["wait 3s"], depth: 2, walkLength: 0 });
+  const r = await verify({ prg: sharedPrg("fixtures/leaks"), sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: HUNG_SECS, actions: ["wait 3s"], depth: 2, walkLength: 0 });
   expect(r.findings.some((f) => f.kind === "leak" && f.title.startsWith("Page.delegate -> PageDelegate.page -> Page"))).toBe(true);
   expect(r.ok).toBe(false);
 });
 
 test("--boost reaches the runs and the script that repeats a finding", () => {
-  const r = Bun.spawnSync(["bun", join(import.meta.dir, "..", "src", "cli.ts"), "verify", prg, "--spec", join(APP, "invariants.ts"), "--boost", "pool=3M", "--secs", "3", "--jobs", "2", "--json", "--out", join(tmpdir(), "mj-verify-boost.json")]);
+  const r = Bun.spawnSync(["bun", join(import.meta.dir, "..", "src", "cli.ts"), "verify", prg, "--spec", join(APP, "invariants.ts"), "--boost", "pool=3M", "--secs", String(HUNG_SECS), "--depth", "1", "--walk", "0", "--jobs", "2", "--json", "--out", join(tmpdir(), "mj-verify-boost.json")]);
   const report = JSON.parse(r.stdout.toString()) as VerifyReport;
   expect(report.boost).toBe("pool=3M");
   expect(report.peak?.poolLimit).toBe(3 * 1048576);
@@ -63,7 +64,7 @@ test("a rule sees an object by its class", async () => {
 });
 
 test("an app that stops drawing is reported and doesn't fail the run", async () => {
-  const r = await run({ actions: ["press up", "swipe right"], walkLength: 20 });
+  const r = await run({ actions: ["press up", "swipe right"], depth: 0, walkLength: 20, maxWalks: 4 });
   expect(r.findings.find((f) => f.kind === "frozen")?.steps).toEqual(["swipe right"]);
   expect(r.ok).toBe(true);
 });

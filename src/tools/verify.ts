@@ -21,6 +21,7 @@ export interface VerifyOptions {
   actions?: string[];
   depth?: number;
   walkLength?: number;
+  maxWalks?: number;
   secs?: number;
   jobs?: number;
   seed?: number;
@@ -159,7 +160,7 @@ export async function verify(o: VerifyOptions): Promise<VerifyReport> {
     const length = o.walkLength ?? 40;
     if (length > 0) {
       await pool.run(
-        () => (performance.now() < t0 + budgetMs ? { kind: "walk", seed: seed * 1_000_003 + walks.count++, length } : undefined),
+        () => (walks.count < (o.maxWalks ?? Infinity) && performance.now() < t0 + budgetMs ? { kind: "walk", seed: seed * 1_000_003 + walks.count++, length } : undefined),
         (r) => {
           if (r.kind !== "walk") return;
           walks.steps += r.steps.length;
