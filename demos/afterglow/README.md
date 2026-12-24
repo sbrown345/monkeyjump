@@ -1,6 +1,8 @@
 # Afterglow
 
-Four interactive graphics demos for the 51 mm fēnix 9 Pro. The first one starts as soon as you open the app.
+> **Tech demo.** **Purpose:** Prove that a black hole, a swimming jellyfish, a shape-changing knot and a tunnel of light can each run smoothly on a fēnix 9 Pro. **Goal:** Make each scene answer a tap, with 95% of frames within 33.3 ms.
+
+The first of the four scenes starts as soon as you open the app.
 
 <p align="center">
   <img src="../../assets/sun-eater.png" width="24%" alt="Sun Eater">

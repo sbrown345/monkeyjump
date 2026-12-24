@@ -1,6 +1,6 @@
 {
   "title": "Sunflower",
-  "about": "A lamp circles a painting, and the raised paint catches its light.",
+  "about": "Tech demo: a lamp circles a painting, and the raised paint catches its light.",
   "controls": {
     "up": "Lamp top left",
     "down": "Lamp bottom right",
