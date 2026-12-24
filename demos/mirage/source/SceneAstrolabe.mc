@@ -6,6 +6,7 @@ class SceneAstrolabe {
     private var mW as Number;
     private var mH as Number;
     private var mSea as Graphics.BufferedBitmap?;
+    private var mFine as Graphics.BufferedBitmap?;
     private var mAirship as Graphics.BufferedBitmap?;
     private var mShrine as Graphics.BufferedBitmap?;
     private var mSky as Graphics.BufferedBitmap?;
@@ -39,6 +40,7 @@ class SceneAstrolabe {
 
     function load() as Void {
         mSea = MirageUtil.loadBuf(Rez.Drawables.AstroSea, 224, 224);
+        mFine = MirageUtil.loadBuf(Rez.Drawables.AstroSeaFine, 224 * FINE_TIMES, 224 * FINE_TIMES);
         mAirship = MirageUtil.loadBuf(Rez.Drawables.AstroAirship, 64, 64);
         mShrine = MirageUtil.loadBuf(Rez.Drawables.AstroShrine, 233, 233);
         mSky = MirageUtil.loadBuf(Rez.Drawables.SkyAstrolabe, 1, 128);
@@ -54,6 +56,7 @@ class SceneAstrolabe {
 
     function unload() as Void {
         mSea = null;
+        mFine = null;
         mAirship = null;
         mShrine = null;
         mSky = null;
@@ -156,7 +159,7 @@ class SceneAstrolabe {
 
         dc.drawScaledBitmap(cx.toNumber() - 64, horI - 62, 128, 128, mGlowSun as Graphics.BufferedBitmap);
 
-        mode7.draw(dc, sea, w, horY, mCamX, mCamY, camH, mYaw, focal, 0.0);
+        mode7.draw(dc, sea, mFine, w, horY, mCamX, mCamY, camH, mYaw, focal, 0.0);
 
         dc.drawScaledBitmap(-24, horI - 24, w + 48, 64, mGlowWarm as Graphics.BufferedBitmap);
 

@@ -31,6 +31,9 @@ class MirageUtil {
     }
 }
 
+const FINE_TIMES = 3;
+const DETAIL_FLICKERS_BELOW = 1.0;
+
 class Mode7Plane {
     private var mXf as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mOpts as Dictionary;
@@ -62,7 +65,7 @@ class Mode7Plane {
         }
     }
 
-    function draw(dc as Graphics.Dc, map as Graphics.BufferedBitmap, w as Number, horY as Float,
+    function draw(dc as Graphics.Dc, map as Graphics.BufferedBitmap, fine as Graphics.BufferedBitmap?, w as Number, horY as Float,
                   camX as Float, camY as Float, camH as Float, yaw as Float, focal as Float, bank as Float) as Void {
         var cx = w * 0.5;
         var fwdX = Math.cos(yaw).toFloat();
@@ -100,9 +103,14 @@ class Mode7Plane {
             var ax = cx - sr * dy;
             var ay = horY + cr * dy;
             xf.setMatrix([a, b, ax - a * u0 - b * v0, c, d, ay - c * u0 - d * v0]);
+            var ground = map;
+            if (fine != null && sZ > DETAIL_FLICKERS_BELOW) {
+                ground = fine;
+                xf.scale(1.0 / FINE_TIMES, 1.0 / FINE_TIMES);
+            }
             opts[:tintColor] = tintArr[i];
             dc.setClip(0, y0, w, y1 - y0);
-            dc.drawBitmap2(0, 0, map, opts);
+            dc.drawBitmap2(0, 0, ground, opts);
         }
         dc.clearClip();
     }

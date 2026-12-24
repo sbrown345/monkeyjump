@@ -1,6 +1,8 @@
 # MJ Mirage
 
-MJ Mirage is a four-scene graphics showcase for the Garmin fenix 9 Pro, pairing image-generated artwork with watch-calibrated sprite, affine-strip, and GPU blend-mode techniques from [WATCH-PERF.md](../../WATCH-PERF.md).
+> **Tech demo.** **Purpose:** Show that painted pictures, bent and layered by the watch, can make four kinds of game scene: a flight, an adventure game, a world map with a room to enter, and a small stage. **Goal:** Keep each scene looking painted while it moves and answers you, at about 30 frames a second.
+
+The artwork is image-generated. The sprite, affine-strip and blend-mode techniques come from [WATCH-PERF.md](../../WATCH-PERF.md).
 
 ## Scenes
 
@@ -22,7 +24,9 @@ The **How it works** tab in DevTools shows the trick of the open scene. For a fl
 
 ## Artwork
 
-The painted art is AI-generated: every image `bake.ts` loads from `out/mirage-raw/*.jpg` (the Cloudwing map, plane and lighthouse; the noir room, foreground, detective and portrait; the astrolabe sea, airship and shrine; the diorama floor, wall and hero). `bake.ts` resizes and keys those, and draws the glows, shadows, skies, rings and masks itself. The source JPGs aren't in the repo, only the baked PNGs, so `bake.ts` reruns only where they exist.
+The painted art is AI-generated: every image `bake.ts` loads from `out/mirage-raw/*.jpg` (the Cloudwing map, plane and lighthouse; the noir room, foreground, detective and portrait; the astrolabe sea, airship and shrine; the diorama floor, wall and hero). `bake.ts` resizes and keys those, and draws the glows, shadows, skies, rings and masks itself. `bake.ts` makes the two flying scenes' ground 224 pixels wide, which blurs up close. [`detail.py`](detail.py) makes a copy three times as wide, filling in fine detail from similar parts of the same picture. The watch uses that copy for the nearer strips. Run `uv run demos/mirage/detail.py` after `bake.ts`.
+
+The source JPGs aren't in the repo, only the baked PNGs, so `bake.ts` reruns only where they exist.
 
 ## Build and record
 
