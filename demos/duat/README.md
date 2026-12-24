@@ -1,6 +1,6 @@
 # Duat
 
-A first-person tomb crawler: a complete game on the [RayCrawl](../raycrawl) renderer. It has doors, keyed seals, sliding secret walls, three kinds of demon with their own attacks, pickups, a HUD, and title, pause, death and stats screens. All art is drawn in code when the game loads, so it needs no image files.
+A first-person tomb crawler: a complete game on the [RayCrawl](../raycrawl) renderer. It has doors, keyed seals, sliding secret walls, three kinds of demon with their own attacks, pickups, a HUD, and title, pause, death and stats screens. All art is drawn in code when the game loads, so it needs no image files. The pause menu turns sound and vibration on or off.
 
 ## What to read
 
@@ -9,6 +9,8 @@ A first-person tomb crawler: a complete game on the [RayCrawl](../raycrawl) rend
 | [`source/Duat.mc`](source/Duat.mc) | The view: walls drawn as column slices (`drawWalls`), sprites clipped against a per-column depth buffer (`drawSprites`), the weapon and HUD, and detail levels that change the column width (`setDetail`). |
 | [`source/Art.mc`](source/Art.mc) | Every texture and sprite drawn into `BufferedBitmap`s, one piece per frame (`step`), so loading never runs long enough to trip the watchdog. |
 | [`source/World.mc`](source/World.mc) | Movement, collision, doors, secret walls, demons and pickups, also loaded a step at a time. |
+| [`source/Sound.mc`](source/Sound.mc) | One effect at a time: the most important one of each frame, and a silent clip that keeps the audio output awake between them, because the first sound after about two seconds of quiet stalls the watch. |
+| [`sounds.ts`](sounds.ts) | Makes the WAV files in `resources/audio`: `bun demos/duat/sounds.ts`. |
 | [`source/Level.mc`](source/Level.mc) | The level as rows of characters. |
 | [`source/Controls.mc`](source/Controls.mc) | Control presets saved in app storage. |
 | [`devtools.js`](devtools.js) | A **Map** tab for the DevTools of `mj web demos/duat out/duat.html --debug`: the whole level, with you, every demon and every door on it. |

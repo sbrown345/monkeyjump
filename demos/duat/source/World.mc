@@ -213,12 +213,17 @@ class World {
     var mVibe = true;
     var mSeed = 1;
     var mHurtSeq = 0;
+    var mCue = S_NONE;
 
     function initialize() {}
 
     function rnd(n) {
         mSeed = (mSeed * 1103515245 + 12345) & 0x7FFFFFFF;
         return (mSeed >> 8) % n;
+    }
+
+    function cue(s) {
+        if (s > mCue) { mCue = s; }
     }
 
     function say(s) {
@@ -665,7 +670,12 @@ class World {
 
     function openDoor(d) {
         var s = mDSt[d];
-        if (s == 0 || s == 3) { mDSt[d] = 1; }
+        if (s == 0 || s == 3) {
+            mDSt[d] = 1;
+            var dx = mDX[d] + 0.5 - mPx;
+            var dy = mDY[d] + 0.5 - mPy;
+            if (dx * dx + dy * dy < 36.0) { cue(S_DOOR); }
+        }
         else if (s == 2) { mDT[d] = 4.0; }
     }
 
@@ -717,6 +727,7 @@ class World {
         mSecrets++;
         mScore += 500;
         say("A secret passage!");
+        cue(S_DOOR);
     }
 
     function stepPushwall(dt) {
@@ -767,6 +778,7 @@ class World {
         if (mAmmo > 99) { mAmmo = 99; }
         say(ITEM_MSG[k]);
         mGlow = 0.18;
+        cue(S_PICKUP);
         hide(t);
         if (mItem[t.cell] == t) { mItem[t.cell] = null; }
     }
@@ -779,11 +791,13 @@ class World {
         if (mWeap == W_KHOPESH) {
             mAtk = 0.25;
             mFireCool = 0.45;
+            cue(S_SWING);
             var e = target(1.5);
             if (e != null) { hurtEnemy(e, 14 + rnd(14)); }
             return;
         }
         mAmmo--;
+        cue(S_SHOT);
         noise();
         var e = target(40.0);
         if (mWeap == W_DISC) {
@@ -849,6 +863,7 @@ class World {
             e.t = 0.35;
             e.spr = E_SPR[e.kind] + 4;
             mKills++;
+            cue(S_KILL);
             mScore += E_SCORE[e.kind];
             if (mOcc[e.cell] == e.slot) { mOcc[e.cell] = 0; }
             if (e.kind == E_DAMNED && mItem[e.cell] == null) {
@@ -871,6 +886,7 @@ class World {
         mHp -= d;
         mHurt = 0.3;
         mHurtSeq++;
+        cue(S_HURT);
         if (mVibe && Attention has :vibrate) {
             Attention.vibrate([new Attention.VibeProfile(60, 90)]);
         }

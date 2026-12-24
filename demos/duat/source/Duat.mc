@@ -19,7 +19,7 @@ const CTRL_VISIBLE = 6;
 const DETAIL_W = [4, 6, 8];
 const DETAIL_NAME = ["High", "Medium", "Low"];
 const TITLE_WALL = 11;
-const PAUSE_ITEMS = 6;
+const PAUSE_ITEMS = 7;
 const MAX_SPRITES = 40;
 const CEIL_EDGE = [0.0, 0.34, 0.6, 0.78, 0.9];
 const CEIL_COL = [0x2C2216, 0x241C12, 0x1C160E, 0x14100A, 0x0C0A06];
@@ -36,6 +36,7 @@ class DuatApp extends Application.AppBase {
 class DuatView extends WatchUi.View {
     var mWorld = new World();
     var mCtl = new Controls();
+    var mSound = new Sound();
     var mCtlSel = 0;
     var mCtlFrom = M_TITLE;
     var mDragX = -1;
@@ -118,6 +119,7 @@ class DuatView extends WatchUi.View {
 
     function startGame() {
         mLoadI = 0;
+        mSound.keepWarm();
         mMode = M_ENTER;
     }
     var mLoadI = 0;
@@ -155,7 +157,9 @@ class DuatView extends WatchUi.View {
         mLastT = t0;
         var w = mWorld;
         if (mMode == M_PLAY) {
+            w.mCue = S_NONE;
             w.step(dt);
+            mSound.step(w.mCue);
             mSumStep += System.getTimer() - t0;
             if (w.mDead) { mMode = M_DEAD; mEndT = 0.0; }
             else if (w.mWon) { mMode = M_WIN; mEndT = 0.0; }
@@ -674,11 +678,11 @@ class DuatView extends WatchUi.View {
         var H = mH;
         dc.setFill(Graphics.createColor(170, 0, 0, 0));
         dc.fillRectangle(0, 0, W, H);
-        center(dc, H * 0.2, Graphics.FONT_SMALL, 0xE8B830, "PAUSED");
+        center(dc, H * 0.17, Graphics.FONT_SMALL, 0xE8B830, "PAUSED");
         var w = mWorld;
-        var items = ["Resume", "Exit game", "Controls", "Detail: " + DETAIL_NAME[mDetail], "Vibration: " + (w.mVibe ? "On" : "Off"), "Restart level"];
+        var items = ["Resume", "Exit game", "Controls", "Detail: " + DETAIL_NAME[mDetail], "Vibration: " + (w.mVibe ? "On" : "Off"), "Sound: " + (mSound.mOn ? "On" : "Off"), "Restart level"];
         for (var i = 0; i < PAUSE_ITEMS; i++) {
-            var y = H * (0.31 + i * 0.09);
+            var y = H * (0.265 + i * 0.082);
             if (i == mSel) {
                 dc.setColor(0x4A3010, -1);
                 dc.fillRoundedRectangle(W * 0.18, y - H * 0.04, W * 0.64, H * 0.08, 8);
@@ -823,6 +827,7 @@ class DuatView extends WatchUi.View {
     }
 
     function resume() {
+        mSound.keepWarm();
         mMode = M_PLAY;
         mLastT = 0;
         WatchUi.requestUpdate();
@@ -835,6 +840,7 @@ class DuatView extends WatchUi.View {
         else if (mSel == 2) { openControls(); }
         else if (mSel == 3) { setDetail((mDetail + 1) % 3); }
         else if (mSel == 4) { w.mVibe = !w.mVibe; }
+        else if (mSel == 5) { mSound.toggle(); }
         else { startGame(); }
     }
 
