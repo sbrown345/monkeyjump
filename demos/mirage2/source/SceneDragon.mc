@@ -87,10 +87,10 @@ class SceneDragon {
         var xf = mXf;
         var opts = mOpts;
 
-        for (var t = 0; t < 3; t++) {
-            var tx = cx + Math.sin(mTime * 2.2 - t * 0.85).toFloat() * (28.0 + t * 18.0);
-            var ty = cy + 48.0 + t * 28.0;
-            var ts = 1.65 - t * 0.22;
+        for (var t = 0; t < 6; t++) {
+            var tx = cx + Math.sin(mTime * 2.2 - t * 0.42).toFloat() * (12.0 + t * 11.0);
+            var ty = cy + 46.0 + t * 15.0;
+            var ts = 1.65 - t * 0.15;
             xf.setMatrix([ts, 0.0, tx - ts * 18.0, 0.0, ts, ty - ts * 18.0]);
             dc.drawBitmap2(0, 0, seg, opts);
         }

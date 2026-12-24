@@ -28,18 +28,18 @@
     <bitmap id="DrgSeg" filename="drg_seg.png" automaticPalette="false"/>
     <bitmap id="LoomCavern" filename="loom_cavern.png" dithering="none">
         <palette disableTransparency="true">
-            <color>0C1220</color>
-            <color>141E32</color>
-            <color>1E2A44</color>
-            <color>2A3854</color>
-            <color>3A4A68</color>
-            <color>4E5E7C</color>
-            <color>6A7A96</color>
-            <color>8A98B0</color>
-            <color>16382E</color>
-            <color>225442</color>
-            <color>347458</color>
-            <color>4E9670</color>
+            <color>05070E</color>
+            <color>0B101C</color>
+            <color>141B2C</color>
+            <color>1F293F</color>
+            <color>2E3A55</color>
+            <color>43516F</color>
+            <color>60708F</color>
+            <color>8D9CB8</color>
+            <color>12281F</color>
+            <color>1D4431</color>
+            <color>2F6A48</color>
+            <color>57975F</color>
             <color>123C74</color>
             <color>1A549C</color>
             <color>2472C4</color>

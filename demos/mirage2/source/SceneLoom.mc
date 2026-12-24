@@ -37,8 +37,8 @@ class SceneLoom {
 
     function load() as Void {
         var initPal = [
-            0x0C1220, 0x141E32, 0x1E2A44, 0x2A3854, 0x3A4A68, 0x4E5E7C, 0x6A7A96, 0x8A98B0,
-            0x16382E, 0x225442, 0x347458, 0x4E9670,
+            0x05070E, 0x0B101C, 0x141B2C, 0x1F293F, 0x2E3A55, 0x43516F, 0x60708F, 0x8D9CB8,
+            0x12281F, 0x1D4431, 0x2F6A48, 0x57975F,
             0x123C74, 0x1A549C, 0x2472C4, 0x3A98E4, 0x66C0FA, 0xA8E2FF, 0xE6F8FF, 0x4EAEE8,
             0x0E2A56, 0x16407C, 0x205CA4, 0x307EC8, 0x4CA2E4, 0x2268B2,
             0xB84214, 0xE87822, 0xFFB842, 0xFFF098,
@@ -46,7 +46,7 @@ class SceneLoom {
         ] as Array<Number>;
         for (var i = 0; i < 32; i++) { mPal[i] = initPal[i]; }
         var bmp = Application.loadResource(Rez.Drawables.LoomCavern) as WatchUi.BitmapResource;
-        var buf = Graphics.createBufferedBitmap({:width => 116, :height => 116, :palette => initPal}).get() as Graphics.BufferedBitmap;
+        var buf = Graphics.createBufferedBitmap({:width => 233, :height => 233, :palette => initPal}).get() as Graphics.BufferedBitmap;
         buf.getDc().drawBitmap(0, 0, bmp);
         mCavern = buf;
         mMask = M2Util.loadBuf(Rez.Drawables.LanternMask, 116, 116);
