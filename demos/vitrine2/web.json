@@ -1,9 +1,9 @@
 {
   "title": "Vitrine II",
-  "about": "Six treasures rendered in Blender share one table, one camera and one lamp.",
+  "about": "Tech demo: six treasures rendered in Blender share one table, one camera and one lamp.",
   "controls": {
     "up": "Closer",
-    "hold up": "Debug menu",
+    "hold up": "Demo options",
     "down": "Farther",
     "start": "Change the light",
     "back": "Exit",
