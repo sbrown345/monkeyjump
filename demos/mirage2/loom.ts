@@ -27,8 +27,7 @@ const smooth = (from: number, to: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** One pixel's place in the palette. The watch turns the water, the flames and the runes by changing those colours. */
-function pixel(x: number, y: number): number {
+function paletteIndexAt(x: number, y: number): number {
   const middle = (LOOM_SIZE - 1) / 2;
   const dither = (BAYER[(y & 3) * 4 + (x & 3)]! + 0.5) / 16;
   const shade = (light: number) => ROCK + clamp(Math.floor(light * 7 + dither), 0, 7);
@@ -92,11 +91,10 @@ function pixel(x: number, y: number): number {
   return shade(0.24 + torch * 0.30 + water * 0.16 + (stone - 0.5) * 0.45 + (grain - 0.5) * 0.22 + ledge * 0.05);
 }
 
-/** Draws the cavern again: `bun demos/mirage2/loom.ts`. */
 export function writeLoom(drawables: string): void {
   const px = new Uint32Array(LOOM_SIZE * LOOM_SIZE);
   for (let y = 0; y < LOOM_SIZE; y++) {
-    for (let x = 0; x < LOOM_SIZE; x++) px[y * LOOM_SIZE + x] = (0xFF000000 | LOOM_PALETTE[pixel(x, y)]!) >>> 0;
+    for (let x = 0; x < LOOM_SIZE; x++) px[y * LOOM_SIZE + x] = (0xFF000000 | LOOM_PALETTE[paletteIndexAt(x, y)]!) >>> 0;
   }
   writeFileSync(join(drawables, "loom_cavern.png"), encodePNG(LOOM_SIZE, LOOM_SIZE, px, false));
 }

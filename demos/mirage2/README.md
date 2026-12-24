@@ -1,6 +1,6 @@
 # MJ Mirage 2
 
-> **Tech demo.** **Purpose:** Prove that a fēnix 9 Pro can run six old console graphics tricks that Connect IQ has no built-in support for. **Goal:** Show one trick in each scene, clearly enough to see what it does, moving smoothly and answering the buttons and touch.
+> **Tech demo.** **Purpose:** Prove that six old console graphics tricks, such as stacked sprites and a jointed boss, run smoothly on a fēnix 9 Pro. **Goal:** Show one trick in each scene, clearly enough to see what it does, moving smoothly and answering the buttons and touch.
 
 ## Scenes
 
