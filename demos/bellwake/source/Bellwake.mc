@@ -111,6 +111,7 @@ class BellwakeView extends WatchUi.View {
     private var mStartX as Float = 0.0;
     private var mStartZ as Float = 0.0;
     private var mJumpStart as Number?;
+    private var mHasWalked as Boolean = false;
 
     (:debug)
     private var mGuideStride as Number = -1;
@@ -123,6 +124,7 @@ class BellwakeView extends WatchUi.View {
         mFox.z = z;
         mHeading = heading;
         mGuideStride = stride;
+        mHasWalked = true;
         mStep = step;
         mIndex = step / TurnArt.STEPS;
         mCamera.rotate((step * 2.0 * Math.PI / (mBays.size() * TurnArt.STEPS)).toFloat());
@@ -227,6 +229,7 @@ class BellwakeView extends WatchUi.View {
     }
 
     function walkTo(x as Number, y as Number) as Void {
+        mHasWalked = true;
         var k = (x - mCamera.center) / FOCAL_LENGTH;
         var depth = groundDepth(k, y - HORIZON);
         var targetX = mCamera.x + depth * (k * mCamera.c + mCamera.s);
@@ -341,9 +344,19 @@ class BellwakeView extends WatchUi.View {
             dc.setColor(0xFFDF38, Graphics.COLOR_TRANSPARENT);
             dc.fillPolygon([[x - 7, tip - 11], [x + 7, tip - 11], [x, tip - 1]]);
         }
+        if (!mHasWalked && mRemaining == 0) { drawHint(dc); }
         if (mRemaining != 0 || mWalkDistance > 0.0 || mJumpStart != null) {
             WatchUi.requestUpdate();
         }
+    }
+
+    private function drawHint(dc as Graphics.Dc) as Void {
+        var x = dc.getWidth() / 2;
+        var y = dc.getHeight() * 9 / 10;
+        dc.setColor(0x0D1920, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + 2, y + 2, Graphics.FONT_XTINY, "TAP TO WALK", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(0xFFFFFF, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, y, Graphics.FONT_XTINY, "TAP TO WALK", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     private function drawScenery(dc as Graphics.Dc) as Void {
