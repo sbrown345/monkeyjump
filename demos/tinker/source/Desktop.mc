@@ -165,9 +165,9 @@ class DesktopDelegate extends WatchUi.BehaviorDelegate {
 
 function showApps(desk as Desk) as Void {
     var menu = new WatchUi.Menu2({ :title => "All apps" }), apps = desk.shelf.apps;
+    menu.addItem(new WatchUi.MenuItem("Get more apps", null, :store, null));
     for (var i = 0; i < apps.size(); i++) { menu.addItem(new WatchUi.MenuItem(apps[i]["name"] as String, null, apps[i]["id"], null)); }
     menu.addItem(new WatchUi.MenuItem("Remove an app", "And what it saved", :remove, null));
-    menu.addItem(new WatchUi.MenuItem("Restore built-in apps", null, :restore, null));
     WatchUi.pushView(menu, new AppsDelegate(desk, false), WatchUi.SLIDE_UP);
 }
 
@@ -187,7 +187,7 @@ class AppsDelegate extends WatchUi.Menu2InputDelegate {
             var menu = new WatchUi.Menu2({ :title => "Remove" }), apps = mDesk.shelf.apps;
             for (var i = 0; i < apps.size(); i++) { menu.addItem(new WatchUi.MenuItem(apps[i]["name"] as String, null, apps[i]["id"], null)); }
             WatchUi.pushView(menu, new AppsDelegate(mDesk, true), WatchUi.SLIDE_UP);
-        } else if (id == :restore) { mDesk.restoreBuiltIn(); }
+        } else if (id == :store) { WatchUi.pushView(categoryMenu(), new StoreDelegate(mDesk), WatchUi.SLIDE_UP); }
         else if (mRemoving) { WatchUi.pushView(new WatchUi.Confirmation("Remove " + item.getLabel() + "?"), new RemoveDelegate(mDesk, id as String), WatchUi.SLIDE_UP); }
         else { mDesk.open(id as String); }
     }

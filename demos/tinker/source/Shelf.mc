@@ -2,8 +2,8 @@ import Toybox.Application;
 import Toybox.Lang;
 import Toybox.WatchUi;
 
-// The programs on the watch: the ones that came with the app, and the ones sent to it since. A sent one with the same
-// id takes the place of a built-in one.
+// The programs on the desktop: six to begin with, then the ones sent from the phone or taken from the store. A sent one
+// is in Application.Storage and takes the place of a built-in one with the same id.
 class Shelf {
     private const SENT = "sent";
     private const HIDDEN = "hidden";
@@ -39,9 +39,24 @@ class Shelf {
     function place(id as String) as Number { return find(apps, id); }
 
     function program(id as String) as Dictionary? {
-        if (find(mSent, id) >= 0) { return Application.Storage.getValue("app:" + id) as Dictionary?; }
-        var builtIn = WatchUi.loadResource(Rez.JsonData.Shelf) as Array<Dictionary>, at = find(builtIn, id);
+        var sent = Application.Storage.getValue("app:" + id);
+        if (sent != null) { return sent as Dictionary; }
+        var at = (WatchUi.loadResource(Rez.JsonData.Ids) as Array).indexOf(id);
         return at < 0 ? null : WatchUi.loadResource(builtInPrograms()[at]) as Dictionary;
+    }
+
+    // Puts an app of the store on the desktop.
+    function take(app as Dictionary) as Void {
+        var id = app["id"] as String;
+        if (place(id) >= 0) { return; }
+        if (mHidden.indexOf(id) >= 0) {
+            mHidden.remove(id);
+            Application.Storage.setValue(HIDDEN, mHidden as Application.PropertyValueType);
+        } else {
+            mSent = [{ "id" => id, "name" => app["name"], "color" => app["color"], "icon" => app["icon"] }].addAll(mSent);
+            Application.Storage.setValue(SENT, mSent as Application.PropertyValueType);
+        }
+        gather();
     }
 
     // Returns what went wrong, or null.
@@ -76,12 +91,6 @@ class Shelf {
             Application.Storage.setValue(HIDDEN, mHidden as Application.PropertyValueType);
         }
         Application.Storage.deleteValue("data:" + id);
-        gather();
-    }
-
-    function restoreBuiltIn() as Void {
-        mHidden = [];
-        Application.Storage.deleteValue(HIDDEN);
         gather();
     }
 }

@@ -2,6 +2,8 @@ import Toybox.Lang;
 
 // Made by build.ts, so change that instead.
 module Tinker {
+    const LANGUAGE = 1108038000;
+
     function oneTable(n as Natives) as Array<Method> {
         return [
             n.method(:oneLength),
@@ -37,7 +39,24 @@ module Tinker {
             n.method(:oneReverse),
             n.method(:oneToUpperCase),
             n.method(:oneToLowerCase),
-            n.method(:oneTrim)
+            n.method(:oneTrim),
+            n.keeper.method(:oneKeep),
+            n.keeper.method(:oneKeepToday),
+            n.widgets.method(:onePages),
+            n.widgets.method(:oneScreen),
+            n.method(:oneRefresh),
+            n.keeper.method(:oneAlarmLeft),
+            n.method(:oneDuration),
+            n.method(:oneHours),
+            n.method(:oneDateOf),
+            n.method(:oneDateText),
+            n.method(:oneRange),
+            n.method(:oneSum),
+            n.method(:onePick),
+            n.method(:oneSeed),
+            n.method(:oneMathMost),
+            n.method(:oneMathLeast),
+            n.method(:oneLight)
         ] as Array<Method>;
     }
 
@@ -92,7 +111,42 @@ module Tinker {
             n.method(:manyPadStart),
             n.method(:manyRepeat),
             n.method(:manyReplace),
-            n.method(:manyToFixed)
+            n.method(:manyToFixed),
+            n.method(:manyLocaleCompare),
+            n.method(:manyTextOrder),
+            n.widgets.method(:manyRows),
+            n.widgets.method(:manyCard),
+            n.widgets.method(:manyButtons),
+            n.widgets.method(:manyChoices),
+            n.method(:manyPushAll),
+            n.widgets.method(:manyLetters),
+            n.widgets.method(:manyBack),
+            n.widgets.method(:manyGauge),
+            n.widgets.method(:manyBars),
+            n.widgets.method(:manyPlot),
+            n.widgets.method(:manyPixels),
+            n.widgets.method(:manyPlayingCard),
+            n.keeper.method(:manyAlarm),
+            n.method(:manyAskNumber),
+            n.method(:manyCount),
+            n.method(:manyClamp),
+            n.method(:manyAround),
+            n.method(:manyInRow),
+            n.method(:manySeconds),
+            n.method(:manyToday),
+            n.method(:manyDayOf),
+            n.method(:manyTone),
+            n.method(:manyActivity),
+            n.method(:manyTilt),
+            n.method(:manyCompass),
+            n.method(:manyPlace),
+            n.method(:manyDistance),
+            n.method(:manyBearing),
+            n.method(:manyAltitude),
+            n.method(:manyPressure),
+            n.method(:manyWeather),
+            n.method(:manySun),
+            n.method(:manyHistory)
         ] as Array<Method>;
     }
 }

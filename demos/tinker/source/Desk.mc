@@ -11,6 +11,7 @@ class SentListener extends Communications.ConnectionListener {
 class DeskHost extends Tinker.Host {
     private var mDesk as Desk;
     private var mId as String;
+    private var mSense as Sense = new Sense();
     function initialize(desk as Desk, id as String) {
         Host.initialize("data:" + id);
         mDesk = desk;
@@ -18,7 +19,11 @@ class DeskHost extends Tinker.Host {
     }
     function log(text as String) as Void { mDesk.tell({ "say" => "log", "id" => mId, "text" => text }); }
     function stopped(text as String, at as Number) as Void { mDesk.tell({ "say" => "stopped", "id" => mId, "text" => text, "at" => at }); }
-    function closed() as Void { mDesk.closed(mId); }
+    function sense(name as String, values as Array) as Object? { return mSense.read(name, values); }
+    function closed() as Void {
+        mSense.stop();
+        mDesk.closed(mId);
+    }
 }
 
 class Desk {
@@ -59,9 +64,10 @@ class Desk {
         settle();
     }
 
-    function restoreBuiltIn() as Void {
-        shelf.restoreBuiltIn();
+    function take(app as Dictionary) as Void {
+        shelf.take(app);
         settle();
+        open(app["id"] as String);
     }
 
     private function settle() as Void {

@@ -1,10 +1,10 @@
-import { CONSTANTS, EVENT_TYPES, EVENTS, type EventName, MANY, type Native, ONE, type Op, OPS, PRELUDE, T } from "./api.ts";
+import { CONSTANTS, EVENT_TYPES, EVENTS, type EventName, LANGUAGE, MANY, type Native, ONE, type Op, OPS, PRELUDE, T } from "./api.ts";
 import { type Expr, type Fn, parse, type Pattern, ScriptError, type Stmt } from "./parse.ts";
 
 export type Constant = number | string | boolean | null | Constant[] | { f: number };
 
 export interface Program {
-  v: 1;
+  v: number;
   id: string;
   name: string;
   color: number;
@@ -16,7 +16,7 @@ export interface Program {
   on: Partial<Record<EventName, number>>;
 }
 
-export interface Compiled { program: Program; lines: number[]; listing: string[] }
+export interface Compiled { program: Program; lines: number[]; listing: string[]; about: string }
 
 const MAX_PLAIN = 0x1fff, MAX_SECOND = 0xfff, MAX_INT = 0x1ffffff;
 const MOST_ARGS = 9;
@@ -136,7 +136,7 @@ class Compiler {
   private labelled = 0;
   private blockVars = new Map<object, Var[]>();
   private fixed = { null: new Slot("null"), true: new Slot("true"), false: new Slot("false"), W: new Slot("W"), H: new Slot("H") };
-  private about: { name?: string; color?: number; icon?: string[] } = {};
+  private about: { name?: string; about?: string; color?: number; icon?: string[] } = {};
   private main: Routine;
 
   constructor(private body: Stmt[]) {
@@ -872,6 +872,11 @@ class Compiler {
   }
 
   private jumpOrder(op: string, left: Expr, right: Expr, to: Label) {
+    if (this.typeOf(left) === T.TEXT || this.typeOf(right) === T.TEXT) {
+      this.many("Text.order", this.fill([left, right]));
+      this.free(2);
+      return this.emit(`${COMPARE[op]!.jump}I` as Op, { a: 0, to });
+    }
     if (this.plain(left) && !this.plain(right) && !hasEffects(right)) { [left, right] = [right, left]; op = COMPARE[op]!.flip; }
     const { jump } = COMPARE[op]!, n = this.literal(right);
     if (this.isInt(n) && n >= 0 && n <= MAX_PLAIN) { this.number(left); return this.emit(`${jump}I` as Op, { a: n, to }); }
@@ -1270,9 +1275,10 @@ class Compiler {
     if (fields?.kind !== "object") this.fail('app() takes an object, such as app({ name: "Dice", color: "#e4572e" })', value);
     for (const { key, value: v } of (fields as Expr & { kind: "object" }).fields) {
       if (key === "name" && v.kind === "string" && v.value.trim()) this.about.name = v.value.trim().slice(0, 24);
+      else if (key === "about" && v.kind === "string") this.about.about = v.value.trim();
       else if (key === "color" && (v.kind === "string" ? toColor(v.value) : v.kind === "name" ? CONSTANTS[v.name] : null) != null) this.about.color = v.kind === "string" ? toColor(v.value)! : CONSTANTS[(v as Expr & { kind: "name" }).name];
       else if (key === "icon" && v.kind === "array" && v.items.length && v.items.length <= ICON_PX && v.items.every((i) => i.value.kind === "string" && i.value.value.length <= ICON_PX)) this.about.icon = v.items.map((i) => (i.value as Expr & { kind: "string" }).value);
-      else this.fail(`app() takes a name, a color such as "#e4572e", and an icon: up to ${ICON_PX} texts of # and ., all written out (${key} isn't one, or has another form)`, v);
+      else this.fail(`app() takes a name, a line about it, a color such as "#e4572e", and an icon: up to ${ICON_PX} texts of # and ., all written out (${key} isn't one, or has another form)`, v);
     }
   }
 
@@ -1323,8 +1329,8 @@ class Compiler {
     if (index > MAX_SECOND || code.length > MAX_SECOND) this.fail(`this program is too big: it needs ${code.length} instructions and ${index} values, and the most is ${MAX_SECOND} of each`);
     const name = this.about.name ?? fallbackName, icon = this.about.icon ?? DEFAULT_ICON;
     const width = Math.max(...icon.map((row) => row.length));
-    const program: Program = { v: 1, id: idFor(name), name, color: this.about.color ?? DEFAULT_COLOR, icon: [width, ...icon.map((row) => [...row.padEnd(width, ".")].reduce((bits, c) => bits * 2 + (c === "." || c === " " ? 0 : 1), 0))], code, slots, size: index, fns, on };
-    return { program, lines: this.code.map((i) => i.line), listing };
+    const program: Program = { v: LANGUAGE, id: idFor(name), name, color: this.about.color ?? DEFAULT_COLOR, icon: [width, ...icon.map((row) => [...row.padEnd(width, ".")].reduce((bits, c) => bits * 2 + (c === "." || c === " " ? 0 : 1), 0))], code, slots, size: index, fns, on };
+    return { program, lines: this.code.map((i) => i.line), listing, about: this.about.about ?? "" };
   }
 
   private pack({ op, x, a, b, to }: Instruction, pc: number, listing: string[]): number {

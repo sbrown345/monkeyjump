@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
 module Tinker {
@@ -14,36 +15,14 @@ module Tinker {
         function onUpdate(dc as Graphics.Dc) as Void { mPlayer.draw(dc); }
     }
 
-    class ProgramDelegate extends WatchUi.BehaviorDelegate {
-        private var mPlayer as Player;
-        private var mUsed as Boolean = false;
-
-        function initialize(player as Player) {
-            BehaviorDelegate.initialize();
-            mPlayer = player;
-        }
-
-        function onBack() as Boolean {
-            mPlayer.back();
-            return true;
-        }
-        function onMenu() as Boolean { return mPlayer.send("onMenu", []); }
-
-        function onKey(event as WatchUi.KeyEvent) as Boolean {
-            var key = event.getKey(), name = key == WatchUi.KEY_ENTER ? "start" : key == WatchUi.KEY_UP ? "up" : key == WatchUi.KEY_DOWN ? "down" : null;
-            return name != null && mPlayer.send("onButton", [name]);
-        }
-
-        function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
-            var way = event.getDirection();
-            mUsed = true;
-            return mPlayer.send("onSwipe", [way == WatchUi.SWIPE_UP ? "up" : way == WatchUi.SWIPE_DOWN ? "down" : way == WatchUi.SWIPE_LEFT ? "left" : "right"]);
-        }
-
+    class TouchDelegate extends WatchUi.BehaviorDelegate {
+        var mUsed as Boolean = false;
+        function initialize() { BehaviorDelegate.initialize(); }
+        function touched(x as Number, y as Number) as Boolean { return false; }
         function onTap(event as WatchUi.ClickEvent) as Boolean {
             var at = event.getCoordinates();
             mUsed = true;
-            return mPlayer.tap(at[0], at[1]);
+            return touched(at[0], at[1]);
         }
         function onDrag(event as WatchUi.DragEvent) as Boolean {
             mUsed = event.getType() != WatchUi.DRAG_TYPE_START;
@@ -57,8 +36,36 @@ module Tinker {
         function onRelease(event as WatchUi.ClickEvent) as Boolean {
             var at = event.getCoordinates(), used = mUsed;
             mUsed = false;
-            return !used && mPlayer.tap(at[0], at[1]);
+            return !used && touched(at[0], at[1]);
         }
+    }
+
+    class ProgramDelegate extends TouchDelegate {
+        private var mPlayer as Player;
+
+        function initialize(player as Player) {
+            TouchDelegate.initialize();
+            mPlayer = player;
+        }
+
+        function onBack() as Boolean {
+            mPlayer.back();
+            return true;
+        }
+        function onMenu() as Boolean { return mPlayer.send("onMenu", []); }
+
+        function onKey(event as WatchUi.KeyEvent) as Boolean {
+            var key = event.getKey(), name = key == WatchUi.KEY_ENTER ? "start" : key == WatchUi.KEY_UP ? "up" : key == WatchUi.KEY_DOWN ? "down" : null;
+            return name != null && mPlayer.key(name);
+        }
+
+        function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
+            var way = event.getDirection();
+            mUsed = true;
+            return mPlayer.swipe(way == WatchUi.SWIPE_UP ? "up" : way == WatchUi.SWIPE_DOWN ? "down" : way == WatchUi.SWIPE_LEFT ? "left" : "right");
+        }
+
+        function touched(x as Number, y as Number) as Boolean { return mPlayer.tap(x, y); }
     }
 
     class PickDelegate extends WatchUi.Menu2InputDelegate {
@@ -119,5 +126,94 @@ module Tinker {
 
     function showQuestion(player as Player, question as String, then as Func?) as Void {
         WatchUi.pushView(new WatchUi.Confirmation(question), new AnswerDelegate(player, then), WatchUi.SLIDE_LEFT);
+    }
+
+    class NumberView extends WatchUi.View {
+        const FAST_MS = 350;
+        private var mPlayer as Player;
+        private var mTitle as String;
+        private var mValue as Numeric;
+        private var mLeast as Numeric;
+        private var mMost as Numeric;
+        private var mStep as Numeric;
+        private var mThen as Func?;
+        private var mLast as Number = 0;
+        private var mQuick as Number = 0;
+
+        function initialize(player as Player, title as String, value as Numeric, least as Numeric, most as Numeric, step as Numeric, then as Func?) {
+            View.initialize();
+            mPlayer = player;
+            mTitle = title;
+            mLeast = least;
+            mMost = most;
+            mStep = step;
+            mThen = then;
+            mValue = value < least ? least : value > most ? most : value;
+        }
+
+        // A run of quick presses goes ten steps at a time.
+        function move(way as Number, steps as Number) as Void {
+            var now = System.getTimer();
+            mQuick = now - mLast < FAST_MS ? mQuick + 1 : 0;
+            mLast = now;
+            var v = mValue + mStep * way * (mQuick > 7 ? 10 : steps);
+            mValue = v < mLeast ? mLeast : v > mMost ? mMost : v;
+            WatchUi.requestUpdate();
+        }
+        function finish() as Void {
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            mPlayer.post(mThen, [mValue]);
+        }
+
+        function onUpdate(dc as Graphics.Dc) as Void {
+            var w = dc.getWidth(), h = dc.getHeight(), middle = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+            dc.clear();
+            if (dc has :setAntiAlias) { dc.setAntiAlias(true); }
+            dc.setColor(0xa9aeb8, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, h * 0.13, Graphics.FONT_TINY, mTitle, middle);
+            dc.setColor(0x4d9fff, Graphics.COLOR_TRANSPARENT);
+            var s = w * 0.05;
+            dc.fillPolygon([[w / 2 - s, h * 0.28], [w / 2 + s, h * 0.28], [w / 2, h * 0.28 - s]]);
+            dc.fillPolygon([[w / 2 - s, h * 0.67], [w / 2 + s, h * 0.67], [w / 2, h * 0.67 + s]]);
+            dc.fillRoundedRectangle(w * 0.36, h * 0.8, w * 0.28, h * 0.12, h * 0.05);
+            dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, h * 0.47, Graphics.FONT_NUMBER_MEDIUM, mValue instanceof Lang.Float ? mValue.format(mStep < 0.1 ? "%.2f" : "%.1f") : mValue.toString(), middle);
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, h * 0.86, Graphics.FONT_TINY, "OK", middle);
+        }
+    }
+
+    class NumberDelegate extends TouchDelegate {
+        private var mView as NumberView;
+        function initialize(view as NumberView) {
+            TouchDelegate.initialize();
+            mView = view;
+        }
+        function onKey(event as WatchUi.KeyEvent) as Boolean {
+            var key = event.getKey();
+            if (key == WatchUi.KEY_ENTER) { mView.finish(); }
+            else if (key == WatchUi.KEY_UP) { mView.move(1, 1); }
+            else if (key == WatchUi.KEY_DOWN) { mView.move(-1, 1); }
+            else { return false; }
+            return true;
+        }
+        function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
+            var way = event.getDirection();
+            mUsed = true;
+            if (way != WatchUi.SWIPE_UP && way != WatchUi.SWIPE_DOWN) { return false; }
+            mView.move(way == WatchUi.SWIPE_UP ? 1 : -1, 5);
+            return true;
+        }
+        function touched(x as Number, y as Number) as Boolean {
+            var tall = System.getDeviceSettings().screenHeight;
+            if (y > tall * 0.77) { mView.finish(); } else { mView.move(y < tall * 0.47 ? 1 : -1, 1); }
+            return true;
+        }
+    }
+
+    function showNumber(player as Player, title as String, value as Numeric, least as Numeric, most as Numeric, step as Numeric, then as Func?) as Void {
+        var view = new NumberView(player, title, value, least, most, step, then);
+        WatchUi.pushView(view, new NumberDelegate(view), WatchUi.SLIDE_LEFT);
     }
 }

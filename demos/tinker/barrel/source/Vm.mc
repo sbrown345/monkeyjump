@@ -2,6 +2,8 @@ import Toybox.Lang;
 import Toybox.Math;
 
 module Tinker {
+    const MOST_ITEMS = 2000;
+
     class Func {
         var fn as Number;
         var cells as Array?;
@@ -16,7 +18,6 @@ module Tinker {
     class Vm {
         const FN_FIELDS = 7;
         const MOST_CALLS = 64;
-        const MOST_ITEMS = 5000;
         const MOST_TEXT = 4000;
         const STOP = 1000000;
 
@@ -25,6 +26,8 @@ module Tinker {
         var error as String?;
         var errorAt as Number = 0;
         var left as Number = 0;
+        private var mAgain as Boolean = false;
+        private var mPutOff as Boolean = false;
         // Steps a built-in function took beyond its own instruction. STOP ends the run.
         var cost as Number = 0;
 
@@ -66,6 +69,25 @@ module Tinker {
             if (error == null) { error = text; }
             cost = STOP;
             return null;
+        }
+
+        function giveUp(text as String) as Void {
+            fail(text);
+            errorAt = mPc;
+            busy = false;
+        }
+
+        // A native function asks for its steps before it starts. Without enough left in this callback, the program pauses
+        // and calls it again in the next one. It then runs whatever it costs, so this can't go on for ever.
+        function begin(steps as Number) as Boolean {
+            if (cost + steps > left && !mAgain) {
+                mAgain = true;
+                mPutOff = true;
+                cost = STOP;
+                return false;
+            }
+            cost += steps;
+            return true;
         }
 
         private function enter(f as Func, from as Array, at as Number, count as Number) as Void {
@@ -130,7 +152,10 @@ module Tinker {
                             if (op == 6 || (a instanceof Lang.Number && b instanceof Lang.Number)) { a = (a as Number) + (b as Number); }
                             else {
                                 a = add(a, b);
-                                steps -= cost;
+                                if (cost > 0) {
+                                    steps -= cost;
+                                    cost = 0;
+                                }
                             }
                         }
                     } else if (op < 12) {
@@ -174,7 +199,7 @@ module Tinker {
                     } else {
                         var v = op == 30 ? a : r[i >> 6];
                         if (!(v instanceof Lang.Number || v instanceof Lang.Float)) {
-                            fail("this needs a number, and got " + show(v));
+                            fail("this needs a number, and got " + show(v) + (v instanceof Lang.String ? ". Use a.localeCompare(b) to put texts in order" : ""));
                             break;
                         }
                     }
@@ -200,12 +225,17 @@ module Tinker {
                                 calls[sp] = null;
                             }
                         } else {
+                            left = steps;
                             if (op == 34) {
                                 if (i < 64 && a instanceof Lang.Array) { a = a.size(); } else { a = one[i >> 6].invoke(a); }
                             } else { a = many[(i >> 19) & 255].invoke(r, (i >> 6) & 8191, i >> 27); }
                             if (cost > 0) {
                                 steps -= cost;
                                 cost = 0;
+                                if (mPutOff) {
+                                    mPutOff = false;
+                                    pc--;
+                                } else { mAgain = false; }
                             }
                         }
                     } else if (op == 36) {
@@ -338,12 +368,13 @@ module Tinker {
         // As JavaScript writes it: no zeros after a whole number.
         function text(v as Object?) as String { return written(v, 3, false); }
 
-        private function show(v as Object?) as String { return written(v, 1, true); }
+        function show(v as Object?) as String { return written(v, 1, true); }
 
         private function written(v as Object?, deep as Number, quoted as Boolean) as String {
             if (v == null) { return "null"; }
             if (v instanceof Lang.String) { return quoted ? "\"" + (v.length() > 24 ? v.substring(0, 24) + "…" : v) + "\"" : v; }
             if (v instanceof Lang.Float) {
+                if (v >= 2147483648.0 || v <= -2147483648.0) { return v.format("%.0f"); }
                 if (v == v.toNumber()) { return v.toNumber().toString(); }
                 var digits = v.format("%.5f"), end = digits.length();
                 while (end > 1 && "0".equals(digits.substring(end - 1, end))) { end--; }
@@ -354,6 +385,7 @@ module Tinker {
                 if (deep <= 0) { return "a list"; }
                 var out = "";
                 for (var i = 0; i < v.size() && out.length() < MOST_TEXT; i++) { out += (i > 0 ? "," : "") + written(v[i], deep - 1, false); }
+                cost += v.size();
                 return quoted ? "[" + out + "]" : out;
             }
             if (v instanceof Lang.Dictionary) {

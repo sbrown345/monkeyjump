@@ -1,10 +1,12 @@
-import tally from "../apps/tally.js" with { type: "text" };
+import tally from "../apps/lists/tally.js" with { type: "text" };
 import { CONSTANTS, MANY, type Native, ONE, PRELUDE } from "./api.ts";
+import { NEW_APP } from "./new-app.ts";
 
 export interface Screen { name: string; width: number; height: number; round: boolean }
 
 const JAVASCRIPT = /^(?:\.|Math\.|Object\.|Array|String|Number|parseInt|isNaN|typeof|setInterval|setTimeout|clearInterval|console)/;
-const own = [...ONE, ...MANY].filter((n) => !JAVASCRIPT.test(n.name)), usual = [...ONE, ...MANY].filter((n) => JAVASCRIPT.test(n.name));
+const all = [...ONE, ...MANY].filter((n) => !n.hidden);
+const own = all.filter((n) => !JAVASCRIPT.test(n.name) && !n.home), from = (home: Native["home"]) => all.filter((n) => n.home === home), usual = all.filter((n) => JAVASCRIPT.test(n.name));
 const line = ({ name, help }: Native) => `- ${help ?? `${name}()`}`;
 const names = (starts: (name: string) => boolean) => [...new Set([...usual.map((n) => n.name), ...Object.keys(PRELUDE)])].filter(starts).map((n) => n.replace(/^\./, "")).join(", ");
 const kind = (from: number, to: number) => Object.keys(CONSTANTS).slice(from, to).join(", ");
@@ -12,38 +14,41 @@ const kind = (from: number, to: number) => Object.keys(CONSTANTS).slice(from, to
 // The whole language for a person or an AI that has never seen it. Its lists come from api.ts, so they can't go stale.
 export const guide = ({ name, width, height, round }: Screen) => `# Tinker apps
 
-Tinker runs small apps on a Garmin watch. You write one in a small JavaScript, and it is compiled for an interpreter on the watch. One instruction takes about 0.08 ms there, and a loop some 30 times as long as in a native app, so it suits turn-based games, notes, timers, counters and lists, and not action games.
+Tinker runs small apps on a Garmin watch. You write one in a small JavaScript, and it is compiled for an interpreter on the watch. One instruction takes about 0.08 ms there, and a loop some 30 times as long as in a native app, so it suits turn-based games, notes, timers, counters and lists, and not action games. The parts that draw whole lists, cards and boards are native and fast, so build from those.
 
 The screen of this watch (${name}) is ${width} × ${height} pixels${round ? " and round, so its corners are cut off: keep things near the middle" : ""}. Use W and H, never fixed numbers, so the app fits other watches. The background is black by default, and dark screens save battery.
 
 ## An app is one file
 
 \`\`\`js
-app({ name: "Dice", color: "#e4572e", icon: ["########", "#......#", "#.#....#", "#......#", "#....#.#", "#......#", "########"] });
-
-let value = 1;
-
-function draw() {
-  text(value, W / 2, H / 2, HUGE);
-  text("Tap to roll", W / 2, H * 0.75, SMALL);
-}
-
-function onTap(x, y) { value = random(6) + 1; vibrate(50); }
-function onButton(name) { if (name === "start") onTap(0, 0); }
+${NEW_APP.trim()}
 \`\`\`
 
-app() is optional. Its icon is up to 16 rows of # and . characters. The code at the top level runs once, when the app opens.
+app() is optional, and its values must be written out. about says in a few words what the app is for. The icon is up to 16 rows of # and . characters. The code at the top level runs once, when the app opens.
 
 These functions are called for you, if you write them:
-- draw(): draws the whole screen, from black. It runs after every other callback, so never call it yourself. Draw only in here, and keep it quick: it is stopped after 4000 instructions, about a third of a second
-- onTap(x, y): a tap that hit no button()
+- draw(): draws the whole screen, from black. It runs after every other callback, so never call it yourself. Draw only in here, and keep it quick: it is stopped after 2200 instructions, about a fifth of a second
+- onTap(x, y): a tap that no part took
 - onSwipe(way): "left", "right", "up" or "down"
-- onButton(name): "up", "down" or "start". Some watches have only touch and others only buttons, so support both where you can
+- onButton(name): "up", "down" or "start", when no rows() or pages() took it. Without it, Up and Down choose among the buttons and cells on the screen and Start presses the chosen one, so write it only when buttons do something else, as in a game
 - onBack(): return true to stay in the app. Without it, Back closes the app
 - onMenu(): Up is held
+- onAlarm(name): an alarm() ended
 - onClose(): the app is closing
 
-There is no main loop. For a timer or an animation use setInterval(f, ms), at 100 ms or slower.
+There is no main loop. For a clock or a countdown call refresh(ms) in draw(), and for other timers use setInterval(f, ms), at 100 ms or slower.
+
+## Ready-made parts
+
+Call these in draw(), each time it runs, but screen() and back() from a callback. They draw in the colour of color(), and take their own taps and buttons: Up and Down move through rows() and pages(), and Start presses. So an app made of them needs no onTap or onButton, and works on a watch without a touch screen.
+
+${from("widgets").map(line).join("\n")}
+
+## Keeping data and waiting
+
+Call keep() and keepToday() once each, at the top level.
+
+${from("keeper").map(line).join("\n")}
 
 ## Functions of the watch
 
@@ -63,11 +68,12 @@ What is different:
 - == and === are the same. undefined is null
 - No classes, new, this, async, try, regular expressions, Date, JSON, Map, Set or modules. For state use variables, lists and objects
 - Whole numbers have 32 bits, and other numbers about 7 digits
+- / gives a fraction unless it comes out even. Use Math.floor() for a place in a list
 - A field can't be called like a method of lists and texts, such as sort or fill
-- A list holds 5000 items at most, a text 4000 characters
+- A list holds 2000 items at most, a text 4000 characters, and keep() 1500 values
 - Dividing by zero and reading a field of null stop the app with a message and a line number
 
-To be fast: use grid() for boards, list() and menu() for lists, and keep boards as one flat list of numbers. Work things out when something changes, not in draw().
+To be fast: use grid() for boards, rows() and menu() for lists, and keep boards as one flat list of numbers. Work things out when something changes, not in draw().
 
 ## A complete example
 

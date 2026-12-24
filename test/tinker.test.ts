@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BUILT_IN, generated } from "../demos/tinker/build.ts";
+import { generated } from "../demos/tinker/build.ts";
 import { PRELUDE } from "../demos/tinker/companion/api.ts";
 import { compile, ScriptError } from "../demos/tinker/companion/compile.ts";
 import { Session } from "../src/session.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
-type Heard = { say: string; text?: string; at?: number; wrong?: string | null };
+type Heard = { say: string; id?: string; text?: string; at?: number; wrong?: string | null };
 
 class Watch {
   heard: Heard[] = [];
@@ -61,6 +60,9 @@ const PROGRAMS: Record<string, string> = {
   "values swapped": `let a = 1, b = 2; [a, b] = [b, a]; const l = [1, 2, 3]; [l[0], l[2]] = [l[2], l[0]]; console.log(a, b, l);`,
   "a variable of many types": `let v = 1; console.log(v + 1); v = "a"; console.log(v + 1); v = [1]; console.log(v.length); v = null; console.log(v === null, v == undefined); v = 2.5; console.log(v * 2);`,
   maths: `console.log(Math.floor(-2.5), Math.ceil(2.1), Math.round(2.5), Math.round(-2.5), Math.trunc(-2.7), Math.abs(-3), Math.max(1, 5, 3), Math.min(4, 2), Math.sqrt(16), Math.sin(1).toFixed(3), Math.atan2(1, 1).toFixed(3), parseInt("42px"), Number("3.5"), isNaN(Number("x")), (2.345).toFixed(1), typeof 1, typeof "a", Array.isArray([]));`,
+  "numbers beyond 32 bits": `console.log(2 ** 32, -(2 ** 33), 2 ** 31);`,
+  "texts in order": `const names = ["pear", "Fig", "apple", "fig"]; console.log(names.slice().sort((a, b) => a.localeCompare(b)), "a" < "b", "b" <= "a", "Z" < "a", names[0] > "a", names.sort());`,
+  "a list given as arguments": `const a = [4, 9, 2]; const b = [0]; b.push(...a); console.log(Math.max(...a), Math.min(...a), b, Math.max(...b, 20));`,
   "a long run is split over callbacks": `let s = 0; for (let i = 0; i < 20000; i++) { s = (s * 31 + i) % 10007; } console.log(s);`,
 };
 
@@ -104,7 +106,7 @@ describe("Tinker's mistakes name the line", () => {
     ["a division by zero", "let z = 0;\nconsole.log(1 / z);", "line 2: can't divide by zero"],
     ["endless recursion", "function f(n) {\n  return f(n + 1) + 1;\n}\nf(1);", "line 2: too many calls inside each other: does a function call itself for ever?"],
     ["drawing outside draw()", "\nrect(1, 2, 3, 4);", "line 2: rect() only works in draw()"],
-    ["a list that grows for ever", "const a = [];\nwhile (true) a.push(1);", "line 2: a list holds 5000 items at most"],
+    ["a list that grows for ever", "const a = [];\nwhile (true) a.push(1);", "line 2: a list holds 2000 items at most"],
   ];
   for (const [name, source, says] of WRONG) test(name, () => expect(onWatch().run(source, "wait 20s")).toEqual([says]));
 
@@ -141,14 +143,56 @@ describe("Tinker's own functions", () => {
     expect(onWatch().run(source, `wait 1s; ${middle}; tap 60 ${height / 2}; swipe left; press up; press enter; press back; ${middle}`)).toEqual(["n 0", "ticked", "later", "pressed 1", "tap true", "swipe left", "button up", "button start", "back", "pressed 2"]);
     expect(onWatch().run(source, "wait 10ms")[0]).toBe("n 2");
   });
+
+  test("keep() saves by itself, keepToday() starts again each day, and an alarm outlives the app", () => {
+    const source = `const my = keep({ notes: ["a"], best: 0 }), day = keepToday({ glasses: 0 });
+      console.log(my.notes, my.best, day.glasses, alarmLeft("tea"));
+      function onButton(name) { if (name === "up") { my.notes.push("b"); my.best = 7; day.glasses++; } if (name === "start") alarm("tea", 60); }
+      function onAlarm(name) { console.log("alarm", name); }`;
+    const watch = new Watch();
+    watch.session.run("state time 2026-12-24T10:00");
+    expect(watch.run(source, "press up; press enter; wait 1s; press back")).toEqual(["a 0 0 null"]);
+    expect(watch.run(source, "press up; wait 6s")).toEqual([expect.stringMatching(/^a,b 7 1 (5\d)$/)]);
+    expect(watch.run(source, "wait 60s")).toEqual([expect.stringMatching(/^a,b,b 7 2 \d+$/), "alarm tea"]);
+    watch.session.run("press back; state time 2026-12-25T10:00");
+    expect(watch.run(source)).toEqual(["a,b,b 7 0 null"]);
+  });
+
+  test("rows, buttons, choices and a grid work with keys alone, and a second screen closes with Back", () => {
+    const source = `let page = 0; const cells = [0, 0, 0, 0];
+      function draw() {
+        if (page === 0) rows("Menu", ["one", { text: "two", note: "n" }, "three"], (i) => { console.log("row", i); page = 1; });
+        else if (page === 1) { card("Card", 5, "note"); buttons(["No", "Yes"], (i) => { console.log("button", i); page = 2; }); }
+        else if (page === 2) choices("Which?", ["a", "b", "c"], (i) => { console.log("choice", i); page = 3; });
+        else grid(cells, 2, [RED, BLUE], null, (i) => { console.log("cell", i); screen({ draw: () => card("Top", 1), onButton: (name) => console.log("top", name) }); });
+      }`;
+    expect(onWatch().run(source, "press down; press enter; wait 1s; press enter; wait 1s; press down; press down; press enter; wait 1s; press down; press enter; wait 1s; press up; press back; wait 1s; press down; press enter"))
+      .toEqual(["row 1", "button 1", "choice 1", "cell 0", "top up", "cell 1"]);
+  });
+
+  test("the watch's sensors reach a script", () => {
+    onWatch().session.run("state heartRate 71; state altitude 120; state location 51.5,-0.1; state gps on; heading 1.5708; wait 2s");
+    const [said] = onWatch().run(`setInterval(() => { place(); }, 200); setTimeout(() => { const p = place(); console.log(heart(), Math.round(altitude()), Math.round(compass()), p.lat.toFixed(1), p.lon.toFixed(1), Math.round(distance(p, { lat: p.lat + 0.001, lon: p.lon })), activity().goal > 0, tilt().z.toFixed(0), history("heart", 5).length); }, 1500);`, "wait 3s");
+    expect(said).toBe("71 120 90 51.5 -0.1 111 true -1 5");
+  });
+
+  test("a program made for another version is refused, and the store has every app", () => {
+    const watch = new Watch(), { program } = compile("let a = 1;", "Old");
+    watch.heard = [];
+    watch.session.sim.sendFromPhone(JSON.stringify({ do: "install", app: { ...program, v: program.v + 1 }, open: true }));
+    watch.session.run("wait 3s");
+    expect(watch.heard.flatMap((h) => (h.wrong ? [h.wrong] : []))).toEqual([expect.stringContaining("another version")]);
+    watch.session.run("hold up; wait 1s; press enter; wait 1s; press down; press down; press enter; wait 1s; press enter; wait 2s; press back; wait 1s");
+    expect(watch.heard.filter((h) => h.say === "opened" || h.say === "closed").map((h) => h.id)).toEqual(["anagram", "anagram"]);
+    watch.heard = [];
+    watch.session.run("press enter; wait 1s");
+    expect(watch.heard.map((h) => h.id)).toEqual(["anagram"]);
+  });
 });
 
 describe("Tinker's files", () => {
   test("what build.ts writes is up to date", async () => {
     for (const [path, text] of Object.entries(generated())) expect({ path, same: (await Bun.file(join(ROOT, "demos/tinker", path)).text()) === text }).toEqual({ path, same: true });
-  });
-  test("every built-in app opens and draws", () => {
-    for (const name of BUILT_IN) { const source = readFileSync(join(ROOT, `demos/tinker/apps/${name}.js`), "utf8"), said = onWatch().run(source, "wait 1s"); expect({ name, said }).toEqual({ name, said: [] }); }
   });
   test("the helpers written in the language compile", () => { for (const name of Object.keys(PRELUDE)) expect(PRELUDE[name]).toContain("function"); });
 });

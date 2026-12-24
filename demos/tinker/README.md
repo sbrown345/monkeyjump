@@ -2,10 +2,12 @@
 
 > **Tech demo.** **Purpose:** Prove that a watch can run little apps you write in JavaScript in the page next to it, without building or installing anything. **Goal:** Go from an idea, or an AI's answer, to an app on the watch's desktop in one press, fast enough for turn-based games, notes and lists.
 
-A desktop of apps with a menu to open, move and remove them. Six come with it: Notes, Tic-tac, 2048, Timer, Tally and Lights. Press **Code** in the web page to change one or write your own, then **Run on the watch**. It is compiled in the page, sent to the watch as a message from the phone, and stays on the desktop.
+A desktop of little apps. A hundred come with it: games, puzzles, word and card games, clocks, lists, health, sport and tools. Six are on the desktop at first, and **All apps → Get more apps** has the rest, on the watch itself and without a phone.
+
+Press **Code** in the web page to browse them, change one or write your own, then **Run on the watch**. It is compiled in the page, sent to the watch as a message from the phone, and stays on the desktop.
 
 > [!WARNING]
-> Nobody has run this on a real watch. There is no phone app for it either: the editor in the web page stands in for one, so on a real watch you would only get the six apps that come with it.
+> Nobody has run this on a real watch. There is no phone app for it either: the editor in the web page stands in for one, so on a real watch you would get the hundred apps that come with it, but none of your own.
 
 ## Run it
 
@@ -28,28 +30,41 @@ To install `dice.json`, put it in a message of its own: `{"do":"install","app":<
 
 | Control | On the desktop | In an app |
 | --- | --- | --- |
-| UP, DOWN | Choose an app | `onButton`, or scroll a list |
-| START, or a tap | Open it | `onButton`, `onTap` or the button that was tapped |
+| UP, DOWN | Choose an app | Scroll a list, turn the page or choose a button, or `onButton` |
+| START, or a tap | Open it | Press what is chosen or tapped, or `onButton` and `onTap` |
 | Swipe up or down | Next page | `onSwipe` |
-| Hold UP | Menu of all apps | `onMenu` |
+| Hold UP, or **All apps** | Open, get or remove apps | `onMenu` |
 | BACK | Leave | `onBack`, or leave the app |
 
 ## An app
 
 ```js
-app({ name: "Dice", color: "#e4572e" });
+app({ name: "Water", about: "Counts glasses against a goal", color: "#2ed3c6" });
 
-let value = 1;
+const day = keepToday({ glasses: 0 });
 
 function draw() {
-  text(value, W / 2, H / 2, HUGE);
-  text("Tap to roll", W / 2, H * 0.75, SMALL);
+  color(TEAL);
+  gauge(day.glasses / 8);
+  card("Water", day.glasses, "of 8 glasses");
+  buttons(["-", "+"], (i) => { day.glasses = Math.max(0, day.glasses + (i ? 1 : -1)); });
 }
-
-function onTap(x, y) { value = random(6) + 1; vibrate(50); }
 ```
 
-It is a small JavaScript: closures, lists, objects, spread and `switch`, but no classes, `async` or `try`. **Copy prompt** copies a page that lists all of it. What most small apps need runs as one native call: `grid()` draws a whole board, `list()` and `menu()` scroll, `button()` draws and catches its taps, `ask()` types text, and `save()` keeps values.
+That is the whole app. It works by touch or with the keys alone, saves itself, and starts again from 0 the next day.
+
+It is a small JavaScript: closures, lists, objects, spread and `switch`, but no classes, `async` or `try`. **Copy prompt** copies a page that lists all of it. I wrote the hundred apps to find out what small apps keep needing, and made each of those one native call:
+
+| For | Functions |
+| --- | --- |
+| Whole screens that take taps and keys by themselves | `rows`, `card`, `buttons`, `choices`, `pages`, `screen`, `letters`, `askNumber`, `menu`, `ask` |
+| Data that saves itself, and waiting | `keep`, `keepToday`, `alarm`, `refresh` |
+| Boards and cards | `grid`, `around`, `inRow`, `count`, `playingCard`, `shuffle`, `seed` |
+| Pictures of numbers | `gauge`, `bars`, `plot`, `pixels` |
+| Days | `today`, `dayOf`, `dateText`, `hours`, `duration` |
+| The watch | `activity`, `heart`, `history`, `place`, `compass`, `tilt`, `weather`, `sun`, `light`, `tone`, `vibrate` |
+
+An alarm is kept when you close the app, but the watch can't start Tinker by itself: it goes off when that app is open, or when you next open it.
 
 ## How it runs
 
@@ -66,9 +81,11 @@ A watch can't load Monkey C that arrives later, so a script needs an interpreter
 
 On the watch, finding out what to do costs far more than doing it, so the best format is the one with the fewest instructions. Each is one 32-bit number: an operation, and one or two places. The compiler works out which variables are always numbers and joins common pairs, such as "compare and jump" or "add 1 and loop". That comes to about 0.08 ms an instruction in Tinker, and a loop takes about 30 times as long as in Monkey C.
 
-- **Nothing hangs.** Long work stops every 1,800 instructions and goes on 50 ms later, so Garmin's watchdog never ends the app. `draw()` can't be split, so after 4,000 instructions it is stopped with an error.
+- **Nothing hangs.** Long work stops every 1,800 instructions and goes on 50 ms later, so Garmin's watchdog never ends the app. `draw()` can't be split, so after 2,200 instructions it is stopped with an error. A native function that goes through a long list asks for its share first, and waits for the next turn if too little is left. The most I measured in one callback is about 184,000 bytecodes, and [the watch stopped apps](../../WATCH-PERF.md) somewhere between 195,000 and 260,000.
+- **Drawing is slow but bearable.** mj predicts 36 ms a frame for the middle one of the hundred, and 218 ms for the slowest, a card game with 30 cards on the table.
 - **Errors have a line.** The watch reports the number of the instruction, and the page finds the line it came from. A broken app closes with a message, and the desktop stays.
-- **Small.** The apps that come with it are 1.4 to 2.6 KB each.
+- **Small.** The hundred apps are 0.8 to 4.6 KB each, 2.1 KB in the middle, and the PRG is 490 KB. Only the open app is in memory: about 110 KB for all of Tinker.
+- **Versions.** A program is made for one list of functions. If an update changes the list, the watch refuses older programs with a message instead of calling the wrong function.
 
 ## Put scripts in your own app
 
@@ -90,14 +107,18 @@ class GameHost extends Tinker.Host {
 Tinker.open(WatchUi.loadResource(Rez.JsonData.Mod) as Dictionary, new GameHost());
 ```
 
+The barrel asks for no permissions. To let scripts read sensors, answer `sense` as [`source/Sense.mc`](source/Sense.mc) does. Otherwise those functions stop the script with a message.
+
 `Tinker.open` shows the script in a view of its own, and Back returns to yours. For a program that came from outside, call `Tinker.problem(program)` first: it returns what is wrong with it, or null.
 
 ## What to read
 
 - [`companion/compile.ts`](companion/compile.ts): from JavaScript to packed instructions, with `parse.ts` in front of it.
 - [`companion/api.ts`](companion/api.ts): every operation and function. To add one, put it here and in `barrel/source/Natives.mc`, then run `bun demos/tinker/build.ts`.
+- [`apps/`](apps): the hundred apps by category. A new file there joins the gallery and the watch's list when you run `build.ts`.
+- [`barrel/source/Widgets.mc`](barrel/source/Widgets.mc): lists, cards, buttons and pages. [`Keeper.mc`](barrel/source/Keeper.mc) saves and keeps alarms.
 - [`barrel/source/Vm.mc`](barrel/source/Vm.mc): the interpreter loop. [`Player.mc`](barrel/source/Player.mc) gives it events, timers and a screen.
 - [`companion/index.ts`](companion/index.ts): the editor. [Put the app's phone app in the page](../../docs/web.md#put-the-apps-phone-app-in-the-page) explains how a page gets one.
 - [`source/Desk.mc`](source/Desk.mc) and [`Desktop.mc`](source/Desktop.mc): the messages from the phone, and the desktop.
 
-`test/tinker.test.ts` runs programs on the watch and in JavaScript and compares what they print. 23 of them printed the same 115 lines in Garmin's simulator too.
+`test/tinker.test.ts` runs programs on the watch and in JavaScript and compares what they print. 26 of them print the same in Garmin's simulator too. `test/tinker-apps.test.ts` presses each of the hundred apps 120 times at random, and checks the rules of the games.

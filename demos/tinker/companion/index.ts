@@ -1,7 +1,8 @@
 import { compile, type Compiled, idFor, ScriptError } from "./compile.ts";
+import { GALLERY } from "./gallery.ts";
 import { askAnAi, guide, type Screen } from "./guide.ts";
 import { pieces } from "./highlight.ts";
-import { NEW_APP, SAMPLES } from "./samples.ts";
+import { NEW_APP } from "./new-app.ts";
 import style from "./style.css" with { type: "text" };
 
 interface Watch extends Screen {
@@ -12,6 +13,7 @@ interface Watch extends Screen {
   save(value: unknown): void;
 }
 interface Entry { id: string; name: string; source: string }
+interface Sample extends Entry { category: string; about: string; color: string; icon: number[] }
 type Message = { say: "apps"; apps: { id: string; name: string }[] } | { say: "installed"; id: string; wrong: string | null } | { say: "opened" | "closed"; id: string }
   | { say: "log"; id: string; text: string } | { say: "stopped"; id: string; text: string; at: number };
 
@@ -34,12 +36,24 @@ function entryOf(source: string): Entry {
   const { program: { id, name } } = compile(source, "App");
   return { id, name, source };
 }
-const samples = SAMPLES.map(entryOf);
+const samples: Sample[] = Object.entries(GALLERY).flatMap(([category, sources]) => sources.map((source) => {
+  const { program: { id, name, color, icon }, about } = compile(source, "App");
+  return { id, name, source, category, about, color: `#${color.toString(16).padStart(6, "0")}`, icon };
+}));
+const FIRST = "tic-tac";
+
+function drawIcon([wide, ...rows]: number[]) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path"), size = Math.max(wide!, rows.length);
+  svg.setAttribute("viewBox", `${(wide! - size) / 2} ${(rows.length - size) / 2} ${size} ${size}`);
+  path.setAttribute("d", rows.flatMap((bits, y) => Array.from({ length: wide! }, (_, x) => (bits >> (wide! - 1 - x) & 1 ? `M${x} ${y}h1v1h-1z` : ""))).join(""));
+  svg.append(path);
+  return svg;
+}
 
 function readSaved(saved: unknown): { mine: Entry[]; at: string } {
   const { mine, at } = (saved ?? {}) as { mine?: unknown; at?: unknown };
   const good = Array.isArray(mine) ? mine.filter((e: Partial<Entry> | null): e is Entry => typeof e?.id === "string" && typeof e.name === "string" && typeof e.source === "string") : [];
-  return { mine: good, at: typeof at === "string" ? at : samples[1]!.id };
+  return { mine: good, at: typeof at === "string" ? at : FIRST };
 }
 
 function open(root: HTMLElement, watch: Watch) {
@@ -54,9 +68,32 @@ function open(root: HTMLElement, watch: Watch) {
   input.setAttribute("autocapitalize", "off");
   const editor = h("div", { className: "editor" }, h("div", { className: "sheet" }, numbers, h("div", { className: "code" }, bad, shown, input)));
   const status = h("div", { className: "status" }), log = h("ul", { className: "log", hidden: true });
+  const search = h("input", { type: "search", placeholder: `Search ${samples.length} apps`, ariaLabel: "Search the apps" }), shelves = h("div", { className: "shelves" });
+  const gallery = h("section", { className: "gallery", hidden: true, ariaLabel: "Apps to try" }, search, shelves);
+  const browse = button("Browse", "Apps to try, change and learn from", () => showGallery(!!gallery.hidden));
   root.append(h("style", { textContent: style }),
-    h("header", {}, pick, button("New", "Start another app", () => add()), remove, button("Run on the watch", "Ctrl+Enter or ⌘Enter", () => { try { run(); } catch { /* show() already says why */ } }, "main")),
-    h("div", { className: "ai" }, wish, copy), editor, status, log);
+    h("header", {}, browse, pick, button("New", "Start another app", () => add()), remove, button("Run on the watch", "Ctrl+Enter or ⌘Enter", () => { try { run(); } catch { /* show() already says why */ } }, "main")),
+    h("div", { className: "ai" }, wish, copy), editor, gallery, status, log);
+
+  function showGallery(on: boolean) {
+    gallery.hidden = !on;
+    editor.hidden = on;
+    browse.setAttribute("aria-pressed", String(on));
+    if (on && !shelves.childElementCount) fillGallery();
+  }
+
+  function fillGallery() {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = samples.filter((s) => { const about = `${s.name} ${s.category} ${s.about}`.toLowerCase(); return words.every((w) => about.includes(w)); });
+    const tile = (s: Sample) => {
+      const b = h("button", { className: "tile" }, h("span", { className: "icon" }, drawIcon(s.icon)), h("span", {}, h("b", { textContent: s.name }), h("small", { textContent: s.about })));
+      b.style.setProperty("--app", s.color);
+      b.addEventListener("click", () => { select(s.id); try { run(); } catch { /* show() already says why */ } });
+      return b;
+    };
+    const shelf = (category: string) => h("div", {}, h("h2", { textContent: category }), h("div", { className: "tiles" }, ...found.filter((s) => s.category === category).map(tile)));
+    shelves.replaceChildren(...[...new Set(found.map((s) => s.category))].map(shelf), ...(found.length ? [] : [h("p", { textContent: "None of them. Write what you want above, and let an AI build it." })]));
+  }
 
   const sourceOf = (id: string) => [...mine, ...samples].find((e) => e.id === id)?.source;
   const keep = () => watch.save({ mine, at });
@@ -64,8 +101,8 @@ function open(root: HTMLElement, watch: Watch) {
   function list() {
     const option = ({ id, name }: Entry) => h("option", { value: id, textContent: name, selected: id === at });
     const group = (label: string, entries: Entry[]) => { const g = h("optgroup", { label }); g.append(...entries.map(option)); return g; };
-    const others = samples.filter((s) => !mine.some((m) => m.id === s.id)), own = mine.some((m) => m.id === at);
-    pick.replaceChildren(...(mine.length ? [group("Yours", mine)] : []), group("Built in", others));
+    const others = samples.filter((s) => !mine.some((m) => m.id === s.id)), own = mine.some((m) => m.id === at), categories = [...new Set(others.map((s) => s.category))];
+    pick.replaceChildren(...(mine.length ? [group("Yours", mine)] : []), ...categories.map((c) => group(c, others.filter((s) => s.category === c))));
     remove.disabled = !own;
     const builtIn = samples.some((s) => s.id === at);
     remove.textContent = own && builtIn ? "Undo changes" : "Delete";
@@ -73,7 +110,8 @@ function open(root: HTMLElement, watch: Watch) {
   }
 
   function select(id: string) {
-    at = sourceOf(id) === undefined ? samples[0]!.id : id;
+    at = sourceOf(id) === undefined ? FIRST : id;
+    showGallery(false);
     input.value = sourceOf(at)!;
     editor.scrollTo(0, 0);
     list();
@@ -94,7 +132,7 @@ function open(root: HTMLElement, watch: Watch) {
     const gone = at, builtIn = samples.some((s) => s.id === gone);
     mine = mine.filter((e) => e.id !== gone);
     try { if (onWatch.some((a) => a.id === gone)) watch.send({ do: "remove", id: gone }); } catch (e) { note(messageOf(e), "wrong"); }
-    select(builtIn ? gone : mine[0]?.id ?? samples[0]!.id);
+    select(builtIn ? gone : mine[0]?.id ?? FIRST);
   }
 
   function edited() {
@@ -205,6 +243,7 @@ function open(root: HTMLElement, watch: Watch) {
     }
   }
 
+  search.addEventListener("input", fillGallery);
   pick.addEventListener("change", () => select(pick.value));
   status.addEventListener("click", () => { if (badLine !== null) goToLine(badLine); });
   input.addEventListener("input", () => { edited(); paint(); mark(null); clearTimeout(checking); checking = setTimeout(show, CHECK_AFTER_MS) as unknown as number; });
@@ -226,6 +265,7 @@ function open(root: HTMLElement, watch: Watch) {
     }
   });
   select(at);
+  if (!mine.length) showGallery(true);
 
   const text = (input: Record<string, unknown>, key: string) => { const v = input[key]; if (typeof v !== "string" || !v.trim()) throw new Error(`"${key}" takes text`); return v; };
   const schema = (properties: Record<string, object>, required: string[] = []) => ({ type: "object", properties, required });
@@ -270,15 +310,19 @@ function open(root: HTMLElement, watch: Watch) {
         },
       },
       {
-        name: "list_apps", description: "The apps on the watch's desktop, with the ids that open_app and read_app take.", inputSchema: schema({}), annotations: { readOnlyHint: true, untrustedContentHint },
-        execute: async () => ({ apps: onWatch }),
+        name: "list_apps", description: "The apps on the watch's desktop, and the gallery of finished ones by category. open_app and read_app take their ids.", inputSchema: schema({}), annotations: { readOnlyHint: true, untrustedContentHint },
+        execute: async () => ({ apps: onWatch, gallery: Object.fromEntries(Object.keys(GALLERY).map((c) => [c, samples.filter((s) => s.category === c).map(({ id, about }) => ({ id, about }))])) }),
       },
       {
-        name: "open_app", description: "Opens an app that is on the watch.", inputSchema: schema({ id: string("From list_apps") }, ["id"]), annotations: { untrustedContentHint },
+        name: "open_app", description: "Opens an app that is on the watch, or puts one of the gallery there first.", inputSchema: schema({ id: string("From list_apps") }, ["id"]), annotations: { untrustedContentHint },
         async execute(input: Record<string, unknown>) {
           const id = text(input, "id"), from = total();
-          if (!onWatch.some((a) => a.id === id)) throw new Error(`the watch has ${onWatch.map((a) => a.id).join(", ")}`);
-          watch.send({ do: "open", id });
+          if (onWatch.some((a) => a.id === id)) watch.send({ do: "open", id });
+          else {
+            const source = sourceOf(id);
+            if (source === undefined) throw new Error(`there is no app ${id}: see list_apps`);
+            put(compile(source, "App"));
+          }
           return { id, ...said(await answer(from, (m) => m.say === "opened" && m.id === id), id) };
         },
       },
@@ -286,7 +330,7 @@ function open(root: HTMLElement, watch: Watch) {
         name: "read_app", description: "The source of an app.", inputSchema: schema({ id: string("From list_apps") }, ["id"]), annotations: { readOnlyHint: true, untrustedContentHint },
         async execute(input: Record<string, unknown>) {
           const source = sourceOf(text(input, "id"));
-          if (source === undefined) throw new Error(`the editor has ${[...mine, ...samples].map((e) => e.id).join(", ")}`);
+          if (source === undefined) throw new Error("there is no such app: see list_apps");
           return { source };
         },
       },

@@ -366,14 +366,18 @@ class Parser {
     return value;
   }
 
-  private args(): Expr[] {
-    const out: Expr[] = [];
+  private callOf(callee: Expr, optional: boolean, line: number): Expr {
+    const items: { value: Expr; spread: boolean }[] = [];
     while (!this.accept(")")) {
-      if (this.is("...")) this.fail("... isn't supported in a call: pass the list itself");
-      out.push(this.expression());
+      const spread = this.accept("...");
+      items.push({ value: this.expression(), spread });
       if (!this.is(")")) this.expect(",");
     }
-    return out;
+    const args = items.map((i) => i.value);
+    if (!items.some((i) => i.spread)) return { kind: "call", callee, args, optional, line };
+    const whole = callee.kind === "field" ? { max: "most", min: "least", push: "pushAll" }[callee.key] : undefined;
+    if (callee.kind !== "field" || !whole) this.fail("... in a call only works for Math.max(), Math.min() and push(): pass the list itself");
+    return { kind: "call", callee: { ...callee, key: whole }, args: [{ kind: "array", items, line }], optional, line };
   }
 
   private postfix(): Expr {
@@ -382,13 +386,13 @@ class Parser {
       const { line } = this.token;
       if (this.accept(".") || this.is("?.")) {
         const optional = this.accept("?.");
-        if (optional && this.accept("(")) { value = { kind: "call", callee: value, args: this.args(), optional, line }; continue; }
+        if (optional && this.accept("(")) { value = this.callOf(value, optional, line); continue; }
         if (this.token.type !== "name") this.fail(`expected a field's name, and found ${this.shown()}`);
         value = { kind: "field", object: value, key: this.next().text, optional, line };
       } else if (this.accept("[")) {
         value = { kind: "index", object: value, index: this.expression(), line };
         this.expect("]");
-      } else if (this.accept("(")) value = { kind: "call", callee: value, args: this.args(), optional: false, line };
+      } else if (this.accept("(")) value = this.callOf(value, false, line);
       else return value;
     }
   }
