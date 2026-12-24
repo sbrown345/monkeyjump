@@ -1,12 +1,14 @@
 # Astra Camera
 
-Move around the front of the cathedral while the explorer walks. Watch the foreground lamps shift against the rose window. The window stays in view throughout.
+> **Tech demo.** **Purpose:** Prove that a stack of flat pictures can act like a 3D room with a camera you place yourself. **Goal:** Let you move the camera around the front of the cathedral, or let it fly, while the explorer walks in front of and behind the pillars.
+
+Watch the foreground lamps shift against the rose window. The window stays in view throughout.
 
 ![The cathedral opens out into the seven groups of pictures it is made from.](../../assets/graphics/camera-layers.webp)
 
 ## Try it
 
-Press **START** to cycle through the three modes. **BACK** exits.
+Press **START** to cycle through the three modes. Each one says on the screen what it does. **BACK** exits.
 
 | Mode | How to recognise it | Where a tap goes |
 | --- | --- | --- |

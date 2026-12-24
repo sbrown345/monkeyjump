@@ -13,6 +13,15 @@ class AstraCameraApp extends Application.AppBase {
     }
 }
 
+const HINT_W = 280;
+const HINT_H = 72;
+const HINT_MS = 5000;
+const HINTS = [
+    ["Tap: walk", "START: camera"],
+    ["Tap a side: move", "START: auto flight"],
+    ["Auto flight", "START: hold still"]
+] as Array<Array<String>>;
+
 function limit(v as Float, lo as Float, hi as Float) as Float {
     return v < lo ? lo : (v > hi ? hi : v);
 }
@@ -33,6 +42,7 @@ class Steer extends WatchUi.InputDelegate {
         else if (k == WatchUi.KEY_ENTER) {
             view.mode = (view.mode + 1) % 3;
             view.start = System.getTimer();
+            view.explain();
             return true;
         } else if (k == WatchUi.KEY_ESC) { System.exit(); }
         else { return false; }
@@ -91,6 +101,21 @@ class Cathedral extends WatchUi.View {
     var radius as Float = 3.5f;
     var goal as Float = 3.5f;
     var walking as Boolean = false;
+    var hint as Graphics.BufferedBitmap = Graphics.createBufferedBitmap({:width => HINT_W, :height => HINT_H}).get() as Graphics.BufferedBitmap;
+    var hintUntil as Number = 0;
+    function explain() as Void {
+        var lines = HINTS[mode];
+        var dc = hint.getDc();
+        dc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
+        dc.clear();
+        dc.setFill(0xd0111029);
+        dc.fillRoundedRectangle(0, 0, HINT_W, HINT_H, 20);
+        dc.setColor(0xffdc96, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < 2; i++) {
+            dc.drawText(HINT_W / 2, HINT_H * (2 * i + 1) / 4, Graphics.FONT_XTINY, lines[i], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        }
+        hintUntil = System.getTimer() + HINT_MS;
+    }
     function initialize() {
         View.initialize();
         opts = {:transform => transform, :filterMode => Graphics.FILTER_MODE_BILINEAR};
@@ -215,6 +240,7 @@ class Cathedral extends WatchUi.View {
                 piece++;
             }
             ready=piece==ids.size();
+            if (ready) { explain(); }
         }
     }
 
@@ -276,6 +302,7 @@ class Cathedral extends WatchUi.View {
                 sheet(dc,9,-5.1f,274,540);
                 if (showHero) {
                     sparks(dc,now);
+                    if (now < hintUntil) { dc.drawBitmap(233 - HINT_W / 2, 54, hint); }
                     if (mode == 1) {
                         dc.setFill(0xd0111029);
                         dc.fillCircle(233,29,18);
