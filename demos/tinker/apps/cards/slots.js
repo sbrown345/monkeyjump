@@ -1,8 +1,30 @@
-app({ name: "Slots", about: "Three wheels and no real money", color: "#b83280", icon: ["########", "#..#..##", "#..#..##", "########", "#.##.#.#", "########", "########", "........"] });
+app({
+  name: "Slots",
+  about: "Three wheels and no real money",
+  color: "#b83280",
+  icon: [
+    "########",
+    "#..#..##",
+    "#..#..##",
+    "########",
+    "#.##.#.#",
+    "########",
+    "########",
+    "........",
+  ],
+});
 
-const SIGNS = [["Cherry", RED, ["...##.", "..#.#.", ".#...#", "##..##", "##..##"]], ["Bell", YELLOW, ["..##..", ".####.", ".####.", "######", "..##.."]], ["Leaf", GREEN, [".##.##", "######", ".####.", "######", "..##.."]], ["Gem", TEAL, [".####.", "######", ".####.", "..##..", "..##.."]], ["Seven", PINK, ["######", "....##", "...##.", "..##..", "..##.."]]];
+const SIGNS = [
+  ["Cherry", RED, ["...##.", "..#.#.", ".#...#", "##..##", "##..##"]],
+  ["Bell", YELLOW, ["..##..", ".####.", ".####.", "######", "..##.."]],
+  ["Leaf", GREEN, [".##.##", "######", ".####.", "######", "..##.."]],
+  ["Gem", TEAL, [".####.", "######", ".####.", "..##..", "..##.."]],
+  ["Seven", PINK, ["######", "....##", "...##.", "..##..", "..##.."]],
+];
 const my = keep({ chips: 50 });
-let wheels = [0, 1, 2], turning = 0, said = "Three alike win";
+let wheels = [0, 1, 2],
+  turning = 0,
+  said = "Three alike win";
 
 function draw() {
   color(YELLOW);
@@ -27,13 +49,25 @@ function pull() {
   let left = 14;
   turning = setInterval(() => {
     left--;
-    for (let i = 0; i < 3; i++) if (left > (2 - i) * 4) wheels[i] = random(SIGNS.length);
+    for (let i = 0; i < 3; i++)
+      if (left > (2 - i) * 4) wheels[i] = random(SIGNS.length);
     if (left > 0) return;
     clearInterval(turning);
     turning = 0;
-    const [a, b, c] = wheels, won = a === b && b === c ? 10 + a * 5 : a === b || b === c || a === c ? 2 : 0;
+    const [a, b, c] = wheels,
+      won =
+        a === b && b === c
+          ? 10 + a * 5
+          : a === b || b === c || a === c
+            ? 2
+            : 0;
     my.chips += won;
-    said = won > 2 ? `Three ${SIGNS[a][0]}s! +${won}` : won ? "A pair: +2" : "Nothing";
+    said =
+      won > 2
+        ? `Three ${SIGNS[a][0]}s! +${won}`
+        : won
+          ? "A pair: +2"
+          : "Nothing";
     if (won > 2) beep(2);
   }, 90);
 }

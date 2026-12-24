@@ -1,7 +1,7 @@
 import { compile, type Compiled, idFor, ScriptError } from "./compile.ts";
 import { GALLERY } from "./gallery.ts";
 import { askAnAi, guide, type Screen } from "./guide.ts";
-import { pieces } from "./highlight.ts";
+import { piecesByLine } from "./highlight.ts";
 import { NEW_APP } from "./new-app.ts";
 import style from "./style.css" with { type: "text" };
 
@@ -17,7 +17,7 @@ interface Sample extends Entry { category: string; about: string; color: string;
 type Message = { say: "apps"; apps: { id: string; name: string }[] } | { say: "installed"; id: string; wrong: string | null } | { say: "opened" | "closed"; id: string }
   | { say: "log"; id: string; text: string } | { say: "stopped"; id: string; text: string; at: number };
 
-const LINE_PX = 20;
+const LINES_ABOVE = 3, LINE_PX = 20;
 const MOST_LOGGED = 200;
 const CHECK_AFTER_MS = 250;
 const ANSWER_AT_MOST_MS = 8000, ASK_AGAIN_MS = 250, FIRST_LOOK_MS = 1500;
@@ -50,34 +50,40 @@ function drawIcon([wide, ...rows]: number[]) {
   return svg;
 }
 
-function readSaved(saved: unknown): { mine: Entry[]; at: string } {
-  const { mine, at } = (saved ?? {}) as { mine?: unknown; at?: unknown };
+function readSaved(saved: unknown): { mine: Entry[]; at: string; wrap: boolean } {
+  const { mine, at, wrap } = (saved ?? {}) as { mine?: unknown; at?: unknown; wrap?: unknown };
   const good = Array.isArray(mine) ? mine.filter((e: Partial<Entry> | null): e is Entry => typeof e?.id === "string" && typeof e.name === "string" && typeof e.source === "string") : [];
-  return { mine: good, at: typeof at === "string" ? at : FIRST };
+  return { mine: good, at: typeof at === "string" ? at : FIRST, wrap: wrap !== false };
 }
 
 function open(root: HTMLElement, watch: Watch) {
   const kept = readSaved(watch.saved());
-  let { mine } = kept, at = kept.at, onWatch: { id: string; name: string }[] = [], checking = 0;
+  let { mine, wrap } = kept, at = kept.at, onWatch: { id: string; name: string }[] = [], checking = 0;
   const sent = new Map<string, Compiled>(), heard: Message[] = [];
 
   const pick = h("select", { ariaLabel: "App" }), remove = button("Delete", "", () => dropCurrent());
   const wish = h("input", { type: "text", placeholder: "What should an AI build or change?", ariaLabel: "What an AI should build or change" });
   const copy = button("Copy prompt", "Copies a description of the language and your wish. Paste it into any AI chat, then paste the app it writes in here", () => void copyPrompt());
-  const input = h("textarea", { spellcheck: false, ariaLabel: "Code" }), shown = h("pre", { ariaHidden: "true" }), numbers = h("div", { className: "numbers", ariaHidden: "true" }), bad = h("div", { className: "badline", hidden: true });
+  const input = h("textarea", { spellcheck: false, ariaLabel: "Code" }), shown = h("pre", { ariaHidden: "true" });
   input.setAttribute("autocapitalize", "off");
-  const editor = h("div", { className: "editor" }, h("div", { className: "sheet" }, numbers, h("div", { className: "code" }, bad, shown, input)));
-  const status = h("div", { className: "status" }), log = h("ul", { className: "log", hidden: true });
+  const editor = h("div", { className: "editor" }, h("div", { className: "sheet" }, shown, input));
+  const status = h("div", { className: "status" }), wrapLines = button("Wrap lines", "Breaks long lines to fit the editor", () => { setWrap(!wrap); keep(); }, "wrap"), log = h("ul", { className: "log", hidden: true });
   const search = h("input", { type: "search", placeholder: `Search ${samples.length} apps`, ariaLabel: "Search the apps" }), shelves = h("div", { className: "shelves" });
   const gallery = h("section", { className: "gallery", hidden: true, ariaLabel: "Apps to try" }, search, shelves);
   const browse = button("Browse", "Apps to try, change and learn from", () => showGallery(!!gallery.hidden));
   root.append(h("style", { textContent: style }),
     h("header", {}, browse, pick, button("New", "Start another app", () => add()), remove, button("Run on the watch", "Ctrl+Enter or ⌘Enter", () => { try { run(); } catch { /* show() already says why */ } }, "main")),
-    h("div", { className: "ai" }, wish, copy), editor, gallery, status, log);
+    h("div", { className: "ai" }, wish, copy), editor, gallery, h("footer", {}, status, wrapLines), log);
+
+  function setWrap(on: boolean) {
+    wrap = on;
+    editor.classList.toggle("wrapped", on);
+    wrapLines.setAttribute("aria-pressed", String(on));
+  }
 
   function showGallery(on: boolean) {
     gallery.hidden = !on;
-    editor.hidden = on;
+    editor.hidden = wrapLines.hidden = on;
     browse.setAttribute("aria-pressed", String(on));
     if (on && !shelves.childElementCount) fillGallery();
   }
@@ -96,7 +102,7 @@ function open(root: HTMLElement, watch: Watch) {
   }
 
   const sourceOf = (id: string) => [...mine, ...samples].find((e) => e.id === id)?.source;
-  const keep = () => watch.save({ mine, at });
+  const keep = () => watch.save({ mine, at, wrap });
 
   function list() {
     const option = ({ id, name }: Entry) => h("option", { value: id, textContent: name, selected: id === at });
@@ -149,22 +155,19 @@ function open(root: HTMLElement, watch: Watch) {
   }
 
   function paint() {
-    const source = input.value, count = source.split("\n").length;
-    shown.replaceChildren(...pieces(source).map(({ text, as }) => (as ? h("span", { className: as, textContent: text }) : text)), "\n");
-    if (numbers.childElementCount !== count) numbers.replaceChildren(...Array.from({ length: count }, (_, i) => h("div", { textContent: String(i + 1) })));
+    const lines = piecesByLine(input.value);
+    editor.style.setProperty("--digits", String(String(lines.length).length));
+    shown.replaceChildren(...lines.map((line) => h("div", {}, ...line.map(({ text, as }) => (as ? h("span", { className: as, textContent: text }) : text)))));
   }
 
   function mark(line: number | null) {
-    bad.hidden = line === null;
-    for (const n of numbers.querySelectorAll(".bad")) n.className = "";
-    if (line === null) return;
-    bad.style.top = `${(line - 1) * LINE_PX}px`;
-    numbers.children[line - 1]?.classList.add("bad");
+    for (const row of shown.querySelectorAll(".bad")) row.className = "";
+    if (line !== null) shown.children[line - 1]?.classList.add("bad");
   }
 
   function goToLine(line: number) {
     const from = input.value.split("\n").slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
-    editor.scrollTo({ top: (line - 4) * LINE_PX, left: 0 });
+    editor.scrollTo({ top: (shown.children[line - 1] as HTMLElement).offsetTop - LINES_ABOVE * LINE_PX, left: 0 });
     input.focus({ preventScroll: true });
     input.setSelectionRange(from, from);
   }
@@ -264,6 +267,7 @@ function open(root: HTMLElement, watch: Watch) {
       insert(`\n${/^\s*/.exec(line)![0]}${/[{([]\s*$/.test(line) ? "  " : ""}`);
     }
   });
+  setWrap(wrap);
   select(at);
   if (!mine.length) showGallery(true);
 

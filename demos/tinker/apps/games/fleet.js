@@ -1,6 +1,22 @@
-app({ name: "Fleet", about: "Find and sink the hidden ships", color: "#276d9b", icon: ["...#....", "...##...", "...###..", "...#....", "########", ".######.", "..####..", "........"] });
+app({
+  name: "Fleet",
+  about: "Find and sink the hidden ships",
+  color: "#276d9b",
+  icon: [
+    "...#....",
+    "...##...",
+    "...###..",
+    "...#....",
+    "########",
+    ".######.",
+    "..####..",
+    "........",
+  ],
+});
 
-const SIDE = 7, CELLS = SIDE * SIDE, SIZES = [4, 3, 3, 2];
+const SIDE = 7,
+  CELLS = SIDE * SIDE,
+  SIZES = [4, 3, 3, 2];
 const my = keep({ best: 0 });
 let sea, ships, shots;
 deal();
@@ -12,21 +28,42 @@ function deal() {
   for (const size of SIZES) {
     let cells = null;
     while (!cells) {
-      const down = random(2) === 1, x = random(down ? SIDE : SIDE - size + 1), y = random(down ? SIDE - size + 1 : SIDE);
-      const here = range(size).map((k) => y * SIDE + x + k * (down ? SIDE : 1));
-      if (!ships.some((s) => s.some((c) => here.includes(c)))) cells = here;
+      const down = random(2) === 1,
+        x = random(down ? SIDE : SIDE - size + 1),
+        y = random(down ? SIDE - size + 1 : SIDE);
+      const here = range(size).map(
+        (k) => y * SIDE + x + k * (down ? SIDE : 1),
+      );
+      if (!ships.some((s) => s.some((c) => here.includes(c))))
+        cells = here;
     }
     ships.push(cells);
   }
 }
 
 function draw() {
-  grid(sea, SIDE, ["#1b3a52", "#3c6e91", ORANGE, RED], ["", "~", "*", "x"], shoot);
+  grid(
+    sea,
+    SIDE,
+    ["#1b3a52", "#3c6e91", ORANGE, RED],
+    ["", "~", "*", "x"],
+    shoot,
+  );
   color(WHITE);
   const left = ships.filter((s) => s.some((c) => sea[c] !== 3)).length;
-  text(left ? `${left} ships left` : `Won in ${shots}!`, W / 2, H * 0.09, SMALL);
+  text(
+    left ? `${left} ships left` : `Won in ${shots}!`,
+    W / 2,
+    H * 0.09,
+    SMALL,
+  );
   color(GRAY);
-  text(my.best ? `${shots} shots, best ${my.best}` : `${shots} shots`, W / 2, H * 0.91, TINY);
+  text(
+    my.best ? `${shots} shots, best ${my.best}` : `${shots} shots`,
+    W / 2,
+    H * 0.91,
+    TINY,
+  );
 }
 
 function shoot(i) {
@@ -40,5 +77,9 @@ function shoot(i) {
   if (ship.some((c) => sea[c] !== 2)) return;
   for (const c of ship) sea[c] = 3;
   toast("Sunk!");
-  if (ships.every((s) => sea[s[0]] === 3) && (!my.best || shots < my.best)) my.best = shots;
+  if (
+    ships.every((s) => sea[s[0]] === 3) &&
+    (!my.best || shots < my.best)
+  )
+    my.best = shots;
 }

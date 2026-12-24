@@ -1,4 +1,18 @@
-app({ name: "War", about: "Turn a card each. The higher one takes both", color: "#9b2c2c", icon: ["#......#", ".#....#.", "..#..#..", "...##...", "...##...", ".##..##.", "##....##", "#......#"] });
+app({
+  name: "War",
+  about: "Turn a card each. The higher one takes both",
+  color: "#9b2c2c",
+  icon: [
+    "#......#",
+    ".#....#.",
+    "..#..#..",
+    "...##...",
+    "...##...",
+    ".##..##.",
+    "##....##",
+    "#......#",
+  ],
+});
 
 let mine, theirs, table, said;
 restart();
@@ -24,15 +38,22 @@ function turn() {
     if (rank(a) === rank(b)) vibrate(100);
   } while (rank(a) === rank(b) && mine.length && theirs.length);
   table = [a, b];
-  const wins = rank(a) > rank(b), to = wins ? mine : theirs;
+  const wins = rank(a) > rank(b),
+    to = wins ? mine : theirs;
   for (const c of shuffle(stake)) to.push(c);
   said = `${wins ? "You take" : "Watch takes"} ${stake.length}`;
-  if (!mine.length || !theirs.length) said = mine.length ? "You win the war!" : "The watch wins the war";
+  if (!mine.length || !theirs.length)
+    said = mine.length ? "You win the war!" : "The watch wins the war";
 }
 
 function draw() {
   color(GRAY);
-  text(`You ${mine.length} : ${theirs.length} Watch`, W / 2, H * 0.12, TINY);
+  text(
+    `You ${mine.length} : ${theirs.length} Watch`,
+    W / 2,
+    H * 0.12,
+    TINY,
+  );
   playingCard(table[0], W * 0.32, H * 0.38, H * 0.36);
   playingCard(table[1], W * 0.68, H * 0.38, H * 0.36);
   color(WHITE);

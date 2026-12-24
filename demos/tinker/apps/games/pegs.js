@@ -1,12 +1,28 @@
-app({ name: "Pegs", about: "Jump pegs over each other until one is left", color: "#b7791f", icon: ["..###...", "..#.#...", "#######.", "#..#..#.", "#######.", "..#.#...", "..###...", "........"] });
+app({
+  name: "Pegs",
+  about: "Jump pegs over each other until one is left",
+  color: "#b7791f",
+  icon: [
+    "..###...",
+    "..#.#...",
+    "#######.",
+    "#..#..#.",
+    "#######.",
+    "..#.#...",
+    "..###...",
+    "........",
+  ],
+});
 
-const SIDE = 7, CELLS = 49;
+const SIDE = 7,
+  CELLS = 49;
 let cells, chosen, before;
 restart();
 
 function restart() {
   cells = range(CELLS).map((i) => {
-    const x = i % SIDE, y = Math.floor(i / SIDE);
+    const x = i % SIDE,
+      y = Math.floor(i / SIDE);
     return (x < 2 || x > 4) && (y < 2 || y > 4) ? -1 : i === 24 ? 0 : 1;
   });
   chosen = -1;
@@ -29,18 +45,30 @@ function undo() {
 }
 
 function press(i) {
-  if (cells[i] === 1) { chosen = i === chosen ? -1 : i; return; }
+  if (cells[i] === 1) {
+    chosen = i === chosen ? -1 : i;
+    return;
+  }
   if (cells[i] !== 0 || chosen < 0) return;
-  const apart = Math.abs(i - chosen), middle = (i + chosen) / 2;
-  const straight = apart === 14 || (apart === 2 && Math.floor(i / SIDE) === Math.floor(chosen / SIDE));
-  if (!straight || cells[middle] !== 1) return toast("Jump over one peg");
+  const apart = Math.abs(i - chosen),
+    middle = (i + chosen) / 2;
+  const straight =
+    apart === 14 ||
+    (apart === 2 && Math.floor(i / SIDE) === Math.floor(chosen / SIDE));
+  if (!straight || cells[middle] !== 1)
+    return toast("Jump over one peg");
   before.push(copy(cells));
   if (before.length > 20) before.shift();
   cells[chosen] = cells[middle] = 0;
   cells[i] = 1;
   chosen = -1;
   const left = count(cells, 1);
-  if (left === 1) { vibrate(300); toast("One peg! Perfect"); }
+  if (left === 1) {
+    vibrate(300);
+    toast("One peg! Perfect");
+  }
 }
 
-function onMenu() { menu("Pegs", ["Start again"], restart); }
+function onMenu() {
+  menu("Pegs", ["Start again"], restart);
+}

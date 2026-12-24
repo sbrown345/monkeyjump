@@ -1,4 +1,18 @@
-app({ name: "Target", about: "Pick the numbers that add up to the target", color: "#dd6b20", icon: ["..####..", ".#....#.", "#..##..#", "#.#..#.#", "#.#..#.#", "#..##..#", ".#....#.", "..####.."] });
+app({
+  name: "Target",
+  about: "Pick the numbers that add up to the target",
+  color: "#dd6b20",
+  icon: [
+    "..####..",
+    ".#....#.",
+    "#..##..#",
+    "#.#..#.#",
+    "#.#..#.#",
+    "#..##..#",
+    ".#....#.",
+    "..####..",
+  ],
+});
 
 const my = keep({ solved: 0 });
 let numbers, chosen, goal;
@@ -13,7 +27,13 @@ function make() {
 const total = () => sum(numbers.filter((n, i) => chosen[i]));
 
 function draw() {
-  grid(numbers.map((n, i) => [chosen[i] ? 1 : 0, n]), 3, ["#2a2d35", ORANGE], null, press);
+  grid(
+    numbers.map((n, i) => [chosen[i] ? 1 : 0, n]),
+    3,
+    ["#2a2d35", ORANGE],
+    null,
+    press,
+  );
   color(total() > goal ? RED : ORANGE);
   text(`${total()} of ${goal}`, W / 2, H * 0.1, SMALL);
   color(GRAY);

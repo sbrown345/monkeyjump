@@ -1,4 +1,18 @@
-app({ name: "Blackjack", about: "Get closer to 21 than the dealer", color: "#276749", icon: ["######..", "#....#..", "#.##.###", "#.##.#.#", "#....#.#", "######.#", "..#....#", "..######"] });
+app({
+  name: "Blackjack",
+  about: "Get closer to 21 than the dealer",
+  color: "#276749",
+  icon: [
+    "######..",
+    "#....#..",
+    "#.##.###",
+    "#.##.#.#",
+    "#....#.#",
+    "######.#",
+    "..#....#",
+    "..######",
+  ],
+});
 
 const my = keep({ chips: 100 });
 let deck, mine, theirs, said;
@@ -14,9 +28,10 @@ function deal() {
 }
 
 function worth(hand) {
-  let total = 0, aces = 0;
+  let total = 0,
+    aces = 0;
   for (const c of hand) {
-    const rank = c % 13 + 1;
+    const rank = (c % 13) + 1;
     total += rank === 1 ? 11 : Math.min(rank, 10);
     if (rank === 1) aces++;
   }
@@ -25,8 +40,15 @@ function worth(hand) {
 }
 
 function show(hand, y, hidden) {
-  const apart = Math.min(W * 0.16, W * 0.6 / hand.length);
-  hand.forEach((c, i) => playingCard(hidden && i === 1 ? null : c, W / 2 + (i - (hand.length - 1) / 2) * apart, y, H * 0.23));
+  const apart = Math.min(W * 0.16, (W * 0.6) / hand.length);
+  hand.forEach((c, i) =>
+    playingCard(
+      hidden && i === 1 ? null : c,
+      W / 2 + (i - (hand.length - 1) / 2) * apart,
+      y,
+      H * 0.23,
+    ),
+  );
 }
 
 function draw() {
@@ -43,14 +65,23 @@ function draw() {
     if (said) return deal();
     if (i) return stand();
     mine.push(deck.pop());
-    if (worth(mine) > 21) { said = "Bust"; my.chips -= 10; } else if (worth(mine) === 21) stand();
+    if (worth(mine) > 21) {
+      said = "Bust";
+      my.chips -= 10;
+    } else if (worth(mine) === 21) stand();
   });
 }
 
 function stand() {
   while (worth(theirs) < 17) theirs.push(deck.pop());
-  const a = worth(mine), b = worth(theirs);
-  if (b > 21 || a > b) { said = "You win"; my.chips += a === 21 && mine.length === 2 ? 15 : 10; }
-  else if (a === b) said = "Nobody wins";
-  else { said = "Dealer wins"; my.chips -= 10; }
+  const a = worth(mine),
+    b = worth(theirs);
+  if (b > 21 || a > b) {
+    said = "You win";
+    my.chips += a === 21 && mine.length === 2 ? 15 : 10;
+  } else if (a === b) said = "Nobody wins";
+  else {
+    said = "Dealer wins";
+    my.chips -= 10;
+  }
 }

@@ -1,10 +1,28 @@
-app({ name: "Binary", about: "The time in lights: hours, minutes and seconds as binary", color: "#22d3ee", icon: ["........", "##.##.##", "##.##.##", "........", "##....##", "##....##", "........", "........"] });
+app({
+  name: "Binary",
+  about: "The time in lights: hours, minutes and seconds as binary",
+  color: "#22d3ee",
+  icon: [
+    "........",
+    "##.##.##",
+    "##.##.##",
+    "........",
+    "##....##",
+    "##....##",
+    "........",
+    "........",
+  ],
+});
 
 let help = false;
 
 function draw() {
   const { hour, minute, second } = time();
-  [[hour, RED, "h"], [minute, YELLOW, "m"], [second, TEAL, "s"]].forEach(([v, c, name], row) => {
+  [
+    [hour, RED, "h"],
+    [minute, YELLOW, "m"],
+    [second, TEAL, "s"],
+  ].forEach(([v, c, name], row) => {
     const y = H * (0.3 + row * 0.2);
     for (let i = 0; i < 6; i++) {
       const bit = 32 >> i;
@@ -19,8 +37,12 @@ function draw() {
   });
   color(GRAY);
   text("Tap for help", W / 2, H * 0.86, TINY);
-  refresh(1000 - now() % 1000 || 1000);
+  refresh(1000 - (now() % 1000) || 1000);
 }
 
-function onTap() { help = !help; }
-function onButton() { help = !help; }
+function onTap() {
+  help = !help;
+}
+function onButton() {
+  help = !help;
+}

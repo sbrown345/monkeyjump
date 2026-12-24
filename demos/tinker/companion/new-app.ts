@@ -1,4 +1,17 @@
-export const NEW_APP = `app({ name: "Dice", about: "Rolls a die, and remembers how often", color: "#e4572e", icon: ["########", "#......#", "#.#....#", "#......#", "#....#.#", "#......#", "########"] });
+export const NEW_APP = `app({
+  name: "Dice",
+  about: "Rolls a die, and remembers how often",
+  color: "#e4572e",
+  icon: [
+    "########",
+    "#......#",
+    "#.#....#",
+    "#......#",
+    "#....#.#",
+    "#......#",
+    "########",
+  ],
+});
 
 const my = keep({ value: 1, rolls: 0 });
 

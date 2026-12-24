@@ -18,3 +18,12 @@ export function pieces(source: string): Piece[] {
   if (at < source.length) out.push({ text: source.slice(at), as: "" });
   return out;
 }
+
+export function piecesByLine(source: string): Piece[][] {
+  const lines: Piece[][] = [[]];
+  for (const { text, as } of pieces(source)) text.split("\n").forEach((part, i) => {
+    if (i) lines.push([]);
+    if (part) lines.at(-1)!.push({ text: part, as });
+  });
+  return lines;
+}

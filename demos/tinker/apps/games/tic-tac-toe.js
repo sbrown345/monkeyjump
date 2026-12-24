@@ -1,4 +1,18 @@
-app({ name: "Tic-tac", about: "Three in a row against the watch", color: "#4d9fff", icon: ["..#..#..", "..#..#..", "########", "..#..#..", "..#..#..", "########", "..#..#..", "..#..#.."] });
+app({
+  name: "Tic-tac",
+  about: "Three in a row against the watch",
+  color: "#4d9fff",
+  icon: [
+    "..#..#..",
+    "..#..#..",
+    "########",
+    "..#..#..",
+    "..#..#..",
+    "########",
+    "..#..#..",
+    "..#..#..",
+  ],
+});
 
 const my = keep({ wins: 0 });
 let board = Array(9).fill(0);
@@ -9,10 +23,17 @@ function draw() {
   color(WHITE);
   text(result || "Your turn", W / 2, H * 0.1, SMALL);
   color(GRAY);
-  text(result ? "Press a cell for a new game" : `Won ${my.wins}`, W / 2, H * 0.9, TINY);
+  text(
+    result ? "Press a cell for a new game" : `Won ${my.wins}`,
+    W / 2,
+    H * 0.9,
+    TINY,
+  );
 }
 
-function free() { return range(9).filter((i) => board[i] === 0); }
+function free() {
+  return range(9).filter((i) => board[i] === 0);
+}
 
 // The free cell that gives `who` three in a row, or -1.
 function winning(who) {
@@ -38,7 +59,10 @@ function play(i) {
     my.wins++;
     return vibrate(200);
   }
-  if (!free().length) { result = "A draw"; return; }
+  if (!free().length) {
+    result = "A draw";
+    return;
+  }
   let reply = winning(2);
   if (reply < 0) reply = winning(1);
   if (reply < 0) reply = board[4] === 0 ? 4 : pick(free());
