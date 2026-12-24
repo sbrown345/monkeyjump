@@ -1,6 +1,8 @@
 # Duat
 
-A first-person tomb crawler: a complete game on the [RayCrawl](../raycrawl) renderer. It has doors, keyed seals, sliding secret walls, three kinds of demon with their own attacks, pickups, a HUD, and title, pause, death and stats screens. All art is drawn in code when the game loads, so it needs no image files. The pause menu turns sound and vibration on or off.
+> **Game / tech demo.** **Purpose:** Prove that the [RayCrawl](../raycrawl) way of drawing textured 3D walls can carry a whole first-person game on a watch. **Goal:** Keep a tomb full of doors, secret walls and demons quick enough to fight through, from the title screen to the exit.
+
+The tomb has keyed seals, sliding walls, pickups and three kinds of demon with their own attacks. Around it are a HUD and title, pause, death and stats screens. All art is drawn in code when the game loads, so it needs no image files. The pause menu turns sound and vibration on or off.
 
 ## What to read
 

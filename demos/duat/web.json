@@ -1,6 +1,6 @@
 {
   "title": "Duat",
-  "about": "A first-person tomb crawler with keyed doors, secret walls and three kinds of demon.",
+  "about": "Game / tech demo: a first-person tomb crawler that shows a textured 3D engine running a whole game on a watch.",
   "controls": {
     "up": "Walk forward",
     "hold up": "Pause",
