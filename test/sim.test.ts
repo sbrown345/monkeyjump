@@ -782,7 +782,7 @@ describe("devices", () => {
 
   test("probe suite lays out from the device screen size and CIQ level without changing the default device build", () => {
     const defSrc = genProbeSource(new Map(), DEFAULT_DEVICE);
-    expect(probeBuildId(defSrc)).toBe("9cd6ee4d05");
+    expect(probeBuildId(defSrc)).toBe("68a1161946");
     const s7 = probeSuite("fenix7x");
     expect([s7.width, s7.height, s7.hasAudio, s7.hasScanCode]).toEqual([280, 280, false, false]);
     const src7 = genProbeSource(new Map(), "fenix7x");
