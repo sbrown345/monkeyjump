@@ -1,5 +1,7 @@
 # Steps
 
+> **Tech demo.** **Purpose:** Prove that glances work. **Goal:** Show today's steps in the watch's glance list, and open the full app from there.
+
 Today's steps against your goal, as an app and as a **glance**: the line an app gets in the watch's glance list. Use it as a starting point for an app with a glance.
 
 ## What to read

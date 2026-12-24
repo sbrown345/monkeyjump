@@ -36,8 +36,8 @@ Preconditions: build `fixtures/findings`, `fixtures/basic` and `demos/raycrawl`.
 - **A real app.**
   - Run `bun src/cli.ts run demos/raycrawl "wait 1s; press enter; wait 1s; press down; wait 1s" --trace out/visuals/raycrawl-trace.json`.
   - The summary reads `40 frames timed, the slowest 24 with call and draw spans`, with 40 frames bound by work.
-  - It lists `unchangedFrames 24` at `RayCrawl.mc:347`, `inputLatency 2`, and `repeatedText` for `"117 cols  0.0 fps"`.
-  - Open `out/visuals/raycrawl-trace.json.frames/10.png`. It shows the brick corridor with `bench 1/4`.
+  - It lists `unchangedFrames 24` at `RayCrawl.mc:344`, `inputLatency 2`, and `repeatedText` for `"4 px columns timing"`.
+  - Open `out/visuals/raycrawl-trace.json.frames/10.png`. It shows the brick corridor with `Test 1 of 4`.
   - Check the JSON with `bun -e`: it parses, and its `traceEvents` include `X`, `s`/`t`/`f` flows, `i` instants and `O` screenshots.
 - **What-if.**
   - Run `bun src/cli.ts perf demos/raycrawl "wait 3s"`. Frame ms p50 is about 87, and every frame is bound by work.

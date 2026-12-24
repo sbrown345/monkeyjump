@@ -262,5 +262,9 @@ class TicTacToeView extends WatchUi.View {
         dc.setPenWidth(1);
         dc.setColor(mMe == X ? 0x55AAFF : 0xFFAA00, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w / 2, y0 + 3 * c + 12, Graphics.FONT_XTINY, mMe == X ? "you are X" : "you are O", Graphics.TEXT_JUSTIFY_CENTER);
+        if (!mLinked) {
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y0 + 3 * c + 12 + dc.getFontHeight(Graphics.FONT_XTINY), Graphics.FONT_XTINY, "BACK to leave", Graphics.TEXT_JUSTIFY_CENTER);
+        }
     }
 }

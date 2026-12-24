@@ -82,7 +82,7 @@ const RECIPES: Recipe[] = [
   { file: "profiling.md", name: "long frames", args: () => ["run", "fixtures/findings", "set view.spin 10000; wait 500ms; press enter; wait 500ms; perf"], exit: 0,
     shows: ["unchangedFrames 14", "droppedTicks 8", "inputLatency 1"] },
   { file: "profiling.md", name: "raycrawl trace", args: () => ["run", "demos/raycrawl", "wait 1s; press enter; wait 1s; press down; wait 1s", "--trace", out("ray.trace.json")], exit: 0,
-    shows: ["40 frames timed, the slowest 24 with call and draw spans", "40 bound by work", /unchangedFrames 24,.*RayCrawl.mc:347/, "inputLatency 2", '"117 cols  0.0 fps"'] },
+    shows: ["40 frames timed, the slowest 24 with call and draw spans", "40 bound by work", /unchangedFrames 24,.*RayCrawl.mc:344/, "inputLatency 2", '"4 px columns timing"'] },
   { file: "profiling.md", name: "what-if", args: () => ["perf", "demos/raycrawl", "wait 3s", "--assume", "RayView.onUpdate=0"], exit: 0,
     shows: ["frame ms p50 21.7 ", /assumed RayView.onUpdate\s+0\s+assumed/] },
   { file: "profiling.md", name: "assumed run refuses a ratchet", args: () => ["prof", "fixtures/basic", "--frames", "1", "--assume", "BasicView.onUpdate=0", "--ratchet", out("r.json")], exit: 1,

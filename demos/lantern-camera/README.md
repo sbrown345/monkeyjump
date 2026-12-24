@@ -1,6 +1,8 @@
 # Lantern Camera
 
-A small 3D room you walk through: a lantern hall and a vault, drawn as flat-shaded polygons from a camera that follows the player. It shows how to keep a scene that takes several frames to draw from ever stalling the app or showing half a frame.
+> **Tech demo.** **Purpose:** Show how to draw a 3D room that takes several frames without the app stalling. **Goal:** Walk through two rooms while the camera follows, and never see a frozen or half-drawn picture.
+
+A small 3D room you walk through: a lantern hall and a vault, drawn as flat-shaded polygons from a camera that follows the player.
 
 ## What to read
 
@@ -11,7 +13,7 @@ A small 3D room you walk through: a lantern hall and a vault, drawn as flat-shad
 - **Live or baked.** [`bake.py`](bake.py) renders three fixed views of the hall to bitmaps. The app can show those instead of the live render, and the benchmark times both.
 - [`source/LanternFaces.mc`](source/LanternFaces.mc) holds the face lists (colour plus corner points) that `bake.py` writes.
 
-Controls: tap a spot to walk there, UP and DOWN walk, swipe left or right to turn, swipe up to recentre the view, START picks up the key, asks the keeper for a clue or opens the gate when you are next to one, and otherwise recentres.
+Controls: tap a spot to walk there, UP and DOWN walk, swipe left or right to turn, swipe up to recentre the view, START picks up the key, asks the keeper for a clue or opens the gate when you are next to one, and otherwise recentres. Once you are through the gate, START takes you back to the first room.
 
 ## Run it
 

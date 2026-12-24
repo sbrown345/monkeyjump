@@ -1,5 +1,7 @@
 # Station
 
+> **Tech demo.** **Purpose:** Show how to build an analog watch face that is safe to leave on an AMOLED screen. **Goal:** Draw sharp hands at any screen size, and never light a pixel for two minutes in a row while asleep.
+
 A Swiss railway watch face: an ivory dial, faceted gilt hands, a red disc on the seconds hand, and the weekday, date and battery percentage. Use it as a starting point for an analog watch face.
 
 ## What to read

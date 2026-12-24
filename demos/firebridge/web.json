@@ -1,6 +1,6 @@
 {
   "title": "Firebridge",
-  "about": "A run-and-gun over a desert bridge. The commando never stops running. You shoot, jump and throw grenades.",
+  "about": "Tech demo: a run-and-gun over a desert bridge, to prove the watch can move this many sprites with sound. The commando runs on alone, and you shoot, jump and throw grenades.",
   "controls": {
     "up": "Jump",
     "down": "Grenade",

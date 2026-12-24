@@ -55,6 +55,7 @@ class FirebridgeScene {
     private var mPlume3 as Graphics.BufferedBitmap?;
     private var mAddFire as Graphics.BufferedBitmap?;
     private var mAddFlare as Graphics.BufferedBitmap?;
+    private var mShell as Graphics.BufferedBitmap?;
 
     private var mAudioOk as Boolean = false;
     private var mSfxShotA as Audio.AudioResource?;
@@ -220,7 +221,28 @@ class FirebridgeScene {
         return buf;
     }
 
+    private function makeShell() as Graphics.BufferedBitmap {
+        var buf = Graphics.createBufferedBitmap({:width => 22, :height => 12, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
+        var dc = buf.getDc();
+        dc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
+        dc.clear();
+        dc.setColor(0x4A0E18, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(2, 0, 12, 12);
+        dc.fillRectangle(0, 2, 18, 8);
+        dc.setColor(0xB01E1E, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(14, 4, 8, 4);
+        dc.fillRectangle(2, 2, 14, 8);
+        dc.setColor(0xFF5A24, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(2, 2, 10, 6);
+        dc.setColor(0xFFC04A, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(4, 4, 8, 4);
+        dc.setColor(0xFFF6CC, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(4, 4, 4, 2);
+        return buf;
+    }
+
     function load() as Void {
+        mShell = makeShell();
         mBgDesert = loadBuf(Rez.Drawables.BgDesert, 233, 154, false);
         mBridge = loadBuf(Rez.Drawables.BridgeTile, 64, 48, true);
         mHeroRun0 = loadBuf(Rez.Drawables.HeroRun0, 64, 64, true);
@@ -1215,10 +1237,10 @@ class FirebridgeScene {
                 dc.fillRectangle(bx[i].toNumber() - 5 + shx, by[i].toNumber() - 5 + shy, 10, 10);
             }
         }
-        dc.setColor(0xFF3824, 0xFF3824);
+        var shell = mShell as Graphics.BufferedBitmap;
         for (var i = 0; i < n; i++) {
             if (bk[i] == 3) {
-                dc.fillRectangle(bx[i].toNumber() - 8 + shx, by[i].toNumber() - 4 + shy, 16, 8);
+                dc.drawBitmap(bx[i].toNumber() - 10 + shx, by[i].toNumber() - 6 + shy, shell);
             }
         }
     }

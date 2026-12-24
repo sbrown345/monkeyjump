@@ -1,5 +1,7 @@
 # RayCrawl
 
+> **Tech demo.** **Purpose:** Find out how fast a first-person view drawn in columns can run on the watch. **Goal:** Time a walk through a maze at four column widths and show the frames per second each one gets.
+
 A grid raycaster for the fēnix 9 Pro, written around what the watch measured as cheap and expensive. Use it as a starting point for any first-person view drawn in columns. [Duat](../duat) builds a whole game on the same renderer.
 
 ## What to read
@@ -20,7 +22,7 @@ mj perf demos/raycrawl "wait 3s"
 mj record demos/raycrawl out/raycrawl-walk.png "wait 1s; press enter; wait 1s; press down; wait 1s"
 ```
 
-The app starts in a demo walk that times each column width in turn and prints `#B w=… cols=… frame=… work=…` lines. UP, DOWN or START takes over: UP and DOWN walk, START and BACK turn, and MENU goes back to the demo walk. During the demo walk, MENU cycles the column width and BACK exits.
+The app starts in a demo walk that times each column width in turn, which takes about 75 seconds. The top line shows the width being timed and its frames per second so far, and at the end a table compares all four. It also prints `#B w=… cols=… frame=… work=…` lines. UP, DOWN or START takes over: UP and DOWN walk, START and BACK turn, and MENU goes back to the demo walk. During the demo walk, MENU cycles the column width and BACK exits.
 
 To see how it works, run `mj web demos/raycrawl out/raycrawl.html --build --debug` and open DevTools. The **Rays** tab ([`devtools.js`](devtools.js)) shows the maze from above with every ray of the frame and the wall it hits. One ray is yellow, with the column and the slice of wall picture it leads to.
 
