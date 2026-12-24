@@ -1,6 +1,8 @@
 # Tic-tac-toe
 
-Noughts and crosses for two watches over ANT. One watch hosts and plays X; the other joins and plays O. Play with a tap on a cell, or move the highlight with UP and DOWN and press START. The host starts a new round with START when one ends.
+> **Tech demo.** **Purpose:** Prove that two watches can play one game together over ANT radio. **Goal:** Pair two watches and keep both boards the same through a whole game, even when messages are lost.
+
+Noughts and crosses for two watches over ANT. One watch hosts and plays X; the other joins and plays O. Play with a tap on a cell, or move the highlight with UP and DOWN and press START. The host starts a new round with START when one ends. BACK leaves, also while a watch waits for the other one.
 
 > [!WARNING]
 > This has only been played on simulated watches. Nobody has tried it on two real ones.
