@@ -108,8 +108,8 @@ class Studies extends WatchUi.View {
     }
 
     private function build() as Void {
-        if (tags.size() < 5) {
-            tags.add(tag(["Original", "Oil paint", "3x detail", "Zoom out", "Strokes"][tags.size()]));
+        if (tags.size() < 6) {
+            tags.add(tag(["Original", "Oil paint", "3x detail", "Zoom out", "Strokes", "4 sliding layers"][tags.size()]));
         }
         if (loaded < STRIPS.size()) {
             while (STRIPS[loaded] == null) { loaded++; }
@@ -219,6 +219,7 @@ class Studies extends WatchUi.View {
                     dc.drawBitmap2(-7, -7, layers[i], slide);
                 }
             }
+            label(dc, 233, 395, 5);
         }
         WatchUi.requestUpdate();
     }

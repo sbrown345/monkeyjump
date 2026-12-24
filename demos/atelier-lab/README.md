@@ -1,5 +1,7 @@
 # Atelier Lab
 
+> **Tech demo.** **Purpose:** Teach two ways to bring a finished picture to life: layers that slide, and paint that catches the light. **Goal:** Let you see depth when the pagoda's four layers slide, and compare the painted picture with the original side by side.
+
 ![The pagoda picture separates into four layers.](../../assets/graphics/lab-layers.webp)
 
 ![The original picture, a painted version, the moving highlights alone and the combined result.](../../assets/graphics/lab-paint.webp)
