@@ -11,6 +11,10 @@ const DIAGNOSTICS = true;
 (:release)
 const DIAGNOSTICS = false;
 
+const HINT_W = 304;
+const HINT_H = 72;
+const HINT_MS = 7000;
+
 class AtelierAstraApp extends Application.AppBase {
     function initialize() {
         AppBase.initialize();
@@ -128,6 +132,8 @@ class Gallery extends WatchUi.View {
     private var glossY as Number = 0;
     private var prism as Graphics.BufferedBitmap;
     private var lens as Graphics.AffineTransform = new Graphics.AffineTransform();
+    private var hint as Graphics.BufferedBitmap?;
+    private var hintUntil as Number = 0;
     private var optics as {:transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode};
 
     function initialize() {
@@ -142,7 +148,29 @@ class Gallery extends WatchUi.View {
         rim = Graphics.createBufferedBitmap({:width => 25, :height => 25}).get() as Graphics.BufferedBitmap;
         original = Graphics.createBufferedBitmap({:width => 288, :height => 288, :colorDepth => 16}).get() as Graphics.BufferedBitmap;
         shafts = Graphics.createBufferedBitmap({:width => 288, :height => 288, :palette => rayCodes}).get() as Graphics.BufferedBitmap;
+        hint = swipeHint();
         previous = System.getTimer();
+    }
+
+    private function swipeHint() as Graphics.BufferedBitmap {
+        var image = Graphics.createBufferedBitmap({:width => HINT_W, :height => HINT_H}).get() as Graphics.BufferedBitmap;
+        var dc = image.getDc();
+        dc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
+        dc.clear();
+        dc.setFill(0xd0111029);
+        dc.fillRoundedRectangle(0, 0, HINT_W, HINT_H, 20);
+        dc.setColor(0xffdc96, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(HINT_W / 2, HINT_H / 4, Graphics.FONT_XTINY, "Swipe up: camera", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(HINT_W / 2, HINT_H * 3 / 4, Graphics.FONT_XTINY, "Swipe left: next world", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        return image;
+    }
+
+    private function drawHint(dc as Graphics.Dc, now as Number) as Void {
+        var image = hint;
+        if (image == null || row < 24) { return; }
+        if (hintUntil == 0) { hintUntil = now + HINT_MS; }
+        if (now < hintUntil) { dc.drawBitmap(233 - HINT_W / 2, 62, image); }
+        else { hint = null; }
     }
 
     function onShow() as Void {
@@ -197,6 +225,7 @@ class Gallery extends WatchUi.View {
     }
 
     function change(delta as Number) as Void {
+        hint = null;
         world = (world + delta + 3) % 3;
         target = 0;
         angle = 0;
@@ -205,6 +234,7 @@ class Gallery extends WatchUi.View {
     }
 
     function orbit(delta as Number) as Void {
+        hint = null;
         turn = delta;
         target = (target + ARC * delta + STOPS) % STOPS;
         if (DIAGNOSTICS) { System.println("camera " + target); }
@@ -564,6 +594,7 @@ class Gallery extends WatchUi.View {
         explorer(dc, now, t >> 8, t & 255);
         if (mood == 1 && row == 24 && !interacting) { rain(dc, now); }
         if (textures.size() >= 2) { sheen(dc); }
+        drawHint(dc, now);
         WatchUi.requestUpdate();
     }
 }
