@@ -240,6 +240,7 @@ export class Session {
     this.sim.reportedWarnings = old.reportedWarnings.slice();
     this.sim.onPrint = old.onPrint;
     this.sim.onTransmit = old.onTransmit;
+    this.sim.onWeb = old.onWeb;
     this.debug?.attach(this.sim);
     this.launchStorage = storageJson(this.sim.storage);
     this.journal = [];
@@ -273,7 +274,7 @@ export class Session {
       const differ = [...new Set([...Object.keys(cp.settings), ...Object.keys(now)])].filter((k) => cp.settings![k] !== now[k]);
       if (differ.length) throw new Error(`restore: the checkpoint ran with other ${differ.join(", ")} (checkpoint ${JSON.stringify(cp.settings)}, this session ${JSON.stringify(now)}): start a session with the same options`);
     }
-    const { onPrint, onTransmit } = this.sim;
+    const { onPrint, onTransmit, onWeb } = this.sim;
     const onEvent = this.sim.sys.onEvent;
     this.opts = { ...this.opts, deviceId: cp.device, ciq: cp.ciq, logFile: cp.logFile, system: undefined };
     this.sim = this.newSim();
@@ -302,6 +303,7 @@ export class Session {
       this.restoring = false;
       this.sim.onPrint = onPrint;
       this.sim.onTransmit = onTransmit;
+      this.sim.onWeb = onWeb;
       if (d) d.onEntry = echo;
     }
     this.logCursor = this.sim.log.length;

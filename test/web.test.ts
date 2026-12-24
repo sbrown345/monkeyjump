@@ -42,6 +42,18 @@ const run = (phone: PhoneOptions | undefined) => {
 };
 const line = (lines: string[], name: string) => lines.find((l) => l.startsWith(name + " "));
 
+test("requests are still reported after a relaunch and after a restore", () => {
+  const s = new Session(PRG, { logFile: false, phone: { routes: [{ url: "*", json: { ok: true } }] } }).start(), heard: string[] = [];
+  const cp = s.checkpoint();
+  s.sim.onWeb = (r) => heard.push(r.url);
+  const next = () => { heard.length = 0; s.run("wait 5s"); return heard.length; };
+  expect(next()).toBeGreaterThan(0);
+  s.relaunch();
+  expect(next()).toBeGreaterThan(0);
+  s.restore(cp);
+  expect(next()).toBeGreaterThan(0);
+});
+
 describe("web fixture", () => {
   // Recorded from Garmin's simulator with "Use Device HTTPS Requirements"
   // off, the server running and nothing else in flight.
