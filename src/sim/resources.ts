@@ -416,19 +416,18 @@ export class Resources {
   private pixelColour(bpp: number, flags: number, palette: number[]): (raw: number) => number {
     const opaque = (rgb: number) => (0xff000000 | rgb) >>> 0;
     if (palette.length) {
-      const entries565 = bpp <= 8 && this.sim.profile.bpp === 16;
+      const screenBpp = this.sim.profile.bpp;
       return (raw) => {
         const e = palette[raw];
         if (e === undefined || e === 0xffffffff) return 0;
-        return opaque(entries565 ? rgb565(e) : e & 0xffffff);
+        if (screenBpp === 8) return argb2222(e);
+        return opaque(bpp <= 8 && screenBpp === 16 ? rgb565(e) : e & 0xffffff);
       };
     }
     if (flags & BMP_ALPHA_IN_PIXEL && bpp === 16) {
       return (raw) => (raw & 0x8000 ? opaque((widen5((raw >> 10) & 31) << 16) | (widen5((raw >> 5) & 31) << 8) | widen5(raw & 31)) : 0);
     }
-    if (flags & BMP_ALPHA_IN_PIXEL && bpp === 8) {
-      return (raw) => (raw >> 6 ? opaque(rgb222(raw)) : 0);
-    }
+    if (flags & BMP_ALPHA_IN_PIXEL && bpp === 8) return argb2222;
     if (bpp === 16) return (raw) => opaque(rgb565(raw));
     if (bpp === 24) return (raw) => opaque(raw);
     if (bpp === 8) return (raw) => opaque(rgb222(raw));
@@ -516,6 +515,12 @@ const BMP_ALPHA_PLANE = 0x1;
 const BMP_COMPRESSED = 0x08;
 const BMP_ENCODED = 0x40;
 const BMP_ALPHA_IN_PIXEL = 0x2000;
+function argb2222(premultiplied: number): number {
+  const alpha = (premultiplied >> 6) & 3;
+  if (!alpha) return 0;
+  const channel = (shift: number) => Math.min(255, Math.round((((premultiplied >> shift) & 3) * 255) / alpha));
+  return (((alpha * 85) << 24) | (channel(4) << 16) | (channel(2) << 8) | channel(0)) >>> 0;
+}
 const GREY = 0xff808080;
 const PNG_SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 

@@ -1,0 +1,7 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="Ramp" filename="ramp.png" dithering="none"/>
+    <bitmap id="OwnPalette" filename="ramp.png" dithering="none">
+        <palette disableTransparency="false"><color>FF5500</color><color>000000</color></palette>
+    </bitmap>
+</drawables>

@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildCold } from "../src/build/build.ts";
 import { decodePNG, Canvas } from "../src/gfx/canvas.ts";
 import { lint } from "../src/lint/lint.ts";
 import { enrichPrg } from "../src/prg/debugxml.ts";
@@ -653,6 +654,23 @@ describe("devices", () => {
     };
     expect(fill(DEFAULT_DEVICE)).toBe("held 1 none");
     expect(fill("fenix7x")).toBe("InvalidPaletteException: Color depth cannot exceed the system palette size");
+  });
+
+  test("a 64-colour watch blends an image's four levels of alpha, and keeps the colours of an image's own palette", () => {
+    const out = mkdtempSync(join(tmpdir(), "mj-seethrough-"));
+    try {
+      const prg = join(out, "SeeThrough.prg");
+      const built = buildCold(fx("seethrough"), { out: prg, device: "fenix7x" });
+      if (!built.ok) throw new Error(built.raw);
+      const s = new Session(prg, { deviceId: "fenix7x" }).start();
+      s.sim.runFor(500);
+      const { px, w } = s.sim.screenshot();
+      const row = (y: number) => [0, 10, 20, 30, 40, 62].map((x) => (px[y * w + 100 + x]! & 0xffffff).toString(16));
+      expect(row(108)).toEqual(["ffffff", "ffaaaa", "ffaa55", "ff5500", "ff5500", "ffffff"]);
+      expect(row(148)).toEqual(["ffffff", "ff5500", "ff5500", "ff5500", "ff5500", "ffffff"]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 
   test("the watch experiments fit a 64-colour watch: no 16-bit buffers, and only apps its Connect IQ can run", () => {

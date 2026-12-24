@@ -141,8 +141,8 @@ Tag `0x0c11f95e` or `0x0c11ee5e`. Offsets from the tag: `+4 u32` size (the bitma
 
 Pixels below 8 bits share a byte, the first pixel in the lowest bits. 16-bit pixels are little-endian `u16`s, and 24-bit pixels three bytes, little-endian. A pixel's colour:
 
-- Flag `0x2000` with no palette puts alpha in the pixel. At 16 bits it's ARGB1555: transparent unless bit 15 is set, with 5-bit channels widened as `(c << 3) | (c >> 2)`. At 8 bits it's ARGB2222: transparent when the top two bits are 0, with each 2-bit channel times 85.
-- With a palette, the pixel is an index. A missing entry or `0xffffffff` is transparent. At 8 bits or fewer, on a device whose profile has 16-bit colour, entries are RGB565; otherwise each entry's low 24 bits are RGB.
+- Flag `0x2000` with no palette puts alpha in the pixel. At 16 bits it's ARGB1555: transparent unless bit 15 is set, with 5-bit channels widened as `(c << 3) | (c >> 2)`. At 8 bits it's ARGB2222: the top two bits are the alpha, times 85, and the colour is premultiplied by it, so each 2-bit channel is `c * 255 / alpha`, rounded and capped at 255.
+- With a palette, the pixel is an index. A missing entry or `0xffffffff` is transparent. At 8 bits or fewer, on a device whose profile has 16-bit colour, entries are RGB565; on one with 8-bit colour they are ARGB2222, as above; otherwise each entry's low 24 bits are RGB.
 - Otherwise 16 bits is RGB565: red and blue widen as `(c << 3) | (c >> 2)`, green as `(c << 2) | (c >> 4)`. 24 bits is RGB. 8 bits is RRGGBB in its low 6 bits, each channel times 85. Any other depth is the raw value.
 
 An opaque pixel is `0xff000000 | rgb`; a transparent one is 0. With an alpha plane, a pixel of alpha 0 is 0. Other pixels' colours were premultiplied by the compiler (`x * a >> 7`). Restore each channel by multiplying by `128 / max(a >> 1, 1)`, round, cap at 255, and use `a` as the alpha.
