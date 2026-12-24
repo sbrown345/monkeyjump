@@ -18,6 +18,7 @@ const CTRL_VISIBLE = 6;
 
 const DETAIL_W = [4, 6, 8];
 const DETAIL_NAME = ["High", "Medium", "Low"];
+const TITLE_WALL = 11;
 const PAUSE_ITEMS = 6;
 const MAX_SPRITES = 40;
 const CEIL_EDGE = [0.0, 0.34, 0.6, 0.78, 0.9];
@@ -572,30 +573,41 @@ class DuatView extends WatchUi.View {
     function drawTitle(dc) {
         var W = mW;
         var H = mH;
+        var a = mArt;
+        var tile = W / 3.0;
+        var top = H * 0.33;
+        var floor = top + tile;
         dc.setColor(0x07040A, 0x07040A);
         dc.clear();
-        dc.setColor(0x1A0810, -1);
-        dc.fillRectangle(0, H * 0.34, W, H * 0.11);
-        dc.setColor(0x2E0C10, -1);
-        dc.fillRectangle(0, H * 0.45, W, H * 0.11);
-        dc.setColor(0x8A1A10, -1);
-        dc.fillCircle(W * 0.7, H * 0.2, W * 0.05);
-        dc.setColor(0x8A6A40, -1);
-        dc.fillPolygon([[W / 2, H * 0.13], [W * 0.9, H * 0.56], [W * 0.1, H * 0.56]]);
-        dc.setColor(0x5A4428, -1);
-        dc.fillPolygon([[W / 2, H * 0.13], [W * 0.9, H * 0.56], [W / 2, H * 0.56]]);
+        for (var i = 4; i > 1; i--) {
+            var y = floor + H * 0.05 * (4 - i);
+            dc.setColor(FLOOR_COL[i], -1);
+            dc.fillRectangle(0, y, W, H - y);
+        }
+        var left = (W - tile) / 2;
+        picture(dc, a.mWall[TITLE_WALL * 8], left - tile, top, tile);
+        picture(dc, a.mWall[TITLE_WALL * 8], left + tile * 2, top, -tile);
         dc.setColor(0x000000, -1);
-        dc.fillRectangle(W * 0.465, H * 0.48, W * 0.07, H * 0.08);
-        dc.setColor(0xFF3A10, -1);
-        dc.fillRectangle(W * 0.48, H * 0.51, 4, 3);
-        dc.fillRectangle(W * 0.51, H * 0.51, 4, 3);
-        dc.setColor(0x2A2014, -1);
-        dc.fillRectangle(0, H * 0.56, W, H * 0.44);
-        center(dc, H * 0.62, Graphics.FONT_LARGE, 0xE8B830, "DUAT");
-        center(dc, H * 0.69, Graphics.FONT_XTINY, 0xC03020, "TOMB OF THE DAMNED");
-        center(dc, H * 0.755, Graphics.FONT_XTINY, 0xB8A888, "DOWN: " + DIFF_NAME[mWorld.mDiff]);
-        center(dc, H * 0.81, Graphics.FONT_XTINY, 0xB8A888, "UP: controls");
-        center(dc, H * 0.87, Graphics.FONT_XTINY, 0xF0E0C0, "START to descend");
+        dc.fillRectangle(left, top, tile, tile);
+        picture(dc, a.mSpr[(SP_DAMNED + 2) * 3], left, top, tile);
+        dc.setColor(GOLD_D, -1);
+        dc.fillRectangle(0, top - H * 0.02, W, H * 0.02);
+        dc.setColor(GOLD, -1);
+        dc.fillRectangle(0, top - H * 0.02, W, H * 0.008);
+        picture(dc, a.mSpr[SP_BRAZIER * 3], left - tile * 0.5, floor - tile * 0.72, tile * 0.8);
+        picture(dc, a.mSpr[(SP_BRAZIER + 1) * 3], left + tile * 1.5, floor - tile * 0.72, -tile * 0.8);
+        center(dc, H * 0.155, Graphics.FONT_LARGE, 0xE8B830, "DUAT");
+        center(dc, H * 0.26, Graphics.FONT_XTINY, 0xC03020, "TOMB OF THE DAMNED");
+        center(dc, H * 0.725, Graphics.FONT_XTINY, 0xF0E0C0, "START to descend");
+        center(dc, H * 0.81, Graphics.FONT_XTINY, 0xB8A888, "DOWN: " + DIFF_NAME[mWorld.mDiff]);
+        center(dc, H * 0.895, Graphics.FONT_XTINY, 0xB8A888, "UP: controls");
+    }
+
+    function picture(dc, bmp, x, y, w) {
+        var s = w / TEX;
+        var xf = new Graphics.AffineTransform();
+        xf.setToScale(s, s < 0 ? -s : s);
+        dc.drawBitmap2(x, y, bmp, { :transform => xf });
     }
 
     function drawHelp(dc) {
