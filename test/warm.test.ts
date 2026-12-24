@@ -70,6 +70,29 @@ test.skipIf(!sdk)("warm build matches cold build", async () => {
   }
 }, 180_000);
 
+test.skipIf(!sdk)("a build too big for the warm compiler's memory goes to a cold one, not back as a failure", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "mj-warm-oom-")), noSdk = join(tmp, "no-sdk"), sock = socketPath(noSdk);
+  mkdirSync(dirname(sock), { recursive: true, mode: 0o700 });
+  const smallHeap = "-Xmx80m";
+  const daemon = Bun.spawn(["java", smallHeap, "-Djava.security.manager=allow", "-cp", join(sdk!, "bin/monkeybrains.jar"), join(root, "src/build/MonkeycDaemon.java"), sock], { stdout: "ignore", stderr: "pipe" });
+  let log = "";
+  const logged = (async () => { for await (const chunk of daemon.stderr) log += Buffer.from(chunk).toString(); })();
+  try {
+    while (!log.includes("daemon ready") && daemon.exitCode === null) await Bun.sleep(50);
+    const args = ["-f", join(root, "fixtures/hazards/monkey.jungle"), "-d", DEFAULT_DEVICE, "-o", join(tmp, "H.prg"), "-y", ensureDevKey()];
+    expect(await monkeycWarm(noSdk, args)).toBe(null);
+    expect((await monkeycWarm(noSdk, ["-v"]))?.status).toBe(0);
+    daemon.kill();
+    await logged;
+    expect(log).toContain("compiler ran out of memory");
+  } finally {
+    daemon.kill();
+    rmSync(sock, { force: true });
+    rmSync(`${sock}.lock`, { force: true });
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}, 60_000);
+
 test("a build waits its turn for a limited time, then for as long as the compiler takes", async () => {
   const noSdk = join(tmpdir(), "mj-no-sdk"), sock = socketPath(noSdk);
   mkdirSync(dirname(sock), { recursive: true, mode: 0o700 });

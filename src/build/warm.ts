@@ -8,18 +8,25 @@
 // output capture. A client whose turn hasn't come in QUEUE_TIMEOUT_MS builds cold
 // instead; once its build starts, it waits for as long as the compiler takes.
 // It is started on demand and exits after 15 idle minutes.
-// If anything goes wrong the caller falls back to a cold monkeyc.
+// If anything goes wrong the caller falls back to a cold monkeyc. That includes
+// an app too big for MAX_HEAP_MB: a cold build has Java's own, larger limit.
 // MJ_WARM=0 turns it off.
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { availableParallelism, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 
 const CACHE = join(import.meta.dir, "..", "..", ".cache");
 const SOURCE = join(import.meta.dir, "MonkeycDaemon.java");
 // monkeyc recurses down a long expression, and Java's 1 MB default overflows on the largest apps.
 export const JAVA_STACK = "-Xss64m";
+const MIN_HEAP_MB = 1024;
+const JAVA_DEFAULT_HEAP_MB = Math.floor(totalmem() / 4 / 2 ** 20);
+const MAX_HEAP_MB = Math.max(MIN_HEAP_MB, Math.min(6 * 1024, JAVA_DEFAULT_HEAP_MB));
+const MAX_CPUS = Math.min(4, availableParallelism());
+const JVM_FLAGS = [`-Xms${MIN_HEAP_MB}m`, `-Xmx${MAX_HEAP_MB}m`, `-XX:ActiveProcessorCount=${MAX_CPUS}`, JAVA_STACK];
 const QUEUE_TIMEOUT_MS = 60_000;
 const STARTED = 1;
 // A socket path must fit sun_path: 104 bytes on macOS, 108 on Linux.
@@ -57,7 +64,7 @@ function ensurePrivateDir(dir: string): boolean {
 
 /** Socket path for this SDK and this daemon source, so an SDK or daemon update gets a fresh JVM. */
 export function socketPath(sdk: string): string {
-  const h = createHash("sha1").update(sdk).update(readFileSync(SOURCE)).update(JAVA_STACK).digest("hex").slice(0, 10);
+  const h = createHash("sha1").update(sdk).update(readFileSync(SOURCE)).update(JVM_FLAGS.join(" ")).digest("hex").slice(0, 10);
   const name = `mc-${h}.sock`;
   const inCache = join(CACHE, "sock", name);
   if (inCache.length <= MAX_SOCKET_PATH) return inCache;
@@ -132,8 +139,7 @@ function startDaemon(sdk: string, sock: string): void {
     const child = spawn(
       "java",
       [
-        "-Xms1g",
-        JAVA_STACK,
+        ...JVM_FLAGS,
         "-Dfile.encoding=UTF-8",
         "-Dapple.awt.UIElement=true",
         "-Djava.security.manager=allow",

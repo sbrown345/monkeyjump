@@ -6,6 +6,8 @@
 // then one more \0. The daemon sends \1 when it starts that build, which fails
 // and skips the build if the client has stopped waiting. It then sends everything
 // the compiler printed, \0, the exit status and \n, and closes the connection.
+// If the compiler ran out of memory it closes without a status, so the client
+// builds cold with a bigger heap.
 //
 // Builds run one at a time (the accept loop is serial), each with its own
 // captured stdout/stderr, so concurrent clients never see each other's output.
@@ -109,9 +111,13 @@ public class MonkeycDaemon {
           }
           cap.flush();
           builds++;
-          byte[] tail = ("\0" + status + "\n").getBytes(StandardCharsets.UTF_8);
-          writeAll(c, buf.toByteArray());
-          writeAll(c, tail);
+          if (status != 0 && buf.toString(StandardCharsets.UTF_8).contains("java.lang.OutOfMemoryError")) {
+            realErr.println("compiler ran out of memory");
+          } else {
+            byte[] tail = ("\0" + status + "\n").getBytes(StandardCharsets.UTF_8);
+            writeAll(c, buf.toByteArray());
+            writeAll(c, tail);
+          }
         } catch (IOException e) {
           realErr.println("client error: " + e);
         }
