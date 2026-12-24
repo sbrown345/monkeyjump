@@ -3,6 +3,7 @@ import Toybox.Attention;
 import Toybox.Audio;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
@@ -33,6 +34,15 @@ class SoundView extends WatchUi.View {
         if (mClip == null || !again) { mClip = Application.loadResource(Rez.Audios.Hum); }
         Audio.Output.play(mClip, 0);
         return Audio.Output.getState();
+    }
+    var mStops = 0;
+    function listen() as Void { Audio.Output.registerStateChangeHandler(method(:onState)); }
+    function onState(state as Audio.Output.PlaybackState) as Void {
+        if (state == Audio.Output.PLAYBACK_STOPPED) { mStops++; }
+    }
+    function work(ms as Number) as Void {
+        var from = System.getTimer();
+        while (System.getTimer() - from < ms) {}
     }
     function position() as Number { return Audio.Output.getPosition(); }
     function silence() as Void { Audio.Output.stop(); }

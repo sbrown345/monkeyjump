@@ -976,6 +976,12 @@ test("playing the same clip again after it has run out starts it again", () => {
   expect(s.sim.warnings.some((w) => w.text.includes("instead of restarting it"))).toBe(false);
 });
 
+test("an app hears its clip run out when it was busy at that moment and a timer is due first", () => {
+  const s = new Session(prgOf("sound")).start();
+  s.run("wait 2s; call view.listen; call view.playHum false; call view.work 400; wait 200ms");
+  expect(s.step("inspect view.mStops")).toBe("1");
+});
+
 test("a warm play costs what the fenix 9 Pro measured for the silence before it: cut-in, soon after a clip, or later", () => {
   const s = new Session(prgOf("sound")).start();
   const costMs = (k: string) => s.sim.profile.costs[k]!.us / 1000;

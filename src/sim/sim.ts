@@ -454,7 +454,7 @@ export class Simulator implements SimHost {
     this.tally(key, fn.us);
     const profile = this.vm.codeProfile;
     if (profile) {
-      profile.scale = this.playbackScale();
+      profile.scale = this.slowdown();
       profile.assumedUs.set(key, (profile.assumedUs.get(key) ?? 0) + fn.us);
     }
   }
@@ -467,7 +467,7 @@ export class Simulator implements SimHost {
       functionPc: new Int32Array(slots),
       functions: new Map(),
       opUs: this.opWeight.map((w) => w * this.usPerOp),
-      scale: this.playbackScale(),
+      scale: this.slowdown(),
       pc: -1,
       assumedUs: new Map(),
     };
@@ -506,21 +506,17 @@ export class Simulator implements SimHost {
     const was = this.audio.playing;
     if (!p && was) this.audio.quietSinceUs = Math.min(this.now(), was.startedAt + was.lenUs - was.fromMs * 1000);
     this.audio.playing = p;
-    if (this.vm.codeProfile && !this.inAssumed) this.vm.codeProfile.scale = this.playbackScale();
+    if (this.vm.codeProfile && !this.inAssumed) this.vm.codeProfile.scale = this.slowdown();
+  }
+
+  soundIsOn(): boolean {
+    const p = this.audio.playing;
+    return p !== null && this.clock < p.startedAt + p.lenUs - p.fromMs * 1000;
   }
 
   slowdown(kind: "code" | "native" = "code"): number {
     const p = this.audio.playing;
-    if (p && this.clock >= p.startedAt + p.lenUs - p.fromMs * 1000) {
-      this.audio.playing = null;
-      this.audio.quietSinceUs = p.startedAt + p.lenUs - p.fromMs * 1000;
-    }
-    return this.playbackScale(kind);
-  }
-
-  private playbackScale(kind: "code" | "native" = "code"): number {
-    const p = this.audio.playing;
-    if (!p || this.clock >= p.startedAt + p.lenUs - p.fromMs * 1000) return 1;
+    if (!p || !this.soundIsOn()) return 1;
     const opus = p.opus && this.profile.costs["Audio.opusWorkMs"];
     if (opus) return 1 + opus.us / 1000;
     const facts = this.profile.facts;
@@ -651,7 +647,7 @@ export class Simulator implements SimHost {
     const nested = this.cbActive;
     if (!nested) {
       this.cbActive = true;
-      if (this.vm.codeProfile) this.vm.codeProfile.scale = this.playbackScale();
+      if (this.vm.codeProfile) this.vm.codeProfile.scale = this.slowdown();
       this.cbHist.set(this.vm.opHist);
       this.cbPriceHist.set(this.vm.opHist);
       this.cbBank = 0;

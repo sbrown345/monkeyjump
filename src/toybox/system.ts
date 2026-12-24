@@ -675,7 +675,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       res.nat = { audio: p.id, bytes: sim.res.audioBytes(p.id), durUs: sim.res.audioDurationUs(p.id) };
       return startSound(vm, res, Math.round(p.atMs));
     },
-    getState: () => (sim.audio.playing ? 1 : 0),
+    getState: () => (sim.soundIsOn() ? 1 : 0),
     getPosition: () => {
       const facts = sim.profile.facts;
       if (facts?.audioPositionReadsZero === true) {
