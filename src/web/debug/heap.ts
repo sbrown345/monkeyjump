@@ -2,7 +2,7 @@ import { plain } from "../../sim/debug.ts";
 import { LEAKED, type Simulator } from "../../sim/sim.ts";
 import type { Value } from "../../vm/values.ts";
 import { button, h, hue, iconButton, kb } from "./dom.ts";
-import { ObjectTree } from "./objects.ts";
+import { type Changed, ObjectTree } from "./objects.ts";
 import type { Place } from "./values.ts";
 
 const EVERY_MS = 700;
@@ -69,7 +69,7 @@ export class HeapView {
   private picked: Picked | null = null;
   private whole = { holder: false, kind: false };
 
-  constructor(sim: () => Simulator, changed: (what: string) => void) {
+  constructor(sim: () => Simulator, changed: Changed) {
     this.tree = new ObjectTree(sim, changed);
     this.inside = h("div", { className: "inside", hidden: true }, h("h3", {}, this.about, iconButton("close", "Close", () => { this.close(); this.list(); })), this.tree.body);
     this.body = h("div", {}, h("div", { className: "tables" },

@@ -178,6 +178,7 @@ export interface BitmapNat {
   indices?: Uint8Array;
   indicesVersion?: number;
   bpp?: number; // resources: stored bit depth
+  drawnBytes?: number;
   dc?: MObj;
   kind: "resource" | "buffered";
 }
@@ -218,16 +219,15 @@ function noteBufferCleared({ sim, bitmap }: DcState) {
   for (const copy of copies.values()) copy.sourceClearedAt ??= sim.vm.where();
 }
 
-const drawnResources = new WeakMap<BitmapNat, number>();
 export function drawResource(st: DcState, b: BitmapNat) {
   noteBufferCopy(st, b);
   if (b.kind !== "resource") return;
   const sim = st.sim;
   const image = b.canvas;
   const format = sim.res.format.get(image);
-  const prior = drawnResources.get(b);
+  const prior = b.drawnBytes;
   const bytes = prior ?? resourceBytes(sim, image, format);
-  drawnResources.set(b, bytes);
+  b.drawnBytes = bytes;
   sim.chargeImageDraw(image, bytes, st.isScreen);
   const state = sim.drawImage(image, bytes);
   if (state === "cached" && prior !== undefined) return;

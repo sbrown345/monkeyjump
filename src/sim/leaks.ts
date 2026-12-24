@@ -48,6 +48,11 @@ function reach(from: Iterable<unknown>, refs: typeof countedRefs, except?: Set<N
   return seen;
 }
 
+export function objectWithId(roots: Iterable<unknown>, id: number): MObj | undefined {
+  for (const v of reach(roots, possibleRefs)) if (v instanceof MObj && v.id === id) return v;
+  return undefined;
+}
+
 export class LeakFinder {
   // Dropped by the app and never freed, since the app started.
   readonly kept = new Set<Node>();

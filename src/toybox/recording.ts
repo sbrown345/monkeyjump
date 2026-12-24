@@ -17,16 +17,16 @@ export function installRecording(vm: VM, sim: Simulator) {
   const M = vm.nativeModule("Toybox.ActivityRecording");
   const Session = vm.nativeClass(R + "Session");
   const Field = vm.nativeClass("Toybox.FitContributor.Field");
-  const sessions: SessionState[] = [];
+  const sessions: SessionState[] = sim.keep([]);
   const recordedUs = (s: SessionState) => s.recordedUs + (s.recording ? sim.now() - s.sinceUs : 0);
   const st = (self: Value) => (self as MObj).nat as SessionState;
-  let warned = false;
+  const told = sim.keep({ warned: false });
 
   vm.defFns(M, {
     createSession: (_vm, _self, a) => {
       sim.requirePermission("ActivityRecording", "ActivityRecording.createSession");
-      if (!warned) {
-        warned = true;
+      if (!told.warned) {
+        told.warned = true;
         sim.warn("data", "ActivityRecording: sessions record no FIT file in mj; save() returns true and keeps nothing");
       }
       const o = a[0] ?? null;

@@ -112,7 +112,7 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
   const sym = (name: string) => vm.sym(vm.idOf(name));
   const get = (d: Value, name: string): Value => (d instanceof MDict && vm.idOf(name) >= 0 ? d.get(sym(name)) : null);
   const put = (d: MDict, name: string, v: Value) => { if (vm.idOf(name) >= 0) d.put(sym(name), v); };
-  const once = new Set<string>();
+  const once = sim.keep(new Set<string>());
   const warnOnce = (key: string, text: string) => {
     if (once.has(key)) return;
     once.add(key);
@@ -139,19 +139,19 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     throw new VmError("Unsupported", `${what}: mj can't encode or time Ogg Opus at run time yet (resources play fine). Use CODEC_LPCM in the simulator.`);
   };
 
-  let mic: Pcm | null | undefined;
+  const heard = sim.keep({ mic: undefined as Pcm | null | undefined });
   const micPcm = (): Pcm | null => {
-    if (mic !== undefined) return mic;
+    if (heard.mic !== undefined) return heard.mic;
     if (!sim.micFile) {
       warnOnce("mic-silent", "Audio.Capture records silence: pass --mic voice.wav to give the microphone something to hear");
-      return (mic = null);
+      return (heard.mic = null);
     }
-    mic = decodeWav(new Uint8Array(readFileSync(sim.micFile)));
-    if (!mic) throw new VmError("Unsupported", `--mic ${sim.micFile}: not a PCM WAV file mj can read (8 or 16-bit)`);
-    return mic;
+    heard.mic = decodeWav(new Uint8Array(readFileSync(sim.micFile)));
+    if (!heard.mic) throw new VmError("Unsupported", `--mic ${sim.micFile}: not a PCM WAV file mj can read (8 or 16-bit)`);
+    return heard.mic;
   };
 
-  const cap = {
+  const cap = sim.keep({
     state: CAPTURE.UNINITIALIZED as number,
     callbacks: null as Value,
     format: null as AudioFormat | null,
@@ -160,7 +160,7 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     startedUs: 0,
     sentSamples: 0,
     session: 0,
-  };
+  });
 
   sim.nativeHolders.push(() => [cap.callbacks]);
 
@@ -255,7 +255,7 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
       if (format?.codec === CODEC.OPUS) opusGap("StreamingAudioSource with CODEC_OPUS");
       const size = get(o, "bufferSize");
       if (typeof size !== "number") warnOnce("stream-buffer", `StreamingAudioSource: no :bufferSize, so mj uses ${DEFAULT_STREAM_BUFFER} bytes; the watch's default isn't measured`);
-      (self as MObj).nat = { stream: { format, size: typeof size === "number" && size > 0 ? size : DEFAULT_STREAM_BUFFER, buffered: 0, ended: false, asked: false, head: 0, clip: { format, parts: [] } as DynamicClip } };
+      (self as MObj).nat = { stream: { format, size: typeof size === "number" && size > 0 ? size : DEFAULT_STREAM_BUFFER, buffered: 0, ended: false, asked: false, head: 0, headPlayed: 0, dry: false, clip: { format, parts: [] } as DynamicClip } };
       return null;
     },
     getBufferSize: (_vm, self) => streamOf(self).size,
@@ -283,7 +283,7 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     onReadyForData: () => null,
     onError: () => null,
   });
-  type StreamState = { format: AudioFormat | null; size: number; buffered: number; ended: boolean; asked: boolean; head: number; clip: DynamicClip };
+  type StreamState = { format: AudioFormat | null; size: number; buffered: number; ended: boolean; asked: boolean; head: number; headPlayed: number; dry: boolean; clip: DynamicClip };
   const streamOf = (self: Value): StreamState => {
     const st = (self as MObj).nat?.stream as StreamState | undefined;
     if (!st) throw new VmError("Unexpected Type Error", "StreamingAudioSource: initialize wasn't called (call StreamingAudioSource.initialize from your initialize)");
@@ -331,7 +331,7 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     sim.sounds.push({ atUs: sim.now(), kind: "clip", sym: id, fromMs: 0 });
     sim.charge("Audio.play", sim.cost("Audio.play"), true);
     sim.schedule(sim.now(), "audio playing", () => hooks.notify(PLAYBACK.PLAYING));
-    let consumedHead = 0, dry = false;
+    Object.assign(st, { headPlayed: 0, dry: false });
     const ask = () => {
       st.asked = true;
       sim.callback("onReadyForData", () => sim.invoke(src, "onReadyForData", [st.size - st.buffered]));
@@ -340,9 +340,9 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     const tick = () => {
       if (sim.audio.playing !== rec) return;
       if (st.format === null && st.buffered > 0 && st.head === 0) throw new VmError("Unsupported", "StreamingAudioSource: no :format and the stream doesn't start with a WAV header mj can read");
-      if (consumedHead < st.head) {
-        const h = Math.min(st.head - consumedHead, st.buffered);
-        consumedHead += h;
+      if (st.headPlayed < st.head) {
+        const h = Math.min(st.head - st.headPlayed, st.buffered);
+        st.headPlayed += h;
         st.buffered -= h;
       }
       if (st.format) st.buffered = Math.max(0, st.buffered - Math.round((bytesPerSecond(st.format) * STREAM_TICK_US) / 1e6));
@@ -353,10 +353,10 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
         hooks.notify(PLAYBACK.STOPPED);
         return;
       }
-      if (st.buffered === 0 && !dry) {
-        dry = true;
+      if (st.buffered === 0 && !st.dry) {
+        st.dry = true;
         sim.note("[audio] stream ran dry: playback waits for append");
-      } else if (st.buffered > 0) dry = false;
+      } else if (st.buffered > 0) st.dry = false;
       if (!st.ended && !st.asked && st.buffered <= st.size / 2) ask();
       sim.schedule(sim.now() + STREAM_TICK_US, "audio stream", tick, src);
     };

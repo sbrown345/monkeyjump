@@ -28,10 +28,10 @@ export function installCryptography(vm: VM, sim: Simulator) {
   // Deterministic, like Math.rand, so a checkpoint or a replay sees the same
   // bytes; --wall-clock runs get a random salt, so they differ from each
   // other as a server that remembers nonces needs. Not for real keys.
-  let counter = 0;
+  const drawn = sim.keep({ counter: 0 });
   const random = (n: number) => {
     const out = new Uint8Array(n);
-    for (let i = 0; i < n; i += 32) out.set(createHash("sha256").update(`mj-random-${sim.randomSalt}-${counter++}`).digest().subarray(0, Math.min(32, n - i)), i);
+    for (let i = 0; i < n; i += 32) out.set(createHash("sha256").update(`mj-random-${sim.randomSalt}-${drawn.counter++}`).digest().subarray(0, Math.min(32, n - i)), i);
     return out;
   };
 

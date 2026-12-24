@@ -103,7 +103,7 @@ export function reportText({ info, sim, tape, said, shot, spot, wrong }: ReportO
     `mj replay ${file} "shot out/after.png" --app .     # the same inputs on your new build`,
     "```", "",
     "Any `mj run` step works after the replay, such as `inspect view 2`, `perf` or `wait 1s`.", "",
-    ...(unrepeatable ? ["Something was changed by hand in DevTools, which a replay can't repeat. It is marked below.", ""] : []),
+    ...(unrepeatable ? ["Something was changed in DevTools that a replay can't repeat. It is marked below.", ""] : []),
     "## What the player did", "",
     ...(told.length > LAST_INPUTS ? [`(${told.length - LAST_INPUTS} earlier inputs are in tape.json)`, ""] : []),
     ...told.slice(-LAST_INPUTS).map((t) => `- ${at(t.atMs)} ${t.seat ? "watch 2: " : ""}${t.what}`), "",

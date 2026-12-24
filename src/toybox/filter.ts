@@ -22,7 +22,7 @@ export function installFilters(vm: VM, sim: Simulator) {
   const Filter = vm.nativeClass(M + "Filter");
   const Fir = vm.nativeClass(M + "FirFilter", M + "Filter");
   const Iir = vm.nativeClass(M + "IirFilter", M + "Filter");
-  let warnedWide = false;
+  const told = sim.keep({ warnedWide: false });
   const option = (o: MDict, k: string) => o.get(vm.sym(vm.idOf(k)));
   const coefficients = (o: MDict, k: string, missing: string): number[] => {
     let v = option(o, k);
@@ -59,8 +59,8 @@ export function installFilters(vm: VM, sim: Simulator) {
   const apply = (self: Value, args: Value[]): Value => {
     const data = args[0] ?? null;
     if (!Array.isArray(data)) return vm.throwException("Toybox.Lang.UnexpectedTypeException", "Expected an Array");
-    if (!warnedWide && data.some((v) => v instanceof MLong || v instanceof MDouble)) {
-      warnedWide = true;
+    if (!told.warnedWide && data.some((v) => v instanceof MLong || v instanceof MDouble)) {
+      told.warnedWide = true;
       sim.warn("hazard", "A Long or Double sample in Math.FirFilter/IirFilter.apply: Garmin's simulator crashes on some of them (System Error) and turns some into garbage. Pass Numbers or Floats.");
     }
     const st = (self as MObj).nat as FilterState;

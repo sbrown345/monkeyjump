@@ -4,13 +4,14 @@ import { type HttpRequest, type HttpResult, Phone, type PhoneOptions } from "../
 import { runBackground } from "../sim/processes.ts";
 import { type Finger, jsonToValue, type Simulator, type SwipeDirection } from "../sim/sim.ts";
 import { answerNotification } from "../toybox/background.ts";
-import { evaluate } from "./debug/values.ts";
+import { type Checkpoint, Checkpoints } from "./checkpoints.ts";
+import { evaluate, putByHand } from "./debug/values.ts";
 import { travel, turnKnob } from "./knobs.ts";
 import type { Launch, Visitor } from "./launch.ts";
 
 const SLICE_MS = 40;
 const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification"]);
-const MAX_TAPE_ENTRIES = 500_000;
+const MAX_TAPE_ENTRIES = 2_000_000;
 const MAX_REPLAY_US = 24 * 3600 * 1e6;
 
 export const tooLong = (tape: Entry[], end: Moment) => tape.length > MAX_TAPE_ENTRIES || end.clockUs > MAX_REPLAY_US;
@@ -61,7 +62,7 @@ export type Action =
   | ["notification", index: number, choice: "dismiss" | "open" | number] | ["setting", name: string, value?: unknown]
   | ["set", key: string, value: string] | ["epoch", seconds: number]
   | ["phone", PhoneOptions | null] | ["reply", id: number, SavedReply]
-  | ["storage", Record<string, unknown>] | ["eval", source: string] | ["redraw"]
+  | ["storage", Record<string, unknown>] | ["eval", source: string] | ["put", owner: number | string, path: string[], typed: string] | ["redraw"]
   | ["ran", untilUs: number] | ["mark", frame: number, screen: number] | ["by hand", what: string];
 
 // Where the first watch was when it happened: loop turns done and watch time. A slow browser stops a run half-way, so
@@ -73,7 +74,12 @@ export interface Moment { entries: number; ticks: number; clockUs: number; frame
 export interface DeckHooks {
   opened?(sim: Simulator, seat: number): void;
   fetch?(req: HttpRequest): Promise<HttpResult>;
+  // With this the deck keeps checkpoints. restored() hears each watch that one brought back, and `also` goes back with them.
+  back?: { restored(sim: Simulator, seat: number): void; also: object[] };
 }
+
+interface Asked { req: HttpRequest; reply(res: HttpResult): void }
+interface Extra { watches: Watch[]; asked: [number, Asked][]; asks: number }
 
 interface Watch { sim: Simulator; held: Map<string, (atUs?: number) => void>; finger: Finger | null }
 
@@ -91,10 +97,14 @@ export class Deck {
   replaying = false;
   before: { tape: Entry[]; end: Moment } | null = null;
   private watches: Watch[] = [];
-  private asked = new Map<number, { req: HttpRequest; reply(res: HttpResult): void }>();
+  private asked = new Map<number, Asked>();
   private asks = 0;
 
-  constructor(private launch: Launch, private hooks: DeckHooks = {}, private keep = true) {}
+  readonly checkpoints: Checkpoints<Extra> | null;
+
+  constructor(private launch: Launch, private hooks: DeckHooks = {}, private keep = true) {
+    this.checkpoints = hooks.back ? new Checkpoints() : null;
+  }
 
   sim(seat: number): Simulator | undefined { return this.watches[seat]?.sim; }
   get sims(): Simulator[] { return this.watches.map((w) => w.sim); }
@@ -122,19 +132,41 @@ export class Deck {
 
   mark() {
     for (const [seat, { sim }] of this.watches.entries()) this.note(seat, ["mark", sim.frameCount, screenHash(sim)]);
+    this.checkpoints?.keepOnly([this.tape, ...(this.before ? [this.before.tape] : [])]);
+    this.checkpoint(this.tape);
   }
 
-  // Yields now and then with how far it is, from 0 to 1.
-  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false): Generator<number, void> {
-    const last = end.clockUs;
-    this.rewound();
-    for (const { sim } of this.watches) sim.air.leave(sim);
-    this.watches = [];
+  private checkpoint(tape: Entry[]) {
+    const { watches, asks, hooks } = this;
+    if (!hooks.back || watches.some(({ sim }) => sim.crash)) return;
+    this.checkpoints?.take(watches[0]!.sim, this.now, tape, [watches, ...hooks.back.also], { watches, asks, asked: [...this.asked] });
+  }
+
+  private restore(tape: Entry[], from: Checkpoint<Extra>) {
+    this.checkpoints!.restore(from);
+    this.watches = from.extra.watches;
+    this.tape = tape.slice(0, from.entries);
+    this.asked = new Map(from.extra.asked);
+    this.asks = from.extra.asks;
+    for (const [seat, sim] of this.sims.entries()) this.hooks.back!.restored(sim, seat);
+  }
+
+  // Yields now and then with how far it is, from 0 to 1. It starts at the nearest checkpoint that `early` accepts, or
+  // at the first launch without one.
+  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false, early: (at: Moment) => boolean = () => false): Generator<number, void> {
+    const last = end.clockUs, from = this.checkpoints?.nearest(tape, early);
     this.marks = [];
+    if (from) this.restore(tape, from);
+    else {
+      this.rewound();
+      for (const { sim } of this.watches) sim.air.leave(sim);
+      this.watches = [];
+    }
     this.replaying = true;
     let slice = performance.now() + SLICE_MS;
     try {
-      for (const entry of tape) {
+      if (from && stop()) return;
+      for (const entry of from ? tape.slice(from.entries) : tape) {
         const [seat, ticks, clockUs, ...action] = entry;
         if (action[0] === "ran") {
           const { sim } = this.watches[seat]!;
@@ -153,6 +185,7 @@ export class Deck {
         // Another build can crash or close before the recorded one did.
         if ((sim?.crash || sim?.exited) && !AFTER_THE_END.has(action[0])) continue;
         this.perform(seat, action);
+        if (action[0] === "mark" && seat === this.watches.length - 1) this.checkpoint(tape);
       }
       if (this.watches.length < 2) yield* this.reach(end.ticks, end.clockUs, last, stop);
     } finally {
@@ -278,7 +311,9 @@ export class Deck {
         return;
       case "set":
       case "eval":
+      case "put":
         try {
+          if (action[0] === "put") return putByHand(sim, action[1], action[2], action[3]);
           return action[0] === "set" ? turnKnob(sim, action[1], action[2]) : evaluate(sim, action[1], new Map());
         } catch (e) {
           if (this.replaying) return;
@@ -318,6 +353,7 @@ const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
   reply: (id: number, res: SavedReply) => `web reply ${id + 1}: ${res.ok ? res.status : res.failure}`,
   storage: () => "the saved data is edited",
   eval: (source: string) => `console: ${source}`,
+  put: (_: unknown, path: string[], typed: string) => `${path.join(".").replaceAll(".[", "[")} = ${typed}`,
   "by hand": (what: string) => `${what} (a replay can't repeat this)`,
 };
 

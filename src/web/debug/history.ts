@@ -59,7 +59,7 @@ export class HistoryTab {
           button("Copy for an agent", (b) => void this.copy(b), "The report's text, to paste into a chat"),
           button("Open a report", () => file.click()), file),
         h("p", { className: "hint", textContent: `To show an agent a glitch, pause on it, point at it with the arrow button at the top left, then save or copy a report. A report holds the app${hooks.hasSource ? ", its source" : ""} and everything it saved.` })),
-      h("div", { className: "tools" }, button("Back a frame", () => void this.back(), "Plays the recording again up to the frame before"), this.earlier, this.sum),
+      h("div", { className: "tools" }, button("Back a frame", () => void this.back(), "Goes back to the frame before"), this.earlier, this.sum),
       this.strip, this.list);
   }
 

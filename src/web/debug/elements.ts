@@ -38,7 +38,7 @@ export class ElementsTab {
   private object: ObjectTree;
 
   constructor(private tools: Tools) {
-    this.object = new ObjectTree(tools.sim, (what) => { tools.act("by hand", what); tools.redraw(); });
+    this.object = new ObjectTree(tools.sim, (what, put) => { tools.act(...(put ?? ["by hand", what] as const)); tools.redraw(); });
     this.tree.addEventListener("keydown", (e) => this.key(e));
     this.tree.addEventListener("pointerleave", () => this.tools.overlay.highlight(null));
     this.rewind.addEventListener("change", () => { if (this.rewind.checked) tools.freeze(true); this.applyRewind(); });

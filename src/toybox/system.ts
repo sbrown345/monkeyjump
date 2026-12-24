@@ -193,10 +193,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     return vm.throwException("Toybox.Lang.UnexpectedTypeException", `Expected a Number, Float, Long or Double, given ${vm.str(v)}`);
   };
   const modeKey = (v: Value): unknown => MDict.keyOf(v);
-  let seed = randomSeed;
+  const random = sim.keep({ seed: randomSeed });
   const lcg = () => {
-    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
-    return seed;
+    random.seed = (Math.imul(random.seed, 1103515245) + 12345) & 0x7fffffff;
+    return random.seed;
   };
   vm.defFns(M, {
     sin: fl(Math.sin), cos: fl(Math.cos), tan: fl(Math.tan),
@@ -232,7 +232,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     },
     rand: () => lcg(),
     srand: (_vm, _s, a) => {
-      seed = N(a, 0) | 0;
+      random.seed = N(a, 0) | 0;
       return null;
     },
     mean: (vm, _s, a) => {
@@ -396,7 +396,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   });
 
   const Att = vm.nativeModule("Toybox.Attention");
-  let toneHeard = false;
+  const tones = sim.keep({ heard: false });
   const onOffMs = (profiles: Value) => {
     const pattern: number[] = [];
     for (const p of Array.isArray(profiles) ? profiles : []) {
@@ -411,10 +411,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     playTone: (vm, _s, a) => {
       const t = A(a, 0);
       const muted = deviceSettings(sim).tones === false;
-      const audible = toneHeard ? (t instanceof MDict ? "Attention.playTone.audibleProfile" : "Attention.playTone.audible") : "Attention.playTone.audibleFirst";
+      const audible = tones.heard ? (t instanceof MDict ? "Attention.playTone.audibleProfile" : "Attention.playTone.audible") : "Attention.playTone.audibleFirst";
       const key = muted ? "Attention.playTone" : audible;
       sim.charge(key, sim.cost(key));
-      toneHeard ||= !muted;
+      tones.heard ||= !muted;
       sim.sounds.push({ atUs: sim.now(), kind: "tone", notes: toneNotes(sim, vm, t), muted });
       sim.note(`[tone] ${t instanceof MDict ? "profile" : vm.str(t)}${muted ? " (silent: the watch's tones setting is off)" : ""}`);
       return null;
@@ -439,7 +439,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   }
 
   const S = vm.nativeModule("Toybox.Sensor");
-  let sensorRun = 0;
+  const sensorEvents = sim.keep({ run: 0 });
   const sensorInfo = (vm: VM) => {
     const o = vm.newObject(vm.nativeClass("Toybox.Sensor.Info"));
     const set = (k: string, v: Value) => {
@@ -472,10 +472,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     },
     enableSensorEvents: (vm, _s, a) => {
       sim.requirePermission("Sensor", "Sensor.enableSensorEvents");
-      const listener = A(a, 0), run = ++sensorRun;
+      const listener = A(a, 0), run = ++sensorEvents.run;
       if (listener === null) return null;
       const send = (at: number) => sim.schedule(at, "sensor event", () => {
-        if (run !== sensorRun) return;
+        if (run !== sensorEvents.run) return;
         sim.callback("onSensor", () => vm.callValue(listener, [sensorInfo(vm)]));
         send(at + SENSOR_EVENT_US);
       }, listener);
@@ -586,7 +586,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     const h = sim.audio.handler;
     if (h) sim.callback("audioState", () => sim.vm.callValue(h, [state]));
   };
-  let stopping: typeof sim.audio.playing = null;
+  const sound = sim.keep({ stopping: null as typeof sim.audio.playing });
   const startSound = (vm: VM, res: Value, posMs: number) => {
     sim.requirePermission("AudioOutput", "Audio.Output.play");
     const r = res as MObj;
@@ -607,8 +607,8 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     const key = midFile ? "Audio.playMidFile" : first ? "Audio.play.first" : cutIn && has("Audio.play.cutIn") ? "Audio.play.cutIn" : soon && has("Audio.play.soon") ? "Audio.play.soon" : "Audio.play";
     sim.charge("Audio.play", sim.cost(key), true);
     const opus = r?.nat?.audio !== undefined && sim.res.isOpus(r.nat.audio);
-    const prior = cutIn ? was : stopping;
-    stopping = null;
+    const prior = cutIn ? was : sound.stopping;
+    sound.stopping = null;
     if (opus && midFile && prior?.opus && prior.id !== r.nat.audio) {
       sim.charge("Audio.play.switchOpus", sim.cost("Audio.play.switchOpus"), true);
     } else if (opus && (!cutIn || (was?.opus && was.id !== r.nat.audio))) {
@@ -651,9 +651,9 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       sim.audio.paused = null;
       sim.sounds.push({ atUs: sim.now(), kind: "halt" });
       if (was) {
-        stopping = was;
+        sound.stopping = was;
         sim.schedule(sim.now(), "audio stopped", () => {
-          if (stopping === was) stopping = null;
+          if (sound.stopping === was) sound.stopping = null;
           notifyAudio(PLAYBACK_STOPPED);
         });
       }
@@ -695,7 +695,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   vm.nativeClass("Toybox.Media.AudioResource");
 
   const Pos = vm.nativeModule("Toybox.Position");
-  let locationRun = 0;
+  const locationEvents = sim.keep({ run: 0 });
   const positionInfo = (vm: VM) => {
     const o = vm.newObject(vm.nativeClass("Toybox.Position.Info"));
     const set = (k: string, v: Value) => {
@@ -715,10 +715,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     enableLocationEvents: (_vm, _s, a) => {
       const opts = A(a, 0), listener = A(a, 1);
       const type = toNum(opts instanceof MDict ? opts.get(vm.sym(vm.idOf("acquisitionType"))) : opts);
-      const run = ++locationRun;
+      const run = ++locationEvents.run;
       if (type === LOCATION_DISABLE || listener === null) return null;
       const tick = () => {
-        if (run !== locationRun) return;
+        if (run !== locationEvents.run) return;
         if (sim.watch.gps) {
           sim.callback("onPosition", () => vm.callValue(listener, [positionInfo(vm)]));
           if (type === LOCATION_ONE_SHOT) return;

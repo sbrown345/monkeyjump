@@ -66,7 +66,7 @@ export function installDevice(vm: VM, sim: Simulator) {
     return o;
   };
   const nowSecs = () => Math.floor(sim.epochS + sim.nowMs() / 1000);
-  const once = new Set<string>();
+  const once = sim.keep(new Set<string>());
   const made = (what: string) => {
     if (once.has(what)) return;
     once.add(what);

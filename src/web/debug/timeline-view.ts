@@ -124,7 +124,7 @@ export class TimelineView {
     this.about.replaceChildren(
       h("h3", { textContent: `${nameOf(picked)} at ${seconds(picked.fromUs)}: ${ms(us)}` }),
       h("p", { textContent: frame && usualUs ? `${(us / usualUs).toFixed(1)} times the usual frame.` : "No frame was drawn after it." }),
-      ...(n !== undefined && goTo && !here ? [button(this.going ? "Playing it again…" : "Go back to this frame", () => void this.go(n), "Plays the recording again up to this frame, then stops there, so you can see its draw calls and its flame chart")] : []),
+      ...(n !== undefined && goTo && !here ? [button(this.going ? "Playing it again…" : "Go back to this frame", () => void this.go(n), "Stops the app there, so you can see its draw calls and its flame chart")] : []),
       h("table", {}, h("tr", {}, ...["What it spent", "This", "Usual"].map((t) => h("th", { textContent: t }))), ...shown.map((c) => h("tr", { className: c.us > c.usualUs * SLOW && c.us - c.usualUs > 500 ? "more" : "" }, h("td", { textContent: c.what }), h("td", { textContent: ms(c.us) }), h("td", { textContent: c.usualUs ? ms(c.usualUs) : "none" })))));
   }
 

@@ -242,6 +242,17 @@ export function readAs(sim: Simulator, source: string, was: Value): Value {
   return was instanceof MFloat && typeof v === "number" ? new MFloat(v) : v;
 }
 
+// Changes a value DevTools showed inside an object, named by its id, or inside a module, named by its path.
+export function putByHand(sim: Simulator, owner: number | string, path: string[], typed: string) {
+  let place: Place | undefined, at: Value = typeof owner === "number" ? sim.objectWithId(owner) ?? null : sim.vm.moduleByPath.get(owner) ?? null;
+  for (const name of path) {
+    place = placesIn(sim, at).find((p) => p.name === name);
+    if (!place) throw new Error(`${name} isn't there any more`);
+    at = place.get();
+  }
+  place?.set?.(readAs(sim, typed, at));
+}
+
 // What the console takes: anything reading() does, and a change to the app as well.
 export function evaluate(sim: Simulator, source: string, scope: Scope): Value {
   const plainValue = literal(sim, source);

@@ -4,6 +4,7 @@ import type { HeldBitmap } from "./bitmaps.ts";
 import { button, h, hue, kb, paintPixels } from "./dom.ts";
 import { HeapView } from "./heap.ts";
 import { PaletteView } from "./palette.ts";
+import type { Changed } from "./objects.ts";
 import type { Shot } from "./recorder.ts";
 
 interface Tile {
@@ -26,7 +27,7 @@ export class MemoryTab {
   private shape = "";
   private palette: PaletteView | null = null;
 
-  constructor(private sim: () => Simulator, private held: () => Map<Canvas, HeldBitmap>, private buildOf: (canvas: Canvas) => (() => void) | null, changed: (what: string) => void) {
+  constructor(private sim: () => Simulator, private held: () => Map<Canvas, HeldBitmap>, private buildOf: (canvas: Canvas) => (() => void) | null, changed: Changed) {
     this.heap = new HeapView(sim, changed);
     this.body = h("div", { className: "memory" }, h("div", {}, this.heap.head, this.head, this.meter), h("div", { className: "wall" }, this.heap.body, this.wall), this.big);
     this.big.addEventListener("click", () => { this.big.hidden = true; this.palette = null; });

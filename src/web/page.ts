@@ -120,7 +120,7 @@ const seats: Seat[] = [];
 const sims = () => seats.map((s) => s.sim).filter(Boolean);
 const said: { atMs: number; text: string }[] = [];
 const travelled = new WeakMap<Simulator, number>();
-const deck = new Deck(player.launch, { opened });
+const deck = new Deck(player.launch, { opened, ...(info.debug && { back: { restored: sit, also: [said] } }) });
 const act = (seat: Seat, ...action: Action) => (deck.replaying ? undefined : deck.act(seats.indexOf(seat), ...action));
 const actOnAll = (...action: Action) => { for (const seat of seats) if (seat.sim) act(seat, ...action); };
 const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, (phone) => actOnAll("phone", phone)) : null;
@@ -140,6 +140,7 @@ const debug = info.debug && new DebugPanel({
   screens: () => screens(),
   act: (...action) => act(selected, ...action),
   restart: (notification) => restart(selected, notification),
+  halt: () => { speaker.halt(); releaseAll(); },
   goTo,
   network: link?.body,
   sensors: { profile, tilt, reads: info.tilt, readsHeading: info.heading, turn: (deg) => simulate.turn("heading", String(deg)), play: (samples) => act(selected, "motion", samples), screen: () => selected.screen, values: simulate.root },
@@ -153,7 +154,7 @@ const report = new ReportDialog({
   tell,
 });
 document.body.append(report.root);
-const reportProblem = () => { if (debug) debug.open("recorder"); else report.open(); };
+const reportProblem = () => { if (debug) debug.pauseOn("recorder"); else report.open(); };
 byId("problem", HTMLButtonElement).addEventListener("click", reportProblem);
 let startedAt = 0;
 let tickedAt = performance.now();
@@ -177,9 +178,14 @@ function addSeat(root: HTMLElement): Seat {
   return seat;
 }
 
-function opened(sim: Simulator, number: number) {
+function sit(sim: Simulator, number: number) {
   while (seats.length <= number) addSeat(stage.appendChild(blankRoot.cloneNode(true) as HTMLElement));
   seats[number]!.use(sim);
+  travelled.delete(sim);
+}
+
+function opened(sim: Simulator, number: number) {
+  sit(sim, number);
   debug?.opened(sim);
   if (sim.process === "glance") return;
   const from = number ? `${number + 1}: ` : "";
@@ -237,7 +243,7 @@ function showGlance(seat: Seat) {
   nextTick();
 }
 
-// Plays the tape again from the start, up to a moment or an earlier frame, and stops the watch there.
+// Takes the watch to a moment or an earlier frame and stops it there, by playing the tape again from the nearest checkpoint.
 async function goTo(tape: Entry[], end: Moment, stopAtFrame = Infinity): Promise<void> {
   if (deck.replaying) return;
   speaker.halt();
@@ -253,11 +259,18 @@ async function goTo(tape: Entry[], end: Moment, stopAtFrame = Infinity): Promise
     if (!caught && drawn() >= last - 1) { caught = true; debug?.watchNextFrame(); }
     return drawn() >= stopAtFrame;
   };
-  for (const far of deck.replay(tape, end, stop)) {
+  const early = (at: Moment) => at.entries <= opened || at.frame < last;
+  for (const far of deck.replay(tape, end, stop, early)) {
     debug?.rewinding(far);
     await new Promise((done) => setTimeout(done));
   }
   while (seats.length > deck.sims.length) dropSecond();
+  const strayed = deck.marks.find((m) => !m.same), byHand = !!debug?.hasEdits || deck.tape.some((e) => e[3] === "by hand");
+  if (strayed && !byHand && deck.checkpoints?.all.length) {
+    console.warn(`The screen at ${(strayed.clockUs / 1e6).toFixed(1)} s isn't the one recorded, so the recording plays again from the start.`);
+    deck.checkpoints.forget();
+    return goTo(tape, end, stopAtFrame);
+  }
   // An input in the list says when it was, not in which frame, so the first time through only finds the frame.
   if (!caught && drawn() > 0) return goTo(tape, { ...end, frame: drawn() });
   deck.resume();

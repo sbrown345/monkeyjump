@@ -88,10 +88,10 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
   const DescCls = vm.nativeClass(P + "Descriptor");
   const DelCls = vm.nativeClass(P + "BleDelegate");
 
-  let delegate: MObj | null = null;
-  sim.nativeHolders.push(() => [delegate]);
-  const paired: MObj[] = [];
-  const devicesBySpec = new Map<BleDeviceSpec, MObj>();
+  const app = sim.keep({ delegate: null as MObj | null });
+  sim.nativeHolders.push(() => [app.delegate]);
+  const paired: MObj[] = sim.keep([]);
+  const devicesBySpec = sim.keep(new Map<BleDeviceSpec, MObj>());
 
   const makeUuid = (s: string): MObj => {
     const o = vm.newObject(UuidCls);
@@ -157,9 +157,9 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
         ch.nat.value = data;
         const rr = extractHrRr(chUuid, data);
         if (rr.length) (sim.bleHeartBeatIntervals ??= []).push(...rr);
-        if (delegate) {
+        if (app.delegate) {
           const copy = new Uint8Array(data);
-          sim.callback("onCharacteristicChanged", () => sim.invoke(delegate!, "onCharacteristicChanged", [ch, newBytes(copy)]));
+          sim.callback("onCharacteristicChanged", () => sim.invoke(app.delegate!, "onCharacteristicChanged", [ch, newBytes(copy)]));
         }
         if (n.everyMs && n.everyMs > 0) sim.schedule(sim.now() + n.everyMs * 1000, "ble notify", fire);
       };
@@ -223,7 +223,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
     requestRead: (_vm, self) => {
       const ch = self as MObj;
       sim.schedule(sim.now() + 20_000, "ble read", () => {
-        if (delegate) sim.callback("onCharacteristicRead", () => sim.invoke(delegate!, "onCharacteristicRead", [ch, 0, newBytes(new Uint8Array(ch.nat.value))]));
+        if (app.delegate) sim.callback("onCharacteristicRead", () => sim.invoke(app.delegate!, "onCharacteristicRead", [ch, 0, newBytes(new Uint8Array(ch.nat.value))]));
       });
       return null;
     },
@@ -231,7 +231,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
       const ch = self as MObj;
       if (a[0] instanceof Uint8Array) ch.nat.value = new Uint8Array(a[0]);
       sim.schedule(sim.now() + 20_000, "ble write", () => {
-        if (delegate) sim.callback("onCharacteristicWrite", () => sim.invoke(delegate!, "onCharacteristicWrite", [ch, 0]));
+        if (app.delegate) sim.callback("onCharacteristicWrite", () => sim.invoke(app.delegate!, "onCharacteristicWrite", [ch, 0]));
       });
       return null;
     },
@@ -243,7 +243,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
     requestRead: (_vm, self) => {
       const d = self as MObj;
       sim.schedule(sim.now() + 20_000, "ble desc read", () => {
-        if (delegate) sim.callback("onDescriptorRead", () => sim.invoke(delegate!, "onDescriptorRead", [d, 0, newBytes(new Uint8Array(d.nat.value))]));
+        if (app.delegate) sim.callback("onDescriptorRead", () => sim.invoke(app.delegate!, "onDescriptorRead", [d, 0, newBytes(new Uint8Array(d.nat.value))]));
       });
       return null;
     },
@@ -254,7 +254,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
       const ch = d.nat.char as MObj;
       const enable = d.nat.uuid === CCCD_UUID && bytes.length >= 1 && (bytes[0]! & 0x03) !== 0;
       sim.schedule(sim.now() + 20_000, "ble desc write", () => {
-        if (delegate) sim.callback("onDescriptorWrite", () => sim.invoke(delegate!, "onDescriptorWrite", [d, 0]));
+        if (app.delegate) sim.callback("onDescriptorWrite", () => sim.invoke(app.delegate!, "onDescriptorWrite", [d, 0]));
         if (d.nat.uuid === CCCD_UUID) {
           const was = !!ch.nat.subscribed;
           ch.nat.subscribed = enable;
@@ -280,15 +280,15 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
 
   vm.defFns(B, {
     setDelegate: (_vm, _self, a) => {
-      delegate = a[0] instanceof MObj ? a[0] : null;
+      app.delegate = a[0] instanceof MObj ? a[0] : null;
       return null;
     },
     registerProfile: (_vm, _self, a) => {
-      if (delegate) {
+      if (app.delegate) {
         const profile = a[0];
         const uuid = profile instanceof MObj ? profile : makeUuid("00000000-0000-1000-8000-00805f9b34fb");
         sim.schedule(sim.now() + 10_000, "ble profile", () => {
-          if (delegate) sim.callback("onProfileRegister", () => sim.invoke(delegate!, "onProfileRegister", [uuid, 0]));
+          if (app.delegate) sim.callback("onProfileRegister", () => sim.invoke(app.delegate!, "onProfileRegister", [uuid, 0]));
         });
       }
       return null;
@@ -303,14 +303,14 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
     setScanState: (_vm, _self, a) => {
       const state = toNum(a[0] ?? 0);
       sim.schedule(sim.now() + 20_000, "ble scan state", () => {
-        if (delegate) sim.callback("onScanStateChange", () => sim.invoke(delegate!, "onScanStateChange", [state, 0]));
+        if (app.delegate) sim.callback("onScanStateChange", () => sim.invoke(app.delegate!, "onScanStateChange", [state, 0]));
         if (state === 1) {
           if (!spec?.devices?.length) {
             sim.warn("ble", "BluetoothLowEnergy.setScanState(SCAN_STATE_SCANNING) with no --ble <spec.json> peripheral: no devices will be found");
             return;
           }
           const results = spec.devices.map(makeScanResult);
-          if (delegate) sim.callback("onScanResults", () => sim.invoke(delegate!, "onScanResults", [makeIter(results)]));
+          if (app.delegate) sim.callback("onScanResults", () => sim.invoke(app.delegate!, "onScanResults", [makeIter(results)]));
         }
       });
       return null;
@@ -323,7 +323,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
       if (!paired.includes(dev)) paired.push(dev);
       sim.schedule(sim.now() + 50_000, "ble connect", () => {
         dev.nat.connected = true;
-        if (delegate) sim.callback("onConnectedStateChanged", () => sim.invoke(delegate!, "onConnectedStateChanged", [dev, 1]));
+        if (app.delegate) sim.callback("onConnectedStateChanged", () => sim.invoke(app.delegate!, "onConnectedStateChanged", [dev, 1]));
       });
       return dev;
     },
@@ -334,7 +334,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
       if (idx >= 0) paired.splice(idx, 1);
       dev.nat.connected = false;
       sim.schedule(sim.now() + 20_000, "ble disconnect", () => {
-        if (delegate) sim.callback("onConnectedStateChanged", () => sim.invoke(delegate!, "onConnectedStateChanged", [dev, 0]));
+        if (app.delegate) sim.callback("onConnectedStateChanged", () => sim.invoke(app.delegate!, "onConnectedStateChanged", [dev, 0]));
       });
       return null;
     },

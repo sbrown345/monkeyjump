@@ -198,7 +198,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
     for (const [k, v] of Object.entries(fields)) if (vm.idOf(k) >= 0) d.put(sym(k), v);
     return d;
   };
-  const once = new Set<string>();
+  const once = sim.keep(new Set<string>());
   const warnOnce = (key: string, text: string) => {
     if (once.has(key)) return;
     once.add(key);
@@ -242,8 +242,9 @@ export function installCommunications(vm: VM, sim: Simulator) {
     return url + (url.includes("?") ? "&" : "?") + formText(params);
   };
 
-  const pending = new Set<Pending>();
-  sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauthCb, sim.lte?.onUpdate ?? null]);
+  const pending = sim.keep(new Set<Pending>());
+  const oauth = sim.keep({ cb: null as Value });
+  sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauth.cb, sim.lte?.onUpdate ?? null]);
   const deliver = (p: Pending, o: Outcome) => {
     pending.delete(p);
     if (p.cb === null) return;
@@ -260,7 +261,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
     sim.schedule(sim.clock + delayUs, "web response", () => {
       if (p.cancelled) return;
       deliver(p, p.via === "phone" && !sim.phone ? { code: ERR.NO_PHONE, data: null } : o());
-    });
+    }, null, p);
   };
   // Which link a request goes over: the phone when one is connected, else
   // LTE once enableConnection has it up. Which one the watch picks when it
@@ -524,7 +525,6 @@ export function installCommunications(vm: VM, sim: Simulator) {
     return null;
   };
 
-  let oauthCb: Value = null;
   vm.defFns(CM, {
     makeWebRequest: (_vm, _s, a) => makeWebRequest(a),
     makeJsonRequest: (_vm, _s, a) => makeWebRequest([a[0] ?? null, a[1] ?? null, a[2] instanceof MDict ? a[2] : new MDict(), a[3] ?? null]),
@@ -549,7 +549,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
       return null;
     },
     registerForOAuthMessages: (_vm, _s, a) => {
-      oauthCb = a[0] ?? null;
+      oauth.cb = a[0] ?? null;
       return null;
     },
     makeOAuthRequest: (_vm, _s, a) => {
@@ -563,7 +563,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
       }
       const keys = a[4];
       sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "oauth", () => {
-        if (oauthCb === null) return;
+        if (oauth.cb === null) return;
         const data = new MDict();
         if (keys instanceof MDict) for (const [from, to] of keys.entries()) {
           const v = answer[paramText(from)];
@@ -571,7 +571,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
         }
         const msg = vm.newObject(vm.nativeClass("Toybox.Communications.OAuthMessage"));
         for (const [k, v] of [["data", data], ["responseCode", 200]] as const) if (vm.idOf(k) >= 0) msg.f.set(vm.idOf(k), v);
-        sim.callback("oauth", () => vm.callValue(oauthCb, [msg]));
+        sim.callback("oauth", () => vm.callValue(oauth.cb, [msg]));
       });
       return null;
     },

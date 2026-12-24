@@ -97,7 +97,7 @@ export function installAnt(vm: VM, sim: Simulator) {
   const BurstPayload = vm.nativeClass(A + "BurstPayload");
   const BurstIterator = vm.nativeClass(A + "BurstPayloadIterator");
   vm.defFns(vm.nativeClass(A + "BurstListener"), { initialize: () => null, onTransmitComplete: () => null, onTransmitFail: () => null, onReceiveComplete: () => null, onReceiveFail: () => null });
-  let warned = false;
+  const told = sim.keep({ warned: false });
 
   const id = (k: string) => vm.idOf(k);
   const set = (o: MObj, k: string, v: Value) => {
@@ -289,8 +289,8 @@ export function installAnt(vm: VM, sim: Simulator) {
   vm.defFns(Generic, {
     initialize: (_vm, self, a) => {
       sim.requirePermission("Ant", "Ant.GenericChannel");
-      if (!warned) {
-        warned = true;
+      if (!told.warned) {
+        told.warned = true;
         sim.warn("ant", "ANT is simulated: a channel reaches only the other watches of this run (--peer), not real sensors");
       }
       const assign = a[1] ?? null;
@@ -318,6 +318,7 @@ export function installAnt(vm: VM, sim: Simulator) {
         },
       };
       (self as MObj).nat = { ant: c };
+      sim.keep(c);
       air().channels.push(c);
       sim.nativeHolders.push(() => [c.obj, c.listener, c.burstListener]);
       return null;

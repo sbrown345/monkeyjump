@@ -23,7 +23,7 @@ export function installBackground(vm: VM, sim: Simulator) {
   exception("Toybox.Background.InvalidBackgroundTimeException");
   exception("Toybox.Background.ExitDataSizeLimitException");
 
-  const once = new Set<string>();
+  const once = sim.keep(new Set<string>());
   const notRun = (what: string) => () => {
     if (!once.has(what)) {
       once.add(what);

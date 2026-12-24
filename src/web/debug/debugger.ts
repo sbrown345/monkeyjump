@@ -15,7 +15,7 @@ import { ElementsTab } from "./elements.ts";
 import { HistoryTab } from "./history.ts";
 import { LayersTab } from "./layers.ts";
 import { MemoryTab } from "./memory.ts";
-import { ApplicationTab } from "./objects.ts";
+import { ApplicationTab, type Changed } from "./objects.ts";
 import { Overlay, renderingMenu } from "./overlay.ts";
 import { ProcessList } from "./processes.ts";
 import { type Edit, Recorder } from "./recorder.ts";
@@ -54,6 +54,7 @@ export interface PageHooks {
   screens(): HTMLCanvasElement[];
   act(...action: Action): unknown;
   restart(notification?: NotificationLaunch): void;
+  halt(): void;
   goTo(tape: Entry[], end: Moment, stopAtFrame?: number): Promise<void>;
   network: HTMLElement | undefined;
   sensors: SensorHooks;
@@ -142,7 +143,7 @@ export class DebugPanel {
       sim, past: () => this.past(), inputs: () => this.history.inputs(),
       goTo: () => (deck.sim(0) === sim() ? (frame) => this.history.toFrame(frame) : null),
     }, tools.openSource);
-    const byHand = (what: string) => { page.act("by hand", what); tools.redraw(); };
+    const byHand: Changed = (what, put) => { page.act(...(put ?? ["by hand", what] as const)); tools.redraw(); };
     this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null), byHand);
     this.layers = new LayersTab(round, { freeze: tools.freeze, held: tools.held, source: (file) => tools.files.get(file), openSource: tools.openSource, hover: (draws, name) => overlay.highlight(draws, name) });
     this.application = new ApplicationTab(sim, byHand, new ProcessList(sim, { facts: info, act: page.act, restart: page.restart }));
@@ -206,6 +207,7 @@ export class DebugPanel {
 
   get paused() { return this.tools.stepper.paused; }
   get on() { return !this.root.hidden; }
+  get hasEdits() { return this.tools.edits.size > 0; }
 
   private sim() { return this.page.seat().sim; }
 
@@ -370,6 +372,12 @@ export class DebugPanel {
   open(tab: TabName) {
     if (!this.on) this.toggle();
     this.go(tab);
+  }
+
+  pauseOn(tab: TabName) {
+    this.page.halt();
+    this.freeze(true);
+    this.open(tab);
   }
 
   runTests() {

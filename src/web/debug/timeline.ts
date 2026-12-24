@@ -24,11 +24,11 @@ export class Track {
     this.runs.set(sim, runs);
     sim.debug = {
       callback: (label: string, startUs: number, us: number) => {
-        if (label !== "onUpdate") runs.push({ label, startUs, us });
+        if (label !== "onUpdate") runs.push(Object.freeze({ label, startUs, us }));
         if (runs.length > MOST_RUNS) runs.splice(0, MOST_RUNS / 4);
         ended(label);
       },
-      frame: nothing, view: nothing, web: nothing, log: nothing, crash: nothing,
+      frame: nothing, view: nothing, web: nothing, log: nothing, crash: nothing, runs,
     } as unknown as Debugger;
   }
 

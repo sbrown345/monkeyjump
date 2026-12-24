@@ -24,6 +24,7 @@ export class Canvas {
   version = 0;
   fullyDrawn = false;
   overscan?: { canvas: Canvas; margin: number };
+  evictedFromPool = false;
   private qCache: QuantCache | null = null;
   constructor(
     public w: number,
@@ -33,6 +34,8 @@ export class Canvas {
     this.px = new Uint32Array(w * h);
     if (!hasAlpha) this.px.fill(0xff000000);
   }
+
+  forgetCopies() { this.qCache = null; }
 
   quantCache(q: [number, number, number] | null): QuantCache {
     const key = q ? (q[0] << 8) | (q[1] << 4) | q[2] : 0;

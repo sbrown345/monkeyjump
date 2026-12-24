@@ -15,14 +15,15 @@ export function surfaceBytes(w: number, h: number, bits: number, paletteBytes = 
 export class DecodedImages {
   bytes = 0;
   private images = new Map<Canvas, number>();
-  private evicted = new WeakSet<Canvas>();
 
   draw(image: Canvas, bytes: number): "cached" | "evicted" | "new" {
     const cached = this.images.delete(image);
     this.images.set(image, bytes);
     if (cached) return "cached";
     this.bytes += bytes;
-    return this.evicted.delete(image) ? "evicted" : "new";
+    const evicted = image.evictedFromPool;
+    image.evictedFromPool = false;
+    return evicted ? "evicted" : "new";
   }
 
   shrinkTo(room: number, keep?: Canvas): void {
@@ -31,7 +32,7 @@ export class DecodedImages {
       if (image === keep) continue;
       this.images.delete(image);
       this.bytes -= bytes;
-      this.evicted.add(image);
+      image.evictedFromPool = true;
     }
   }
 }

@@ -116,21 +116,20 @@ export function installComplications(vm: VM, sim: Simulator) {
     set("ranges", null);
     return o;
   };
-  let changed: Value = null;
-  sim.nativeHolders.push(() => [changed]);
-  let subscribed: MObj[] = [];
+  const heard = sim.keep({ changed: null as Value, subscribed: [] as MObj[] });
+  sim.nativeHolders.push(() => [heard.changed]);
   const deliver = (id: MObj) =>
     sim.schedule(sim.now(), "complication changed", () => {
-      if (changed !== null && subscribed.includes(id)) sim.callback("onComplicationChanged", () => vm.callValue(changed, [id]));
+      if (heard.changed !== null && heard.subscribed.includes(id)) sim.callback("onComplicationChanged", () => vm.callValue(heard.changed, [id]));
     });
 
-  const shown = new Map<number, string>();
+  const shown = sim.keep(new Map<number, string>());
   const valueText = (type: number) => {
     const e = ENTRIES.find((x) => x.type === type);
     return e ? vm.str(valueOf(sim, e)) : "";
   };
   sim.watchListeners.push(() => {
-    for (const id of subscribed) {
+    for (const id of heard.subscribed) {
       const now = valueText(typeOf(id));
       if (shown.get(typeOf(id)) === now) continue;
       shown.set(typeOf(id), now);
@@ -174,22 +173,22 @@ export function installComplications(vm: VM, sim: Simulator) {
     },
     registerComplicationChangeCallback: (_vm, _self, a) => {
       need("registerComplicationChangeCallback");
-      changed = a[0] ?? null;
+      heard.changed = a[0] ?? null;
       return null;
     },
     subscribeToUpdates: (_vm, _self, a) => {
       need("subscribeToUpdates");
       const id = a[0] as MObj;
-      subscribed.push(id);
+      heard.subscribed.push(id);
       shown.set(typeOf(id), valueText(typeOf(id)));
       deliver(id);
       return true;
     },
     unsubscribeFromUpdates: (_vm, _self, a) => {
-      subscribed = subscribed.filter((s) => typeOf(s) !== typeOf(a[0] ?? null));
+      heard.subscribed = heard.subscribed.filter((s) => typeOf(s) !== typeOf(a[0] ?? null));
       return null;
     },
-    unsubscribeFromAllUpdates: () => ((subscribed = []), null),
+    unsubscribeFromAllUpdates: () => ((heard.subscribed = []), null),
     exitTo: () => {
       stubWarning(sim, "Toybox.Complications.exitTo");
       return null;

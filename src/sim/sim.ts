@@ -37,7 +37,7 @@ import { DecodedImages, type FullPool } from "./pool.ts";
 import { Resources } from "./resources.ts";
 import { propertyDefaults } from "./settings.ts";
 import type { Debugger } from "./debug.ts";
-import { LeakFinder } from "./leaks.ts";
+import { LeakFinder, objectWithId } from "./leaks.ts";
 import { codeRows } from "./prof.ts";
 import type { SoundEvent } from "./sound.ts";
 import type { FrameTrace } from "./frame-trace.ts";
@@ -77,6 +77,7 @@ const MANIFEST_ID: Record<string, string> = { ActivityRecording: "Fit" };
 export type SwipeDirection = "up" | "down" | "left" | "right";
 
 export interface Finger {
+  state: object;
   move(x: number, y: number): void;
   lift(): void;
 }
@@ -123,6 +124,7 @@ interface PendingEvent {
   run: () => void;
   label: string;
   holds: Value;
+  state?: object;
 }
 
 export interface SimOptions {
@@ -1465,7 +1467,7 @@ export class Simulator implements SimHost {
       nativeUs,
       ops: sumDelta(this.vm.opHist, h0),
     };
-    this.frames.push(rec);
+    this.frames.push(Object.freeze(rec));
     this.perfTrace?.frame(this.traceRun, rec, { workUs, presentUs: base + gpuUs, floorWaitUs: present.floorWaitUs }, this.screen.px, request);
     this.frameTrace?.end(rec, () => this.screenshot());
     if (this.frames.length > 5000) this.frames.splice(0, 1000);
@@ -1473,9 +1475,17 @@ export class Simulator implements SimHost {
     this.onFrame?.(t0, this.clock);
   }
 
-  // holds: the callback or listener run will call, so the leak check knows it is in use.
-  schedule(atUs: number, label: string, run: () => void, holds: Value = null): PendingEvent {
-    const event = { at: atUs, seq: this.seq++, run, label, holds };
+  // What natives keep in closures, where a snapshot can't look.
+  private kept: object[] = [];
+  keep<T extends object>(state: T): T {
+    this.kept.push(state);
+    return state;
+  }
+
+  // holds: the callback or listener run will call, so the leak check knows it is in use. state: anything else that
+  // can change and that only run holds, for a snapshot.
+  schedule(atUs: number, label: string, run: () => void, holds: Value = null, state?: object): PendingEvent {
+    const event: PendingEvent = { at: atUs, seq: this.seq++, run, label, holds, ...(state && { state }) };
     this.events.push(event);
     return event;
   }
@@ -1573,18 +1583,18 @@ export class Simulator implements SimHost {
     this.touchEnabled = on;
   }
 
-  private scheduleTouch(at: number, label: string, run: () => void): PendingEvent {
+  private scheduleTouch(at: number, label: string, run: () => void, state?: object): PendingEvent {
     return this.scheduleInput(at, label, () => {
       if (this.touchEnabled) return run();
       this.warn("touch", "a touch arrived while configureTouchEvents had touch off, so the app never hears it");
-    });
+    }, state);
   }
 
-  private scheduleInput(at: number, label: string, run: () => void): PendingEvent {
+  private scheduleInput(at: number, label: string, run: () => void, state?: object): PendingEvent {
     return this.schedule(at, label, () => {
       this.perfTrace?.input(this.traceRun, label, at, this.clock);
       run();
-    });
+    }, null, state);
   }
 
   // The watch has no event for this: an app sees it only in phoneConnected.
@@ -1643,6 +1653,11 @@ export class Simulator implements SimHost {
     for (const q of this.queued) if (q.kind !== "pop") yield* [q.view, q.delegate];
     for (const v of this.views) yield* [v.loop ?? null, v.loopDelegate ?? null];
     yield* [this.shown, this.pending?.view ?? null, this.launchState];
+  }
+
+  // The same in every run of the same inputs, so a recording can name an object by its id.
+  objectWithId(id: number): MObj | undefined {
+    return objectWithId([...this.held(), ...this.leaks.kept], id);
   }
 
   checkLeaks() {
@@ -2144,7 +2159,7 @@ export class Simulator implements SimHost {
       const zone = this.zoneAt(x, y);
       if (zone) {
         this.setZone(zone, "stateHighlighted");
-        this.scheduleTouch(this.clock + TAP_US, `lift ${x},${y}`, () => this.lift(zone, true));
+        this.scheduleTouch(this.clock + TAP_US, `lift ${x},${y}`, () => this.lift(zone, true), zone);
         return;
       }
       if (this.dispatch([["onSelect", []]])) return;
@@ -2233,56 +2248,54 @@ export class Simulator implements SimHost {
     const landed = { x, y, us: this.clock };
     const path = [landed];
     const offs = this.timesTouchWentOff;
-    let phase: "still" | "held" | "dragging" | "lifted" = "still";
-    let at = landed, sent = landed, nextMoveUs = 0;
-    let zone: MObj | null = null;
-    let moveDue = false;
+    const finger = { phase: "still" as "still" | "held" | "dragging" | "lifted", at: landed, sent: landed, path, nextMoveUs: 0, zone: null as MObj | null, moveDue: false };
     const touch = (label: string, atUs: number, run: () => void) => this.scheduleTouch(atUs, label, () => {
       if (offs === this.timesTouchWentOff) run();
-    });
-    const click = (handler: string, type: number) => this.dispatch([[handler, [this.event("Toybox.WatchUi.ClickEvent", { coords: [at.x, at.y], type })]]]);
+    }, finger);
+    const click = (handler: string, type: number) => this.dispatch([[handler, [this.event("Toybox.WatchUi.ClickEvent", { coords: [finger.at.x, finger.at.y], type })]]]);
     touch(`land ${x},${y}`, this.clock, () => {
-      zone = this.zoneAt(x, y);
-      if (zone) this.setZone(zone, "stateHighlighted");
+      finger.zone = this.zoneAt(x, y);
+      if (finger.zone) this.setZone(finger.zone, "stateHighlighted");
     });
     touch("touch hold", this.clock + TOUCH_HOLD_US, () => {
-      if (phase !== "still") return;
-      phase = "held";
-      if (!zone) click("onHold", 1);
+      if (finger.phase !== "still") return;
+      finger.phase = "held";
+      if (!finger.zone) click("onHold", 1);
     });
     const sendMove = () => {
-      moveDue = false;
-      if (phase !== "dragging" || (at.x === sent.x && at.y === sent.y)) return;
-      sent = at;
-      nextMoveUs = this.clock + this.cost("drag.moveInterval");
-      this.dragEvent(at.x, at.y, 1);
+      finger.moveDue = false;
+      if (finger.phase !== "dragging" || (finger.at.x === finger.sent.x && finger.at.y === finger.sent.y)) return;
+      finger.sent = finger.at;
+      finger.nextMoveUs = this.clock + this.cost("drag.moveInterval");
+      this.dragEvent(finger.at.x, finger.at.y, 1);
     };
     return {
+      state: finger,
       move: (toX, toY) => {
-        if (phase === "lifted") return;
-        at = { x: toX, y: toY, us: this.clock };
-        path.push(at);
-        if (phase !== "dragging") {
+        if (finger.phase === "lifted") return;
+        finger.at = { x: toX, y: toY, us: this.clock };
+        path.push(finger.at);
+        if (finger.phase !== "dragging") {
           if (Math.hypot(toX - x, toY - y) < DRAG_SLOP_PX) return;
-          phase = "dragging";
+          finger.phase = "dragging";
           touch("drag 0", this.clock, () => this.dragEvent(x, y, 0));
         }
-        if (moveDue) return;
-        moveDue = true;
-        touch("drag 1", Math.max(this.clock, nextMoveUs), sendMove);
+        if (finger.moveDue) return;
+        finger.moveDue = true;
+        touch("drag 1", Math.max(this.clock, finger.nextMoveUs), sendMove);
       },
       lift: () => {
-        const was = phase;
-        phase = "lifted";
-        touch(`lift ${at.x},${at.y}`, this.clock, () => {
-          if (was === "dragging") this.dragEvent(at.x, at.y, 2);
-          if (zone) this.lift(zone, Math.hypot(at.x - x, at.y - y) <= ZONE_SLIP_PX);
+        const was = finger.phase;
+        finger.phase = "lifted";
+        touch(`lift ${finger.at.x},${finger.at.y}`, this.clock, () => {
+          if (was === "dragging") this.dragEvent(finger.at.x, finger.at.y, 2);
+          if (finger.zone) this.lift(finger.zone, Math.hypot(finger.at.x - x, finger.at.y - y) <= ZONE_SLIP_PX);
           else if (was === "held") click("onRelease", 2);
           else if (was === "still" && !this.dispatch([["onSelect", []]])) click("onTap", 0);
         });
         if (was !== "dragging") return;
-        const from = path.find((p) => p.us >= this.clock - SWIPE_WINDOW_US) ?? at;
-        const dx = at.x - from.x, dy = at.y - from.y;
+        const from = path.find((p) => p.us >= this.clock - SWIPE_WINDOW_US) ?? finger.at;
+        const dx = finger.at.x - from.x, dy = finger.at.y - from.y;
         if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
         this.swiped(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up", this.clock);
       },
@@ -2293,25 +2306,26 @@ export class Simulator implements SimHost {
   private firmwareTouch(top: { view: MObj; delegate: MObj | null }, y: number): Finger {
     const { menu, picker, items, focus, itemHeight } = top.view.nat as { menu?: boolean; picker?: unknown; items: MObj[]; focus: number; itemHeight?: number };
     const key = (code: number) => (menu ? this.menuKey(top.view, top.delegate, code) : pickerKey(this, top, code));
-    let toY = y;
+    const finger = { toY: y };
     return {
+      state: finger,
       move: (_x, movedY) => {
-        toY = movedY;
+        finger.toY = movedY;
       },
       lift: () => {
         this.scheduleTouch(this.clock, `touch ${picker ? "picker" : "menu"}`, () => {
           if (top !== this.views[this.views.length - 1]) return;
           const height = this.profile.height, rowHeight = itemHeight ?? height / 5;
-          if (Math.abs(toY - y) >= DRAG_SLOP_PX) {
-            const rows = Math.max(1, Math.round(Math.abs(toY - y) / rowHeight));
-            for (let i = 0; i < rows; i++) key(toY < y ? KEY_CODES.down! : KEY_CODES.up!);
+          if (Math.abs(finger.toY - y) >= DRAG_SLOP_PX) {
+            const rows = Math.max(1, Math.round(Math.abs(finger.toY - y) / rowHeight));
+            for (let i = 0; i < rows; i++) key(finger.toY < y ? KEY_CODES.down! : KEY_CODES.up!);
             return;
           }
           const row = Math.round((y - height / 2) / rowHeight);
           if (menu && !items[focus + row]) return;
           if (menu) top.view.nat.focus = focus + row;
           key(menu || row === 0 ? KEY_CODES.enter! : row < 0 ? KEY_CODES.up! : KEY_CODES.down!);
-        });
+        }, finger);
       },
     };
   }
