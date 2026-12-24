@@ -19,7 +19,9 @@ const NKINDS = 12;
 const TURN_RATE = 4.5;
 const WALK_SPEED = 3.0;
 const BACK_SPEED = 2.2;
+const BODY_R = 0.24;
 const LOAD_STEPS = 8;
+const LOOK_S = 0.04;
 
 const C_DECOR = 0;
 const C_ITEM = 1;
@@ -164,6 +166,8 @@ class World {
     var mVisRooms = [];
     var mRoomSeen;
     var mFrame = 0;
+    var mLook = 0;
+    var mLookT = 0.0;
     var mTX = [];
     var mTY = [];
     var mEnemies = [];
@@ -545,7 +549,7 @@ class World {
     }
 
     function movePlayer(d) {
-        var r = 0.24;
+        var r = BODY_R;
         var nx = mPx + mDx * d;
         var ny = mPy + mDy * d;
         var sx = nx > mPx ? r : -r;
@@ -610,16 +614,18 @@ class World {
         }
         var en = mEnemies;
         var ne = en.size();
-        var look = mFrame % ne;
-        var look2 = (look + ne / 2) % ne;
+        mLookT += dt;
+        while (mLookT > LOOK_S) {
+            mLookT -= LOOK_S;
+            mLook = (mLook + 1) % ne;
+            if (en[mLook].st == ST_STAND) { lookFor(en[mLook]); }
+        }
         var odd = mFrame % 2;
         for (var i = 0; i < ne; i++) {
             var e = en[i];
             var st = e.st;
-            if (st == ST_DEAD) { continue; }
-            if (st == ST_STAND) {
-                if (i == look || i == look2) { lookFor(e); }
-            } else if (st == ST_PATROL) {
+            if (st == ST_DEAD || st == ST_STAND) { continue; }
+            if (st == ST_PATROL) {
                 if (i % 2 == odd) { stepEnemy(e, dt * 2); }
             } else {
                 stepEnemy(e, dt);
@@ -679,6 +685,12 @@ class World {
         else if (s == 2) { mDT[d] = 4.0; }
     }
 
+    function inDoorway(d) {
+        var x = mPx - mDX[d];
+        var y = mPy - mDY[d];
+        return x > -BODY_R && x < 1.0 + BODY_R && y > -BODY_R && y < 1.0 + BODY_R;
+    }
+
     function stepDoors(dt) {
         var st = mDSt;
         for (var i = 0; i < mNDoors; i++) {
@@ -692,14 +704,12 @@ class World {
                 mDT[i] -= dt;
                 if (mDT[i] <= 0) {
                     var cell = mDY[i] * MW + mDX[i];
-                    var pc = mPy.toNumber() * MW + mPx.toNumber();
-                    if (cell == pc || mOcc[cell] != 0 || mItem[cell] != null && mItem[cell].live) { mDT[i] = 1.0; }
+                    if (inDoorway(i) || mOcc[cell] != 0 || mItem[cell] != null && mItem[cell].live) { mDT[i] = 1.0; }
                     else { st[i] = 3; }
                 }
             } else {
                 var cell = mDY[i] * MW + mDX[i];
-                var pc = mPy.toNumber() * MW + mPx.toNumber();
-                if (cell == pc || mOcc[cell] != 0) { st[i] = 1; continue; }
+                if (inDoorway(i) || mOcc[cell] != 0) { st[i] = 1; continue; }
                 var o = mDOpen[i] - dt * 1.25;
                 if (o <= 0.0) { o = 0.0; st[i] = 0; }
                 mDOpen[i] = o;
