@@ -77,8 +77,9 @@ class VitrineEngine extends ChestMesh {
         var ey = mCy < height - mCy ? mCy : height - mCy;
         var edge = ex < ey ? ex : ey;
         mMinEdge2 = edge * edge;
-        mBackdrop = Graphics.createBufferedBitmap({:width => 1, :height => BACKDROP_H}).get() as Graphics.BufferedBitmap;
-        mBackdrop.getDc().drawBitmap(0, 0, Application.loadResource(Rez.Drawables.Backdrop) as WatchUi.BitmapResource);
+        mBackdrop = Graphics.createBufferedBitmap({:width => width, :height => height}).get() as Graphics.BufferedBitmap;
+        var strip = Application.loadResource(Rez.Drawables.Backdrop) as WatchUi.BitmapResource;
+        for (var x = 0; x < width; x += BACKDROP_W) { mBackdrop.getDc().drawScaledBitmap(x, 0, BACKDROP_W, height, strip); }
         mShadow = copy(Rez.Drawables.Shadow, SHADOW_W, SHADOW_H);
         mPedestal = copy(Rez.Drawables.Pedestal, PEDESTAL_W, PEDESTAL_H);
         mPlain = {:transform => mXf, :filterMode => Graphics.FILTER_MODE_BILINEAR};
@@ -152,7 +153,7 @@ class VitrineEngine extends ChestMesh {
     }
 
     function drawBackdrop(dc as Graphics.Dc) as Void {
-        dc.drawScaledBitmap(0, 0, mW, mH, mBackdrop);
+        dc.drawBitmap(0, 0, mBackdrop);
     }
 
     private function copy(id as ResourceId, w as Number, h as Number) as Graphics.BufferedBitmap {
@@ -170,7 +171,7 @@ class VitrineEngine extends ChestMesh {
 
     function drawModel(dc as Graphics.Dc, yaw as Float, pitch as Float, dist as Float, lightAz as Float, mode as Number,
                        outlines as Boolean) as Void {
-        dc.drawScaledBitmap(0, 0, mW, mH, mBackdrop);
+        dc.drawBitmap(0, 0, mBackdrop);
         var mesh = mMesh as ModelMesh;
         var f = mFocal;
         var sy = Math.sin(yaw).toFloat();
@@ -213,7 +214,7 @@ class VitrineEngine extends ChestMesh {
 
     function draw(dc as Graphics.Dc, yaw as Float, pitch as Float, dist as Float, lid as Float,
                   lightAz as Float, mode as Number, outlines as Boolean) as Void {
-        dc.drawScaledBitmap(0, 0, mW, mH, mBackdrop);
+        dc.drawBitmap(0, 0, mBackdrop);
         var f = mFocal;
         var sy = Math.sin(yaw).toFloat();
         var cyw = Math.cos(yaw).toFloat();

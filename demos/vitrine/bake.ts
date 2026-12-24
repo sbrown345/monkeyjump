@@ -19,7 +19,7 @@ const TEXELS_PER_UNIT = 120;
 const SHADOW_W = 64;
 const SHADOW_H = 32;
 const PEDESTAL_W = 96;
-const BACKDROP_H = 256;
+const BACKDROP_W = 64, BACKDROP_H = 466;
 const PEDESTAL_H = 40;
 
 const BODY_W = 1.6;
@@ -53,6 +53,12 @@ const smooth = (a: number, b: number, x: number) => {
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const scale = (c: Rgb, s: number): Rgb => [c[0] * s, c[1] * s, c[2] * s];
 const hex = (v: number): Rgb => [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+const BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+  3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
+const ditherTo565 = (c: Rgb, x: number, y: number): Rgb => {
+  const step = (v: number, most: number) => Math.floor(v * most + (BAYER[(y & 7) * 8 + (x & 7)]! + 0.5) / 64) / most;
+  return [step(c[0], 31), step(c[1], 63), step(c[2], 31)];
+};
 function hash(x: number, y: number, seed: number): number {
   let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 1274126177);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -591,12 +597,13 @@ function main() {
       "",
     ].join("\n"),
   );
-  const backdrop = new Uint32Array(BACKDROP_H);
+  const backdrop = new Uint32Array(BACKDROP_W * BACKDROP_H);
   for (let y = 0; y < BACKDROP_H; y++) {
     const t = y / (BACKDROP_H - 1);
-    backdrop[y] = argb(t < 0.62 ? mix(hex(0x0e1622), hex(0x2c3446), t / 0.62) : mix(hex(0x2c3446), hex(0x161210), (t - 0.62) / 0.38));
+    const colour = t < 0.62 ? mix(hex(0x0e1622), hex(0x2c3446), t / 0.62) : mix(hex(0x2c3446), hex(0x161210), (t - 0.62) / 0.38);
+    for (let x = 0; x < BACKDROP_W; x++) backdrop[y * BACKDROP_W + x] = argb(ditherTo565(colour, x, y));
   }
-  writeFileSync(join(DRAWABLES, "backdrop.png"), encodePNG(1, BACKDROP_H, backdrop, false));
+  writeFileSync(join(DRAWABLES, "backdrop.png"), encodePNG(BACKDROP_W, BACKDROP_H, backdrop, false));
   writeFileSync(join(DRAWABLES, "shadow.png"), shadow());
   writeFileSync(join(DRAWABLES, "pedestal.png"), pedestal());
 
@@ -685,7 +692,7 @@ const SHADOW_W = ${SHADOW_W};
 const SHADOW_H = ${SHADOW_H};
 const PEDESTAL_W = ${PEDESTAL_W};
 const PEDESTAL_H = ${PEDESTAL_H};
-const BACKDROP_H = ${BACKDROP_H};
+const BACKDROP_W = ${BACKDROP_W};
 const PEDESTAL_TOP = ${(PEDESTAL_H * 0.8).toFixed(1)};
 
 function chestCells() as Array<Number> {
