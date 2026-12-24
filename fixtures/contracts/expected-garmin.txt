@@ -542,3 +542,7 @@ drawOffsetBitmap x=32 width=0 ok
 drawOffsetBitmap x=-4 width=40 InvalidValue: The offset draw parameters are outside the bitmap dimensions
 drawOffsetBitmap x=-40 width=8 ok
 drawOffsetBitmap x=4 width=-8 ok
+setAntiAlias palette=false on=false ok
+setAntiAlias palette=false on=true ok
+setAntiAlias palette=true on=false InvalidPalette: Anti aliased primitives cannot be drawn to a paletted buffer
+setAntiAlias palette=true on=true InvalidPalette: Anti aliased primitives cannot be drawn to a paletted buffer

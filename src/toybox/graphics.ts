@@ -611,7 +611,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
       dc(self).pen = width;
       return null;
     },
-    setAntiAlias: (_vm, self, a) => {
+    setAntiAlias: (vm, self, a) => {
+      if (dc(self).bitmap?.paletted) vm.throwException("Toybox.Graphics.InvalidPaletteException", "Anti aliased primitives cannot be drawn to a paletted buffer");
       dc(self).r.aa = A(a, 0) === true;
       return null;
     },

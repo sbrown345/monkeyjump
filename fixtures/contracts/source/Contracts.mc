@@ -144,6 +144,10 @@ class ContractView extends WatchUi.View {
     function textureY(v) { return new Graphics.BitmapTexture({ :bitmap => mBitmap, :offsetY => v }); }
     function moveTexture(x, y) { new Graphics.BitmapTexture({ :bitmap => mBitmap }).setOffset(x, y); }
     function buffer(w, h) { return Graphics.createBufferedBitmap({ :width => w, :height => h }); }
+    function antiAlias(palette, on) {
+        var options = palette ? { :width => 8, :height => 8, :palette => [Graphics.COLOR_TRANSPARENT, 0xFF0000] } : { :width => 8, :height => 8 };
+        Graphics.createBufferedBitmap(options).get().getDc().setAntiAlias(on);
+    }
     function scaled(s) { var t = new Graphics.AffineTransform(); t.setToScale(s, 1.0); mDc.drawBitmap2(0, 0, mBitmap, { :transform => t }); }
     function flat() { var t = new Graphics.AffineTransform(); t.setToScale(0.0, 1.0); t.invert(); }
     function polygon(n) { mDc.fillPolygon(points(n)); }
@@ -195,6 +199,10 @@ class ContractView extends WatchUi.View {
                 for (var k = 0; k < spans.size(); k++) { report("drawOffsetBitmap x=" + spans[k][0] + " width=" + spans[k][1], method(:offset), spans[k]); }
                 break;
             case 8:
+                var ways = [[false, false], [false, true], [true, false], [true, true]];
+                for (var k = 0; k < ways.size(); k++) { report("setAntiAlias palette=" + ways[k][0] + " on=" + ways[k][1], method(:antiAlias), ways[k]); }
+                break;
+            case 9:
                 Application.Storage.deleteValue("case");
                 System.println("done");
                 mTimer.stop();
