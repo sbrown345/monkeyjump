@@ -1,6 +1,6 @@
 {
   "title": "Tilewind 3D",
-  "about": "Walk and fly anywhere in a small 3D town. Deliver five letters before dawn, or bounce on the pigs.",
+  "about": "Tech demo: Walk and fly anywhere in a small 3D town. Deliver five letters before dawn, or bounce on the pigs.",
   "controls": {
     "up": "Walk",
     "hold up": "Walk while held",

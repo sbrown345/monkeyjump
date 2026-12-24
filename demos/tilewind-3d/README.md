@@ -1,6 +1,8 @@
 # MJ Tilewind 3D
 
-Walk and fly anywhere in a small 3D town on the fēnix 9 Pro 51 mm. [Tilewind Town](../tilewind-town) bends pre-rendered panoramas, so its edges swim as you walk. This town has none: the watch draws every wall, roof and paving stone where it is, from the camera you steer, and straight lines stay straight.
+> **Tech demo.** **Purpose:** Prove that the watch can draw a solid 3D town with bitmap stretching alone, since it has no 3D calls. **Goal:** Walk and fly anywhere, over the roofs too, with straight lines that stay straight and a frame rate you can steer at.
+
+Walk and fly anywhere in a small 3D town on the fēnix 9 Pro 51 mm. [Tilewind Town](../tilewind-town) bends pre-rendered panoramas, so its edges swim as you walk. This town has none: the watch draws every wall, roof and paving stone where it is, from the camera you steer.
 
 ![The town by day from the air, then at golden hour, dusk and night](../../assets/tilewind-3d-hours.png)
 
@@ -38,7 +40,7 @@ You can land on the roofs. A thumb that rests costs nothing, but one that keeps 
 
 ## How it draws a town
 
-The watch has no 3D calls. It can stretch, turn and shear a bitmap, and everything here is made of that.
+The watch can stretch, turn and shear a bitmap, and everything here is made of that.
 
 - **Walls and roofs.** A sheared bitmap is a parallelogram, and a wall seen at an angle isn't one. So each wall is cut into columns, and each column into two triangles. A triangle's three corners fix one exact shear.
 - **Roofs under the camera.** A corner behind you has no place on the screen, and one just ahead lands thousands of pixels away. So a near slope is cut where its plane leaves the screen (`cutAt` in `source/Town.mc`). An edge that crosses the cut keeps its direction and only gets a new end (`beyond`). Leave both in if you draw your own slopes: a cut at a fixed, short distance magnifies the overlap between two triangles into spikes.

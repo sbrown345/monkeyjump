@@ -1,8 +1,10 @@
 # Bellwake
 
+> **Tech demo.** **Purpose:** Prove that a few layers of flat pictures can make a scene you walk through and turn all the way round, without a full picture for every position. **Goal:** Climb the hill, go down its far side and circle it, with the trees, hill and village staying in their places.
+
 Walk a fox through a seaside orchard on the 51 mm fēnix 9 Pro. Tap the sun on the hilltop to climb the steps. Tap above the ridge to walk down the far side. A gold arrow marks the fox when the hill hides it. Swipe sideways twice to see around the hill.
 
-Tap anywhere on the ground to walk. You can climb the grass and wade in the stream. Press START to jump, including while moving. Use UP and DOWN to turn 15° or swipe sideways to turn 45°. BACK exits.
+Tap anywhere on the ground to walk. The screen says so until you first do. You can climb the grass and wade in the stream. Press START to jump, including while moving. Use UP and DOWN to turn 15° or swipe sideways to turn 45°. BACK exits.
 
 ## Run it
 
@@ -39,7 +41,7 @@ Run `bun demos/bellwake/guide.ts` from the repository root and open `out/visuals
 
 [Benj Edwards' BX3D](https://www.bxfoundry.com/bx3d/) inspired the experiment. The [camera](source/Bellwake.mc) follows 80% of the fox's movement across the orchard. It stays at a fixed height when the fox climbs or jumps. Swipes rotate it around the moving follow point. Watch the bridge pass under the fox and the trees move past the bell tower.
 
-[The baker](bake.ts) separates the scene into layers so the camera can move between viewpoints without a full picture for every position.
+[The baker](bake.ts) separates the scene into layers:
 
 - [The ground](source/Meadow.mc) comes from a single overhead map. The watch projects it in horizontal strips, with narrower strips near the horizon. Wider strips save time while turning. Straight edges can look stepped near the sides of the screen.
 - The hill has 72 views. The watch picks one by the angle from the camera to the hill and fits it between the projected summit and base.

@@ -1,6 +1,6 @@
 {
   "title": "Tilewind",
-  "about": "Walk and fly through a 3D valley drawn from tiles.",
+  "about": "Tech demo: Walk and fly through a 3D valley drawn from tiles.",
   "controls": {
     "up": "Turn left",
     "hold up": "Show the layers",

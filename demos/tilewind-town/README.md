@@ -1,8 +1,10 @@
 # MJ Tilewind Town
 
+> **Tech demo.** **Purpose:** Prove that 360° panoramas, bent by a depth mesh, let you walk anywhere and look any way without a picture for every view. **Goal:** Cross the whole village with hardly a jump between panoramas, and show the method's limit: near things tear and turn grainy at their edges.
+
 Walk anywhere in a small 3D village on the fēnix 9 Pro 51 mm. [Tilewind](../tilewind) keeps you on paths. Here there are no paths: 328 m² of square, alleys, two gates and a lookout over the sea, with the camera free to stand on any of it and face any way.
 
-It tours itself from launch. Press anything to take over. After 25 seconds of standing still, the tour goes on. There are 19 stars.
+It tours itself from launch. Press anything to take over. After 25 seconds of standing still, the tour goes on. There are 19 stars. The watch keeps the ones you find, but not the tour's. Once you have them all, the next launch starts again from none.
 
 | Control | What it does |
 | --- | --- |
@@ -19,7 +21,7 @@ Walk at a wall and the camera turns along it until the way is clear.
 
 ## How it can go anywhere
 
-The camera could be at any point, so no set of pictures covers every view. Three things make a small set enough.
+The camera could be at any point. Three things make a small set of pictures enough.
 
 - **Spots.** Blender renders a 360° panorama from each of 263 spots, 1.2 m apart in a triangular lattice. Turning only slides the panorama, so it needs no pictures of its own.
 - **A mesh.** Each panorama has the distance of its scene at 112 points. The watch moves those points by how far the camera is from the spot, and bends the picture between them. Near things pass by faster than far ones, and the next panorama takes over where the last one left off.
@@ -32,7 +34,7 @@ The camera could be at any point, so no set of pictures covers every view. Three
 | Zoom and slide the panorama | 8.3 | 17.5 | 13.7 | 46.5 |
 | Bend it with the mesh | 2.0 | 3.3 | 2.3 | 9.5 |
 
-What still shows when the spot changes is the grain of the tiles, and the edges of things within about 2 m.
+What still shows when the spot changes is the grain of the tiles, and the edges of things within about 2 m. Close to a wall, a gate or a stall those edges tear, because the mesh is too coarse to part a near thing from what is behind it. [Tilewind 3D](../tilewind-3d) avoids this by drawing each wall itself.
 
 To see it work, run `mj web demos/tilewind-town out/town.html --build --debug` and open DevTools. The **Spots** tab ([`devtools.js`](devtools.js)) shows every spot from above, with the camera, the spot on screen and the next one. **Bent panorama** shows that spot's panorama, and the mesh that bends it to where the camera is.
 

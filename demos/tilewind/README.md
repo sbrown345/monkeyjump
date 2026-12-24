@@ -1,6 +1,8 @@
 # MJ Tilewind
 
-Walk and fly through a 3D valley on the fēnix 9 Pro 51 mm. A village, a bridge, a crystal cave and a lighthouse were modelled in Blender and turned into tiles, and the watch draws them from those tiles alone. Turning evening into night only swaps the palette.
+> **Tech demo.** **Purpose:** Prove that the watch can show a 3D valley from one shared library of small tiles, relit by swapping palettes, with no 3D drawing. **Goal:** Walk and fly every path at about 30 fps with each picture ready in time, and let you peel the picture into its layers.
+
+Walk and fly through a 3D valley on the fēnix 9 Pro 51 mm. A village, a bridge, a crystal cave and a lighthouse were modelled in Blender and turned into tiles.
 
 The idea comes from [BX3D](https://www.bxfoundry.com/bx3d/), which shows 3D scenes on tile hardware by sharing one library of tiles between many pre-rendered views. BX3D scrolls over a map and turns it. Tilewind follows a chase camera along paths instead, so it plays like an interactive film.
 
@@ -14,7 +16,7 @@ It tours itself from launch. Press anything to take over. After 25 seconds of st
 | Hold UP, or hold a finger | Show the colour layer, the ink layer, or both | the same | the same |
 | BACK | Leave | the same | the same |
 
-There are 46 stars. The middle one on each path needs a jump, and the ones in the air need steering.
+There are 46 stars. The middle one on each path needs a jump, and the ones in the air need steering. The watch keeps the ones you find, but not the tour's. Once you have them all, the next launch starts again from none.
 
 ## How a picture is made
 
