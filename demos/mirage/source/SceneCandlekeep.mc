@@ -104,7 +104,7 @@ class SceneCandlekeep {
         var yaw = -1.5707963 + mOrbit;
         var camX = 64.0 - Math.cos(yaw).toFloat() * orbitDist;
         var camY = 64.0 - Math.sin(yaw).toFloat() * orbitDist;
-        mode7.draw(dc, floor, w, horY, camX, camY, 24.0, yaw, focal, 0.0);
+        mode7.draw(dc, floor, null, w, horY, camX, camY, 24.0, yaw, focal, 0.0);
 
         var wallShift = -Math.sin(mOrbit).toFloat() * w * 0.24;
         var wallScaleX = 2.65 * Math.cos(mOrbit).toFloat();

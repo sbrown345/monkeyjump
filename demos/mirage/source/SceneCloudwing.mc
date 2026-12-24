@@ -6,6 +6,7 @@ class SceneCloudwing {
     private var mW as Number;
     private var mH as Number;
     private var mMap as Graphics.BufferedBitmap?;
+    private var mFine as Graphics.BufferedBitmap?;
     private var mPlane as Graphics.BufferedBitmap?;
     private var mPlaneBank as Graphics.BufferedBitmap?;
     private var mLighthouse as Graphics.BufferedBitmap?;
@@ -43,6 +44,7 @@ class SceneCloudwing {
 
     function load() as Void {
         mMap = MirageUtil.loadBuf(Rez.Drawables.CwMap, 224, 224);
+        mFine = MirageUtil.loadBuf(Rez.Drawables.CwMapFine, 224 * FINE_TIMES, 224 * FINE_TIMES);
         mPlane = MirageUtil.loadBuf(Rez.Drawables.CwPlane, 64, 64);
         mPlaneBank = MirageUtil.loadBuf(Rez.Drawables.CwPlaneBank, 64, 64);
         mLighthouse = MirageUtil.loadBuf(Rez.Drawables.CwLighthouse, 64, 64);
@@ -58,6 +60,7 @@ class SceneCloudwing {
 
     function unload() as Void {
         mMap = null;
+        mFine = null;
         mPlane = null;
         mPlaneBank = null;
         mLighthouse = null;
@@ -153,7 +156,7 @@ class SceneCloudwing {
             dc.drawScaledBitmap(sunX - 54, horI - 62, 108, 108, mSun as Graphics.BufferedBitmap);
         }
 
-        mode7.draw(dc, map, w, horY, mCamX, mCamY, camH, mYaw, focal, 0.0);
+        mode7.draw(dc, map, mFine, w, horY, mCamX, mCamY, camH, mYaw, focal, 0.0);
 
         var sh1x = (cx + Math.sin(mTime * 0.37 - mYaw).toFloat() * w * 0.36).toNumber();
         var sh1y = (horY + h * 0.24 + Math.cos(mTime * 0.29).toFloat() * 28.0).toNumber();

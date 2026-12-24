@@ -720,6 +720,7 @@ writePng("sky_candlekeep.png", makeSkyGradient([
 const drawablesXml = `<drawables>
     <bitmap id="LauncherIcon" filename="icon.png"/>
     <bitmap id="CwMap" filename="cw_map.png" automaticPalette="false"/>
+    <bitmap id="CwMapFine" filename="cw_map_fine.png" automaticPalette="false"/>
     <bitmap id="CwPlane" filename="cw_plane.png" automaticPalette="false"/>
     <bitmap id="CwPlaneBank" filename="cw_plane_bank.png" automaticPalette="false"/>
     <bitmap id="CwLighthouse" filename="cw_lighthouse.png" automaticPalette="false"/>
@@ -730,6 +731,7 @@ const drawablesXml = `<drawables>
     <bitmap id="NoirPortrait" filename="noir_portrait.png" automaticPalette="false"/>
     <bitmap id="NoirSign" filename="noir_sign.png" automaticPalette="false"/>
     <bitmap id="AstroSea" filename="astro_sea.png" automaticPalette="false"/>
+    <bitmap id="AstroSeaFine" filename="astro_sea_fine.png" automaticPalette="false"/>
     <bitmap id="AstroAirship" filename="astro_airship.png" automaticPalette="false"/>
     <bitmap id="AstroShrine" filename="astro_shrine.png" automaticPalette="false"/>
     <bitmap id="DioFloor" filename="dio_floor.png" automaticPalette="false"/>

@@ -1,5 +1,7 @@
 # MJ Vitrine II
 
+> **Tech demo.** **Purpose:** Prove that ready-made pictures from Blender can stand in for detailed 3D objects on a watch. **Goal:** Let you turn, tilt, go up to and relight six treasures on one table without noticing one picture hand over to the next.
+
 Six treasures on one table, on the fēnix 9 Pro 51 mm. They were modelled and lit in Blender, and the watch turns them, relights them and moves in on them from ready-made pictures. [Vitrine](../vitrine) draws one textured model at a time from its faces.
 
 ![The table from the front, from the side, and between a warm and a cold lamp](../../assets/vitrine2.png)
@@ -14,10 +16,10 @@ Six treasures on one table, on the fēnix 9 Pro 51 mm. They were modelled and li
 | Tap a treasure | Go up to it. Tap it again, or tap beside it, to go back |
 | START | Change the light: lamplight, moonlight, fire and ice |
 | UP or DOWN | Closer or farther |
-| Hold UP | The debug menu |
+| Hold UP | The demo options |
 | BACK | Leave |
 
-The debug menu, which is in the release build too:
+The demo options, which are in the release build too:
 
 | Item | What it does |
 | --- | --- |
@@ -32,7 +34,7 @@ The idea is the impostor: a picture that stands in for a 3D model. [Needle's box
 
 ![Six views of one scene: the picture numbers in false colour, the mesh over the finished scene, the finished scene, the lamp beside the crown, the lamp beside the vase, and thirty objects](../../assets/vitrine2-how.png)
 
-Top: the numbers in the pictures, the mesh that bends them, and the finished scene. Bottom: a lamp placed on the left, the same lamp on the right, and 30 objects. All six come from the debug menu.
+Top: the numbers in the pictures, the mesh that bends them, and the finished scene. Bottom: a lamp placed on the left, the same lamp on the right, and 30 objects. All six come from the demo options.
 
 ### On the computer
 
@@ -103,7 +105,7 @@ A sliding finger costs the watch about as much as the whole scene, whatever the 
 
 ### How many objects?
 
-The chest and five props, then small ones added from the debug menu. The turning camera has Stats on, which costs about 5 ms a frame. The still one doesn't.
+The chest and five props, then small ones added from the demo options. The turning camera has Stats on, which costs about 5 ms a frame. The still one doesn't.
 
 | Objects | Camera turning, p50 | fps | Camera still, p50 | fps |
 | --- | --- | --- | --- | --- |

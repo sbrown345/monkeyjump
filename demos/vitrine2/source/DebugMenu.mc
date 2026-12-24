@@ -7,7 +7,7 @@ const CROWDS = [6, 12, 20, 30, 45] as Array<Number>;
 // What the demo can show about itself, and what can be changed about the scene while it runs.
 class DebugMenu extends WatchUi.Menu2 {
     function initialize(view as Vitrine2View, scene as Scene) {
-        Menu2.initialize({:title => "Debug"});
+        Menu2.initialize({:title => "Demo options"});
         addItem(new WatchUi.ToggleMenuItem("Stats", null, :stats, view.showsStats(), null));
         addItem(new WatchUi.MenuItem("Show", PEEL_NAMES[scene.peeled], :show, null));
         addItem(new WatchUi.MenuItem("Objects", scene.props.size().toString(), :objects, null));

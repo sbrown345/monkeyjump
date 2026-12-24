@@ -1,5 +1,7 @@
 # Sunflower
 
+> **Tech demo.** **Purpose:** Teach how to light a still picture so that its surface looks raised. **Goal:** Let you move a lamp around a painting, see each brushstroke catch the light, and switch to flat paint to compare.
+
 A light moves across a still painting. Look at the green leaf on the right. The bright lines change sides as the light passes. This effect suits raised lettering, an engraved coin or a painting lit by a moving lantern.
 
 ![The same lamp circles a flat print and the raised paint. Only the raised paint glints.](../../assets/graphics/light-compare.webp)

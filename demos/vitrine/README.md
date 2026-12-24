@@ -1,6 +1,8 @@
 # MJ Vitrine
 
-Vitrine is a fenix 9 Pro graphics demo that shows textured models on a turntable: a wooden treasure chest, then seven CC0 models by drummyfish (crystal, barrel, hammer, potion, axe, well and house; see [Models](#models)). Every face is perspective-correct and texture-mapped, lit by a light that circles the model.
+> **Tech demo.** **Purpose:** Prove that a watch can draw textured 3D models live, face by face, with correct perspective. **Goal:** Show eight models turning under a moving light, and let you switch to the cheaper drawing modes to see what correct perspective adds.
+
+The turntable starts with a wooden treasure chest, followed by seven CC0 models by drummyfish (crystal, barrel, hammer, potion, axe, well and house; see [Models](#models)). Every face is perspective-correct and texture-mapped, lit by a light that circles the model.
 
 - Swipe left for the next model and right for the previous one, wrapping round. The model's name shows for 1.5 s. A slow drag still orbits: a swipe puts the camera back where its drag started.
 - START opens and closes the chest's lid. It does nothing on the other models.
@@ -33,7 +35,7 @@ bun src/cli.ts record demos/vitrine/bin/release/Vitrine.prg out/vitrine/turntabl
   "wait 3s; press enter; wait 3s; press enter; wait 2s"
 ```
 
-With the lid open the app misses 30 fps (33.3 ms a frame): `perf` predicts a p95 of 36.6 ms on firmware 8.26. The budget of 40 ms catches a change that makes it slower.
+With the lid open the app misses 30 fps (33.3 ms a frame): `perf` predicts a p95 of 34.4 ms on firmware 8.26. The budget of 40 ms catches a change that makes it slower.
 
 Swipe through every model with the turntable going (`--frames` lifts the recorder's 600-frame cap):
 
@@ -50,7 +52,7 @@ bun src/cli.ts record demos/vitrine/bin/release/Vitrine.prg out/vitrine-models/m
 - **Error-bounded perspective.** For each cell the engine takes the exact projection's Jacobian at the cell centre and bounds what one affine draw would get wrong in screen pixels: the curvature along u and along v, and the twist between them. If the bound is under the tolerance, the cell is one `drawBitmap2` with a transform. Otherwise it is cut into equal strips along the axis with more depth change, each with its own Jacobian, as WristDoom draws wall columns. The strip count comes from solving the bound for the strip width, up to 5 strips a cell. The tolerance is 4 px for the planks and iron, 12 px for the lid's dark underside and the coins, and 8 px for the inner walls.
 - **Lighting.** A Lambert term per quad picks one of 32 tint colours (ambient plus a warm key light), set once per quad as `:tintColor`. The coins never drop below a glow level.
 - **Order.** `bake.ts` writes each face's back-face test and projection into `ChestMesh` as code with the face's numbers as constants. Within the body, inner faces go before outer ones, and opposite outer faces share one test. The lid's segments go far to near by which side of the lid the eye is on. The lid is its own frame: its hinge rotation folds into a second camera matrix, and the eye and light are rotated into the lid's space to cull and light it. The plane halfway between the body's top and the open lid separates the two. From the lid's side the whole body goes first. From the body's side the cavity goes first, then the lid, then the body's outside, so the lid's underside keeps its edge at the hinge.
-- **Ground.** A one-pixel-wide gradient stretched over the screen, a baked pedestal with antialiased edges, and a soft shadow blob offset away from the light, each one transformed bitmap.
+- **Ground.** A gradient dithered to 16-bit colour, so it shows no bands, a baked pedestal with antialiased edges, and a soft shadow blob offset away from the light. The pedestal and the shadow are one transformed bitmap each.
 
 The other modes show what the strips buy. Affine draws each cell with the Jacobian at the face's centre, so faces tear apart up close. Flat fills each face with its average texture colour under the same light (a model face's own triangles, not its rectangle).
 
@@ -72,16 +74,16 @@ mj's predictions for the release build on the fenix 9 Pro's measured costs, firm
 
 | View | Script | Frame p50 / p95 (ms) |
 |---|---|---|
-| Default, shut | `wait 4s` | 29.7 / 29.9 |
-| Default, open | `press enter; wait 4s` | 34.3 / 36.6 |
-| Closest, open | `press enter; press up ×4; wait 4s` | 44.6 / 50.5 |
-| Affine | hold UP once | 21.7 / 21.9 |
+| Default, shut | `wait 4s` | 27.5 / 27.7 |
+| Default, open | `press enter; wait 4s` | 32.1 / 34.4 |
+| Closest, open | `press enter; press up ×4; wait 4s` | 42.5 / 48.3 |
+| Affine | hold UP once | 21.7 / 21.7 |
 | Flat | hold UP twice | 21.7 / 21.7 |
-| Outlines, open | `press enter; tap 233 233; wait 4s` | 40.6 / 46.1 |
+| Outlines, open | `press enter; tap 233 233; wait 4s` | 40.8 / 46.1 |
 
-A frame can't be shorter than 21.7 ms. In the open view the app's work is 18.0 ms a frame (`mj prof --frames 60`): `cells1` 9.2 and `cells` 5.8 (error bounds, strips and their draws), the generated `ChestMesh.drawBody` and `drawLid` 1.3 together, `draw` 0.8 and the ground 0.7. After `onUpdate` returns, the GPU needs another 12.2 ms and the push to the screen 3.2 ms.
+A frame can't be shorter than 21.7 ms. In the open view the app's work is 18.2 ms a frame (`mj prof --frames 60`): `cells1` 9.3 and `cells` 5.8 (error bounds, strips and their draws), the generated `ChestMesh.drawBody` and `drawLid` 1.3 together, `draw` 0.8 and the ground 0.7. After `onUpdate` returns, the GPU needs about another 10 ms and the push to the screen 3.2 ms.
 
-An earlier version of this page gave 27.5 ms p95 for the open view. The app didn't slow down: mj's predictions changed. Once watch logs showed what a frame drawn through a buffer costs after `onUpdate`, the same build went from 27.6 to 38.3 ms. The later [GPU model](../../WATCH-PERF.md#the-gpu-draws-behind-the-app) brought it to 36.7 ms, and the refit for firmware 8.26 to 36.6 ms.
+An earlier version of this page gave 27.5 ms p95 for the open view. The app didn't slow down: mj's predictions changed. Once watch logs showed what a frame drawn through a buffer costs after `onUpdate`, the same build went from 27.6 to 38.3 ms. The later [GPU model](../../WATCH-PERF.md#the-gpu-draws-behind-the-app) brought it to 36.7 ms, and the refit for firmware 8.26 to 36.6 ms. Drawing the backdrop at its own size, not stretched, then took it to 34.4 ms.
 
 About 75 µs of each draw is the source-size charge. The probe measured it at 4096 pixels (12 µs) and 9216 pixels (139 µs), and these cells (6400 to 8100 pixels with gutters) fall between, where mj interpolates. The watch could be up to 2 ms a frame faster or slower than predicted until a probe test measures sizes in that gap.
 
@@ -91,16 +93,16 @@ Release build, mj on the fenix 9 Pro's measured costs, firmware 8.26. The script
 
 | Model | Patches | Frame p50 / p95 (ms) | 30 fps | Faces / draws | Ops per frame | Load (ms) | Cells (KB) |
 |---|---|---|---|---|---|---|---|
-| Chest | 18 quads | 29.5 / 29.9 | yes | 7 / 24 | 7,539 | 174 | 375 |
-| Crystal | 50 | 35.7 / 39.3 | no | 26 / 39 | 13,512 | 275 | 580 |
-| Barrel | 56 | 38.3 / 40.6 | no | 29 / 37 | 15,357 | 285 | 574 |
-| Hammer | 68 | 33.7 / 34.9 | no | 30 / 33 | 14,160 | 275 | 300 |
-| Potion | 112 | 57.9 / 61.9 | no | 69 / 75 | 29,416 | 473 | 586 |
-| Axe | 91 | 44.0 / 45.8 | no | 44 / 44 | 20,084 | 343 | 358 |
-| Well | 123 | 64.0 / 69.5 | no | 60 / 81 | 30,496 | 491 | 590 |
-| House | 139 | 65.7 / 68.4 | no | 67 / 79 | 33,186 | 536 | 586 |
+| Chest | 18 quads | 27.5 / 27.7 | yes | 7 / 24 | 7,539 | 174 | 375 |
+| Crystal | 50 | 33.6 / 37.1 | no | 26 / 39 | 13,512 | 275 | 580 |
+| Barrel | 56 | 36.1 / 38.4 | no | 29 / 37 | 15,357 | 285 | 574 |
+| Hammer | 68 | 31.5 / 32.6 | yes | 30 / 33 | 14,160 | 275 | 300 |
+| Potion | 112 | 55.7 / 59.1 | no | 69 / 75 | 29,416 | 473 | 586 |
+| Axe | 91 | 41.8 / 43.6 | no | 44 / 44 | 20,084 | 343 | 358 |
+| Well | 123 | 61.8 / 67.3 | no | 60 / 81 | 30,496 | 491 | 590 |
+| House | 139 | 63.5 / 66.2 | no | 67 / 79 | 33,186 | 536 | 586 |
 
-The slowest switch (the house) runs 49,194 bytecode ops in one frame, against the watchdog's 240,000. App memory stays near 440 KB of 764 KB, and the graphics pool peaks at 857 KB of 8 MB after all eight models. Only the shut chest holds 30 fps. The slowest models draw 44 to 69 faces a frame, against the chest's 7 to 26. In the house's frame, `cells1` costs 32.3 ms (19.0 ms of it bytecode: about 0.28 ms for each face's error bound and transform) and the generated `HouseMesh.draw` 7.5 ms for its 288 culling tests. Each of those models' runs also shows an `inputLatency` finding: a swipe's drag events wait for the long frame to end.
+The slowest switch (the house) runs 49,194 bytecode ops in one frame, against the watchdog's 240,000. App memory stays near 440 KB of 764 KB, and the graphics pool peaks at 1.7 MB of 8 MB after all eight models. Only the shut chest and the hammer hold 30 fps. The slowest models draw 44 to 69 faces a frame, against the chest's 7 to 26. In the house's frame, `cells1` costs 32.3 ms (19.0 ms of it bytecode: about 0.28 ms for each face's error bound and transform) and the generated `HouseMesh.draw` 7.5 ms for its 288 culling tests. Each of those models' runs also shows an `inputLatency` finding: a swipe's drag events wait for the long frame to end.
 
 ## Rebake
 

@@ -16,7 +16,7 @@ const SHADOW_W = 64;
 const SHADOW_H = 32;
 const PEDESTAL_W = 96;
 const PEDESTAL_H = 40;
-const BACKDROP_H = 256;
+const BACKDROP_W = 64;
 const PEDESTAL_TOP = 32.0;
 
 function chestCells() as Array<Number> {

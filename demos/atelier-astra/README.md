@@ -1,12 +1,14 @@
 # Atelier Astra
 
+> **Tech demo.** **Purpose:** Prove that a detailed 3D scene made in Blender can stay alive on a watch while you walk through it. **Goal:** Let you walk, turn the camera and change the light in three worlds, with 95% of frames under 50 ms.
+
 <p>
   <img src="../../assets/graphics/cathedral-rain.png" width="32%" alt="Rain falling beside the cathedral window">
   <img src="../../assets/graphics/astrolabe-sun.png" width="32%" alt="Sunset at the astrolabe sanctuary">
   <img src="../../assets/graphics/pagoda-seal.png" width="32%" alt="The pagoda and lake from above">
 </p>
 
-**Atelier Astra shows how to keep a detailed 3D scene alive on a watch while you walk through it.** Explore the Sunken Cathedral, Golden Astrolabe Sanctuary and Moonlit Lantern Pagoda on a fēnix 9 Pro 51 mm.
+Explore the Sunken Cathedral, Golden Astrolabe Sanctuary and Moonlit Lantern Pagoda on a fēnix 9 Pro 51 mm.
 
 **What runs live?** The watch moves and relights the explorer, animates sunlight, shadows, water and weather, and loads the next view in strips while you play. Blender prepared the scenery, reflection detail, depth and lighting samples ahead of time. Each world has 64 views on a fixed orbit, including four full-resolution stops. You can choose where to walk, but a camera position outside that orbit needs a new render on the computer.
 
@@ -15,6 +17,8 @@
 ## Controls
 
 On the watch, **START** is **ENTER** in Monkeyjump. For continuous camera placement within the cathedral, try [Astra Camera](../astra-camera/README.md). The [graphics guide](../../docs/graphics.md) compares the two camera systems.
+
+For the first seven seconds the screen shows the two swipes that turn the camera and change the world.
 
 | Gesture or button | Action |
 | --- | --- |

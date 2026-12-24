@@ -290,7 +290,7 @@ function wyrm(ctx, scene, px) {
   const shake = breath > 0.1 ? 5 * breath : 0, midX = w / 2 + lean + Math.sin(now * 48) * shake, midY = h * 0.54 + Math.cos(now * 56) * shake * 0.8;
   const body = (t) => [midX + Math.sin(t * 1.4) * 14, midY + Math.sin(t * 2.6) * 10];
   const [cx, cy] = body(now);
-  const tail = (n) => (t) => [cx + Math.sin(t * 2.2 - n * 0.85) * (28 + n * 18), cy + 48 + n * 28];
+  const tail = (n) => (t) => [cx + Math.sin(t * 2.2 - n * 0.42) * (12 + n * 11), cy + 46 + n * 15];
   const neck = (t) => [cx + Math.sin(t * 2.1) * 12, cy - 58];
   const skull = (t) => [cx + Math.sin(t * 2.1 + 0.5) * 18, cy - 96 + Math.cos(t * 2.6) * 6];
   const [headX, headY] = skull(now), chin = (t) => [headX, headY + 14 + breath * 22 + Math.abs(Math.sin(t * 1.9)) * 6];
@@ -298,7 +298,7 @@ function wyrm(ctx, scene, px) {
   const flap = Math.sin(now * 3.8), angle = -0.35 + flap * 0.42, cw = Math.cos(angle) * 2.45, sw = Math.sin(angle) * 2.45, slant = -sw + flap * 0.34;
   const tilt = Math.sin(now * 1.8) * 0.14, ch = Math.cos(tilt) * 2.15, sh = Math.sin(tilt) * 2.15;
   const parts = [
-    ...[0, 1, 2].map((n) => ({ ...still(seg, 1.65 - n * 0.22, tail(n)(now)), colour: "#6fd3ff" })),
+    ...[0, 1, 2, 3, 4, 5].map((n) => ({ ...still(seg, 1.65 - n * 0.15, tail(n)(now)), colour: "#6fd3ff" })),
     { picture: wing, m: matrix([cw, slant, cx + 22 - slant * 32, sw, cw, cy - 18 - cw * 32]), colour: CAR },
     { picture: wing, m: matrix([-cw, -slant, cx - 22 + slant * 32, sw, cw, cy - 18 - cw * 32]), colour: CAR },
     { ...still(torso, 2.2, [cx, cy]), colour: SEEN },
@@ -306,7 +306,7 @@ function wyrm(ctx, scene, px) {
     { ...still(jaw, 1.95, chin(now)), colour: "#7ee08a" },
     { picture: head, m: matrix([ch, -sh, headX - ch * 32 + sh * 24, sh, ch, headY - sh * 32 - ch * 24]), colour: "#d99bff" },
   ];
-  say(ctx, px, "Five pictures make a dragon of nine parts, and sine waves move it", 20, 30, { big: true });
+  say(ctx, px, "Five pictures make a dragon of twelve parts, and sine waves move it", 20, 30, { big: true });
 
   apart(ctx, () => {
     const zoom = 1.2;
@@ -326,7 +326,7 @@ function wyrm(ctx, scene, px) {
       ctx.drawImage(fire, x - 48, y - 48);
       ctx.globalCompositeOperation = "source-over";
     }
-    const joints = [tail(2), tail(1), tail(0), body, neck, skull];
+    const joints = [...[5, 4, 3, 2, 1, 0].map(tail), body, neck, skull];
     line(ctx, joints.map((joint) => joint(now)), INK, 3 * px / zoom);
     for (const joint of [...joints, chin]) {
       const path = [];
@@ -336,7 +336,7 @@ function wyrm(ctx, scene, px) {
     }
   });
 
-  [[head, "head", "#d99bff"], [jaw, "jaw", "#7ee08a"], [torso, "body", SEEN], [wing, "wing, used twice", CAR], [seg, "tail and neck, used 4 times", "#6fd3ff"]].forEach(([picture, name, colour], i) => {
+  [[head, "head", "#d99bff"], [jaw, "jaw", "#7ee08a"], [torso, "body", SEEN], [wing, "wing, used twice", CAR], [seg, "tail and neck, used 7 times", "#6fd3ff"]].forEach(([picture, name, colour], i) => {
     const y = 52 + i * 116, scale = 1.25;
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(picture, 24, y, picture.width * scale, picture.height * scale);

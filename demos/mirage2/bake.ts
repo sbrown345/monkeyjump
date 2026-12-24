@@ -2,6 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import jpeg from "jpeg-js";
 import { encodePNG } from "../../src/gfx/canvas.ts";
+import { LOOM_PALETTE, writeLoom } from "./loom.ts";
+import { clamp, fbm, hash2 } from "./noise.ts";
 
 interface Rgba {
   w: number;
@@ -14,41 +16,9 @@ const RAW = join(ROOT, "..", "..", "out", "mirage-raw");
 const DRAWABLES = join(ROOT, "resources", "drawables");
 const SOURCE = join(ROOT, "source");
 
-function clamp(v: number, lo: number, hi: number): number {
-  return v < lo ? lo : v > hi ? hi : v;
-}
-
 function clampByte(v: number): number {
   const n = Math.round(v);
   return n < 0 ? 0 : n > 255 ? 255 : n;
-}
-
-function hash2(x: number, y: number, seed: number): number {
-  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 1274126177);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-
-function noise2(x: number, y: number, seed: number): number {
-  const ix = Math.floor(x), iy = Math.floor(y);
-  const fx = x - ix, fy = y - iy;
-  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-  const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed);
-  const c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
-  return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-}
-
-function fbm(x: number, y: number, seed: number, octaves = 4): number {
-  let sum = 0, amp = 0.5, norm = 0;
-  for (let i = 0; i < octaves; i++) {
-    sum += noise2(x, y, seed + i * 31) * amp;
-    norm += amp;
-    x *= 2.02;
-    y *= 2.02;
-    amp *= 0.5;
-  }
-  return sum / norm;
 }
 
 function packArgb(r: number, g: number, b: number, a: number): number {
@@ -709,156 +679,6 @@ function buildPalmTree(): Rgba {
   return bleedRgb({ w, h, data });
 }
 
-function buildDragonParts(): { torso: Rgba; wing: Rgba; head: Rgba; jaw: Rgba; seg: Rgba } {
-  const mk = (w: number, h: number) => ({ w, h, data: new Uint8Array(w * h * 4) });
-  const setPx = (img: Rgba, x: number, y: number, r: number, g: number, b: number, a = 255) => {
-    if (x < 0 || y < 0 || x >= img.w || y >= img.h) return;
-    const o = (y * img.w + x) * 4;
-    img.data[o] = clampByte(r); img.data[o + 1] = clampByte(g); img.data[o + 2] = clampByte(b); img.data[o + 3] = clampByte(a);
-  };
-
-  const torso = mk(64, 64);
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 64; x++) {
-      const dx = (x - 32) / 24, dy = (y - 32) / 26;
-      const d = Math.hypot(dx, dy);
-      if (d <= 1) {
-        const plate = Math.sin(dy * 16) * 0.14 + (1 - d) * 0.35;
-        const rim = d > 0.84;
-        if (rim) setPx(torso, x, y, 208, 162, 74);
-        else if (Math.hypot(dx, dy - 0.08) < 0.36) setPx(torso, x, y, 255, 164, 52);
-        else setPx(torso, x, y, 52 + plate * 68, 42 + plate * 46, 56 + plate * 44);
-      }
-    }
-  }
-
-  const wing = mk(64, 64);
-  for (let y = 0; y < 64; y++) {
-    for (let x = 0; x < 64; x++) {
-      const nx = x / 63, ny = y / 63;
-      const topEdge = 0.14 + Math.pow(nx, 0.85) * 0.24;
-      const botEdge = 0.88 - Math.sin(nx * Math.PI * 3.0) * 0.12 - nx * 0.34;
-      if (nx > 0.04 && ny >= topEdge && ny <= botEdge) {
-        const rib = Math.abs(Math.sin(nx * Math.PI * 4.0)) < 0.12 || ny < topEdge + 0.08;
-        if (rib) setPx(wing, x, y, 214, 168, 78);
-        else {
-          const sh = 0.65 + 0.35 * (1 - (ny - topEdge) / Math.max(0.1, botEdge - topEdge));
-          setPx(wing, x, y, 138 * sh, 34 * sh, 44 * sh);
-        }
-      }
-    }
-  }
-
-  const head = mk(64, 48);
-  for (let y = 0; y < 48; y++) {
-    for (let x = 0; x < 64; x++) {
-      const dx = (x - 32) / 24, dy = (y - 26) / 16;
-      const d = Math.hypot(dx, dy);
-      const hornL = x < 24 && y < 22 && Math.abs((22 - y) - (24 - x) * 0.9) < 3.5;
-      const hornR = x > 40 && y < 22 && Math.abs((22 - y) - (x - 40) * 0.9) < 3.5;
-      if (hornL || hornR) {
-        setPx(head, x, y, 226, 184, 96);
-      } else if (d <= 1) {
-        const sh = 0.72 + 0.28 * (1 - d);
-        setPx(head, x, y, 74 * sh, 52 * sh, 64 * sh);
-        if (Math.hypot(x - 22, y - 24) < 4.5 || Math.hypot(x - 42, y - 24) < 4.5) {
-          setPx(head, x, y, 255, 218, 84);
-        }
-        if (d > 0.84) setPx(head, x, y, 206, 162, 76);
-      }
-    }
-  }
-
-  const jaw = mk(48, 28);
-  for (let y = 0; y < 28; y++) {
-    for (let x = 0; x < 48; x++) {
-      const dx = (x - 24) / 19, dy = (y - 12) / 11;
-      if (dy >= -0.2 && Math.hypot(dx, dy) <= 1) {
-        const tooth = y < 11 && ((x % 7) < 3);
-        if (tooth) setPx(jaw, x, y, 248, 236, 206);
-        else setPx(jaw, x, y, 164, 118, 56);
-      }
-    }
-  }
-
-  const seg = mk(36, 36);
-  for (let y = 0; y < 36; y++) {
-    for (let x = 0; x < 36; x++) {
-      const d = Math.hypot((x - 18) / 15, (y - 18) / 15);
-      if (d <= 1) {
-        if (d > 0.78) setPx(seg, x, y, 204, 158, 72);
-        else setPx(seg, x, y, 66 + (1 - d) * 48, 48 + (1 - d) * 32, 60 + (1 - d) * 38);
-      }
-    }
-  }
-
-  return {
-    torso: bleedRgb(torso),
-    wing: bleedRgb(wing),
-    head: bleedRgb(head),
-    jaw: bleedRgb(jaw),
-    seg: bleedRgb(seg),
-  };
-}
-
-function buildLoomCavernPaletteData(): { basePalette: number[]; rows: string } {
-  const basePalette: number[] = [
-    0x0C1220, 0x141E32, 0x1E2A44, 0x2A3854, 0x3A4A68, 0x4E5E7C, 0x6A7A96, 0x8A98B0,
-    0x16382E, 0x225442, 0x347458, 0x4E9670,
-    0x123C74, 0x1A549C, 0x2472C4, 0x3A98E4, 0x66C0FA, 0xA8E2FF, 0xE6F8FF, 0x4EAEE8,
-    0x0E2A56, 0x16407C, 0x205CA4, 0x307EC8, 0x4CA2E4, 0x2268B2,
-    0xB84214, 0xE87822, 0xFFB842, 0xFFF098,
-    0x785C24, 0xD8AA4A,
-  ];
-  const w = 116, h = 116;
-  const grid = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) {
-    const ny = y / (h - 1);
-    for (let x = 0; x < w; x++) {
-      const nx = x / (w - 1);
-      const rock = fbm(x * 0.08, y * 0.08, 303, 4);
-      const arch = Math.hypot((nx - 0.5) * 1.15, (ny - 0.56) * 1.05);
-      let idx = 1;
-      if (ny > 0.72) {
-        const ripple = Math.floor((ny * 28 + Math.sin(nx * 18 + rock * 5) * 1.6)) % 6;
-        idx = 20 + ((ripple + 6) % 6);
-        if (Math.abs(nx - 0.5) < 0.16 && ny < 0.82) {
-          idx = 12 + ((Math.floor(x * 0.7 + y * 1.3)) % 8);
-        }
-      } else if (Math.abs(nx - 0.5 + Math.sin(ny * 8) * 0.02) < 0.11 + ny * 0.05 && ny > 0.16) {
-        const flow = Math.floor(y * 0.85 + rock * 5.0) % 8;
-        idx = 12 + ((flow + 8) % 8);
-      } else if (arch > 0.56 || ny < 0.18) {
-        idx = clamp(Math.floor(rock * 6), 0, 5);
-        if (rock > 0.62 && ny > 0.2 && ny < 0.72) idx = 8 + clamp(Math.floor((rock - 0.62) * 11), 0, 3);
-      } else {
-        idx = clamp(Math.floor(rock * 7) + 1, 1, 7);
-        if (rock > 0.64) idx = 8 + clamp(Math.floor((rock - 0.64) * 11), 0, 3);
-      }
-      if ((Math.hypot(nx - 0.24, ny - 0.58) < 0.04 || Math.hypot(nx - 0.76, ny - 0.58) < 0.04)) {
-        const d = Math.min(Math.hypot(nx - 0.24, ny - 0.58), Math.hypot(nx - 0.76, ny - 0.58));
-        idx = 26 + clamp(Math.floor((1 - d / 0.04) * 4), 0, 3);
-      }
-      if (ny > 0.28 && ny < 0.64 && (Math.abs(nx - 0.30) < 0.025 || Math.abs(nx - 0.70) < 0.025) && ((y % 7) < 4)) {
-        idx = (y % 2) === 0 ? 30 : 31;
-      }
-      grid[y * w + x] = idx;
-    }
-  }
-  const pngData = new Uint8Array(w * h * 4);
-  for (let i = 0; i < w * h; i++) {
-    const col = basePalette[grid[i]!]!;
-    const o = i * 4;
-    pngData[o] = (col >> 16) & 255;
-    pngData[o + 1] = (col >> 8) & 255;
-    pngData[o + 2] = col & 255;
-    pngData[o + 3] = 255;
-  }
-  writePng("loom_cavern.png", { w, h, data: pngData }, false);
-  const palXml = basePalette.map((c) => `            <color>${c.toString(16).padStart(6, "0").toUpperCase()}</color>`).join("\n");
-  return { basePalette, rows: palXml };
-}
-
 function makeLauncherIcon(): Rgba {
   const size = 65;
   const data = new Uint8Array(size * size * 4);
@@ -919,14 +739,8 @@ for (let i = 0; i < dragonBg.data.length; i += 4) {
   dragonBg.data[i + 2] = clampByte(dragonBg.data[i + 2]! * 0.78);
 }
 writePng("dragon_bg.png", dragonBg, false);
-const dragon = buildDragonParts();
-writePng("drg_torso.png", dragon.torso, true);
-writePng("drg_wing.png", dragon.wing, true);
-writePng("drg_head.png", dragon.head, true);
-writePng("drg_jaw.png", dragon.jaw, true);
-writePng("drg_seg.png", dragon.seg, true);
 
-const { rows: loomPalXml } = buildLoomCavernPaletteData();
+writeLoom(DRAWABLES);
 
 writePng("add_sun96.png", makeAdditiveStamp(96, 255, 224, 148, 2.3, true), false);
 writePng("add_warm80.png", makeAdditiveStamp(80, 255, 168, 62, 2.1, false), false);
@@ -969,7 +783,7 @@ ${carSlices.map((_, i) => `    <bitmap id="CarS${i}" filename="car_s${i}.png" au
     <bitmap id="DrgSeg" filename="drg_seg.png" automaticPalette="false"/>
     <bitmap id="LoomCavern" filename="loom_cavern.png" dithering="none">
         <palette disableTransparency="true">
-${loomPalXml}
+${LOOM_PALETTE.map((c) => `            <color>${c.toString(16).padStart(6, "0").toUpperCase()}</color>`).join("\n")}
         </palette>
     </bitmap>
     <bitmap id="AddSun96" filename="add_sun96.png" automaticPalette="false"/>

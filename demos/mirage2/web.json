@@ -1,6 +1,6 @@
 {
   "title": "Mirage 2",
-  "about": "Six scenes of graphics tricks, from a stacked 3D island to a clockwork dragon.",
+  "about": "Tech demo: six scenes of graphics tricks, from a stacked 3D island to a clockwork dragon.",
   "controls": {
     "up": "Previous scene",
     "hold up": "Next scene",
