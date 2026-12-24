@@ -21,6 +21,8 @@ const DETAIL_NAME = ["High", "Medium", "Low"];
 const TITLE_WALL = 11;
 const PAUSE_ITEMS = 7;
 const MAX_SPRITES = 40;
+const PLANE = 0.66;
+const FLAT = 0.002;
 const CEIL_EDGE = [0.0, 0.34, 0.6, 0.78, 0.9];
 const CEIL_COL = [0x2C2216, 0x241C12, 0x1C160E, 0x14100A, 0x0C0A06];
 const FLOOR_COL = [0x584226, 0x46341C, 0x342614, 0x221A0E, 0x120E08];
@@ -268,13 +270,30 @@ class DuatView extends WatchUi.View {
         var cw = colW.toFloat();
         var H = mH;
         var half = mHalf;
+        var halfW = mW / 2.0;
+        var camStep = colW / halfW;
+        var invDet = 1.0 / (plx * dy - dx * ply);
+        var flatX = plx < FLAT && plx > -FLAT;
+        var flatY = ply < FLAT && ply > -FLAT;
         var mx0 = px.toNumber();
         var my0 = py.toNumber();
         var ci0 = my0 * MW + mx0;
         var fx = px - mx0;
         var fy = py - my0;
         var cols = mCols;
-        for (var c = 0; c < cols; c++) {
+
+        var first = -1;
+        var last = 0;
+        var miss = 0;
+        var c = 0;
+        var wall = 0;
+        var wallKind = 0;
+        var wallAt = 0.0;
+        var wallCell = 0;
+        var wallSide = 0;
+        var open = 0.0;
+        var rising = false;
+        while (c < cols) {
             var cm = cam[c];
             var rdx = dx + plx * cm;
             var rdy = dy + ply * cm;
@@ -290,10 +309,10 @@ class DuatView extends WatchUi.View {
             var side = 0;
             var kind = -1;
             var perp = 0.0;
-            var u = 0.0;
-            var flip = true;
+            var op = 0.0;
+            var code = 0;
             while (kind < 0) {
-                var code = 0;
+                code = 0;
                 while (code == 0) {
                     if (sdx < sdy) { sdx += ddx; ci += cx; } else { sdy += ddy; ci += cy; }
                     code = grid[ci];
@@ -309,7 +328,6 @@ class DuatView extends WatchUi.View {
                         var back = grid[ci - (side == 0 ? cx : cy)];
                         kind = back >= DOOR0 && back < PUSH0 ? K_JAMB : code - 1;
                     }
-                    u = side == 0 ? py + perp * rdy : px + perp * rdx;
                 } else if (code < PUSH0) {
                     var di = code - DOOR0;
                     var mx = ci % MW;
@@ -324,13 +342,11 @@ class DuatView extends WatchUi.View {
                         f = px + t * rdx - mx;
                     }
                     if (t > 0 && f >= 0.0 && f < 1.0) {
-                        var op = dOpen[di];
+                        op = dOpen[di];
                         if (f >= op) {
                             perp = t;
-                            u = f - op;
                             side = vert ? 0 : 1;
                             kind = K_DOOR + dKey[di];
-                            flip = false;
                         }
                     }
                 } else {
@@ -346,40 +362,115 @@ class DuatView extends WatchUi.View {
                         perp = tmin;
                         side = tx0 > ty0 ? 0 : 1;
                         kind = pwKind;
-                        u = side == 0 ? py + perp * rdy : px + perp * rdx;
                     }
                 }
             }
-            if (kind < 0) { zb[c] = 1000.0; continue; }
-            zb[c] = perp;
-            if (flip) {
-                u -= u.toNumber();
-                if ((side == 0 && rdx > 0) || (side == 1 && rdy < 0)) { u = 1.0 - u; }
-            }
-            if (perp < 0.05) { perp = 0.05; }
-            var tx = (u * TEX).toNumber();
-            if (tx > TEX - 1) { tx = TEX - 1; }
-            if (tx < 0) { tx = 0; }
-            var shade = perp < 2.5 ? 0 : perp < 5.0 ? 1 : perp < 8.5 ? 2 : 3;
-            var h = H / perp;
-            var scale = h / TEX;
-            opt[:bitmapX] = tx;
-            var y;
-            var top = 0;
-            if (h > H) {
-                var rows = (TEX * H / h).toNumber() + 2;
-                if (rows > TEX) { rows = TEX; }
-                top = (TEX - rows) / 2;
-                opt[:bitmapY] = top;
-                opt[:bitmapHeight] = rows;
-                y = half - rows * scale / 2;
+            var hit = ci * 2 + side;
+
+            if (first < 0) {
+                first = c;
+                last = c;
+                miss = c + 1;
+                wall = hit;
+                wallKind = kind;
+                wallSide = side;
+                open = op;
+                if (side == 0) {
+                    wallAt = px + perp * rdx;
+                    rising = rdx > 0;
+                    wallCell = (code == MOVING ? py + perp * rdy : ci / MW).toNumber();
+                } else {
+                    wallAt = py + perp * rdy;
+                    rising = rdy < 0;
+                    wallCell = (code == MOVING ? px + perp * rdx : ci % MW).toNumber();
+                }
+                if (code != MOVING) {
+                    var end = rising ? wallCell + 1 : wallCell;
+                    var ex = (side == 0 ? wallAt : end) - px;
+                    var ey = (side == 0 ? end : wallAt) - py;
+                    var ez = invDet * (-ply * ex + plx * ey);
+                    var e = cols - 1;
+                    if (ez > 0.01) {
+                        var ec = halfW * (1.0 + invDet * (dy * ex - dx * ey) / ez) / colW - 0.501;
+                        if (ec < e) { e = ec.toNumber(); }
+                    }
+                    if (e > c) {
+                        miss = e + 1;
+                        c = e;
+                        continue;
+                    }
+                }
             } else {
+                if (hit == wall) { last = c; } else { miss = c; }
+                if (last + 1 < miss) {
+                    c = (last + miss) / 2;
+                    continue;
+                }
+            }
+
+            var pos = wallSide == 0 ? py : px;
+            var dir = wallSide == 0 ? dy : dx;
+            var pl = wallSide == 0 ? ply : plx;
+            var away = wallSide == 0 ? wallAt - px : wallAt - py;
+            var h = H * (wallSide == 0 ? dx + plx * cam[first] : dy + ply * cam[first]) / away;
+            var hStep = H * (wallSide == 0 ? plx : ply) * camStep / away;
+            var door = wallKind >= K_DOOR && wallKind < K_JAMB;
+            var mirror = !door && rising;
+            c = first;
+            if (last > first && (wallSide == 0 ? flatX : flatY) && h < H * 10) {
+                var z = H / h;
+                var shade = z < 2.5 ? 0 : z < 5.0 ? 1 : z < 8.5 ? 2 : 3;
+                var from = wallCell + (door ? open : mirror ? 1.0 : 0.0);
+                var scale = h / TEX;
+                opt[:bitmapX] = 0;
+                opt[:bitmapWidth] = TEX;
                 opt[:bitmapY] = 0;
                 opt[:bitmapHeight] = TEX;
-                y = half - h / 2;
+                var wide = halfW / (z * PLANE);
+                var left = halfW * (1.0 + ((from - pos) / z - dir) / pl);
+                var forward = door && rising;
+                if (!forward) { left -= wide; }
+                var right = left + wide;
+                var clipL = first * colW;
+                var clipR = (last + 1) * colW;
+                if (left > clipL) { left = clipL; }
+                if (right < clipR) { right = clipR; }
+                xf.setToScale((forward ? right - left : left - right) / TEX.toFloat(), scale);
+                dc.setClip(clipL, 0, clipR - clipL, H);
+                dc.drawBitmap2(forward ? left : right, half - h / 2, tex[wallKind * 8 + shade * 2 + wallSide], opt);
+                dc.clearClip();
+                opt[:bitmapWidth] = 1;
+                while (c <= last) { zb[c] = z; c++; }
             }
-            xf.setToScale(cw, scale);
-            dc.drawBitmap2(c * colW - cw * tx, y - scale * top, tex[kind * 8 + shade * 2 + side], opt);
+            var ray = dir + pl * cam[first];
+            var rayStep = pl * camStep;
+            var off = pos - wallCell - (door ? open : 0.0);
+            var face = wallKind * 8 + wallSide;
+            while (c <= last) {
+                var z = H / h;
+                zb[c] = z;
+                var tx = ((off + z * ray) * TEX).toNumber();
+                if (tx > TEX - 1) { tx = TEX - 1; } else if (tx < 0) { tx = 0; }
+                if (mirror) { tx = TEX - 1 - tx; }
+                var tall = z < 0.05 ? H * 20.0 : h;
+                var scale = tall / TEX;
+                opt[:bitmapX] = tx;
+                if (tall > H) {
+                    var rows = (TEX * H / tall).toNumber() + 2;
+                    if (rows > TEX) { rows = TEX; }
+                    opt[:bitmapY] = (TEX - rows) / 2;
+                    opt[:bitmapHeight] = rows;
+                } else {
+                    opt[:bitmapY] = 0;
+                    opt[:bitmapHeight] = TEX;
+                }
+                xf.setToScale(cw, scale);
+                dc.drawBitmap2(c * colW - cw * tx, half - tall / 2, tex[face + (z < 2.5 ? 0 : z < 5.0 ? 2 : z < 8.5 ? 4 : 6)], opt);
+                h += hStep;
+                ray += rayStep;
+                c++;
+            }
+            first = -1;
         }
     }
 

@@ -8,7 +8,7 @@ The tomb has keyed seals, sliding walls, pickups and three kinds of demon with t
 
 | File | What it shows |
 | --- | --- |
-| [`source/Duat.mc`](source/Duat.mc) | The view: walls drawn as column slices (`drawWalls`), sprites clipped against a per-column depth buffer (`drawSprites`), the weapon and HUD, and detail levels that change the column width (`setDetail`). |
+| [`source/Duat.mc`](source/Duat.mc) | The view: walls found a whole face at a time, then drawn as column slices, or as one picture when seen head-on (`drawWalls`), sprites clipped against a per-column depth buffer (`drawSprites`), the weapon and HUD, and detail levels that change the column width (`setDetail`). |
 | [`source/Art.mc`](source/Art.mc) | Every texture and sprite drawn into `BufferedBitmap`s, one piece per frame (`step`), so loading never runs long enough to trip the watchdog. |
 | [`source/World.mc`](source/World.mc) | Movement, collision, doors, secret walls, demons and pickups, also loaded a step at a time. |
 | [`source/Sound.mc`](source/Sound.mc) | One effect at a time: the most important one of each frame, and a silent clip that keeps the audio output awake between them, because the first sound after about two seconds of quiet stalls the watch. |
