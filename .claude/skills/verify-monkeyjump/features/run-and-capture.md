@@ -24,7 +24,7 @@ Preconditions: `bun src/cli.ts build fixtures/basic` and `bun src/cli.ts build d
 
 - **New watch face.** With `out/verify/dial` unused, run `bun src/cli.ts new out/verify/dial --name DialTest --type watchface`. Check for `manifest.xml` and `monkey.jungle`. Run `bun src/cli.ts run out/verify/dial --build --state 'time=2026-12-20T10:09' "wait 2m; sleep; wait 1m; wake"`. Look for `awake 10:11`, `sleep 10:12` and `awake 10:12` in order. To check burn-in, replace `wait 1m` with `burnin 4m`. Inspect the step's `ok` field. The CLI can exit 0 even if the face fails the check.
 - **Log and input.** Run `bun src/cli.ts run fixtures/basic "wait 1s; press enter; wait 500ms"`. The log ends `DONE`, then `KEY 4` at about 1331 ms. The summary reads `1881 ms watch time, 17 frames` and the exit code is 0.
-- **Screen before input.** Run `bun src/cli.ts shot demos/raycrawl out/visuals/raycrawl-start.png "wait 500ms"`. The image shows a round screen with a brick corridor, `117 cols` at the top and `bench 1/4` at the bottom.
+- **Screen before input.** Run `bun src/cli.ts shot demos/raycrawl out/visuals/raycrawl-start.png "wait 500ms"`. The image shows a round screen with a brick corridor, `4 px columns timing` at the top and `Test 1 of 4` at the bottom.
 - **Screen after input.** Run `bun src/cli.ts shot demos/raycrawl out/visuals/raycrawl-after.png "wait 1s; press enter; wait 1s; press down; wait 1s"`. The view has turned and moved, and the bottom label reads `MENU: demo` because input stops the bench.
 - **Recording.** Run `bun src/cli.ts record demos/raycrawl out/visuals/raycrawl-walk.png "wait 1s; press enter; wait 1s; press down; wait 1s"`. It prints `recorded 40 frames (3.5 s watch time)`. The first 14 distinct frames are about 85 ms apart. The turned view lasts 1.25 s and the moved view lasts 1.07 s.
 - **Recording in layers.** Run `bun src/cli.ts record demos/raycrawl out/visuals/walk.mp4 "wait 2s" --layers out/visuals/walk --margin 40`. It says how many pixels differ when the layers are stacked. Each picture is 80 px wider and taller than the screen, and `layers.json` says `"margin":40`. `test/layers.test.ts` compares the inside with an export that has no margin.
@@ -48,7 +48,7 @@ Preconditions: `bun src/cli.ts build fixtures/basic` and `bun src/cli.ts build d
 ## Gotchas
 
 - By default a directory runs the newest PRG in its `bin/`. A `warning [stale]` means mj still ran the old build. Rebuild or pass `--build`.
-- RayCrawl's own label reads `0.0 fps` in these short runs. Use `perf` for frame times, not the label.
+- RayCrawl's own label reads `timing` in these short runs. Use `perf` for frame times, not the label.
 - `record` captures every drawn frame up to `--frames N` (default 600), so identical frames count against the cap. The APNG merges identical neighbours when written. It also writes `.mp4` and takes `--audio` and `--from`.
 - A step that fails, such as `select` with no menu open, prints `mj: step … failed` and exits 1.
 - Without a script, `run` and `shot` add 1 s of watch time (`--for`).

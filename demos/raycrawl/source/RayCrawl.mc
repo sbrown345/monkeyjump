@@ -86,6 +86,7 @@ class RayView extends WatchUi.View {
     var mN = 0;
     var mFps = 0.0;
     var mWorkMs = 0.0;
+    var mFpsByWidth = {};
     var mBenchI = 0;          // index into BENCH_W; past the end when done
     var mBenchDone = false;
     var mOnDone = null;       // set by MJ Probe: called after "#B done"
@@ -111,6 +112,8 @@ class RayView extends WatchUi.View {
         mSumFrame = 0;
         mSumWork = 0;
         mN = 0;
+        mBase = 0;
+        mFps = 0.0;
     }
 
     function cycleColumns() {
@@ -234,6 +237,7 @@ class RayView extends WatchUi.View {
             var fr = mSumFrame / n;
             var wk = mSumWork / n;
             System.println("#B w=" + mColW + " cols=" + mCols + " frame=" + fr.format("%.2f") + " work=" + wk.format("%.2f") + " fps=" + (1000.0 / fr).format("%.2f"));
+            mFpsByWidth.put(mColW, 1000.0 / fr);
             mBenchI++;
             if (mBenchI >= BENCH_W.size()) {
                 mBenchDone = true;
@@ -243,7 +247,6 @@ class RayView extends WatchUi.View {
                 setColumns(BENCH_W[mBenchI]);
                 // keep the screen on; this frame is in the untimed warm-up
                 if (Attention has :backlight) { try { Attention.backlight(true); } catch (e) {} }
-                mBase = 0;
             }
         }
     }
@@ -332,19 +335,36 @@ class RayView extends WatchUi.View {
         mSumWork += t1 - t0;
         if (mDemo && !mBenchDone) { benchStep(); }
         if (mN > 0 && mN % 60 == 0) {
-            var fr = mSumFrame.toFloat() / mN;
-            mWorkMs = mSumWork.toFloat() / (mN + 1);
+            var fr = mSumFrame.toFloat() / (mN - mBase);
+            mWorkMs = mSumWork.toFloat() / (mN - mBase);
             mFps = fr > 0 ? 1000.0 / fr : 0.0;
             System.println("#F cols=" + mCols + " frame=" + fr.format("%.1f") + " work=" + mWorkMs.format("%.1f") + " fps=" + mFps.format("%.1f"));
         }
-        dc.setColor(0xFFFFFF, -1);
-        dc.drawText(HALF, 24, Graphics.FONT_XTINY, mCols + " cols  " + mFps.format("%.1f") + " fps", Graphics.TEXT_JUSTIFY_CENTER);
-        if (!mDemo) {
-            dc.drawText(HALF, 420, Graphics.FONT_XTINY, "MENU: demo", Graphics.TEXT_JUSTIFY_CENTER);
-        } else {
-            dc.drawText(HALF, 420, Graphics.FONT_XTINY, mBenchDone ? "bench done" : "bench " + (mBenchI + 1) + "/" + BENCH_W.size(), Graphics.TEXT_JUSTIFY_CENTER);
-        }
+        drawLabels(dc);
         WatchUi.requestUpdate();
+    }
+
+    function drawLabels(dc as Dc) as Void {
+        var center = Graphics.TEXT_JUSTIFY_CENTER;
+        if (mDemo && mBenchDone) {
+            dc.setColor(0x101218, -1);
+            dc.fillRectangle(0, 118, SCR, 230);
+            dc.setColor(0xFFD070, -1);
+            dc.drawText(HALF, 126, Graphics.FONT_XTINY, "Thin columns: sharp, slow", center);
+            dc.setColor(0xFFFFFF, -1);
+            var y = 170;
+            for (var w = 3; w <= 8; w++) {
+                var fps = mFpsByWidth[w];
+                if (fps == null) { continue; }
+                dc.drawText(HALF, y, Graphics.FONT_XTINY, w + " px wide: " + fps.format("%.1f") + " fps", center);
+                y += 42;
+            }
+            dc.drawText(HALF, 390, Graphics.FONT_XTINY, "UP or DOWN: walk", center);
+            return;
+        }
+        dc.setColor(0xFFFFFF, -1);
+        dc.drawText(HALF, 48, Graphics.FONT_XTINY, mColW + " px columns " + (mFps > 0 ? mFps.format("%.1f") + " fps" : "timing"), center);
+        dc.drawText(HALF, 390, Graphics.FONT_XTINY, mDemo ? "Test " + (mBenchI + 1) + " of " + BENCH_W.size() : "MENU: demo", center);
     }
 }
 
