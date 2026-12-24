@@ -2158,7 +2158,7 @@ export function probeSuite(deviceId: string = DEFAULT_DEVICE): ProbeSuite {
                 r = [ln, l1 - l0];
             }
         } catch (ex) {
-            r = [-1, ex.getErrorMessage()];
+            r = [-1, ex.getErrorMessage()];${prof.bpp < 16 ? " mFmSrcKey = -1;" : ""}
         }
         gridUnguard();
         gridResult("formatGrid", mFmStep, r);

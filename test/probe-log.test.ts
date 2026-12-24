@@ -109,6 +109,9 @@ test("MJ Pool's counts bound the pool's size, and a stop in the middle of the fi
   expect(fitPool(log(8128, 63))).toEqual({ bytes: 8 << 20, atLeast: 127 * (136 + 512 * 128), below: 64 * (136 + 1024 * 128) });
   const roomCheckHitItsCap = log(64 * 256, 63);
   expect(fitPool(roomCheckHitItsCap)).toBeNull();
+  const eightBit = log(960, 15).replace(/(#P limitBuf .*)/, "$1 bits=8");
+  expect(fitPool(eightBit)).toEqual({ bytes: 1 << 20, atLeast: 15 * (136 + 256 * 256), below: 16 * (136 + 256 * 256) });
+  expect(readPool(eightBit)).toContain("960 KB of locked 8-bit 64 KB buffers");
   const r = readPool(log(8128, 63));
   expect(r).toContain("the app stopped after load 2 (512 KB held, every load ok): the limit is not known");
   expect(r).toContain("(8128 KB free with nothing held): the held bitmaps were evicted");

@@ -7,7 +7,7 @@ import { encodePNG } from "../gfx/canvas.ts";
 import { OPUS_ASSETS, OPUS_DIR } from "../probe/audio.ts";
 import { manifest, ROOT } from "../probe/gen.ts";
 import { surfaceBytes } from "../sim/pool.ts";
-import { DEFAULT_DEVICE, loadProfile, WATCH_LOG_KB } from "../sim/profile.ts";
+import { DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, WATCH_LOG_KB } from "../sim/profile.ts";
 import { storedBitmaps } from "./film.ts";
 import { FLAG, imagesOf, KIND, PARTS, schedule, speedImages, speedPixels, type SpeedCell, type SpeedImage, type SpeedPacking, type SpeedPart } from "./speedparts.ts";
 import { CELL_FLAG, speedSource } from "./speedapp.ts";
@@ -59,9 +59,9 @@ function planSpeed(device: string, only?: readonly string[]): Omit<SpeedPlan, "b
   const parts = partsFor(device, only);
   const every = speedImages(w, h);
   const scenePoolKb = Math.floor(Math.floor(prof.graphicsPool / 1024) * SCENE_POOL_SHARE);
-  const drawn = new Set(schedule(w, h, every, parts).flat().flatMap((c) => ("seed" in c.draws ? [] : c.draws.flatMap(imagesOf))));
+  const drawn = new Set(schedule(prof, every, parts).flat().flatMap((c) => ("seed" in c.draws ? [] : c.draws.flatMap(imagesOf))));
   const images = every.filter((im, i) => im.art !== "only" || drawn.has(i));
-  const chunks = schedule(w, h, images, parts);
+  const chunks = schedule(prof, images, parts);
   const cells = chunks.flat();
   const data = chunks.map((part) => JSON.stringify(part.map((c) => [c.frames, (c.music ? CELL_FLAG.music : 0) | (c.burst ? CELL_FLAG.burst : 0) | (c.stats ? CELL_FLAG.stats : 0), "seed" in c.draws ? c.draws.seed : c.draws])));
   const partStarts = chunks.map((_, i) => chunks.slice(0, i).reduce((s, c) => s + c.length, 0));
@@ -167,7 +167,7 @@ export async function buildSpeedApp(device: string = DEFAULT_DEVICE, from?: stri
   const measured = measureParts(plan, replay, storedBitmaps(staged, device));
   for (const m of measured) {
     const needs = plan.parts.find((p) => p.id === m.id)!.needs;
-    for (const k of ["seconds", "prgKb", "poolKb"] as const) if (m[k] > needs[k]) problems.push(`part ${m.id} needs ${m[k]} ${k}, and declares ${needs[k]}`);
+    for (const k of [...(device === MEASURED_DEVICE ? ["seconds" as const] : []), "prgKb", "poolKb"] as const) if (m[k] > needs[k]) problems.push(`part ${m.id} needs ${m[k]} ${k}, and declares ${needs[k]}`);
   }
   const report = [
     `${SPEED_APP} build ${plan.build} for ${device}: ${plan.cells.length} cells, ${mb.toFixed(1)} MB, ${minutes.toFixed(1)} simulated minutes, ${logKb.toFixed(0)} KB of log (budget ${LOG_BUDGET_KB}), longest callback ${sim.maxCb.ops} bytecodes`,

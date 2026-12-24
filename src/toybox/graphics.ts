@@ -193,6 +193,7 @@ function fullDepth(sim: Simulator) {
 
 // Four bytes: the fenix 9 Pro held 137 but not 138 8-bit 233x233 frames (Film Lab v4), so a 256-colour palette takes over 798 bytes.
 const PALETTE_ENTRY_BYTES = 4;
+const MAX_PALETTE = 256;
 
 interface BufferCopy {
   copiedAt: string;
@@ -1123,6 +1124,8 @@ function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
   if (w === 0 || h === 0) sim.warn("hazard", `a ${toNum(wide)}x${toNum(high)} BufferedBitmap (${vm.where()}) has no pixels: Garmin's simulator accepts it, and it isn't tested on the watch`);
   const pal = get("palette");
   const depth = get("colorDepth");
+  if (typeof depth === "number" && depth > sim.profile.bpp) vm.throwException("Toybox.Graphics.InvalidPaletteException", "Color depth cannot exceed the system palette size");
+  if (Array.isArray(pal) && pal.length > MAX_PALETTE) vm.throwException("Toybox.Graphics.InvalidPaletteException", `Palette cannot exceed ${MAX_PALETTE} colors`);
   const broken = sim.profile.facts?.brokenColorDepths;
   if (typeof depth === "number" && Array.isArray(broken) && broken.includes(depth)) {
     sim.warn("device", `a ${depth}-bit BufferedBitmap (${vm.where()}) doesn't draw correctly on the ${sim.profile.name}: ${String(sim.profile.facts?.brokenColorDepthsFrom ?? "")}. This simulator draws it as if it worked.`);

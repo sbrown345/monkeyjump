@@ -1,3 +1,4 @@
+import type { Profile } from "../sim/profile.ts";
 import { filmPixels } from "./film.ts";
 
 export const KIND = {
@@ -110,7 +111,7 @@ export function imagesOf(d: Ingredient): number[] {
 export interface SpeedCell { part: string; frames: number; draws: readonly Ingredient[] | { seed: number }; music: boolean; burst: boolean; stats: boolean; note: string }
 
 export interface PartNeeds { seconds: number; prgKb: number; poolKb: number; audio: boolean }
-interface PartContext { w: number; h: number; image(id: string): number }
+interface PartContext { w: number; h: number; bpp: number; image(id: string): number }
 export interface SpeedPart {
   id: string;
   title: string;
@@ -245,7 +246,7 @@ function callCells(c: PartContext) {
   const words = (["radial", "angled", "vtext"] as const).flatMap((k) => [[1, 20, 5], [4, 20, 5], [4, 20, 20], [4, 40, 5], [4, 40, 12]].map(([n, size, chars]) => sweep(`${k} ${size}px ${chars} chars x${n}`, [base, ing.words(k, n!, size!, chars!)])));
   const setters = (["setStroke", "setFill", "setColor"] as const).flatMap((s) => [100, 400].map((n) => sweep(`${s} x${n}`, [base, ing.setter(n, s)])));
   const sizes: [number, number][] = [[16, 16], [64, 64], [128, 128], [256, 128], [half(c.w), half(c.h)], [c.w, c.h]];
-  const buffers = sizes.flatMap(([w, h]) => [0, 16, 8].map((d) => sweep(`createBufferedBitmap ${w}x${h} ${d ? `${d}-bit` : "default"} x4`, [base, ing.makeBuffer(4, w, h, d)], { frames: HEAVY_FRAMES })));
+  const buffers = sizes.flatMap(([w, h]) => [0, 16, 8].filter((d) => d <= c.bpp).map((d) => sweep(`createBufferedBitmap ${w}x${h} ${d ? `${d}-bit` : "default"} x4`, [base, ing.makeBuffer(4, w, h, d)], { frames: HEAVY_FRAMES })));
   return [...words, ...setters, ...buffers];
 }
 
@@ -276,7 +277,7 @@ export const REFERENCE_SEEDS = [3, 12, 184] as const;
 export const REFERENCE = "reference";
 const REFERENCE_EVERY_FRAMES = 1300;
 
-export function schedule(w: number, h: number, images: readonly SpeedImage[], parts: readonly SpeedPart[]): SpeedCell[][] {
+export function schedule({ width: w, height: h, bpp }: Pick<Profile, "width" | "height" | "bpp">, images: readonly SpeedImage[], parts: readonly SpeedPart[]): SpeedCell[][] {
   const image = (id: string) => {
     const i = images.findIndex((x) => x.id === id);
     if (i < 0) throw new Error(`MJ Speed has no image ${id}`);
@@ -284,7 +285,7 @@ export function schedule(w: number, h: number, images: readonly SpeedImage[], pa
   };
   const references = (music: boolean) => REFERENCE_SEEDS.map((s, i) => ({ ...scene(s, { music, stats: i === 0 }), note: `reference ${i + 1}`, part: REFERENCE }));
   let framesSince = Infinity;
-  const out = parts.map((p) => p.cells({ w, h, image }).flatMap((cell) => {
+  const out = parts.map((p) => p.cells({ w, h, bpp, image }).flatMap((cell) => {
     const due = framesSince >= REFERENCE_EVERY_FRAMES;
     framesSince = (due ? 0 : framesSince) + cell.frames;
     return [...(due ? references(cell.music) : []), { ...cell, part: p.id }];

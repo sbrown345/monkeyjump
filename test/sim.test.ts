@@ -640,10 +640,29 @@ describe("devices", () => {
     expect([...levels].every((l) => [0, 85, 170, 255].includes(l))).toBe(true);
     expect(s.sim.crash).toBeNull();
     expect(s.sim.warnings.some((w) => w.kind === "device" && /bitmap font|missing system font/.test(w.text))).toBe(false);
-    expect(s.sim.warnings.some((w) => w.kind === "device" && w.text.includes("no measured profile"))).toBe(true);
     const q = new Canvas(4, 1);
     q.px.set([0xff220000, 0xff330000, 0xffcc0000, 0xffdd0000]);
     expect([...q.quantised(s.sim.profile.channelBits).px]).toEqual([0xff000000, 0xff550000, 0xffaa0000, 0xffff0000]);
+  });
+
+  test("a buffer deeper than the screen's colours is refused, as in Garmin's simulator", () => {
+    const fill = (deviceId: string) => {
+      const s = new Session(sharedPrg("fixtures/packing"), { deviceId }).start();
+      s.run("wait 100ms; call app.fillPool 1 64");
+      return s.sim.crash?.detail ?? s.sim.log.at(-1)?.text;
+    };
+    expect(fill(DEFAULT_DEVICE)).toBe("held 1 none");
+    expect(fill("fenix7x")).toBe("InvalidPaletteException: Color depth cannot exceed the system palette size");
+  });
+
+  test("the watch experiments fit a 64-colour watch: no 16-bit buffers, and only apps its Connect IQ can run", () => {
+    const depths = (deviceId: string) => new Set(speedPlan(deviceId).cells.flatMap((c) => /^createBufferedBitmap \S+ (\S+)/.exec(c.note)?.[1] ?? []));
+    expect(depths(DEFAULT_DEVICE)).toEqual(new Set(["default", "16-bit", "8-bit"]));
+    expect(depths("fenix7x")).toEqual(new Set(["default", "8-bit"]));
+    const plan = (deviceId: string) => Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), "lab", "plan", "--device", deviceId]).stdout.toString();
+    expect(plan(DEFAULT_DEVICE)).toContain("MJ Feel:");
+    expect(plan("fenix7x")).toContain("MJ Speed:");
+    expect(plan("fenix7x")).not.toContain("MJ Feel:");
   });
 
   test("devices at CIQ 5.2.0 (fenix 7X) hide CIQ 6.0.0 APIs such as ScanCode", () => {

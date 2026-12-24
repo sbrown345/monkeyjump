@@ -5,6 +5,7 @@ import { apiHas, loadApi } from "../api/apimir.ts";
 import { encodePNG } from "../gfx/canvas.ts";
 import { OPUS_ASSETS, OPUS_DIR } from "../probe/audio.ts";
 import { manifest, ROOT } from "../probe/gen.ts";
+import { deepestBuffer, roomHeight } from "./pool.ts";
 import { nnls } from "../probe/fit.ts";
 import { DECODE_COST, DEFAULT_DEVICE, loadProfile, sdkPath, type Cost } from "../sim/profile.ts";
 import type { Packing } from "../sim/resources.ts";
@@ -345,7 +346,7 @@ ${audio ? `        try { Audio.Output.stop(); } catch (e) {}` : ""}
         var why = "cap";
         for (var i = 0; i < 256; i++) {
             try {
-                var b = Graphics.createBufferedBitmap({ :width => 256, :height => 128, :colorDepth => 16 }).get();
+                var b = Graphics.createBufferedBitmap({ :width => 256, :height => ${roomHeight(deepestBuffer(prof.bpp))}, :colorDepth => ${deepestBuffer(prof.bpp)} }).get();
                 if (b == null) { why = "null"; break; }
                 bufs.add(b);
             } catch (e) { why = "err:" + e.getErrorMessage(); break; }
@@ -592,7 +593,7 @@ export function filmReport(device: string, watch: FilmLog, sim: FilmLog | null, 
   const out: string[] = [];
   out.push(`MJ Film${watch.done ? "" : " (no '#F done': partial)"}: ms, watch|mj. cold = load + first draw - warm draw. Passes: ${passes.map(passLabel).join(", ")}. reload = load + draw right after dropping it`);
   for (const s of watch.stops) out.push(`  THE APP STOPPED at ${s} (reopened and carried on; a full pass's pool state is lost)`);
-  for (const r of watch.rooms) out.push(`  pool flush in ${r.before}: ${r.kb} KB of 16-bit 256x128 buffers fit (then ${r.why})`);
+  for (const r of watch.rooms) out.push(`  pool flush in ${r.before}: ${r.kb} KB of 64 KB buffers fit (then ${r.why})`);
   const [fw, fh] = fillSize(prof.width, prof.height);
   for (const f of watch.fills) out.push(`  pool fill before ${f.before}: ${f.n} of ${FILL_COUNT} compressed ${fw}x${fh} bands loaded and dropped in ${f.ms} ms${f.error ? ` (${f.error})` : ""}`);
   const grid = gridCells(prof.width, prof.height);

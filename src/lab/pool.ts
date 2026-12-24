@@ -22,9 +22,11 @@ const SIZES = [
 ] as const;
 const RESOURCES = SIZES.flatMap((s) => Array.from({ length: s.count }, (_, i) => ({ id: `${s.tag}${i}`, w: s.w, h: s.h, kb: (s.w * s.h * 2) / 1024, compress: s.compress })));
 const M_FIRST = RESOURCES.findIndex((r) => r.id === "M0");
-// Free room is counted in locked 16-bit 64 KB buffers, up to 16 MB.
-const ROOM_W = 256, ROOM_H = 128, ROOM_CAP = 256;
-const ROOM_CAP_KB = (ROOM_CAP * ROOM_W * ROOM_H * 2) / 1024;
+// Free room is counted in locked 64 KB buffers, up to 16 MB.
+const ROOM_W = 256, ROOM_KB = 64, ROOM_CAP = 256;
+const ROOM_CAP_KB = ROOM_CAP * ROOM_KB;
+export const deepestBuffer = (bpp: number) => Math.min(16, bpp);
+export const roomHeight = (bits: number) => (ROOM_KB * 1024 * 8) / (ROOM_W * bits);
 const HELD_FOR_RELEASE = 8;
 const BUF_REFS = 24;
 // evictOrder caches the 8 M bitmaps, draws 2 and 5 again, then takes this much
@@ -63,6 +65,8 @@ function band(w: number, h: number, k: number): Uint8Array {
 export function writePoolApp(device: string = DEFAULT_DEVICE): string {
   const dir = POOL_APP_DIR;
   const prof = loadProfile(device);
+  const bits = deepestBuffer(prof.bpp), roomH = roomHeight(bits);
+  const storedKb = (kb: number) => (kb * bits) / 16;
   const bandW = prof.width, bandH = Math.round(prof.height / 2);
   const stampFile = join(dir, "band.json");
   const stamp = JSON.stringify({ bandW, bandH, BAND_COUNT });
@@ -97,7 +101,7 @@ import Toybox.WatchUi;
 
 const PHASES = [${POOL_PHASES.map((p) => `"${p}"`).join(", ")}];
 const TAGS = [${RESOURCES.map((r) => `"${r.id}"`).join(", ")}];
-const KB = [${RESOURCES.map((r) => r.kb).join(", ")}];
+const KB = [${RESOURCES.map((r) => storedKb(r.kb)).join(", ")}];
 
 function rez(i as Number) {
     var ids = [${RESOURCES.map((r) => `Rez.Drawables.${r.id}`).join(", ")}];
@@ -175,7 +179,7 @@ class PoolView extends WatchUi.View {
     function room() as Number { return roomOf(true, ${ROOM_CAP}); }
     function roomOf(depth16 as Boolean, cap as Number) as Number {
         var bufs = [];
-        var opts = depth16 ? { :width => ${ROOM_W}, :height => ${ROOM_H}, :colorDepth => 16 } : { :width => ${ROOM_W}, :height => ${ROOM_H} };
+        var opts = depth16 ? { :width => ${ROOM_W}, :height => ${roomH}, :colorDepth => ${bits} } : { :width => ${ROOM_W}, :height => ${roomH} };
         mRoomErr = "none";
         for (var i = 0; i < cap; i++) {
             try {
@@ -187,12 +191,12 @@ class PoolView extends WatchUi.View {
                 break;
             }
         }
-        return bufs.size() * ${(ROOM_W * ROOM_H * 2) / 1024};
+        return bufs.size() * ${ROOM_KB};
     }
 
     // Load, then draw into a 16x16 buffer: the watch may decode a resource at its first draw.
     function load(i as Number) {
-        if (mScratch == null) { mScratch = Graphics.createBufferedBitmap({ :width => 16, :height => 16, :colorDepth => 16 }).get(); }
+        if (mScratch == null) { mScratch = Graphics.createBufferedBitmap({ :width => 16, :height => 16, :colorDepth => ${bits} }).get(); }
         var t0 = System.getTimer();
         var r = null;
         var t1 = t0;
@@ -244,7 +248,7 @@ class PoolView extends WatchUi.View {
             var d = roomOf(false, ${ROOM_CAP});
             mLimit = a;
             Application.Storage.setValue("mjp_limit", a);
-            System.println("#P limitBuf kb=" + a + " again=" + b + " at=" + ea + " defaultBufs=" + d / ${(ROOM_W * ROOM_H * 2) / 1024} + " dat=" + mRoomErr);
+            System.println("#P limitBuf kb=" + a + " again=" + b + " at=" + ea + " defaultBufs=" + d / ${ROOM_KB} + " dat=" + mRoomErr${bits === 16 ? "" : ` + " bits=${bits}"`});
         } else if (name.equals("share")) {
             var r0 = room();
             var a = load(0);
@@ -284,7 +288,7 @@ class PoolView extends WatchUi.View {
         } else if (name.equals("evictHeld")) {
             loads(0, ${HELD_FOR_RELEASE}, true);
             var n = room();
-            System.println("#P evictHeld heldKb=" + ${RESOURCES.slice(0, HELD_FOR_RELEASE).reduce((s, r) => s + r.kb, 0)} + " room=" + n + " limit=" + mLimit + " at=" + mRoomErr);
+            System.println("#P evictHeld heldKb=" + ${storedKb(RESOURCES.slice(0, HELD_FOR_RELEASE).reduce((s, r) => s + r.kb, 0))} + " room=" + n + " limit=" + mLimit + " at=" + mRoomErr);
             mShow = mHeld;
             mHeld = [];
         } else if (name.equals("evictOrder")) {
@@ -294,15 +298,15 @@ class PoolView extends WatchUi.View {
             var retouch = [${EVICT_RETOUCH.join(", ")}];
             for (var k = 0; k < retouch.size(); k++) { load(${M_FIRST} + retouch[k]); again += (k ? "," : "") + mLoadMs; }
             var bufs = [];
-            var want = (r0 - ${EVICT_SQUEEZE_KB}) / ${(ROOM_W * ROOM_H * 2) / 1024};
+            var want = (r0 - ${EVICT_SQUEEZE_KB}) / ${ROOM_KB};
             for (var k = 0; k < want; k++) {
                 try {
-                    var b = Graphics.createBufferedBitmap({ :width => ${ROOM_W}, :height => ${ROOM_H}, :colorDepth => 16 }).get();
+                    var b = Graphics.createBufferedBitmap({ :width => ${ROOM_W}, :height => ${roomH}, :colorDepth => ${bits} }).get();
                     if (b == null) { break; }
                     bufs.add(b);
                 } catch (e) { break; }
             }
-            var held = bufs.size() * ${(ROOM_W * ROOM_H * 2) / 1024};
+            var held = bufs.size() * ${ROOM_KB};
             bufs = null;
             var reload = loads(${M_FIRST}, 8, false);
             System.println("#P evictOrder r0=" + r0 + " held=" + held + " cold=" + cold + " again=" + again + " reload=" + reload);
@@ -375,7 +379,7 @@ class PoolView extends WatchUi.View {
     function playBand(dc as Graphics.Dc) as Void {
         var n = mBand.size();
         if (n == 0 || mPlayK >= 2 * n) {
-            System.println("#P holdBand n=" + mBandN + " kb=" + mBandN * ${Math.round((bandW * bandH * 2) / 1024)} + " held=" + n + " st=" + (n < mBandN ? mLoadSt : "ok") + " loads=" + mBandLoads + " draw=" + mDraws + " gap=" + mGaps);
+            System.println("#P holdBand n=" + mBandN + " kb=" + mBandN * ${Math.round(storedKb((bandW * bandH * 2) / 1024))} + " held=" + n + " st=" + (n < mBandN ? mLoadSt : "ok") + " loads=" + mBandLoads + " draw=" + mDraws + " gap=" + mGaps);
             mBand = [];
             mBandN = 0;
             mPlayK = -1;
@@ -461,9 +465,10 @@ const MIB = 1 << 20;
 // The pool's size, from how many buffers of each depth fit: the one whole number of MB between the bounds, else the least it can be.
 export function fitPool(text: string): { bytes: number; atLeast: number; below: number } | null {
   const lim = lastFinishedRun(text)?.find((l) => l.what === "limitBuf");
-  const deep = Number(lim?.kb) / ((ROOM_W * ROOM_H * 2) / 1024), full = Number(lim?.defaultBufs);
+  const deep = Number(lim?.kb) / ROOM_KB, full = Number(lim?.defaultBufs);
+  const bits = Number(lim?.bits ?? 16), defaultBits = bits === 16 ? 32 : bits;
   if (!lim || !(deep > 0) || deep >= ROOM_CAP) return null;
-  const fits = [[deep, surfaceBytes(ROOM_W, ROOM_H, 16)], ...(full > 0 ? [[full, surfaceBytes(ROOM_W, ROOM_H, 32)]] : [])] as [number, number][];
+  const fits = [[deep, surfaceBytes(ROOM_W, roomHeight(bits), bits)], ...(full > 0 ? [[full, surfaceBytes(ROOM_W, roomHeight(bits), defaultBits)]] : [])] as [number, number][];
   const atLeast = Math.max(...fits.map(([n, each]) => n * each)), below = Math.min(...fits.map(([n, each]) => (n + 1) * each));
   if (atLeast >= below) return null;
   const whole = Math.ceil(atLeast / MIB) * MIB;
@@ -483,10 +488,11 @@ export function readPool(text: string): string {
   });
   const lim = one("limitBuf"), share = one("share"), rel = one("release"), later = one("releaseLater"), end = one("fillEnd"), ev = one("evictHeld"), draw = one("evictDraw"), order = one("evictOrder"), refs = one("bufRefs");
   const capped = Number(lim?.kb) >= ROOM_CAP_KB;
-  if (lim) out.push(capped ? `1. free pool at launch: at least ${ROOM_CAP_KB} KB (the room check stops there)` : `1. free pool at launch: ${lim.kb} KB of locked 16-bit 64 KB buffers (again: ${lim.again}); the next one gave ${lim.at}`);
+  if (lim) out.push(capped ? `1. free pool at launch: at least ${ROOM_CAP_KB} KB (the room check stops there)` : `1. free pool at launch: ${lim.kb} KB of locked ${lim.bits ?? 16}-bit 64 KB buffers (again: ${lim.again}); the next one gave ${lim.at}`);
   const size = fitPool(text);
   if (size) out.push(`   the pool holds at least ${size.atLeast} and less than ${size.below} bytes${size.bytes % MIB ? "" : `: ${size.bytes / MIB} MB`}`);
-  if (lim?.defaultBufs) out.push(`   ${lim.defaultBufs} buffers of the same size with default options fit (${lim.dat}): ${Number(lim.defaultBufs) * 64 >= Number(lim.kb) - 64 ? "2 bytes a pixel" : Number(lim.defaultBufs) * 128 >= Number(lim.kb) - 128 ? "4 bytes a pixel" : "neither 2 nor 4 bytes a pixel"}`);
+  if (lim?.defaultBufs && lim.bits) out.push(`   ${lim.defaultBufs} buffers of the same size with default options fit (${lim.dat})`);
+  else if (lim?.defaultBufs) out.push(`   ${lim.defaultBufs} buffers of the same size with default options fit (${lim.dat}): ${Number(lim.defaultBufs) * 64 >= Number(lim.kb) - 64 ? "2 bytes a pixel" : Number(lim.defaultBufs) * 128 >= Number(lim.kb) - 128 ? "4 bytes a pixel" : "neither 2 nor 4 bytes a pixel"}`);
   const tries = get("fill"), fills = tries.slice(Math.max(0, tries.findLastIndex((f) => f.i === "0")));
   const stop = fills.find((f) => f.st !== "ok" && f.st !== "skipped");
   if (fills.length) out.push(!end && !stop ? `   held resources: the app stopped after load ${fills.length} (${fills.at(-1)?.held} KB held, every load ok): the limit is not known from this run` : stop ? `   held resources: load ${Number(stop.i) + 1} (${stop.held} KB held with it) gave ${stop.st} after ${stop.ms} ms` : `   held resources: all ${fills.length} loads (${fills.at(-1)?.held} KB) worked`);
