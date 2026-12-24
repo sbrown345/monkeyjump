@@ -212,7 +212,7 @@ const valley = {
   size: ({ view }) => (view.trip ? [2 * EXTENT, 2 * EXTENT] : null),
   draw(ctx, { view, module }, px) {
     const { trip } = view, { EDGES: edges, STARS: stars, NODE_NAMES: names } = module("globals");
-    const { here, next, mPart: part, taken } = trip, at = placeOf(edges, here);
+    const { here, next, mPart: part, jar: { taken } } = trip, at = placeOf(edges, here);
     ctx.translate(EXTENT, EXTENT);
     drawLand(ctx);
     drawPictures(ctx, edges);

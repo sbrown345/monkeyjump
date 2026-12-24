@@ -66,8 +66,7 @@ class Stroll {
     private var mShy as Float = 0.0;
     private var mSlip as Number = 1;
 
-    var taken as Array<Boolean> = [] as Array<Boolean>;
-    var score as Number = 0;
+    var jar as StarJar = new StarJar(STARS.size());
     var touring as Boolean = true;
     private var mStop as Number = 0;
     private var mIdle as Number = 0;
@@ -82,7 +81,6 @@ class Stroll {
         mHeight = height;
         stage = new Stage(width, height, daylight);
         mScore = new Label(width / 2);
-        for (var i = 0; i < STARS.size(); i++) { taken.add(false); }
         mPost = copy(Rez.Drawables.LanternPost);
         mGlass = copy(Rez.Drawables.LanternGlass);
         mLook = {:transform => mMatrix, :tintColor => 0xFFFFFF, :filterMode => Graphics.FILTER_MODE_POINT};
@@ -99,7 +97,7 @@ class Stroll {
 
     function report() as String {
         var text = "at=" + x.format("%.1f") + "," + y.format("%.1f") + " way=" + Math.toDegrees(heading).format("%d") + " spot=" + stage.here.spot
-            + " swaps=" + mSwaps + "/" + mAims + " off=" + mFarthest.format("%.2f") + " late=" + mLate + " stars=" + score;
+            + " swaps=" + mSwaps + "/" + mAims + " off=" + mFarthest.format("%.2f") + " late=" + mLate + " stars=" + jar.score;
         mSwaps = 0;
         mFarthest = 0.0;
         mLate = 0;
@@ -151,6 +149,7 @@ class Stroll {
 
     private function touch() as Void {
         if (touring) {
+            jar.putTourStarsBack();
             touring = false;
             mGoing = false;
             mBend = 0.0;
@@ -307,8 +306,7 @@ class Stroll {
     }
 
     private function take(star as Number) as Void {
-        taken[star] = true;
-        score++;
+        jar.take(star, touring);
         pip.sparkle();
         if (!touring && Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(40, 60)] as Array<Attention.VibeProfile>); }
     }
@@ -345,7 +343,7 @@ class Stroll {
         var size = FOCAL / mPipAt;
         pip.draw(dc, mWidth / 2, floorLine(size), size, 0.0, mLane, daylight.light, daylight.ink);
         if (front.size() > 0) { drawThings(dc, front, false); }
-        mScore.draw(dc, mWidth / 2, mHeight - 40, touring ? "PRESS START" : score + " / " + taken.size());
+        mScore.draw(dc, mWidth / 2, mHeight - 40, touring ? "PRESS START" : jar.score + " / " + STARS.size());
     }
 
     // Where on the screen the floor is at a distance where a metre is this many pixels.
@@ -372,7 +370,7 @@ class Stroll {
             var aside = dx * c - dy * s;
             if (ahead < SEEN_FROM || aside > ahead * SEEN_WIDE || aside < ahead * -SEEN_WIDE) { continue; }
             if (i >= lanterns) {
-                if (taken[i - lanterns]) { continue; }
+                if (jar.taken[i - lanterns]) { continue; }
                 if ((ahead - mPipAt).abs() < STAR_REACH && aside.abs() < STAR_REACH) {
                     take(i - lanterns);
                     continue;

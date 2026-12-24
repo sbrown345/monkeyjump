@@ -49,8 +49,7 @@ class Trip {
     private var mJump as Number = NOWHERE;
     private var mLane as Float = 0.0;
     private var mLaneTo as Float = 0.0;
-    var taken as Array<Boolean> = [] as Array<Boolean>;
-    var score as Number = 0;
+    var jar as StarJar = new StarJar(STARS.size());
 
     var touring as Boolean = true;
     private var mTourStop as Number = 0;
@@ -63,11 +62,10 @@ class Trip {
         mHeight = height;
         stage = new Stage(width, height, daylight);
         mSigns = new Signs(width, height);
-        for (var i = 0; i < STARS.size(); i++) { taken.add(false); }
     }
 
     function report() as String {
-        var text = "at=" + here + " edge=" + edge + " moved=" + mMoved + " stalls=" + mStalls + " loads=" + stage.library.loads + " stars=" + score;
+        var text = "at=" + here + " edge=" + edge + " moved=" + mMoved + " stalls=" + mStalls + " loads=" + stage.library.loads + " stars=" + jar.score;
         mStalls = 0;
         mMoved = 0;
         return text;
@@ -114,6 +112,7 @@ class Trip {
     }
 
     private function touch() as Void {
+        if (touring) { jar.putTourStarsBack(); }
         touring = false;
         mRest = 0;
     }
@@ -272,12 +271,11 @@ class Trip {
         var at = here - EDGES[edge][EDGE_FIRST];
         for (var spot = at - 1; spot <= at + 1; spot++) {
             var i = mStarAt[spot];
-            if (i == null || taken[i]) { continue; }
+            if (i == null || jar.taken[i]) { continue; }
             var s = STARS[i];
             if (s[STAR_HIGH] == 1 && lift() < STAR_REACH) { continue; }
             if (flying() && (mLane - s[STAR_LANE] / LANE_UNITS).abs() > STAR_REACH) { continue; }
-            taken[i] = true;
-            score++;
+            jar.take(i, touring);
             pip.sparkle();
             if (!touring && Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(40, 60)] as Array<Attention.VibeProfile>); }
         }
@@ -319,12 +317,12 @@ class Trip {
         var at = here - EDGES[edge][EDGE_FIRST];
         if (!flying()) {
             var above = mStarAt[at + 3];
-            if (above != null && !taken[above] && STARS[above][STAR_HIGH] == 1) { go(); }
+            if (above != null && !jar.taken[above] && STARS[above][STAR_HIGH] == 1) { go(); }
             return;
         }
         for (var spot = at; spot < at + 9; spot++) {
             var i = mStarAt[spot];
-            if (i != null && !taken[i]) {
+            if (i != null && !jar.taken[i]) {
                 mLaneTo = STARS[i][STAR_LANE] / LANE_UNITS;
                 return;
             }
@@ -365,7 +363,7 @@ class Trip {
         var size = facts[FACT_SCALE] + (then[FACT_SCALE] - facts[FACT_SCALE]) * mPart;
         pip.draw(dc, mWidth / 2 + x - VIEW_SIDE, mHeight / 2 + y - VIEW_SIDE, size, lift(), mLane, daylight.light, daylight.ink);
         if (node() != NOWHERE && mGoal != GOAL_GO) { drawExits(dc); }
-        if (!touring || node() != NOWHERE) { mSigns.status(dc, score, taken.size(), touring); }
+        if (!touring || node() != NOWHERE) { mSigns.status(dc, jar.score, STARS.size(), touring); }
     }
 
     private function slideThatCovers(slide as Float, zoom as Float, side as Number) as Float {
@@ -376,7 +374,7 @@ class Trip {
     private function drawStars(dc as Graphics.Dc, facts as Array<Number>, then as Array<Number>, slides as Boolean, zoom as Float, dx as Float, dy as Float) as Void {
         for (var i = FACT_STARS; i < facts.size(); i += 4) {
             var which = facts[i];
-            if (taken[which]) { continue; }
+            if (jar.taken[which]) { continue; }
             var x = facts[i + 1] - VIEW_SIDE / 2;
             var y = facts[i + 2] - VIEW_SIDE / 2;
             var size = facts[i + 3];

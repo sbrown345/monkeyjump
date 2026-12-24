@@ -173,7 +173,7 @@ export default [{
   name: "Spots",
   size: ({ view }) => (view.stroll ? [WIDE, HIGH] : null),
   draw(ctx, { view, module }, px) {
-    const { stroll } = view, { stage, taken } = stroll, { here, next } = stage, { LATTICE, STARS, LANTERNS } = module("globals");
+    const { stroll } = view, { stage, jar: { taken } } = stroll, { here, next } = stage, { LATTICE, STARS, LANTERNS } = module("globals");
     ctx.translate(-LEFT, TOP);
     ctx.save();
     ctx.beginPath();
