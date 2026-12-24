@@ -1,0 +1,2 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq"><iq:barrel id="cf5b8f157788041e2fff8ea736fc4b01" module="Lib" version="0.1.0"><iq:products><iq:product id="fenix9pro51mm"/></iq:products><iq:permissions/><iq:languages/><iq:barrels/></iq:barrel></iq:manifest>

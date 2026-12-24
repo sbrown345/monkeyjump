@@ -35,7 +35,7 @@ export class WebLink {
   private mockList = h("div");
   private phoneSwitch = h("input", { type: "checkbox" });
 
-  constructor(private exported: PhoneOptions | undefined, private storageKey: string, usesWeb: boolean, private plug: (phone: PhoneOptions | null) => void) {
+  constructor(private exported: PhoneOptions | undefined, private storageKey: string, usesWeb: boolean, private connected: boolean, private plug: (phone: PhoneOptions | null) => void) {
     this.saved = this.recalled();
     this.phoneSwitch.addEventListener("change", () => this.connect(this.phoneSwitch.checked));
     this.body.append(h("h3", { textContent: "Phone and web" }), h("label", { className: "switch" }, "Phone connected", this.phoneSwitch));
@@ -58,7 +58,7 @@ export class WebLink {
   }
 
   private fresh(): Saved {
-    return { exported: JSON.stringify(this.exported ?? null), on: !!this.exported, routes: structuredClone(this.exported?.routes ?? []) };
+    return { exported: JSON.stringify(this.exported ?? null), on: this.connected || !!this.exported, routes: structuredClone(this.exported?.routes ?? []) };
   }
 
   // Edits kept from before the page was exported again would hide its new replies.

@@ -100,6 +100,7 @@ Press a picture to play it in your browser.
 | [RayCrawl](../demos/raycrawl) | Find out how fast a first-person view drawn in columns can run on the watch |
 | [Duat](../demos/duat) (game and tech demo) | Prove that RayCrawl's way of drawing walls can carry a whole first-person game |
 | [Vitrine](../demos/vitrine) | Prove that a watch can draw textured 3D models live, face by face, with correct perspective |
+| [Tinker](../demos/tinker) | Prove that a watch can run little apps you write in JavaScript in the page next to it |
 | [Afterglow](../demos/afterglow) | Prove that a black hole, a swimming jellyfish, a shape-changing knot and a tunnel of light can each run smoothly |
 
 This is how Vitrine II draws:

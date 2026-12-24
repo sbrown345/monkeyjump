@@ -156,7 +156,9 @@ What follows Garmin's simulator (`fixtures/web`, 69 lines that match it, run aga
 What only mj checks, because Garmin's simulator can't:
 
 - `makeImageRequest` downloads the image, shrinks it to `:maxWidth`/`:maxHeight` and reduces it to `:palette` (Floyd-Steinberg unless `IMAGE_DITHERING_NONE`) or to the screen's colours. mj decodes PNG and JPEG itself. Other formats need macOS, where it uses `sips`. Garmin's simulator sends image requests to Garmin's image service (`api.gcs.garmin.com`, after a Garmin sign-in), which can't reach a local address, so mj warns about one. For images from a private server, use `makeWebRequest` with `OCTET_STREAM`.
-- `openWebPage` logs the page the phone would offer, `transmit` calls `onComplete`, `checkWifiConnection` answers "not available", and `DeviceSettings` shows the phone as connected.
+- `openWebPage` logs the page the phone would offer, `checkWifiConnection` answers "not available", and `DeviceSettings` shows the phone as connected.
+
+**Messages to and from a phone app.** `message app.json`, or `message {"do": "list"}` with the JSON written out, sends the app what its companion phone app would send with Garmin's mobile SDK. The callback from `registerForPhoneAppMessages` gets it as `data`. A message that comes before the app has registered waits. What the app sends back with `transmit` is printed as `to the phone app: {…}`, and its `onComplete` runs. Both need `--phone` or `--web`. A message takes half of `web.roundTrip`, plus its bytes, which is a guess: nobody has timed one on a watch. In a page, [the app's own phone app](web.md#put-the-apps-phone-app-in-the-page) sends them.
 
 When a reply arrives is an estimate (`web.roundTrip` in `mj profile`, 1 s per request plus 100 µs a byte), not a measurement from the watch.
 

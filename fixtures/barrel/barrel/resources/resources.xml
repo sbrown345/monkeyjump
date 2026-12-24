@@ -1,0 +1,5 @@
+<resources>
+    <string id="Hello">hello from the barrel</string>
+    <string id="Only">only in the barrel</string>
+    <jsonData id="List">[1, 2]</jsonData>
+</resources>

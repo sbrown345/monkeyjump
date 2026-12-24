@@ -16,8 +16,12 @@ const EXAMPLE = '[{ name: "Map", size: (app) => [32, 32], draw(ctx, app, px) { â
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+export async function defaultExport(source: string, name: string): Promise<unknown> {
+  return (await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(`${source}\n//# sourceURL=${name}`)}`) as { default?: unknown }).default;
+}
+
 export async function readAppTabs(source: string): Promise<AppTab[]> {
-  const { default: tabs } = await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(`${source}\n//# sourceURL=devtools.js`)}`) as { default?: Partial<AppTab>[] };
+  const tabs = await defaultExport(source, "devtools.js") as Partial<AppTab>[] | undefined;
   if (!Array.isArray(tabs)) throw new Error(`it has to export a list of tabs: export default ${EXAMPLE}`);
   const names = new Set<string>();
   for (const { name, size, draw } of tabs) {

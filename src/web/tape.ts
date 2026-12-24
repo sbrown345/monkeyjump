@@ -61,7 +61,7 @@ export type Action =
   | ["motion", MotionSample[]] | ["activity", ActivitySample[]] | ["cover"] | ["uncover"] | ["service"]
   | ["notification", index: number, choice: "dismiss" | "open" | number] | ["setting", name: string, value?: unknown]
   | ["set", key: string, value: string] | ["epoch", seconds: number]
-  | ["phone", PhoneOptions | null] | ["reply", id: number, SavedReply]
+  | ["phone", PhoneOptions | null] | ["message", json: string] | ["reply", id: number, SavedReply]
   | ["storage", Record<string, unknown>] | ["eval", source: string] | ["put", owner: number | string, path: string[], typed: string] | ["redraw"]
   | ["ran", untilUs: number] | ["mark", frame: number, screen: number] | ["by hand", what: string];
 
@@ -309,10 +309,12 @@ export class Deck {
         sim.storage.clear();
         for (const [k, v] of Object.entries(action[1])) sim.storage.set(k, jsonToValue(v));
         return;
+      case "message":
       case "set":
       case "eval":
       case "put":
         try {
+          if (action[0] === "message") return sim.sendFromPhone(action[1]);
           if (action[0] === "put") return putByHand(sim, action[1], action[2], action[3]);
           return action[0] === "set" ? turnKnob(sim, action[1], action[2]) : evaluate(sim, action[1], new Map());
         } catch (e) {
@@ -350,6 +352,7 @@ const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
   set: (key: string, value: string) => `${key} = ${value}`,
   epoch: (s: number) => `the clock is set to ${new Date(s * 1000).toISOString()}`,
   phone: (options: PhoneOptions | null) => (options ? "phone connected" : "no phone"),
+  message: () => "the phone app sends a message",
   reply: (id: number, res: SavedReply) => `web reply ${id + 1}: ${res.ok ? res.status : res.failure}`,
   storage: () => "the saved data is edited",
   eval: (source: string) => `console: ${source}`,

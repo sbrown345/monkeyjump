@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="f615f7f0a8f7fc934d5528825458b93c" type="watch-app" name="@Strings.AppName" entry="TinkerApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0">
+        <iq:products>
+            <iq:product id="fenix9pro51mm"/>
+        </iq:products>
+        <iq:permissions><iq:uses-permission id="Communications"/></iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels><iq:depends name="Tinker" version="0.1.0"/></iq:barrels>
+    </iq:application>
+</iq:manifest>

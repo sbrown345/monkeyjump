@@ -4,6 +4,7 @@ import { agentTools, offerTools } from "./agent.ts";
 import { boldParts } from "./bold.ts";
 import { Clip, homeScreenIcon, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { openAppTabs } from "./debug/app-tabs.ts";
+import { CompanionPanel, readCompanion } from "./companion-panel.ts";
 import { DebugPanel } from "./debug/debugger.ts";
 import { h } from "./debug/dom.ts";
 import { Gamepads } from "./gamepad.ts";
@@ -123,7 +124,7 @@ const travelled = new WeakMap<Simulator, number>();
 const deck = new Deck(player.launch, { opened, ...(info.debug && { back: { restored: sit, also: [said] } }) });
 const act = (seat: Seat, ...action: Action) => (deck.replaying ? undefined : deck.act(seats.indexOf(seat), ...action));
 const actOnAll = (...action: Action) => { for (const seat of seats) if (seat.sim) act(seat, ...action); };
-const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, (phone) => actOnAll("phone", phone)) : null;
+const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, info.companion !== undefined, (phone) => actOnAll("phone", phone)) : null;
 const simulate = new SimulatePanel(info.debug ? info.knobs.filter((key) => key !== "heading") : info.knobs, info.face, kind === "field", sims, actOnAll, info.debug ? undefined : link?.body, info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
 let pose: Pose | null = null;
 const tilt = new Tilt((next) => { pose = next; lie(selected); });
@@ -160,9 +161,32 @@ let startedAt = 0;
 let tickedAt = performance.now();
 let ticking = 0;
 let agentPlays = false;
+const companion = info.companion === undefined ? null : await openCompanion(info.companion);
 launch(selected);
 byId("debug", HTMLButtonElement).hidden = !debug;
-byId("debug", HTMLButtonElement).addEventListener("click", () => debug?.toggle());
+byId("debug", HTMLButtonElement).addEventListener("click", () => { debug?.toggle(); if (toolsBeside()) companion?.show(false); });
+
+// DevTools at the right and a companion at the left would leave the watch no room.
+function toolsBeside() { return parseFloat(document.documentElement.style.getPropertyValue("--dock-right")) > 0; }
+
+async function openCompanion(source: string): Promise<CompanionPanel | null> {
+  try {
+    return new CompanionPanel(await readCompanion(source), {
+      name: profile.name, width: profile.width, height: profile.height, round: profile.round,
+      send(message) {
+        if (deck.replaying) throw new Error("the watch is playing its recording again: wait until it is done");
+        if (!link?.phone) throw new Error("the watch has no phone connected: turn it on under Simulate");
+        if (selected.down) restart(selected);
+        act(selected, "message", JSON.stringify(message));
+      },
+      run: (ms) => (agentPlays ? advance(ms) : new Promise((done) => setTimeout(done, ms))),
+    }, () => { if (toolsBeside()) debug?.toggle(); }, info.storageKey, byId("code", HTMLButtonElement));
+  } catch (e) {
+    console.error(e);
+    setTimeout(() => tell(`The page's companion can't be used: ${e instanceof Error ? e.message : String(e)}`));
+    return null;
+  }
+}
 
 function addSeat(root: HTMLElement): Seat {
   const number = seats.length + 1;
@@ -198,6 +222,7 @@ function opened(sim: Simulator, number: number) {
     debug?.print(sim, from, line);
   };
   sim.onVibrate = (pattern) => { if (!deck.replaying && seats[number] === selected) navigator.vibrate?.(pattern); };
+  sim.onTransmit = (json) => { if (!deck.replaying) companion?.receive(JSON.parse(json)); };
   sim.onWeb = (record) => { if (!deck.replaying) link?.hear(record); };
 }
 
@@ -579,7 +604,7 @@ keyboardSwitch.addEventListener("click", () => {
 });
 new ResizeObserver(fitKeyboard).observe(byId("page", HTMLDivElement));
 
-const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target !== volume && e.target.matches("input, textarea, select");
+const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target !== volume && e.target.matches("input, textarea, select, #companion *");
 
 document.addEventListener("keydown", (e) => {
   if (typing(e) || report.isOpen) return;
@@ -738,7 +763,7 @@ mute.addEventListener("click", toggleMute);
 for (const type of ["pointerdown", "pointerup", "touchend"]) addEventListener(type, () => { speaker.wake(); screenLight.extend(); }, true);
 
 for (const type of ["pointerdown", "keydown"]) addEventListener(type, (e) => { if (e.isTrusted) playByAgent(false); }, true);
-if (info.webmcp) offerTools(agentTools({
+if (info.webmcp) offerTools([...agentTools({
   info, said, debug,
   others: builds.filter((b) => b !== build).map((b) => ({ name: b.dataset.name!, open: `#watch=${b.dataset.device}` })),
   seat: () => selected,
@@ -748,7 +773,7 @@ if (info.webmcp) offerTools(agentTools({
   restart: () => restart(selected),
   turn: (key, value) => simulate.turn(key, value),
   read: () => Object.fromEntries(info.knobs.map((key) => [key, readKnob(selected.sim, key)])),
-}));
+}), ...(companion?.tools ?? []).map((tool) => ({ ...tool, execute(input: Record<string, unknown>) { playByAgent(true); return tool.execute(input); } }))]);
 
 if (info.watches === 2) toggleSecond();
 else showSeats();

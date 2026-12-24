@@ -71,6 +71,7 @@ const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
                                                  (:test) functions in it; --tests also runs them at once,
                                                  and --debug --no-source leaves both out.
                                                  "devtools" in web.json adds the app's own tabs.
+                                                 "companion" adds the app's phone app beside the watch.
                                                  --split puts the app in a file beside the page, so a big
                                                  one opens at once and shows how far it has loaded
                                                  --webmcp offers the page's controls to an AI agent as
@@ -137,6 +138,8 @@ script steps (';' or newline separated):
                                   read or change one Application.Storage value: storage set mode "dark"
   sheet out.png [columns]         every screenshot so far in one picture, named
   overdraw 5s [heat.png]          run that long and report draw calls nobody sees (docs/scripting.md, "Overdraw")
+  message app.json | message {"do": "list"}
+                                  the companion phone app sends this JSON (needs --phone or --web)
   sleep | wake | burnin 10m       watch-face sleep/wake transitions and Garmin's always-on rule for AMOLED (<10% luminance)
   timer start|pause|resume|stop|lap|reset
                                   drive a data field's activity timer and callbacks
@@ -830,6 +833,7 @@ async function main() {
         s.sim.sys.onEvent = (e) => console.log(`[${ts(e.ms)} ms] ${e.text}`);
         s.sim.onPrint = (l) => console.log(`[${ts(l.ms)} ms] ${l.text}`);
         s.sim.onWeb = (r) => console.log(`[${ts(r.ms)} ms] web ${r.op} ${r.url} -> ${r.code}${r.bytes ? ` (${r.bytes} B)` : ""} [${r.from}]`);
+        s.sim.onTransmit = (message) => console.log(`[${ts(s.sim.nowMs())} ms] to the phone app: ${message}`);
         s.onEntry = (e) => {
           if (e.kind === "watch") console.log(`[${ts(e.t)} ms] watch ${e.path} = ${e.value}`);
           if (e.kind === "break") console.log(`[${ts(e.t)} ms] break ${e.at} #${e.hit} in ${e.stack[0]?.split(" ")[1] ?? "?"}: ${Object.entries(e.locals).map(([k, v]) => `${k}=${v}`).join(" ")}`);

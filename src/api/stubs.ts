@@ -15,7 +15,6 @@ export const STUBBED_APIS: Record<string, StubEntry> = {
   "Toybox.WatchUi.Menu2.setIcon": { mode: "stub", note: "ignored; Menu2 icons aren't drawn" },
   "Toybox.ActivityRecording.Session.setTimerEventListener": { mode: "stub", note: "never fires; recording timer events aren't simulated" },
   "Toybox.ActivityRecording.Session.addLap": { mode: "stub", note: "no-op; FIT files aren't written" },
-  "Toybox.Communications.registerForPhoneAppMessages": { mode: "stub", note: "no companion phone app runs in mj" },
   "Toybox.Communications.registerForPhoneAppMessageErrors": { mode: "stub", note: "no companion phone app runs in mj" },
   "Toybox.Communications.setMailboxListener": { mode: "stub", note: "deprecated mailbox API isn't simulated" },
   "Toybox.Communications.getMailbox": { mode: "stub", note: "returns null; deprecated mailbox API isn't simulated" },

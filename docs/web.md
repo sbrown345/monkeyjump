@@ -58,6 +58,7 @@
     "tilt": true,
     "webmcp": false,
     "devtools": "devtools.js",
+    "companion": "companion/index.ts",
     "web": "routes.json",
     "url": "https://example.com/firebridge/"
   }
@@ -94,12 +95,40 @@
 - **Garmin's fonts stay out.** [Garmin's SDK licence](https://developer.garmin.com/downloads/connect-iq/sdks/agreement.html) forbids hosting its files, so text in a Garmin font is drawn in Roboto, scaled to the same line height and digit width. `--garmin-fonts` keeps the originals, for a page you don't publish. The page does hold the device's facts and the names and numbers of the public Toybox API, but not the SDK's declarations.
 - **What the page leaves out.** Source paths, line numbers and your signature are cut from the PRG. Its symbol names stay in a debug build, so export a release build to hide them. Anyone with the page can extract the PRG and its images and sounds.
 - **Licences.** The page ends with the licences of the software and the font in it. Keep them there when you host it.
-- **Not in a page.** ANT sensors, BLE, the visitor's own microphone, the watch's own LTE and a companion phone app.
+- **Not in a page.** ANT sensors, BLE, the visitor's own microphone and the watch's own LTE.
 - **App types.** A watch app, a watch face and a data field all run.
   - A **watch face** is redrawn every second, with a button to put it to sleep. Asleep, it is redrawn every minute until you wake it with the button, a key or a tap.
   - For a **data field**, START runs and pauses the activity and BACK marks a lap, as in an activity on the watch. If no speed is set, starting turns GPS on and sets 2.8 m/s, a slow run, so distance grows.
   - An app with a **glance** gets a Glance button. START or a tap opens the app from it.
   - A **background service** runs when its temporal event falls due, while the page is open and the app hasn't closed.
+
+## Put the app's phone app in the page
+
+An app that talks to a companion app on the phone needs one in the page too. Put `"companion": "companion/index.ts"` in `web.json`, and the page opens it in a panel beside the watch, with a phone connected. [Tinker](../demos/tinker)'s is a code editor.
+
+```js
+export default {
+  name: "Remote",
+  open(root, watch) {
+    const list = root.appendChild(document.createElement("ul"));
+    const button = root.appendChild(document.createElement("button"));
+    button.textContent = "Say hello";
+    button.onclick = () => watch.send({ hello: watch.name });
+    return {
+      receive(message) { list.append(JSON.stringify(message)); },
+    };
+  },
+};
+```
+
+- `root` is an empty element with styles of its own: the page's don't reach in, except for its colours (`var(--bg)`, `--fg`, `--muted`, `--raised`, `--hover`, `--accent`, `--on-accent`).
+- `watch.send(value)` sends JSON to the callback the app gave `registerForPhoneAppMessages`, and opens the app first if it is closed. It throws when the phone is switched off. `receive(value)` gets what the app sends with `transmit`.
+- `watch` also has `name`, `width`, `height` and `round`, `saved()` and `save(value)` for what the companion remembers in this browser, `lookAtWatch()` to put the watch in front on a small screen, and `run(ms)`, which waits while the watch runs on.
+- `open` can also return `tools`, a list of `{ name, description, inputSchema, execute(input) }`. With `"webmcp": true` an agent gets them beside the page's own.
+- It is a `.js` or `.ts` file and may import others from the app's folder (`.ts`, `.js`, `.json`, `.css`, `.txt`, `.md`; add `with { type: "text" }` to get a script as text). It can't import packages or files outside the folder, and the page lets it load nothing from the web.
+- **It is page code, and anyone with the page can read it.** `--no-source` doesn't leave it out. Read the companion of an app you didn't write before you open the page, as you would any script.
+
+What the companion does to the watch goes into the recording, so DevTools can go back past it and `mj replay` repeats it.
 
 ## Give DevTools a tab of your own
 

@@ -39,7 +39,7 @@ export interface FontMetrics {
   width(text: string): number;
 }
 
-// Each kind of resource (Drawables, Strings, ...) and its resources by symbol and offset.
+// Each kind of resource (Drawables, Strings, or Lib/Strings for the barrel Lib) and its resources by symbol and offset.
 export function resourceTables(prg: Prg): Map<string, ResEntry[]> {
   const out = new Map<string, ResEntry[]>();
   const r = prg.resources;
@@ -50,17 +50,24 @@ export function resourceTables(prg: Prg): Map<string, ResEntry[]> {
     for (let i = 0, p = off + 2; i < dv.getUint16(off); i++, p += 8) list.push({ sym: dv.getUint32(p), offset: dv.getUint32(p + 4) });
     return list;
   };
-  for (const kind of table(0)) {
-    const name = prg.symbols.get(kind.sym) ?? String(kind.sym);
-    let list = table(kind.offset);
-    if (name === "Strings") {
-      const langs = list;
-      // Language symbols are named in angle brackets: <valyrian> for resources/, <deu> for resources-deu/.
-      const lang = langs.find((l) => ["eng", "<eng>"].includes(prg.symbols.get(l.sym) ?? "")) ?? langs[0];
-      list = lang ? table(lang.offset) : [];
+  const read = (kinds: ResEntry[], prefix: string) => {
+    for (const kind of kinds) {
+      const name = prg.symbols.get(kind.sym) ?? String(kind.sym);
+      let list = table(kind.offset);
+      if (name === "Barrels" && prefix === "") {
+        for (const barrel of list) read(table(barrel.offset), `${prg.symbols.get(barrel.sym) ?? `sym${barrel.sym}`}/`);
+        continue;
+      }
+      if (name === "Strings") {
+        const langs = list;
+        // Language symbols are named in angle brackets: <valyrian> for resources/, <deu> for resources-deu/.
+        const lang = langs.find((l) => ["eng", "<eng>"].includes(prg.symbols.get(l.sym) ?? "")) ?? langs[0];
+        list = lang ? table(lang.offset) : [];
+      }
+      out.set(prefix + name, list);
     }
-    out.set(name, list);
-  }
+  };
+  read(table(0), "");
   return out;
 }
 

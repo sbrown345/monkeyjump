@@ -818,18 +818,8 @@ export function installUi(vm: VM, sim: Simulator) {
     loadResource: (vm, _self, a) => loadResource(vm, sim, A(a, 0)),
     // Called by the compiler-generated Rez <init>: fills Rez.Drawables.X etc.
     // with resource ids.
-    initResources: (vm, self, a) => {
-      const rez = self instanceof MModule ? self : null;
-      void a;
-      if (!rez) return null;
-      for (const [tname, list] of sim.res.byTable) {
-        const tid = vm.idOf(tname);
-        const mod = tid >= 0 ? rez.members.get(tid) : undefined;
-        if (!(mod instanceof MModule)) continue;
-        for (const e of list) mod.members.set(e.sym, e.sym);
-      }
-      return null;
-    },
+    initResources: (vm, self) => fillRez(vm, sim, self, ""),
+    initBarrelResources: (vm, _self, a) => fillRez(vm, sim, A(a, 0), `${vm.symName((A(a, 1) as MSym).id)}/`),
   });
   const Storage = vm.nativeModule("Toybox.Application.Storage");
   const key = (vm: VM, k: Value): string => storageKey(k) ?? vm.throwException("Toybox.Lang.UnexpectedTypeException", `Storage keys can't be ${k === null ? "null" : k instanceof MSym ? "Symbols" : typeof k}`);
@@ -928,6 +918,18 @@ function checkStorable(vm: VM, v: Value, depth = 0) {
   }
   if (v instanceof MFloat || v instanceof MDouble || v instanceof MLong || v instanceof MChar) return;
   vm.throwException("Toybox.Lang.UnexpectedTypeException", `cannot store ${v.constructor?.name}`);
+}
+
+function fillRez(vm: VM, sim: Simulator, rez: Value, prefix: string): null {
+  if (!(rez instanceof MModule)) return null;
+  for (const [table, list] of sim.res.byTable) {
+    if (!table.startsWith(prefix)) continue;
+    const kind = vm.idOf(table.slice(prefix.length));
+    const mod = kind >= 0 ? rez.members.get(kind) : undefined;
+    if (!(mod instanceof MModule)) continue;
+    for (const e of list) mod.members.set(e.sym, e.sym);
+  }
+  return null;
 }
 
 export function loadResource(vm: VM, sim: Simulator, id: Value): Value {

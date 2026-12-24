@@ -236,6 +236,12 @@ export function installCommunications(vm: VM, sim: Simulator) {
     if (v instanceof MDict) return "{" + v.entries().map(([k, x]) => `"${paramText(k)}":` + jsonText(x)).join(", ") + "}";
     return `"${vm.str(v)}"`;
   };
+  const messageJson = (v: Value): string => {
+    if (isStr(v)) return JSON.stringify(String(v));
+    if (Array.isArray(v)) return `[${v.map(messageJson).join(",")}]`;
+    if (v instanceof MDict) return `{${v.entries().map(([k, x]) => `${JSON.stringify(paramText(k))}:${messageJson(x)}`).join(",")}}`;
+    return jsonText(v);
+  };
   const formText = (params: MDict) => params.entries().map(([k, v]) => encodeUrl(paramText(k)) + "=" + encodeUrl(paramText(v))).join("&");
   const withQuery = (url: string, params: MDict | null) => {
     if (!params || params.size === 0) return url;
@@ -244,7 +250,23 @@ export function installCommunications(vm: VM, sim: Simulator) {
 
   const pending = sim.keep(new Set<Pending>());
   const oauth = sim.keep({ cb: null as Value });
-  sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauth.cb, sim.lte?.onUpdate ?? null]);
+  const companion = sim.keep({ cb: null as Value, waiting: [] as Value[] });
+  sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauth.cb, companion.cb, sim.lte?.onUpdate ?? null]);
+  // The watch keeps messages that no callback has asked for yet.
+  const deliverMessage = (data: Value) => {
+    const msg = vm.newObject(vm.nativeClass("Toybox.Communications.PhoneAppMessage"));
+    if (vm.idOf("data") >= 0) msg.f.set(vm.idOf("data"), data);
+    sim.schedule(sim.clock, "phone message", () => sim.callback("phone message", () => vm.callValue(companion.cb, [msg])), msg);
+  };
+  sim.sendFromPhone = (json) => {
+    if (!sim.phone) throw new Error("no phone is connected, so its app can't send a message: start with --phone or --web routes.json");
+    if (!sim.hasPermission("Communications")) throw new Error("this app doesn't have the Communications permission, so a phone app can't send it messages");
+    const data = jsonToMonkey(parseJson(json), "classic");
+    sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, json.length, 0) / 2, "phone message", () => {
+      if (companion.cb === null) companion.waiting.push(data);
+      else deliverMessage(data);
+    }, data);
+  };
   const deliver = (p: Pending, o: Outcome) => {
     pending.delete(p);
     if (p.cb === null) return;
@@ -576,7 +598,8 @@ export function installCommunications(vm: VM, sim: Simulator) {
       return null;
     },
     registerForPhoneAppMessages: (_vm, _s, a) => {
-      if ((a[0] ?? null) !== null) warnOnce("phone-app", "registerForPhoneAppMessages: no companion phone app runs in the simulator, so no messages arrive");
+      companion.cb = a[0] ?? null;
+      while (companion.cb !== null && companion.waiting.length) deliverMessage(companion.waiting.shift()!);
       return null;
     },
     registerForPhoneAppMessageErrors: (_vm, _s, a) => {
@@ -599,9 +622,13 @@ export function installCommunications(vm: VM, sim: Simulator) {
         if (listener instanceof MObj) sim.schedule(sim.clock + NO_PHONE_DELAY_US, "transmit", () => sim.callback("onError", () => sim.invoke(listener, "onError", [])), listener);
         return null;
       }
-      warnOnce("transmit", "transmit: the message goes to the phone and onComplete runs; no companion app reads it in the simulator");
+      if (!sim.onTransmit) warnOnce("transmit", "transmit: the message goes to the phone and onComplete runs; no companion app reads it in this run");
       record("transmit", "", 0, 0, "phone");
-      if (listener instanceof MObj) sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "transmit", () => sim.callback("onComplete", () => sim.invoke(listener, "onComplete", [])), listener);
+      const text = messageJson(a[0] ?? null);
+      sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "transmit", () => {
+        sim.onTransmit?.(text);
+        if (listener instanceof MObj) sim.callback("onComplete", () => sim.invoke(listener, "onComplete", []));
+      }, listener);
       return null;
     },
     checkWifiConnection: (_vm, _s, a) => {

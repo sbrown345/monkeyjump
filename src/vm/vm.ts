@@ -549,9 +549,11 @@ export class VM {
     };
     const mods = [...this.moduleByOffset.values()];
     for (const m of mods) {
-      if (m.path !== "globals/Rez" && !m.path.startsWith("globals/Rez/")) continue;
+      const rez = /^globals\/(?:([^/]+)\/)?Rez(?:\/|$)/.exec(m.path);
+      if (!rez) continue;
       visit(m);
-      for (const [name, v] of m.members) if (typeof v === "number") m.members.set(name, this.resourceId(m.name, v));
+      const table = rez[1] === undefined ? m.name : `${rez[1]}/${m.name}`;
+      for (const [name, v] of m.members) if (typeof v === "number") m.members.set(name, this.resourceId(table, v));
     }
     for (const m of mods) visit(m);
     // Static variable initialisers (`static var x = new Foo()`) are the

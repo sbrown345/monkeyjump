@@ -6,8 +6,8 @@ import { readManifest } from "./project.ts";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const DEMOS = join(ROOT, "demos");
-const APP_FILE = /^(?:manifest.*\.xml|.*\.jungle|web\.json|devtools\.js|perf\.json|.*\.mj)$/;
-const APP_FOLDER = /^(?:source|resources)/;
+const APP_FILE = /^(?:manifest.*\.xml|.*\.jungle|web\.json|devtools\.js|build\.ts|perf\.json|.*\.mj)$/;
+const APP_FOLDER = /^(?:source|resources|(?:barrel|companion|apps)$)/;
 const OUTSIDE_FOLDER = /\.\.\/([^;\s]+)/g;
 
 export interface Remix extends Omit<NewApp, "type"> { from: string; title: string; leftOut: string[] }

@@ -253,6 +253,9 @@ export class Simulator implements SimHost {
   editWatchFace?: (field: string, raw: string) => void;
   webLog: WebRecord[] = [];
   onWeb?: (r: WebRecord) => void;
+  // What the app sends its companion phone app, as JSON, and how a message from that phone app comes in.
+  onTransmit?: (json: string) => void;
+  sendFromPhone!: (json: string) => void;
   sensor = {
     moves: [{ atUs: 0, accel: [0, 0, -1000] }] as { atUs: number; accel: [number, number, number] }[],
     mag: [0, 0, 0] as [number, number, number],
@@ -1114,6 +1117,7 @@ export class Simulator implements SimHost {
     child.wallStartMs = this.wallStartMs;
     child.webLog = this.webLog;
     child.onWeb = this.onWeb;
+    child.onTransmit = this.onTransmit;
     child.onVibrate = this.onVibrate;
     child.onPrint = (l) => {
       const line = { ms: l.ms, text: `[${process}] ${l.text}` };

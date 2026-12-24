@@ -59,21 +59,22 @@ function runSettings(o: SimOptions): RunSettings {
 
 // Steps that change the simulation and so go in the journal. The rest only
 // look (shot, perf, inspect...) or set up debugging.
-const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer"]);
+const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer"]);
 const RESTORABLE = new Set([...JOURNALED].filter((s) => s !== "replay").concat("storage"));
 const SUITE_SAFE = new Set([...RESTORABLE, "relaunch", "open", "expect", "burnin", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"]);
 const AFTER_CRASH = new Set(["relaunch", "open", "restore", "checkpoint", "inspect", "timeline", "expect", "sheet", "notifications"]);
 
-const isHistoryFileStep = (cmd: string, rest: string[]) =>
-  cmd === "state" && rest[0]?.startsWith("history.") && /\.(csv|txt)$/i.test(rest.slice(1).join(" ").trim());
+const isJsonFile = (text: string) => /^[^{["]\S*\.json$/i.test(text);
+const readsAFile = (cmd: string, rest: string[]) =>
+  (cmd === "state" && rest[0]?.startsWith("history.") && /\.(csv|txt)$/i.test(rest.slice(1).join(" ").trim())) || (cmd === "message" && isJsonFile(rest.join(" ")));
 
 export function assertSuiteSafeSteps(script: string, where: string): void {
   for (const raw of splitSteps(script)) {
     const trimmed = raw.replace(/^\d+:\s*/, "");
     const [cmd = "", ...rest] = trimmed.split(/\s+/);
     if (!SUITE_SAFE.has(cmd)) throw new Error(`${where}: step "${cmd}" isn't allowed in a suite script (no file I/O)`);
-    if (isHistoryFileStep(cmd, rest)) {
-      throw new Error(`${where}: reading a history file isn't allowed in a suite script`);
+    if (readsAFile(cmd, rest)) {
+      throw new Error(`${where}: reading a file isn't allowed in a suite script`);
     }
   }
 }
@@ -238,6 +239,7 @@ export class Session {
     this.sim.watch = old.watch;
     this.sim.reportedWarnings = old.reportedWarnings.slice();
     this.sim.onPrint = old.onPrint;
+    this.sim.onTransmit = old.onTransmit;
     this.debug?.attach(this.sim);
     this.launchStorage = storageJson(this.sim.storage);
     this.journal = [];
@@ -252,7 +254,7 @@ export class Session {
   checkpoint(): Checkpoint {
     const bad = this.journal.find((st) => {
       const [cmd = "", ...rest] = st.split(/\s+/);
-      return !RESTORABLE.has(cmd) || isHistoryFileStep(cmd, rest);
+      return !RESTORABLE.has(cmd) || readsAFile(cmd, rest);
     });
     if (bad !== undefined) throw new Error(`checkpoint: cannot checkpoint a run containing file-backed step ${JSON.stringify(bad)}`);
     return { app: this.prgPath, device: this.sim.profile.id, ciq: this.opts.ciq, logFile: this.opts.logFile, storageAtLaunch: this.launchStorage, steps: this.journal.slice(), ...(this.launchEpochS !== undefined && { epochS: this.launchEpochS }), settings: runSettings(this.opts) };
@@ -263,7 +265,7 @@ export class Session {
     const bad = cp.steps.find((st) => {
       if (typeof st !== "string") return true;
       const [cmd = "", ...rest] = st.split(/\s+/);
-      return !RESTORABLE.has(cmd) || isHistoryFileStep(cmd, rest);
+      return !RESTORABLE.has(cmd) || readsAFile(cmd, rest);
     });
     if (bad !== undefined) throw new Error(`restore: the checkpoint has a step a checkpoint never records: ${JSON.stringify(bad)}`);
     if (cp.settings) {
@@ -271,7 +273,7 @@ export class Session {
       const differ = [...new Set([...Object.keys(cp.settings), ...Object.keys(now)])].filter((k) => cp.settings![k] !== now[k]);
       if (differ.length) throw new Error(`restore: the checkpoint ran with other ${differ.join(", ")} (checkpoint ${JSON.stringify(cp.settings)}, this session ${JSON.stringify(now)}): start a session with the same options`);
     }
-    const onPrint = this.sim.onPrint;
+    const { onPrint, onTransmit } = this.sim;
     const onEvent = this.sim.sys.onEvent;
     this.opts = { ...this.opts, deviceId: cp.device, ciq: cp.ciq, logFile: cp.logFile, system: undefined };
     this.sim = this.newSim();
@@ -299,6 +301,7 @@ export class Session {
     } finally {
       this.restoring = false;
       this.sim.onPrint = onPrint;
+      this.sim.onTransmit = onTransmit;
       if (d) d.onEntry = echo;
     }
     this.logCursor = this.sim.log.length;
@@ -489,6 +492,12 @@ export class Session {
       case "phone": {
         if (a[0] !== "on" && a[0] !== "off") throw new Error("phone: expected on or off");
         return { phone: sim.setPhone(a[0] === "on") };
+      }
+      case "message": {
+        if (!rest) throw new Error("message: expected a .json file, or JSON such as message {\"do\":\"list\"}");
+        const text = isJsonFile(rest) ? readFileSync(rest, "utf8") : rest;
+        sim.sendFromPhone(text);
+        return { bytes: text.length };
       }
       case "type":
         sim.typeText(a.join(" ").replace(/^"(.*)"$/, "$1"));

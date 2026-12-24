@@ -37,7 +37,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid color-mix(in srgb, currentColor, transparent 65%); border-radius: 4px; font: inherit; font-size: 12px; text-align: center; }
 
 #page {
-  position: relative; container: page / size; width: calc(100% - var(--dock-right, 0px)); height: calc(100vh - var(--dock-bottom, 0px)); height: calc(100dvh - var(--dock-bottom, 0px));
+  position: relative; container: page / size; width: calc(100% - var(--dock-left, 0px) - var(--dock-right, 0px)); margin-left: var(--dock-left, 0px); height: calc(100vh - var(--dock-bottom, 0px)); height: calc(100dvh - var(--dock-bottom, 0px));
   display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); background: radial-gradient(circle at 50% 45%, var(--page-middle), var(--page-edge) 75%);
 }
 #bar { grid-row: 1; display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 6px calc(18px + env(safe-area-inset-left)); }
@@ -52,8 +52,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #bar button:hover { background: var(--raised); }
 #exact b { min-width: 22px; font-weight: 600; text-align: center; }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#bar :is(#debug, #second, #simulated) { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
-#bar :is(#debug, #second, #simulated):hover { background: var(--hover); }
+#bar :is(#debug, #second, #simulated, #code) { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
+#bar :is(#debug, #second, #simulated, #code):hover { background: var(--hover); }
 #bar #record[aria-pressed="true"] { grid-auto-flow: column; gap: 6px; width: auto; padding: 0 10px; background: #c62828; color: #fff; font-variant-numeric: tabular-nums; }
 #record[aria-pressed="false"] span { display: none; }
 #record circle { fill: currentColor; stroke: none; }
@@ -62,9 +62,21 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #links a:hover { background: var(--hover); }
 #links svg { width: .72em; height: .72em; margin-left: .45em; stroke-width: 1.5; opacity: .75; }
 #links .get { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-#bar :is(#mute, #second, #simulated, #exact)[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent); }
+#bar :is(#mute, #second, #simulated, #exact, #code)[aria-pressed="true"] { background: var(--accent) !important; color: var(--on-accent); }
 [aria-pressed="true"] .off, [aria-pressed="false"] .on { display: none; }
 #volume { flex: 0 9999 130px; min-width: 60px; height: 44px; margin: 0 8px 0 2px; accent-color: var(--accent); cursor: pointer; }
+
+#companion { position: fixed; z-index: 4; inset: 0 auto 0 0; width: 100%; height: calc(100dvh - var(--dock-bottom, 0px)); display: grid; grid-template-rows: minmax(0, 1fr) auto; visibility: hidden; background: var(--bg); color: var(--fg); -webkit-user-select: text; user-select: text; }
+.with-companion #companion { visibility: visible; }
+#companion .host { min-height: 0; }
+#companion .edge { position: absolute; inset: 0 -5px 0 auto; width: 10px; cursor: col-resize; touch-action: none; }
+#companion .edge:hover { background: color-mix(in srgb, var(--accent), transparent 60%); }
+#companion > button { min-height: 48px; margin: 8px 12px calc(12px + env(safe-area-inset-bottom)); border-radius: 12px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+@media (min-width: 900px) {
+  .with-companion { --dock-left: var(--companion); }
+  #companion { width: var(--companion); border-right: 1px solid color-mix(in srgb, var(--fg), transparent 85%); }
+  #companion > button { display: none; }
+}
 
 #row { grid-row: 2; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 #row:has(> :not([hidden])) { padding: 2px 12px 6px; }
@@ -403,6 +415,10 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
         <p><span class="watch-name">{{watch}}</span>, simulated by <a href="https://github.com/sbrown345/monkeyjump" target="_blank" rel="noopener noreferrer">monkeyjump</a> <svg class="slime" aria-hidden="true"><use href="#slime"/></svg></p>
       </div>
     </div>
+    <button id="code" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 7-5 5 5 5M15.5 7l5 5-5 5"/></svg>
+      <span></span>
+    </button>
     <button id="mute" aria-pressed="false" aria-label="Mute" title="Mute (M)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="off" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="on" d="m17 9.5 5 5m0-5-5 5"/></svg>
     </button>

@@ -1,0 +1,8 @@
+{
+  "title": "Tinker",
+  "about": "Tech demo: a desktop of little apps that you write in JavaScript, here in the page. Press **Run on the watch** and yours joins them.",
+  "accent": "#4d9fff",
+  "companion": "companion/index.ts",
+  "webmcp": true,
+  "controls": { "up": "Previous", "down": "Next", "start": "Open", "hold up": "Menu", "back": "Back", "touch": "Tap an app to open it" }
+}

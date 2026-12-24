@@ -1,0 +1,10 @@
+<!-- Made by build.ts, so change that instead. -->
+<resources>
+    <jsonData id="Shelf" filename="shelf.json"/>
+    <jsonData id="Program0" filename="program0.json"/>
+    <jsonData id="Program1" filename="program1.json"/>
+    <jsonData id="Program2" filename="program2.json"/>
+    <jsonData id="Program3" filename="program3.json"/>
+    <jsonData id="Program4" filename="program4.json"/>
+    <jsonData id="Program5" filename="program5.json"/>
+</resources>

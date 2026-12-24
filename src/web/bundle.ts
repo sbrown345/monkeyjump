@@ -33,6 +33,7 @@ export interface AppInfo extends AppFacts {
   storage?: Record<string, unknown>;
   watch?: [key: string, value: string][];
   link?: PhoneOptions;
+  companion?: string;
   debug?: DebugInfo;
 }
 

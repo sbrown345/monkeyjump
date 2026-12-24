@@ -13,6 +13,7 @@ import { routeFilePath, type PhoneOptions } from "../sim/phone.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { decodeWav } from "../sim/sound.ts";
 import { appFacts, usesAnt } from "./app-facts.ts";
+import { companionScript } from "./companion.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
 import { boldParts, withoutBold } from "./bold.ts";
@@ -39,6 +40,7 @@ export interface WebExportOptions {
   mic?: string;
   watch?: [key: string, value: string][];
   sourceDir?: string | null;
+  companion?: string;
 }
 
 export interface AnotherWatch { sim: Simulator; tests?: WebExportOptions["tests"] }
@@ -240,6 +242,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
   if (o.page) checkSwipeButtons(o.page);
   const micWav = micRecording(sim, o.mic);
   const debug = o.debug ? debugInfo(sim, o) : undefined;
+  if (o.companion !== undefined && !facts.phoneMessages) throw new Error('"companion" adds a phone app that sends the watch messages, and this app never calls Communications.registerForPhoneAppMessages');
   const app = packApp({
     prg: publicPrg(prg),
     tests: o.debug && o.tests ? publicPrg(o.tests.prg) : undefined,
@@ -263,6 +266,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       storage: o.storage,
       watch: o.watch,
       ...(o.link && { link: selfContained(o.link) }),
+      ...(o.companion !== undefined && { companion: o.companion }),
       ...(debug && { debug }),
     },
   });
@@ -274,8 +278,9 @@ function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i
   return `<script id="mj-app${i ? `-${i + 1}` : ""}" class="mj-app" ${Object.entries(about).map(([key, value]) => `data-${key}="${escapeHtml(value)}"`).join(" ")} type="application/zip;base64">${split ? "" : app}</script>`;
 }
 
-export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions, others: AnotherWatch[] = []): Promise<WebExportResult> {
-  const { profile } = sim, { page = {} } = o;
+export async function exportWeb(sim: Simulator, out: string, options: WebExportOptions, others: AnotherWatch[] = []): Promise<WebExportResult> {
+  const { profile } = sim, { page = {} } = options;
+  const o = page.companion === undefined ? options : { ...options, companion: await companionScript(page.companion) };
   const path = resolve(out);
   const { app, ...first } = packWebApp(sim, o);
   // Two watches' screens differ, so what an app saved about one may not fit the other.
@@ -297,7 +302,7 @@ export async function exportWeb(sim: Simulator, out: string, o: WebExportOptions
   }) : [];
   const hasTabs = builds.some((b) => b.hasTabs);
   const connectSrc = o.split ? "'self'" : "'none'";
-  const scriptSrc = hasTabs ? "'unsafe-inline' data:" : "'unsafe-inline'";
+  const scriptSrc = hasTabs || o.companion !== undefined ? "'unsafe-inline' data:" : "'unsafe-inline'";
   const csp = `default-src 'none'; script-src ${scriptSrc}; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; worker-src blob:; connect-src ${connectSrc}; object-src 'none'; base-uri 'none'; form-action 'none'`;
   const icon = iconUrl(sim), script = inlineScript(await browserScript("page.ts"));
   const values: Record<string, string> = {

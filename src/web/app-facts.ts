@@ -17,6 +17,7 @@ export interface AppFacts {
   tilt: boolean;
   web: boolean;
   phone: boolean;
+  phoneMessages: boolean;
   knobs: string[];
   heading: boolean;
   face?: WatchFaceConfigTable;
@@ -39,6 +40,7 @@ export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
     glance: prg.header.glanceData > 0 && !!profile.glance,
     tilt: calls.some((c) => c.startsWith("Sensor.")) && reads("accel", "accelerometerData"),
     web,
+    phoneMessages: calls.includes("Communications.registerForPhoneAppMessages"),
     phone: web || reads("phoneConnected", "connectionInfo", "connectionAvailable"),
     knobs: [...faceKnobs(prg.watchFaceConfig), ...knobsFor(calls, scan.fields)],
     heading: knobsFor(calls, scan.fields).includes("heading"),

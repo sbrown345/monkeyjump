@@ -15,6 +15,8 @@ export interface PageLink {
   tooltip?: string;
 }
 
+export interface Companion { entry: string; home: string }
+
 export interface PageSettings {
   title?: string;
   about?: string;
@@ -34,6 +36,7 @@ export interface PageSettings {
   tilt?: boolean;
   webmcp?: boolean;
   devtools?: string;
+  companion?: Companion;
 }
 
 export function watchCount(name: string, value: unknown): 1 | 2 {
@@ -70,6 +73,11 @@ function tabsScript(settingsFile: string, name: string): string {
   const source = readFileSync(ownFile(settingsFile, "devtools", name), "utf8"), [needs] = new Bun.Transpiler({ loader: "js" }).scanImports(source);
   if (needs) throw new Error(`"devtools" names ${name}, which imports ${needs.path}: the page takes one file, so put everything in it`);
   return source;
+}
+
+function companionFile(settingsFile: string, name: string): Companion {
+  if (![".js", ".ts"].includes(extname(name))) throw new Error(`"companion" takes a .js or .ts file (got ${name})`);
+  return { entry: realpathSync(ownFile(settingsFile, "companion", name)), home: realpathSync(dirname(settingsFile)) };
 }
 
 const PICTURES: Record<string, string> = { ".png": "png", ".svg": "svg+xml", ".webp": "webp", ".gif": "gif", ".jpg": "jpeg", ".jpeg": "jpeg" };
@@ -216,6 +224,7 @@ const READERS: { [K in keyof Required<PageSettings>]: (value: unknown, file: str
   tilt: (v) => yesOrNo("tilt", v),
   webmcp: (v) => yesOrNo("webmcp", v),
   devtools: (v, file) => tabsScript(file, text("devtools", v)),
+  companion: (v, file) => companionFile(file, text("companion", v)),
 };
 
 export function readSettings(file: string): PageSettings {
