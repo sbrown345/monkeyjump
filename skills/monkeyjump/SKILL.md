@@ -28,6 +28,7 @@ Run `mj doctor` (in the app's folder) when a build or run fails for a reason out
 3. **Java.** monkeyc runs on Java. Ask the user to install JDK 21 (or confirm before running a package manager).
 4. **Signing key.** The first build makes one. If the user has already pushed apps to this watch from another computer, copy that computer's key here first ([watch.md](watch.md)).
 5. **Watch over USB.** Needed only to push to the watch: ask the user to install `libmtp` (`brew install libmtp` on macOS, or `libmtp` / GVFS MTP on Linux).
+6. **An old copy.** Once `mj doctor` passes, check the date of the last commit in the monkeyjump folder. If it is more than a few months old, the project may no longer be maintained: follow "check its age" under "Set up the CLI and coding agent" in that folder's README.md, which covers offering the user package updates, testing them and undoing them.
 
 If `mj doctor` reports a missing system font or other gap on the user's watch, tell the user before starting.
 
