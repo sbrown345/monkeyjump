@@ -114,7 +114,7 @@ const shot = (name: string) => {
 
 step("wait 6s");
 for (let i = 0; i < diffPresses; i++) step("press down; wait 200ms");
-step("press start; wait 400ms; press start; wait 600ms");
+step("press start; wait 400ms; press start; until view.mMode == 3 10s; wait 100ms");
 shot("01-start");
 
 type Enemy = { x: number; y: number; st: number; hp: number; kind: number };
@@ -136,7 +136,7 @@ function face(target: number) {
   const taps = Math.round(d / num("view.mWorld.mTurnStep"));
   if (taps === 0) return;
   setWalk(false);
-  for (let i = 0; i < Math.abs(taps); i++) step(`tap ${taps > 0 ? 406 : 60} 233; wait 20ms`);
+  for (let i = 0; i < Math.abs(taps) && mode() === 3; i++) step(`tap ${taps > 0 ? 406 : 60} 233; wait 20ms`);
   step(`wait ${Math.round(Math.abs(taps) * 120 + 40)}ms`);
 }
 
