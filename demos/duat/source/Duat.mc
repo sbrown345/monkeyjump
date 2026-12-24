@@ -55,6 +55,8 @@ class DuatView extends WatchUi.View {
     var mWeapXf = new Graphics.AffineTransform();
     var mWeapOpt;
     var mWeapScale = 3.0;
+    var mRimXf = new Graphics.AffineTransform();
+    var mRimOpt;
     var mSK = new [MAX_SPRITES];
 
     var mHud = null;
@@ -79,6 +81,7 @@ class DuatView extends WatchUi.View {
         mOpt = { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 1, :bitmapHeight => TEX, :transform => mXf };
         mSprOpt = { :transform => mSprXf };
         mWeapOpt = { :transform => mWeapXf };
+        mRimOpt = { :transform => mRimXf, :filterMode => Graphics.FILTER_MODE_BILINEAR };
     }
 
     function onLayout(dc as Dc) as Void {
@@ -88,6 +91,7 @@ class DuatView extends WatchUi.View {
         setDetail(mDetail);
         mWeapScale = mW / 112.0;
         mWeapXf.setToScale(mWeapScale, mWeapScale);
+        mRimXf.setToScale(mW / RIM_W.toFloat(), mH / RIM_W.toFloat());
         mHudW = (mW * 0.54).toNumber();
         mHudH = (mH * 0.085).toNumber();
         mMsgW = (mW * 0.72).toNumber();
@@ -227,15 +231,11 @@ class DuatView extends WatchUi.View {
         mSumWalls += tb - ta;
         mSumSprites += tc - tb;
         drawWeapon(dc);
-        drawHud(dc);
         var w = mWorld;
-        if (w.mHurt > 0) {
-            dc.setColor(Graphics.createColor(120, 200, 10, 0), -1);
-            dc.fillRectangle(0, 0, mW, H);
-        } else if (w.mGlow > 0) {
-            dc.setColor(Graphics.createColor(80, 255, 210, 80), -1);
-            dc.fillRectangle(0, 0, mW, H);
+        if (w.mHurt > 0 || w.mGlow > 0) {
+            dc.drawBitmap2(0, 0, mArt.mRim[w.mHurt > 0 ? 0 : 1], mRimOpt);
         }
+        drawHud(dc);
     }
 
     function drawWalls(dc) {
@@ -660,7 +660,7 @@ class DuatView extends WatchUi.View {
     function drawPause(dc) {
         var W = mW;
         var H = mH;
-        dc.setColor(Graphics.createColor(190, 0, 0, 0), -1);
+        dc.setFill(Graphics.createColor(170, 0, 0, 0));
         dc.fillRectangle(0, 0, W, H);
         center(dc, H * 0.2, Graphics.FONT_SMALL, 0xE8B830, "PAUSED");
         var w = mWorld;
@@ -678,7 +678,7 @@ class DuatView extends WatchUi.View {
     function drawDead(dc) {
         var a = (mEndT / 0.8 * 150).toNumber();
         if (a > 150) { a = 150; }
-        dc.setColor(Graphics.createColor(a, 120, 0, 0), -1);
+        dc.setFill(Graphics.createColor(a, 90, 0, 0));
         dc.fillRectangle(0, 0, mW, mH);
         if (mEndT < 0.8) { return; }
         center(dc, mH * 0.36, Graphics.FONT_SMALL, 0xFFD0B0, "SLAIN IN THE DUAT");
