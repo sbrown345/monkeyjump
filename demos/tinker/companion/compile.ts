@@ -202,11 +202,11 @@ class Compiler {
     const expr = (e: Expr) => this.resolve(e, scope, inLoop);
     const nested = (body: Stmt, loop = inLoop, from = scope): void => (body.kind === "block" ? this.resolveBody(body.body, this.inside(from), loop) : this.resolveStmt(body, from, loop));
     switch (s.kind) {
-      case "function": return this.resolveFn(this.bound.get(s)!.routine!, scope, inLoop);
+      case "function": return this.resolveFn(this.bound.get(s)!.routine!, scope);
       case "declare":
         for (const { target, value } of s.items) {
           const own = target.kind === "name" ? this.bound.get(target)!.routine : undefined;
-          if (own) this.resolveFn(own, scope, inLoop);
+          if (own) this.resolveFn(own, scope);
           else if (value) expr(value);
           this.flow(target, own ? () => T.FN : value ? () => this.typeOf(value) : () => T.NULL);
         }
@@ -246,7 +246,7 @@ class Compiler {
     }
   }
 
-  private resolveFn(r: Routine, scope: Scope, inLoop: boolean) {
+  private resolveFn(r: Routine, scope: Scope) {
     const was = this.now, own = this.inside(scope);
     this.now = r;
     if (r.fn.params.length > MOST_ARGS) this.fail(`a function takes ${MOST_ARGS} values at most`, r.fn);
@@ -283,7 +283,7 @@ class Compiler {
         } else if (!(e.name in CONSTANTS) && !["W", "H", "NaN"].includes(e.name) && !["Math", "Object", "Array", "console"].includes(e.name) && !ONES.has(e.name) && !MANIES.has(e.name)) this.fail(e.name in ELSEWHERE ? `${e.name} doesn't exist here: ${ELSEWHERE[e.name]}` : `${e.name} isn't defined`, e);
         return;
       }
-      case "function": return this.resolveFn(this.routine(e.fn, this.now), scope, inLoop);
+      case "function": return this.resolveFn(this.routine(e.fn, this.now), scope);
       case "assign": case "step": {
         const { target } = e;
         if (e.kind === "assign") this.resolve(e.value, scope, inLoop);
@@ -366,7 +366,7 @@ class Compiler {
     if (stmt?.kind !== "function") throw new Error(`${name}: not a function`);
     this.prelude.set(name, this.routine(stmt.fn, this.main));
     this.preludeWanted.push(name);
-    this.resolveFn(this.prelude.get(name)!, { vars: new Map(), parent: null }, false);
+    this.resolveFn(this.prelude.get(name)!, { vars: new Map(), parent: null });
   }
 
   private nativeName(e: Expr & { kind: "call" }): Native | null {
