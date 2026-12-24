@@ -18,8 +18,11 @@ const CTRL_VISIBLE = 6;
 
 const DETAIL_W = [4, 6, 8];
 const DETAIL_NAME = ["High", "Medium", "Low"];
-const PAUSE_ITEMS = 6;
+const TITLE_WALL = 11;
+const PAUSE_ITEMS = 7;
 const MAX_SPRITES = 40;
+const PLANE = 0.66;
+const FLAT = 0.002;
 const CEIL_EDGE = [0.0, 0.34, 0.6, 0.78, 0.9];
 const CEIL_COL = [0x2C2216, 0x241C12, 0x1C160E, 0x14100A, 0x0C0A06];
 const FLOOR_COL = [0x584226, 0x46341C, 0x342614, 0x221A0E, 0x120E08];
@@ -35,6 +38,7 @@ class DuatApp extends Application.AppBase {
 class DuatView extends WatchUi.View {
     var mWorld = new World();
     var mCtl = new Controls();
+    var mSound = new Sound();
     var mCtlSel = 0;
     var mCtlFrom = M_TITLE;
     var mDragX = -1;
@@ -55,6 +59,8 @@ class DuatView extends WatchUi.View {
     var mWeapXf = new Graphics.AffineTransform();
     var mWeapOpt;
     var mWeapScale = 3.0;
+    var mRimXf = new Graphics.AffineTransform();
+    var mRimOpt;
     var mSK = new [MAX_SPRITES];
 
     var mHud = null;
@@ -79,6 +85,7 @@ class DuatView extends WatchUi.View {
         mOpt = { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 1, :bitmapHeight => TEX, :transform => mXf };
         mSprOpt = { :transform => mSprXf };
         mWeapOpt = { :transform => mWeapXf };
+        mRimOpt = { :transform => mRimXf, :filterMode => Graphics.FILTER_MODE_BILINEAR };
     }
 
     function onLayout(dc as Dc) as Void {
@@ -88,6 +95,7 @@ class DuatView extends WatchUi.View {
         setDetail(mDetail);
         mWeapScale = mW / 112.0;
         mWeapXf.setToScale(mWeapScale, mWeapScale);
+        mRimXf.setToScale(mW / RIM_W.toFloat(), mH / RIM_W.toFloat());
         mHudW = (mW * 0.54).toNumber();
         mHudH = (mH * 0.085).toNumber();
         mMsgW = (mW * 0.72).toNumber();
@@ -113,6 +121,7 @@ class DuatView extends WatchUi.View {
 
     function startGame() {
         mLoadI = 0;
+        mSound.keepWarm();
         mMode = M_ENTER;
     }
     var mLoadI = 0;
@@ -150,7 +159,9 @@ class DuatView extends WatchUi.View {
         mLastT = t0;
         var w = mWorld;
         if (mMode == M_PLAY) {
+            w.mCue = S_NONE;
             w.step(dt);
+            mSound.step(w.mCue);
             mSumStep += System.getTimer() - t0;
             if (w.mDead) { mMode = M_DEAD; mEndT = 0.0; }
             else if (w.mWon) { mMode = M_WIN; mEndT = 0.0; }
@@ -227,15 +238,11 @@ class DuatView extends WatchUi.View {
         mSumWalls += tb - ta;
         mSumSprites += tc - tb;
         drawWeapon(dc);
-        drawHud(dc);
         var w = mWorld;
-        if (w.mHurt > 0) {
-            dc.setColor(Graphics.createColor(120, 200, 10, 0), -1);
-            dc.fillRectangle(0, 0, mW, H);
-        } else if (w.mGlow > 0) {
-            dc.setColor(Graphics.createColor(80, 255, 210, 80), -1);
-            dc.fillRectangle(0, 0, mW, H);
+        if (w.mHurt > 0 || w.mGlow > 0) {
+            dc.drawBitmap2(0, 0, mArt.mRim[w.mHurt > 0 ? 0 : 1], mRimOpt);
         }
+        drawHud(dc);
     }
 
     function drawWalls(dc) {
@@ -263,13 +270,30 @@ class DuatView extends WatchUi.View {
         var cw = colW.toFloat();
         var H = mH;
         var half = mHalf;
+        var halfW = mW / 2.0;
+        var camStep = colW / halfW;
+        var invDet = 1.0 / (plx * dy - dx * ply);
+        var flatX = plx < FLAT && plx > -FLAT;
+        var flatY = ply < FLAT && ply > -FLAT;
         var mx0 = px.toNumber();
         var my0 = py.toNumber();
         var ci0 = my0 * MW + mx0;
         var fx = px - mx0;
         var fy = py - my0;
         var cols = mCols;
-        for (var c = 0; c < cols; c++) {
+
+        var first = -1;
+        var last = 0;
+        var miss = 0;
+        var c = 0;
+        var wall = 0;
+        var wallKind = 0;
+        var wallAt = 0.0;
+        var wallCell = 0;
+        var wallSide = 0;
+        var open = 0.0;
+        var rising = false;
+        while (c < cols) {
             var cm = cam[c];
             var rdx = dx + plx * cm;
             var rdy = dy + ply * cm;
@@ -285,10 +309,10 @@ class DuatView extends WatchUi.View {
             var side = 0;
             var kind = -1;
             var perp = 0.0;
-            var u = 0.0;
-            var flip = true;
+            var op = 0.0;
+            var code = 0;
             while (kind < 0) {
-                var code = 0;
+                code = 0;
                 while (code == 0) {
                     if (sdx < sdy) { sdx += ddx; ci += cx; } else { sdy += ddy; ci += cy; }
                     code = grid[ci];
@@ -304,7 +328,6 @@ class DuatView extends WatchUi.View {
                         var back = grid[ci - (side == 0 ? cx : cy)];
                         kind = back >= DOOR0 && back < PUSH0 ? K_JAMB : code - 1;
                     }
-                    u = side == 0 ? py + perp * rdy : px + perp * rdx;
                 } else if (code < PUSH0) {
                     var di = code - DOOR0;
                     var mx = ci % MW;
@@ -319,13 +342,11 @@ class DuatView extends WatchUi.View {
                         f = px + t * rdx - mx;
                     }
                     if (t > 0 && f >= 0.0 && f < 1.0) {
-                        var op = dOpen[di];
+                        op = dOpen[di];
                         if (f >= op) {
                             perp = t;
-                            u = f - op;
                             side = vert ? 0 : 1;
                             kind = K_DOOR + dKey[di];
-                            flip = false;
                         }
                     }
                 } else {
@@ -341,40 +362,115 @@ class DuatView extends WatchUi.View {
                         perp = tmin;
                         side = tx0 > ty0 ? 0 : 1;
                         kind = pwKind;
-                        u = side == 0 ? py + perp * rdy : px + perp * rdx;
                     }
                 }
             }
-            if (kind < 0) { zb[c] = 1000.0; continue; }
-            zb[c] = perp;
-            if (flip) {
-                u -= u.toNumber();
-                if ((side == 0 && rdx > 0) || (side == 1 && rdy < 0)) { u = 1.0 - u; }
-            }
-            if (perp < 0.05) { perp = 0.05; }
-            var tx = (u * TEX).toNumber();
-            if (tx > TEX - 1) { tx = TEX - 1; }
-            if (tx < 0) { tx = 0; }
-            var shade = perp < 2.5 ? 0 : perp < 5.0 ? 1 : perp < 8.5 ? 2 : 3;
-            var h = H / perp;
-            var scale = h / TEX;
-            opt[:bitmapX] = tx;
-            var y;
-            var top = 0;
-            if (h > H) {
-                var rows = (TEX * H / h).toNumber() + 2;
-                if (rows > TEX) { rows = TEX; }
-                top = (TEX - rows) / 2;
-                opt[:bitmapY] = top;
-                opt[:bitmapHeight] = rows;
-                y = half - rows * scale / 2;
+            var hit = ci * 2 + side;
+
+            if (first < 0) {
+                first = c;
+                last = c;
+                miss = c + 1;
+                wall = hit;
+                wallKind = kind;
+                wallSide = side;
+                open = op;
+                if (side == 0) {
+                    wallAt = px + perp * rdx;
+                    rising = rdx > 0;
+                    wallCell = (code == MOVING ? py + perp * rdy : ci / MW).toNumber();
+                } else {
+                    wallAt = py + perp * rdy;
+                    rising = rdy < 0;
+                    wallCell = (code == MOVING ? px + perp * rdx : ci % MW).toNumber();
+                }
+                if (code != MOVING) {
+                    var end = rising ? wallCell + 1 : wallCell;
+                    var ex = (side == 0 ? wallAt : end) - px;
+                    var ey = (side == 0 ? end : wallAt) - py;
+                    var ez = invDet * (-ply * ex + plx * ey);
+                    var e = cols - 1;
+                    if (ez > 0.01) {
+                        var ec = halfW * (1.0 + invDet * (dy * ex - dx * ey) / ez) / colW - 0.501;
+                        if (ec < e) { e = ec.toNumber(); }
+                    }
+                    if (e > c) {
+                        miss = e + 1;
+                        c = e;
+                        continue;
+                    }
+                }
             } else {
+                if (hit == wall) { last = c; } else { miss = c; }
+                if (last + 1 < miss) {
+                    c = (last + miss) / 2;
+                    continue;
+                }
+            }
+
+            var pos = wallSide == 0 ? py : px;
+            var dir = wallSide == 0 ? dy : dx;
+            var pl = wallSide == 0 ? ply : plx;
+            var away = wallSide == 0 ? wallAt - px : wallAt - py;
+            var h = H * (wallSide == 0 ? dx + plx * cam[first] : dy + ply * cam[first]) / away;
+            var hStep = H * (wallSide == 0 ? plx : ply) * camStep / away;
+            var door = wallKind >= K_DOOR && wallKind < K_JAMB;
+            var mirror = !door && rising;
+            c = first;
+            if (last > first && (wallSide == 0 ? flatX : flatY) && h < H * 10) {
+                var z = H / h;
+                var shade = z < 2.5 ? 0 : z < 5.0 ? 1 : z < 8.5 ? 2 : 3;
+                var from = wallCell + (door ? open : mirror ? 1.0 : 0.0);
+                var scale = h / TEX;
+                opt[:bitmapX] = 0;
+                opt[:bitmapWidth] = TEX;
                 opt[:bitmapY] = 0;
                 opt[:bitmapHeight] = TEX;
-                y = half - h / 2;
+                var wide = halfW / (z * PLANE);
+                var left = halfW * (1.0 + ((from - pos) / z - dir) / pl);
+                var forward = door && rising;
+                if (!forward) { left -= wide; }
+                var right = left + wide;
+                var clipL = first * colW;
+                var clipR = (last + 1) * colW;
+                if (left > clipL) { left = clipL; }
+                if (right < clipR) { right = clipR; }
+                xf.setToScale((forward ? right - left : left - right) / TEX.toFloat(), scale);
+                dc.setClip(clipL, 0, clipR - clipL, H);
+                dc.drawBitmap2(forward ? left : right, half - h / 2, tex[wallKind * 8 + shade * 2 + wallSide], opt);
+                dc.clearClip();
+                opt[:bitmapWidth] = 1;
+                while (c <= last) { zb[c] = z; c++; }
             }
-            xf.setToScale(cw, scale);
-            dc.drawBitmap2(c * colW - cw * tx, y - scale * top, tex[kind * 8 + shade * 2 + side], opt);
+            var ray = dir + pl * cam[first];
+            var rayStep = pl * camStep;
+            var off = pos - wallCell - (door ? open : 0.0);
+            var face = wallKind * 8 + wallSide;
+            while (c <= last) {
+                var z = H / h;
+                zb[c] = z;
+                var tx = ((off + z * ray) * TEX).toNumber();
+                if (tx > TEX - 1) { tx = TEX - 1; } else if (tx < 0) { tx = 0; }
+                if (mirror) { tx = TEX - 1 - tx; }
+                var tall = z < 0.05 ? H * 20.0 : h;
+                var scale = tall / TEX;
+                opt[:bitmapX] = tx;
+                if (tall > H) {
+                    var rows = (TEX * H / tall).toNumber() + 2;
+                    if (rows > TEX) { rows = TEX; }
+                    opt[:bitmapY] = (TEX - rows) / 2;
+                    opt[:bitmapHeight] = rows;
+                } else {
+                    opt[:bitmapY] = 0;
+                    opt[:bitmapHeight] = TEX;
+                }
+                xf.setToScale(cw, scale);
+                dc.drawBitmap2(c * colW - cw * tx, half - tall / 2, tex[face + (z < 2.5 ? 0 : z < 5.0 ? 2 : z < 8.5 ? 4 : 6)], opt);
+                h += hStep;
+                ray += rayStep;
+                c++;
+            }
+            first = -1;
         }
     }
 
@@ -572,30 +668,41 @@ class DuatView extends WatchUi.View {
     function drawTitle(dc) {
         var W = mW;
         var H = mH;
+        var a = mArt;
+        var tile = W / 3.0;
+        var top = H * 0.33;
+        var floor = top + tile;
         dc.setColor(0x07040A, 0x07040A);
         dc.clear();
-        dc.setColor(0x1A0810, -1);
-        dc.fillRectangle(0, H * 0.34, W, H * 0.11);
-        dc.setColor(0x2E0C10, -1);
-        dc.fillRectangle(0, H * 0.45, W, H * 0.11);
-        dc.setColor(0x8A1A10, -1);
-        dc.fillCircle(W * 0.7, H * 0.2, W * 0.05);
-        dc.setColor(0x8A6A40, -1);
-        dc.fillPolygon([[W / 2, H * 0.13], [W * 0.9, H * 0.56], [W * 0.1, H * 0.56]]);
-        dc.setColor(0x5A4428, -1);
-        dc.fillPolygon([[W / 2, H * 0.13], [W * 0.9, H * 0.56], [W / 2, H * 0.56]]);
+        for (var i = 4; i > 1; i--) {
+            var y = floor + H * 0.05 * (4 - i);
+            dc.setColor(FLOOR_COL[i], -1);
+            dc.fillRectangle(0, y, W, H - y);
+        }
+        var left = (W - tile) / 2;
+        picture(dc, a.mWall[TITLE_WALL * 8], left - tile, top, tile);
+        picture(dc, a.mWall[TITLE_WALL * 8], left + tile * 2, top, -tile);
         dc.setColor(0x000000, -1);
-        dc.fillRectangle(W * 0.465, H * 0.48, W * 0.07, H * 0.08);
-        dc.setColor(0xFF3A10, -1);
-        dc.fillRectangle(W * 0.48, H * 0.51, 4, 3);
-        dc.fillRectangle(W * 0.51, H * 0.51, 4, 3);
-        dc.setColor(0x2A2014, -1);
-        dc.fillRectangle(0, H * 0.56, W, H * 0.44);
-        center(dc, H * 0.62, Graphics.FONT_LARGE, 0xE8B830, "DUAT");
-        center(dc, H * 0.69, Graphics.FONT_XTINY, 0xC03020, "TOMB OF THE DAMNED");
-        center(dc, H * 0.755, Graphics.FONT_XTINY, 0xB8A888, "DOWN: " + DIFF_NAME[mWorld.mDiff]);
-        center(dc, H * 0.81, Graphics.FONT_XTINY, 0xB8A888, "UP: controls");
-        center(dc, H * 0.87, Graphics.FONT_XTINY, 0xF0E0C0, "START to descend");
+        dc.fillRectangle(left, top, tile, tile);
+        picture(dc, a.mSpr[(SP_DAMNED + 2) * 3], left, top, tile);
+        dc.setColor(GOLD_D, -1);
+        dc.fillRectangle(0, top - H * 0.02, W, H * 0.02);
+        dc.setColor(GOLD, -1);
+        dc.fillRectangle(0, top - H * 0.02, W, H * 0.008);
+        picture(dc, a.mSpr[SP_BRAZIER * 3], left - tile * 0.5, floor - tile * 0.72, tile * 0.8);
+        picture(dc, a.mSpr[(SP_BRAZIER + 1) * 3], left + tile * 1.5, floor - tile * 0.72, -tile * 0.8);
+        center(dc, H * 0.155, Graphics.FONT_LARGE, 0xE8B830, "DUAT");
+        center(dc, H * 0.26, Graphics.FONT_XTINY, 0xC03020, "TOMB OF THE DAMNED");
+        center(dc, H * 0.725, Graphics.FONT_XTINY, 0xF0E0C0, "START to descend");
+        center(dc, H * 0.81, Graphics.FONT_XTINY, 0xB8A888, "DOWN: " + DIFF_NAME[mWorld.mDiff]);
+        center(dc, H * 0.895, Graphics.FONT_XTINY, 0xB8A888, "UP: controls");
+    }
+
+    function picture(dc, bmp, x, y, w) {
+        var s = w / TEX;
+        var xf = new Graphics.AffineTransform();
+        xf.setToScale(s, s < 0 ? -s : s);
+        dc.drawBitmap2(x, y, bmp, { :transform => xf });
     }
 
     function drawHelp(dc) {
@@ -660,13 +767,13 @@ class DuatView extends WatchUi.View {
     function drawPause(dc) {
         var W = mW;
         var H = mH;
-        dc.setColor(Graphics.createColor(190, 0, 0, 0), -1);
+        dc.setFill(Graphics.createColor(170, 0, 0, 0));
         dc.fillRectangle(0, 0, W, H);
-        center(dc, H * 0.2, Graphics.FONT_SMALL, 0xE8B830, "PAUSED");
+        center(dc, H * 0.17, Graphics.FONT_SMALL, 0xE8B830, "PAUSED");
         var w = mWorld;
-        var items = ["Resume", "Exit game", "Controls", "Detail: " + DETAIL_NAME[mDetail], "Vibration: " + (w.mVibe ? "On" : "Off"), "Restart level"];
+        var items = ["Resume", "Exit game", "Controls", "Detail: " + DETAIL_NAME[mDetail], "Vibration: " + (w.mVibe ? "On" : "Off"), "Sound: " + (mSound.mOn ? "On" : "Off"), "Restart level"];
         for (var i = 0; i < PAUSE_ITEMS; i++) {
-            var y = H * (0.31 + i * 0.09);
+            var y = H * (0.265 + i * 0.082);
             if (i == mSel) {
                 dc.setColor(0x4A3010, -1);
                 dc.fillRoundedRectangle(W * 0.18, y - H * 0.04, W * 0.64, H * 0.08, 8);
@@ -678,7 +785,7 @@ class DuatView extends WatchUi.View {
     function drawDead(dc) {
         var a = (mEndT / 0.8 * 150).toNumber();
         if (a > 150) { a = 150; }
-        dc.setColor(Graphics.createColor(a, 120, 0, 0), -1);
+        dc.setFill(Graphics.createColor(a, 90, 0, 0));
         dc.fillRectangle(0, 0, mW, mH);
         if (mEndT < 0.8) { return; }
         center(dc, mH * 0.36, Graphics.FONT_SMALL, 0xFFD0B0, "SLAIN IN THE DUAT");
@@ -811,6 +918,7 @@ class DuatView extends WatchUi.View {
     }
 
     function resume() {
+        mSound.keepWarm();
         mMode = M_PLAY;
         mLastT = 0;
         WatchUi.requestUpdate();
@@ -823,6 +931,7 @@ class DuatView extends WatchUi.View {
         else if (mSel == 2) { openControls(); }
         else if (mSel == 3) { setDetail((mDetail + 1) % 3); }
         else if (mSel == 4) { w.mVibe = !w.mVibe; }
+        else if (mSel == 5) { mSound.toggle(); }
         else { startGame(); }
     }
 

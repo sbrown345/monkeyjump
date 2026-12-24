@@ -1,0 +1,12 @@
+<resources>
+    <audios>
+        <audio id="ShotA" filename="shot_a.wav"/>
+        <audio id="ShotB" filename="shot_b.wav"/>
+        <audio id="Swing" filename="swing.wav"/>
+        <audio id="Door" filename="door.wav"/>
+        <audio id="Kill" filename="kill.wav"/>
+        <audio id="Pickup" filename="pickup.wav"/>
+        <audio id="Hurt" filename="hurt.wav"/>
+        <audio id="Silence" filename="silence.wav"/>
+    </audios>
+</resources>

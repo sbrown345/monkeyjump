@@ -8,7 +8,9 @@ const WALL_TINT_DARK = [0xCFCFCF, 0x949494, 0x626262, 0x3A3A3A];
 const SPR_TINT = [0xFFFFFF, 0xA8A8A8, 0x666666];
 const WEAP_W = 48;
 const NWEAP = 6;
-const ART_STEPS = NKINDS * 2 + NSPR * 2 + NWEAP;
+const RIM_W = 16;
+const RIM_ARGB = [[180, 210, 10, 0], [100, 255, 200, 70]];
+const ART_STEPS = NKINDS * 2 + NSPR * 2 + NWEAP + 2;
 
 const SKIN = 0xB07A50;
 const SKIN_D = 0x7A4A2A;
@@ -22,6 +24,7 @@ class Art {
     var mWall = new [NKINDS * 8];
     var mSpr = new [NSPR * 3];
     var mWeap = new [NWEAP];
+    var mRim = new [2];
     var mStep = 0;
 
     var d;
@@ -50,7 +53,25 @@ class Art {
             return;
         }
         i -= NSPR;
-        mWeap[i] = weapon(i);
+        if (i < NWEAP) { mWeap[i] = weapon(i); return; }
+        i -= NWEAP;
+        mRim[i] = rim(RIM_ARGB[i]);
+    }
+
+    function rim(argb) {
+        var b = canvas(RIM_W, RIM_W, true);
+        var mid = (RIM_W - 1) / 2.0;
+        for (var y = 0; y < RIM_W; y++) {
+            for (var x = 0; x < RIM_W / 2; x++) {
+                var r = Math.sqrt((x - mid) * (x - mid) + (y - mid) * (y - mid)) / mid;
+                var a = ((r - 0.55) * 2.2 * argb[0]).toNumber();
+                if (a <= 0) { continue; }
+                d.setFill(Graphics.createColor(a > argb[0] ? argb[0] : a, argb[1], argb[2], argb[3]));
+                d.fillRectangle(x, y, 1, 1);
+                d.fillRectangle(RIM_W - 1 - x, y, 1, 1);
+            }
+        }
+        return b;
     }
 
     function rnd(n) {
