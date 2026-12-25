@@ -518,7 +518,7 @@ export const EXPERIMENTS: Experiment[] = [
       const latest = readFileSync(log, "utf8").split("#D begin").at(-1) ?? "";
       const watch = dragRows(latest);
       if (!watch.length) return "no #D lines in MJDRAG.TXT yet";
-      const fit = latest.includes("#D done") ? fitDrag(watch) : null;
+      const fit = latest.includes("#D done") ? fitDrag(watch, loadProfile(device).costs.frameMin!.us / 1000) : null;
       const path = join(ROOT, "profiles", `${device}.json`);
       const head: string[] = [];
       if (!fit) head.push("MJ Drag didn't finish, or counted no drag events: profile not changed");

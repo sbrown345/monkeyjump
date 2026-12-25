@@ -13,7 +13,7 @@ const row = (l: string, lp: string, t: string, ms: number, evps: number) =>
 test("a run without loop keys reads as requestUpdate rows and still fits the profile", () => {
   const rows = dragRows(run2);
   expect(rows.map((r) => r.lp)).toEqual(["ru", "ru", "ru"]);
-  const fit = fitDrag(rows)!;
+  const fit = fitDrag(rows, 21.7)!;
   expect(fit["drag.event"]!.us).toBe(Math.round(((162.5 - 39.3) / ((91.1 * 162.5) / 1000)) * 1000));
   expect(fit["drag.moveInterval"]!.us).toBe(Math.round(1e6 / 91.1));
 });
@@ -25,8 +25,18 @@ test("the fit ignores Timer loops and other loads; the verdict reads each dimens
     row("heavy", "t100", "off", 100, 0), row("heavy", "t100", "wiggle", 100, 90), row("heavy", "t100", "still", 100, 10),
   ].join("\n");
   const rows = dragRows(log);
-  expect(fitDrag(rows)!["drag.event"]!.note).toContain("over 1 rows (heavy frames, requestUpdate loop, wiggle)");
+  expect(fitDrag(rows, 21.7)!["drag.event"]!.note).toContain("over 1 rows (heavy frames, requestUpdate loop, wiggle)");
   const report = dragReport(rows, []);
   expect(report).toContain("fewer: a long frame drops or merges events");
   expect(report).toContain("less: a Timer loop's idle time absorbs events");
+});
+
+test("a watch whose display hides the heavy frames is fitted from the long ones", () => {
+  const rows = dragRows([
+    row("heavy", "ru", "off", 38.9, 0), row("heavy", "ru", "fast", 60, 80), row("heavy", "ru", "still", 38.9, 10),
+    row("long", "ru", "off", 100, 0), row("long", "ru", "fast", 150, 50), row("long", "ru", "still", 105, 8),
+  ].join("\n"));
+  const fit = fitDrag(rows, 38.9)!;
+  expect(fit["drag.event"]!.us).toBe(Math.round(((150 - 100) / ((50 * 150) / 1000)) * 1000));
+  expect(fit["drag.stillInterval"]!.us).toBe(125_000);
 });

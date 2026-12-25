@@ -50,20 +50,24 @@ function msPerEvent(watch: DragRow[], row: DragRow): number {
   return off && rate > 0 ? (row.ms - off.ms) / ((rate * row.ms) / 1000) : NaN;
 }
 
-const FIT_FROM = { l: "heavy", lp: "ru" };
+const FIT_LOADS = ["heavy", "long"], FIT_LOOP = "ru", CLEAR_OF_FLOOR = 1.05;
 
 // A light frame partly waits for the display, and the watch runs drag events
-// in that wait, which mj doesn't model. The heavy requestUpdate rows are CPU
-// work back to back, as in a game, and every MJ Drag run has them.
-export function fitDrag(watch: DragRow[]): Record<string, Cost> | null {
-  const rows = watch.filter((r) => r.l === FIT_FROM.l && r.lp === FIT_FROM.lp);
+// in that wait, which mj doesn't model. These requestUpdate rows are CPU work
+// back to back, as in a game. A slower display hides the heavy ones in the wait too.
+export function fitDrag(watch: DragRow[], frameMinMs: number): Record<string, Cost> | null {
+  const load = FIT_LOADS.find((l) => {
+    const off = watch.filter((r) => r.l === l && r.lp === FIT_LOOP && r.t === "off");
+    return off.length > 0 && off.every((r) => r.ms > frameMinMs * CLEAR_OF_FLOOR);
+  });
+  const rows = watch.filter((r) => r.l === load && r.lp === FIT_LOOP);
   const counted = (t: string) => rows.filter((r) => r.t === t && r.evps > 0).map((r) => r.evps);
   const touches = [...new Set(rows.map((r) => r.t))].filter(moving).filter((t) => counted(t).length);
   const perEvent = rows.filter((r) => moving(r.t)).map((r) => msPerEvent(watch, r)).filter((v) => !Number.isNaN(v));
   if (!touches.length || !perEvent.length || !counted("still").length) return null;
   const fastest = touches.map((t) => ({ t, rate: mean(counted(t)) })).sort((a, b) => b.rate - a.rate)[0]!;
   const still = mean(counted("still"));
-  const from = `${FIT_FROM.l} frames, requestUpdate loop`;
+  const from = `${load} frames, requestUpdate loop`;
   const note = `MJ Drag, read ${new Date().toISOString().slice(0, 10)}`;
   return {
     "drag.event": { us: Math.round(mean(perEvent) * 1000), source: "watch", note: `${note}: mean over ${perEvent.length} rows (${from}, ${touches.join(", ")}) of (frame ms dragging - frame ms off) / events in a frame; ${perEvent.map((v) => v.toFixed(2)).join(", ")} ms` },
