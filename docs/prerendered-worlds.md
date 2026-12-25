@@ -6,7 +6,7 @@ We took ten old ways to draw a 3D world and ten effects, changed each to suit th
 
 ![Twelve round watch screens: a tunnel with a burning ghost, a crypt, a brick shaft, a tower at night, a village, mountains, a tiny planet, a city, a doorway, a wet street, a scorched floor and a lantern.](../assets/curios.webp)
 
-[Watch all twelve (MP4, 54 seconds)](../assets/curios.mp4)
+[Watch all twelve (MP4, 56 seconds)](../assets/curios.mp4)
 
 **The frame rates here are predictions.** `mj` works them out from timings taken on a real fēnix 9 Pro 51 mm with firmware 8.26, for the release build. Curios itself hasn't run on a watch yet. The screen can't show more than 46 frames a second, so 46 means "as fast as it goes".
 
@@ -36,11 +36,13 @@ We took ten old ways to draw a 3D world and ten effects, changed each to suit th
 
 <img src="../assets/curios/sonar.webp" width="230" alt="Walking down a lamp-lit stone corridor. A ghost burns away, then the light goes out and a blue wave of sound runs down the walls.">
 
-A corridor is the same short piece again and again. Blender photographs one piece from 32 distances, a quarter of a cell apart. The watch draws seven or eight of them from back to front, each a little larger than the last, and nudges the far ones sideways so that the corridor bends.
+A corridor is the same short piece again and again. Blender photographs one piece from 42 distances. The watch draws seven of them from back to front, each a little larger than the last, and nudges the far ones sideways so that the corridor bends.
 
 **Old idea:** the tunnel in early dungeon crawlers. **What's new:** each pixel's number says how deep in the piece it lies as well as its colour. One list of 256 colours can then light the near end and leave the far end dark.
 
-- **Limit:** you look straight ahead. Turning a corner needs its own set of pictures.
+**Space the photographs by how far a wall jumps, not evenly.** Between two photographs the watch zooms one, which is slightly wrong, and the next one puts it right with a jump. Our first try had 32 photographs a quarter of a cell apart. The nearest walls jumped 20 pixels four times a second, and the walk looked jerky even at 46 fps. Now they stand close together near you and far apart in the distance, so no wall jumps more than 4 pixels. [distances.py](../demos/curios/art/distances.py) works out where they go.
+
+- **Limit:** you look straight ahead. Turning a corner needs its own set of pictures. Three kinds of piece take 4.4 MB of graphics memory and about 2.5 seconds to load.
 - **Code:** `Rings` in [Tunnel.mc](../demos/curios/source/Tunnel.mc)
 
 ### 2. Depth in a palette
@@ -118,9 +120,9 @@ Seven kinds of block were photographed from sixteen directions, always from the 
 
 <img src="../assets/curios/doorway.webp" width="230" alt="A walk down a corridor towards an arch, through which a moonlit hall grows until it fills the screen.">
 
-The next room is a photograph hung in the doorway. There are four, taken from different distances, and the watch shows the one nearest to where you stand. The room seems to open up as you approach.
+The next room is a photograph hung in the doorway, cut by depth into four layers. Each layer grows at its own speed as you walk: the near columns quickly, the moon hardly at all. So the room opens up as you approach, and nothing is ever swapped. An earlier version changed between four whole photographs, and every change showed.
 
-- **Limit:** the change from one photograph to the next shows if you look for it. The last one is stretched when you step inside, so cut to the real room there.
+- **Limit:** you see the room from the doorway only. Cut to the real room when you step inside.
 - **Code:** `Doorways` in [Tunnel.mc](../demos/curios/source/Tunnel.mc)
 
 ### 10. Houses that turn to face you
@@ -175,6 +177,6 @@ Building it also turned up a fault in `mj`. A picture made of numbers keeps them
 2. **Work palettes out on the computer.** Mixing 248 colours on the watch takes about 20 ms. Loading a finished list takes nothing during play.
 3. **Cut off empty space.** Trimming the blank top off each block made the city faster.
 4. **Smooth only what is stretched.** A distant card looks better without smoothing, and costs less.
-5. **Free one scene before loading the next.** Curios never uses more than 2.2 of the 8 MB of graphics memory.
+5. **Free one scene before loading the next.** Curios never uses more than 4.5 of the 8 MB of graphics memory.
 
 To see any of these taken apart, open Curios with [DevTools](../demos/curios/README.md#see-how-each-one-works).

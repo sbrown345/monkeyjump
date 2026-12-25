@@ -10,6 +10,9 @@ from pathlib import Path
 import bpy
 from mathutils import Matrix, Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from distances import HALF, HALL_CUTS, HALL_FROM, HALL_SIDES, RINGS
+
 RAW = Path(__file__).resolve().parents[3] / "out/curios/raw"
 MATERIALS = {}
 
@@ -175,7 +178,7 @@ def masonry(y0, x, facing, stone, rows=6, tall=1.2):
 
 
 def tunnel():
-    """A corridor cell of three kinds, seen from every quarter cell of distance."""
+    """A corridor cell of three kinds, seen from every distance in RINGS."""
     for kind in ("plain", "gate", "niche"):
         fresh(40, (0.5, 0.55, 0.65), 0.25)
         stone = [mat("s0", (0.50, 0.48, 0.45)), mat("s1", (0.42, 0.42, 0.42)), mat("s2", (0.56, 0.52, 0.46))]
@@ -216,13 +219,12 @@ def tunnel():
             rod((0, 0.1, 0.42), 0.006, 0.2, iron)
             ball((0, 0.1, 0.29), 0.05, mat("bulb", (1, 0.62, 0.25), glow=18), 1.3)
             lamp((0, 0.02, 0.24), 14, (1, 0.6, 0.25), 0.05)
-        for step in range(-3, 29):
-            near = step / 4
-            fov = 90 if near < 0.6 else 2 * math.degrees(math.atan(0.6 / near))
-            side = 280 if near < 0.6 else max(24, 2 * round(0.6 / near * 280 / 2))
+        for step, near in enumerate(RINGS):
+            fov = 90 if near < HALF else 2 * math.degrees(math.atan(HALF / near))
+            side = 280 if near < HALF else max(24, 2 * round(HALF / near * 280 / 2))
             look((0, -near, 0), (0, 10, 0), fov, clip=(max(0.03, near), near + 1.2))
-            shoot(f"tunnel-{kind}-{step + 3:02d}", side)
-            depth(f"tunnel-{kind}-{step + 3:02d}", side, (0, 1, 0), 0, 1.2)
+            shoot(f"tunnel-{kind}-{step:02d}", side)
+            depth(f"tunnel-{kind}-{step:02d}", side, (0, 1, 0), 0, 1.2)
 
 
 def crypt():
@@ -533,7 +535,7 @@ def city():
 
 
 def vistas():
-    """Three halls, each photographed from five distances in front of its doorway."""
+    """Three halls, each cut by depth into layers, all photographed from one spot in front of the doorway."""
     for hall in range(3):
         fresh(128, ((0.4, 0.55, 1), (1, 0.6, 0.35), (0.3, 0.8, 0.7))[hall], 0.35)
         stone, gold = mat("s", ((0.62, 0.62, 0.68), (0.72, 0.56, 0.4), (0.4, 0.5, 0.48))[hall]), mat("gold", (0.9, 0.66, 0.25), 0.3, 1)
@@ -563,9 +565,9 @@ def vistas():
                 a = i / 14 * math.tau
                 box((1.1 * math.cos(a), 8 + 1.1 * math.sin(a), 0.4 + 0.35 * math.sin(a * 3)), (0.16, 0.16, 2.1), gold, 0.03, a)
         lamp((3, 2, 5), 220, (1, 0.95, 0.9), 0.5)
-        for k, near in enumerate((0.75, 1.5, 3.0, 5.0)):
-            look((0, -near, 0), (0, 10, 0), 2 * math.degrees(math.atan(0.42 / near)) if near > 1 else 2 * math.degrees(math.atan(0.5 / near)), clip=(near, 200))
-            shoot(f"vista-{hall}-{k}", (320, 240, 128, 80)[k])
+        for k, (near, far) in enumerate(HALL_CUTS):
+            look((0, -HALL_FROM, 0), (0, 10, 0), 90, clip=(HALL_FROM + near, HALL_FROM + far))
+            shoot(f"hall-{hall}-{k}", HALL_SIDES[k])
 
 
 def plane():

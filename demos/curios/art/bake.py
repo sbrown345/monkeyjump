@@ -13,8 +13,10 @@ from pathlib import Path
 import numba
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 from sklearn.cluster import MiniBatchKMeans
+
+from distances import HALF, HALL_FROM, HALL_MIDDLES, HALL_SIDES, RINGS
 
 ART = Path(__file__).resolve().parent
 APP = ART.parent
@@ -54,6 +56,26 @@ def shades(samples, many):
     pixels = np.concatenate(samples)
     pixels = pixels[rng.permutation(len(pixels))[:60000]]
     return MiniBatchKMeans(many, random_state=1, n_init=3).fit(pixels).cluster_centers_.astype(np.float32)
+
+
+def still_grain(side):
+    """Even noise with no clumps, the same in every picture. Dithering with it holds still where pictures follow one another."""
+    noise = np.random.default_rng(1).random((side, side))
+    for _ in range(12):
+        noise = noise - gaussian_filter(noise, 1.5, mode="wrap")
+        noise = noise.ravel().argsort().argsort().reshape(side, side) / side ** 2
+    return noise
+
+
+GRAIN = still_grain(64)
+
+
+def grained(want, solid, book, amount):
+    high, wide, _ = want.shape
+    y, x = np.mgrid[0:high, 0:wide]
+    middle = 32 - wide // 2
+    noise = (GRAIN[(y + middle) % 64, (x + middle) % 64] - 0.5) * amount
+    return dither((want + noise[..., None]).astype(np.float32), solid, book, 0.0)
 
 
 @numba.njit(cache=True)
@@ -110,8 +132,17 @@ def close_rim(c):
     return np.where(dark[..., None], inner, c)
 
 
+def seal(c, d, solid, near):
+    """The camera sees only 1.2 cells deep, so cracks in the walls came out as holes. Fill all but the far opening from the wall beside them."""
+    side = len(solid)
+    y, x = np.abs(np.mgrid[0:side, 0:side] * 2 - (side - 1)) / side
+    wide = 1 if near < HALF else HALF / near
+    y_by, x_by = distance_transform_edt(~solid, return_distances=False, return_indices=True)
+    return c[y_by, x_by], d[y_by, x_by], solid | (np.maximum(x, y) * wide > HALF / (near + 1.2))
+
+
 def tunnel():
-    kinds, steps = ("plain", "gate", "niche"), 32
+    kinds, steps = ("plain", "gate", "niche"), len(RINGS)
     shots = {}
     for kind in kinds:
         for s in range(steps):
@@ -119,10 +150,11 @@ def tunnel():
             side = max(20, round(w * 233 / 280 / 2) * 2)
             c, solid = load(f"tunnel-{kind}-{s:02d}", (side, side))
             d, _ = load(f"tunnel-{kind}-{s:02d}-depth", (side, side))
-            shots[kind, s] = close_rim(lift(c, 2.2)), solid, np.clip((d[..., 0] * 1.2 * BANDS).astype(int), 0, BANDS - 1)
+            c, d, solid = seal(close_rim(lift(c, 2.2)), d, solid, RINGS[s])
+            shots[kind, s] = c, solid, np.clip((d[..., 0] * 1.2 * BANDS).astype(int), 0, BANDS - 1)
     book = shades([c[solid] for c, solid, _ in shots.values()], SHADES)
     for (kind, s), (c, solid, band) in shots.items():
-        numbered(f"Tunnel_{kind}_{s:02d}", np.where(solid, band * SHADES + 1 + dither(c, solid, book, 0.7), 0))
+        numbered(f"Tunnel_{kind}_{s:02d}", np.where(solid, band * SHADES + 1 + grained(c, solid, book, 0.09), 0))
     base = linear(book)
     glow = np.clip((book[:, 0] - 0.86) * 9, 0, 1)[:, None] * (book[:, :1] > book[:, 2:] + 0.12)
 
@@ -134,7 +166,7 @@ def tunnel():
         return out + [0] * (256 - len(out))
 
     warm = lambda z: (min(1.9, 1.5 / (0.35 + 0.42 * max(z, 0.1) ** 2)), (1.0, 0.8, 0.58))
-    lantern = [table(lambda b: warm((s - 3) / 4 + b / BANDS)) for s in range(steps)]
+    lantern = [table(lambda b: warm(z + b / BANDS)) for z in RINGS]
     cyan, night = (0.35, 0.95, 1.0), (0.3, 0.5, 1.0)
     dim = np.zeros_like(glow)
 
@@ -382,10 +414,17 @@ def planet():
 
 
 def vistas():
-    for h in range(3):
-        for k, side in enumerate((280, 220, 128, 80)):
-            c, solid = load(f"vista-{h}-{k}", (side, side))
-            plain(f"Vista_{h}_{k}", np.where(solid[..., None], lift(c, 2.0), 0.02))
+    """Each layer is trimmed to what its halls fill. The trims go to the app as shares of the whole picture."""
+    boxes = []
+    for k, side in enumerate(HALL_SIDES):
+        layers = [load(f"hall-{h}-{k}") for h in range(3)]
+        full = np.any([solid for _, solid in layers], axis=0)
+        (top, *_, bottom), (left, *_, right) = np.nonzero(full.any(1))[0], np.nonzero(full.any(0))[0]
+        boxes.append([left / side, top / side, (right + 1 - left) / side, (bottom + 1 - top) / side])
+        for h, (c, solid) in enumerate(layers):
+            cut = np.s_[top:bottom + 1, left:right + 1]
+            plain(f"Hall_{h}_{k}", lift(c[cut], 2.0), solid[cut])
+    return boxes
 
 
 def arena():
@@ -440,8 +479,11 @@ def focus():
 if __name__ == "__main__":
     shutil.rmtree(RES, ignore_errors=True)
     RES.mkdir(parents=True)
+    hall_boxes = []
     for make in (tunnel, stalker, crypt, tower, blocks, houses, paths, village, ridges, planet, vistas, arena, focus):
-        make()
+        made = make()
+        if make is vistas:
+            hall_boxes = made
         print(make.__name__, sum(f.stat().st_size for f in RES.iterdir()) // 1024, "KB of PNG so far")
     icon = load("planet", (60, 60))
     plain("Icon", lift(icon[0], 1.5), icon[1], "")
@@ -460,5 +502,8 @@ if __name__ == "__main__":
     for stem, names in sorted(sets.items()):
         if len(names) > 1:
             code += [f"    function {stem.replace('_', '').lower()}() as Array<ResourceId> {{", "        return [" + ", ".join(f"Rez.Drawables.{n}" for n in names) + "] as Array<ResourceId>;", "    }"]
+    listed = lambda values: "[" + ", ".join(str(float(v)) for v in values) + "] as Array<Float>;"
+    code += [f"    const RING_AWAY = {listed(RINGS)}", f"    const HALL_FROM = {HALL_FROM};", f"    const HALL_MIDDLES = {listed(HALL_MIDDLES)}",
+             "    const HALL_BOXES = [" + ", ".join("[" + ", ".join(f"{v:.4f}" for v in box) + "]" for box in hall_boxes) + "] as Array<Array<Float>>;"]
     (APP / "source/Baked.mc").write_text("\n".join(code + ["}", ""]))
     print({k: len(v) for k, v in books.items()})

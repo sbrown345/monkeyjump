@@ -2,21 +2,22 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 
-const RINGS = 7;
-const STEPS_PER_CELL = 4;
-const FIRST_STEP = 3;
+const RINGS = 6;
+const BEND_GAPS_FROM = 1.8;
+const SPOTS_PER_CELL = 32;
 const CELL_HALF = 0.6;
 const PLAIN = 0;
 const GATE = 1;
 const NICHE = 2;
 
-// A corridor made of ready-made rings, each a cell deep, photographed at quarter-cell distances.
+// A corridor made of ready-made rings, each a cell deep. The nearer the ring, the closer together its pictures were taken.
 class Rings {
     var focal as Float;
     var pictures as Array<Array<Graphics.BufferedBitmap>>;
     var glow as Array<Array<Number>>;
     var bend as Float = 0.0;
     private var mMiddle as Float;
+    private var mStepAt as Array<Number>;
 
     function initialize(wide as Number, kinds as Array<Array<ResourceId>>) {
         focal = wide / 2.0;
@@ -28,26 +29,50 @@ class Rings {
             for (var s = 0; s < ring.size(); s++) { ring[s] = Kit.numbered(kinds[k][s], glow[s]); }
             pictures[k] = ring;
         }
+        var steps = Baked.RING_AWAY;
+        var last = steps.size() - 1;
+        var spots = ((steps[last] - steps[0]) * SPOTS_PER_CELL).toNumber();
+        mStepAt = new Array<Number>[spots];
+        var step = 0;
+        for (var i = 0; i < spots; i++) {
+            while (steps[step] < steps[0] + i / SPOTS_PER_CELL.toFloat()) { step++; }
+            mStepAt[i] = step;
+        }
     }
 
     function shift(away as Float) as Float { return bend * away * away; }
 
     function draw(dc as Graphics.Dc, kind as Number, away as Float, palette as Number) as Void {
-        var step = (away * STEPS_PER_CELL + FIRST_STEP + 0.5).toNumber();
+        var steps = Baked.RING_AWAY;
+        var spot = ((away - steps[0]) * SPOTS_PER_CELL).toNumber();
+        if (away < steps[0] || spot >= mStepAt.size()) { return; }
+        var step = mStepAt[spot];
+        while (steps[step] < away) { step++; }
+        // Always a picture from a little further back, so it only ever grows. A ring that runs off the screen grows from the screen's edge.
+        var from = steps[step];
+        var half = CELL_HALF / away * focal + 1;
+        if (away < CELL_HALF) {
+            half = focal * (from + CELL_HALF - away) / (from < CELL_HALF ? CELL_HALF : from) + 1;
+        }
         var ring = pictures[kind];
-        if (step < 1 || step >= ring.size()) { return; }
-        var from = (step - FIRST_STEP) / STEPS_PER_CELL.toFloat();
-        // Close up the picture ends at the screen's edge, so it zooms round the middle of the cell instead of its front.
-        var half = from < CELL_HALF ? focal * (from + CELL_HALF) / (away + CELL_HALF) * 1.12 : CELL_HALF / away * focal + 1;
         var picture = ring[step];
         picture.setPalette(glow[palette < 0 ? step : palette]);
         var side = (half * 2).toNumber();
-        dc.drawScaledBitmap((mMiddle + shift(away) - half).toNumber(), (mMiddle - half).toNumber(), side, side, picture);
+        var middle = mMiddle + shift(away);
+        var top = (mMiddle - half).toNumber();
+        if (away > BEND_GAPS_FROM && bend != 0) {
+            var inLineWithNearer = mMiddle + shift(away - 1);
+            var split = middle.toNumber();
+            var wide = (mMiddle * 2).toNumber();
+            if (bend > 0) { dc.setClip(0, 0, split, wide); } else { dc.setClip(split, 0, wide - split, wide); }
+            dc.drawScaledBitmap((inLineWithNearer - half).toNumber(), top, side, side, picture);
+            dc.clearClip();
+        }
+        dc.drawScaledBitmap((middle - half).toNumber(), top, side, side, picture);
     }
 }
 
-const SONAR_FIRST = 32;
-const SONAR_LAST = 56;
+const SONAR_STEPS = 24;
 const SONAR_SPEED = 26.0;
 const SONAR_AGAIN = 34.0;
 const BANDS = 8;
@@ -117,9 +142,8 @@ class Tunnel extends Curio {
             }
             var palette = -1;
             if (!mLantern) {
-                palette = SONAR_FIRST + 1 + (mWave - away * BANDS).toNumber();
-                if (palette < SONAR_FIRST) { palette = SONAR_FIRST; }
-                if (palette > SONAR_LAST) { palette = SONAR_LAST; }
+                var wave = 1 + (mWave - away * BANDS).toNumber();
+                palette = Baked.RING_AWAY.size() + (wave < 0 ? 0 : wave > SONAR_STEPS ? SONAR_STEPS : wave);
             }
             mRings.draw(dc, kind(cell + i), away, palette);
         }
@@ -153,15 +177,13 @@ class Tunnel extends Curio {
     }
 }
 
-const VISTA_NEAR = [0.75, 1.5, 3.0, 5.0] as Array<Float>;
-const APERTURE = 0.5;
 const HALLS = 3;
 const START_AWAY = 6.5;
 
-// The corridor ends in an arch, and the arch shows a picture of the hall behind it taken from about this far back.
+// The corridor ends in an arch. The hall behind it is four pictures cut by depth, each growing as fast as things that deep should.
 class Doorways extends Curio {
     private var mRings as Rings;
-    private var mViews as Array<Array<Graphics.BufferedBitmap>>;
+    private var mLayers as Array<Graphics.BufferedBitmap>;
     private var mLook as Looks = Kit.looks();
     private var mHall as Number = 0;
     private var mAway as Float = START_AWAY;
@@ -170,15 +192,13 @@ class Doorways extends Curio {
     function initialize(wide as Number, high as Number) {
         Curio.initialize(wide, high);
         mRings = new Rings(wide, [Baked.tunnelplain(), Baked.tunnelgate()]);
-        mViews = [
-            Kit.cutouts(Baked.vista0(), Graphics.ALPHA_BLENDING_PARTIAL),
-            Kit.cutouts(Baked.vista1(), Graphics.ALPHA_BLENDING_PARTIAL),
-            Kit.cutouts(Baked.vista2(), Graphics.ALPHA_BLENDING_PARTIAL)
-        ];
+        mLayers = Kit.cutouts(Baked.hall0(), Graphics.ALPHA_BLENDING_PARTIAL);
     }
 
     function press() as Void {
         mHall = (mHall + 1) % HALLS;
+        mLayers = [];
+        mLayers = Kit.cutouts(mHall == 0 ? Baked.hall0() : mHall == 1 ? Baked.hall1() : Baked.hall2(), Graphics.ALPHA_BLENDING_PARTIAL);
         mAway = START_AWAY;
         mInside = 0.0;
     }
@@ -195,13 +215,20 @@ class Doorways extends Curio {
     function draw(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        var views = mViews[mHall];
-        var best = 0;
-        while (best < views.size() - 1 && mAway > (VISTA_NEAR[best] + VISTA_NEAR[best + 1]) / 2) { best++; }
-        var half = APERTURE / mAway * mRings.focal * (1 + mInside * 0.06);
-        var sway = (Math.sin(time * 1.3) * 0.02 / mAway * mRings.focal).toFloat();
-        var fade = mInside > 1.2 ? (1.6 - mInside) / 0.4 : 1.0;
-        Kit.put(dc, views[best], mLook, w / 2 - half + sway, h / 2 - half * 1.05, half * 2, half * 2, Kit.grey(fade));
+        var fade = Kit.grey(mInside > 1.2 ? (1.6 - mInside) / 0.4 : 1.0);
+        var at = mAway - mInside * 0.3;
+        var sway = Math.sin(time * 1.3).toFloat() * 0.02 * mRings.focal;
+        if (mInside == 0) {
+            var open = (CELL_HALF / mAway * mRings.focal).toNumber() + 1;
+            dc.setClip(w / 2 - open, h / 2 - open, open * 2, open * 2);
+        }
+        for (var i = mLayers.size() - 1; i >= 0; i--) {
+            var away = at + Baked.HALL_MIDDLES[i];
+            var half = mRings.focal * (Baked.HALL_FROM + Baked.HALL_MIDDLES[i]) / away + 1;
+            var box = Baked.HALL_BOXES[i];
+            Kit.put(dc, mLayers[i], mLook, w / 2 - half + sway / away + box[0] * half * 2, h / 2 - half + box[1] * half * 2, box[2] * half * 2, box[3] * half * 2, fade);
+        }
+        dc.clearClip();
         if (mInside > 0) { return; }
         var last = Math.floor(mAway).toNumber() + 1;
         for (var i = last; i >= 0; i--) {

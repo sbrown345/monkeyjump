@@ -31,7 +31,7 @@ UP and DOWN change curio. A tap does the same as START, except that it changes l
 bun src/cli.ts web demos/curios out/curios.html --build --debug
 ```
 
-Open the page and press **DevTools**. The tab called **The trick** takes the curio on the watch apart, using its own pictures: the 32 pictures of a corridor and which are in use, the crypt's near half, the rays through the level, the village laid flat, the sixteen sides of a block.
+Open the page and press **DevTools**. The tab called **The trick** takes the curio on the watch apart, using its own pictures: the 42 pictures of a corridor and which are in use, the four layers of a hall, the crypt's near half, the rays through the level, the village laid flat, the sixteen sides of a block.
 
 ## Build
 

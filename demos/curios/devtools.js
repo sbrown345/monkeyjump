@@ -46,11 +46,12 @@ function sheet(ctx, px, pictures, used, x, y, across, wide, tall) {
 
 const wrap = (value, size) => ((value % size) + size) % size;
 
-function tunnel(ctx, px, curio) {
+function tunnel(ctx, px, curio, { RING_AWAY }) {
   const { mRings: { pictures }, mAt: at, mThing: thing, mLantern: lantern, mWave: wave } = curio;
   const first = Math.floor(at), part = at - first, near = 40, unit = 96;
   say(ctx, px, `From the side. Each block is one ready-made ring, lit by a palette ${lantern ? "for its distance" : "that the sound wave picks"}.`, 20, 62);
-  for (let i = 0; i <= 7; i++) {
+  const shown = [0, 1, 2, 3, 4, 5, 6].map((i) => RING_AWAY.findIndex((away) => away >= i - part));
+  for (let i = 0; i <= 6; i++) {
     const x = near + (i - part) * unit, gate = (first + i) % 4 === 0;
     ctx.fillStyle = lantern ? `hsl(32 55% ${Math.max(8, 52 - i * 7)}%)` : "#16303a";
     ctx.fillRect(Math.max(20, x), 90, unit - 4, 90);
@@ -60,8 +61,8 @@ function tunnel(ctx, px, curio) {
   dot(ctx, near + thing * unit, 160, 8, "#ff5b4f");
   dot(ctx, near, 160, 8, LIT);
   say(ctx, px, "you", near - 12, 200, LIT);
-  say(ctx, px, "The 32 pictures of a plain ring, a quarter of a cell apart. Framed: on show now.", 20, 236);
-  sheet(ctx, px, pictures[0], (s) => Array.from({ length: 8 }, (_, i) => Math.floor((i - part) * 4 + 3.5)).includes(s), 20, 250, 8, 88, 80);
+  say(ctx, px, `The ${pictures[0].length} pictures of a plain ring, closest together where walls move fastest. Framed: on show now.`, 20, 236);
+  sheet(ctx, px, pictures[0], (s) => shown.includes(s), 20, 250, 9, 78, 60);
 }
 
 function crypt(ctx, px, curio) {
@@ -168,17 +169,17 @@ function city(ctx, px, curio) {
   dot(ctx, 20 + wrap(curio.mX, 12) * 17, 384 + wrap(curio.mY, 12) * 17, 5, LIT);
 }
 
-function doorways(ctx, px, curio) {
-  const near = [0.75, 1.5, 3, 5], away = curio.mAway;
-  const best = near.reduce((a, d, i) => (i < 3 && away > (d + near[i + 1]) / 2 ? i + 1 : a), 0);
-  say(ctx, px, `You are ${away.toFixed(1)} cells from the arch. Framed: the photograph taken from nearest to there.`, 20, 62);
-  curio.mViews.forEach((set, hall) => {
-    set.forEach((picture, k) => {
-      const x = 20 + k * 194, y = 76 + hall * 172;
-      ctx.drawImage(picture, x, y, 164, 164);
-      if (hall === curio.mHall && k === best) frame(ctx, px, x, y, 164, 164);
-      if (hall === 0) say(ctx, px, `from ${near[k]}`, x + 6, y + 18, INK);
-    });
+const HALL_FROM = 0.52;
+
+function doorways(ctx, px, curio, { HALL_MIDDLES }) {
+  const away = Math.max(HALL_FROM, curio.mAway);
+  say(ctx, px, `You are ${away.toFixed(1)} cells from the arch. The hall is four pictures, cut by depth.`, 20, 62);
+  curio.mLayers.forEach((picture, k) => {
+    const x = 20 + (k % 2) * 390, y = 84 + Math.floor(k / 2) * 250;
+    back(ctx, x, y, 370, 210);
+    const fit = Math.min(370 / picture.width, 210 / picture.height);
+    ctx.drawImage(picture, x + (370 - picture.width * fit) / 2, y + (210 - picture.height * fit) / 2, picture.width * fit, picture.height * fit);
+    say(ctx, px, `${HALL_MIDDLES[k].toFixed(1)} cells past the arch: drawn at ${((HALL_FROM + HALL_MIDDLES[k]) / (away + HALL_MIDDLES[k])).toFixed(2)} of full size`, x, y + 230, INK);
   });
 }
 
@@ -228,12 +229,12 @@ const TRICKS = [
 export default [{
   name: "The trick",
   size: ({ view }) => (view.mCurio ? [WIDE, TALL] : null),
-  draw(ctx, { view }, px) {
+  draw(ctx, { view, module }, px) {
     const [title, show] = TRICKS[view.mAt];
     ctx.fillStyle = "#17141a";
     ctx.fillRect(0, 0, WIDE, TALL);
     say(ctx, px, title, 20, 32, INK, true);
     ctx.imageSmoothingEnabled = true;
-    show(ctx, px, view.mCurio);
+    show(ctx, px, view.mCurio, module("Baked"));
   },
 }];
