@@ -215,4 +215,6 @@ The watches take turns running 5 ms of watch time, always in the same order, so 
 - A slave that finds no master within `searchTimeoutLowPriority` plus `searchTimeoutHighPriority` (units of 2.5 s; ANT's defaults, 2 and 10, when unset) hears `EVENT_RX_SEARCH_TIMEOUT` and then `EVENT_CHANNEL_CLOSED`. A paired slave that misses its master hears `EVENT_RX_FAIL`, and after 8 misses `EVENT_RX_FAIL_GO_TO_SEARCH`.
 - A burst arrives whole in the next slot, with `onTransmitComplete`, or with `onTransmitFail` when no slave is listening.
 
+On a real watch, airplane mode switches ANT off without telling the app: `open()` still returned true on a fenix 9 Pro (firmware 8.26), and then no event came, not even `EVENT_TX` or a search timeout. The simulator doesn't have airplane mode.
+
 Without `--peer`, a channel reaches no one, and the simulator warns once. Real sensors, encryption and shared channels aren't simulated, and `relaunch`, `checkpoint` and `restore` don't work in a run with peers.

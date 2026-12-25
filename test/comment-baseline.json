@@ -99,7 +99,7 @@
     "demos/switchback/source/Sound.mc": 11,
     "demos/switchback/source/Track.mc": 11,
     "demos/switchback/state.ts": 2,
-    "demos/tictactoe/source/GameChannel.mc": 1,
+    "demos/tictactoe/source/GameChannel.mc": 2,
     "demos/tictactoe/source/TicTacToeDelegate.mc": 1,
     "demos/tilewind-3d/source/App.mc": 8,
     "demos/tilewind-3d/source/Baked.mc": 5,

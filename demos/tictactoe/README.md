@@ -7,7 +7,9 @@ Noughts and crosses for two watches over ANT. One watch hosts and plays X; the o
 ![Both watches at the end of a game: X has won along the diagonal, and the other watch says you lose](../../assets/demos/tictactoe.webp)
 
 > [!WARNING]
-> This has only been played on simulated watches. Nobody has tried it on two real ones.
+> Turn airplane mode off on both watches. It switches the ANT radio off, and an app isn't told: the channel still opens, then nothing arrives. When the radio stays silent, the game says "no radio" and "airplane mode on?".
+
+Two real watches have played it: a fenix 9 Pro (firmware 8.26) hosted and a fenix 7X (22.06) joined. The 7X's eight moves reached the host's board and came back in 274 to 461 ms, 386 ms on average, and no send failed.
 
 ## What to read
 

@@ -1,10 +1,14 @@
 import Toybox.Ant;
 import Toybox.Lang;
+import Toybox.System;
 
 const DEVICE_TYPE = 77;
 const TRANSMISSION_TYPE = 1;
 const FREQUENCY = 66;
 const PERIOD_4_HZ = 8192;
+const SEARCH_10_S = 4;
+const HOST_SILENCE_MS = 2000;
+const GUEST_SILENCE_MS = 13000;
 
 const MSG_BOARD = 84;
 const MSG_JOIN = 74;
@@ -16,6 +20,9 @@ const MSG_MOVE = 77;
 class GameChannel extends Ant.GenericChannel {
     var mView as TicTacToeView;
     var mHost as Boolean;
+    var mOpenedMs as Number = 0;
+    var mHeard as Number = 0;
+    var mStopped as Boolean = false;
 
     function initialize(view as TicTacToeView, host as Boolean, deviceNumber as Number) {
         mView = view;
@@ -27,13 +34,27 @@ class GameChannel extends Ant.GenericChannel {
             :deviceType => DEVICE_TYPE,
             :transmissionType => TRANSMISSION_TYPE,
             :messagePeriod => PERIOD_4_HZ,
-            :radioFrequency => FREQUENCY
+            :radioFrequency => FREQUENCY,
+            :searchTimeoutLowPriority => SEARCH_10_S,
+            :searchTimeoutHighPriority => 0
         }));
         openChannel();
     }
 
     function openChannel() as Void {
+        mOpenedMs = System.getTimer();
         mView.log("open " + GenericChannel.open());
+    }
+
+    // In airplane mode a fenix 9 Pro (firmware 8.26) still returns true from
+    // open(), then reports nothing: no sent broadcast and no search timeout.
+    function isSilent() as Boolean {
+        return mHeard == 0 && System.getTimer() - mOpenedMs > (mHost ? HOST_SILENCE_MS : GUEST_SILENCE_MS);
+    }
+
+    function stop() as Void {
+        mStopped = true;
+        GenericChannel.release();
     }
 
     function send(payload as Array<Number>, acknowledged as Boolean) as Void {
@@ -47,7 +68,14 @@ class GameChannel extends Ant.GenericChannel {
     }
 
     function onMessage(msg as Ant.Message) as Void {
+        if (mStopped) {
+            return;
+        }
         var p = msg.getPayload();
+        mHeard++;
+        if (mHeard <= 3) {
+            mView.log("heard id " + msg.messageId + " " + p);
+        }
         if (msg.messageId == Ant.MSG_ID_CHANNEL_RESPONSE_EVENT) {
             if (p[0] == Ant.MSG_ID_RF_EVENT) {
                 mView.onRadioEvent(p[1]);

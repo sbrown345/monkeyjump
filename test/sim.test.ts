@@ -470,7 +470,7 @@ describe("complications fixture", () => {
 
 describe("ANT between watches", () => {
   const lines = (s: Session) => s.sim.log.map((l) => l.text);
-  const gameLines = (s: Session) => lines(s).filter((l) => !/^(open|sent|missed|radio event) /.test(l));
+  const gameLines = (s: Session) => lines(s).filter((l) => !/^(open|sent|missed|radio event|heard id) /.test(l));
 
   test("a peer redraw changes the right side of the recording while the first watch is idle", async () => {
     const prg = prgOf("demos/tictactoe");
@@ -532,10 +532,24 @@ describe("ANT between watches", () => {
     expect(gameLines(s)).toEqual(["hosting", "O joined", "O joined"]);
   }, 60_000);
 
+  test("a host whose radio reports nothing asks about airplane mode", () => {
+    const s = new Session(prgOf("demos/tictactoe"));
+    s.start();
+    s.run("wait 500ms; press enter");
+    const view = s.sim.views.at(-1)!.view, field = (name: string) => s.sim.vm.idOf(name);
+    const channel = view.f.get(field("mChannel")) as typeof view;
+    channel.f.set(field("mStopped"), true);
+    s.run("wait 2900ms");
+    expect(view.f.get(field("mRadioOff"))).toBe(true);
+    expect(lines(s)).toContain("radio silent, try 2");
+    s.run("wait 2s");
+    expect(view.f.get(field("mRadioOff"))).toBe(false);
+  }, 60_000);
+
   test("a guest with no host gives up when its search times out", () => {
     const s = new Session(prgOf("demos/tictactoe"));
     s.start();
-    s.run("wait 500ms; press down; wait 29s");
+    s.run("wait 500ms; press down; wait 9s");
     expect(gameLines(s)).toEqual(["joining"]);
     s.run("wait 2s");
     expect(gameLines(s)).toEqual(["joining", "no game found"]);

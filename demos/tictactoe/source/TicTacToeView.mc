@@ -3,6 +3,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 const EMPTY = 0;
@@ -25,6 +26,10 @@ class TicTacToeView extends WatchUi.View {
     var mAskedMs as Number = 0;
     var mNote as String = "";
     var mSent as Number = 0;
+    var mTry as Number = 1;
+    var mRadioOff as Boolean = false;
+    var mNumber as Number = 0;
+    var mWatchdog as Timer.Timer = new Timer.Timer();
     var mMissed as Number = 0;
 
     function initialize() {
@@ -40,8 +45,10 @@ class TicTacToeView extends WatchUi.View {
     function host() as Void {
         mMe = X;
         mNote = "waiting for O";
-        mChannel = new GameChannel(self, true, 1 + Math.rand() % 65000);
+        mNumber = 1 + Math.rand() % 65000;
+        mChannel = new GameChannel(self, true, mNumber);
         broadcast();
+        mWatchdog.start(method(:checkRadio), 1000, true);
         log("hosting");
         WatchUi.requestUpdate();
     }
@@ -50,7 +57,25 @@ class TicTacToeView extends WatchUi.View {
         mMe = O;
         mNote = "looking for a game";
         mChannel = new GameChannel(self, false, 0);
+        mWatchdog.start(method(:checkRadio), 1000, true);
         log("joining");
+        WatchUi.requestUpdate();
+    }
+
+    function checkRadio() as Void {
+        if (mChannel.mHeard > 0) {
+            mWatchdog.stop();
+            mRadioOff = false;
+        } else if (mChannel.isSilent()) {
+            mTry++;
+            mRadioOff = true;
+            log("radio silent, try " + mTry);
+            mChannel.stop();
+            mChannel = new GameChannel(self, mMe == X, mNumber);
+            if (mMe == X) {
+                broadcast();
+            }
+        }
         WatchUi.requestUpdate();
     }
 
@@ -249,6 +274,9 @@ class TicTacToeView extends WatchUi.View {
         if (mMe == EMPTY) {
             return "Tic-tac-toe";
         }
+        if (mRadioOff) {
+            return "no radio";
+        }
         if (mNote.length() > 0) {
             return mNote;
         }
@@ -302,10 +330,14 @@ class TicTacToeView extends WatchUi.View {
         }
         dc.setPenWidth(1);
         dc.setColor(mMe == X ? 0x55AAFF : 0xFFAA00, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, y0 + 3 * c + 12, Graphics.FONT_XTINY, mMe == X ? "you are X" : "you are O", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(w / 2, y0 + 3 * c + 12, Graphics.FONT_XTINY, mRadioOff ? "airplane mode on?" : mMe == X ? "you are X" : "you are O", Graphics.TEXT_JUSTIFY_CENTER);
         if (!mLinked) {
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, y0 + 3 * c + 12 + dc.getFontHeight(Graphics.FONT_XTINY), Graphics.FONT_XTINY, "BACK to leave", Graphics.TEXT_JUSTIFY_CENTER);
+        }
+        if (DIAGNOSTICS) {
+            dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, h / 40, Graphics.FONT_XTINY, "try " + mTry + " got " + mChannel.mHeard, Graphics.TEXT_JUSTIFY_CENTER);
         }
     }
 }
