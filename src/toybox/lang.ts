@@ -623,13 +623,14 @@ function installStringUtil(vm: VM) {
     return null;
   });
   const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
+  const textOf = (resizable: Uint8Array) => utf8.decode(resizable.slice());
   const bytesOf = (v: Value): Uint8Array => {
     if (v instanceof Uint8Array) return v;
     if (Array.isArray(v)) return Uint8Array.from(v.map((x) => toNum(x) & 255));
     throw new VmError("Unexpected Type Error", "expected a ByteArray");
   };
   vm.defFns(su, {
-    utf8ArrayToString: (_vm, _self, a) => utf8.decode(bytesOf(arg(a, 0))),
+    utf8ArrayToString: (_vm, _self, a) => textOf(bytesOf(arg(a, 0))),
     charArrayToString: (_vm, _self, a) => ((arg(a, 0) as Value[]) ?? []).map((c) => (c instanceof MChar ? String.fromCodePoint(c.c) : "")).join(""),
     encodeBase64: (vm, _self, a) => Buffer.from(vm.str(arg(a, 0)), "utf8").toString("base64"),
     convertEncodedString: (vm, _self, a) => {
@@ -650,7 +651,7 @@ function installStringUtil(vm: VM) {
       if (to === REP_BYTES) return newBytes(bytes);
       if (to === REP_BASE64) return Buffer.from(bytes).toString("base64");
       if (to === REP_HEX) return Buffer.from(bytes).toString("hex");
-      return utf8.decode(bytes);
+      return textOf(bytes);
     },
   });
 }

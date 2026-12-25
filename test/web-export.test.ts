@@ -711,3 +711,20 @@ test("exported pages carry a tailored CSP, no-referrer, split zip SHA-256, and c
   const huge = `data:image/png;base64,${"A".repeat(150_000)}`;
   expect(() => pictureUrl(join(tmp, "web.json"), huge)).toThrow("keep it under 100 KB");
 });
+
+test("a ByteArray turns into text under a browser's rule against decoding resizable buffers", () => {
+  const decode = TextDecoder.prototype.decode;
+  TextDecoder.prototype.decode = function (this: TextDecoder, input, options) {
+    const buffer = ArrayBuffer.isView(input) ? input.buffer : input;
+    if ((buffer as { resizable?: boolean } | undefined)?.resizable) throw new TypeError("The provided ArrayBuffer value must not be resizable");
+    return decode.call(this, input, options);
+  };
+  try {
+    const s = new Session(sharedPrg("fixtures/semantics")).start();
+    s.run("wait 5s");
+    expect(s.sim.crash).toBeNull();
+    expect(s.sim.log.some((l) => l.text.startsWith("utf8.bom"))).toBe(true);
+  } finally {
+    TextDecoder.prototype.decode = decode;
+  }
+});
