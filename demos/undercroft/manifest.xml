@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
+    <iq:application id="0127ebb65ed5fb01d2a6d653ba404104" type="watch-app" name="@Strings.AppName" entry="UndercroftApp" launcherIcon="@Drawables.Icon" minApiLevel="5.0.0">
+        <iq:products>
+            <iq:product id="fenix9pro51mm"/>
+        </iq:products>
+        <iq:permissions>
+            <iq:uses-permission id="AudioOutput"/>
+        </iq:permissions>
+        <iq:languages>
+            <iq:language>eng</iq:language>
+        </iq:languages>
+        <iq:barrels/>
+    </iq:application>
+</iq:manifest>

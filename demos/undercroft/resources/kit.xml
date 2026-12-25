@@ -1,0 +1,385 @@
+<resources>
+<drawables>
+    <bitmap id="oil" filename="kit/oil.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="key" filename="kit/key.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="note" filename="kit/note.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="candles" filename="kit/candles.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="lantern_lit" filename="kit/lantern_lit.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="lantern_unlit" filename="kit/lantern_unlit.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="near_listener_0" filename="kit/near_listener_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="near_listener_1" filename="kit/near_listener_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="near_listener_2" filename="kit/near_listener_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="near_listener_3" filename="kit/near_listener_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="near_watcher_0" filename="kit/near_watcher_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="near_watcher_1" filename="kit/near_watcher_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="near_watcher_2" filename="kit/near_watcher_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="near_watcher_3" filename="kit/near_watcher_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="listener_0" filename="kit/listener_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="listener_1" filename="kit/listener_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="listener_2" filename="kit/listener_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="listener_3" filename="kit/listener_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="listener_4" filename="kit/listener_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="listener_5" filename="kit/listener_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="listener_6" filename="kit/listener_6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="listener_7" filename="kit/listener_7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="watcher_0" filename="kit/watcher_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="watcher_1" filename="kit/watcher_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="watcher_2" filename="kit/watcher_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="watcher_3" filename="kit/watcher_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="watcher_4" filename="kit/watcher_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="watcher_5" filename="kit/watcher_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="watcher_6" filename="kit/watcher_6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_listener_stand_0" filename="kit/shadow_listener_stand_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_listener_walk_0" filename="kit/shadow_listener_walk_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_listener_walk_4" filename="kit/shadow_listener_walk_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_listener_chase_0" filename="kit/shadow_listener_chase_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_listener_lunge_2" filename="kit/shadow_listener_lunge_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_listener_lunge_4" filename="kit/shadow_listener_lunge_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_watcher_stand_0" filename="kit/shadow_watcher_stand_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_watcher_walk_0" filename="kit/shadow_watcher_walk_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_watcher_walk_4" filename="kit/shadow_watcher_walk_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_watcher_chase_0" filename="kit/shadow_watcher_chase_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_watcher_lunge_2" filename="kit/shadow_watcher_lunge_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shadow_watcher_lunge_4" filename="kit/shadow_watcher_lunge_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="bonepillar_0" filename="kit/bonepillar_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="heap_0" filename="kit/heap_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="casks_0" filename="kit/casks_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="casks_1" filename="kit/casks_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="casks_2" filename="kit/casks_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="casks_3" filename="kit/casks_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="well_0" filename="kit/well_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="well_1" filename="kit/well_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="well_2" filename="kit/well_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="well_3" filename="kit/well_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hoist_0" filename="kit/hoist_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hoist_1" filename="kit/hoist_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pier_0" filename="kit/pier_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tomb_0" filename="kit/tomb_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tomb_1" filename="kit/tomb_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tomb_2" filename="kit/tomb_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tomb_3" filename="kit/tomb_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="angel_0" filename="kit/angel_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="angel_1" filename="kit/angel_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="angel_2" filename="kit/angel_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="angel_3" filename="kit/angel_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stone_plate" filename="kit/stone-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="arch_plate" filename="kit/arch-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="niche_plate" filename="kit/niche-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="skulls_plate" filename="kit/skulls-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_plate" filename="kit/door-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="loculus_plate" filename="kit/loculus-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="plaster_plate" filename="kit/plaster-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tun_plate" filename="kit/tun-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="rack_plate" filename="kit/rack-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="shelves_plate" filename="kit/shelves-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cellardoor_plate" filename="kit/cellardoor-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="lattice_plate" filename="kit/lattice-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="ashlar_plate" filename="kit/ashlar-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="window_plate" filename="kit/window-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tracery_plate" filename="kit/tracery-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="walltomb_plate" filename="kit/walltomb-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="oakdoor_plate" filename="kit/oakdoor-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="screen_plate" filename="kit/screen-plate.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_ossuary_0" filename="kit/flight-ossuary-0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_ossuary_1" filename="kit/flight-ossuary-1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_ossuary_2" filename="kit/flight-ossuary-2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_cellars_0" filename="kit/flight-cellars-0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_cellars_1" filename="kit/flight-cellars-1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_cellars_2" filename="kit/flight-cellars-2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_chapel_0" filename="kit/flight-chapel-0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_chapel_1" filename="kit/flight-chapel-1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="flight_chapel_2" filename="kit/flight-chapel-2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s0" filename="kit/f0s0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s1" filename="kit/f0s1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s2" filename="kit/f0s2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s3" filename="kit/f0s3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s4" filename="kit/f0s4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s5" filename="kit/f0s5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s6" filename="kit/f0s6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s7" filename="kit/f0s7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s8" filename="kit/f0s8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0s9" filename="kit/f0s9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t1" filename="kit/f0t1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t2" filename="kit/f0t2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t3" filename="kit/f0t3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t4" filename="kit/f0t4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t5" filename="kit/f0t5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t6" filename="kit/f0t6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t7" filename="kit/f0t7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t8" filename="kit/f0t8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f0t9" filename="kit/f0t9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s0" filename="kit/c0s0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s1" filename="kit/c0s1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s2" filename="kit/c0s2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s3" filename="kit/c0s3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s4" filename="kit/c0s4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s5" filename="kit/c0s5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s6" filename="kit/c0s6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s7" filename="kit/c0s7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s8" filename="kit/c0s8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0s9" filename="kit/c0s9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t1" filename="kit/c0t1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t2" filename="kit/c0t2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t3" filename="kit/c0t3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t4" filename="kit/c0t4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t5" filename="kit/c0t5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t6" filename="kit/c0t6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t7" filename="kit/c0t7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t8" filename="kit/c0t8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c0t9" filename="kit/c0t9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s0" filename="kit/f1s0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s1" filename="kit/f1s1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s2" filename="kit/f1s2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s3" filename="kit/f1s3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s4" filename="kit/f1s4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s5" filename="kit/f1s5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s6" filename="kit/f1s6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s7" filename="kit/f1s7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s8" filename="kit/f1s8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1s9" filename="kit/f1s9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t1" filename="kit/f1t1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t2" filename="kit/f1t2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t3" filename="kit/f1t3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t4" filename="kit/f1t4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t5" filename="kit/f1t5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t6" filename="kit/f1t6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t7" filename="kit/f1t7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t8" filename="kit/f1t8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f1t9" filename="kit/f1t9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s0" filename="kit/c1s0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s1" filename="kit/c1s1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s2" filename="kit/c1s2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s3" filename="kit/c1s3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s4" filename="kit/c1s4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s5" filename="kit/c1s5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s6" filename="kit/c1s6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s7" filename="kit/c1s7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s8" filename="kit/c1s8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1s9" filename="kit/c1s9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t1" filename="kit/c1t1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t2" filename="kit/c1t2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t3" filename="kit/c1t3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t4" filename="kit/c1t4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t5" filename="kit/c1t5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t6" filename="kit/c1t6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t7" filename="kit/c1t7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t8" filename="kit/c1t8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c1t9" filename="kit/c1t9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s0" filename="kit/f2s0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s1" filename="kit/f2s1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s2" filename="kit/f2s2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s3" filename="kit/f2s3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s4" filename="kit/f2s4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s5" filename="kit/f2s5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s6" filename="kit/f2s6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s7" filename="kit/f2s7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s8" filename="kit/f2s8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2s9" filename="kit/f2s9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t1" filename="kit/f2t1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t2" filename="kit/f2t2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t3" filename="kit/f2t3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t4" filename="kit/f2t4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t5" filename="kit/f2t5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t6" filename="kit/f2t6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t7" filename="kit/f2t7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t8" filename="kit/f2t8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="f2t9" filename="kit/f2t9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s0" filename="kit/c2s0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s1" filename="kit/c2s1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s2" filename="kit/c2s2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s3" filename="kit/c2s3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s4" filename="kit/c2s4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s5" filename="kit/c2s5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s6" filename="kit/c2s6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s7" filename="kit/c2s7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s8" filename="kit/c2s8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2s9" filename="kit/c2s9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t1" filename="kit/c2t1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t2" filename="kit/c2t2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t3" filename="kit/c2t3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t4" filename="kit/c2t4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t5" filename="kit/c2t5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t6" filename="kit/c2t6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t7" filename="kit/c2t7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t8" filename="kit/c2t8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="c2t9" filename="kit/c2t9.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stone_00" filename="kit/stone-00.png" packingFormat="yuv"/>
+    <bitmap id="stone_01" filename="kit/stone-01.png" packingFormat="yuv"/>
+    <bitmap id="stone_02" filename="kit/stone-02.png" packingFormat="yuv"/>
+    <bitmap id="arch_00" filename="kit/arch-00.png" packingFormat="yuv"/>
+    <bitmap id="arch_01" filename="kit/arch-01.png" packingFormat="yuv"/>
+    <bitmap id="arch_02" filename="kit/arch-02.png" packingFormat="yuv"/>
+    <bitmap id="niche_00" filename="kit/niche-00.png" packingFormat="yuv"/>
+    <bitmap id="niche_01" filename="kit/niche-01.png" packingFormat="yuv"/>
+    <bitmap id="niche_02" filename="kit/niche-02.png" packingFormat="yuv"/>
+    <bitmap id="skulls_00" filename="kit/skulls-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="skulls_01" filename="kit/skulls-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="skulls_02" filename="kit/skulls-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_00" filename="kit/door-00.png" packingFormat="yuv"/>
+    <bitmap id="door_01" filename="kit/door-01.png" packingFormat="yuv"/>
+    <bitmap id="door_02" filename="kit/door-02.png" packingFormat="yuv"/>
+    <bitmap id="loculus_00" filename="kit/loculus-00.png" packingFormat="yuv"/>
+    <bitmap id="loculus_01" filename="kit/loculus-01.png" packingFormat="yuv"/>
+    <bitmap id="loculus_02" filename="kit/loculus-02.png" packingFormat="yuv"/>
+    <bitmap id="stone_10" filename="kit/stone-10.png" packingFormat="yuv"/>
+    <bitmap id="stone_11" filename="kit/stone-11.png" packingFormat="yuv"/>
+    <bitmap id="stone_12" filename="kit/stone-12.png" packingFormat="yuv"/>
+    <bitmap id="arch_10" filename="kit/arch-10.png" packingFormat="yuv"/>
+    <bitmap id="arch_11" filename="kit/arch-11.png" packingFormat="yuv"/>
+    <bitmap id="arch_12" filename="kit/arch-12.png" packingFormat="yuv"/>
+    <bitmap id="niche_10" filename="kit/niche-10.png" packingFormat="yuv"/>
+    <bitmap id="niche_11" filename="kit/niche-11.png" packingFormat="yuv"/>
+    <bitmap id="niche_12" filename="kit/niche-12.png" packingFormat="yuv"/>
+    <bitmap id="skulls_10" filename="kit/skulls-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="skulls_11" filename="kit/skulls-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="skulls_12" filename="kit/skulls-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_10" filename="kit/door-10.png" packingFormat="yuv"/>
+    <bitmap id="door_11" filename="kit/door-11.png" packingFormat="yuv"/>
+    <bitmap id="door_12" filename="kit/door-12.png" packingFormat="yuv"/>
+    <bitmap id="loculus_10" filename="kit/loculus-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="loculus_11" filename="kit/loculus-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="loculus_12" filename="kit/loculus-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_ossuary_00" filename="kit/stairs-ossuary-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_ossuary_01" filename="kit/stairs-ossuary-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_ossuary_02" filename="kit/stairs-ossuary-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_ossuary_10" filename="kit/stairs-ossuary-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_ossuary_11" filename="kit/stairs-ossuary-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_ossuary_12" filename="kit/stairs-ossuary-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="plaster_00" filename="kit/plaster-00.png" packingFormat="yuv"/>
+    <bitmap id="plaster_01" filename="kit/plaster-01.png" packingFormat="yuv"/>
+    <bitmap id="plaster_02" filename="kit/plaster-02.png" packingFormat="yuv"/>
+    <bitmap id="tun_00" filename="kit/tun-00.png" packingFormat="yuv"/>
+    <bitmap id="tun_01" filename="kit/tun-01.png" packingFormat="yuv"/>
+    <bitmap id="tun_02" filename="kit/tun-02.png" packingFormat="yuv"/>
+    <bitmap id="rack_00" filename="kit/rack-00.png" packingFormat="yuv"/>
+    <bitmap id="rack_01" filename="kit/rack-01.png" packingFormat="yuv"/>
+    <bitmap id="rack_02" filename="kit/rack-02.png" packingFormat="yuv"/>
+    <bitmap id="shelves_00" filename="kit/shelves-00.png" packingFormat="yuv"/>
+    <bitmap id="shelves_01" filename="kit/shelves-01.png" packingFormat="yuv"/>
+    <bitmap id="shelves_02" filename="kit/shelves-02.png" packingFormat="yuv"/>
+    <bitmap id="cellardoor_00" filename="kit/cellardoor-00.png" packingFormat="yuv"/>
+    <bitmap id="cellardoor_01" filename="kit/cellardoor-01.png" packingFormat="yuv"/>
+    <bitmap id="cellardoor_02" filename="kit/cellardoor-02.png" packingFormat="yuv"/>
+    <bitmap id="lattice_00" filename="kit/lattice-00.png" packingFormat="yuv"/>
+    <bitmap id="lattice_01" filename="kit/lattice-01.png" packingFormat="yuv"/>
+    <bitmap id="lattice_02" filename="kit/lattice-02.png" packingFormat="yuv"/>
+    <bitmap id="plaster_10" filename="kit/plaster-10.png" packingFormat="yuv"/>
+    <bitmap id="plaster_11" filename="kit/plaster-11.png" packingFormat="yuv"/>
+    <bitmap id="plaster_12" filename="kit/plaster-12.png" packingFormat="yuv"/>
+    <bitmap id="tun_10" filename="kit/tun-10.png" packingFormat="yuv"/>
+    <bitmap id="tun_11" filename="kit/tun-11.png" packingFormat="yuv"/>
+    <bitmap id="tun_12" filename="kit/tun-12.png" packingFormat="yuv"/>
+    <bitmap id="rack_10" filename="kit/rack-10.png" packingFormat="yuv"/>
+    <bitmap id="rack_11" filename="kit/rack-11.png" packingFormat="yuv"/>
+    <bitmap id="rack_12" filename="kit/rack-12.png" packingFormat="yuv"/>
+    <bitmap id="shelves_10" filename="kit/shelves-10.png" packingFormat="yuv"/>
+    <bitmap id="shelves_11" filename="kit/shelves-11.png" packingFormat="yuv"/>
+    <bitmap id="shelves_12" filename="kit/shelves-12.png" packingFormat="yuv"/>
+    <bitmap id="cellardoor_10" filename="kit/cellardoor-10.png" packingFormat="yuv"/>
+    <bitmap id="cellardoor_11" filename="kit/cellardoor-11.png" packingFormat="yuv"/>
+    <bitmap id="cellardoor_12" filename="kit/cellardoor-12.png" packingFormat="yuv"/>
+    <bitmap id="lattice_10" filename="kit/lattice-10.png" packingFormat="yuv"/>
+    <bitmap id="lattice_11" filename="kit/lattice-11.png" packingFormat="yuv"/>
+    <bitmap id="lattice_12" filename="kit/lattice-12.png" packingFormat="yuv"/>
+    <bitmap id="stairs_cellars_00" filename="kit/stairs-cellars-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_cellars_01" filename="kit/stairs-cellars-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_cellars_02" filename="kit/stairs-cellars-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_cellars_10" filename="kit/stairs-cellars-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_cellars_11" filename="kit/stairs-cellars-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_cellars_12" filename="kit/stairs-cellars-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="ashlar_00" filename="kit/ashlar-00.png" packingFormat="yuv"/>
+    <bitmap id="ashlar_01" filename="kit/ashlar-01.png" packingFormat="yuv"/>
+    <bitmap id="ashlar_02" filename="kit/ashlar-02.png" packingFormat="yuv"/>
+    <bitmap id="window_00" filename="kit/window-00.png" packingFormat="yuv"/>
+    <bitmap id="window_01" filename="kit/window-01.png" packingFormat="yuv"/>
+    <bitmap id="window_02" filename="kit/window-02.png" packingFormat="yuv"/>
+    <bitmap id="tracery_00" filename="kit/tracery-00.png" packingFormat="yuv"/>
+    <bitmap id="tracery_01" filename="kit/tracery-01.png" packingFormat="yuv"/>
+    <bitmap id="tracery_02" filename="kit/tracery-02.png" packingFormat="yuv"/>
+    <bitmap id="walltomb_00" filename="kit/walltomb-00.png" packingFormat="yuv"/>
+    <bitmap id="walltomb_01" filename="kit/walltomb-01.png" packingFormat="yuv"/>
+    <bitmap id="walltomb_02" filename="kit/walltomb-02.png" packingFormat="yuv"/>
+    <bitmap id="oakdoor_00" filename="kit/oakdoor-00.png" packingFormat="yuv"/>
+    <bitmap id="oakdoor_01" filename="kit/oakdoor-01.png" packingFormat="yuv"/>
+    <bitmap id="oakdoor_02" filename="kit/oakdoor-02.png" packingFormat="yuv"/>
+    <bitmap id="screen_00" filename="kit/screen-00.png" packingFormat="yuv"/>
+    <bitmap id="screen_01" filename="kit/screen-01.png" packingFormat="yuv"/>
+    <bitmap id="screen_02" filename="kit/screen-02.png" packingFormat="yuv"/>
+    <bitmap id="ashlar_10" filename="kit/ashlar-10.png" packingFormat="yuv"/>
+    <bitmap id="ashlar_11" filename="kit/ashlar-11.png" packingFormat="yuv"/>
+    <bitmap id="ashlar_12" filename="kit/ashlar-12.png" packingFormat="yuv"/>
+    <bitmap id="window_10" filename="kit/window-10.png" packingFormat="yuv"/>
+    <bitmap id="window_11" filename="kit/window-11.png" packingFormat="yuv"/>
+    <bitmap id="window_12" filename="kit/window-12.png" packingFormat="yuv"/>
+    <bitmap id="tracery_10" filename="kit/tracery-10.png" packingFormat="yuv"/>
+    <bitmap id="tracery_11" filename="kit/tracery-11.png" packingFormat="yuv"/>
+    <bitmap id="tracery_12" filename="kit/tracery-12.png" packingFormat="yuv"/>
+    <bitmap id="walltomb_10" filename="kit/walltomb-10.png" packingFormat="yuv"/>
+    <bitmap id="walltomb_11" filename="kit/walltomb-11.png" packingFormat="yuv"/>
+    <bitmap id="walltomb_12" filename="kit/walltomb-12.png" packingFormat="yuv"/>
+    <bitmap id="oakdoor_10" filename="kit/oakdoor-10.png" packingFormat="yuv"/>
+    <bitmap id="oakdoor_11" filename="kit/oakdoor-11.png" packingFormat="yuv"/>
+    <bitmap id="oakdoor_12" filename="kit/oakdoor-12.png" packingFormat="yuv"/>
+    <bitmap id="screen_10" filename="kit/screen-10.png" packingFormat="yuv"/>
+    <bitmap id="screen_11" filename="kit/screen-11.png" packingFormat="yuv"/>
+    <bitmap id="screen_12" filename="kit/screen-12.png" packingFormat="yuv"/>
+    <bitmap id="stairs_chapel_00" filename="kit/stairs-chapel-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_chapel_01" filename="kit/stairs-chapel-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_chapel_02" filename="kit/stairs-chapel-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_chapel_10" filename="kit/stairs-chapel-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_chapel_11" filename="kit/stairs-chapel-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stairs_chapel_12" filename="kit/stairs-chapel-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="climb_ossuary_00" filename="kit/climb-ossuary-00.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_01" filename="kit/climb-ossuary-01.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_02" filename="kit/climb-ossuary-02.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_03" filename="kit/climb-ossuary-03.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_04" filename="kit/climb-ossuary-04.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_05" filename="kit/climb-ossuary-05.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_06" filename="kit/climb-ossuary-06.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_07" filename="kit/climb-ossuary-07.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_08" filename="kit/climb-ossuary-08.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_09" filename="kit/climb-ossuary-09.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_10" filename="kit/climb-ossuary-10.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_11" filename="kit/climb-ossuary-11.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_12" filename="kit/climb-ossuary-12.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_13" filename="kit/climb-ossuary-13.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_14" filename="kit/climb-ossuary-14.png" packingFormat="jpg"/>
+    <bitmap id="climb_ossuary_15" filename="kit/climb-ossuary-15.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_00" filename="kit/climb-cellars-00.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_01" filename="kit/climb-cellars-01.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_02" filename="kit/climb-cellars-02.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_03" filename="kit/climb-cellars-03.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_04" filename="kit/climb-cellars-04.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_05" filename="kit/climb-cellars-05.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_06" filename="kit/climb-cellars-06.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_07" filename="kit/climb-cellars-07.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_08" filename="kit/climb-cellars-08.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_09" filename="kit/climb-cellars-09.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_10" filename="kit/climb-cellars-10.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_11" filename="kit/climb-cellars-11.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_12" filename="kit/climb-cellars-12.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_13" filename="kit/climb-cellars-13.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_14" filename="kit/climb-cellars-14.png" packingFormat="jpg"/>
+    <bitmap id="climb_cellars_15" filename="kit/climb-cellars-15.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_00" filename="kit/climb-chapel-00.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_01" filename="kit/climb-chapel-01.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_02" filename="kit/climb-chapel-02.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_03" filename="kit/climb-chapel-03.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_04" filename="kit/climb-chapel-04.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_05" filename="kit/climb-chapel-05.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_06" filename="kit/climb-chapel-06.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_07" filename="kit/climb-chapel-07.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_08" filename="kit/climb-chapel-08.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_09" filename="kit/climb-chapel-09.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_10" filename="kit/climb-chapel-10.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_11" filename="kit/climb-chapel-11.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_12" filename="kit/climb-chapel-12.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_13" filename="kit/climb-chapel-13.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_14" filename="kit/climb-chapel-14.png" packingFormat="jpg"/>
+    <bitmap id="climb_chapel_15" filename="kit/climb-chapel-15.png" packingFormat="jpg"/>
+    <bitmap id="Icon" filename="icon.png"/>
+</drawables>
+<jsonData id="Level0" filename="level0.json"/>
+<jsonData id="Level1" filename="level1.json"/>
+<jsonData id="Level2" filename="level2.json"/>
+</resources>

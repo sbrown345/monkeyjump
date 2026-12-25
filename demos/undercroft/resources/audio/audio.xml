@@ -1,0 +1,31 @@
+<resources>
+    <audios>
+        <audio id="Drip" filename="drip.wav"/>
+        <audio id="Plink" filename="plink.wav"/>
+        <audio id="Moan" filename="moan.wav"/>
+        <audio id="Soft" filename="soft.wav"/>
+        <audio id="Boot" filename="boot.wav"/>
+        <audio id="Heel" filename="heel.wav"/>
+        <audio id="Bump" filename="bump.wav"/>
+        <audio id="Breath" filename="breath.wav"/>
+        <audio id="Strike" filename="strike.wav"/>
+        <audio id="Snuff" filename="snuff.wav"/>
+        <audio id="Paper" filename="paper.wav"/>
+        <audio id="Oil" filename="oil.wav"/>
+        <audio id="Key" filename="key.wav"/>
+        <audio id="Locked" filename="locked.wav"/>
+        <audio id="TickFar" filename="tickFar.wav"/>
+        <audio id="DragFar" filename="dragFar.wav"/>
+        <audio id="TickMid" filename="tickMid.wav"/>
+        <audio id="DragMid" filename="dragMid.wav"/>
+        <audio id="Creak" filename="creak.wav"/>
+        <audio id="TickNear" filename="tickNear.wav"/>
+        <audio id="DragNear" filename="dragNear.wav"/>
+        <audio id="Notice" filename="notice.wav"/>
+        <audio id="Lunge" filename="lunge.wav"/>
+        <audio id="Climb" filename="climb.wav"/>
+        <audio id="Caught" filename="caught.wav"/>
+        <audio id="Dawn" filename="dawn.wav"/>
+        <audio id="Silence" filename="silence.wav"/>
+    </audios>
+</resources>
