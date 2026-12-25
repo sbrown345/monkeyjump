@@ -4,6 +4,8 @@
 
 Walk anywhere in a small 3D village on the fēnix 9 Pro 51 mm. [Tilewind](../tilewind) keeps you on paths. Here there are no paths: 328 m² of square, alleys, two gates and a lookout over the sea, with the camera free to stand on any of it and face any way.
 
+![Walking up to a gate in the village, the fountain by the clock tower, and the square at dusk and at night with its lamps lit](../../assets/demos/tilewind-town.webp)
+
 It tours itself from launch. Press anything to take over. After 25 seconds of standing still, the tour goes on. There are 19 stars. The watch keeps the ones you find, but not the tour's. Once you have them all, the next launch starts again from none.
 
 | Control | What it does |

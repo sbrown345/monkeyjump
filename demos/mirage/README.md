@@ -4,6 +4,8 @@
 
 The artwork is image-generated. The sprite, affine-strip and blend-mode techniques come from [WATCH-PERF.md](../../WATCH-PERF.md).
 
+![A red seaplane flying at a gold ring by a lighthouse, a detective outside a lit shop in the rain, a glowing astrolabe in a domed chamber, and a hooded mage casting a rune circle in front of a chapel](../../assets/demos/mirage.webp)
+
 ## Scenes
 
 1. **Cloudwing Mode 7** — Vintage red seaplane flying over a painted Mediterranean archipelago rendered with 18 horizontal affine/shear perspective strips, banked horizon roll, distance-haze tinting, `BLEND_MODE_MULTIPLY` cloud shadows, depth-sorted lighthouse and golden sky rings, and `BLEND_MODE_ADDITIVE` sun and boost glow.

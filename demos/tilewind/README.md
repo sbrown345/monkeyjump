@@ -4,6 +4,8 @@
 
 Walk and fly through a 3D valley on the fēnix 9 Pro 51 mm. A village, a bridge, a crystal cave and a lighthouse were modelled in Blender and turned into tiles.
 
+![Walking to a striped lighthouse, inside the crystal cave, flying along a river, and flying over lit houses at night](../../assets/demos/tilewind.webp)
+
 The idea comes from [BX3D](https://www.bxfoundry.com/bx3d/), which shows 3D scenes on tile hardware by sharing one library of tiles between many pre-rendered views. BX3D scrolls over a map and turns it. Tilewind follows a chase camera along paths instead, so it plays like an interactive film.
 
 It tours itself from launch. Press anything to take over. After 25 seconds of standing still, the tour goes on.

@@ -2,6 +2,8 @@
 
 > **Tech demo.** **Purpose:** Prove that six old console graphics tricks, such as stacked sprites and a jointed boss, run smoothly on a fēnix 9 Pro. **Goal:** Show one trick in each scene, clearly enough to see what it does, moving smoothly and answering the buttons and touch.
 
+![The six scenes: a race track on an island, a ship between a sea of land and a neon ceiling, a red shrine gate mirrored in water, a car on a sunset road, a clockwork dragon, and a blue waterfall between torches](../../assets/demos/mirage2.webp)
+
 ## Scenes
 
 1. **Island 3D** — Playable five-story 3D stacked island race circuit with terraced cliffs, cottages, pines, a central tower, and a stone-arch overpass bridge that an 8-slice 3D sprite-stacked rally car drives *underneath* (`Layer 0 -> Layer 1 -> Car -> Layer 2 Bridge -> Layers 3-4`). Press **START** to cycle **Chase 3D**, **High Overview**, and **Exploded X-Ray** views.

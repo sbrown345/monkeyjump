@@ -4,6 +4,8 @@
 
 Walk a fox through a seaside orchard on the 51 mm fēnix 9 Pro. Tap the sun on the hilltop to climb the steps. Tap above the ridge to walk down the far side. A gold arrow marks the fox when the hill hides it. Swipe sideways twice to see around the hill.
 
+![The fox climbs the hill between orange trees, stands beyond the summit by the bell tower, and faces back with the hill behind it](../../assets/demos/bellwake.webp)
+
 Tap anywhere on the ground to walk. The screen says so until you first do. You can climb the grass and wade in the stream. Press START to jump, including while moving. Use UP and DOWN to turn 15° or swipe sideways to turn 45°. BACK exits.
 
 ## Run it

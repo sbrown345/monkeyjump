@@ -4,6 +4,8 @@
 
 A Swiss railway watch face: an ivory dial, faceted gilt hands, a red disc on the seconds hand, and the weekday, date and battery percentage. Use it as a starting point for an analog watch face.
 
+![The face awake at 10:09 with a red seconds hand, and asleep with dim, hollow hands](../../assets/demos/station.webp)
+
 ## What to read
 
 Everything is in [`source/StationView.mc`](source/StationView.mc):

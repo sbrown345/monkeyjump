@@ -4,6 +4,8 @@
 
 A side-scrolling run-and-gun for the Garmin fēnix 9 Pro (`466×466` round OLED). The commando runs by itself and you tap to shoot. The pixel-art sprites are generated, in a 16-bit arcade style. [Play it](https://sbrown345.github.io/watch-games/firebridge/) or [watch the clip](../../assets/firebridge.mp4).
 
+![The commando blows up a barrel among soldiers, a row of explosions as the tank arrives, and a helicopter bursting into flames above the tank](../../assets/demos/firebridge.webp)
+
 Firebridge was the proof of concept for [Sorry We Missed You](https://sbrown345.github.io/watch-games/sorry-we-missed-you/), a full run-and-gun with five missions. You can't win or lose: when the tank blows up, the run goes on.
 
 ## Gameplay & Controls

@@ -4,6 +4,8 @@
 
 When you pick up an old guitar at a pawn shop, the dead watch you just bought counts you in. It belonged to the drummer of the Second Hands, a rock band who were running late for the biggest gig of their lives in 1979. Their ghosts have been stuck in the watch ever since. Play guitar to help them get past Mr. Quartz and make it to the show by midnight.
 
+![Playing in a cavern with the skeleton drummer, in the clockwork hall with Mr. Quartz, and on the moonlit stage with three of the band](../../assets/demos/second-hands.webp)
+
 Notes come down three lanes. Tap the left, middle or right of the screen, anywhere from top to bottom, as a note reaches its ring. A gold bar takes a tap anywhere. Keep holding a note with a tail. Leave Mr. Quartz's crystals alone. A tap at the wrong time or in the wrong lane flashes red, buzzes, ends your streak and tires the band. The stars count how close your taps were as well as how many notes you hit, and wrong taps take away from them. The ring around the screen is the band's strength, and the song stops when it runs out, except in chapter 1. START or BACK pauses.
 
 Every chapter has two levels, and you can start on either. **Hard** brings the notes down faster, has you play most of the quick notes that Normal plays for you, and costs more for a miss. The watch keeps your best score and stars for each chapter on each level, the chapters you have reached and how late your taps arrive. Swipe on the level screen to change chapter.

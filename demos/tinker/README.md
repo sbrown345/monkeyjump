@@ -4,6 +4,8 @@
 
 A desktop of little apps. A hundred come with it: games, puzzles, word and card games, clocks, lists, health, sport and tools. Six are on the desktop at first, and **All apps → Get more apps** has the rest, on the watch itself and without a phone.
 
+![The desktop with six apps, and three apps: 2048, golf solitaire and the phase of the moon](../../assets/demos/tinker.webp)
+
 Press **Code** in the web page to browse them, change one or write your own, then **Run on the watch**. It is compiled in the page, sent to the watch as a message from the phone, and stays on the desktop.
 
 > [!WARNING]

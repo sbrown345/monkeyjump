@@ -4,6 +4,8 @@
 
 A small red plane, a valley 4 km across in the evening sun, and a grass runway, for the fēnix 9 Pro 51 mm. Fly wherever you like, or follow ten gold rings: under the viaduct, over the lake, up past a mountain tarn, between two peaks and back to land. The watch keeps your best score.
 
+![Banking towards the ring under the viaduct, low over the lake with a ring ahead, turning over dark forest against the evening sun, and flying through a ring above the mountain tarn](../../assets/demos/skylark.webp)
+
 | Control | What it does |
 | --- | --- |
 | Hold a finger on the left or right | Turn |

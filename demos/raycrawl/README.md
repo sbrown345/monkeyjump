@@ -4,6 +4,8 @@
 
 A grid raycaster for the fēnix 9 Pro, written around what the watch measured as cheap and expensive. Use it as a starting point for any first-person view drawn in columns. [Duat](../duat) builds a whole game on the same renderer.
 
+![The same brick corner drawn in columns 3 and 8 pixels wide, and the final table: 10.2, 12.9, 17.9 and 21.9 frames per second at 3, 4, 6 and 8 pixels](../../assets/demos/raycrawl.webp)
+
 ## What to read
 
 Everything is in [`source/RayCrawl.mc`](source/RayCrawl.mc), and its header lists the choices:

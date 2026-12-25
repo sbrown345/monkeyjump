@@ -4,6 +4,8 @@
 
 A small 3D room you walk through: a lantern hall and a vault, drawn as flat-shaded polygons from a camera that follows the player.
 
+![The lantern hall seen from an angle, the blue vault with its hooded keeper and the key, and the vault from a turned camera](../../assets/demos/lantern-camera.webp)
+
 ## What to read
 
 [`source/Lantern.mc`](source/Lantern.mc):

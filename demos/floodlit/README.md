@@ -4,6 +4,8 @@
 
 One 100 metres race, for the fēnix 9 Pro 51 mm. Eight different runners, modelled in Blender, race in a full stadium on a bright day. You are the one in orange, in the near lane. A tap on the result runs again.
 
+![Eight runners in their blocks at SET, just off the start line, side by side at 6.1 seconds, and the runner in orange crossing the finish](../../assets/demos/floodlit.webp)
+
 | Control | What it does |
 | --- | --- |
 | Tap the left and right of the screen in turn | Run, one step a tap, with one finger or two |

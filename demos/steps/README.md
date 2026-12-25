@@ -4,6 +4,8 @@
 
 Today's steps against your goal, as an app and as a **glance**: the line an app gets in the watch's glance list. Use it as a starting point for an app with a glance.
 
+![The glance and the app, both at 6,420 steps](../../assets/demos/steps.webp)
+
 ## What to read
 
 - **[`source/StepsGlance.mc`](source/StepsGlance.mc) is the glance.** `getGlanceView` in [`source/StepsApp.mc`](source/StepsApp.mc) returns it. It draws in a small box instead of the whole screen, so every size comes from the `Dc`.

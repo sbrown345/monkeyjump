@@ -4,6 +4,8 @@
 
 The tomb has keyed seals, sliding walls, pickups and three kinds of demon with their own attacks. Around it are a HUD and title, pause, death and stats screens. All art is drawn in code when the game loads, so it needs no image files. The pause menu turns sound and vibration on or off.
 
+![The golden treasure vault, a mummy up close, a jar with a face in front of a wall of painted eyes, and a burning brazier beside a wall of jackals](../../assets/demos/duat.webp)
+
 ## What to read
 
 | File | What it shows |

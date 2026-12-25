@@ -4,6 +4,8 @@
 
 A slow horror crawler for the fēnix 9 Pro 51 mm. Climb three small floors to the daylight: an ossuary walled with bones, a brick wine cellar, and a tall chapel with stained glass. Two things live down there. One is blind and comes to noise. The other comes to light.
 
+![A pillar of skulls in the ossuary, the butcher's table in the cellars, candles and stained glass in the chapel, and coloured light from a window on the chapel floor with the lantern out](../../assets/demos/undercroft.webp)
+
 | Control | What it does |
 | --- | --- |
 | UP | Step ahead |
