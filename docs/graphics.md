@@ -178,6 +178,8 @@ The watch can only vary what the computer prepared. Sunflower's lamp can go anyw
 
 Start with one object and one effect. Then add the player and [profile the whole thing](../skills/monkeyjump/perf.md), including loading and taps. For 20 fps, each frame has 50 ms. Check on the watch before relying on the estimate.
 
+[Twenty ways to fake a world](prerendered-worlds.md) compares ten kinds of 3D world and ten effects by speed and looks.
+
 For more, see [Afterglow](../demos/afterglow/README.md) for flowing tentacles and orbiting gas, [Mirage](../demos/mirage/README.md) for a banked horizon, and [Mirage 2](../demos/mirage2/README.md) for a reflected shrine and a waterfall.
 
 ## Remake these pictures

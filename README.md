@@ -172,6 +172,7 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 | [Finding crashes](docs/verify.md) | `mj verify` and what a clean run proves |
 | [Accuracy and measurements](docs/accuracy.md) | What `mj` models, how close it gets, measuring your own watch |
 | [Watch graphics by example](docs/graphics.md) | Lighting, cameras and 3D tricks in moving pictures |
+| [Twenty ways to fake a world](docs/prerendered-worlds.md) | Ten kinds of 3D world and ten effects, with what each costs |
 | [Demos](docs/demos.md) | The apps in `demos/` |
 
 There are also pages on [what the watch measured](WATCH-PERF.md), [the PRG format](docs/prg-format.md), [wishes for the Connect IQ SDK](docs/sdk-wishes.md) and [what `mj` doesn't do](docs/not-done.md).

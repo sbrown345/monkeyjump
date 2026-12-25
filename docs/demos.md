@@ -92,6 +92,7 @@ Press a picture to play it in your browser.
 
 | Demo | Purpose |
 | --- | --- |
+| [Curios](../demos/curios) | Find out which old ways to fake a 3D world still pay off on a watch. Twelve small worlds, with [a write-up of what each costs](prerendered-worlds.md) |
 | [Tilewind 3D](../demos/tilewind-3d) | Prove that the watch can draw a solid 3D town with bitmap stretching alone, since it has no 3D calls |
 | [Tilewind](../demos/tilewind) | Prove that the watch can show a 3D valley from one shared library of small tiles, relit by swapping palettes |
 | [Tilewind Town](../demos/tilewind-town) | Prove that 360° panoramas, bent by a depth mesh, let you walk anywhere and look any way without a picture for every view |
