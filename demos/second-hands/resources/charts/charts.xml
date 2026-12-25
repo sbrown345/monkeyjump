@@ -1,0 +1,12 @@
+<resources>
+    <jsonData id="ChartShop" filename="shop.json"/>
+    <jsonData id="ChartShopHard" filename="shop_hard.json"/>
+    <jsonData id="ChartRattle" filename="rattle.json"/>
+    <jsonData id="ChartRattleHard" filename="rattle_hard.json"/>
+    <jsonData id="ChartUnder" filename="under.json"/>
+    <jsonData id="ChartUnderHard" filename="under_hard.json"/>
+    <jsonData id="ChartQuartz" filename="quartz.json"/>
+    <jsonData id="ChartQuartzHard" filename="quartz_hard.json"/>
+    <jsonData id="ChartLast" filename="last.json"/>
+    <jsonData id="ChartLastHard" filename="last_hard.json"/>
+</resources>

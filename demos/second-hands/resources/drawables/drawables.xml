@@ -1,0 +1,39 @@
+<drawables>
+    <bitmap id="Title" filename="title.png" automaticPalette="true"/>
+    <bitmap id="PanelShop" filename="panel_shop.png" automaticPalette="true"/>
+    <bitmap id="PanelVan" filename="panel_van.png" automaticPalette="true"/>
+    <bitmap id="PanelGoodbye" filename="panel_goodbye.png" automaticPalette="true"/>
+    <bitmap id="PanelDawn" filename="panel_dawn.png" automaticPalette="true"/>
+    <bitmap id="Stage1" filename="stage_1.png" automaticPalette="true"/>
+    <bitmap id="Stage2" filename="stage_2.png" automaticPalette="true"/>
+    <bitmap id="Stage3" filename="stage_3.png" automaticPalette="true"/>
+    <bitmap id="Stage4" filename="stage_4.png" automaticPalette="true"/>
+    <bitmap id="Stage5" filename="stage_5.png" automaticPalette="true"/>
+    <bitmap id="DrummerA" filename="drummer_a.png" automaticPalette="false"/>
+    <bitmap id="DrummerB" filename="drummer_b.png" automaticPalette="false"/>
+    <bitmap id="FaceDrummer" filename="face_drummer.png" automaticPalette="true"/>
+    <bitmap id="BassistA" filename="bassist_a.png" automaticPalette="false"/>
+    <bitmap id="BassistB" filename="bassist_b.png" automaticPalette="false"/>
+    <bitmap id="FaceBassist" filename="face_bassist.png" automaticPalette="true"/>
+    <bitmap id="OrganistA" filename="organist_a.png" automaticPalette="false"/>
+    <bitmap id="OrganistB" filename="organist_b.png" automaticPalette="false"/>
+    <bitmap id="FaceOrganist" filename="face_organist.png" automaticPalette="true"/>
+    <bitmap id="SingerA" filename="singer_a.png" automaticPalette="false"/>
+    <bitmap id="SingerB" filename="singer_b.png" automaticPalette="false"/>
+    <bitmap id="FaceSinger" filename="face_singer.png" automaticPalette="true"/>
+    <bitmap id="QuartzA" filename="quartz_a.png" automaticPalette="false"/>
+    <bitmap id="QuartzB" filename="quartz_b.png" automaticPalette="false"/>
+    <bitmap id="FaceQuartz" filename="face_quartz.png" automaticPalette="true"/>
+    <bitmap id="GemTeal" filename="gem_teal.png" automaticPalette="false"/>
+    <bitmap id="GemBone" filename="gem_bone.png" automaticPalette="false"/>
+    <bitmap id="GemCoral" filename="gem_coral.png" automaticPalette="false"/>
+    <bitmap id="GemStrum" filename="gem_strum.png" automaticPalette="false"/>
+    <bitmap id="Crystal" filename="crystal.png" automaticPalette="false"/>
+    <bitmap id="Burst" filename="burst.png" automaticPalette="false"/>
+    <bitmap id="BeamTeal" filename="beam_teal.png" automaticPalette="false"/>
+    <bitmap id="BeamCoral" filename="beam_coral.png" automaticPalette="false"/>
+    <bitmap id="LaneLeft" filename="lane_left.png" automaticPalette="false"/>
+    <bitmap id="LaneMiddle" filename="lane_middle.png" automaticPalette="false"/>
+    <bitmap id="LaneRight" filename="lane_right.png" automaticPalette="false"/>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+</drawables>

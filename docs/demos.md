@@ -4,7 +4,7 @@
 
 Every folder in `demos/` is a complete Connect IQ app to read, and [`mj new --from`](using-mj.md) turns one into your own app. The skill's [examples page](../skills/monkeyjump/examples.md) says which one to start from for each kind of view. The apps mj uses to measure the watch and test itself are in `lab/`.
 
-These are tech demos: each one is here to prove or teach something, and its README opens with its purpose and goal. [Duat](../demos/duat) is a whole game as well.
+These are tech demos: each one is here to prove or teach something, and its README opens with its purpose and goal. [Duat](../demos/duat) and [The Second Hands](../demos/second-hands) are whole games as well.
 
 Press a picture to play it in your browser.
 
@@ -100,6 +100,7 @@ Press a picture to play it in your browser.
 | [Lantern Camera](../demos/lantern-camera) | Show how to draw a 3D room that takes several frames without the app stalling |
 | [RayCrawl](../demos/raycrawl) | Find out how fast a first-person view drawn in columns can run on the watch |
 | [Duat](../demos/duat) (game and tech demo) | Prove that RayCrawl's way of drawing walls can carry a whole first-person game |
+| [The Second Hands](../demos/second-hands) (game and tech demo) | Prove that a rhythm game with a full band works on a watch that plays one sound at a time |
 | [Vitrine](../demos/vitrine) | Prove that a watch can draw textured 3D models live, face by face, with correct perspective |
 | [Tinker](../demos/tinker) | Prove that a watch can run little apps you write in JavaScript in the page next to it. A hundred come with it |
 | [Afterglow](../demos/afterglow) | Prove that a black hole, a swimming jellyfish, a shape-changing knot and a tunnel of light can each run smoothly |

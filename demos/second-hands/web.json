@@ -1,0 +1,12 @@
+{
+  "title": "The Second Hands",
+  "about": "The watch you bought at the pawn shop starts counting you in when you pick up a guitar. Turn up the sound and play along to free the ghosts of the Second Hands in time for their midnight gig.",
+  "controls": {
+    "touch": "Tap the left, middle or right of the screen as a note hits its ring",
+    "start": "Pause",
+    "back": "Pause, then leave"
+  },
+  "highlight": ["touch"],
+  "background": "#0a0808",
+  "accent": "#35e0c8"
+}
