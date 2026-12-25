@@ -1,0 +1,389 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+
+// Past these many squares a face is small enough for the next smaller pictures.
+const MIDDLE_FROM = 1.7;
+const FAR_FROM = 4.0;
+// How far a wall's edge may land from its true row, in pixels.
+const WRONG_ROWS = 3.0;
+const MOST_SLICES = 14;
+const SMEARED_FROM = 7;
+// Past these many squares the nearest slant is never wrong enough to need slices.
+const WHOLE_FROM = 3.1;
+// Past these many squares a lit wall only changes its tint.
+const RELIEF_TO = 3.0;
+const FAR_RELIEF_TO = 4.6;
+// How wide a slice of a lit wall may be on the screen, so that the light fades along it.
+const LIT_PIXELS = 130;
+const FINE_LIT_PIXELS = 85;
+const CLOSE_LIT_PIXELS = 60;
+const SLIVER = 0.5;
+const NARROWEST = 0.05;
+// e to the power of STEP, and of half of it.
+const SLANT = 1.1502738;
+const SLANT_HALF = 1.0725082;
+
+function dimmed(tint as Number, part as Float) as Number {
+    return ((tint >> 16) * part).toNumber() << 16 | ((tint >> 8 & 255) * part).toNumber() << 8 | ((tint & 255) * part).toNumber();
+}
+
+class Walls {
+    var kit as Kit;
+    var level as Level;
+    var faces as Number = 0;
+    var slices as Number = 0;
+    var lightPictures as Number = 0;
+    var x as Float = 0.0;
+    var y as Float = 0.0;
+    var sin as Float = 0.0;
+    var cos as Float = 1.0;
+    var heading as Float = 0.0;
+    var dark as Boolean = false;
+    var sector as Number = 0;
+    var focal as Float;
+    var horizon as Float;
+    // How high the camera is, in squares.
+    var eye as Float = EYE;
+    var middle as Float;
+    private var mHigh as Number;
+    // By size, then part, in one row.
+    private var mPictures as Array<Array<Graphics.BufferedBitmap> > = [] as Array<Array<Graphics.BufferedBitmap> >;
+    private var mTall as Array<Number> = [] as Array<Number>;
+    private var mEyeRow as Array<Float> = [] as Array<Float>;
+    // The height on the screen of one row of the picture, one square away and halved.
+    private var mUnit as Array<Float> = [] as Array<Float>;
+    private var mReach as Array<Float> = [] as Array<Float>;
+    private var mWide as Array<Number> = SHEET_WIDE;
+    private var mSlants as Array<Float>;
+    private var mTints as Array<Number>;
+    private var mDim as Array<Number> = [] as Array<Number>;
+    // The way along a wall from its left end to its right one, by the squares it is long, then the side of a square it is on.
+    private var mAcrosses as Array<Float> = [] as Array<Float>;
+    private var mAlongs as Array<Float> = [] as Array<Float>;
+    private var mLights as Lights;
+    private var mLitTall as Array<Number> = LIT_TALL;
+    private var mShineMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
+    private var mShineLook as Strip;
+    private var mParts as Number = TALLNESS.size();
+    private var mMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
+    private var mPlainLook as { :transform as Graphics.AffineTransform, :tintColor as Graphics.ColorType, :filterMode as Graphics.FilterMode };
+    private var mLook as Strip;
+
+    function initialize(kit_ as Kit, eyeLevel as Level, lights as Lights, width as Number, height as Number) {
+        kit = kit_;
+        level = eyeLevel;
+        mLights = lights;
+        focal = width / 2.0;
+        middle = width / 2.0;
+        horizon = height / 2.0;
+        mHigh = height;
+        mSlants = kit.slants;
+        mTints = level.tints;
+        for (var i = 0; i < mTints.size(); i++) { mDim.add(dimmed(mTints[i], DARK_PART)); }
+        for (var size = 0; size < SHEET_WIDE.size(); size++) {
+            for (var p = 0; p < mParts; p++) {
+                var tall = SHEET_TALL[size][p];
+                mPictures.add(kit.pictures[size][p]);
+                mTall.add(tall);
+                mEyeRow.add((tall * (TALLNESS[p] - EYE) / TALLNESS[p]).toFloat());
+                mUnit.add(focal * TALLNESS[p] / tall / 2);
+                mReach.add(focal * TALLNESS[p]);
+            }
+        }
+        mLook = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 0, :bitmapHeight => 0, :transform => mMatrix, :tintColor => 0xFFFFFF, :filterMode => Graphics.FILTER_MODE_POINT};
+        mPlainLook = {:transform => mMatrix, :tintColor => 0xFFFFFF, :filterMode => Graphics.FILTER_MODE_POINT};
+        mShineLook = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 0, :bitmapHeight => 0, :transform => mShineMatrix, :tintColor => 0xFFFFFF, :filterMode => Graphics.FILTER_MODE_POINT};
+    }
+
+    function start() as Void {
+        faces = 0;
+        slices = 0;
+        lightPictures = 0;
+        mTints = dark ? mDim : level.tints;
+        var s = sin;
+        var c = cos;
+        mAcrosses = [0, 0, 0, 0, c, -c, s, -s, 2 * c, -2 * c, 2 * s, -2 * s] as Array<Float>;
+        mAlongs = [0, 0, 0, 0, s, -s, -c, c, 2 * s, -2 * s, -2 * c, 2 * c] as Array<Float>;
+    }
+
+    // Draws the walls from `first` to `end` of a book. `ajar` has bit 0 set, and a bit more for each door that lets anything through. The cast stands among the walls, and those in it with a rank above `last` are drawn too.
+    function draw(dc as Graphics.Dc, book as Array<Number>, first as Number, end as Number, ajar as Number, cast as Cast, last as Number) as Void {
+        var faceOf = level.walls;
+        var lights = mLights;
+        var reachesAhead = lights.many > 0 ? lights.reachesAhead : -1.0;
+        var tints = mTints;
+        var next = cast.next;
+        var s = sin;
+        var c = cos;
+        var px = x;
+        var py = y;
+        var scale = focal;
+        var centre = middle;
+        var eyeLevel = horizon;
+        var parts = mParts;
+        var pictures = mPictures;
+        var slants = mSlants;
+        var units = mUnit;
+        var eyeRows = mEyeRow;
+        var plainLook = mPlainLook;
+        var matrix = mMatrix;
+        var middleWide = mWide[1];
+        var smallWide = mWide[2];
+        var acrosses = mAcrosses;
+        var alongs = mAlongs;
+        var plains = 0;
+        var near = 0;
+        var cuts = 0;
+        // How much higher than in the pictures a wall is, one square away on the screen.
+        var below = (EYE - eye) * scale;
+        for (var i = first; i < end; i++) {
+            var f = book[i];
+            if ((f >> 20 & ajar) == 0) { continue; }
+            var rank = f >> 10 & 1023;
+            if (next > rank) { next = cast.drawPast(dc, self, rank); }
+            f = faceOf[f & 1023];
+            var dx = (f & 31) - px;
+            var dy = (f >> 5 & 31) - py;
+            var x0 = dx * c - dy * s;
+            var z0 = dx * s + dy * c;
+            var run = f >> 10 & 15;
+            var ax = acrosses[run];
+            var az = alongs[run];
+            var x1 = x0 + ax;
+            var z1 = z0 + az;
+            // The picture's sides are 45 degrees out.
+            if (z0 <= x0 && z1 <= x1 || z0 <= -x0 && z1 <= -x1) { continue; }
+            var z = (z0 + z1) / 2;
+            var fog = z < 0 ? 0 : z >= FOGS ? FOGS - 1 : z.toNumber();
+            var tint = tints[f >> 15 & 248 | fog];
+            var lift = below + (f >> 23) * scale / 2;
+            var lit = false;
+            if (z < reachesAhead) {
+                var how = lights.face(f & 31, f >> 5 & 31, run & 3, run >> 2);
+                lit = how == RELIEF_WALL && z < lights.reliefTo;
+                if (how != UNLIT_WALL && !lit) { tint = lights.whole(tint); }
+            }
+            if (z0 <= WHOLE_FROM || z1 <= WHOLE_FROM || lit) {
+                var from = 0.0;
+                var to = 1.0;
+                if (z0 < x0 || z1 < x1 || z0 < -x0 || z1 < -x1) {
+                    var in0 = x0 + z0;
+                    var in1 = x1 + z1;
+                    if (in0 <= 0) {
+                        from = in0 / (in0 - in1);
+                    } else if (in1 <= 0) {
+                        to = in0 / (in0 - in1);
+                    }
+                    in0 = z0 - x0;
+                    in1 = z1 - x1;
+                    if (in1 <= 0) {
+                        in0 = in0 / (in0 - in1);
+                        if (in0 < to) { to = in0; }
+                    } else if (in0 <= 0) {
+                        in0 = in0 / (in0 - in1);
+                        if (in0 > from) { from = in0; }
+                    }
+                    if (to - from < 0.004) { continue; }
+                }
+                cuts += face(dc, f >> 14 & 15, x0, z0, ax, az, from, to, tint, lit, lift, run >> 2);
+                near++;
+                continue;
+            }
+            // Far enough off to be one picture. The nearest slant, by where the ones between them lie: a logarithm takes the watch longer.
+            var ratio = z1 / z0;
+            var k = 0;
+            if (ratio > SLANT_HALF) {
+                k = ratio < SLANT_HALF * SLANT ? 1 : ratio < SLANT_HALF * SLANT * SLANT ? 2 : ratio < SLANT_HALF * SLANT * SLANT * SLANT ? 3 : 4;
+            } else if (ratio * SLANT_HALF < 1) {
+                ratio = z0 / z1;
+                k = ratio < SLANT_HALF * SLANT ? -1 : ratio < SLANT_HALF * SLANT * SLANT ? -2 : ratio < SLANT_HALF * SLANT * SLANT * SLANT ? -3 : -4;
+            }
+            var small = z0 > FAR_FROM && z1 > FAR_FROM;
+            var wide = small ? smallWide : middleWide;
+            var which = (small ? parts + parts : parts) + (f >> 14 & 15);
+            var slant = slants[k + MOST];
+            var sx = centre + scale * x0 / z0;
+            var down = units[which] * (1 / z0 + slant / z1);
+            if (slant < 1) { down /= slant; }
+            plainLook[:tintColor] = tint;
+            // A wall at another height is the same picture leaned, as 1 / depth is even along the screen.
+            matrix.setMatrix([(centre + scale * x1 / z1 - sx + SLIVER) / wide, 0.0, sx, lift * (1 / z0 - 1 / z1) / wide, down, eyeLevel - down * eyeRows[which] - lift / z0]);
+            dc.drawBitmap2(0, 0, pictures[which][k + MOST], plainLook);
+            plains++;
+        }
+        faces += plains + near;
+        slices += plains + cuts;
+        if (next > last) { cast.drawPast(dc, self, last); }
+    }
+
+    // Finds a wall anywhere, running along the way `side` faces, of which only part `from` to part `to` is there: what `face` needs to know of it, or null if it isn't in view.
+    function stand(left as Float, foot as Float, side as Number, from as Float, to as Float) as Array<Float>? {
+        var dx = left - x;
+        var dy = foot - y;
+        var x0 = dx * cos - dy * sin;
+        var z0 = dx * sin + dy * cos;
+        var ax = mAcrosses[4 + side];
+        var az = mAlongs[4 + side];
+        var in0 = x0 + z0;
+        var turn = ax + az;
+        var cut = turn == 0 ? 0.0 : -in0 / turn;
+        if (turn > 0 && cut > from) { from = cut; }
+        if (turn < 0 && cut < to) { to = cut; }
+        in0 = z0 - x0;
+        turn = az - ax;
+        cut = turn == 0 ? 0.0 : -in0 / turn;
+        if (turn > 0 && cut > from) { from = cut; }
+        if (turn < 0 && cut < to) { to = cut; }
+        return to - from > 0.004 && z0 + az * (from + to) / 2 > 0 ? [x0, z0, ax, az, from, to] as Array<Float> : null;
+    }
+
+    // Draws a wall that starts at x0, z0, to the right of the camera and ahead of it, from part `from` to part `to` of its length. Returns how many slices that took.
+    function face(dc as Graphics.Dc, part as Number, x0 as Float, z0 as Float, ax as Float, az as Float, from as Float, to as Float, tint as Number, lit as Boolean, lift as Float, long as Number) as Number {
+        var za = z0 + az * from;
+        var zb = z0 + az * to;
+        if (za < NARROWEST) { za = NARROWEST; }
+        if (zb < NARROWEST) { zb = NARROWEST; }
+        var z1 = z0 + az;
+        var whole = from <= 0 && to >= 1 && z0 > NARROWEST && z1 > NARROWEST;
+        var slope = Math.ln(zb / za).toFloat();
+        var k = whole ? Math.round(slope / STEP).toNumber() : z0 <= NARROWEST ? MOST : z1 <= NARROWEST ? -MOST : Math.round(Math.ln(z1 / z0) / STEP).toNumber();
+        if (k > MOST) { k = MOST; }
+        if (k < -MOST) { k = -MOST; }
+        if (lit && kit.lit[part].size() == 0) {
+            tint = mLights.whole(tint);
+            lit = false;
+        }
+        // The light pictures have only every other slant.
+        if (lit && k % 2 != 0) { k += slope > k * STEP && k < MOST ? 1 : -1; }
+        var nearest = za < zb ? za : zb;
+        var size = nearest > FAR_FROM ? 2 : nearest > MIDDLE_FROM ? 1 : 0;
+        var which = size * mParts + part;
+        if (size == 0 && mPictures[which].size() == 0) {
+            size = 1;
+            which += mParts;
+        }
+        var slant = mSlants[k + MOST];
+        var bend = 1 - 1 / slant;
+        // Where the ends of the part lie in the picture.
+        var s0 = from;
+        var s1 = to;
+        if (k != 0 && !whole) {
+            s0 = from <= 0 ? 0.0 : (1 - 1 / (1 + from * (slant - 1))) / bend;
+            s1 = to >= 1 ? 1.0 : (1 - 1 / (1 + to * (slant - 1))) / bend;
+        }
+        // The picture's own slope over that stretch, against the wall's true one.
+        var off = slope - (whole ? k * STEP : Math.ln((1 - s0 * bend) / (1 - s1 * bend)).toFloat());
+        if (off < 0) { off = -off; }
+        var reach = mReach[which] / nearest;
+        if (reach > mHigh) { reach = mHigh; }
+        var many = (off * reach / (lit ? 8 * WRONG_ROWS : 4 * WRONG_ROWS)).toNumber() + 1;
+        if (many > MOST_SLICES) { many = MOST_SLICES; }
+        var smeared = many >= SMEARED_FROM;
+        if (lit) {
+            var spread = (((x0 + ax * to) / zb - (x0 + ax * from) / za) * focal / mLights.pixels).toNumber() + 1;
+            if (spread > many) { many = spread; }
+            if (many > MOST_SLICES) { many = MOST_SLICES; }
+        }
+        // Seen almost along it, a wall is smeared anyway, so it gets no large picture, whose slices take the watch twice as long, and no relief.
+        if (size == 0 && smeared) {
+            size = 1;
+            which += mParts;
+        }
+        var picture = mPictures[which][k + MOST];
+        var wide = mWide[size];
+        var first = (s0 * wide).toNumber();
+        var last = Math.ceil(s1 * wide).toNumber();
+        if (last > wide) { last = wide; }
+        if (many > last - first) { many = last - first; }
+        var least = slant < 1 ? slant : 1.0;
+        var unit = mUnit[which] / least;
+        var eyeRow = mEyeRow[which];
+        var look = mLook;
+        look[:tintColor] = tint;
+        look[:bitmapHeight] = mTall[which];
+        var matrix = mMatrix;
+        // The largest pictures lie seven to a sheet.
+        var column = size == 0 ? (k + MOST) % SHEET_SLANTS * wide : 0;
+        var lights = null as Lights?;
+        var shine = null as Strip?;
+        var litLeft = null as Graphics.BufferedBitmap?;
+        var litRight = null as Graphics.BufferedBitmap?;
+        var litAcross = 1.0;
+        var litDown = 1.0;
+        if (lit) {
+            lights = mLights;
+        }
+        if (lit && !smeared) {
+            shine = mShineLook;
+            var shines = kit.lit[part];
+            var litTall = mLitTall[part];
+            litLeft = shines[(k + MOST) / LIT_EVERY];
+            litRight = shines[(k + MOST) / LIT_EVERY + LIT_SLANTS];
+            litAcross = wide.toFloat() / LIT_WIDE;
+            litDown = mTall[which].toFloat() / litTall;
+            shine[:bitmapHeight] = litTall;
+        }
+        // The view is as wide each way as it is far off.
+        var scale = focal;
+        var centre = scale;
+        var level = horizon;
+        var p = first;
+        var q = p.toFloat() / wide;
+        var zs = 1 / (1 - q * bend);
+        var u = k == 0 ? q : (zs - 1) / (slant - 1);
+        var zt = z0 + az * u;
+        if (zt < NARROWEST) { zt = NARROWEST; }
+        var sx = centre + scale * (x0 + ax * u) / zt;
+        var grow = zs / zt;
+        var begun = u;
+        var raised = lift / zt;
+        for (var i = 1; i <= many; i++) {
+            var next = i == many ? last : first + (last - first) * i / many;
+            q = next.toFloat() / wide;
+            zs = 1 / (1 - q * bend);
+            u = k == 0 ? q : (zs - 1) / (slant - 1);
+            zt = z0 + az * u;
+            if (zt < NARROWEST) { zt = NARROWEST; }
+            var ex = centre + scale * (x0 + ax * u) / zt;
+            var end = zs / zt;
+            var across = (ex - sx + SLIVER) / (next - p);
+            var down = unit * (grow + end);
+            var top = level - down * eyeRow - raised;
+            var lean = 0.0;
+            if (lift != 0) {
+                raised = lift / zt;
+                lean = (level - down * eyeRow - raised - top) / (next - p);
+            }
+            matrix.setMatrix([across, 0.0, sx - across * (column + p), lean, down, top - lean * (column + p)]);
+            look[:bitmapX] = column + p;
+            look[:bitmapWidth] = next - p;
+            if (lights != null) {
+                lights.at((begun + u) / 2 * long, tint);
+                look[:tintColor] = lights.flat;
+            }
+            dc.drawBitmap2(0, 0, picture, look);
+            if (lights != null && shine != null && (lights.left != 0 || lights.right != 0)) {
+                var litX = (p / litAcross).toNumber();
+                shine[:bitmapX] = litX;
+                shine[:bitmapWidth] = Math.ceil(next / litAcross).toNumber() - litX;
+                mShineMatrix.setMatrix([across * litAcross, 0.0, sx - across * p, lean * litAcross, down * litDown, top - lean * p]);
+                if (lights.left != 0 && litLeft != null) {
+                    shine[:tintColor] = lights.left;
+                    dc.drawBitmap2(0, 0, litLeft, shine);
+                    lightPictures++;
+                }
+                if (lights.right != 0 && litRight != null) {
+                    shine[:tintColor] = lights.right;
+                    dc.drawBitmap2(0, 0, litRight, shine);
+                    lightPictures++;
+                }
+            }
+            begun = u;
+            p = next;
+            sx = ex;
+            grow = end;
+        }
+        return many;
+    }
+}

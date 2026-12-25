@@ -11,6 +11,25 @@
     "demos/curios/source/Streets.mc": 5,
     "demos/curios/source/Tower.mc": 2,
     "demos/curios/source/Tunnel.mc": 4,
+    "demos/kitbash/depth.ts": 7,
+    "demos/kitbash/held.ts": 2,
+    "demos/kitbash/play.ts": 1,
+    "demos/kitbash/source/App.mc": 23,
+    "demos/kitbash/source/Baked.mc": 5,
+    "demos/kitbash/source/Bot.mc": 2,
+    "demos/kitbash/source/Cast.mc": 16,
+    "demos/kitbash/source/Ground.mc": 20,
+    "demos/kitbash/source/Kit.mc": 8,
+    "demos/kitbash/source/Level.mc": 15,
+    "demos/kitbash/source/Lights.mc": 19,
+    "demos/kitbash/source/Monster.mc": 10,
+    "demos/kitbash/source/Screens.mc": 3,
+    "demos/kitbash/source/Sound.mc": 3,
+    "demos/kitbash/source/Touch.mc": 3,
+    "demos/kitbash/source/Walls.mc": 23,
+    "demos/kitbash/source/World.mc": 28,
+    "demos/kitbash/state.ts": 1,
+    "demos/kitbash/through.ts": 1,
     "demos/lantern-camera/source/Lantern.mc": 1,
     "demos/raycrawl/source/RayCrawl.mc": 25,
     "demos/second-hands/bake-art.ts": 5,
@@ -259,5 +278,5 @@
     "tools/tabshot.ts": 1,
     "tools/tones.ts": 1
   },
-  "timings": 33
+  "timings": 36
 }

@@ -1,0 +1,126 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.WatchUi;
+
+const SLANTS = 2 * MOST + 1;
+const SHEETS = 3;
+const SHEET_SLANTS = SLANTS / SHEETS;
+const LIT_SLANTS = MOST / LIT_EVERY * 2 + 1;
+
+// The pictures one level needs, in buffers, which the watch draws several times faster than resources.
+class Kit {
+    // By size, then part, then slant. The largest are whole sheets of seven slants, as rows are padded to 64 bytes and a sheet wastes less.
+    var pictures as Array<Array<Array<Graphics.BufferedBitmap> > > = [] as Array<Array<Array<Graphics.BufferedBitmap> > >;
+    // For each slant, how many times farther its right edge is than its left one.
+    var slants as Array<Float> = [] as Array<Float>;
+    // By part, then slant: what light from the left catches, then from the right.
+    var lit as Array<Array<Graphics.BufferedBitmap> > = [] as Array<Array<Graphics.BufferedBitmap> >;
+    var planes as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
+    var sky as Graphics.BufferedBitmap?;
+    var sprites as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
+    var done as Number = 0;
+    private var mSheets as Array<ResourceId?> = sheets();
+    private var mLitSheets as Array<ResourceId?> = litSheets();
+    private var mWanted as Array<Number> = [] as Array<Number>;
+    private var mAhead as Number = 0;
+    // The level it holds, or is loading.
+    var wanted as Number = -1;
+
+    function initialize() {
+        for (var k = -MOST; k <= MOST; k++) { slants.add(Math.pow(Math.E, k * STEP).toFloat()); }
+        for (var size = 0; size < SHEET_WIDE.size(); size++) {
+            var parts = [] as Array<Array<Graphics.BufferedBitmap> >;
+            for (var p = 0; p < TALLNESS.size(); p++) { parts.add([] as Array<Graphics.BufferedBitmap>); }
+            pictures.add(parts);
+        }
+        for (var p = 0; p < TALLNESS.size(); p++) { lit.add([] as Array<Graphics.BufferedBitmap>); }
+    }
+
+    // Lets go of what this level doesn't use, and lists what it still lacks.
+    function want(n as Number, level as Level) as Void {
+        wanted = n;
+        done = 0;
+        mWanted = [] as Array<Number>;
+        planes = [] as Array<Graphics.BufferedBitmap>;
+        if (level.flat) { sky = null; }
+        mAhead = grounds()[n].size() + (level.flat ? 0 : 1);
+        for (var size = 0; size < pictures.size(); size++) {
+            for (var p = 0; p < TALLNESS.size(); p++) {
+                if ((size == 0 ? level.close : level.parts).indexOf(p) < 0) {
+                    pictures[size][p] = [] as Array<Graphics.BufferedBitmap>;
+                } else {
+                    for (var sheet = pictures[size][p].size() / SHEET_SLANTS; sheet < SHEETS; sheet++) {
+                        var i = (size * TALLNESS.size() + p) * SHEETS + sheet;
+                        if (mSheets[i] != null) { mWanted.add(i); }
+                    }
+                }
+            }
+        }
+        for (var p = 0; p < TALLNESS.size(); p++) {
+            if (level.close.indexOf(p) < 0) {
+                lit[p] = [] as Array<Graphics.BufferedBitmap>;
+            } else if (lit[p].size() == 0 && mLitSheets[p] != null) {
+                mWanted.add(mSheets.size() + p);
+            }
+        }
+    }
+
+    function steps() as Number {
+        return mWanted.size() + mAhead + 1;
+    }
+
+    // Copies one more sheet, the floors and ceilings first, as those need the most room while they are copied. A step that runs out of memory can be tried again.
+    function load() as Void {
+        var many = mWanted.size();
+        if (done < grounds()[wanted].size()) {
+            planes.add(whole(grounds()[wanted][done]));
+        } else if (done < mAhead) {
+            if (sky == null) { sky = whole(Rez.Drawables.sky); }
+        } else if (done < many + mAhead) {
+            var i = mWanted[done - mAhead];
+            if (i >= mSheets.size()) {
+                shine(i - mSheets.size());
+                done++;
+                return;
+            }
+            var size = i / SHEETS / TALLNESS.size();
+            var part = i / SHEETS % TALLNESS.size();
+            if (size == 0) {
+                var sheet = whole(mSheets[i] as ResourceId);
+                for (var k = 0; k < SHEET_SLANTS; k++) { pictures[0][part].add(sheet); }
+            } else {
+                pictures[size][part].addAll(cut(WatchUi.loadResource(mSheets[i] as ResourceId) as WatchUi.BitmapResource, SHEET_SLANTS, SHEET_WIDE[size], SHEET_TALL[size][part], 0));
+            }
+        } else {
+            var ids = $.sprites();
+            while (sprites.size() < ids.size()) { sprites.add(whole(ids[sprites.size()])); }
+        }
+        done++;
+    }
+
+    private function shine(part as Number) as Void {
+        var sheet = WatchUi.loadResource(mLitSheets[part] as ResourceId) as WatchUi.BitmapResource;
+        var tall = LIT_TALL[part];
+        var left = cut(sheet, LIT_SLANTS, LIT_WIDE, tall, 0);
+        lit[part] = left.addAll(cut(sheet, LIT_SLANTS, LIT_WIDE, tall, tall));
+    }
+
+    // The pictures side by side in a sheet, from the row `top`.
+    private function cut(sheet as WatchUi.BitmapResource, many as Number, wide as Number, tall as Number, top as Number) as Array<Graphics.BufferedBitmap> {
+        var made = [] as Array<Graphics.BufferedBitmap>;
+        for (var k = 0; k < many; k++) {
+            var picture = Graphics.createBufferedBitmap({:width => wide, :height => tall, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
+            picture.getDc().drawBitmap(-k * wide, -top, sheet);
+            made.add(picture);
+        }
+        return made;
+    }
+
+    private function whole(id as ResourceId) as Graphics.BufferedBitmap {
+        var picture = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var out = Graphics.createBufferedBitmap({:width => picture.getWidth(), :height => picture.getHeight(), :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
+        out.getDc().drawBitmap(0, 0, picture);
+        return out;
+    }
+}

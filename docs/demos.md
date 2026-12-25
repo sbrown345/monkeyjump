@@ -100,6 +100,7 @@ Press a picture to play it in your browser.
 | [Lantern Camera](../demos/lantern-camera) | Show how to draw a 3D room that takes several frames without the app stalling |
 | [RayCrawl](../demos/raycrawl) | Find out how fast a first-person view drawn in columns can run on the watch |
 | [Duat](../demos/duat) (game and tech demo) | Prove that RayCrawl's way of drawing walls can carry a whole first-person game |
+| [MJ Kitbash](../demos/kitbash) (game and tech demo) | Prove that a small kit of pre-rendered wall pictures can carry a Doom-style shooter, indoors and out, with a ramp, two floor heights and coloured light from its shots |
 | [The Second Hands](../demos/second-hands) (game and tech demo) | Prove that a rhythm game with a full band works on a watch that plays one sound at a time |
 | [Vitrine](../demos/vitrine) | Prove that a watch can draw textured 3D models live, face by face, with correct perspective |
 | [Tinker](../demos/tinker) | Prove that a watch can run little apps you write in JavaScript in the page next to it. A hundred come with it |

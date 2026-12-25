@@ -1,0 +1,16 @@
+{
+  "title": "MJ Kitbash",
+  "about": "Playable demo: a Doom-style shooter whose walls are pre-rendered parts, lit by shots, rockets and fireballs.",
+  "controls": {
+    "up": "Walk, or stop",
+    "down": "Step back, or stop",
+    "start": "Fire",
+    "back": "Pause",
+    "swipe up": "Change weapon",
+    "touch": "Hold a side to turn, the middle to walk, a bottom corner to strafe. A and D strafe too"
+  },
+  "keys": { "e": "swipe up", "a": "18% 80%", "d": "82% 80%" },
+  "background": "#0c0e14",
+  "accent": "#f07820",
+  "devtools": "devtools.js"
+}
