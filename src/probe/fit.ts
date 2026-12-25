@@ -636,7 +636,8 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
   // Polygons: per call + per vertex + a curve over pixels. Up to ~7k px a
   // 4-gon costs about the same (~540 µs); past that it grows ~0.03 µs/px,
   // then more slowly (probe 84637ceaeb: r40 to r230).
-  const POLY_KNOTS = [1600, 3200, 7200, 12800, 20000, 28800, 51200, 105800];
+  const bigPolyPx = px("Dc.fillPolygon.v4big", 105800);
+  const POLY_KNOTS = [1600, 3200, 7200, 12800, 20000, 28800, 51200, 105800].map((k) => Math.round((k * bigPolyPx) / 105800));
   if (p3 !== undefined && p16 !== undefined) {
     const polys: [string, number][] = [
       ["Dc.fillPolygon.v3small", 3], ["Dc.fillPolygon.v8small", 8], ["Dc.fillPolygon.v16small", 16], ["Dc.fillPolygon.v4smallAA", -1],
@@ -649,7 +650,7 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
     const y = pts.map(([t]) => nat(t)!);
     const x = nnls(A.map((r, i) => r.map((c) => c / Math.max(1, y[i]!))), y.map(() => 1));
     const curve = POLY_KNOTS.map((k, i) => [k, round(x[2 + i]!)] as [number, number]);
-    set("Dc.fillPolygon", x[0]!, { perVertex: round(x[1]!), curve }, `${pts.length} polygons, 130 to 105,800 px: ${curve.map(([k, v]) => `${k} px ${v} µs`).join(", ")} (4-gon r80 ${p4m?.toFixed(0)} µs, r230 ${p4b?.toFixed(0)} µs)`);
+    set("Dc.fillPolygon", x[0]!, { perVertex: round(x[1]!), curve }, `${pts.length} polygons, 130 to ${bigPolyPx.toLocaleString("en-US")} px: ${curve.map(([k, v]) => `${k} px ${v} µs`).join(", ")} (4-gon r80 ${p4m?.toFixed(0)} µs, r230 ${p4b?.toFixed(0)} µs)`);
   }
   // Anti-aliasing, per shape: on the watch it is *cheaper* than plain for
   // polygons and arcs, dearer for small circles.
