@@ -22,6 +22,7 @@ class TicTacToeView extends WatchUi.View {
     var mRound as Number = 0;
     var mCursor as Number = 4;
     var mPending as Number = -1;
+    var mAskedMs as Number = 0;
     var mNote as String = "";
 
     function initialize() {
@@ -72,7 +73,7 @@ class TicTacToeView extends WatchUi.View {
             if (!mLinked) {
                 mLinked = true;
                 mNote = "";
-                mChannel.send([MSG_JOIN, 0, 0, 0, 0, 0, 0, 0], true);
+                sendJoin();
                 log("joined X");
             }
             var newRound = p[1] != mRound;
@@ -84,6 +85,9 @@ class TicTacToeView extends WatchUi.View {
             mTurn = p[5];
             mWinner = p[6];
             if (newRound || (mPending >= 0 && mBoard[mPending] != EMPTY)) {
+                if (!newRound) {
+                    log("on X's board after " + (System.getTimer() - mAskedMs) + " ms");
+                }
                 mPending = -1;
             }
             keepCursorOnEmpty();
@@ -91,9 +95,22 @@ class TicTacToeView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    function sendJoin() as Void {
+        mChannel.send([MSG_JOIN, 0, 0, 0, 0, 0, 0, 0], true);
+    }
+
+    function sendMove() as Void {
+        mChannel.send([MSG_MOVE, mRound, mPending, 0, 0, 0, 0, 0], true);
+    }
+
     function onRadioEvent(code as Number) as Void {
-        if (code == Ant.MSG_CODE_EVENT_TRANSFER_TX_FAILED && mMe == O && mPending >= 0) {
-            mChannel.send([MSG_MOVE, mRound, mPending, 0, 0, 0, 0, 0], true);
+        if (code == Ant.MSG_CODE_EVENT_TRANSFER_TX_FAILED && mMe == O && mLinked) {
+            log("send failed, again");
+            if (mPending >= 0) {
+                sendMove();
+            } else {
+                sendJoin();
+            }
         } else if (code == Ant.MSG_CODE_EVENT_RX_SEARCH_TIMEOUT) {
             mNote = "no game found";
             log(mNote);
@@ -181,7 +198,8 @@ class TicTacToeView extends WatchUi.View {
             place(cell, X);
         } else {
             mPending = cell;
-            mChannel.send([MSG_MOVE, mRound, cell, 0, 0, 0, 0, 0], true);
+            mAskedMs = System.getTimer();
+            sendMove();
             log("O asks for " + cell);
         }
         WatchUi.requestUpdate();

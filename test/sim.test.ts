@@ -509,13 +509,26 @@ describe("ANT between watches", () => {
     s.start();
     s.run("wait 500ms; press enter; 2: press down; wait 1s; tap 232 243; wait 600ms; 2: tap 163 174; wait 600ms; tap 301 174; wait 600ms; 2: tap 232 174; wait 600ms; tap 163 312; wait 600ms");
     expect(lines(s)).toEqual(["hosting", "O joined", "X takes 4", "O takes 0", "X takes 2", "O takes 1", "X takes 6, X wins"]);
-    expect(lines(guest)).toEqual(["joining", "joined X", "O asks for 0", "O asks for 1"]);
+    expect(lines(guest)).toEqual(["joining", "joined X", "O asks for 0", expect.stringMatching(/^on X's board after \d+ ms$/), "O asks for 1", expect.stringMatching(/^on X's board/)]);
     const shot = s.groupScreenshot();
     expect(shot.w).toBeGreaterThan(2 * s.sim.profile.width);
     s.run("press back; wait 3s");
     expect(s.sim.exited).toBe(true);
     expect(lines(guest).at(-1)).toBe("lost X, looking again");
     expect(guest.sim.crash).toBeNull();
+  }, 60_000);
+
+  test("a guest whose join was lost sends it again", () => {
+    const EVENT_TRANSFER_TX_FAILED = 6;
+    const prg = prgOf("demos/tictactoe");
+    const s = new Session(prg);
+    const guest = s.addPeer(prg);
+    s.start();
+    s.run("wait 500ms; press enter; 2: press down; wait 1s");
+    s.sim.views.at(-1)!.view.f.set(s.sim.vm.idOf("mLinked"), false);
+    guest.sim.invoke(guest.sim.views.at(-1)!.view, "onRadioEvent", [EVENT_TRANSFER_TX_FAILED]);
+    s.run("wait 600ms");
+    expect(lines(s)).toEqual(["hosting", "O joined", "O joined"]);
   }, 60_000);
 
   test("a guest with no host gives up when its search times out", () => {
