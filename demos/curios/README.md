@@ -23,7 +23,7 @@
 
 `mj` predicts these for the release build with timings from firmware 8.26. They haven't been checked on the watch. 46 is the most the screen can show.
 
-UP and DOWN change curio. A tap does the same as START, except that it changes lane in Night drive and throws a spark in Floor that remembers. BACK exits. A curio takes up to about two seconds to load.
+UP and DOWN change curio. A tap does the same as START, except that it changes lane in Night drive and throws a spark in Floor that remembers. BACK exits. The lantern takes about three seconds to load, and the others up to two.
 
 ## See how each one works
 
