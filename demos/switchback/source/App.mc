@@ -15,6 +15,16 @@ const DONE_MS = 1500;
 const BEST_KEY = "best";
 const CAMERA_BACK = 5.6;
 const CAMERA_HIGH = 2.5;
+// At speed the camera sinks by these metres and sees wider by these pixels at a metre away, all of it from FAST metres a second.
+const CAMERA_SINKS = 0.35;
+const CAMERA_WIDENS = 18.0;
+const SLOW = 12.0;
+const FAST = 40.0;
+// Metres it falls back for each metre a second squared of pull, and comes closer under braking.
+const CAMERA_LAGS = 0.045;
+// The most pixels the picture shakes near top speed, and off the road.
+const FAST_SHAKE = 1.3;
+const GRASS_SHAKE = 2.6;
 // How much of a hill the camera follows. The rest shows, as road rising or dropping ahead.
 const CAMERA_NOD = 0.45;
 // Radians of turn on the screen for each radian a second that the car turns.
@@ -78,6 +88,9 @@ class SwitchbackView extends WatchUi.View {
     private var mLevel as Float = 0.0;
     private var mRoll as Float = 0.0;
     private var mYaw as Float = 0.0;
+    // How far the camera is behind the car, and how fast the picture is set for, 0 to 1.
+    private var mBack as Float = CAMERA_BACK;
+    private var mFast as Float = 0.0;
     private var mSightSlope as Float = 0.46;
     private var mSnap as Boolean = true;
     private var mCounted as Number = 0;
@@ -88,6 +101,8 @@ class SwitchbackView extends WatchUi.View {
     var steered as Number = 0;
     private var mScreenHigh as Number = 0;
     private var mCare as Number = CALM;
+    private var mRoofed as Boolean = false;
+    private var mGate as Number = 0;
 
     function initialize() {
         View.initialize();
@@ -138,6 +153,7 @@ class SwitchbackView extends WatchUi.View {
 
     function pause() as Void {
         at = AT_PAUSE;
+        (mHud as Hud).turnPage();
         if (race != null) { (race as Race).letGo(); }
     }
 
@@ -158,14 +174,17 @@ class SwitchbackView extends WatchUi.View {
             if (race != null) { (race as Race).start(); }
         } else if (at == AT_PAUSE) {
             at = AT_RACE;
+            (mHud as Hud).turnPage();
         } else if (scene != null && (at == AT_TITLE || mDoneFor > DONE_MS)) {
             at = AT_RACE;
+            (mHud as Hud).turnPage();
             enter();
         }
     }
 
-    // Has the bot drive for the player, for testing.
+    // Has the bot drive for the player, for testing. It needs no teaching.
     function letBot(bot as Boolean) as Void {
+        if (bot) { steered = BOTH_WAYS; }
         botPlays = bot;
     }
 
@@ -207,7 +226,7 @@ class SwitchbackView extends WatchUi.View {
         }
         var kit = mKit;
         if (kit == null) {
-            kit = new Kit(t.matrices, t.slants, t.views, t.cars);
+            kit = new Kit(t.stretches, t.slants, t.views, t.cars, t.carShade);
             mKit = kit;
         }
         kit.load();
@@ -239,17 +258,24 @@ class SwitchbackView extends WatchUi.View {
                 steered |= r.turn < 0 ? WENT_LEFT : WENT_RIGHT;
             }
             r.step(ms);
+        }
+        aim(r, ms);
+        var s = scene as Scene;
+        s.draw(dc, mCars as Cars, r.car.total);
+        var hud = mHud as Hud;
+        if (at == AT_RACE) { hud.dials(dc, r); }
+        s.send(dc);
+        player(dc, s, r, ms);
+        hud.over(dc, self, r);
+        // What the picture doesn't wait for, while the GPU still draws it.
+        if (!frozen && at != AT_PAUSE) {
+            r.think(ms);
             hear(r);
             buzz(r);
             if (r.done) { finish(r, ms); }
         } else if (sound != null) {
             (sound as Sound).idle();
         }
-        aim(r, ms);
-        var s = scene as Scene;
-        s.draw(dc, mCars as Cars, r.car.total);
-        player(dc, s, r, ms);
-        (mHud as Hud).over(dc, self, r);
     }
 
     private function finish(r as Race, ms as Number) as Void {
@@ -294,7 +320,15 @@ class SwitchbackView extends WatchUi.View {
             mCounted = r.lap + 8;
             s.cue(r.done ? CUE_END : CUE_LAP);
         } else if (!r.done) {
-            s.engine(r.car, !r.braking);
+            var car = r.car;
+            // Something overhead: the gate over the line, and both ends of the tunnel.
+            var flags = (track as Track).flags;
+            var roofed = (flags[car.node / 2] & ROOFED) != 0;
+            var gate = car.total / NODES;
+            if (r.passed || roofed != mRoofed || gate != mGate) { s.whoosh(car); }
+            mRoofed = roofed;
+            mGate = gate;
+            s.engine(car, !r.braking);
         }
         r.car.hit = 0.0;
     }
@@ -306,7 +340,8 @@ class SwitchbackView extends WatchUi.View {
         var s = scene as Scene;
         var way = car.heading + (car.speed > 4 ? 0.7 * Math.atan2(car.slide, car.speed).toFloat() : 0.0);
         var node = car.node;
-        var slope = (t.hs[(node + 5) % NODES] - t.hs[(node + NODES - 1) % NODES]) / (6 * NODE_STEP);
+        var hs = t.hs;
+        var slope = (hs[(node + 5) % NODES] - hs[(node + NODES - 1) % NODES]) / (6 * NODE_STEP);
         var level = car.height();
         mLevel = level;
         var lean = car.swing * 0.006 + car.steer * 0.02;
@@ -318,21 +353,46 @@ class SwitchbackView extends WatchUi.View {
             mSnap = false;
         }
         var part = ms * CAMERA_SWING;
-        var off = way - mHeading;
-        off -= Math.floor(off / TURN + 0.5).toFloat() * TURN;
-        mHeading += off * part;
+        var to = mHeading;
+        var off = way - to;
+        if (off > TURN / 2 || off < -TURN / 2) { off -= Math.floor(off / TURN + 0.5).toFloat() * TURN; }
+        to += off * part;
+        mHeading = to;
         part = ms * 0.009;
         if (part > 1) { part = 1.0; }
-        mPitch += (slope - mPitch) * part * 0.7;
-        mHeight += (level - mHeight) * part;
-        mRoll += (lean - mRoll) * part;
-        s.heading = mHeading;
-        s.sin = Math.sin(mHeading).toFloat();
-        s.cos = Math.cos(mHeading).toFloat();
-        s.x = car.x - CAMERA_BACK * s.sin;
-        s.y = car.y - CAMERA_BACK * s.cos;
-        s.h = mHeight + CAMERA_HIGH - CAMERA_BACK * mPitch * 0.5;
-        s.horizon = HORIZON * mScreenHigh + mPitch * CAMERA_NOD * FOCAL;
+        var pitch = mPitch;
+        pitch += (slope - pitch) * part * 0.7;
+        mPitch = pitch;
+        var high = mHeight;
+        high += (level - high) * part;
+        mHeight = high;
+        var roll = mRoll;
+        mRoll = roll + (lean - roll) * part;
+        var speed = car.speed;
+        var fast = (speed - SLOW) / (FAST - SLOW);
+        if (fast < 0) { fast = 0.0; }
+        if (fast > 1) { fast = 1.0; }
+        part = ms * 0.004;
+        fast = mFast + (fast - mFast) * part;
+        mFast = fast;
+        var back = mBack;
+        back += (CAMERA_BACK + car.pull * CAMERA_LAGS - back) * part;
+        mBack = back;
+        s.back = back;
+        var focal = FOCAL - CAMERA_WIDENS * fast;
+        s.focal = focal;
+        s.metresSeenASidePerMetre = middle / focal;
+        var shake = car.onGrass ? (speed < 15 ? speed / 15 : 1.0) * GRASS_SHAKE : fast > 0.8 ? (fast - 0.8) * 5 * FAST_SHAKE : 0.0;
+        if (shake != 0) { shake *= Math.sin(mLast % 10000 * 0.09).toFloat(); }
+        s.heading = to;
+        var sin = Math.sin(to).toFloat();
+        var cos = Math.cos(to).toFloat();
+        s.sin = sin;
+        s.cos = cos;
+        s.x = car.x - back * sin;
+        s.y = car.y - back * cos;
+        s.h = high + CAMERA_HIGH - CAMERA_SINKS * fast - back * pitch * 0.5;
+        s.horizon = HORIZON * mScreenHigh + pitch * CAMERA_NOD * focal + shake;
         s.node = (node + NODES - 1) % NODES;
     }
 
@@ -342,18 +402,19 @@ class SwitchbackView extends WatchUi.View {
         var down = s.h - mLevel;
         // Shown more than it is, or a car seen from behind looks as if it drove straight on.
         var yaw = car.heading - s.heading + SHOWN_SPIN * car.spin + SHOWN_STEER * car.steer;
-        yaw -= Math.floor(yaw / TURN + 0.5).toFloat() * TURN;
+        if (yaw > TURN / 2 || yaw < -TURN / 2) { yaw -= Math.floor(yaw / TURN + 0.5).toFloat() * TURN; }
         var part = ms * 0.014;
         if (part > 1) { part = 1.0; }
-        mYaw += (yaw - mYaw) * part;
-        s.glow(dc, mYaw * 0.4);
-        s.shadow(dc, 0.0, CAMERA_BACK, -down);
+        yaw = mYaw + (yaw - mYaw) * part;
+        mYaw = yaw;
+        s.glow(dc, yaw * 0.4);
         // Braking drops the nose and shows more of the roof.
         var t = track as Track;
         var slope = (t.hs[(node + 1) % NODES] - t.hs[node]) / NODE_STEP;
-        mSightSlope += (down / CAMERA_BACK + slope - car.pull * 0.006 - mSightSlope) * part;
+        mSightSlope += (down / s.back + slope - car.pull * 0.006 - mSightSlope) * part;
+        var piece = t.pieces[node / 2];
         var flags = t.flags[node / 2];
-        var tint = t.tints[node / 2];
+        var tint = piece[0];
         var sweep = -1.0;
         if (flags != 0) {
             var every = flags == ROOFED ? TUNNEL_LAMPS : VILLAGE_LAMPS;
@@ -366,7 +427,14 @@ class SwitchbackView extends WatchUi.View {
                 tint = (255 * bright).toNumber() << 16 | (222 * bright).toNumber() << 8 | (175 * bright).toNumber();
             }
         }
-        s.player(dc, down, mYaw, mSightSlope, mRoll, tint, r.braking, sweep);
+        s.player(dc, down, yaw, mSightSlope, mRoll, tint, r.braking, sweep);
+        if (car.speed > 6) {
+            if (car.rubs != 0) {
+                s.spray(dc, down, car.rubs, true, mLast);
+            } else if (car.onGrass) {
+                s.spray(dc, down, car.across < 0 ? -1 : 1, false, mLast);
+            }
+        }
     }
 }
 

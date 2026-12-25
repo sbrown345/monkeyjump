@@ -21,7 +21,7 @@ const TURN_PULL = 10.5, NOBODY_SLOWER = 1.4, MOST_OFF = { bot: 3, player: 3, hum
 type Result = { who: string; laps: number[]; place: number; bestPlace: number; off: number; text: string };
 
 function drive(who: string, seed: number): Result {
-  const { session: s, number } = play(prg!);
+  const { session: s, number, ms: clock, waitUntil } = play(prg!);
   while (number("view.ready") === 0) s.run("wait 500ms");
   s.run(who === "bot" ? "call view.letBot true; press enter" : "press enter");
   if (number("view.at") !== 1) throw new Error(`${who} couldn't start the race`);
@@ -29,12 +29,14 @@ function drive(who: string, seed: number): Result {
   const random = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
   let hands: { at: number; side: number }[] = [], done: typeof hands = [{ at: 0, side: 0 }], brakeAt = Infinity, warned = false;
   let finger: ReturnType<typeof s.sim.touchDown> | null = null, holding = 0;
-  let off = 0, hits = 0, looks = 0, widest = 0, bestPlace = 4;
+  let off = 0, hits = 0, looks = 0, widest = 0, bestPlace = 4, lookAt = 0;
+  const began = clock();
 
-  for (let t = 0; t < LONGEST_S * 1000 && number("view.race.lap") <= LAPS; t += tick) {
+  for (let t = 0; t < LONGEST_S * 1000 && number("view.race.lap") <= LAPS; t = clock() - began) {
     const car = (name: string) => number(`view.race.car.${name}`);
     if (who === "nobody" && number("view.race.ms") === 0) s.run("tap 90 250");
-    if (eyes && t % eyes.every === 0) {
+    if (eyes && t >= lookAt) {
+      lookAt += eyes.every;
       if (random() >= eyes.missed) {
         // Where the car will be and point when the hand moves, with what the hand is already about to do.
         const speed = Math.max(car("speed"), 6), rate = Math.min(1, TURN_PULL / speed), acts = t + eyes.late, from = car("heading"), node = car("node");
@@ -67,7 +69,7 @@ function drive(who: string, seed: number): Result {
       finger = side === 0 ? null : s.sim.touchDown(side < 0 ? 90 : 376, 250);
       holding = side;
     }
-    s.run(`wait ${tick}ms`);
+    waitUntil(began + (Math.floor(t / tick) + 1) * tick);
     const across = car("across"), room = number(`view.track.${across < 0 ? "roomLeft" : "roomRight"}[${car("node") >> 1}]`);
     looks++;
     widest = Math.max(widest, Math.abs(across));

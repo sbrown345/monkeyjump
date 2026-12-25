@@ -7,40 +7,48 @@ typedef Picture as Graphics.BufferedBitmap;
 
 enum { LIGHT_TREES, LIGHT_BEAM, LIGHT_TAIL, LIGHT_TAIL_BRAKE, LIGHT_BRAKE, LIGHT_SWEEP, LIGHT_SHEEN }
 
-// One kind of flat square, photographed at many pairs of slants: how much farther its right side and its far side are.
+// One kind of flat square, photographed at many slants.
 class Family {
     var wide as Number;
     var tall as Number;
-    // By cell of the table of slants: the nearest picture and the 12 numbers that lay it on four corners.
-    var shots as Array<Array> = [] as Array<Array>;
-    private var mMade as Array<Array> = [] as Array<Array>;
-    private var mFilled as Number = 0;
+    // By cell of the table of slants, the nearest picture, and its height / the length on the screen of the square's left edge.
+    var cells as Array<Array> = [] as Array<Array>;
+    private var mShots as Array<Array> = [] as Array<Array>;
+    private var mStretch as Array<Numeric>;
+    private var mNearest as Array<Number>;
 
-    function initialize(i as Number, matrices as Array<Array<Float> >, table as Array<Number>) {
+    function initialize(i as Number, stretch as Array<Numeric>, nearest as Array<Number>) {
         wide = FAMILY_WIDE[i];
         tall = FAMILY_TALL[i];
-        for (var k = 0; k < matrices.size(); k++) {
-            var shot = [null] as Array;
-            shot.addAll(matrices[k] as Array);
-            mMade.add(shot);
-        }
-        for (var k = 0; k < table.size(); k++) { shots.add(mMade[table[k]]); }
+        mStretch = stretch;
+        mNearest = nearest;
     }
 
     // Returns whether every picture is in.
     function fill(pictures as Array<Picture>) as Boolean {
-        for (var i = 0; i < pictures.size(); i++) {
-            mMade[mFilled][0] = pictures[i];
-            mFilled++;
-        }
-        return mFilled == mMade.size();
+        var shots = mShots;
+        for (var i = 0; i < pictures.size(); i++) { shots.add([pictures[i], mStretch[shots.size()].toFloat()] as Array); }
+        if (shots.size() < mStretch.size()) { return false; }
+        var nearest = mNearest;
+        var many = nearest.size();
+        var found = new [many] as Array<Array>;
+        for (var i = 0; i < many; i++) { found[i] = shots[nearest[i]]; }
+        cells = found;
+        return true;
+    }
+
+    // Puts a number more behind each picture.
+    function note(more as Array<Numeric>) as Void {
+        for (var i = 0; i < more.size(); i++) { mShots[i].add(more[i].toFloat()); }
     }
 }
 
 const LOOKUPS_A_TURN = 288;
 
-// One kind of wall at one size: most slants to a side, 1 / its picture's width, metres high, metres high / the picture's height, then a picture for each slant.
+// One slant of one kind of wall at one size: its picture, 1 / the picture's width, metres high, and metres high / the picture's height.
 typedef Panel as Array;
+// Slants kept for each wall: the steepest to each side of the middle one.
+const MOST_SLANT = 7;
 
 // The photographs of one model, by size and then by how far it is turned to its own right, seen from behind.
 class Views {
@@ -103,7 +111,7 @@ class Views {
 // Every picture, copied to buffers, which the watch draws several times faster than resources.
 class Kit {
     var families as Array<Family> = [] as Array<Family>;
-    // By size, then kind.
+    // By size, then kind, then slant.
     var walls as Array<Panel> = [] as Array<Panel>;
     var views as Array<Views> = [] as Array<Views>;
     var coupe as Coupe;
@@ -119,13 +127,15 @@ class Kit {
     private var mLights as Array<ResourceId> = lightSheets();
     private var mSpecs as Array;
     private var mFamily as Number = 0;
+    private var mFirst as Array<Numeric>;
     private var mView as Number = 0;
 
-    function initialize(matrices as Array<Array<Array<Float> > >, tables as Array<Array<Number> >, specs as Array, cars as Array) {
+    function initialize(stretches as Array<Array<Numeric> >, tables as Array<Array<Number> >, specs as Array, cars as Array, shade as Array) {
         mSpecs = specs;
-        coupe = new Coupe(cars);
+        mFirst = stretches[FAMILY_WIDE.size()];
+        coupe = new Coupe(cars, shade);
         for (var i = 0; i < specs.size(); i++) { views.add(new Views(specs[i] as Array)); }
-        for (var i = 0; i < FAMILY_WIDE.size(); i++) { families.add(new Family(i, matrices[i], tables[i])); }
+        for (var i = 0; i < FAMILY_WIDE.size(); i++) { families.add(new Family(i, stretches[i], tables[i])); }
     }
 
     function steps() as Number {
@@ -156,13 +166,18 @@ class Kit {
         var last = mSheets.size() + mWalls.size() + mSprites.size();
         if (i < mSheets.size()) {
             var family = families[mFamily];
-            if (family.fill(cut(mSheets[i], family.wide, family.tall))) { mFamily++; }
+            if (family.fill(cut(mSheets[i], family.wide, family.tall))) {
+                if (mFamily == FIRST_ROAD) { family.note(mFirst); }
+                mFamily++;
+            }
         } else if (i < mSheets.size() + mWalls.size()) {
             i -= mSheets.size();
             var high = WALL_HIGH[i % WALL_KINDS];
-            var pane = [WALL_SLANTS[i], 1.0 / WALL_WIDE[i], high, high / WALL_TALL[i]] as Panel;
-            pane.addAll(cut(mWalls[i], WALL_WIDE[i], WALL_TALL[i]) as Array);
-            walls.add(pane);
+            var made = cut(mWalls[i], WALL_WIDE[i], WALL_TALL[i]);
+            var most = WALL_SLANTS[i];
+            for (var g = -MOST_SLANT; g <= MOST_SLANT; g++) {
+                walls.add([made[(g < -most ? -most : g > most ? most : g) + most], 1.0 / WALL_WIDE[i], high, high / WALL_TALL[i]] as Panel);
+            }
         } else if (i < last) {
             if (views[mView].shots.size() == (mSpecs[mView] as Array).size()) { mView++; }
             views[mView].load(mSprites[i - mSheets.size() - mWalls.size()]);
@@ -173,7 +188,7 @@ class Kit {
             }
         } else {
             i -= last;
-            lights.add(i == LIGHT_SHEEN ? soft(mLights[i]) : whole(mLights[i]));
+            lights.add(i == LIGHT_SHEEN ? soft(WatchUi.loadResource(mLights[i]) as WatchUi.BitmapResource, 0, 0, 0) : i == LIGHT_TREES ? twice(mLights[i]) : whole(mLights[i]));
         }
     }
 
@@ -192,11 +207,19 @@ class Kit {
         return Graphics.createBufferedBitmap({:width => wide, :height => tall, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Picture;
     }
 
-    // Keeps every shade of see-through, at twice the memory.
-    static function soft(id as ResourceId) as Picture {
+    // A cut from a sheet, `x` pixels in, or all of it if `wide` is 0. Keeps every shade of see-through, at twice the memory.
+    static function soft(from as WatchUi.BitmapResource, x as Number, wide as Number, tall as Number) as Picture {
+        var out = Graphics.createBufferedBitmap({:width => wide > 0 ? wide : from.getWidth(), :height => wide > 0 ? tall : from.getHeight(), :alphaBlending => Graphics.ALPHA_BLENDING_FULL}).get() as Picture;
+        out.getDc().drawBitmap(-x, 0, from);
+        return out;
+    }
+
+    // Beside itself, for what goes on all round.
+    static function twice(id as ResourceId) as Picture {
         var from = WatchUi.loadResource(id) as WatchUi.BitmapResource;
-        var out = Graphics.createBufferedBitmap({:width => from.getWidth(), :height => from.getHeight(), :alphaBlending => Graphics.ALPHA_BLENDING_FULL}).get() as Picture;
+        var out = blank(2 * from.getWidth(), from.getHeight());
         out.getDc().drawBitmap(0, 0, from);
+        out.getDc().drawBitmap(from.getWidth(), 0, from);
         return out;
     }
 

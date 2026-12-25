@@ -30,6 +30,14 @@
         <audio id="Again3" filename="again3.wav"/>
         <audio id="Again4" filename="again4.wav"/>
         <audio id="Again5" filename="again5.wav"/>
+        <audio id="Windrise4" filename="windrise4.wav"/>
+        <audio id="Windrise5" filename="windrise5.wav"/>
+        <audio id="Windhold4" filename="windhold4.wav"/>
+        <audio id="Windhold5" filename="windhold5.wav"/>
+        <audio id="Windagain4" filename="windagain4.wav"/>
+        <audio id="Windagain5" filename="windagain5.wav"/>
+        <audio id="Whoosh4" filename="whoosh4.wav"/>
+        <audio id="Whoosh5" filename="whoosh5.wav"/>
         <audio id="Count" filename="count.wav"/>
         <audio id="Go" filename="go.wav"/>
         <audio id="Crash" filename="crash.wav"/>

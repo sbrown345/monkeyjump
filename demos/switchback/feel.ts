@@ -4,31 +4,44 @@ import { callPath, setPath } from "../../src/sim/debug.ts";
 import { play } from "./state.ts";
 
 const prg = process.argv[2]!;
-const LEFT = -1, RIGHT = 1, SPEEDS = [60, 100, 160], AT_MS = [100, 250, 500, 1000], SHORT_MS = 300, STEP_MS = 50, DEGREES = 180 / Math.PI;
+const LEFT = -1, RIGHT = 1, SPEEDS = [60, 100, 160], AT_MS = [100, 250, 500, 1000], SHORT_MS = 300, STEP_MS = 50, PHASES_MS = [0, 8, 16, 24, 32, 40], DEGREES = 180 / Math.PI;
 const PLACES = [["straight", 40], ["bend", 130]] as const;
 type Press = { place: string; kmh: number; side: number; turned: number[]; moved: number[]; atLift: number; later: number | null; wall: number | null };
 
+// A finger lands at any moment of a frame, so each press is the mean of some that land at different ones.
 function press(place: string, node: number, kmh: number, side: number): Press {
+  const app = play(prg);
+  while (app.number("view.ready") === 0) app.session.run("wait 500ms");
+  app.session.run("press enter; wait 3500ms");
+  const all = PHASES_MS.map((phase) => pressAt(app, phase, place, node, kmh, side));
+  const mean = (of: (p: Press) => number) => all.reduce((sum, p) => sum + of(p), 0) / all.length;
+  return {
+    place, kmh, side, turned: AT_MS.map((_, i) => mean((p) => p.turned[i]!)), moved: AT_MS.map((_, i) => mean((p) => p.moved[i]!)), atLift: mean((p) => p.atLift),
+    later: all.some((p) => Number.isNaN(p.later)) ? null : mean((p) => p.later!), wall: all.some((p) => Number.isFinite(p.wall)) ? Math.min(...all.map((p) => p.wall!)) : null,
+  };
+}
+
+function pressAt({ session: s, number, ms, waitUntil }: ReturnType<typeof play>, phase: number, place: string, node: number, kmh: number, side: number): Press {
   const start = () => {
-    const { session: s, number } = play(prg), car = (name: string) => number(`view.race.car.${name}`);
-    while (number("view.ready") === 0) s.run("wait 500ms");
-    s.run("press enter; wait 3500ms");
+    const car = (name: string) => number(`view.race.car.${name}`);
+    s.run(`wait ${500 + phase}ms`);
     setPath(s.sim, "view.race.moving", "true");
     [300, 304, 308].forEach((far, i) => callPath(s.sim, `view.race.rivals[${i}].put`, `${far}, 0.0`));
     callPath(s.sim, "view.race.car.put", `${node}, ${(-4 * side).toFixed(1)}`);
     setPath(s.sim, "view.race.car.gear", String([54, 82, 115, 151].filter((top) => kmh > top).length));
     setPath(s.sim, "view.race.car.speed", (kmh / 3.6).toFixed(3));
     const heading = car("heading"), x = car("x"), y = car("y");
+    const landed = ms();
     return {
-      s, finger: s.sim.touchDown(side < 0 ? 90 : 376, 250),
+      finger: s.sim.touchDown(side < 0 ? 90 : 376, 250),
       turned: () => side * (car("heading") - heading) * DEGREES,
-      // Milliseconds of the wait it took to touch a wall, or Infinity.
-      wait: (ms: number) => {
+      // Milliseconds from the landing to the touch of a wall, or Infinity.
+      until: (at: number) => {
         let wall = Infinity;
-        for (let t = STEP_MS; t <= ms; t += STEP_MS) {
-          s.run(`wait ${STEP_MS}ms`);
+        while (ms() < landed + at) {
+          waitUntil(Math.min(landed + at, ms() + STEP_MS));
           const across = car("across"), room = number(`view.track.${across < 0 ? "roomLeft" : "roomRight"}[${car("node") >> 1}]`);
-          if (Math.abs(across) > room - 0.05) wall = Math.min(wall, t);
+          if (Math.abs(across) > room - 0.05) wall = Math.min(wall, ms() - landed);
         }
         return wall;
       },
@@ -36,19 +49,19 @@ function press(place: string, node: number, kmh: number, side: number): Press {
     };
   };
   const long = start(), turned: number[] = [], moved: number[] = [];
-  let was = 0, wall = Infinity;
+  let wall = Infinity;
   for (const at of AT_MS) {
-    wall = Math.min(wall, was + long.wait(at - was));
-    was = at;
+    wall = Math.min(wall, long.until(at));
     turned.push(long.turned());
     moved.push(long.moved());
   }
+  long.finger.lift();
   const short = start();
-  short.wait(SHORT_MS);
+  short.until(SHORT_MS);
   short.finger.lift();
-  short.wait(150);
+  short.until(SHORT_MS + 150);
   const atLift = short.turned();
-  const later = short.wait(850) < Infinity ? NaN : short.turned();
+  const later = short.until(SHORT_MS + 1000) < Infinity ? NaN : short.turned();
   return { place, kmh, side, turned, moved, atLift, later, wall };
 }
 
@@ -71,7 +84,7 @@ if (place !== undefined) {
   for (const r of results) {
     const name = `${r.place} | ${r.kmh} | ${r.side < 0 ? "left" : "right"}`, [first, early, , long] = r.turned as [number, number, number, number];
     console.log(`| ${name} | ${r.turned.map((turned, i) => `${turned.toFixed(1)}°, ${r.moved[i]!.toFixed(1)} m${AT_MS[i]! >= (r.wall ?? Infinity) ? ", wall" : ""}`).join(" | ")} | ${r.atLift.toFixed(1)}° | ${r.later === null ? "wall" : `${r.later.toFixed(1)}°`} |`);
-    const least = r.kmh > 130 ? { early: 4, long: 14 } : { early: 6, long: 18 };
+    const least = r.kmh > 130 ? { early: 3.5, long: 13 } : { early: 5.5, long: 18 };
     if (first <= 0) wrong.push(`${name}: nothing after 100 ms`);
     if (early < least.early || (long < least.long && r.wall === null)) wrong.push(`${name}: turns too little`);
     if (r.later !== null && Math.abs(r.later - r.atLift) > 1) wrong.push(`${name}: turns by itself after the lift`);

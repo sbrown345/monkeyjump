@@ -18,11 +18,12 @@ class Hud {
     private var mHeight as Number;
     private var mWords as Dictionary<String, Graphics.BufferedBitmap> = {} as Dictionary<String, Graphics.BufferedBitmap>;
     private var mGlyphs as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
+    private var mDigit as Number = 0;
     private var mTime as Graphics.BufferedBitmap?;
     private var mPlace as Number = 0;
-    private var mPlaceWords as String = "";
+    private var mPlacePicture as Graphics.BufferedBitmap?;
     private var mLap as Number = -1;
-    private var mLapWords as String = "";
+    private var mLapPicture as Graphics.BufferedBitmap?;
     private var mSecond as Number = -1;
     // Chevrons, by which way they point (left, right) and then dim, amber and red.
     private var mArrows as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
@@ -82,35 +83,43 @@ class Hud {
             time(dc, race.lapMs() / 1000);
         }
         if (race.ms >= 0) {
-            if (race.place != mPlace) {
-                mPlace = race.place;
-                mPlaceWords = "P" + mPlace;
+            var place = race.place;
+            var picture = mPlacePicture;
+            if (picture == null || place != mPlace) {
+                mPlace = place;
+                picture = written(dc, Graphics.FONT_XTINY, "P" + place, place == 1 ? GREEN : PALE);
+                mPlacePicture = picture;
             }
-            text2(dc, 0.23, 0.145, Graphics.FONT_XTINY, mPlaceWords, mPlace == 1 ? GREEN : PALE);
-            if (race.lap != mLap) {
-                mLap = race.lap;
-                mLapWords = "L" + (mLap < 1 ? 1 : mLap > LAPS ? LAPS : mLap) + "/" + LAPS;
+            dc.drawBitmap(mWidth * 0.18, mHeight * 0.145, picture);
+            var lap = race.lap;
+            picture = mLapPicture;
+            if (picture == null || lap != mLap) {
+                mLap = lap;
+                picture = written(dc, Graphics.FONT_XTINY, "L" + (lap < 1 ? 1 : lap > LAPS ? LAPS : lap) + "/" + LAPS, PALE);
+                mLapPicture = picture;
             }
-            text2(dc, 0.77, 0.145, Graphics.FONT_XTINY, mLapWords, PALE);
+            dc.drawBitmap(mWidth * 0.70, mHeight * 0.145, picture);
         }
         if (view.steered != BOTH_WAYS || !race.moving) { teach(dc, race, view.steered); }
         if (race.care != CALM && race.moving) {
             warn(dc, middle, race);
         }
-        digits(dc, (car.speed * 3.6).toNumber().toString(), middle, (mHeight * 0.835).toNumber());
+        digits(dc, (car.speed * 3.6).toNumber(), middle, (mHeight * 0.835).toNumber());
+    }
+
+    // The revs, and on the other side of the dial how clean the driving has been.
+    function dials(dc as Graphics.Dc, race as Race) as Void {
+        var middle = mWidth / 2;
         dc.setPenWidth(9);
-        var part = car.revs / REDLINE;
+        var part = race.car.revs / REDLINE;
         dc.setColor(part > 0.9 ? RED : COPPER, Graphics.COLOR_TRANSPARENT);
         dc.drawArc(middle, middle, middle - 8, Graphics.ARC_COUNTER_CLOCKWISE, 232, 233 + (75 * part).toNumber());
-        dc.setPenWidth(1);
-        // The other side of the dial fills with clean driving.
         part = race.clean;
         if (part > 0.04) {
-            dc.setPenWidth(9);
             dc.setColor(part > 0.98 ? GREEN : CLEAN, Graphics.COLOR_TRANSPARENT);
             dc.drawArc(middle, middle, middle - 8, Graphics.ARC_COUNTER_CLOCKWISE, 160, 161 + (60 * part).toNumber());
-            dc.setPenWidth(1);
         }
+        dc.setPenWidth(1);
     }
 
     // At the sides, where to hold. Each goes once it's been done.
@@ -160,33 +169,40 @@ class Hud {
         return out;
     }
 
-    // Whole seconds, so that the picture is made once a second.
+    // Whole seconds, so that the picture is written once a second.
     private function time(dc as Graphics.Dc, second as Number) as Void {
         var picture = mTime;
         if (picture == null || second != mSecond) {
             mSecond = second;
-            picture = written(dc, Graphics.FONT_SMALL, (second / 60) + ":" + (second % 60).format("%02d"), PALE);
-            mTime = picture;
+            var words = (second / 60) + ":" + (second % 60).format("%02d");
+            if (picture == null) {
+                picture = written(dc, Graphics.FONT_SMALL, words, PALE);
+                mTime = picture;
+            } else {
+                var on = picture.getDc();
+                on.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
+                on.clear();
+                write(on, Graphics.FONT_SMALL, words, PALE);
+            }
         }
         dc.drawBitmap((mWidth - picture.getWidth()) / 2, mHeight * 0.04, picture);
     }
 
-    // A number, centred, from pictures of its digits.
-    private function digits(dc as Graphics.Dc, words as String, x as Number, y as Number) as Void {
+    // A number of up to three digits, centred, from pictures of those.
+    private function digits(dc as Graphics.Dc, number as Number, x as Number, y as Number) as Void {
         var glyphs = mGlyphs;
-        var chars = words.toCharArray();
-        var wide = 0;
-        for (var i = 0; i < chars.size(); i++) { wide += glyphs[chars[i].toNumber() - 48].getWidth() - 2; }
-        x -= wide / 2;
-        for (var i = 0; i < chars.size(); i++) {
-            var glyph = glyphs[chars[i].toNumber() - 48];
-            dc.drawBitmap(x, y, glyph);
-            x += glyph.getWidth() - 2;
-        }
+        var step = mDigit;
+        x += number > 99 ? step / 2 : number > 9 ? 0 : -step / 2;
+        do {
+            dc.drawBitmap(x, y, glyphs[number % 10]);
+            x -= step;
+            number /= 10;
+        } while (number > 0);
     }
 
     private function cut(dc as Graphics.Dc) as Void {
-        for (var i = 0; i < 10; i++) { mGlyphs.add(written(dc, Graphics.FONT_LARGE, i.toString(), PALE)); }
+        for (var i = 0; i < 10; i++) { mGlyphs.add(picture(dc, Graphics.FONT_LARGE, i.toString(), PALE, Graphics.getFontAscent(Graphics.FONT_LARGE))); }
+        mDigit = mGlyphs[0].getWidth() - 2;
     }
 
     private function card(dc as Graphics.Dc, title as String, first as String, second as String, third as String, colour as Number) as Void {
@@ -218,17 +234,31 @@ class Hud {
     }
 
     private function written(dc as Graphics.Dc, font as Graphics.FontDefinition, words as String, colour as Number) as Graphics.BufferedBitmap {
-        var picture = Graphics.createBufferedBitmap({:width => dc.getTextWidthInPixels(words, font) + 2, :height => dc.getFontHeight(font) + 2, :alphaBlending => Graphics.ALPHA_BLENDING_FULL}).get() as Graphics.BufferedBitmap;
-        var on = picture.getDc();
+        return picture(dc, font, words, colour, dc.getFontHeight(font));
+    }
+
+    private function picture(dc as Graphics.Dc, font as Graphics.FontDefinition, words as String, colour as Number, high as Number) as Graphics.BufferedBitmap {
+        var picture = Graphics.createBufferedBitmap({:width => dc.getTextWidthInPixels(words, font) + 2, :height => high + 2, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
+        write(picture.getDc(), font, words, colour);
+        return picture;
+    }
+
+    private function write(on as Graphics.Dc, font as Graphics.FontDefinition, words as String, colour as Number) as Void {
         on.setColor(0x0E0B14, Graphics.COLOR_TRANSPARENT);
         on.drawText(2, 2, font, words, Graphics.TEXT_JUSTIFY_LEFT);
         on.setColor(colour, Graphics.COLOR_TRANSPARENT);
         on.drawText(0, 0, font, words, Graphics.TEXT_JUSTIFY_LEFT);
-        return picture;
+    }
+
+    // The words of one screen aren't needed on the next.
+    function turnPage() as Void {
+        mWords = {} as Dictionary<String, Graphics.BufferedBitmap>;
     }
 
     function forget() as Void {
         mTime = null;
+        mPlacePicture = null;
+        mLapPicture = null;
         mArrows = [] as Array<Graphics.BufferedBitmap>;
         mWords = {} as Dictionary<String, Graphics.BufferedBitmap>;
         mGlyphs = [] as Array<Graphics.BufferedBitmap>;

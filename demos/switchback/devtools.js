@@ -1,9 +1,9 @@
-const WIDE = 640, HIGH = 512, NODES = 592, STEP = 4.0063, FARTHEST = 150, FAR_LAYER = 23.4, SPREAD = 0.9, REDLINE = 7600, GRIP = 1.6;
+const WIDE = 640, HIGH = 512, NODES = 592, STEP = 4.0063, FARTHEST = 150, NEAREST = 2.3, SPREAD = 0.94, REDLINE = 7600, GRIP = 1.6;
 const PANEL = WIDE + 14, SIDE = 300, FOOT = HIGH + 14, TRACE = 150;
 const RIVALS = ["#4d8dff", "#c3cad6", "#e0b02c"], PLAYER = "#ff7a3a", INK = "#dbe4f2", FAINT = "#8494ad", LINE = "#2b3850";
 // Milliseconds on average over 20 s of the first lap, from mj prof on the release build: for each draw of a kind, then for the rest of a frame.
-const COST = { strips: 0.52, "road and roof": 0.77, walls: 0.50, "models and trees": 0.46 };
-const REST = { "where all is": 15.5, "cars and race": 9.6, "light and shadow": 2.7, "numbers, sound": 4.2, "watch paints": 8 };
+const COST = { strips: 0.33, "road and roof": 0.56, walls: 0.53, "models and trees": 0.60 };
+const REST = { "where all is": 13.7, "cars and race": 9, "light and shadow": 2.7, "numbers, sound": 3.9, "watch paints": 4.5 };
 const history = { trail: [], grip: [], speed: [], total: -99 };
 
 const text = (ctx, px, words, x, y, colour = INK, size = 12, align = "left") => {
@@ -23,6 +23,18 @@ const path = (ctx, points, colour, width) => {
 
 const heat = (part) => `hsl(${Math.max(0, Math.min(1, part)) * 130} 90% 55%)`;
 
+// How far across the road the walls and the models on a piece of it stand, packed as pieces() in art/bake.py says.
+function dressing([, counts, ...rest]) {
+  const walls = [], things = [], across = (word) => (word >> 16) * 0.008;
+  let k = 0;
+  for (let left = counts & 15; left > 0; left--) {
+    const edge = rest[k++] & 0x30;
+    walls.push(edge === 0 ? across(rest[k++]) : edge === 0x10 ? -8 : 8);
+  }
+  for (let left = (counts >> 4) & 15; left > 0; left--, k += 2) things.push(across(rest[k]));
+  return { walls, things };
+}
+
 function remember(car, race) {
   if (car.total < history.total - 20 || race.ms < 0) Object.assign(history, { trail: [], grip: [], speed: [] });
   if (car.total !== history.total) history.speed[car.node] = car.speed;
@@ -41,15 +53,13 @@ function drawMap(ctx, px, { view, track, scene, race }) {
   ctx.filter = "none";
   const spot = (i, right = 0) => [track.xs[i] + right * track.acrossX[i], HIGH - track.ys[i] - right * track.acrossY[i]];
 
-  // The view: what the two halves of the floor plan cover.
+  // The view: what the floor plan covers.
   const eye = [scene.x, HIGH - scene.y], s = scene.sin, c = scene.cos;
   const at = (z, x) => [eye[0] + z * s + x * c, eye[1] - z * c + x * s];
-  for (const [near, far, colour] of [[2.3, FAR_LAYER, "rgba(255, 240, 150, 0.30)"], [FAR_LAYER, FARTHEST, "rgba(150, 215, 255, 0.20)"]]) {
-    ctx.fillStyle = colour;
-    ctx.beginPath();
-    for (const [z, x] of [[near, -near], [near, near], [far, far], [far, -far]]) ctx.lineTo(...at(z, x * SPREAD));
-    ctx.fill();
-  }
+  ctx.fillStyle = "rgba(255, 240, 150, 0.25)";
+  ctx.beginPath();
+  for (const [z, x] of [[NEAREST, -NEAREST], [NEAREST, NEAREST], [FARTHEST, FARTHEST], [FARTHEST, -FARTHEST]]) ctx.lineTo(...at(z, x * SPREAD));
+  ctx.fill();
   const quick = Math.max(...track.pace);
   for (let i = 0; i < NODES; i += 2) path(ctx, [spot(i, track.line[i]), spot((i + 2) % NODES, track.line[(i + 2) % NODES])], heat(track.pace[i] / quick), 1.6 * px);
   for (let i = 0; i < history.trail.length; i += 2) {
@@ -63,11 +73,10 @@ function drawMap(ctx, px, { view, track, scene, race }) {
   pieces.forEach((piece, n) => {
     const a = nodes[piece], b = nodes[piece + 1], lit = `hsl(${200 + (n / pieces.length) * 140} 90% 65%)`;
     path(ctx, [spot(a, -8), spot(b, -8), spot(b, 8), spot(a, 8), spot(a, -8)], lit, 1.5 * px);
-    const walls = track.walls[a / 2];
-    for (let k = 0; k < walls.length; k += 4) if (walls[k] < 5) path(ctx, [spot(a, walls[k + 1] * 8), spot(b, walls[k + 1] * 8)], lit, 4 * px);
-    const things = track.things[a / 2];
-    for (let k = 0; k < things.length; k += 4) {
-      const [x, y] = spot(a, things[k + 1] * 8);
+    const { walls, things } = dressing(track.pieces[a / 2]);
+    for (const across of walls) path(ctx, [spot(a, across), spot(b, across)], lit, 4 * px);
+    for (const across of things) {
+      const [x, y] = spot(a, across);
       ctx.fillStyle = lit;
       ctx.fillRect(x - 2.5 * px, y - 2.5 * px, 5 * px, 5 * px);
     }
@@ -159,7 +168,7 @@ function drawBudget(ctx, px, scene) {
   };
   for (const [name, count] of Object.entries(counts)) line(`${count} ${name}`, count * COST[name], colours[name]);
   for (const [name, ms] of Object.entries(REST)) line(name, ms, "#4b5a75");
-  text(ctx, px, `about ${all.toFixed(0)} of 85 ms, from averages in mj`, PANEL, top + 62 + row * 12.4, FAINT, 10);
+  text(ctx, px, `about ${all.toFixed(0)} of 50 ms, from averages in mj`, PANEL, top + 62 + row * 12.4, FAINT, 10);
 }
 
 function drawPlan(ctx, px, scene) {
@@ -170,8 +179,7 @@ function drawPlan(ctx, px, scene) {
   ctx.filter = "brightness(2.4)";
   ctx.drawImage(plan, PANEL, top, wide, tall);
   ctx.filter = "none";
-  text(ctx, px, `${FAR_LAYER} to ${FARTHEST} m`, PANEL + wide + 8, top + tall * 0.25, FAINT, 11);
-  text(ctx, px, `2.3 to ${FAR_LAYER} m`, PANEL + wide + 8, top + tall * 0.75, FAINT, 11);
+  text(ctx, px, `${NEAREST} to ${FARTHEST} m`, PANEL + wide + 8, top + tall * 0.5, FAINT, 11);
 }
 
 function drawTrace(ctx, px, { track, race }) {

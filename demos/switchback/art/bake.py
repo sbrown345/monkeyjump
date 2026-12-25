@@ -18,7 +18,7 @@ os.environ["OPENBLAS_NUM_THREADS"] = "2"
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, label, maximum_filter
+from scipy.ndimage import gaussian_filter, maximum_filter
 from scipy.spatial import cKDTree
 
 import family as F
@@ -28,22 +28,42 @@ import slants as Q
 import textures as X
 import track as T
 
+FIRST_GATE = 5
 KIT = T.APP / "resources" / "kit"
-MAP_PIXELS = 1.0
+MAP_PIXELS = 0.8
 RIBBON = T.HALF + X.VERGE
-# Pictures for flat squares: wide, tall, whether to fit the middle edge best, and either how many or the most even steps across, away and of both.
+# Pictures for flat squares: wide, tall and how many slants.
 FAMILIES = [
-    ("near", 96, 72, True, 64),
-    ("far", 64, 24, False, (3, 3, 4)),
-    ("roof", 64, 48, False, (3, 7, 8)),
+    ("near", 96, 72, 32),
+    ("first", 96, 72, 40),
+    ("far", 64, 24, 64),
+    ("roof", 64, 48, 24),
 ]
+# How far the nearest ones run on over the next piece, by parts of their height, to hide where their far corners miss.
+ON = dict(first=0.06, near=0.03)
 SHEET = 8
 # Views of the car on a sheet, few enough that the watch has room to decode one while it loads.
 CAR_SHEET = 6
-COPPER = np.array([S.PAINTS[0] >> 16, S.PAINTS[0] >> 8 & 255, S.PAINTS[0] & 255]) / 255
+# The colour of glass, rubber and trim before the paint's tint falls on them.
+TRIM = np.array([0.5, 0.42, 0.32])
+# How much of the light's own colour the paint keeps, how it is spread from dark to bright, and where a reflection is too bright to take the paint's colour.
+LIGHT_HUE, PAINT_GAIN, PAINT_CURVE, GLINT = 0.35, 1.5, 1.5, 0.72
+PLAYER_GAIN, PLAYER_CURVE, PINK_OUT = 1.12, 1.15, 0.7
+TYRE_DARK = 0.9
+# How much of a row lamps, tyres and metal must fill for their picture to begin there, by set.
+OWN_ROW = [0.045, 0.12, 0.05, 0]
+# How much of a pixel must be lamp. Far off the bars are thinner than a pixel.
+LAMP_SEEN = [0.3, 0.25, 0.1, 0.3]
+FAR_LAMP = np.array([1.0, 0.2, 0.17])
+LAMP_RED = np.array([1.0, 0.5, 0.42])
+# Metal darker than this stays with the trim, which costs nothing.
+METAL_SEEN = 0.1
+SHADOW_EDGE, SHADOW_DARK, SHADOW_TIGHT, SHADOW_FAINT = 0.34, 1.6, 1.2, 0.05
 # Metres high, pixels high on the near and the far picture.
 WALL_WIDE = [96, 48]
 WALL_SLANTS = [7, 3]
+# Tree tops hide how steeply their picture falls.
+FIR_SLANTS = [4, 2]
 WALLS = dict(cliff=(11.0, 80, 40), stones=(1.0, 16, 8), rail=(1.0, 16, 8), tunnel=(5.3, 64, 32),
              firs=(10.0, 80, 40), gantry=(7.0, 56, 28), portal=(14.0, 80, 40))
 GATES = dict(gantry=(16.0, 160, 64), portal=(32.0, 192, 80))
@@ -60,25 +80,25 @@ def flat(name):
 
 
 def family_slants(f):
-    """The slants to photograph, in steps, and the table that finds them."""
-    name, wide, tall, centre, many = FAMILIES[f]
-    if isinstance(many, int):
-        some, table = Q.choose(many, wide, tall, RIBBON)
-        return [(g / F.STEP, h / F.STEP) for g, h in some], table
-    pairs = F.pairs(*many)
-    return pairs, Q.even(pairs)
+    """The slants to photograph, and the table that finds them."""
+    name, _, _, many = FAMILIES[f]
+    return Q.choose(many, RIBBON, name)
 
 
 def family_sheet(job):
-    f, k, pairs = job
-    name, wide, tall, centre, _ = FAMILIES[f]
+    """Pictures side by side, and for each how far down its height goes for the length of the square's left edge, which can be seen shorter than the right one."""
+    f, k, some = job
+    name, wide, tall, _ = FAMILIES[f]
     a = flat(name)
     if name == "far":
         a = X.whole(a)
-    shots = [F.fit(a, g, h, wide, tall, centre) for g, h in pairs]
-    out = f"{name}_{k}"
-    F.save(np.concatenate([p for p, _ in shots], 1), KIT / f"{out}.png")
-    return out, [[round(float(v), 7) for v in m] for _, m in shots]
+    out, on = f"{name}_{k}", ON.get(name, 0)
+    F.save(np.concatenate([F.shot(a, *Q.stretches(p, q), wide, tall, on, 1 - behind) for p, q, behind in some], 1), KIT / f"{out}.png")
+    return out, [round(max(q, 1) * (1 + on), 4) for _, q, _ in some], [p for p, _, _ in some]
+
+
+def slants(name, size):
+    return 1 if name in GATES else (FIR_SLANTS if name == "firs" else WALL_SLANTS)[size]
 
 
 def wall_sheet(job):
@@ -86,8 +106,8 @@ def wall_sheet(job):
     a = np.asarray(Image.open(S.SOURCE / f"{name}.png").convert("RGBA")).astype(float) / 255
     a = np.dstack([X.lifted(a[..., :3]), a[..., 3]])
     tall = WALLS[name][1 + size]
-    wide, most = (GATES[name][1 + size], 1) if name in GATES else (WALL_WIDE[size], WALL_SLANTS[size])
-    F.save(np.concatenate([F.shot(a, g, 0, wide, tall)[0] for g in range(-most, most + 1)], 1), KIT / f"{name}_{size}.png")
+    wide, most = GATES[name][1 + size] if name in GATES else WALL_WIDE[size], slants(name, size)
+    F.save(np.concatenate([F.shot(a, math.exp(g * F.STEP) - 1, 0, wide, tall) for g in range(-most, most + 1)], 1), KIT / f"{name}_{size}.png")
 
 
 def shrunk(a, wide, tall):
@@ -98,34 +118,43 @@ def shrunk(a, wide, tall):
 
 
 def coupe(size):
-    """The views of the car from one distance, each a grey body and its lit tail lamps apart, in sheets.
+    """The views of the car from one distance, each its grey paint with near-black glass and rubber, and apart from it what keeps its own colour: lamps and bare metal, in sheets.
     Returns the sheets' names and the numbers Coupe.mc reads."""
     yaws, down, away, pixels = S.VIEWS["car"][size]
     tilt = math.tan(math.radians(down))
     views, rows = [], []
     for yaw in yaws:
-        a, copper = (Image.open(S.file(name, size, yaw)).convert("RGBa") for name in S.PAINTED)
+        a, parts = (Image.open(S.file(name, size, yaw)).convert("RGBa") for name in S.LAYERS)
         x0, y0, x1, y1 = a.getbbox()
-        finer = next(part for upto, part in S.SHARP if yaw < upto) / S.OVER if size == 0 else 1 / S.OVER
+        finer = next((part for upto, part in S.SHARP.get(size, []) if yaw < upto), 1) / S.OVER
         w, h = round((x1 - x0) * finer), round((y1 - y0) * finer)
-        small, metal = (np.asarray(p.resize((w, h), Image.BOX, (x0, y0, x1, y1)).convert("RGBA")).astype(float) / 255 for p in (a, copper))
+        small, parts = (np.asarray(p.resize((w, h), Image.BOX, (x0, y0, x1, y1)).convert("RGBA")).astype(float) / 255 for p in (a, parts))
         solid = small[..., 3] > 0.45
-        rgb, metal = (X.lifted(p[..., :3]) * solid[..., None] for p in (small, metal))
-        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-        core = (r > 0.62) & (r - g > 0.27) & (b > g * 0.9)
-        # Two lamps, and not the odd red glint.
-        parts, many = label(maximum_filter(core, 3))
-        sizes = np.bincount(parts.ravel(), core.ravel(), many + 1)
-        core &= np.isin(parts, [k for k in np.argsort(-sizes)[:2] if sizes[k] > 0.15 * sizes.max()])
-        lamp = maximum_filter(core, 3) & (r - g > 0.12) & solid
+        rgb = small[..., :3] * solid[..., None]
+        paint, lamp, metal = (parts[..., k] * solid for k in range(3))
         across, up = (x1 - x0) / S.OVER / pixels / w, (y1 - y0) / S.OVER / pixels / h
         left, top = x0 / S.OVER / pixels - S.REACH["car"], S.foot("car", down, away) * 2 * S.REACH["car"] - y0 / S.OVER / pixels
+        if size == 2:
+            lamp = maximum_filter(lamp, (2, 1)) * solid
+        rgb = np.where((lamp > LAMP_SEEN[size])[..., None], FAR_LAMP if size == 2 else rgb * LAMP_RED, rgb)
+        tyre = (metal > 0.35) & (metal < 0.65) & (paint < 0.2)
+        rgb = np.where(tyre[..., None], rgb.mean(2, keepdims=True) * TYRE_DARK, rgb)
+        grey = rgb.mean(2, keepdims=True)
+        gloss = (grey + (rgb - grey) * LIGHT_HUE) * PAINT_GAIN * (np.minimum(grey * PAINT_GAIN, 1) + 1e-3) ** (PAINT_CURVE - 1)
+        # A highlight thinner than a pixel is only bright enough here and there: what joins the bright spots belongs to it.
+        glint = (paint > 0.8) & (grey[..., 0] > GLINT * 0.84) & maximum_filter(grey[..., 0] > GLINT, 5)
+        own = ((lamp > LAMP_SEEN[size]) | ((metal > 0.35) & (rgb.max(2) > METAL_SEEN))) & solid
+        # A few bright dots over the lamps would make the picture of the lamps as tall as the car.
+        dense = np.nonzero(own.sum(1) >= OWN_ROW[size] * w)[0]
+        own |= glint & solid
+        own[:dense[0] if len(dense) else h] = False
         lit, spots, at = None, [], [0, 0, 0, 0]
-        if core.sum() > 3:
-            y, x = np.nonzero(lamp)
+        if own.sum() > 3 and size != S.PLAYER_SET:
+            y, x = np.nonzero(own)
             at = [int(x.min()), int(y.min()), int(np.ptp(x)) + 1, int(np.ptp(y)) + 1]
-            lit = (np.dstack([rgb, solid]) * lamp[..., None])[at[1]:at[1] + at[3], at[0]:at[0] + at[2]]
-            y, x = np.nonzero(core)
+            lit = (np.dstack([rgb, solid]) * own[..., None])[at[1]:at[1] + at[3], at[0]:at[0] + at[2]]
+        y, x = np.nonzero(lamp > 0.5)
+        if len(x):
             # The two lamps are the two sides of the widest gap.
             columns = np.unique(x)
             gap = np.diff(columns)
@@ -133,10 +162,16 @@ def coupe(size):
             for on in (x <= split, x > split):
                 if on.sum() > 3:
                     spots += [round(float(left + (x[on].mean() + 0.5) * across), 3), round(float(top - (y[on].mean() + 0.5) * up), 3)]
-        # Under the player's tint the paint is the copper that was rendered. Glass and trim meet every tint halfway.
-        paint = np.clip(abs(rgb - metal).max(2, keepdims=True) / 0.06 - 0.3, 0, 1)
-        body = np.clip(paint * metal / COPPER + (1 - paint) * rgb / COPPER ** 0.5, 0, 1)
-        body[lamp] = r[lamp][:, None] * 0.22
+        # Dark, and warm, because blue paint's tint would otherwise turn it blue.
+        trim = np.clip(grey * TRIM, 0, 1)
+        body = paint[..., None] * np.clip(gloss, 0, 1) + (1 - paint[..., None]) * trim
+        body[own] = trim[own] * 0.5
+        if size == S.PLAYER_SET:
+            # Black trim and glass stay black under a red lamp and a pink sky.
+            plain = (1 - paint) * ~own * 0.6
+            body = rgb + (grey - rgb) * plain[..., None]
+            body[..., 2] -= paint * PINK_OUT * np.maximum(body[..., 2] - 0.55 * body[..., 1], 0)
+            body = np.clip(body * PLAYER_GAIN, 0, 1) ** PLAYER_CURVE
         turn = math.radians(yaw)
         long = abs(S.CAR_LONG * math.cos(turn)) + abs(S.CAR_WIDE * math.sin(turn))
         views.append((np.dstack([body, solid]), lit))
@@ -155,6 +190,28 @@ def coupe(size):
         names.append(f"car_{size}_{k // CAR_SHEET}")
         F.save(sheet, KIT / f"{names[-1]}.png")
     return names, [round(tilt, 4), away, rows]
+
+
+def car_shadow():
+    """The soft shadow under the car by turn, side by side. Returns the turns, the size of a pixel in metres on the level road, then each one's width, height, and left and top edges."""
+    _, down, away, _ = S.VIEWS["car"][0]
+    across, along = 1 / S.SHADOW_PIXELS, 1 / S.SHADOW_PIXELS / math.tan(math.radians(down))
+    cut, rows = [], []
+    for yaw in S.SHADOWS:
+        a = np.asarray(Image.open(S.file("shadow", 0, yaw)).convert("RGBA").getchannel("A").reduce(S.OVER)).astype(float) / 255
+        a = np.clip((a - SHADOW_EDGE) * SHADOW_DARK, 0, 1) ** SHADOW_TIGHT
+        y, x = np.nonzero(a > SHADOW_FAINT)
+        side = a.shape[0]
+        a = np.clip((a - SHADOW_FAINT) / (1 - SHADOW_FAINT), 0, 1)[y.min():y.max() + 1, x.min():x.max() + 1]
+        # A clear edge for the watch to blend into when it enlarges this.
+        a = np.pad(a, 1)
+        cut.append(a)
+        rows += [a.shape[1], a.shape[0], round(float(x.min() - 1 - side / 2) * across, 3), round(float(y.min() - 1 - side * S.foot("car", down, away, S.SHADOW_REACH)) * along, 3)]
+    tall = max(a.shape[0] for a in cut)
+    ink = np.array([5, 4, 8]) / 255
+    sheet = np.concatenate([np.pad(a, ((0, tall - a.shape[0]), (0, 0))) for a in cut], 1)
+    F.save(np.dstack([np.broadcast_to(ink, (*sheet.shape, 3)), sheet]), KIT / "car_shadow.png")
+    return [[round(math.radians(yaw), 4) for yaw in S.SHADOWS], round(across, 4), round(along, 4), rows]
 
 
 def thing(name):
@@ -293,6 +350,35 @@ def risen(i, across):
     return round(float((T.SLOPE[2 * i] - T.BANK[2 * i]) * across - abs(T.SLOPE[2 * i]) * RIBBON), 2) if abs(across) > RIBBON else 0
 
 
+def spot(q, over):
+    """Half ribbons right of the middle and metres over the road's slope, in one number."""
+    return round(q * 1000) << 16 | round(over * 100) + 32768
+
+
+def pieces(walls, sprites, shines, colours, roof, shade):
+    """What each section of the road looks like, packed because the watch takes as long to read a number from an array as to do 12 sums with it.
+    Its tint, then how many walls, things and mirrored lamps it has and whether it has a roof (4 bits each) and its gate (8 bits), then those.
+    A wall is its tint << 8 | edge << 4 | kind, and its spot unless it stands on an edge of the road's ribbon (1 left, 2 right). A thing is its spot, and its kind | 16 if it faces the road."""
+    out = []
+    for i, some in enumerate(walls):
+        row, gate = [], 0
+        for kind, q in some:
+            if kind >= FIRST_GATE:
+                gate = kind
+                continue
+            over = risen(i, q)
+            edge = 0 if abs(q) != RIBBON or over else 1 if q < 0 else 2
+            colour = tint([1, 1, 1]) if roof[i] else lit(2 * i, 1 if q > 0 else -1, shade[i])
+            row.append((colour << 8 | edge << 4 | kind) - (1 << 32) * (colour >> 23))
+            if not edge:
+                row.append(spot(q / RIBBON, over))
+        for kind, q in sprites[i]:
+            row += [spot(q / RIBBON, risen(i, q)), kind | 16 * (T.SPRITES[kind] in S.TO_ROAD)]
+        many = len(some) - (gate > 0)
+        out.append([tint(colours[i]), many | len(sprites[i]) << 4 | len(shines[i]) << 8 | int(roof[i]) << 12 | gate << 16, *row, *(spot(q, 0) for q in shines[i])])
+    return out
+
+
 def road_light(shade, roof):
     """The colour of the light on each section: warm under the roof, fading outside its mouths."""
     warm = np.convolve(roof.astype(float), np.ones(5) / 5, "same")[:, None]
@@ -317,10 +403,11 @@ def main():
         flats = list(pool.map(family_sheet, jobs, chunksize=4))
         list(pool.map(wall_sheet, [(n, size) for n in WALLS for size in (0, 1)]))
         views = list(pool.map(thing, things))
-        cars = list(pool.map(coupe, range(3)))
+        cars = list(pool.map(coupe, range(len(S.VIEWS["car"]))))
         agree([numbers for _, numbers in cars])
+        shade_numbers = car_shadow()
         for old in KIT.glob("car_*.png"):
-            if old.stem not in [n for names, _ in cars for n in names]:
+            if old.stem not in ["car_shadow"] + [n for names, _ in cars for n in names]:
                 old.unlink()
         F.save(land.result(), KIT / "ground.png")
         lights = L.every()
@@ -329,22 +416,22 @@ def main():
         across, speed, lap = line.result()
     a = sky()
     top, foot = a[:4].mean((0, 1)), a[-3:].mean((0, 1))
-    matrices = [[m for (f, *_), (_, some) in zip(jobs, flats) if f == k for m in some] for k in range(len(FAMILIES))]
+    matrices = [[m for (f, *_), (_, some, _) in zip(jobs, flats) if f == k for m in some] for k in range(len(FAMILIES))]
+    # Of the road that begins behind the camera, each picture's p.
+    matrices.append([p for (f, *_), (*_, some) in zip(jobs, flats) if FAMILIES[f][0] == "first" for p in some])
     # Where a car's middle must stop, to the left and to the right.
     room = [[min([abs(w[1]) for w in some if w[1] * side > 0] + [15.0]) - T.CAR for some in walls] for side in (-1, 1)]
-    stood = [[v for kind, q in some for v in (kind, round(q / RIBBON, 3), risen(i, q), tint([1, 1, 1]) if roof[i] else lit(2 * i, 1 if q > 0 else -1, shade[i]))] for i, some in enumerate(walls)]
-    planted = [[v for kind, q in some for v in (kind, round(q / RIBBON, 3), round(math.copysign(math.pi / 2, q), 4) if T.SPRITES[kind] in S.TO_ROAD else 0, risen(i, q))] for i, some in enumerate(sprites)]
     out = [rounded(T.P[:, 0]), rounded(T.P[:, 1]), rounded(T.HEIGHT), rounded(T.HEADING, 4), rounded(T.BEND, 5), rounded(T.BANK, 4), matrices,
-           rounded(across), rounded(speed, 2), rounded(room[0]), rounded(room[1]), stood, planted, [int(r) | 2 * (T.VILLAGE[0] <= i < T.VILLAGE[1]) for i, r in enumerate(roof)],
-           [tint(c) for c in road_light(shade, roof)], views, rounded(T.SLOPE, 4), [numbers for _, numbers in cars], T.shine(), [table for _, table in tables]]
+           rounded(across), rounded(speed, 2), rounded(room[0]), rounded(room[1]), pieces(walls, sprites, T.shine(), road_light(shade, roof), roof, shade), [int(r) | 2 * (T.VILLAGE[0] <= i < T.VILLAGE[1]) for i, r in enumerate(roof)],
+           [tint(c) for c in road_light(shade, roof)], views, rounded(T.SLOPE, 4), [numbers for _, numbers in cars], [table for _, table in tables], shade_numbers]
     (T.APP / "resources" / "track.json").write_text(json.dumps(out, separators=(",", ":")))
-    sheets = [n for n, _ in flats]
+    sheets = [n for n, *_ in flats]
     wall_names = [f"{n}_{size}" for size in (0, 1) for n in WALLS]
     sprite_names = [f"{n}_{size}" for n, sizes in zip(things, views) for size in range(len(sizes))]
     lines = ["<resources>", "<drawables>"]
-    car_names = [n for names, _ in cars for n in names]
+    car_names = [n for names, _ in cars for n in names] + ["car_shadow"]
     for n in sheets + car_names + wall_names + sprite_names + ["ground", "mountains", "valley", *lights]:
-        packed = ' packingFormat="png"' if n in ("ground", "mountains", "valley", *lights) else ""
+        packed = ' packingFormat="png"' if n in ("ground", "mountains", "valley", "car_shadow", *lights) else ""
         lines.append(f'    <bitmap id="{n}" filename="kit/{n}.png" dithering="none" automaticPalette="false"{packed}/>')
     lines += ['    <bitmap id="Icon" filename="icon.png"/>', "</drawables>", '<jsonData id="Track" filename="track.json"/>', "</resources>"]
     (T.APP / "resources" / "kit.xml").write_text("\n".join(lines) + "\n")
@@ -362,6 +449,7 @@ const NODES = {T.N};
 const NODE_STEP = {T.LENGTH / T.N:.4f};
 const ROAD_HALF = {T.HALF};
 const RIBBON_HALF = {RIBBON};
+const WORLD_WIDE = {float(T.WORLD[0])};
 const WORLD_HIGH = {float(T.WORLD[1])};
 const MAP_PIXELS = {MAP_PIXELS};
 const PAR_MS = {round(lap * 1000)};
@@ -376,24 +464,36 @@ const BEAM_TOP = {L.BEAM_TOP};
 const SLANT_STEP = {F.STEP};
 const FAMILY_WIDE = {numbers([f[1] for f in FAMILIES])};
 const FAMILY_TALL = {numbers([f[2] for f in FAMILIES])};
-// The table of slants: its step, and its cells to each side and away.
-const QUAD_STEP = {Q.STEP};
-const QUAD_G = {Q.MOST_G};
-const QUAD_H = {Q.MOST_H};
+// The table of slants, as art/slants.py says.
+const FINE_P = {float(Q.TABLE_P[0])};
+const FROM_P = {Q.TABLE_P[1]};
+const MANY_P = {Q.TABLE_P[2]};
+const FIRST_FINE_P = {float(Q.FIRST_TABLE_P[0])};
+const FIRST_FROM_P = {Q.FIRST_TABLE_P[1]};
+const FIRST_MANY_P = {Q.FIRST_TABLE_P[2]};
+const FIRST_CUT = {Q.FIRST_CUT};
+const SIDE_CUT = {Q.SIDE_CUT};
+const LEAST_CUT = {Q.LEAST_CUT};
+const GAP_CUT = {Q.GAP_CUT};
+const FINE_Q = {float(Q.FINE_Q)};
+const FROM_Q = {Q.FROM_Q};
+const MANY_Q = {Q.MANY_Q};
 const WALL_KINDS = {len(WALLS)};
 const RAIL_WALL = {T.WALLS.index("rail")};
 const STONES_WALL = {T.WALLS.index("stones")};
-const FIRST_GATE = {list(WALLS).index("gantry")};
+const FIRST_GATE = {FIRST_GATE};
 const GATE_HALF = {numbers([GATES[n][0] / 2 for n in GATES])};
 // Metres.
 const WALL_HIGH = {numbers([w[0] for w in WALLS.values()])};
 // By size, then kind.
 const WALL_WIDE = {numbers([GATES[n][1 + s] if n in GATES else WALL_WIDE[s] for s in (0, 1) for n in WALLS])};
 const WALL_TALL = {numbers([WALLS[n][1 + s] for s in (0, 1) for n in WALLS])};
-const WALL_SLANTS = {numbers([1 if n in GATES else WALL_SLANTS[s] for s in (0, 1) for n in WALLS])};
+const WALL_SLANTS = {numbers([slants(n, s) for s in (0, 1) for n in WALLS])};
 const CAR_SHEET = {CAR_SHEET};
 // Metres from the camera where the cars' pictures change from close to middling, and from those to far.
-const CAR_SWAPS = {numbers(S.SWAPS)};
+const CAR_SWAP_NEAR = {S.SWAPS[0]};
+const CAR_SWAP_FAR = {S.SWAPS[1]};
+const PLAYER_VIEWS_COVER_RADIANS = {math.radians(S.PLAYER[-1] + 0.6):.3f};
 // The tints that paint the grey car: the player's, then the rivals'.
 const PAINTS = {numbers(S.PAINTS)};
 const ARROW_VIEWS = {things.index("arrow")};
@@ -419,7 +519,7 @@ function spriteSheets() as Array<ResourceId> {{
     return [{refs(sprite_names)}] as Array<ResourceId>;
 }}
 """)
-    icon = Image.open(S.file("copper", 0, S.CLOSE[18])).convert("RGBA")
+    icon = Image.open(S.file("car", S.PLAYER_SET, min(S.PLAYER, key=lambda yaw: abs(yaw - 21)))).convert("RGBA")
     icon = icon.crop(icon.getbbox())
     icon.thumbnail((58, 58), Image.LANCZOS)
     back = Image.open(KIT / "mountains.png").convert("RGBA").crop((520, 90, 640, 210)).resize((60, 60), Image.LANCZOS)

@@ -10,5 +10,10 @@ export function play(prg: string) {
     const v = valueToJson(resolvePath(session.sim, path));
     return Number(v !== null && typeof v === "object" ? Object.values(v)[0] : v);
   };
-  return { session, number };
+  // A step that waits ends with the frame it is in, so what goes by time has to read the watch's clock.
+  const ms = () => session.sim.clock / 1000;
+  const waitUntil = (at: number) => {
+    if (at > ms()) session.run(`wait ${Math.ceil(at - ms())}ms`);
+  };
+  return { session, number, ms, waitUntil };
 }

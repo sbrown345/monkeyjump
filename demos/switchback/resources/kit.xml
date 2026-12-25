@@ -4,29 +4,27 @@
     <bitmap id="near_1" filename="kit/near_1.png" dithering="none" automaticPalette="false"/>
     <bitmap id="near_2" filename="kit/near_2.png" dithering="none" automaticPalette="false"/>
     <bitmap id="near_3" filename="kit/near_3.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="near_4" filename="kit/near_4.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="near_5" filename="kit/near_5.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="near_6" filename="kit/near_6.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="near_7" filename="kit/near_7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="first_0" filename="kit/first_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="first_1" filename="kit/first_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="first_2" filename="kit/first_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="first_3" filename="kit/first_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="first_4" filename="kit/first_4.png" dithering="none" automaticPalette="false"/>
     <bitmap id="far_0" filename="kit/far_0.png" dithering="none" automaticPalette="false"/>
     <bitmap id="far_1" filename="kit/far_1.png" dithering="none" automaticPalette="false"/>
     <bitmap id="far_2" filename="kit/far_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="far_3" filename="kit/far_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="far_4" filename="kit/far_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="far_5" filename="kit/far_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="far_6" filename="kit/far_6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="far_7" filename="kit/far_7.png" dithering="none" automaticPalette="false"/>
     <bitmap id="roof_0" filename="kit/roof_0.png" dithering="none" automaticPalette="false"/>
     <bitmap id="roof_1" filename="kit/roof_1.png" dithering="none" automaticPalette="false"/>
     <bitmap id="roof_2" filename="kit/roof_2.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="roof_3" filename="kit/roof_3.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="roof_4" filename="kit/roof_4.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="roof_5" filename="kit/roof_5.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="roof_6" filename="kit/roof_6.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_0_0" filename="kit/car_0_0.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_0_1" filename="kit/car_0_1.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_0_2" filename="kit/car_0_2.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_0_3" filename="kit/car_0_3.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_0_4" filename="kit/car_0_4.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="car_0_5" filename="kit/car_0_5.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="car_0_6" filename="kit/car_0_6.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="car_0_7" filename="kit/car_0_7.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="car_0_8" filename="kit/car_0_8.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_1_0" filename="kit/car_1_0.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_1_1" filename="kit/car_1_1.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_1_2" filename="kit/car_1_2.png" dithering="none" automaticPalette="false"/>
@@ -41,6 +39,11 @@
     <bitmap id="car_2_4" filename="kit/car_2_4.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_2_5" filename="kit/car_2_5.png" dithering="none" automaticPalette="false"/>
     <bitmap id="car_2_6" filename="kit/car_2_6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="car_3_0" filename="kit/car_3_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="car_3_1" filename="kit/car_3_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="car_3_2" filename="kit/car_3_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="car_3_3" filename="kit/car_3_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="car_shadow" filename="kit/car_shadow.png" dithering="none" automaticPalette="false" packingFormat="png"/>
     <bitmap id="cliff_0" filename="kit/cliff_0.png" dithering="none" automaticPalette="false"/>
     <bitmap id="stones_0" filename="kit/stones_0.png" dithering="none" automaticPalette="false"/>
     <bitmap id="rail_0" filename="kit/rail_0.png" dithering="none" automaticPalette="false"/>

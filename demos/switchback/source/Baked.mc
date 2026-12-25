@@ -5,8 +5,9 @@ const NODES = 592;
 const NODE_STEP = 4.0063;
 const ROAD_HALF = 5.0;
 const RIBBON_HALF = 8.0;
+const WORLD_WIDE = 640.0;
 const WORLD_HIGH = 512.0;
-const MAP_PIXELS = 1.0;
+const MAP_PIXELS = 0.8;
 const PAR_MS = 72952;
 const SKY_WIDE = 848;
 const SKY_TALL = 212;
@@ -17,12 +18,22 @@ const SKY_BELOW = 14;
 const BEAM_HALF = 176;
 const BEAM_TOP = 20;
 const SLANT_STEP = 0.2;
-const FAMILY_WIDE = [96, 64, 64] as Array<Number>;
-const FAMILY_TALL = [72, 24, 48] as Array<Number>;
-// The table of slants: its step, and its cells to each side and away.
-const QUAD_STEP = 0.05;
-const QUAD_G = 20;
-const QUAD_H = 30;
+const FAMILY_WIDE = [96, 96, 64, 64] as Array<Number>;
+const FAMILY_TALL = [72, 72, 24, 48] as Array<Number>;
+// The table of slants, as art/slants.py says.
+const FINE_P = 50.0;
+const FROM_P = 0.1;
+const MANY_P = 46;
+const FIRST_FINE_P = 80.0;
+const FIRST_FROM_P = 0.04;
+const FIRST_MANY_P = 78;
+const FIRST_CUT = 1.8;
+const SIDE_CUT = 1.2;
+const LEAST_CUT = 0.6;
+const GAP_CUT = 2.4;
+const FINE_Q = 32.0;
+const FROM_Q = 0.5;
+const MANY_Q = 52;
 const WALL_KINDS = 7;
 const RAIL_WALL = 2;
 const STONES_WALL = 1;
@@ -33,12 +44,14 @@ const WALL_HIGH = [11.0, 1.0, 1.0, 5.3, 10.0, 7.0, 14.0] as Array<Float>;
 // By size, then kind.
 const WALL_WIDE = [96, 96, 96, 96, 96, 160, 192, 48, 48, 48, 48, 48, 64, 80] as Array<Number>;
 const WALL_TALL = [80, 16, 16, 64, 80, 56, 80, 40, 8, 8, 32, 40, 28, 40] as Array<Number>;
-const WALL_SLANTS = [7, 7, 7, 7, 7, 1, 1, 3, 3, 3, 3, 3, 1, 1] as Array<Number>;
+const WALL_SLANTS = [7, 7, 7, 7, 4, 1, 1, 3, 3, 3, 3, 2, 1, 1] as Array<Number>;
 const CAR_SHEET = 6;
 // Metres from the camera where the cars' pictures change from close to middling, and from those to far.
-const CAR_SWAPS = [7.8, 17.4] as Array<Float>;
+const CAR_SWAP_NEAR = 7.8;
+const CAR_SWAP_FAR = 17.4;
+const PLAYER_VIEWS_COVER_RADIANS = 0.569;
 // The tints that paint the grey car: the player's, then the rivals'.
-const PAINTS = [15762010, 4884192, 15129296, 15513658] as Array<Number>;
+const PAINTS = [16739880, 3966719, 15788772, 16760360] as Array<Number>;
 const ARROW_VIEWS = 2;
 const ARROW_LEFT_VIEWS = 3;
 
@@ -47,11 +60,11 @@ function lightSheets() as Array<ResourceId> {
 }
 
 function carSheets() as Array<ResourceId> {
-    return [Rez.Drawables.car_0_0, Rez.Drawables.car_0_1, Rez.Drawables.car_0_2, Rez.Drawables.car_0_3, Rez.Drawables.car_0_4, Rez.Drawables.car_0_5, Rez.Drawables.car_0_6, Rez.Drawables.car_0_7, Rez.Drawables.car_0_8, Rez.Drawables.car_1_0, Rez.Drawables.car_1_1, Rez.Drawables.car_1_2, Rez.Drawables.car_1_3, Rez.Drawables.car_1_4, Rez.Drawables.car_1_5, Rez.Drawables.car_1_6, Rez.Drawables.car_2_0, Rez.Drawables.car_2_1, Rez.Drawables.car_2_2, Rez.Drawables.car_2_3, Rez.Drawables.car_2_4, Rez.Drawables.car_2_5, Rez.Drawables.car_2_6] as Array<ResourceId>;
+    return [Rez.Drawables.car_0_0, Rez.Drawables.car_0_1, Rez.Drawables.car_0_2, Rez.Drawables.car_0_3, Rez.Drawables.car_0_4, Rez.Drawables.car_1_0, Rez.Drawables.car_1_1, Rez.Drawables.car_1_2, Rez.Drawables.car_1_3, Rez.Drawables.car_1_4, Rez.Drawables.car_1_5, Rez.Drawables.car_1_6, Rez.Drawables.car_2_0, Rez.Drawables.car_2_1, Rez.Drawables.car_2_2, Rez.Drawables.car_2_3, Rez.Drawables.car_2_4, Rez.Drawables.car_2_5, Rez.Drawables.car_2_6, Rez.Drawables.car_3_0, Rez.Drawables.car_3_1, Rez.Drawables.car_3_2, Rez.Drawables.car_3_3, Rez.Drawables.car_shadow] as Array<ResourceId>;
 }
 
 function sheets() as Array<ResourceId> {
-    return [Rez.Drawables.near_0, Rez.Drawables.near_1, Rez.Drawables.near_2, Rez.Drawables.near_3, Rez.Drawables.near_4, Rez.Drawables.near_5, Rez.Drawables.near_6, Rez.Drawables.near_7, Rez.Drawables.far_0, Rez.Drawables.far_1, Rez.Drawables.far_2, Rez.Drawables.roof_0, Rez.Drawables.roof_1, Rez.Drawables.roof_2, Rez.Drawables.roof_3, Rez.Drawables.roof_4, Rez.Drawables.roof_5, Rez.Drawables.roof_6] as Array<ResourceId>;
+    return [Rez.Drawables.near_0, Rez.Drawables.near_1, Rez.Drawables.near_2, Rez.Drawables.near_3, Rez.Drawables.first_0, Rez.Drawables.first_1, Rez.Drawables.first_2, Rez.Drawables.first_3, Rez.Drawables.first_4, Rez.Drawables.far_0, Rez.Drawables.far_1, Rez.Drawables.far_2, Rez.Drawables.far_3, Rez.Drawables.far_4, Rez.Drawables.far_5, Rez.Drawables.far_6, Rez.Drawables.far_7, Rez.Drawables.roof_0, Rez.Drawables.roof_1, Rez.Drawables.roof_2] as Array<ResourceId>;
 }
 
 function wallSheets() as Array<ResourceId> {

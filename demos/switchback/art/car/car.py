@@ -49,10 +49,11 @@ def mat(name, color, metal=0, rough=0.32, coat=0, glow=0):
     return m
 
 
-paint = mat("Burnished copper", "8c432b", 0.8, 0.28, 0.46)
-shader(paint)["Coat Roughness"].default_value = 0.124
-glass = mat("Smoke", "181a20", 0.04, 0.21, 0.009)
-shader(glass)["Specular IOR Level"].default_value = 0.05
+paint = mat("Paint", "c4c4c4", 0.8, 0.3, 1)
+shader(paint)["Coat Roughness"].default_value = 0.04
+shader(paint)["Coat IOR"].default_value = 1.9
+glass = mat("Smoke", "0c0d12", 0, 0.05)
+shader(glass)["Specular IOR Level"].default_value = 0.8
 
 
 def node(m, kind, x, y, **values):
@@ -71,45 +72,15 @@ def connect(m, key, out):
     m.node_tree.links.new(out, shader(m)[key])
 
 
-facing = node(paint, "LayerWeight", -950, 350, Blend=0.32).outputs["Facing"]
-flake = node(
-    paint,
-    "TexNoise",
-    -950,
-    0,
-    Vector=node(paint, "TexCoord", -1200, 0).outputs["Object"],
-    Scale=710,
-    Detail=2,
-)
-tint = node(paint, "MixRGB", -680, 300)
-paint.node_tree.links.new(facing, tint.inputs[0])
-metal = node(paint, "MixRGB", -440, 300)
-metal.blend_type = "MULTIPLY"
-metal.inputs[0].default_value = 0.56
-paint.node_tree.links.new(tint.outputs[0], metal.inputs[1])
-paint.node_tree.links.new(flake.outputs["Fac"], metal.inputs[2])
-connect(paint, "Base Color", metal.outputs[0])
-connect(
-    paint,
-    "Normal",
-    node(paint, "Bump", -420, -100, Height=flake.outputs["Fac"], Strength=0.09, Distance=0.00018).outputs[0],
-)
-height = node(
-    glass, "SeparateXYZ", -800, 200, Vector=node(glass, "NewGeometry", -1050, 200).outputs["Position"]
-).outputs["Z"]
-grad = node(glass, "MapRange", -610, 200, **{"Value": height, "From Min": 0.88, "From Max": 1.34})
-smoke = node(glass, "MixRGB", -350, 200)
-smoke.inputs[1].default_value = rgb("17161a")
-smoke.inputs[2].default_value = rgb("514c50")
-glass.node_tree.links.new(grad.outputs[0], smoke.inputs[0])
-connect(glass, "Base Color", smoke.outputs[0])
-rubber = mat("Tyres", "18171a", 0, 0.56)
+flake = node(paint, "TexNoise", -950, 0, Vector=node(paint, "TexCoord", -1200, 0).outputs["Object"], Scale=710, Detail=2)
+connect(paint, "Normal", node(paint, "Bump", -420, -100, Height=flake.outputs["Fac"], Strength=0.05, Distance=0.00012).outputs[0])
+rubber = mat("Tyres", "4c4b50", 0, 0.62)
 carbon = mat("Satin carbon", "15141a", 0.055, 0.46)
 shader(carbon)["Specular IOR Level"].default_value = 0.11
-black = mat("Graphite", "1c1c20", 0.48, 0.34)
+black = mat("Graphite", "121215", 0.1, 0.42)
 void = mat("Recess", "08080a", 0, 0.74)
-silver = mat("Forged alloy", "dfdbd7", 0.82, 0.24)
-tail = mat("Brake", "ed0008", 0.08, 0.35, 0, 2)
+silver = mat("Forged alloy", "b9b7b8", 0.9, 0.3)
+tail = mat("Brake", "ff0c06", 0, 0.35, 0, 2)
 steel = mat("Rotor", "57565a", 0.59, 0.39)
 bronze = mat("Titanium", "dfbc94", 0.86, 0.23)
 white = mat("Ice", "dcf0ff", 0.3, 0.19, 0, 2.4)
@@ -179,7 +150,9 @@ def guides():
 
 
 guides()
-axles = (-1.30, 1.43)
+axles = (-1.30, 1.49)
+# Of a tyre, and how far out the middle of its tread is, front and rear.
+WHEELS = ((0.435, 0.9), (0.465, 0.985))
 # Station, half beam, deck, fender crown, sweep at the corners, sill.
 stations = [
     (-2.236, 0.85, 0.434, 0.438, 0.174, 0.147),
@@ -187,10 +160,10 @@ stations = [
     (-2.17, 0.99, 0.535, 0.615, 0.102, 0.14),
     (-2.05, 1.025, 0.606, 0.749, 0.069, 0.14),
     (-1.86, 1.042, 0.691, 0.852, 0.025, 0.14),
-    (-1.7, 1.054, 0.766, 0.93, 0, 0.14),
-    (-1.49, 1.061, 0.816, 0.984, 0, 0.14),
-    (-1.30, 1.061, 0.851, 0.995, 0, 0.14),
-    (-1.08, 1.049, 0.893, 0.976, 0, 0.14),
+    (-1.7, 1.054, 0.766, 0.905, 0, 0.14),
+    (-1.49, 1.061, 0.816, 0.94, 0, 0.14),
+    (-1.30, 1.061, 0.851, 0.95, 0, 0.14),
+    (-1.08, 1.049, 0.893, 0.945, 0, 0.14),
     (-0.87, 1.027, 0.918, 0.935, 0, 0.14),
     (-0.68, 1.004, 0.909, 0.896, 0, 0.14),
     (-0.36, 0.992, 0.897, 0.873, 0, 0.14),
@@ -201,11 +174,11 @@ stations = [
     (1.18, 1.117, 0.922, 1.058, 0, 0.14),
     (1.43, 1.132, 0.924, 1.07, 0, 0.14),
     (1.68, 1.126, 0.913, 1.055, 0, 0.156),
-    (1.88, 1.112, 0.892, 1.015, -0.01, 0.195),
-    (2.035, 1.092, 0.876, 0.967, -0.052, 0.208),
-    (2.157, 1.056, 0.86, 0.92, -0.104, 0.225),
-    (2.219, 0.988, 0.85, 0.878, -0.145, 0.241),
-    (2.236, 0.905, 0.838, 0.839, -0.174, 0.25),
+    (1.88, 1.112, 0.892, 1.015, -0.01, 0.44),
+    (2.035, 1.1, 0.876, 0.967, -0.045, 0.52),
+    (2.157, 1.075, 0.86, 0.92, -0.09, 0.56),
+    (2.219, 1.02, 0.85, 0.878, -0.13, 0.575),
+    (2.236, 0.95, 0.838, 0.839, -0.174, 0.585),
 ]
 
 
@@ -223,7 +196,7 @@ for x, w, h, c, s, b in stations:
     scoop = exp(-(((x - 0.45) / 0.46) ** 4))
 
     def point(u, z):
-        curl = 0.073 * rear * max(0, (x - 1.69) / 0.55) ** 0.55 * max(0, (0.47 - z) / 0.25) ** 2
+        curl = 0.03 * rear * max(0, (x - 1.69) / 0.55) ** 0.55 * max(0, (0.47 - z) / 0.25) ** 2
         return x + s * u**4 - curl * u**4 + edge * bumper(1 if x > 0 else -1, z), w * u - curl, z
 
     def side(u, f):
@@ -260,7 +233,7 @@ for end, base in [(-1, 0), (1, len(pts) - n)]:
         for k in range(-5, 6):
             u = [0, 0.21, 0.44, 0.65, 0.82, 0.94][abs(k)] * (-1 if k < 0 else 1)
             y = w * u
-            depth = 2.236 - 0.174 * abs(y / (0.905 if end == 1 else 0.85)) ** 4
+            depth = 2.236 - 0.174 * abs(y / (0.95 if end == 1 else 0.85)) ** 4
             curr.append(len(pts))
             pts.append((end * depth + bumper(end, z), y, z))
         curr.append(base + 17 + j)
@@ -269,12 +242,10 @@ for end, base in [(-1, 0), (1, len(pts) - n)]:
         prev = curr
 shell = mesh("Coachwork", paint, pts, faces, 3)
 # Cut the arches after fairing to keep the belt line independent of wheel travel.
-shell.modifiers.new("Return lip", "SOLIDIFY").thickness = 0.032
 for a, s in itertools.product(axles, [-1, 1]):
-    arch = [(0.443 * cos(pi * i / 64), 0.416 + 0.443 * sin(pi * i / 64)) for i in range(65)] + [
-        (-0.443, -0.2),
-        (0.443, -0.2),
-    ]
+    tall = WHEELS[a > 0][0]
+    lip = tall + 0.022
+    arch = [(lip * cos(pi * i / 64), tall + lip * sin(pi * i / 64)) for i in range(65)] + [(-lip, -0.2), (lip, -0.2)]
     cutter = loft(
         "Wheel clearance",
         void,
@@ -289,6 +260,7 @@ for a, s in itertools.product(axles, [-1, 1]):
     cut.operation = "DIFFERENCE"
     cut.solver = "FLOAT"
     cut.object = cutter
+shell.modifiers.new("Return lip", "SOLIDIFY").thickness = 0.02
 bpy.context.view_layer.objects.active = shell
 shell.select_set(True)
 bpy.ops.object.convert(target="MESH")
@@ -330,7 +302,10 @@ loft("Greenhouse", paint, canopy)
 for a in axles:
     for s in [-1, 1]:
         hub = obj("Upright")
-        hub.location = (a, s * (0.865 if a < 0 else 0.896), 0.42)
+        tall, out = WHEELS[a > 0]
+        hub.location = (a, s * out, tall)
+        big, wide = tall / 0.421, 1 if a < 0 else 1.12
+        hub.scale = (big, wide, big)
         if a < 0:
             steering.append(hub)
 
@@ -493,7 +468,7 @@ for s in [-1, 1]:
 
 
 def fascia(end, y, z):
-    w = 0.905 if end == 1 else 0.85
+    w = 0.95 if end == 1 else 0.85
     bow = 0.174
     return end * (2.236 - bow * (abs(y) / w) ** 4)
 
@@ -565,13 +540,13 @@ def wing_section(y):
     return [
         (x - 0.15 * y * y, y, 1.118 + (z - 1.17) * 0.63 + 0.006 * y * y)
         for x, z in [
-            (1.98, 1.17),
-            (1.98, 1.205),
-            (2.08, 1.216),
+            (2.03, 1.175),
+            (2.03, 1.2),
+            (2.11, 1.213),
             (2.24, 1.238),
-            (2.25, 1.216),
-            (2.15, 1.17),
-            (2.04, 1.164),
+            (2.25, 1.222),
+            (2.16, 1.185),
+            (2.08, 1.172),
         ]
     ]
 
@@ -579,7 +554,7 @@ def wing_section(y):
 loft(
     "Aerofoil",
     carbon,
-    [wing_section(y) for y in [-1.058, -1.05, -1.02, -0.65, 0, 0.65, 1.02, 1.05, 1.058]],
+    [wing_section(y) for y in [-0.968, -0.96, -0.93, -0.6, 0, 0.6, 0.93, 0.96, 0.968]],
     2,
     True,
     True,
@@ -614,12 +589,12 @@ face_panel(
     1,
     mirror(
         [
-            (0, 0.172, 0.424),
-            (0.54, 0.151, 0.424),
-            (0.652, 0.155, 0.415),
-            (0.704, 0.156, 0.35),
-            (0.744, 0.17, 0.27),
-            (0.75, 0.2, 0.25),
+            (0, 0.27, 0.56),
+            (0.5, 0.255, 0.56),
+            (0.6, 0.26, 0.555),
+            (0.65, 0.29, 0.54),
+            (0.68, 0.34, 0.5),
+            (0.7, 0.4, 0.45),
         ]
     ),
     0.019,
@@ -627,21 +602,21 @@ face_panel(
 prism(
     "Floor",
     void,
-    [(-2, -0.76, 0.145), (2.17, -0.76, 0.145), (2.17, 0.76, 0.145), (-2, 0.76, 0.145)],
+    [(-2, -0.76, 0.145), (1.75, -0.76, 0.145), (1.75, 0.76, 0.145), (-2, 0.76, 0.145)],
     (0, 0, 0.11),
 )
 prism(
     "Diffuser bridge",
     black,
-    [(2.269, -0.303, 0.287), (2.269, 0.303, 0.287), (2.269, 0.303, 0.313), (2.269, -0.303, 0.313)],
+    [(2.269, -0.303, 0.375), (2.269, 0.303, 0.375), (2.269, 0.303, 0.4), (2.269, -0.303, 0.4)],
     (0.029, 0, 0),
 )
-for y in [-0.644, -0.298, 0.298, 0.644]:
-    tip = 2.278 - 0.174 * abs(y / 0.905) ** 4
+for y in [-0.6, -0.298, 0.263, 0.565]:
+    tip = 2.278 - 0.174 * abs(y / 0.95) ** 4
     prism(
         "Diffuser vane",
         black,
-        [(1.83, y, 0.124), (tip - 0.02, y, 0.131), (tip, y, 0.137), (tip, y, 0.397), (2.02, y, 0.34)],
+        [(1.83, y, 0.19), (tip - 0.02, y, 0.235), (tip, y, 0.243), (tip, y, 0.53), (2.02, y, 0.48)],
         (0, 0.035, 0),
     )
 for s in [-1, 1]:
@@ -651,7 +626,7 @@ for s in [-1, 1]:
             name,
             m,
             [
-                [(x, s * 0.492 + r * cos(t * tau / 48), 0.276 + r * sin(t * tau / 48)) for t in range(48)]
+                [(x, s * 0.492 + r * cos(t * tau / 48), 0.385 + r * sin(t * tau / 48)) for t in range(48)]
                 for x, r in rings
             ],
             1,
@@ -670,8 +645,8 @@ for s in [-1, 1]:
             tube(
                 "Rain groove",
                 void,
-                [(0.417 * cos(t * tau / 96), lathe_y, 0.4158 * sin(t * tau / 96)) for t in range(96)],
-                0.004,
+                [(0.4215 * cos(t * tau / 96), lathe_y, 0.4215 * sin(t * tau / 96)) for t in range(96)],
+                0.007,
                 True,
                 hub_obj,
             )
@@ -679,8 +654,8 @@ for s in [-1, 1]:
         "Wing tip",
         black,
         [
-            (x, s * 1.037, 1.118 + (z - 1.17) * 0.69)
-            for x, z in [(1.81, 1.208), (2.089, 1.248), (2.09, 1.18), (2.04, 1.15), (1.92, 1.15)]
+            (x, s * 0.95, 1.118 + (z - 1.17) * 0.69)
+            for x, z in [(1.9, 1.21), (2.12, 1.25), (2.12, 1.17), (2.06, 1.13), (1.95, 1.13)]
         ],
         (0, s * 0.021, 0),
     )
@@ -998,6 +973,69 @@ horizon.visible_diffuse = False
 stage_set.append(horizon)
 
 
+def evening():
+    """The sky all round, dimmer behind: a bright band over the mountains ahead, pink above it and violet overhead. The two sides match, because mirrored pictures serve turns to the left."""
+    import numpy as np
+
+    high, wide = 256, 512
+    up = (np.arange(high) + 0.5) / high * 180 - 90
+    off = abs((np.arange(wide) + 0.5) / wide * 360 - 180)
+    up, off = up[:, None, None], off[None, :, None]
+    stops = [0, 9, 15, 19, 22, 27, 30, 45, 65, 90]
+    ahead = [(3.6, 1.6, 0.7), (3.4, 1.5, 0.75), (1.5, 0.7, 0.55), (1.3, 0.65, 0.6), (3.4, 2.1, 1.7), (3.4, 2.1, 1.7), (0.95, 0.52, 0.6), (0.42, 0.28, 0.46), (0.36, 0.26, 0.44), (0.16, 0.13, 0.26)]
+    behind = [(0.34, 0.24, 0.36), (0.34, 0.24, 0.36), (0.3, 0.22, 0.34), (0.28, 0.2, 0.33), (0.26, 0.19, 0.32), (0.24, 0.18, 0.31), (0.23, 0.17, 0.3), (0.12, 0.11, 0.2), (0.06, 0.06, 0.13), (0.16, 0.13, 0.26)]
+    a, b = (np.stack([np.interp(up[:, 0, 0], stops, c) for c in zip(*rows)], -1)[:, None] for rows in (ahead, behind))
+    near = 1 / (1 + np.exp((off - 85) / 16))
+    sky = a * near + b * (1 - near)
+    turn = np.radians(off)
+    ridge = 6.5 + 1.8 * np.sin(5 * turn + 1) + 1.2 * np.sin(13 * turn) + 0.7 * np.sin(29 * turn + 2)
+    over = np.clip((up - ridge) / 0.8, 0, 1)
+    hills = np.array([0.028, 0.022, 0.055])
+    ground = np.array([0.030, 0.027, 0.034]) * (1 + 0.5 * near)
+    rgb = np.where(up < 0, ground, hills * (1 - over) + sky * over)
+    image = bpy.data.images.new("Evening", wide, high, float_buffer=True)
+    image.pixels.foreach_set(np.dstack([rgb, np.ones((high, wide))]).astype(np.float32).ravel())
+    return image
+
+
+def world_node(kind, **inputs):
+    n = scene.world.node_tree.nodes.new("ShaderNode" + kind)
+    for k, v in inputs.items():
+        if isinstance(v, bpy.types.NodeSocket):
+            scene.world.node_tree.links.new(v, n.inputs[k])
+        else:
+            n.inputs[k].default_value = v
+    return n
+
+
+facing = world_node("Mapping", Vector=world_node("TexCoord").outputs["Generated"])
+evening_sky = world_node("TexEnvironment", Vector=facing.outputs[0])
+evening_sky.image = evening()
+MASKS = {"Tyres": (0, 0, 0.5), "Paint": (1, 0, 0), "Brake": (0, 1, 0), "Forged alloy": (0, 0, 1), "Titanium": (0, 0, 1), "Rotor": (0, 0, 1), "Ice": (1, 0, 0)}
+
+
+def parts():
+    return [o for o in scene.objects if o.type in ("MESH", "CURVE") and o not in stage_set and not o.hide_render]
+
+
+def masked():
+    """Swaps every material for a flat colour that says which layer of the picture it belongs to."""
+    kept = []
+    for o in parts():
+        for k, m in enumerate(o.data.materials):
+            flat = bpy.data.materials.get("Mask " + m.name)
+            if flat is None:
+                flat = bpy.data.materials.new("Mask " + m.name)
+                nodes = flat.node_tree.nodes
+                nodes.clear()
+                light, out = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeOutputMaterial")
+                light.inputs[0].default_value = (*MASKS.get(m.name, (0, 0, 0)), 1)
+                flat.node_tree.links.new(light.outputs[0], out.inputs[0])
+            kept.append((o, k, m))
+            o.data.materials[k] = flat
+    return kept
+
+
 def contact(path, size):
     from math import tan
 
@@ -1013,7 +1051,7 @@ def contact(path, size):
     for a in axles:
         alpha = np.maximum(
             alpha,
-            0.98 * np.exp(-(((x - a) / 0.24) ** 2) - ((abs(y) - (0.865 if a < 0 else 0.896)) / 0.23) ** 4),
+            0.98 * np.exp(-(((x - a) / 0.24) ** 2) - ((abs(y) - WHEELS[a > 0][1]) / 0.23) ** 4),
         )
     rgba = np.zeros((size, size, 4), dtype=np.float32)
     rgba[:, :, 3] = alpha
@@ -1041,6 +1079,7 @@ def render(
     shadow=None,
     dusk=False,
     stage=False,
+    layer="car",
 ):
     start = time.perf_counter()
     for item in stage_set:
@@ -1054,9 +1093,6 @@ def render(
         o.rotation_euler.z = radians(steer)
     shader(tail)["Emission Strength"].default_value = 3.25 if brake else 0.87
     shader(paint)["Base Color"].default_value = paint.diffuse_color = rgb(paint_color)
-    base = rgb(paint_color)
-    tint.inputs[1].default_value = tuple(0.85 * c + 0.15 * sum(base[:3]) / 3 for c in base[:3]) + (1,)
-    tint.inputs[2].default_value = tuple(c * 0.19 for c in base[:3]) + (1,)
     for strip, watts, night in strips:
         strip.data.energy = night if dusk else watts
     sun.data.energy = 0.32 if dusk else 0.75
@@ -1066,10 +1102,37 @@ def render(
     if stage:
         scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.106, 0.09, 0.132, 1)
     sun.rotation_euler = Vector(sun_dir).to_track_quat("Z", "Y").to_euler()
+    links, world = scene.world.node_tree.links, scene.world.node_tree.nodes["Background"].inputs[0]
+    for link_ in list(world.links):
+        links.remove(link_)
+    if dusk:
+        for strip, _, _ in strips:
+            strip.data.energy = 0
+        sun.data.energy = 0
+        if layer == "shadow":
+            world.default_value = (0.5, 0.5, 0.5, 1)
+        else:
+            links.new(evening_sky.outputs[0], world)
+        scene.world.node_tree.nodes["Background"].inputs[1].default_value = 1 if layer == "shadow" else 2.2
+        facing.inputs["Rotation"].default_value = (0, 0, radians(yaw))
+        shader(tail)["Emission Strength"].default_value = 1.1
     scene.render.resolution_x = scene.render.resolution_y = size
     scene.cycles.samples = samples
     scene.render.filepath = str(Path(output).resolve())
+    shown = parts()
+    kept = masked() if layer == "mask" else []
+    if layer == "mask":
+        scene.view_settings.view_transform = "Raw"
+        scene.cycles.use_denoising = False
+    for o in shown:
+        o.visible_camera = layer != "shadow"
+    stage_floor.is_shadow_catcher = layer == "shadow"
+    stage_floor.hide_render = not (stage or layer == "shadow")
     bpy.ops.render.render(write_still=True)
+    scene.view_settings.view_transform = "Khronos PBR Neutral"
+    scene.cycles.use_denoising = True
+    for o, k, m in kept:
+        o.data.materials[k] = m
     if shadow:
         contact(shadow, size)
     print(output, round(time.perf_counter() - start, 3), "seconds", flush=True)

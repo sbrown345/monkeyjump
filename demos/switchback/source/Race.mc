@@ -8,6 +8,7 @@ const COUNT_MS = 3000;
 const LOST_MS = 1300;
 const LEAST_BRAKE_MS = 420;
 const FEEL_AHEAD = 54;
+const LOOK_MS = 110;
 // What the driver counts on when judging a braking distance, in metres a second squared.
 const SAFE_BRAKING = 6.5;
 // The most extra pull for driving cleanly, and how long that takes to earn.
@@ -59,11 +60,14 @@ class Race {
     var clean as Float = 0.0;
     var bumps as Number = 0;
     var rescues as Number = 0;
-    // How far each rival is, in nodes since the start line.
-    private var mSpots as Array<Float> = new [RIVALS + 1] as Array<Float>;
+    // How many rivals are ahead.
+    private var mAhead as Number = RIVALS;
+    // Whether a rival went by in this step, either way.
+    var passed as Boolean = false;
     private var mBrakeFor as Number = 0;
     private var mLostFor as Number = 0;
     private var mLookIn as Number = 0;
+    private var mOdd as Boolean = false;
 
     function initialize(track_ as Track) {
         track = track_;
@@ -112,12 +116,6 @@ class Race {
             return;
         }
         if (before < 0) { lapFrom = 0; }
-        // The bend ahead changes slowly.
-        mLookIn--;
-        if (mLookIn <= 0) {
-            look();
-            mLookIn = 2;
-        }
         if (mPressed) {
             mBrakeFor += dt;
             if (mBrakeFor > LEAST_BRAKE_MS && margin > 2.5) { mPressed = false; }
@@ -126,22 +124,29 @@ class Race {
         var c = car;
         var driven = moving && !braking && !done && (gasHeld || !ownGas);
         c.drive(dt, turn, driven ? 1.0 + CLEAN_PULL * clean : 0.0, braking ? 1.0 : done ? 0.25 : 0.0);
-        reward(dt);
         meet(dt / 1000.0);
         rescue(dt, driven);
-        var now = c.total - LINE_NODE < 0 ? 0 : (c.total - LINE_NODE) / NODES + 1;
-        if (now > lap) {
-            if (lap > 0) { laps.add(ms - lapFrom); }
+        var total = c.total;
+        var now = total - LINE_NODE < 0 ? 0 : (total - LINE_NODE) / NODES + 1;
+        var was = lap;
+        if (now > was) {
+            if (was > 0) { laps.add(ms - lapFrom); }
             lapFrom = ms;
             lap = now;
-            if (lap > LAPS) { done = true; }
+            if (now > LAPS) { done = true; }
         }
-        if (!done) {
-            place = 1;
-            for (var i = 0; i < RIVALS; i++) {
-                if (mSpots[i] > c.total + c.past) { place++; }
-            }
+        if (!done) { place = 1 + mAhead; }
+    }
+
+    // Judges the driving and the bend ahead, which changes slowly.
+    function think(dt as Number) as Void {
+        if (ms < 0 || (!moving && allWait)) { return; }
+        mLookIn -= dt;
+        if (mLookIn <= 0) {
+            look();
+            mLookIn = LOOK_MS;
         }
+        reward(dt);
     }
 
     private function reward(dt as Number) as Void {
@@ -161,16 +166,20 @@ class Race {
         var v = car.speed;
         var at = car.node;
         var least = 99.0;
+        var most = (least + v) * (least + v);
         var spare = 999.0;
         var tight = 0;
         for (var k = 1; k < FEEL_AHEAD; k += 4) {
             var limit = pace[(at + k) % NODES];
             var far = NODE_STEP * (k - 1);
             var squared = limit * limit;
-            var room = Math.sqrt(squared + 2 * SAFE_BRAKING * far).toFloat() - v;
-            if (room < least) { least = room; }
+            var reach = squared + 2 * SAFE_BRAKING * far;
+            if (reach < most) {
+                least = Math.sqrt(reach).toFloat() - v;
+                most = (least + v) * (least + v);
+            }
             if (limit < v - WORTH_WARNING) {
-                room = far - (v * v - squared) / (2 * ASKED_BRAKING);
+                var room = far - (v * v - squared) / (2 * ASKED_BRAKING);
                 if (room < spare) {
                     spare = room;
                     tight = k;
@@ -190,37 +199,66 @@ class Race {
 
     private function meet(dt as Float) as Void {
         var c = car;
+        var t = track;
         var here = c.total + c.past;
-        var spots = mSpots;
+        var ahead = 0;
         var all = rivals;
-        for (var i = 0; i < RIVALS; i++) { spots[i] = all[i].total + all[i].past; }
-        spots[RIVALS] = here;
-        var touching = CAR_LONG / NODE_STEP;
+        var near = all[0];
+        var spot0 = near.total + near.past;
+        near = all[1];
+        var spot1 = near.total + near.past;
+        near = all[2];
+        var spot2 = near.total + near.past;
+        var odd = !mOdd;
+        mOdd = odd;
+        // Eases over the same time whatever the frame takes.
+        var part = dt * 4.11;
+        part = part / (1 + part / 2);
+        var back = dt * 0.44;
         for (var i = 0; i < RIVALS; i++) {
             var r = all[i];
-            r.drive(dt, track, here);
-            if (r.doneMs == 0 && r.total >= LINE_NODE + LAPS * NODES) { r.doneMs = ms; }
-            var spot = r.total + r.past;
-            spots[i] = spot;
+            var spot = i == 0 ? spot0 : i == 1 ? spot1 : spot2;
+            var gap = spot - here;
+            // One that is out of sight moves every other frame, twice as far.
+            var step = dt;
+            if (gap > OUT_OF_SIGHT || gap < -OUT_OF_SIGHT) {
+                if (((i & 1) == 0) == odd) {
+                    r.owed += dt;
+                    if (gap > 0) { ahead++; }
+                    continue;
+                }
+                step += r.owed;
+                r.owed = 0.0;
+            } else if (r.owed != 0.0) {
+                step += r.owed;
+                r.owed = 0.0;
+            }
+            spot = r.drive(step, t, here);
+            if (i == 0) { spot0 = spot; } else if (i == 1) { spot1 = spot; } else { spot2 = spot; }
+            if (spot > here) { ahead++; }
             // Move out for a slower car ahead, whoever it is.
             var out = 0.0;
             var sight = spot + 13 / NODE_STEP;
             for (var k = RIVALS; k >= 0; k--) {
-                var gap = spots[k];
+                gap = k == RIVALS ? here : k == 0 ? spot0 : k == 1 ? spot1 : spot2;
                 if (gap < spot || gap > sight || k == i) { continue; }
                 gap = (gap - spot) * NODE_STEP;
                 var side = k == RIVALS ? c.across : all[k].across;
                 if ((side - r.across).abs() < 2.3) {
-                    out = (side > 0 ? side - 2.7 : side + 2.7) - track.line[r.node];
+                    out = (side > 0 ? side - 2.7 : side + 2.7) - t.line[r.node];
                     if (gap < CAR_LONG + 1.5) {
                         var pace = k == RIVALS ? c.speed : all[k].speed;
                         if (r.speed > pace) { r.speed = pace; }
                     }
                 }
             }
-            r.aside += (out - r.aside) * (out == 0.0 ? 0.03 : 0.25);
-            if (spot - here < touching && here - spot < touching) { bump(r, (spot - here) * NODE_STEP); }
+            var aside = r.aside;
+            if (out != aside) { r.aside = aside + (out - aside) * (out == 0.0 ? back : part); }
+            gap = spot - here;
+            if (gap < CAR_LONG / NODE_STEP && gap > -CAR_LONG / NODE_STEP) { bump(r, gap * NODE_STEP); }
         }
+        passed = ahead != mAhead;
+        mAhead = ahead;
     }
 
     // `gap` is how many metres ahead of the player the rival is.

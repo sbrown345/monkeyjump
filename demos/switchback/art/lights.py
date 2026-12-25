@@ -83,5 +83,5 @@ def treeline():
 
 
 def every():
-    return dict(treeline=treeline(), beam=beam(), tail=pool(236, 60, RED, 0.50, 0.7), tail_brake=pool(300, 92, RED, 0.95, 0.6), brake=brake(),
+    return dict(treeline=treeline(), beam=beam(), tail=pool(236, 60, RED, 0.24, 0.7), tail_brake=pool(300, 92, RED, 0.95, 0.6), brake=brake(),
                 sweep=pool(120, 44, (1.0, 0.72, 0.42), 0.55), sheen=sheen())

@@ -64,6 +64,8 @@ class Car {
     var onGrass as Boolean = false;
     // How hard it last hit something, in metres a second. Whoever reads it sets it back.
     var hit as Float = 0.0;
+    // The side that rubs along a wall: -1, 0 or 1.
+    var rubs as Number = 0;
     private var mTops as Array<Float> = [15.0, 23.0, 32.0, 42.0, 55.0] as Array<Float>;
     private var mPulls as Array<Float> = [10.5, 8.6, 6.8, 5.5, 4.4] as Array<Float>;
     private var mTrack as Track;
@@ -149,19 +151,18 @@ class Car {
     }
 
     private function engine() as Void {
-        var top = mTops[gear];
-        revs = REDLINE * speed / top;
+        var now = gear;
+        var turns = REDLINE * speed / mTops[now];
         if (shifting <= 0) {
-            if (revs > REDLINE * 0.97 && gear < GEARS - 1) {
-                gear++;
+            if (turns > REDLINE * 0.97 && now < GEARS - 1) {
+                gear = now + 1;
                 shifting = SHIFT_MS;
-            } else if (gear > 0 && speed < mTops[gear - 1] * 0.72) {
-                gear--;
+            } else if (now > 0 && speed < mTops[now - 1] * 0.72) {
+                gear = now - 1;
                 shifting = SHIFT_MS / 2;
             }
         }
-        if (revs < IDLE) { revs = IDLE; }
-        if (revs > REDLINE) { revs = REDLINE; }
+        revs = turns < IDLE ? IDLE : turns > REDLINE ? REDLINE : turns;
     }
 
     // How much of its best pull the engine gives at these revs.
@@ -172,20 +173,30 @@ class Car {
 
     private function locate() as Void {
         var t = mTrack;
+        var i = node;
+        var px = x;
+        var py = y;
+        var ax = t.acrossX;
+        var ay = t.acrossY;
         for (var tries = 0; tries < 6; tries++) {
-            var dx = x - t.xs[node];
-            var dy = y - t.ys[node];
+            var dx = px - t.xs[i];
+            var dy = py - t.ys[i];
+            var rx = ax[i];
+            var ry = ay[i];
             // The road's way is a quarter turn left of the way across it.
-            var along = dy * t.acrossX[node] - dx * t.acrossY[node];
-            across = dx * t.acrossX[node] + dy * t.acrossY[node];
+            var along = dy * rx - dx * ry;
+            var side = dx * rx + dy * ry;
+            across = side;
             // Nodes bunch on the inside of a bend and spread on the outside.
-            var length = NODE_STEP * (1 - across * t.bends[node]);
+            var length = NODE_STEP * (1 - side * t.bends[i]);
             if (length < 0.5) { length = 0.5; }
             if (along > length) {
-                node = (node + 1) % NODES;
+                i = (i + 1) % NODES;
+                node = i;
                 total++;
             } else if (along < 0) {
-                node = (node + NODES - 1) % NODES;
+                i = (i + NODES - 1) % NODES;
+                node = i;
                 total--;
                 if (tries > 2) { return; }
             } else {
@@ -198,9 +209,14 @@ class Car {
     // Walls and barriers push the car back, take its speed into them and scrape some of the rest.
     private function lean(ms as Number) as Void {
         var t = mTrack;
+        var side = across;
         var left = -t.roomLeft[node / 2];
+        if (side >= left && side <= t.roomRight[node / 2]) {
+            rubs = 0;
+            return;
+        }
+        rubs = side < left ? -1 : 1;
         var right = t.roomRight[node / 2];
-        if (across >= left && across <= right) { return; }
         var to = across < left ? left : right;
         var move = to - across;
         x += move * t.acrossX[node];
@@ -217,7 +233,7 @@ class Car {
         into *= 1.25;
         vx -= into * t.acrossX[node];
         vy -= into * t.acrossY[node];
-        // The wall turns the nose along the road.
+        // The wall turns the nose along the road. By the touch and not the millisecond: a shorter step touches as hard, and loses the same speed.
         var off = t.headings[node] - heading;
         off -= Math.floor(off / TURN + 0.5).toFloat() * TURN;
         heading += off * 0.6;
@@ -246,7 +262,9 @@ class Car {
 
     function height() as Float {
         var t = mTrack;
-        var next = (node + 1) % NODES;
-        return t.hs[node] + (t.hs[next] - t.hs[node]) * past + across * t.banks[node];
+        var i = node;
+        var hs = t.hs;
+        var from = hs[i];
+        return from + (hs[(i + 1) % NODES] - from) * past + across * t.banks[i];
     }
 }
