@@ -40,11 +40,16 @@ const BLAST_NEAREST = 1.6;
 const BOOM_PICTURES = SPRITE_PUFF - SPRITE_BOOM0;
 // How far off a door is in its square, as in `depth`.
 const IN_DOORWAY = 64;
+const NO_STOREY = 99.0;
+const OVER_ANY_MONSTER = 1.5;
+// How near to a square's edge a monster is over it.
+const BODY = 0.36;
+const LAMP_SIZE = 0.8;
 const SPIN = 7.0;
 const THROWN_UP = 0.35;
 const THROWN_PART = 0.5;
 
-enum { A_DOOR, AN_ITEM, A_MONSTER, A_SHOT, A_ROCKET, A_BLAST, A_PUFF, A_BARREL, A_FLAME, AN_AURA }
+enum { A_DOOR, AN_ITEM, A_MONSTER, A_SHOT, A_ROCKET, A_BLAST, A_PUFF, A_BARREL, A_FLAME, AN_AURA, A_LAMP, A_BEAM, A_HEAD, THE_REST }
 
 // Everything that stands in the level, sorted far to near each frame so that Walls can draw it among the walls.
 class Cast {
@@ -67,6 +72,9 @@ class Cast {
     private var mBarrels as Number = 0;
     // What never moves and is in sight from this square, as in mOrder but with its own number.
     private var mStill as Array<Number> = [] as Array<Number>;
+    var hall as Hall?;
+    // How high the gallery of a hall is, or more than anything is anywhere else.
+    private var mStorey as Float = NO_STOREY;
     var indoors as Boolean = false;
     private var mRoom as Number = 0;
     var onRamp as Boolean = false;
@@ -78,6 +86,8 @@ class Cast {
     private var mRow as Number = 0;
     private var mCells as Array<Number> = [] as Array<Number>;
     private var mRampEast as Number = 0;
+    private var mRampFoot as Number = 0;
+    private var mRampHead as Number = 0;
     private var mLay as Array<Number> = [] as Array<Number>;
     private var mUnlit as Number = UNLIT;
     private var mDoorLight as Number = DOOR_LIGHT;
@@ -85,54 +95,67 @@ class Cast {
     // The watch reads a field much faster than a constant that is an array.
     private var mItemSize as Array<Float> = ITEM_SIZE;
     private var mItemSprites as Array<Number> = ITEM_SPRITES;
-    private var mWide as Array<Number> = SPRITE_WIDE;
-    private var mTall as Array<Number> = SPRITE_TALL;
+    // Of each sprite: its picture, how wide that is and how tall.
+    private var mSprites as Array<Array> = [] as Array<Array>;
+    private var mIsLit as Boolean = false;
+    // Of each square, once it was asked for from this one.
+    private var mRanks as Array<Number?> = [] as Array<Number?>;
     private var mMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mLook as { :transform as Graphics.AffineTransform, :tintColor as Graphics.ColorType };
 
-    function initialize(lights as Lights) {
+    function initialize(lights as Lights, hall_ as Hall?, kit as Kit) {
+        for (var i = 0; i < kit.sprites.size(); i++) { mSprites.add([kit.sprites[i], SPRITE_WIDE[i], SPRITE_TALL[i]]); }
         mLights = lights;
+        hall = hall_;
         mLook = {:transform => mMatrix, :tintColor => 0xFFFFFF};
     }
 
     // From above the raised floor, whatever is lower is drawn before it.
-    function gather(world as World, upper as Boolean) as Void {
-        mUnlit = world.level.cellar ? BY_LANTERN : world.dark() ? dimmed(UNLIT, DIM_THING) : UNLIT;
-        mDoorLight = world.dark() ? dimmed(DOOR_LIGHT, DARK_PART) : DOOR_LIGHT;
+    function gather(world as World, walls as Walls, upper as Boolean) as Void {
+        var dark = walls.dark;
+        var level = world.level;
+        mUnlit = level.cellar ? BY_LANTERN : dark ? dimmed(UNLIT, DIM_THING) : UNLIT;
+        mDoorLight = dark ? dimmed(DOOR_LIGHT, DARK_PART) : DOOR_LIGHT;
         mWorld = world;
+        mIsLit = mLights.many > 0;
         var order = [] as Array<Number>;
         mOrder = order;
         mAt = -1;
         next = -1;
-        mWhich = [] as Array<Number>;
-        mAheads = [] as Array<Float>;
-        mAsides = [] as Array<Float>;
-        var px = world.x;
-        var py = world.y;
-        var s = Math.sin(world.heading).toFloat();
-        var c = Math.cos(world.heading).toFloat();
+        var which = [] as Array<Number>;
+        var aheads = [] as Array<Float>;
+        var asides = [] as Array<Float>;
+        mWhich = which;
+        mAheads = aheads;
+        mAsides = asides;
+        var px = walls.x;
+        var py = walls.y;
+        var s = walls.sin;
+        var c = walls.cos;
         mX = px;
         mY = py;
         mSin = s;
         mCos = c;
         var here = py.toNumber() * LEVEL_WIDE + px.toNumber();
+        var tall = level.tall;
+        var storey = tall ? level.raised : NO_STOREY;
+        mStorey = storey;
+        if (tall && walls.eye > storey) { here += CELLS; }
         var doors = world.doors;
         var items = world.items;
         var monsters = world.monsters;
         var barrels = world.barrels;
         if (here != mHere || upper != mUpper || items.size() != mItems || barrels.size() != mBarrels) { findStill(world, here, upper); }
-        var sees = world.level.sees[here];
+        var sees = level.sees[here];
         if (sees == null) { return; }
         var still = mStill;
         var stills = still.size();
         var end = stills + monsters.size();
-        var which = mWhich;
-        var aheads = mAheads;
-        var asides = mAsides;
         for (var n = 0; n < end; n++) {
             var it;
             var x;
             var y;
+            var m = null as Monster?;
             if (n < stills) {
                 it = still[n];
                 var i = it & 255;
@@ -141,12 +164,16 @@ class Cast {
                     if (doors[i].open < 1) { order.add(it); }
                     continue;
                 }
+                if (what == A_BEAM) {
+                    order.add(it);
+                    continue;
+                }
                 var thing = what == AN_ITEM ? items[i] : what == A_BARREL ? barrels[i] : world.flames[i];
                 x = thing.x;
                 y = thing.y;
             } else {
                 it = -1;
-                var m = monsters[n - stills];
+                m = monsters[n - stills];
                 x = m.x;
                 y = m.y;
             }
@@ -156,10 +183,17 @@ class Cast {
             if (ahead < NEAREST_THING) { continue; }
             var aside = dx * c - dy * s;
             if (aside > ahead + 1 || -aside > ahead + 1) { continue; }
-            if (it < 0) {
+            if (m != null) {
                 var cell = y.toNumber() * LEVEL_WIDE + x.toNumber();
+                if (tall && m.z >= storey) { cell += CELLS; }
                 if ((sees[cell / 32] >> (cell % 32) & 1) == 0) { continue; }
-                order.add(rank(cell) << 20 | depth(cell, x, y, ahead) << 12 | A_MONSTER << 8 | which.size());
+                var kind = A_MONSTER;
+                if (tall && m.z < storey && mCells[cell] == CELL_RAMP && m.z + OVER_ANY_MONSTER > storey) {
+                    // On the steps it can stand up through the gallery's height, and then it is drawn with what is on either side of that.
+                    kind = THE_REST;
+                    order.add(aloft(cell + CELLS) << 20 | (ahead * 8).toNumber() << 12 | A_HEAD << 8 | which.size());
+                }
+                order.add((tall ? nearest(cell, x, y) : rank(cell)) << 20 | depth(cell, x, y, ahead) << 12 | kind << 8 | which.size());
                 which.add(n - stills);
             } else {
                 order.add((it & 0xFFF00F00) | ((ahead * 8).toNumber() & 255) << 12 | which.size());
@@ -169,11 +203,19 @@ class Cast {
             asides.add(aside);
         }
         var shots = world.shots;
-        for (var i = 0; i < shots.size(); i++) { leave(A_SHOT, i, shots[i].x, shots[i].y, sees); }
+        for (var i = 0, last = shots.size(); i < last; i++) {
+            var shot = shots[i];
+            leave(A_SHOT, i, shot.x, shot.y, shot.z, sees);
+        }
         var flying = world.flying;
-        for (var i = 0; i < flying.size(); i++) { leave(A_ROCKET, i, flying[i].x, flying[i].y, null); }
-        for (var i = 0; i < world.blasts.size(); i++) { leave(A_BLAST, i, world.blasts[i].x, world.blasts[i].y, sees); }
-        for (var i = 0; i < world.puffs.size(); i++) { leave(A_PUFF, i, world.puffs[i].x, world.puffs[i].y, sees); }
+        for (var i = 0; i < flying.size(); i++) { leave(A_ROCKET, i, flying[i].x, flying[i].y, flying[i].z, null); }
+        var blasts = world.blasts;
+        for (var i = 0; i < blasts.size(); i++) { leave(A_BLAST, i, blasts[i].x, blasts[i].y, blasts[i].height, sees); }
+        var puffs = world.puffs;
+        for (var i = 0, last = puffs.size(); i < last; i++) {
+            var puff = puffs[i];
+            leave(A_PUFF, i, puff.x, puff.y, puff.height, sees);
+        }
         if (order.size() == 0) { return; }
         order.sort(null);
         mAt = order.size() - 1;
@@ -203,13 +245,18 @@ class Cast {
         mItems = world.items.size();
         mBarrels = world.barrels.size();
         mColumn = here % LEVEL_WIDE;
-        mRow = here / LEVEL_WIDE;
+        mRow = here / LEVEL_WIDE % LEVEL_HIGH;
         mLay = level.lay;
         mCells = level.cells;
         mRampEast = level.flat ? 0 : level.ramp[2];
+        if (level.tall) {
+            mRampFoot = level.ramp[1];
+            mRampHead = level.ramp[3];
+        }
         mRoom = mRampEast > 0 ? mLay[here] & (LAY_SKY | LAY_RAISED) : LAY_SKY;
         indoors = (mRoom & LAY_SKY) == 0;
         onRamp = mCells[here] == CELL_RAMP;
+        mRanks = new Array<Number?>[level.cells.size()];
         var still = [] as Array<Number>;
         mStill = still;
         var sees = level.sees[here];
@@ -227,6 +274,16 @@ class Cast {
             var cell = world.barrels[i].cell;
             if ((sees[cell / 32] >> (cell % 32) & 1) != 0) { still.add(rank(cell) << 20 | A_BARREL << 8 | i); }
         }
+        if (level.tall) {
+            for (var i = 0; i < world.flames.size(); i++) {
+                var cell = world.flames[i].cell;
+                if ((sees[cell / 32] >> (cell % 32) & 1) != 0) { still.add(rank(cell) << 20 | A_LAMP << 8 | i); }
+            }
+            var foot = level.beam[4].toNumber() * LEVEL_WIDE + level.beam[3].toNumber();
+            still.add(rank(foot) << 20 | A_BEAM << 8);
+            still.add(rank(foot + CELLS) << 20 | A_BEAM << 8 | 1);
+            return;
+        }
         for (var i = 0; i < world.flames.size(); i++) {
             var cell = world.flames[i].cell;
             if ((sees[cell / 32] >> (cell % 32) & 1) != 0) {
@@ -239,10 +296,11 @@ class Cast {
         }
     }
 
-    private function leave(what as Number, i as Number, x as Float, y as Float, sees as Array<Number>?) as Void {
+    private function leave(what as Number, i as Number, x as Float, y as Float, z as Float, sees as Array<Number>?) as Void {
         var cell = y.toNumber() * LEVEL_WIDE + x.toNumber();
+        if (z >= mStorey) { cell += CELLS; }
         if (sees != null && (sees[cell / 32] >> (cell % 32) & 1) == 0) { return; }
-        mOrder.add(rank(cell) << 20 | depth(cell, x, y, (x - mX) * mSin + (y - mY) * mCos) << 12 | what << 8 | i);
+        mOrder.add((cell < CELLS ? rank(cell) : aloft(cell)) << 20 | depth(cell, x, y, (x - mX) * mSin + (y - mY) * mCos) << 12 | what << 8 | i);
     }
 
     function highestRampRank(ramp as Array<Number>) as Number {
@@ -251,10 +309,52 @@ class Cast {
         return foot > head ? foot : head;
     }
 
+    // From below, what is in the air beside a gallery is nearer than its railing, unless it is over the steps and seen through theirs.
+    private function aloft(cell as Number) as Number {
+        if (mUpper || (mLay[cell - CELLS] & LAY_RAISED) != 0 || mCells[cell - CELLS] == CELL_RAMP && mColumn >= mRampEast) { return rank(cell); }
+        return LOWER;
+    }
+
     // As `rank` in art/bake.py ranks the walls of a square.
     function rank(cell as Number) as Number {
+        var known = mRanks[cell];
+        if (known == null) {
+            known = ranked(cell);
+            mRanks[cell] = known;
+        }
+        return known;
+    }
+
+    // Of the squares that a monster in a hall is over, on its way from one to the next. Otherwise a wall beside the nearer one would cut it off.
+    private function nearest(cell as Number, x as Float, y as Float) as Number {
+        if (mCells[cell] != CELL_FLOOR) { return rank(cell); }
+        var part = x - x.toNumber();
+        var least = nearer(rank(cell), part < BODY ? cell - 1 : part > 1 - BODY ? cell + 1 : cell);
+        part = y - y.toNumber();
+        return nearer(least, part < BODY ? cell - LEVEL_WIDE : part > 1 - BODY ? cell + LEVEL_WIDE : cell);
+    }
+
+    // What is on the other side of the steps, or of the gallery's height, is no nearer.
+    private function nearer(least as Number, cell as Number) as Number {
+        if (mCells[cell] != CELL_FLOOR) { return least; }
+        var far = rank(cell);
+        return far < least && far / ACROSS == least / ACROSS ? far : least;
+    }
+
+    private function ranked(cell as Number) as Number {
         var away = 2 * ((cell % LEVEL_WIDE - mColumn).abs() + (cell / LEVEL_WIDE - mRow).abs());
         if (mRampEast == 0) { return away; }
+        if (mStorey < NO_STOREY) {
+            away = 2 * ((cell % LEVEL_WIDE - mColumn).abs() + (cell / LEVEL_WIDE % LEVEL_HIGH - mRow).abs());
+            if (cell >= CELLS) { return mUpper ? away : away + LOWER; }
+            if (mUpper) {
+                if ((mLay[cell] & LAY_SKY) == 0) { return away + LOWER + OUTSIDE + BEYOND; }
+                away += LOWER;
+            }
+            if ((cell % LEVEL_WIDE < mRampEast) == (mColumn < mRampEast)) { return away; }
+            var row = cell / LEVEL_WIDE;
+            return row < mRampFoot && mRow < mRampFoot || row >= mRampHead && mRow >= mRampHead ? away : away + ACROSS;
+        }
         var lay = mLay[cell];
         if (indoors && (lay & (LAY_SKY | LAY_RAISED)) != mRoom) { away += OUTSIDE; }
         if ((lay & LAY_RAISED) != 0) {
@@ -292,6 +392,14 @@ class Cast {
                 sprite(dc, walls, i, item.x, item.y, item.z + size / 2, mItemSprites[item.kind], size, mUnlit, flip);
             } else if (what == A_MONSTER) {
                 monster(dc, walls, i, world.monsters[mWhich[i]], flip);
+            } else if (what == A_HEAD || what == THE_REST) {
+                var cut = walls.horizon + (walls.eye - mStorey) * walls.focal / mAheads[i];
+                if (what == A_HEAD ? cut > 0 : cut < 2 * walls.horizon) {
+                    if (cut < 0) { cut = 0.0; }
+                    dc.setClip(0, what == A_HEAD ? 0 : cut, dc.getWidth(), what == A_HEAD ? cut : 2 * walls.horizon - cut);
+                    monster(dc, walls, i, world.monsters[mWhich[i]], flip);
+                    dc.clearClip();
+                }
             } else if (what == A_DOOR) {
                 leaf = door(walls, world.doors[i]);
                 if (leaf != null) {
@@ -307,6 +415,12 @@ class Cast {
             } else if (what == AN_AURA) {
                 var ahead = mAheads[i];
                 mLights.aura(dc, walls, walls.middle + mAsides[i] * walls.focal / ahead, walls.horizon + (walls.eye - flip * (world.flames[mWhich[i]].z + FLAME_HIGH)) * walls.focal / ahead, ahead, flip > 0 ? AURA_WIDE : WATER_AURA_WIDE);
+            } else if (what == A_LAMP) {
+                var lamp = world.flames[mWhich[i]];
+                (hall as Hall).chain(dc, walls, walls.middle + mAsides[i] * walls.focal / mAheads[i], lamp.z, mAheads[i]);
+                sprite(dc, walls, i, lamp.x, lamp.y, lamp.z, SPRITE_LAMP, LAMP_SIZE, 0xFFFFFF, flip);
+            } else if (what == A_BEAM) {
+                (hall as Hall).shine(dc, i == 1);
             } else if (what == A_SHOT) {
                 shot(dc, walls, world.shots[i]);
             } else if (what == A_ROCKET) {
@@ -415,38 +529,41 @@ class Cast {
         var aside = dx * walls.cos - dy * walls.sin;
         if (ahead < NEAREST_THING || aside.abs() > ahead + size) { return; }
         var scale = walls.focal / ahead;
-        var across = scale * wide / mWide[picture];
-        var down = scale * size / mWide[picture];
+        var sheet = mSprites[picture];
+        var pixels = sheet[1] as Number;
+        var across = scale * wide / pixels;
+        var down = scale * size / pixels;
         var c = Math.cos(turn).toFloat();
         var s = Math.sin(turn).toFloat();
-        var halfWide = mWide[picture] / 2.0;
-        var halfTall = mTall[picture] / 2.0;
+        var halfWide = pixels / 2.0;
+        var halfTall = (sheet[2] as Number) / 2.0;
         var flip = walls.flip;
         mMatrix.setMatrix([
             across * c, -down * s, walls.middle + aside * scale - across * c * halfWide + down * s * halfTall,
             flip * across * s, flip * down * c, walls.horizon + (walls.eye - flip * height) * scale - flip * (across * s * halfWide + down * c * halfTall)
         ]);
         mLook[:tintColor] = flip > 0 ? tint : dimmed(tint, MURK);
-        dc.drawBitmap2(0, 0, walls.kit.sprites[picture], mLook);
+        dc.drawBitmap2(0, 0, sheet[0] as Graphics.BufferedBitmap, mLook);
     }
 
     private function sprite(dc as Graphics.Dc, walls as Walls, i as Number, x as Float, y as Float, height as Float, picture as Number, size as Float, tint as Number, flip as Float) as Void {
         var scale = walls.focal / mAheads[i];
-        var wide = mWide[picture];
+        var sheet = mSprites[picture];
+        var wide = sheet[1] as Number;
         var grow = scale * size / wide;
         var tall = flip * grow;
-        mMatrix.setMatrix([grow, 0.0, walls.middle + mAsides[i] * scale - grow * wide / 2, 0.0, tall, walls.horizon + (walls.eye - flip * height) * scale - tall * mTall[picture] / 2]);
+        mMatrix.setMatrix([grow, 0.0, walls.middle + mAsides[i] * scale - grow * wide / 2, 0.0, tall, walls.horizon + (walls.eye - flip * height) * scale - tall * (sheet[2] as Number) / 2]);
         if (tint == BY_LANTERN) {
             var lantern = walls.lantern as Lantern;
             tint = mAheads[i] * THING_AWAY;
             tint = flip > 0 ? lantern.at(tint) : lantern.inWater(tint);
-            if (mLights.many > 0) { tint = mLights.on(tint, x, y); }
+            if (mIsLit) { tint = mLights.on(tint, x, y); }
         } else {
-            if (mLights.many > 0 && tint == mUnlit) { tint = mLights.on(tint, x, y); }
+            if (mIsLit && tint == mUnlit) { tint = mLights.on(tint, x, y); }
             if (flip < 0) { tint = dimmed(tint, MURK); }
         }
         mLook[:tintColor] = tint;
-        dc.drawBitmap2(0, 0, walls.kit.sprites[picture], mLook);
+        dc.drawBitmap2(0, 0, sheet[0] as Graphics.BufferedBitmap, mLook);
     }
 
     private function burst(dc as Graphics.Dc, walls as Walls, x as Float, y as Float, height as Float, size as Float, part as Float, cold as Boolean) as Void {

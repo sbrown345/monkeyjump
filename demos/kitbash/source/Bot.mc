@@ -13,8 +13,12 @@ const BOT_FETCHES = 7;
 
 // Plays the game by itself behind the title.
 class Bot {
-    private var mField as Field = new Field();
+    private var mField as Field;
     private var mThink as Number = 0;
+
+    function initialize(cells as Number) {
+        mField = new Field(cells);
+    }
 
     function advance(world as World, ms as Number) as Void {
         mThink -= ms;
@@ -33,12 +37,14 @@ class Bot {
             return;
         }
         var steps = mField.steps;
-        var at = world.y.toNumber() * LEVEL_WIDE + world.x.toNumber();
+        var level = world.level;
+        var at = level.cellAt(world.x, world.y, world.z);
         var to = at;
         for (var i = 0; i < 4; i++) {
-            if (steps[at + BESIDE[i]] < steps[to] && (world.level.flat || (world.level.lay[at] >> i & 1) != 0)) { to = at + BESIDE[i]; }
+            var beside = level.tall ? level.beside(at, i) : at + BESIDE[i];
+            if (steps[beside] < steps[to] && (level.flat || (level.lay[at] >> i & 1) != 0)) { to = beside; }
         }
-        var off = face(world, to % LEVEL_WIDE + 0.5, to / LEVEL_WIDE + 0.5);
+        var off = face(world, to % LEVEL_WIDE + 0.5, to / LEVEL_WIDE % LEVEL_HIGH + 0.5);
         world.walk = off.abs() > 0.5 || to == at && steps[at] == FAR ? 0.0 : 1.0;
     }
 
@@ -86,7 +92,7 @@ class Bot {
             if (item != null && world.field.steps[item.cell] > BOT_FETCHES) { item = null; }
         }
         if (item == null) { item = nearest(world, ITEM_KEY); }
-        if (item != null) { return item.y.toNumber() * LEVEL_WIDE + item.x.toNumber(); }
+        if (item != null) { return item.cell; }
         for (var i = 0; i < world.monsters.size(); i++) {
             if (world.monsters[i].kind == WARDEN) { return world.monsters[i].goal; }
         }
@@ -101,7 +107,7 @@ class Bot {
         var least = FAR;
         for (var i = 0; i < world.items.size(); i++) {
             var item = world.items[i];
-            var far = steps[item.y.toNumber() * LEVEL_WIDE + item.x.toNumber()];
+            var far = steps[item.cell];
             if (item.kind == kind && far < least) {
                 least = far;
                 best = item;

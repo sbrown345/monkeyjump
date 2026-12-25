@@ -22,7 +22,7 @@ class Kit {
     // The top of a step, its front, and the fronts of two.
     var steps as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
     private var mHasSky as Boolean = false;
-    private var mCellar as Boolean = false;
+    private var mSteps as Boolean = false;
     private var mSprites as Number = 0;
     var done as Number = 0;
     private var mSheets as Array<ResourceId?> = sheets();
@@ -48,11 +48,11 @@ class Kit {
         done = 0;
         mWanted = [] as Array<Number>;
         planes = [] as Array<Graphics.BufferedBitmap>;
-        mCellar = level.cellar;
-        mHasSky = !level.flat && !mCellar;
+        mSteps = level.cellar || level.tall;
+        mHasSky = !level.flat && !mSteps;
         if (!mHasSky) { sky = null; }
-        if (!mCellar) { steps = [] as Array<Graphics.BufferedBitmap>; }
-        mSprites = level.flames.size() > 0 ? $.sprites().size() : SPRITE_BRAZIER0;
+        if (!mSteps) { steps = [] as Array<Graphics.BufferedBitmap>; }
+        mSprites = level.tall ? $.sprites().size() : level.flames.size() > 0 ? SPRITE_LAMP : SPRITE_BRAZIER0;
         if (sprites.size() > mSprites) { sprites = sprites.slice(0, mSprites); }
         mAhead = grounds()[n].size() + (mHasSky ? 1 : 0);
         for (var size = 0; size < pictures.size(); size++) {
@@ -104,7 +104,7 @@ class Kit {
             }
         } else {
             var ids = $.sprites();
-            if (mCellar && steps.size() == 0) { steps = [whole(Rez.Drawables.tread), whole(Rez.Drawables.riser), whole(Rez.Drawables.risers)] as Array<Graphics.BufferedBitmap>; }
+            if (mSteps && steps.size() == 0) { steps = [whole(Rez.Drawables.tread), whole(Rez.Drawables.riser), whole(Rez.Drawables.risers)] as Array<Graphics.BufferedBitmap>; }
             while (sprites.size() < mSprites) { sprites.add(whole(ids[sprites.size()])); }
         }
         done++;

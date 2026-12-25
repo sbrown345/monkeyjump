@@ -15,6 +15,8 @@ const PAIRS_FROM = 3.6;
 const RAIL_HIGH = 0.44;
 const RAIL_THICK = 0.055;
 const POST_WIDE = 0.04;
+const END_WIDE = 0.09;
+const END_HIGH = 0.48;
 const STEPS_A_POST = 3;
 const RAIL_NEAREST = 0.16;
 const IRON = 0.42;
@@ -28,15 +30,16 @@ class Stairs {
     private var mWest as Number;
     private var mEast as Number;
     private var mFoot as Number;
+    private var mTall as Boolean;
     // How far each step goes, and how high.
     private var mRun as Float;
     private var mRise as Float;
-    private var mFrom as Float = 0.0;
-    private var mTo as Float = 0.0;
     private var mMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mLook as Strip;
 
-    function initialize(kit as Kit, ramp as Array<Number>) {
+    function initialize(kit as Kit, level as Level) {
+        var ramp = level.ramp;
+        mTall = level.tall;
         mTread = kit.steps[0];
         mRiser = kit.steps[1];
         mRisers = kit.steps[2];
@@ -44,7 +47,7 @@ class Stairs {
         mEast = ramp[2];
         mFoot = ramp[1];
         mRun = (ramp[3] - ramp[1]).toFloat() / STEPS;
-        mRise = RAISED / STEPS;
+        mRise = level.raised / STEPS;
         mLook = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 0, :bitmapHeight => 0, :transform => mMatrix, :tintColor => 0xFFFFFF, :filterMode => Graphics.FILTER_MODE_POINT};
     }
 
@@ -77,6 +80,10 @@ class Stairs {
         } else {
             near(dc, walls, lights, x, z, ahead);
         }
+        // From the east it is in the picture of the steps' side.
+        if (!mTall) { return; }
+        if (walls.x < mEast) { rail(dc, walls); }
+        post(dc, walls);
     }
 
     // The whole flight from its foot's side and far off. The first front begins at x, z.
@@ -95,12 +102,13 @@ class Stairs {
         look[:bitmapY] = 0;
         look[:bitmapWidth] = RISER_WIDE;
         look[:bitmapHeight] = 2 * RISER_TALL;
+        var isLit = lights.touches(mWest, mFoot, mEast, mFoot + STEPS);
         for (var i = STEPS - 1; i > 0; i -= 2) {
             var drop = walls.eye - (i + 1) * rise;
             var ax = x - i * s;
             var az = z + i * c;
-            var tint = (walls.lantern as Lantern).at(az + wideZ / 2);
-            look[:tintColor] = lights.many > 0 ? lights.on(tint, (mWest + mEast) / 2.0, mFoot + (i + 0.5) * mRun) : tint;
+            var tint = (walls.glimmer as Lantern).at(az + wideZ / 2);
+            look[:tintColor] = isLit ? lights.on(tint, (mWest + mEast) / 2.0, mFoot + (i + 0.5) * mRun) : tint;
             var scale = focal / az;
             var end = focal / (az + wideZ);
             var sx = middle + ax * scale;
@@ -131,15 +139,15 @@ class Stairs {
         return out;
     }
 
-    // Which part of a line as wide as the flight is in view and no nearer than `least`. Widens mFrom and mTo to take it in.
-    private function view(x as Float, z as Float, ax as Float, az as Float, least as Float) as Void {
+    // Which part of a line as wide as the flight is in view and no nearer than `least`, or null.
+    private function view(x as Float, z as Float, ax as Float, az as Float, least as Float) as Array<Float>? {
         var from = 0.0;
         var to = 1.0;
         var in0 = z - least;
         var turn = az;
         for (var n = 0; n < 3; n++) {
             if (in0 < 0) {
-                if (in0 + turn <= 0) { return; }
+                if (in0 + turn <= 0) { return null; }
                 in0 = -in0 / turn;
                 if (in0 > from) { from = in0; }
             } else if (in0 + turn < 0) {
@@ -149,9 +157,7 @@ class Stairs {
             in0 = n == 0 ? z - x : z + x;
             turn = n == 0 ? az - ax : az + ax;
         }
-        if (from >= to) { return; }
-        if (from < mFrom) { mFrom = from; }
-        if (to > mTo) { mTo = to; }
+        return from < to ? [from, to] as Array<Float> : null;
     }
 
     // Every step from its nearer edge on, which its top and its front share.
@@ -164,8 +170,11 @@ class Stairs {
         var wideZ = (mEast - mWest) * walls.sin;
         var runX = -walls.sin * mRun;
         var runZ = walls.cos * mRun;
-        var lantern = walls.lantern as Lantern;
-        var isLit = lights.many > 0;
+        var lantern = walls.glimmer as Lantern;
+        var tints = lantern.tints;
+        var fade = lantern.scale;
+        var last = lantern.last;
+        var isLit = lights.touches(mWest, mFoot, mEast, mFoot + STEPS);
         var look = mLook;
         var rise = mRise;
         var matrix = mMatrix;
@@ -176,7 +185,8 @@ class Stairs {
             // First those the viewer is above and past, which show only their tops.
             var i = n < ahead ? n : STEPS - 1 - (n - ahead);
             var drop = eye - (i + 1) * rise;
-            if (drop <= 0 && n < ahead) { continue; }
+            // From a hall's gallery the last top is in the picture of that.
+            if (n < ahead && (drop <= 0 || mTall && i == STEPS - 1)) { continue; }
             // The last top is half as deep, as the landing goes on from there.
             var deep = i == STEPS - 1 ? 0.5 : 1.0;
             var x = footX + i * runX;
@@ -200,15 +210,24 @@ class Stairs {
             var least = (drop > 0 ? drop : -drop - rise) * 0.97;
             if (least < STEP_NEAREST) { least = STEP_NEAREST; }
             if (z < least || z1 < least || x > z || -x > z || x1 > z1 || -x1 > z1) {
-                mFrom = 1.0;
-                mTo = 0.0;
-                view(x, z, wideX, wideZ, least);
-                if (drop > 0 && (mFrom > 0 || mTo < 1)) { view(x + bx, z + bz, wideX, wideZ, least); }
-                from = mFrom;
-                to = mTo;
+                from = 1.0;
+                to = 0.0;
+                var part = view(x, z, wideX, wideZ, least);
+                if (part != null) {
+                    from = part[0];
+                    to = part[1];
+                }
+                if (drop > 0 && (from > 0 || to < 1)) {
+                    part = view(x + bx, z + bz, wideX, wideZ, least);
+                    if (part != null) {
+                        if (part[0] < from) { from = part[0]; }
+                        if (part[1] > to) { to = part[1]; }
+                    }
+                }
                 if (to - from < 0.01) { continue; }
             }
-            var tint = lantern.at(z + (from + to) / 2 * wideZ + bz / 2);
+            var away = ((z + (from + to) / 2 * wideZ + bz / 2) * fade).toNumber();
+            var tint = tints[away < 0 ? 0 : away > last ? last : away];
             if (isLit) { tint = lights.on(tint, (mWest + mEast) / 2.0, mFoot + (i + 0.5) * mRun); }
             look[:tintColor] = tint;
             var cornerX = x;
@@ -307,10 +326,22 @@ class Stairs {
         }
     }
 
+    // Where the railing beside the last of the steps ends, which without it runs out to a point.
+    private function post(dc as Graphics.Dc, walls as Walls) as Void {
+        var dx = mEast - walls.x;
+        var dy = mFoot + STEPS * mRun - 1 - walls.y;
+        var z = dx * walls.sin + dy * walls.cos;
+        var x = dx * walls.cos - dy * walls.sin;
+        if (z < RAIL_NEAREST || x > z + END_WIDE || -x > z + END_WIDE) { return; }
+        var scale = walls.focal / z;
+        dc.setColor(dimmed((walls.glimmer as Lantern).at(z / 2), IRON), Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(walls.middle + (x - END_WIDE / 2) * scale, walls.horizon + (walls.eye - STEPS * mRise - END_HIGH) * scale, END_WIDE * scale + 1, END_HIGH * scale + 1);
+    }
+
     function rail(dc as Graphics.Dc, walls as Walls) as Void {
         var s = walls.sin;
         var c = walls.cos;
-        var lantern = walls.lantern as Lantern;
+        var lantern = walls.glimmer as Lantern;
         var focal = walls.focal;
         var middle = walls.middle;
         var horizon = walls.horizon;
@@ -327,7 +358,8 @@ class Stairs {
         if (z0 < near) { near = z0; }
         var tint = lantern.at(near < 0.5 ? 0.5 : near);
         dc.setColor(dimmed(tint, IRON), Graphics.COLOR_TRANSPARENT);
-        for (var i = 1; i < STEPS; i += STEPS_A_POST) {
+        var long = mTall ? (STEPS * mRise - RAIL_HIGH) / rise : STEPS * mRun;
+        for (var i = 1; (i + 1) * mRun <= long; i += STEPS_A_POST) {
             var along = (i + 1) * mRun;
             var z = z0 + along * c;
             var x = x0 - along * s;
@@ -337,7 +369,7 @@ class Stairs {
             dc.fillRectangle(middle + (x - POST_WIDE / 2) * scale, horizon + (foot - RAIL_HIGH) * scale, POST_WIDE * scale + 1, RAIL_HIGH * scale + 1);
         }
         var from = 0.1;
-        var to = STEPS * mRun;
+        var to = long;
         if (z0 + from * c < RAIL_NEAREST) { from = c > 0 ? (RAIL_NEAREST - z0) / c : to; }
         if (z0 + to * c < RAIL_NEAREST) { to = c < 0 ? (RAIL_NEAREST - z0) / c : from; }
         if (to - from < 0.02) { return; }

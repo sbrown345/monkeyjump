@@ -29,6 +29,10 @@ const WET = 0x1A1511;
 const WET_PIXELS_AT_ONE_SQUARE = 8;
 const BANK_NEAREST = 0.25;
 const BANK_FARTHEST = 2.2;
+// The levels of the game itself. Only a debug build lists any after them.
+const LEVELS = 6;
+// On the title, a level loads only once the presses have stopped for so long.
+const SETTLES_MS = 500;
 const BEST_KEY = "best" + LEVELS;
 const SWIPED_KEY = "swiped";
 const LEAST_CARRIED_ROCKETS = 2;
@@ -38,6 +42,8 @@ const DARK_PART = 0.2;
 const LOWER = 512;
 const OUTSIDE = 256;
 const ACROSS = 64;
+// In a hall, from above: in a room that opens off it.
+const BEYOND = 128;
 
 const KERB = 0x2C2A34;
 // About the ramp's own colour, for between its strips and its sides.
@@ -46,6 +52,16 @@ const KERB_WIDE = 0.1;
 const KERB_NEAREST = 0.2;
 
 enum { AT_TITLE, AT_PLAY, AT_PAUSE, AT_DEAD, AT_CLEAR, AT_WON }
+
+(:debug)
+function listed() as Number {
+    return levelNames().size();
+}
+
+(:release)
+function listed() as Number {
+    return LEVELS;
+}
 
 class KitbashApp extends Application.AppBase {
     private var mView as KitbashView?;
@@ -77,9 +93,15 @@ class KitbashView extends WatchUi.View {
     // Milliseconds and kills of the levels before this one.
     var pastMs as Number = 0;
     var best as Number = 0;
+    // The level that the title offers, and that with its name.
+    var chosen as Number = 0;
+    var offer as String = "";
+    // The level this run started at. Only one from the first can set the best time.
+    var first as Number = 0;
     var touch as Touch = new Touch();
     private var mKnowsSwipe as Boolean;
-    private var mBot as Bot = new Bot();
+    private var mBot as Bot?;
+    private var mHall as Hall?;
     private var mKit as Kit?;
     private var mCast as Cast?;
     private var mLights as Lights?;
@@ -103,6 +125,7 @@ class KitbashView extends WatchUi.View {
     private var mLast as Number = 0;
     private var mRetryAt as Number = 0;
     private var mEndedAt as Number = 0;
+    private var mChosenAt as Number = 0;
     private var mCarryHealth as Number = FULL_HEALTH;
     private var mCarryAmmo as Number = FIRST_AMMO;
     private var mCarryRockets as Number = FIRST_ROCKETS;
@@ -112,6 +135,37 @@ class KitbashView extends WatchUi.View {
         var saved = Application.Storage.getValue(BEST_KEY);
         if (saved instanceof Number) { best = saved; }
         mKnowsSwipe = Application.Storage.getValue(SWIPED_KEY) != null;
+        choose(0);
+    }
+
+    // On the title, so many levels further on.
+    function choose(by as Number) as Void {
+        chosen = (chosen + by + listed()) % listed();
+        offer = (chosen + 1) + " " + levelNames()[chosen];
+        mChosenAt = System.getTimer();
+        forgetWords();
+    }
+
+    // Before there are more, as The Yard leaves little graphics memory for them.
+    private function forgetWords() as Void {
+        if (mScreens != null) { (mScreens as Screens).forget(); }
+    }
+
+    // Back to the title, from any other screen.
+    function leave() as Void {
+        chosen = at == AT_WON ? first : number;
+        choose(0);
+        at = AT_TITLE;
+        touch.forget();
+        refill();
+        enter(chosen);
+    }
+
+    private function refill() as Void {
+        pastMs = 0;
+        mCarryHealth = FULL_HEALTH;
+        mCarryAmmo = FIRST_AMMO;
+        mCarryRockets = FIRST_ROCKETS;
     }
 
     function onLayout(dc as Graphics.Dc) as Void {
@@ -151,7 +205,7 @@ class KitbashView extends WatchUi.View {
         mKit = null;
         mLights = null;
         mCast = null;
-        if (mScreens != null) { (mScreens as Screens).forget(); }
+        forgetWords();
     }
 
     private function strike() as Void {
@@ -161,6 +215,7 @@ class KitbashView extends WatchUi.View {
         mSunk = null;
         mShone = 0.0;
         mSky = null;
+        mHall = null;
     }
 
     function pause() as Void {
@@ -175,6 +230,7 @@ class KitbashView extends WatchUi.View {
     }
 
     private function enter(n as Number) as Void {
+        forgetWords();
         if (world != null && number != n) {
             walls = null;
             mCast = null;
@@ -194,7 +250,7 @@ class KitbashView extends WatchUi.View {
         w.knowsSwipe = mKnowsSwipe || at != AT_PLAY;
         w.say(level.name);
         world = w;
-        mBot = new Bot();
+        mBot = new Bot(level.cells.size());
     }
 
     // START, on any screen.
@@ -209,24 +265,24 @@ class KitbashView extends WatchUi.View {
             at = AT_PLAY;
             return;
         }
+        if (at == AT_WON) {
+            leave();
+            return;
+        }
+        var n = number;
         if (at == AT_CLEAR) {
             var w = world as World;
+            n++;
             pastMs += w.ms;
             mCarryHealth = w.health < FULL_HEALTH / 2 ? FULL_HEALTH / 2 : w.health;
             mCarryAmmo = w.ammo < FIRST_AMMO ? FIRST_AMMO : w.ammo;
             mCarryRockets = w.rockets < LEAST_CARRIED_ROCKETS ? LEAST_CARRIED_ROCKETS : w.rockets;
-        } else if (at != AT_DEAD) {
-            pastMs = 0;
-            mCarryHealth = FULL_HEALTH;
-            mCarryAmmo = FIRST_AMMO;
-            mCarryRockets = FIRST_ROCKETS;
+        } else if (at == AT_TITLE) {
+            refill();
+            n = chosen;
+            first = n;
         }
-        var n = at == AT_CLEAR ? number + 1 : at == AT_DEAD ? number : 0;
-        if (at == AT_WON) {
-            at = AT_TITLE;
-        } else {
-            at = AT_PLAY;
-        }
+        at = AT_PLAY;
         enter(n);
     }
 
@@ -244,6 +300,7 @@ class KitbashView extends WatchUi.View {
     // Starts at a level, for testing.
     function begin(n as Number, bot as Boolean) as Void {
         at = AT_PLAY;
+        first = n;
         letBot(bot);
         enter(n);
     }
@@ -253,12 +310,12 @@ class KitbashView extends WatchUi.View {
         botPlays = bot;
     }
 
-    // Holds the camera still at a place, for measuring.
+    // Holds the camera still at a place, for measuring. As in the baked lists, a hall's gallery is LEVEL_HIGH rows further on.
     function hold(x as Float, y as Float, degrees as Float, open as Float) as Void {
         var w = world as World;
         w.x = x;
-        w.y = y;
-        w.z = w.level.height(x, y);
+        w.y = y < LEVEL_HIGH ? y : y - LEVEL_HIGH;
+        w.z = w.level.height(x, w.y, y < LEVEL_HIGH ? 0.0 : w.level.raised);
         w.heading = Math.toRadians(degrees).toFloat();
         for (var i = 0; i < w.doors.size(); i++) { w.doors[i].open = open; }
         w.sprung = false;
@@ -300,12 +357,13 @@ class KitbashView extends WatchUi.View {
 
     function onUpdate(dc as Graphics.Dc) as Void {
         try {
-            if (world == null) { enter(number); }
+            if (at == AT_TITLE) { settle(); }
             if (walls == null) {
-                load(dc);
+                prepare(dc);
             } else {
                 play(world as World);
                 picture(dc, world as World);
+                if (mHall != null) { (mHall as Hall).draw(dc, walls as Walls, mCast as Cast, mLights as Lights); }
                 (mScreens as Screens).over(dc, self, world as World, mKit as Kit, mLights as Lights);
                 end(world as World);
             }
@@ -316,11 +374,26 @@ class KitbashView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    // Lets go of the level behind the title once another has been chosen.
+    private function settle() as Void {
+        if (chosen != number && System.getTimer() - mChosenAt >= SETTLES_MS) { enter(chosen); }
+    }
+
+    private function prepare(dc as Graphics.Dc) as Void {
+        if (world != null && (at != AT_TITLE || chosen == number)) {
+            load(dc);
+            return;
+        }
+        // Reading a level is long enough without the first of its pictures.
+        if (world == null) { enter(number); }
+        (mScreens as Screens).loading(dc, self, 0.0);
+    }
+
     private function load(dc as Graphics.Dc) as Void {
         var screens = mScreens as Screens;
         var w = world as World;
         if (System.getTimer() < mRetryAt) {
-            screens.loading(dc, w.level.name, 0.0);
+            screens.loading(dc, self, 0.0);
             return;
         }
         var kit = mKit;
@@ -328,7 +401,7 @@ class KitbashView extends WatchUi.View {
         if (kit.wanted != number) { kit.want(number, w.level); }
         mKit = kit;
         kit.load();
-        screens.loading(dc, w.level.name, kit.done.toFloat() / kit.many());
+        screens.loading(dc, self, kit.done.toFloat() / kit.many());
         if (sound == null) { sound = new Sound(); }
         (sound as Sound).step(CUE_NONE);
         if (kit.done < kit.many()) { return; }
@@ -340,7 +413,7 @@ class KitbashView extends WatchUi.View {
         if (lights == null) { lights = new Lights(); }
         mLights = lights;
         if (w.level.cellar) { lights.kindle(); }
-        mCast = new Cast(lights);
+        mCast = new Cast(lights, mHall, kit);
         var made = new Walls(kit, w.level, lights, width, height);
         walls = made;
         for (var i = 0; i < mFloors.size(); i++) { mFloors[i].lantern = made.lantern; }
@@ -355,14 +428,21 @@ class KitbashView extends WatchUi.View {
             var up = i % 2 == 1;
             var drop = up ? WALL - EYE : EYE;
             var edges = level.cellar ? (up ? ROOF_EDGES : CELLAR_EDGES) : up ? CEILING_EDGES : level.flat ? FLOOR_EDGES : YARD_EDGES;
-            var plan = new Plan(kit.planes[i], level.boxes[i], edges, up && level.cellar, i == 3 ? mPlans[1].picture : null);
+            if (level.tall) { edges = i == 0 ? HALL_EDGES : up ? UNDER_EDGES : GALLERY_EDGES; }
+            // Nobody sees both the gallery's floor and its underside, nor two ceilings.
+            var plan = new Plan(kit.planes[i], level.boxes[i], edges, up && level.cellar, i == 3 || i == 2 && level.tall ? mPlans[1].picture : null);
             mPlans.add(plan);
-            mFloors.add(new Strips(plan, edges, drop, up, i < 2, width, height));
+            mFloors.add(new Strips(plan, edges, drop, up, i == 0 || i == 1 && !level.tall, level.tall ? HALL_HAZE : HAZE_A_SQUARE, level.tall, width, height));
         }
         if (level.flat) { return; }
+        if (level.tall) {
+            mFloors.add(new Strips(mPlans[0], LOW_EDGES, EYE, false, true, HALL_HAZE, true, width, height));
+            mHall = new Hall(mPlans, mFloors, level);
+            return;
+        }
         if (level.cellar) {
             if (mHasWater) {
-                var sunk = new Strips(mPlans[1], ROOF_EDGES, EYE + mRoof, false, true, width, height);
+                var sunk = new Strips(mPlans[1], ROOF_EDGES, EYE + mRoof, false, true, HAZE_A_SQUARE, false, width, height);
                 sunk.inWater = true;
                 mSunk = sunk;
             }
@@ -372,7 +452,7 @@ class KitbashView extends WatchUi.View {
         var fine = mPlans[0].farStrips;
         var edges = YARD_EDGES.slice(0, fine);
         for (var i = fine; i < YARD_EDGES.size(); i += 2) { edges.add(YARD_EDGES[i]); }
-        mRamp = new Strips(mPlans[0], edges, EYE, false, false, width, height);
+        mRamp = new Strips(mPlans[0], edges, EYE, false, false, HAZE_A_SQUARE, false, width, height);
         mSky = new Sky(kit.sky as Graphics.BufferedBitmap, width, height);
     }
 
@@ -384,7 +464,7 @@ class KitbashView extends WatchUi.View {
         if (ms > MAX_STEP_MS) { ms = MAX_STEP_MS; }
         if (!frozen && (at == AT_PLAY || at == AT_TITLE)) {
             if (at == AT_PLAY) { touch.step(w, now); }
-            if (at == AT_TITLE || botPlays) { mBot.advance(w, ms); }
+            if (at == AT_TITLE || botPlays) { (mBot as Bot).advance(w, ms); }
             w.advance(ms, real);
             var heard = sound;
             if (heard != null && at == AT_PLAY) { heard.step(w.cue); }
@@ -398,17 +478,17 @@ class KitbashView extends WatchUi.View {
     private function end(w as World) as Void {
         if (w.over == OVER_NOT) { return; }
         if (at == AT_TITLE) {
-            enter(w.over == OVER_CLEAR ? (number + 1) % LEVELS : number);
+            enter(number);
         } else if (at == AT_PLAY) {
             mEndedAt = System.getTimer();
             if (w.over == OVER_DEAD) {
                 at = AT_DEAD;
-            } else if (number != LEVELS - 1) {
+            } else if (number + 1 < LEVELS) {
                 at = AT_CLEAR;
             } else {
                 at = AT_WON;
                 pastMs += w.ms;
-                if (best == 0 || pastMs < best) {
+                if (first == 0 && (best == 0 || pastMs < best)) {
                     best = pastMs;
                     Application.Storage.setValue(BEST_KEY, best);
                 }
@@ -475,13 +555,18 @@ class KitbashView extends WatchUi.View {
         for (var i = doors.size() - 1; i >= 0; i--) {
             if (doors[i].open > 0) { ajar |= 2 << i; }
         }
-        var books = w.level.books[w.y.toNumber() * LEVEL_WIDE + w.x.toNumber()];
+        var books = w.level.books[w.y.toNumber() * LEVEL_WIDE + w.x.toNumber() + (mHall != null && w.z + EYE > w.level.raised ? CELLS : 0)];
         if (books == null) { return; }
         stand(made, w);
-        lights.gather(w);
+        lights.gather(w, made.sin, made.cos);
         var book = books[made.sector];
         var flags = book[0];
-        cast.gather(w, (flags & BOOK_UPPER) != 0);
+        cast.gather(w, made, (flags & BOOK_UPPER) != 0);
+        // A hall's walls are drawn from `onUpdate`, as from here they would need more stack than there is.
+        if (mHall != null) {
+            (mHall as Hall).book = book;
+            return;
+        }
         far(dc, made, book, ajar == 1 ? 0 : 1);
         var sloping = book[5] >> 12;
         var upper = (flags & BOOK_UPPER) != 0;
@@ -771,6 +856,10 @@ class KitbashInput extends WatchUi.BehaviorDelegate {
         }
         var w = mView.world;
         if (mView.at == AT_PAUSE && key == WatchUi.KEY_DOWN && mView.sound != null) { (mView.sound as Sound).toggle(); }
+        if (mView.at == AT_TITLE && (key == WatchUi.KEY_UP || key == WatchUi.KEY_DOWN)) {
+            mView.choose(key == WatchUi.KEY_UP ? -1 : 1);
+            return true;
+        }
         if (mView.at != AT_PLAY || w == null) { return false; }
         if (key == WatchUi.KEY_UP) { w.walk = w.walk > 0 ? 0.0 : 1.0; }
         if (key == WatchUi.KEY_DOWN) { w.walk = w.walk < 0 ? 0.0 : -1.0; }
@@ -778,20 +867,40 @@ class KitbashInput extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        if (mView.at != AT_PLAY) { return false; }
-        mView.pause();
+        if (mView.at == AT_TITLE) { return false; }
+        if (mView.at == AT_PLAY) {
+            mView.pause();
+        } else {
+            mView.leave();
+        }
         return true;
     }
 
     function onSelectable(event as WatchUi.SelectableEvent) as Boolean {
-        if (mView.world == null || mView.at != AT_PLAY) { return false; }
         var zone = event.getInstance();
+        if (mView.at == AT_TITLE) {
+            // It says so only of a finger that lifts where it landed.
+            if (zone.getState() == :stateSelected) { tap(zone.identifier as String); }
+            return true;
+        }
+        if (mView.world == null || mView.at != AT_PLAY) { return false; }
         if (zone.getState() == :stateHighlighted) {
             mView.touch.land(zone.identifier as String);
         } else {
             mView.touch.lift();
         }
         return true;
+    }
+
+    // On the title: the sides change the level, as the arrow keys of a web page touch them, and the middle starts it.
+    private function tap(zone as String) as Void {
+        if (zone.find("left") != null) {
+            mView.choose(-1);
+        } else if (zone.find("right") != null) {
+            mView.choose(1);
+        } else {
+            mView.go();
+        }
     }
 
     function onDrag(event as WatchUi.DragEvent) as Boolean {
@@ -803,7 +912,12 @@ class KitbashInput extends WatchUi.BehaviorDelegate {
 
     // Comes after the drag that has already changed the weapon, or alone if the finger was too quick to follow.
     function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
-        if (mView.at != AT_PLAY || event.getDirection() != WatchUi.SWIPE_UP) { return false; }
+        var way = event.getDirection();
+        if (mView.at == AT_TITLE && (way == WatchUi.SWIPE_LEFT || way == WatchUi.SWIPE_RIGHT)) {
+            mView.choose(way == WatchUi.SWIPE_LEFT ? 1 : -1);
+            return true;
+        }
+        if (mView.at != AT_PLAY || way != WatchUi.SWIPE_UP) { return false; }
         if (mView.touch.swipe()) { mView.swipe(); }
         return true;
     }

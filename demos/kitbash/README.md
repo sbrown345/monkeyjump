@@ -2,12 +2,14 @@
 
 > **Playable demo.** **Purpose:** Find out whether a Doom-style shooter can be drawn from a small kit of pre-rendered parts. **Goal:** 12 fps or more in play, with clean joins between parts.
 
-Five levels for the fēnix 9 Pro 51 mm, with drones that shoot, brutes that punch, a Warden, a rocket launcher, medkits, ammo, red doors and their keys. The second, The Yard, goes outside at dusk: a ramp, a walkway round the wall, a bridge over goo, stacked containers, barrels that blow up, a cracked wall that a rocket opens, and a room where the lights go out. The fourth, The Cellar, has stone steps and a flooded vault that mirrors what stands round it, and only fires and the lantern you carry light it. The game plays itself behind the title until you press START.
+Six levels for the fēnix 9 Pro 51 mm, with drones that shoot, brutes that punch, a Warden, a rocket launcher, medkits, ammo, red doors and their keys. The second, The Yard, goes outside at dusk: a ramp, a walkway round the wall, a bridge over goo, stacked containers, barrels that blow up, a cracked wall that a rocket opens, and a room where the lights go out. The fourth, The Cellar, has stone steps and a flooded vault that mirrors what stands round it, and only fires and the lantern you carry light it. The sixth, The Hall, is four squares high, with a gallery along two sides. Every level is open from the start: the title offers them, and the one you choose plays itself behind it until you press START.
 
 ![The Yard at dusk with a moon behind a crane, a shot lighting orange panels in Intake, the steps of The Cellar from the top, and its flooded vault, where a fire and the walls are mirrored in the water](../../assets/demos/kitbash.webp)
 
 | Control | What it does |
 | --- | --- |
+| UP and DOWN on the title | Choose a level. So does a swipe to the left or right, or a tap at either side |
+| START, or a tap in the middle of the title | Play it |
 | START | Fire, and go on from any screen |
 | UP | Walk, or stop |
 | DOWN | Step back, or stop |
@@ -15,13 +17,15 @@ Five levels for the fēnix 9 Pro 51 mm, with drones that shoot, brutes that punc
 | Hold a finger on the left or right | Turn |
 | Hold a finger in the bottom left or right corner | Strafe. With UP pressed before, walk and strafe at once |
 | Hold a finger in the middle | Walk |
-| BACK | Pause, then leave |
+| BACK | Pause, then go to the title, then leave |
 
-On the web page, E changes weapon too, W walks or stops, S steps back or stops, A and D strafe, and the left and right arrow keys turn.
+On the web page, E changes weapon too, W walks or stops, S steps back or stops, A and D strafe, and the left and right arrow keys turn. On the title, W, S and all four arrow keys choose the level.
 
 You start with the launcher and three rockets, so you can try the swipe straight away and no level depends on finding it. Purple packs hold two more. A rocket hurts everything within two squares that no wall hides, you included if you stand too close. After the last one the gun comes back by itself.
 
 Without ammo, START still hits whatever is right in front of you. DOWN on the pause screen turns the sound off.
+
+Only a run that starts at level 1 can set the best time.
 
 ## How it works
 
@@ -29,7 +33,7 @@ The idea of building views from shared pieces comes from [BX3D](https://www.bxfo
 
 - **Walls.** `art/parts.py` models fifteen parts in Blender and photographs each at 21 slants, because a flat wall's shape on the screen depends only on how much farther one edge is than the other. Distance and position are scaling, which the watch does in the draw call. `Walls.plain` draws a wall far enough off to be one picture, and `Walls.face` cuts a nearer one into slices where the nearest slant would put an edge more than two pixels out.
 - **Levels.** `art/plan.py` holds them as letters, one for each square. `art/bake.py` lists the walls each square can see, far to near, for 16 headings, so the watch searches for nothing. It also fails if a key, an item or the way out can't be reached.
-- **Parts for each level.** A level uses six to nine of the 23 parts. `Kit.want` drops the others and loads only what's missing. The level's own tables come in four pieces, because loading one takes twice its size, and the old level goes first.
+- **Parts for each level.** A level uses six to ten of the 32 parts. `Kit.want` drops the others and loads only what's missing. The level's own tables come in four pieces, because loading one takes twice its size, and the old level goes first.
 - **Floor and ceiling.** One picture of each for a level, with its light baked in. The watch turns it once a frame into a plan of what's ahead and lays that out in strips. The strips are longer where it's darker, and those that walls hide are left out. The raised floor is laid only in the strips where it shows.
 - **Monsters, doors, items and fireballs.** `Cast` sorts them by how many squares away they are, and `Walls.draw` draws each between the walls behind it and those in front. It places what never moves once for each square you enter.
 - **Heights.** A floor can be at two heights, joined by a ramp. A wall's picture is sheared to its height, and the strips of a floor move and lean to any height or slope, so none of it needs new pictures. That is why tall things outside are two pictures, one on the other.
@@ -42,6 +46,7 @@ The idea of building views from shared pieces comes from [BX3D](https://www.bxfo
 - **Light from shots.** Muzzle flashes, rockets, fireballs and explosions light the bricks, pipes and rivets from the side they are on. [More below](#light-that-follows-the-relief).
 - **Finding the way.** `Field` counts the steps from every square to the player, eight squares a frame. Monsters walk downhill on it.
 - **Sound.** `art/sounds.ts` synthesises the effects.
+- **Choosing a level.** The title loads the chosen level once the presses have stopped for half a second, so going through the names stays quick. Loading takes 2.7 to 5.7 s.
 - **Memory.** When another app covers it, the game pauses and gives its graphics memory back, then loads again.
 
 ## Light that follows the relief
@@ -70,6 +75,18 @@ New kinds of graphics start in a level of their own, so the others stay as fast 
 - **Water.** `reflect` draws the walls, monsters and ceiling round the pool upside down, darkened, before the floor. The floor's picture has holes where the water is, so the banks hide whatever isn't over it, and `depth.ts` checks that a reflection joins its wall at the waterline. It needs no picture of its own: the mirrored ceiling is the same plan as the real one, laid like a floor 3.14 squares below the eye. `art/bake.py` lists the walls that can show in the water from each square. Every reflection shares one height, which swells slightly, and two drops at a time leave rings. A dark line along the bank covers the steps in its edge close up.
 - **Memory.** It loads its own parts and lets go of the last level's, as every level does. It has no sky and one ceiling, and takes less than The Yard.
 
+## The Hall
+
+This level tries out new kinds of graphics. It's a hall four squares high, with a gallery along two sides, monsters on both floors, windows far above and a beam of light.
+
+- **What covers what.** A sight line crosses the gallery's height once at most. So what is on its far side comes first, then the gallery's floor or its underside, then what is on the eye's side. The outer walls come before all of it.
+- **Tall walls.** Close up, a wall is two pictures, one on the other. Far off, one picture holds three squares of both.
+- **Gallery.** Its floor and its underside are pictures laid in strips, as every floor is. Past two squares off, the underside is one flat shade, which takes about 0.3 ms instead of 5. The railing is a picture with holes, three squares long.
+- **On the steps.** A monster there can reach through the gallery's height. Then it's drawn twice, each time cut off at that height.
+- **A quiet start.** Nothing there wakes for the first ten seconds, unless it's hit, hears a shot or you walk up to it.
+
+Held still, it takes 43.9 ms at p50 and 59.7 ms at p95, less than The Yard. The slowest views are from the steps and the corners, looking across the hall.
+
 ## See it work
 
 The **Kitbash** tab in DevTools has a live map of the level: the walls drawn in this frame in their order, their slices, the lights and what they reach, where a rocket will burst and how far that hurts, and the way each monster means to go. Beside it, the wall in the middle of the view is taken apart into its 21 slants and its light pictures, with those in use marked.
@@ -84,11 +101,11 @@ bun src/cli.ts web demos/kitbash out/kitbash.html --build --debug
 
 | Level | Views | p50 | p95 | Slowest |
 | --- | --- | --- | --- | --- |
-| Intake | 1,464 | 42.7 ms | 52.6 ms | 61.3 ms |
-| The Yard | 1,860 | 48.0 ms | 65.2 ms | 84.3 ms |
-| Goo Works | 1,620 | 43.8 ms | 53.3 ms | 64.0 ms |
-| The Cellar | 804 | 42.6 ms | 59.2 ms | 75.7 ms |
-| The Core | 1,572 | 43.7 ms | 57.1 ms | 65.6 ms |
+| Intake | 1,464 | 41.3 ms | 51.1 ms | 59.6 ms |
+| The Yard | 1,860 | 46.1 ms | 63.0 ms | 82.0 ms |
+| Goo Works | 1,620 | 42.2 ms | 51.6 ms | 62.4 ms |
+| The Cellar | 804 | 41.1 ms | 57.5 ms | 73.0 ms |
+| The Core | 1,572 | 42.0 ms | 55.3 ms | 63.6 ms |
 
 The Yard is the slowest because it shows the most: two heights of ground, a sky and more walls. Its worst views are from the walkway and the door at its end. The Cellar's are on the steps and at the top of them, where three floors and ceilings, the steps and most of its walls all show at once.
 
@@ -96,17 +113,17 @@ The same views while something lights them, p95:
 
 | Light | Intake | The Yard | Goo Works | The Cellar | The Core |
 | --- | --- | --- | --- | --- | --- |
-| A shot just fired | 71.0 ms | 83.4 ms | 70.3 ms | 59.2 ms | 75.5 ms |
-| One fireball | 69.2 ms | 80.7 ms | 69.0 ms | 71.1 ms | 75.2 ms |
-| A shot, a fireball and one of the Warden's | 89.7 ms | 102.8 ms | 88.0 ms | 76.8 ms | 95.7 ms |
-| A rocket in flight | 83.4 ms | 96.6 ms | 81.4 ms | 81.8 ms | 88.1 ms |
-| A rocket's explosion | 85.1 ms | 98.7 ms | 83.1 ms | 82.1 ms | 90.1 ms |
+| A shot just fired | 68.3 ms | 80.2 ms | 67.5 ms | 57.6 ms | 72.7 ms |
+| One fireball | 66.5 ms | 77.5 ms | 66.2 ms | 67.9 ms | 72.3 ms |
+| A shot, a fireball and one of the Warden's | 85.3 ms | 97.0 ms | 83.5 ms | 73.3 ms | 90.9 ms |
+| A rocket in flight | 79.7 ms | 92.0 ms | 77.8 ms | 77.4 ms | 84.1 ms |
+| A rocket's explosion | 81.3 ms | 93.9 ms | 79.1 ms | 78.2 ms | 85.9 ms |
 
 In a room of Intake, the floor and ceiling take about 17 ms of each frame. In the yard, the ground and sky take about 13 ms.
 
 ## What it can't do
 
-- Walls stand on a square grid. There are two floor heights and one straight ramp or flight of steps in a level: no lifts, and no room above another except under a bridge.
+- Walls stand on a square grid. There are two floor heights and one straight ramp or flight of steps in a level: no lifts, and no room above another except under a bridge or a hall's gallery.
 - The edge of the raised floor has no railing, so you can walk off it, but only the ramp leads up.
 - A wall you stand right beside is smeared along its length, and its bricks step. A step right underfoot is one flat shade.
 - Light from shots passes through walls, and a rocket's reaches farthest. It follows the relief to the left and right only, not up and down.
@@ -126,6 +143,8 @@ To check it, have the bot play each level, then the whole game:
 bun demos/kitbash/play.ts demos/kitbash/bin/release/Kitbash.prg
 bun demos/kitbash/through.ts demos/kitbash/bin/release/Kitbash.prg
 ```
+
+`through.ts` also goes to every level by the title.
 
 `held.ts` measures the tables above, in one to ten minutes for every light.
 

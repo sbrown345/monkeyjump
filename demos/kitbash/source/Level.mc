@@ -9,10 +9,15 @@ const CELL_EXIT = 3;
 const CELL_CRATE = 4;
 const CELL_RAMP = 5;
 const CELL_BARREL = 6;
+// Above the floor of a hall that is open to its roof, where only shots go.
+const CELL_AIR = 7;
 const CELL_DOOR = 10;
 // Of a square in a level with heights. The first four bits say which of BESIDE it leads to.
 const LAY_FENCE_EAST = 16;
 const LAY_FENCE_WEST = 32;
+// A hall has the squares of its gallery after those of its floor. The head of its steps leads north to one of them, and from there back.
+const LAY_CLIMBS = 64;
+const LAY_DESCENDS = 128;
 const LAY_SKY = 256;
 const LAY_RAISED = 512;
 const LAY_UPPER = 1024;
@@ -24,6 +29,8 @@ const BOOK_ROOF = 8;
 const BOOK_HEAD = 6;
 // How far apart the places are that a line of sight is tested at, in squares.
 const SIGHT_STEP = 0.2;
+// Lines are longer in a hall, and it has only its outer walls to miss.
+const HALL_SIGHT_STEP = 0.35;
 
 // One level as art/bake.py wrote it.
 class Level {
@@ -48,11 +55,21 @@ class Level {
     // Whether every floor is at one height. The rest is then empty.
     var flat as Boolean;
     var lay as Array<Number>;
+    // For each square that could ever be walked on, those that lead to it.
+    var links as Array<Array<Number>?> = [] as Array<Array<Number>?>;
     var ramp as Array<Number>;
     var rise as Float = 0.0;
     // The raised floor outside, but for what stands alone: rectangles from west, south to east, north.
     var decks as Array<Array<Number> >;
     var barrels as Array<Array<Number> >;
+    // Whether it is a hall, with a gallery `raised` high over part of its floor.
+    var tall as Boolean = false;
+    var raised as Float = RAISED;
+    // The lamps that hang from the dark: x, y and how high. Then a window's place, and where its light falls on the floor.
+    var chains as Array<Array<Float> > = [] as Array<Array<Float> >;
+    var beam as Array<Float> = [] as Array<Float>;
+    // The outlines of what is over the low half of a hall, each after its colour, for where it is far off.
+    var undersides as Array<Array<Number> > = [] as Array<Array<Number> >;
     // How high the ceiling is, but for over a raised room.
     var roof as Float = WALL;
     // Whether one roof is over all of it, and then the ramp is a flight of steps, and the player's lantern, of this colour, its only light but for the flames.
@@ -83,7 +100,14 @@ class Level {
         lay = a[11] as Array<Number>;
         flat = lay.size() == 0;
         ramp = a[12] as Array<Number>;
-        if (!flat) { rise = RAISED / (ramp[3] - ramp[1]); }
+        if (a.size() > 23) {
+            tall = true;
+            raised = a[23] as Float;
+            chains = a[24] as Array<Array<Float> >;
+            beam = a[25] as Array<Float>;
+            undersides = a[26] as Array<Array<Number> >;
+        }
+        if (!flat) { rise = raised / (ramp[3] - ramp[1]); }
         barrels = a[13] as Array<Array<Number> >;
         trap = a[14] as Array<Number>;
         close = a[15] as Array<Number>;
@@ -99,16 +123,55 @@ class Level {
         books = [] as Array<Array<Array<Number> >?>;
         var shelf = shelves()[n];
         for (var i = 0; i < shelf.size(); i++) { books.addAll(WatchUi.loadResource(shelf[i]) as Array<Array<Array<Number> >?>); }
+        for (var i = 0; i < cells.size(); i++) { links.add(walkable(i) ? leadingTo(i) : null); }
     }
 
-    function height(x as Float, y as Float) as Float {
+    private function walkable(cell as Number) as Boolean {
+        return cells[cell] != CELL_SOLID && cells[cell] != CELL_CRATE && cells[cell] != CELL_AIR;
+    }
+
+    private function leadingTo(cell as Number) as Array<Number> {
+        var from = [] as Array<Number>;
+        for (var i = 3; i >= 0; i--) {
+            var other = tall ? beside(cell, i) : cell + BESIDE[i];
+            if (walkable(other) && (flat || (lay[other] >> (i ^ 1) & 1) != 0) && (!tall || beside(other, i ^ 1) == cell)) { from.add(other); }
+        }
+        return from;
+    }
+
+    // Of the floor under something whose own foot is at `z`, which only matters where there are two.
+    function height(x as Float, y as Float, z as Float) as Float {
         if (flat) { return 0.0; }
         var cell = y.toNumber() * LEVEL_WIDE + x.toNumber();
         if (cells[cell] == CELL_RAMP) { return (y - ramp[1]) * rise; }
-        return (lay[cell] & LAY_RAISED) != 0 ? RAISED : 0.0;
+        return (lay[cell] & LAY_RAISED) != 0 && (!tall || z > raised - STEP_UP) ? raised : 0.0;
+    }
+
+    // The square that something stands on whose foot is at `z`.
+    function cellAt(x as Float, y as Float, z as Float) as Number {
+        var cell = y.toNumber() * LEVEL_WIDE + x.toNumber();
+        return tall && z > raised - STEP_UP && (lay[cell] & LAY_RAISED) != 0 ? cell + CELLS : cell;
+    }
+
+    // The one beside a square of a hall, which the head of the steps has on the other storey.
+    function beside(cell as Number, way as Number) as Number {
+        var links = way < 2 ? 0 : lay[cell] & (way == 2 ? LAY_CLIMBS : LAY_DESCENDS);
+        return cell + BESIDE[way] + (links == 0 ? 0 : way == 2 ? CELLS : -CELLS);
+    }
+
+    // Whether something small can go a little way in a hall, from `z` to `toZ` high: not through a wall, a floor or the gallery.
+    function open(z as Float, toX as Float, toY as Float, toZ as Float) as Boolean {
+        var storey = raised;
+        var cell = toY.toNumber() * LEVEL_WIDE + toX.toNumber();
+        var up = toZ >= storey;
+        if (up != (z >= storey) && (lay[cell] & LAY_RAISED) != 0) { return false; }
+        var what = cells[up ? cell + CELLS : cell];
+        if (what == CELL_SOLID) { return false; }
+        return up || toZ > 0 && (what != CELL_RAMP || toZ > (toY - ramp[1]) * rise);
     }
 
     function leads(from as Number, to as Number) as Boolean {
+        if (tall && (to - from).abs() > LEVEL_WIDE) { return beside(from, to > from ? 2 : 3) == to; }
         return flat || (lay[from] >> BESIDE.indexOf(to - from) & 1) != 0;
     }
 
@@ -116,10 +179,28 @@ class Level {
     function clear(x as Float, y as Float, z as Float, toX as Float, toY as Float, toZ as Float, doorsNow as Array<Door>) as Boolean {
         var dx = toX - x;
         var dy = toY - y;
-        var many = ((dx.abs() + dy.abs()) / SIGHT_STEP).toNumber() + 1;
+        var many = ((dx.abs() + dy.abs()) / (tall ? HALL_SIGHT_STEP : SIGHT_STEP)).toNumber() + 1;
         dx /= many;
         dy /= many;
         var map = cells;
+        if (tall) {
+            var step = (toZ - z) / many;
+            var storey = raised;
+            var up = z >= storey;
+            for (var i = 1; i < many; i++) {
+                x += dx;
+                y += dy;
+                z += step;
+                var cell = y.toNumber() * LEVEL_WIDE + x.toNumber();
+                if (up != (z >= storey)) {
+                    if ((lay[cell] & LAY_RAISED) != 0) { return false; }
+                    up = !up;
+                }
+                var what = map[up ? cell + CELLS : cell];
+                if (what == CELL_SOLID || what == CELL_RAMP && !up && z <= (y - ramp[1]) * rise) { return false; }
+            }
+            return true;
+        }
         if (flat) {
             for (var i = 1; i < many; i++) {
                 x += dx;
@@ -158,19 +239,20 @@ class Level {
 // How many steps every square is from a goal. Found a few squares a frame, and swapped in when whole.
 class Field {
     // Copied for each new search, as filling one by hand is slow on the watch.
-    private var mBlank as Array<Number> = blank();
-    var steps as Array<Number> = mBlank;
-    private var mNext as Array<Number> = mBlank;
+    private var mBlank as Array<Number>;
+    var steps as Array<Number>;
+    private var mNext as Array<Number>;
     private var mTodo as Array<Number> = [] as Array<Number>;
     private var mAt as Number = 0;
     private var mGoal as Number = -1;
     private var mWanted as Number = -1;
     private var mVersion as Number = 0;
 
-    private function blank() as Array<Number> {
-        var a = new Array<Number>[CELLS];
-        for (var i = 0; i < CELLS; i++) { a[i] = FAR; }
-        return a;
+    function initialize(cells as Number) {
+        mBlank = new Array<Number>[cells];
+        for (var i = 0; i < cells; i++) { mBlank[i] = FAR; }
+        steps = mBlank;
+        mNext = mBlank;
     }
 
     function aim(cell as Number) as Void {
@@ -186,7 +268,7 @@ class Field {
             if (mWanted < 0) { return; }
             mGoal = mWanted;
             mVersion = world.waysVersion;
-            mNext = mBlank.slice(0, CELLS);
+            mNext = mBlank.slice(0, mBlank.size());
             mNext[mGoal] = 0;
             mTodo = [mGoal] as Array<Number>;
             mAt = 0;
@@ -194,22 +276,26 @@ class Field {
         var next = mNext;
         var todo = mTodo;
         var ways = world.ways;
-        var sides = BESIDE;
-        var lay = world.level.lay;
-        var flat = world.level.flat;
-        while (many > 0 && mAt < todo.size()) {
-            var cell = todo[mAt];
+        var links = world.level.links;
+        var fresh = FAR;
+        var at = mAt;
+        var end = todo.size();
+        while (many > 0 && at < end) {
+            var cell = todo[at];
             var far = next[cell] + 1;
-            for (var i = 0; i < 4; i++) {
-                var beside = cell + sides[i];
-                if (next[beside] == FAR && ways[beside] && (flat || (lay[beside] >> (i ^ 1) & 1) != 0)) {
-                    next[beside] = far;
-                    todo.add(beside);
+            var from = links[cell] as Array<Number>;
+            for (var i = from.size() - 1; i >= 0; i--) {
+                cell = from[i];
+                if (next[cell] == fresh && ways[cell]) {
+                    next[cell] = far;
+                    todo.add(cell);
+                    end++;
                 }
             }
-            mAt++;
+            at++;
             many--;
         }
+        mAt = at;
     }
 }
 

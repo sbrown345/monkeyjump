@@ -14,6 +14,7 @@ const HIGH_BREAK_NEAR = 1.6;
 const GROUND_FOG = 0x0C0C10;
 // Seen from less far above than this, a floor is thinner than a line.
 const LEAST_DROP = 0.03;
+const JOIN_PIXELS = 3;
 
 typedef Strip as { :bitmapX as Number, :bitmapY as Number, :bitmapWidth as Number, :bitmapHeight as Number, :transform as Graphics.AffineTransform, :tintColor as Graphics.ColorType, :filterMode as Graphics.FilterMode };
 
@@ -66,38 +67,46 @@ class Plan {
     // Turns the halves that the strips from `first` to `end` take from. A picture with see-through squares needs last frame's wiped off.
     function turn(walls as Walls, first as Number, end as Number, wipe as Boolean) as Void {
         var plan = mDc;
-        var top = mRows[first];
-        var foot = mRows[end] + 2;
+        var rows = mRows;
+        var top = rows[first];
+        var foot = rows[end] + 2;
+        var strips = farStrips;
+        var map = mMap;
+        var look = mLook;
+        var matrix = mMatrix;
+        var pixels = mPixels;
+        var s = walls.sin;
+        var c = walls.cos;
+        var dx = walls.x - mLeft;
+        var dy = mTop - walls.y;
+        // Where the camera is on the picture, along the plan's rows and across them.
+        var x = dx * c + dy * s;
+        var y = dy * c - dx * s;
         if (wipe) {
             plan.setClip(0, top, PLAN_WIDE, foot - top);
             plan.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
             plan.clear();
         }
-        if (first < farStrips) {
+        if (first < strips) {
             plan.setClip(0, top, PLAN_WIDE, (foot < FAR_ROWS ? foot : FAR_ROWS) - top);
-            place(walls, farAcross, farAlong, edges[0] * farAlong);
-            plan.drawBitmap2(0, 0, mMap, mLook);
+            var across = farAcross;
+            var along = farAlong;
+            matrix.setMatrix([c * across / pixels, s * across / pixels, PLAN_WIDE / 2 - x * across, -s * along / pixels, c * along / pixels, edges[0] * along - y * along]);
+            plan.drawBitmap2(0, 0, map, look);
         }
-        if (end > farStrips) {
+        if (end > strips) {
             if (top < FAR_ROWS) { top = FAR_ROWS; }
             plan.setClip(0, top, PLAN_WIDE, foot - top);
-            place(walls, nearAcross, nearAlong, FAR_ROWS + middle * nearAlong);
-            plan.drawBitmap2(0, 0, mMap, mLook);
+            var across = nearAcross;
+            var along = nearAlong;
+            matrix.setMatrix([c * across / pixels, s * across / pixels, PLAN_WIDE / 2 - x * across, -s * along / pixels, c * along / pixels, FAR_ROWS + middle * along - y * along]);
+            plan.drawBitmap2(0, 0, map, look);
         }
     }
-
-    // `zero` is the plan's row at the camera's feet.
-    private function place(walls as Walls, across as Float, along as Float, zero as Float) as Void {
-        var s = walls.sin;
-        var c = walls.cos;
-        var dx = walls.x - mLeft;
-        var dy = mTop - walls.y;
-        mMatrix.setMatrix([
-            c * across / mPixels, s * across / mPixels, PLAN_WIDE / 2 - (dx * c + dy * s) * across,
-            -s * along / mPixels, c * along / mPixels, zero - (dy * c - dx * s) * along
-        ]);
-    }
 }
+
+const HAZE_A_SQUARE = 0.12;
+const HALL_HAZE = 0.07;
 
 // Lays a plan out as the view: strips, each at its own scale. The same strips do for a floor at any height or slope, which only moves and leans them.
 class Strips {
@@ -134,7 +143,7 @@ class Strips {
     private var mStripAt as Array<Number> = [] as Array<Number>;
 
     // A floor that is seen from nearer than `drop` can't have the strips' ends, which a round screen hides, left out.
-    function initialize(plan as Plan, edges as Array<Float>, drop as Float, up as Boolean, trim as Boolean, width as Number, height as Number) {
+    function initialize(plan as Plan, edges as Array<Float>, drop as Float, up as Boolean, trim as Boolean, haze as Float, centred as Boolean, width as Number, height as Number) {
         mPlan = plan;
         mEdges = edges;
         mUp = up;
@@ -143,7 +152,7 @@ class Strips {
         mFocal = width / 2.0;
         mBase = drop;
         mDrop = drop;
-        for (var i = 0; i < edges.size() - 1; i++) { strip(i, trim); }
+        for (var i = 0; i < edges.size() - 1; i++) { strip(i, trim, haze, centred); }
         var i = edges.size() - 2;
         for (var n = 0; n <= edges[0] * STEPS_PER_SQUARE; n++) {
             while (i > 0 && edges[i] * STEPS_PER_SQUARE < n) { i--; }
@@ -151,24 +160,31 @@ class Strips {
         }
     }
 
-    private function strip(i as Number, trim as Boolean) as Void {
+    private function strip(i as Number, trim as Boolean, haze as Float, centred as Boolean) as Void {
         var plan = mPlan;
         var far = mEdges[i];
         var near = mEdges[i + 1];
         var from = mFocal * mBase / far;
         var to = mFocal * mBase / near;
         var middle = (far + near) / 2;
-        var isFar = i < plan.farStrips;
+        var isFar = far > plan.middle;
         var y0 = isFar ? (plan.edges[0] - far) * plan.farAlong : FAR_ROWS + (plan.middle - far) * plan.nearAlong;
         var y1 = isFar ? (plan.edges[0] - near) * plan.farAlong : FAR_ROWS + (plan.middle - near) * plan.nearAlong;
+        var tall = (to - from) / (y1 - y0);
         var top = Math.floor(y0).toNumber();
         if (top < 0) { top = 0; }
         var foot = Math.ceil(y1).toNumber() + 1;
         var end = isFar ? FAR_ROWS : PLAN_TALL;
         if (foot > end) { foot = end; }
         if (!isFar && top < FAR_ROWS) { top = FAR_ROWS; }
+        // A strip is right at its ends and shows what is too far off between them. Centred, it is out by half as much either way, and its scale is right halfway down the screen instead of halfway along the floor.
+        if (centred && !mUp) {
+            // The plan has no more rows there to cover the join with.
+            if (isFar && foot == end) { tall += JOIN_PIXELS / (y1 - y0); }
+            y0 += (far - near) * (far - near) / (3 * (far + near)) * (isFar ? plan.farAlong : plan.nearAlong);
+            middle = 2 * far * near / (far + near);
+        }
         var wide = mFocal / middle / (isFar ? plan.farAcross : plan.nearAcross);
-        var tall = (to - from) / (y1 - y0);
         mWide.add(wide);
         mLeft.add(mWidth / 2 - wide * PLAN_WIDE / 2);
         mTall.add(tall);
@@ -178,8 +194,8 @@ class Strips {
         var gap = !trim ? 0.0 : from < mFocal ? mFocal - Math.sqrt(mFocal * mFocal - from * from).toFloat() : mFocal;
         var skip = (gap / wide - (mWidth / wide - PLAN_WIDE) / 2).toNumber();
         if (skip < 0) { skip = 0; }
-        var light = 1.1 - middle * 0.12;
-        light = light > 1 ? 1.0 : light < 0.24 ? 0.24 : light;
+        var light = 1.1 - middle * haze;
+        light = light > 1 ? 1.0 : light < 2 * haze ? 2 * haze : light;
         mLevel.add(light * 255);
         var matrix = new Graphics.AffineTransform();
         mTurns.add(matrix);
@@ -419,14 +435,19 @@ class Sky {
         var tile = TURN / SKY_TILES;
         var n = Math.floor((heading - TURN / 8) / tile).toNumber();
         var wide = SKY_WIDE / SKY_TILES;
-        var left = mMiddle * Math.tan(n * tile - heading).toFloat();
+        var middle = mMiddle;
+        var tall = mTall;
+        var picture = mPicture;
+        var matrix = mMatrix;
+        var look = mLook;
+        var left = middle * Math.tan(n * tile - heading).toFloat();
         for (; n * tile < heading + TURN / 8; n++) {
-            var right = mMiddle * Math.tan((n + 1) * tile - heading).toFloat();
+            var right = middle * Math.tan((n + 1) * tile - heading).toFloat();
             var column = (n + SKY_TILES) % SKY_TILES * wide;
             var across = (right - left + SLIVER) / wide;
-            mMatrix.setMatrix([across, 0.0, mMiddle + left - across * column, 0.0, mTall, 0.0]);
-            mLook[:bitmapX] = column;
-            dc.drawBitmap2(0, 0, mPicture, mLook);
+            matrix.setMatrix([across, 0.0, middle + left - across * column, 0.0, tall, 0.0]);
+            look[:bitmapX] = column;
+            dc.drawBitmap2(0, 0, picture, look);
             left = right;
         }
     }

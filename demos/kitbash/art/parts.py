@@ -221,13 +221,20 @@ def rune():
         box(x0, x1, z0, z1, -0.004, 0.02, "ember", 0.004)
 
 
-def squeezed():
-    """Fits what was modelled two squares wide into one, for a part whose picture covers two."""
-    half = Matrix.Diagonal((0.5, 1, 1, 1))
+def squeezed(wide=2):
+    """Fits what was modelled so many squares wide into one, for a part whose picture covers as many."""
+    half = Matrix.Diagonal((1 / wide, 1, 1, 1))
     bpy.context.view_layer.update()
     for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
         o.data.transform(half @ o.matrix_world)
         o.matrix_world = Matrix.Identity(4)
+
+
+def moved(east, up):
+    """Moves what was modelled so far."""
+    bpy.context.view_layer.update()
+    for o in [o for o in bpy.context.scene.objects if o.type == "MESH"]:
+        o.matrix_world = Matrix.Translation((east, 0, up)) @ o.matrix_world
 
 
 def bulwark():
@@ -430,6 +437,12 @@ def model(part):
         import cellar
         cellar.materials()
         getattr(cellar, part)()
+    elif part in K.HALL:
+        import hall
+        # Run by itself, this file isn't the module that the hall's parts get theirs from.
+        hall.P.MATERIALS.update(MATERIALS)
+        hall.materials()
+        getattr(hall, part)()
     else:
         globals()[part]()
 

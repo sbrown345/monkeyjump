@@ -21,6 +21,9 @@ const STRIKES_FROM = 1.15;
 const STRIKES_UP = 0.6;
 const STRIKE_HURTS = 13;
 const WAKES_FROM = 8.0;
+// A hall gives the player this long to look round, unless something hears a shot or is walked up to.
+const LOOKS_ROUND_MS = 10000;
+const STARTLES_FROM = 2.5;
 const HEARS_FROM = 7;
 const LOOK_MS = 260;
 const POSE_MS = 320;
@@ -54,7 +57,7 @@ class Door {
         y = from[1];
         across = from[2] == 1;
         kind = from[3];
-        z = level.height(x + 0.5, y + 0.5);
+        z = level.height(x + 0.5, y + 0.5, 0.0);
     }
 
     function advance(ms as Number, world as World) as Void {
@@ -98,8 +101,8 @@ class Monster {
     function initialize(from as Array<Number>, turn as Number, level as Level) {
         kind = from[0];
         x = from[1] + 0.5;
-        y = from[2] + 0.5;
-        z = level.height(x, y);
+        y = from[2] % LEVEL_HIGH + 0.5;
+        z = level.height(x, y, from[2] < LEVEL_HIGH ? 0.0 : level.raised);
         goal = from[2] * LEVEL_WIDE + from[1];
         health = MONSTER_HEALTH[kind];
         trapped = level.trap.size() > 0 && x > level.trap[0] && y < level.trap[1];
@@ -130,9 +133,9 @@ class Monster {
         mPushFor -= ms;
         var dx = mPushX * part;
         var dy = mPushY * part;
-        if (world.canSlide(x, y, x + dx + (dx < 0 ? -ELBOW_ROOM : ELBOW_ROOM), y)) { x += dx; }
-        if (world.canSlide(x, y, x, y + dy + (dy < 0 ? -ELBOW_ROOM : ELBOW_ROOM))) { y += dy; }
-        var cell = y.toNumber() * LEVEL_WIDE + x.toNumber();
+        if (world.canSlide(x, y, x + dx + (dx < 0 ? -ELBOW_ROOM : ELBOW_ROOM), y, z)) { x += dx; }
+        if (world.canSlide(x, y, x, y + dy + (dy < 0 ? -ELBOW_ROOM : ELBOW_ROOM), z)) { y += dy; }
+        var cell = world.level.cellAt(x, y, z);
         if (cell != goal && !world.claimed(cell)) { goal = cell; }
     }
 
@@ -142,7 +145,7 @@ class Monster {
         if (mPushFor > 0) { slide(ms, world); }
         var level = world.level;
         if (awake && !level.flat) {
-            var foot = level.height(x, y);
+            var foot = level.height(x, y, z);
             z -= FALL_SPEED * ms / 1000;
             if (z < foot) { z = foot; }
         }
@@ -156,7 +159,7 @@ class Monster {
         mLook -= ms;
         if (mLook <= 0 && (!world.busy || mLook < -LOOK_MS)) {
             mLook = LOOK_MS;
-            sees = gap < WAKES_FROM && level.clear(x, y, z + MONSTER_HEIGHT[kind], world.x, world.y, world.z + EYE, world.doors);
+            sees = gap < (awake || !level.tall || world.ms > LOOKS_ROUND_MS ? WAKES_FROM : STARTLES_FROM) && level.clear(x, y, z + MONSTER_HEIGHT[kind], world.x, world.y, world.z + EYE, world.doors);
             if (sees) { awake = true; }
         }
         if (!awake) { return true; }
@@ -184,7 +187,7 @@ class Monster {
 
     private function walk(ms as Number, world as World, gap as Float) as Void {
         var column = goal % LEVEL_WIDE;
-        var row = goal / LEVEL_WIDE;
+        var row = goal / LEVEL_WIDE % LEVEL_HIGH;
         var cell = world.level.cells[goal];
         if (cell >= CELL_DOOR) {
             var door = world.doors[cell - CELL_DOOR];
@@ -208,7 +211,7 @@ class Monster {
         var best = steps[goal];
         var to = goal;
         for (var i = 0; i < 4; i++) {
-            var beside = goal + BESIDE[i];
+            var beside = level.tall ? level.beside(goal, i) : goal + BESIDE[i];
             if (steps[beside] < best && steps[beside] > 0 && (level.flat || (level.lay[goal] >> i & 1) != 0) && !world.claimed(beside)) {
                 best = steps[beside];
                 to = beside;

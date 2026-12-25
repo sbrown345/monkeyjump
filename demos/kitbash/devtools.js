@@ -1,7 +1,7 @@
 // Written again from the source, as the page can't read constants.
 const WIDE = 18, HIGH = 14, TURN = 2 * Math.PI;
-const PARTS = ["Panel", "Ribs", "Monitor", "Vent", "Brick", "Tank", "Rune", "Crate", "Door", "Yard wall", "Container", "Cracked wall", "Ledge", "Girder", "Lintel", "Vault", "Arch", "Ashlar", "Footing", "Side of the steps", "Rail", "Far vault", "Far ashlar"];
-const TALLNESS = [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.64, 1.5, 2.25, 1, 1.5, 1, 1, 0.75, 2.5, 2.5, 1.5, 1, 1, 1.45, 2.5, 1.5], RAISED = 1;
+const PARTS = ["Panel", "Ribs", "Monitor", "Vent", "Brick", "Tank", "Rune", "Crate", "Door", "Yard wall", "Container", "Cracked wall", "Ledge", "Girder", "Lintel", "Vault", "Arch", "Ashlar", "Footing", "Side of the steps", "Rail", "Far vault", "Far ashlar", "Tall wall", "Tall window", "Balusters", "Side of the hall's steps", "Three tall walls", "Three runes", "Railing", "Far tall wall", "Far window"];
+const TALLNESS = [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.64, 1.5, 2.25, 1, 1.5, 1, 1, 0.75, 2.5, 2.5, 1.5, 1, 1, 1.45, 2.5, 1.5, 2.5, 2.5, 0.64, 1.5, 2.5, 1.5, 0.64, 4, 4], RAISED = 1, WALL = 1.5;
 const SHEET_WIDE = [72, 48, 24], SHEET_SLANTS = 7, SIZES = ["L", "M", "S"];
 const STEP = 0.14, MOST = 10, MIDDLE_FROM = 1.7, FAR_FROM = 4, WHOLE_FROM = 3.1, WATER_WHOLE_FROM = 2.4, WRONG_ROWS = 3, MOST_SLICES = 14, SMEARED_FROM = 7, NARROWEST = 0.05;
 const FADE_PIXELS = 100, MOST_FADES = 3, FALL = 0.62;
@@ -14,6 +14,9 @@ const BOOK_LOW = 2, BOOK_UPPER = 4, BOOK_HEAD = 6, LOWER = 512, OUTSIDE = 256, A
 const ALONG = [[1, 0], [-1, 0], [0, -1], [0, 1]], OUT = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 const MONSTERS = [["Drone", "#ff9a5c", 1.1], ["Brute", "#ff5fa8", 1.1], ["Warden", "#5cc8ff", 1.6]], ITEMS = ["+", "ammo", "key", "rockets"];
 const TEXT = "#c9d4e8", DIM = "#8090ac", PICKED = "#fff27a";
+// The gallery of a hall comes after its floor in everything that has a number for each square.
+const CELLS = WIDE * HIGH;
+const storeyOf = ({ level, eye }) => (level.tall && eye > level.raised ? CELLS : 0);
 const PANEL = { x: 19.2, cell: 1.72 };
 
 function text(ctx, px, words, x, y, colour = TEXT, align = "left", size = 12) {
@@ -73,9 +76,9 @@ function leans(near, part, boost) {
 }
 
 // The same sums as Walls.plain and Walls.face, for one wall whose left end is at x0, z0 in the camera's own squares.
-function cut({ focal, high, close, cellar }, part, x0, z0, ax, az, from, to, { near, pixels }, lit, plain, long) {
+function cut({ focal, high, close, cellar, tall }, part, x0, z0, ax, az, from, to, { near, pixels }, lit, plain, long) {
   const z1 = z0 + az;
-  if (plain) return { k: held(Math.round(Math.log(z1 / z0) / STEP)), size: z0 > FAR_FROM && z1 > FAR_FROM ? 2 : 1, ends: [0, 1], shines: [] };
+  if (plain) return { k: held(Math.round(Math.log(z1 / z0) / STEP)), size: z0 > FAR_FROM && z1 > FAR_FROM && (long < 3 || cellar) ? 2 : 1, ends: [0, 1], shines: [] };
   const za = Math.max(NARROWEST, z0 + az * from), zb = Math.max(NARROWEST, z0 + az * to);
   const whole = from <= 0 && to >= 1 && z0 > NARROWEST && z1 > NARROWEST, slope = Math.log(zb / za);
   let k = held(whole ? Math.round(slope / STEP) : z0 <= NARROWEST ? MOST : z1 <= NARROWEST ? -MOST : Math.round(Math.log(z1 / z0) / STEP));
@@ -87,7 +90,7 @@ function cut({ focal, high, close, cellar }, part, x0, z0, ax, az, from, to, { n
     s0 = from <= 0 ? 0 : (1 - 1 / (1 + from * (slant - 1))) / bend;
     s1 = to >= 1 ? 1 : (1 - 1 / (1 + to * (slant - 1))) / bend;
   }
-  const off = Math.abs(slope - (whole ? k * STEP : Math.log((1 - s0 * bend) / (1 - s1 * bend)))), reach = Math.min(high, focal * TALLNESS[part] / nearest);
+  const off = Math.abs(slope - (whole ? k * STEP : Math.log((1 - s0 * bend) / (1 - s1 * bend)))), reach = Math.min(high, focal * (tall ? Math.min(WALL, TALLNESS[part]) : TALLNESS[part]) / nearest);
   let many = Math.min(MOST_SLICES, Math.trunc(off * reach / ((lit ? 8 : 4) * WRONG_ROWS)) + 1);
   const smeared = many >= SMEARED_FROM, size = fits === 0 && smeared ? 1 : fits, wide = SHEET_WIDE[size];
   if (lit) many = Math.min(MOST_SLICES, Math.max(many, Math.trunc(((x0 + ax * to) / zb - (x0 + ax * from) / za) * focal / pixels) + 1));
@@ -117,7 +120,7 @@ function inView(x0, z0, ax, az) {
 }
 
 function lightsNow(lights) {
-  const all = Array.from({ length: lights.many }, (_, i) => ({ x: lights.mX[i], y: lights.mY[i], power: lights.mPower[i], colour: lights.mColour[i], reach: lights.mReach[i], soft: i < lights.mBigs ? 1.5 : 0.6 }));
+  const all = lights.mAll.map(([x, y, reach], i) => ({ x, y, reach, power: lights.mPower[i], colour: lights.mColour[i], soft: i < lights.mBigs ? 1.5 : 0.6 }));
   return Object.assign(all, { reliefTo: lights.reliefTo, bigs: lights.mBigs, coarse: lights.mCoarse });
 }
 
@@ -145,7 +148,7 @@ function wall(walls, { deepest, wholeFrom = WHOLE_FROM }, lights, part, x, y, si
   const shows = piece ? near.length > 0 : relief && z < lights.reliefTo, lit = shows && close;
   const plain = !piece && !shows && z0 > wholeFrom && z0 + az > wholeFrom;
   const middle = x0 + ax * from <= 0 === x0 + ax * to >= 0;
-  return { part, x, y, side, long, from, to, near, lit, middle, ...cut({ focal: walls.focal, high: walls.mHigh, close, cellar: walls.level.cellar }, part, x0, z0, ax, az, from, to, fall, lit, plain, long) };
+  return { part, x, y, side, long, from, to, near, lit, middle, ...cut({ focal: walls.focal, high: walls.mHigh, close, cellar: walls.level.cellar, tall: walls.level.tall }, part, x0, z0, ax, az, from, to, fall, lit, plain, long) };
 }
 
 // A wall as art/bake.py packs it into a number, with its part by its place among the level's.
@@ -155,7 +158,7 @@ const unpacked = (f, parts) => ({ x: f & 31, y: f >> 5 & 31, side: f >> 10 & 3, 
 function drawnNow(view) {
   const { walls, world } = view, { level } = walls, lights = lightsNow(view.mLights), cast = view.mCast;
   const eye = { deepest: lights.length > 0 ? view.mLights.reachesAhead : -1 };
-  const book = level.books[Math.trunc(walls.y) * WIDE + Math.trunc(walls.x)]?.[walls.sector] ?? [0, 0, 0, 0, 0, 0];
+  const book = level.books[Math.trunc(walls.y) * WIDE + Math.trunc(walls.x) + storeyOf(walls)]?.[walls.sector] ?? [0, 0, 0, 0, 0, 0];
   const ajar = world.doors.reduce((bits, door, i) => (door.open > 0 ? bits | 2 << i : bits), 1);
   const order = [], things = [...cast.mOrder].reverse();
   let next = 0;
@@ -170,11 +173,11 @@ function drawnNow(view) {
     }
   };
   const [flags] = book, upper = flags & BOOK_UPPER, column = Math.trunc(walls.x), row = Math.trunc(walls.y), { ramp } = level, onRamp = level.cells[row * WIDE + column] === RAMP;
-  const steps = upper ? [[BOOK_HEAD + (flags >> 14 & 1023), LOWER - 1]] : [];
+  const steps = upper || level.tall ? [[BOOK_HEAD + (flags >> 14 & 1023), LOWER - 1]] : [];
   if (book[5] >> 12 > 0) {
     const far = (y) => 2 * (Math.abs(ramp[0] - column) + Math.abs(y - row));
-    const last = Math.max(far(ramp[1]), far(ramp[3] - 1)) + (upper && !onRamp ? LOWER : 0) + (column < ramp[2] ? 0 : ACROSS);
-    steps.splice(onRamp ? 1 : 0, 0, [BOOK_HEAD + (flags >> 4 & 1023), last]);
+    const last = Math.max(far(ramp[1]), far(ramp[3] - 1)) + (upper && (level.tall || !onRamp) ? LOWER : 0) + (column < ramp[2] ? 0 : ACROSS);
+    steps.splice((level.tall ? !upper : onRamp) ? 1 : 0, 0, [BOOK_HEAD + (flags >> 4 & 1023), last]);
   }
   if (flags >> 24 > 0) steps.push([BOOK_HEAD + (flags >> 24), OUTSIDE - 1]);
   let first = BOOK_HEAD;
@@ -198,6 +201,7 @@ function drawnNow(view) {
 // How many strips of floors and ceilings, at the most: those below the screen are left out as they come.
 function stripsNow({ walls }, book, open) {
   const many = (range) => (range >> 6 & 63) - (range & 63);
+  if (walls.level.tall) return many(walls.eye > walls.level.raised ? book[1] : book[2]) + (book[0] & BOOK_UPPER ? many(book[5] & 4095) : many(book[3]));
   return many(book[3 + open]) + many(book[1 + open]) + (walls.eye > RAISED ? many(book[5] & 4095) : 0) + (walls.level.cellar ? 0 : many(book[5] >> 12));
 }
 
@@ -233,7 +237,7 @@ function drawLevel(ctx, px, view) {
   });
   ctx.globalAlpha = 1;
   drawHeights(ctx, px, level);
-  cells.forEach((cell, i) => {
+  cells.slice(0, CELLS).forEach((cell, i) => {
     if (cell !== 0 && cell !== 4) return;
     const wet = cell === 4 && level.cellar && !level.flames.some(([x, y]) => y * WIDE + x === i);
     ctx.fillStyle = wet ? "#2a6a8080" : cell === 4 ? "#6b5b3a" : "#1b2130";
@@ -252,8 +256,8 @@ function wayOf(monster, steps) {
   const way = [[monster.x, monster.y]];
   let cell = monster.goal;
   for (let i = 0; i < 60; i++) {
-    way.push([cell % WIDE + 0.5, Math.floor(cell / WIDE) + 0.5]);
-    const best = [1, -1, WIDE, -WIDE].map((by) => cell + by).filter((c) => steps[c] > 0 && steps[c] < steps[cell]).sort((a, b) => steps[a] - steps[b])[0];
+    way.push([cell % WIDE + 0.5, Math.floor(cell / WIDE) % HIGH + 0.5]);
+    const best = [1, -1, WIDE, -WIDE, WIDE + CELLS, -WIDE - CELLS].map((by) => cell + by).filter((c) => steps[c] > 0 && steps[c] < steps[cell]).sort((a, b) => steps[a] - steps[b])[0];
     if (best === undefined) break;
     cell = best;
   }

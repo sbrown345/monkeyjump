@@ -21,6 +21,8 @@ const RELOAD_FROM_MS = 420;
 const RELOAD_DIP = 120;
 const MOST_WORDS = 8;
 const WARDEN_BAR = 0.36;
+const BANNER_DOWN = 0.16;
+const BANNER_SPARE = 4;
 
 // What lies over the view: the gun, the numbers and the words.
 class Screens {
@@ -32,6 +34,8 @@ class Screens {
     private var mHealthPicture as Graphics.BufferedBitmap?;
     private var mLoads as Number = -1;
     private var mLaunches as Boolean = false;
+    // How many there were when the picture of one fewer was made.
+    private var mReadyFor as Number = -1;
     private var mLoadsPicture as Graphics.BufferedBitmap?;
     private var mWords as Dictionary<String, Graphics.BufferedBitmap> = {} as Dictionary<String, Graphics.BufferedBitmap>;
 
@@ -46,11 +50,15 @@ class Screens {
         mLook = tint == null ? {:transform => mMatrix} : {:transform => mMatrix, :tintColor => tint} as { :transform as Graphics.AffineTransform };
     }
 
-    function loading(dc as Graphics.Dc, name as String, part as Float) as Void {
+    function loading(dc as Graphics.Dc, view as KitbashView, part as Float) as Void {
         dc.setColor(0x000000, 0x000000);
         dc.clear();
-        text(dc, 0.36, Graphics.FONT_MEDIUM, NAME, ORANGE);
-        text(dc, 0.49, Graphics.FONT_TINY, name, PALE);
+        if (view.at == AT_TITLE) {
+            title(dc, view);
+        } else {
+            text(dc, 0.36, Graphics.FONT_MEDIUM, NAME, ORANGE);
+            text(dc, 0.49, Graphics.FONT_TINY, levelNames()[view.number], PALE);
+        }
         dc.setColor(ORANGE, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(mWidth * 0.25, mHeight * 0.62, mWidth * 0.5 * part, 8);
     }
@@ -61,19 +69,27 @@ class Screens {
         if (at == AT_PLAY) {
             hud(dc, w, kit);
         } else if (at == AT_TITLE) {
-            text(dc, 0.13, Graphics.FONT_LARGE, NAME, ORANGE);
-            text(dc, 0.72, Graphics.FONT_SMALL, "START TO PLAY", PALE);
-            if (view.best > 0) { text(dc, 0.82, Graphics.FONT_XTINY, "BEST " + clock(view.best), AMMO_COLOUR); }
+            title(dc, view);
         } else if (at == AT_PAUSE) {
             var sound = view.sound;
-            card(dc, "PAUSED", "START  GO ON", "DOWN  SOUND " + (sound == null || sound.on ? "ON" : "OFF"), "BACK  LEAVE", PALE);
+            card(dc, "PAUSED", "START  GO ON", "DOWN  SOUND " + (sound == null || sound.on ? "ON" : "OFF"), "BACK  TITLE", PALE);
         } else if (at == AT_DEAD) {
             card(dc, "YOU DIED", w.level.name, w.kills + " OF " + w.many + " KILLED", "START  TRY AGAIN", 0xFF4030);
         } else if (at == AT_CLEAR) {
             card(dc, "WAY OUT", clock(w.ms), w.kills + " OF " + w.many + " KILLED", "START  NEXT LEVEL", 0x50E8FF);
         } else {
-            card(dc, "YOU ESCAPED", "TIME " + clock(view.pastMs), "BEST " + clock(view.best), "START  TITLE", 0x50E8FF);
+            card(dc, "YOU ESCAPED", "TIME " + clock(view.pastMs), view.first == 0 ? "BEST " + clock(view.best) : "FROM LEVEL " + (view.first + 1), "START  TITLE", 0x50E8FF);
         }
+    }
+
+    private function title(dc as Graphics.Dc, view as KitbashView) as Void {
+        text(dc, 0.1, Graphics.FONT_LARGE, NAME, ORANGE);
+        dc.setColor(0x08080C, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, mHeight * 0.245, mWidth, mHeight * 0.195);
+        text(dc, 0.25, Graphics.FONT_SMALL, view.offer, PALE);
+        text(dc, 0.355, Graphics.FONT_XTINY, "UP / DOWN  CHOOSE", AMMO_COLOUR);
+        text(dc, 0.72, Graphics.FONT_SMALL, "START TO PLAY", PALE);
+        if (view.best > 0) { text(dc, 0.82, Graphics.FONT_XTINY, "BEST " + clock(view.best), AMMO_COLOUR); }
     }
 
     private function hud(dc as Graphics.Dc, w as World, kit as Kit) as Void {
@@ -87,21 +103,26 @@ class Screens {
         var launches = w.weapon == LAUNCHER;
         var loads = launches ? w.rockets : w.ammo;
         if ((loads != mLoads || launches != mLaunches) && (!w.busy || mLoadsPicture == null)) {
-            mLoadsPicture = words(dc, Graphics.FONT_SMALL, loads.toString(), loads == 0 ? 0xFF4030 : launches ? ROCKET_COLOUR : AMMO_COLOUR);
+            mLoadsPicture = count(dc, loads, launches);
             mLoads = loads;
             mLaunches = launches;
+        } else if (loads != mReadyFor && loads > 0 && !w.busy && w.lightFor <= 0) {
+            // A shot's frame is long enough without a number to draw.
+            count(dc, loads - 1, launches);
+            mReadyFor = loads;
         }
         show(dc, 0.76, 0.74, mLoadsPicture as Graphics.BufferedBitmap);
         if (w.hasKey) { dc.drawBitmap(mWidth * 0.82, mHeight * 0.65, kit.sprites[SPRITE_KEY]); }
-        if (w.saysFor > 0) { text(dc, 0.16, Graphics.FONT_TINY, w.says, PALE); }
-        for (var i = 0; i < w.monsters.size(); i++) {
-            var m = w.monsters[i];
-            if (m.kind == WARDEN && m.awake && m.health > 0) {
-                dc.setColor(0x400808, Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle(mWidth * (0.5 - WARDEN_BAR / 2), mHeight * 0.1, mWidth * WARDEN_BAR, 9);
-                dc.setColor(0xFF3020, Graphics.COLOR_TRANSPARENT);
-                dc.fillRectangle(mWidth * (0.5 - WARDEN_BAR / 2), mHeight * 0.1, mWidth * WARDEN_BAR * m.health / MONSTER_HEALTH[WARDEN], 9);
-            }
+        if (w.saysFor > 0) { banner(dc, w.says); }
+        var warden = w.warden;
+        if (warden != null && warden.awake && warden.health > 0) {
+            var left = mWidth * (0.5 - WARDEN_BAR / 2);
+            var top = mHeight * 0.1;
+            var wide = mWidth * WARDEN_BAR;
+            dc.setColor(0x400808, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(left, top, wide, 9);
+            dc.setColor(0xFF3020, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(left, top, wide * warden.health / MONSTER_HEALTH[WARDEN], 9);
         }
         if (w.hurtFor > 0) {
             dc.setColor(0xD01010, Graphics.COLOR_TRANSPARENT);
@@ -109,6 +130,19 @@ class Screens {
             dc.drawCircle(mWidth / 2, mHeight / 2, mWidth / 2 - 8);
             dc.setPenWidth(1);
         }
+    }
+
+    private function count(dc as Graphics.Dc, loads as Number, launches as Boolean) as Graphics.BufferedBitmap {
+        return words(dc, Graphics.FONT_SMALL, loads.toString(), loads == 0 ? 0xFF4030 : launches ? ROCKET_COLOUR : AMMO_COLOUR);
+    }
+
+    // Lower on the round screen, the wider it is.
+    private function banner(dc as Graphics.Dc, say as String) as Void {
+        var picture = words(dc, Graphics.FONT_TINY, say, PALE);
+        var round = mHeight / 2.0;
+        var half = picture.getWidth() / 2.0 + BANNER_SPARE;
+        var least = half < round ? 1 - Math.sqrt(1 - half * half / (round * round)).toFloat() : 1.0;
+        show(dc, 0.5, least / 2 > BANNER_DOWN ? least / 2 : BANNER_DOWN, picture);
     }
 
     private function card(dc as Graphics.Dc, title as String, first as String, second as String, third as String, colour as Number) as Void {

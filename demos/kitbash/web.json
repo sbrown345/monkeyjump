@@ -4,10 +4,10 @@
   "controls": {
     "up": "Walk, or stop",
     "down": "Step back, or stop",
-    "start": "Fire",
-    "back": "Pause",
+    "start": "Fire, or play",
+    "back": "Pause, then title",
     "swipe up": "Change weapon",
-    "touch": "Hold a side to turn, the middle to walk, a bottom corner to strafe. W and S walk, and A and D strafe"
+    "touch": "On the title, UP and DOWN choose a level. Hold a side to turn, the middle to walk, a bottom corner to strafe. W and S walk, and A and D strafe"
   },
   "keys": { "e": "swipe up", "w": "up", "s": "down", "a": "18% 80%", "d": "82% 80%" },
   "background": "#0c0e14",

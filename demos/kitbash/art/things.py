@@ -210,6 +210,23 @@ def brazier(n):
             cone((x, front, 0.08), (chance.uniform(-0.25, 0.25), 0, 1), 0.085 if name != "whitehot" else 0.05, tall, name)
 
 
+def lamp():
+    """An iron ring with fires in it that hangs by chains, seen from below."""
+    for r, z, thick in ((0.62, 0, 0.045), (0.5, -0.14, 0.03)):
+        bpy.ops.mesh.primitive_torus_add(location=(0, 0, z), major_radius=r, minor_radius=thick)
+        P.finish(bpy.context.object, "rust")
+    ball((0, 0, 0.95), (0.06, 0.06, 0.06), "dark")
+    for i in range(6):
+        a = i * math.pi / 3 + 0.2
+        x, y = math.cos(a) * 0.6, math.sin(a) * 0.6
+        if i % 2 == 0:
+            way = Vector((-x, -y, 0.95))
+            cone((x / 2, y / 2, 0.475), way, 0.022, way.length, "dark")
+        P.rod(x, -0.1, 0.1, 0.07, y, "dark")
+        cone((x, y, 0.22), (0, 0, 1), 0.07, 0.3, "amber")
+        cone((x, y, 0.16), (0, 0, 1), 0.04, 0.16, "whitehot")
+
+
 def fire(age):
     """Hot where the noise is high, and ever more of it soot."""
     m = bpy.data.materials.new("fire")
@@ -291,6 +308,7 @@ JOBS = {
     **{f"turned{n}": (lambda n=n: rocket(n), (-4, -3, 0.9), (0, 0, 0), 2.6, (512, 512)) for n in (0, 1)},
     **{f"boom{n}": (lambda n=n: boom(n), FRONT, (0, 0, 0), 1.7, (512, 512)) for n in range(BOOMS)},
     **{f"brazier{n}": (lambda n=n: brazier(n), (0, -5, 1.2), (0, 0, -0.12), 3.2, (512, 512)) for n in range(3)},
+    "lamp": (lamp, (0, -5, -1.6), (0, 0, 0.35), 2.9, (512, 512)),
     "puff": (puff, FRONT, (0, 0, 0), 3, (256, 256)),
 }
 P.RAW.mkdir(parents=True, exist_ok=True)

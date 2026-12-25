@@ -83,6 +83,7 @@ class Shot {
     var dy as Float;
     var dz as Float;
     var cold as Boolean;
+    var lights as Boolean = true;
 
     function initialize(x_ as Float, y_ as Float, z_ as Float, dx_ as Float, dy_ as Float, dz_ as Float, cold_ as Boolean) {
         cold = cold_;
@@ -147,8 +148,8 @@ class Item {
         kind = from[0];
         cell = from[2] * LEVEL_WIDE + from[1];
         x = from[1] + 0.5;
-        y = from[2] + 0.5;
-        z = level.height(x, y);
+        y = from[2] % LEVEL_HIGH + 0.5;
+        z = level.height(x, y, from[2] < LEVEL_HIGH ? 0.0 : level.raised);
     }
 }
 
@@ -164,7 +165,7 @@ class Barrel {
     function initialize(from as Array<Number>, level as Level) {
         x = from[0] + 0.5;
         y = from[1] + 0.5;
-        z = level.height(x, y);
+        z = level.height(x, y, 0.0);
         cell = from[1] * LEVEL_WIDE + from[0];
     }
 }
@@ -214,10 +215,11 @@ class World {
     var busy as Boolean = false;
     var doors as Array<Door> = [] as Array<Door>;
     var monsters as Array<Monster> = [] as Array<Monster>;
+    var warden as Monster?;
     var items as Array<Item> = [] as Array<Item>;
     var shots as Array<Shot> = [] as Array<Shot>;
     // The way to the player.
-    var field as Field = new Field();
+    var field as Field;
     // Which squares anyone could walk to. A red door isn't one before the player has the key.
     var ways as Array<Boolean> = [] as Array<Boolean>;
     private var mReload as Number = 0;
@@ -230,22 +232,34 @@ class World {
     private var mSprungFor as Number = 0;
     private var mLeft as Number = 0;
 
-    function initialize(level_ as Level) {
-        level = level_;
+    function initialize(even as Level) {
+        level = even;
         x = level.start[0] + 0.5;
         y = level.start[1] + 0.5;
-        z = level.height(x, y);
+        z = level.height(x, y, 0.0);
+        field = new Field(level.cells.size());
         for (var i = 0; i < level.doors.size(); i++) { doors.add(new Door(level.doors[i], level)); }
         for (var i = 0; i < level.monsters.size(); i++) { monsters.add(new Monster(level.monsters[i], i, level)); }
+        for (var i = 0; i < monsters.size(); i++) {
+            if (monsters[i].kind == WARDEN) { warden = monsters[i]; }
+        }
         for (var i = 0; i < level.items.size(); i++) { items.add(new Item(level.items[i], level)); }
         for (var i = 0; i < level.barrels.size(); i++) {
             barrels.add(new Barrel(level.barrels[i], level));
             level.cells[barrels[i].cell] = CELL_BARREL;
         }
         for (var i = 0; i < level.flames.size(); i++) { flames.add(new Barrel(level.flames[i], level)); }
+        for (var i = 0; i < level.chains.size(); i++) { flames.add(hung(level.chains[i])); }
         many = monsters.size();
         survey();
         heading = (Math.PI * level.start[2] / 180).toFloat();
+    }
+
+    private function hung(at as Array<Float>) as Barrel {
+        var lamp = new Barrel([at[0].toNumber(), at[1].toNumber()] as Array<Number>, level);
+        lamp.z = at[2];
+        lamp.cell += CELLS;
+        return lamp;
     }
 
     function sound(want as Number) as Void {
@@ -431,8 +445,8 @@ class World {
             r.x += r.dx * free;
             r.y += r.dy * free;
             r.z += r.dz * free;
-            if (!level.flat && r.z < RAISED + SKIMS && level.cells[r.y.toNumber() * LEVEL_WIDE + r.x.toNumber()] == CELL_RAMP) {
-                var least = level.height(r.x, r.y) + SKIMS;
+            if (!level.flat && r.z < level.raised + SKIMS && level.cells[r.y.toNumber() * LEVEL_WIDE + r.x.toNumber()] == CELL_RAMP) {
+                var least = level.height(r.x, r.y, r.z) + SKIMS;
                 if (r.z < least) { r.z = least; }
             }
             r.gone += free;
@@ -449,6 +463,24 @@ class World {
 
     private function clearFor(r as Rocket, far as Float) as Float {
         var many = (far / ROCKET_STEP).toNumber() + 1;
+        if (level.tall) {
+            var atX = r.x;
+            var atY = r.y;
+            var atZ = r.z;
+            var dx = r.dx * far / many;
+            var dy = r.dy * far / many;
+            var dz = r.dz * far / many;
+            var cells = level.cells;
+            for (var k = 1; k <= many; k++) {
+                atX += dx;
+                atY += dy;
+                atZ += dz;
+                // It skims the steps, so those don't stop it.
+                if (cells[atY.toNumber() * LEVEL_WIDE + atX.toNumber()] == CELL_RAMP && atZ < level.raised) { continue; }
+                if (!level.open(atZ - dz, atX, atY, atZ)) { return far * (k - 1) / many; }
+            }
+            return far;
+        }
         for (var k = 1; k <= many; k++) {
             var cell = (r.y + r.dy * far * k / many).toNumber() * LEVEL_WIDE + (r.x + r.dx * far * k / many).toNumber();
             var what = level.cells[cell];
@@ -534,6 +566,11 @@ class World {
         if (from.kind == WARDEN) {
             shots.add(new Shot(from.x, from.y, high, dx + dy * FAN, dy - dx * FAN, dz, true));
             shots.add(new Shot(from.x, from.y, high, dx - dy * FAN, dy + dx * FAN, dz, true));
+            if (level.tall) {
+                // Side by side as they are, the middle one's light does for all three.
+                shots[shots.size() - 1].lights = false;
+                shots[shots.size() - 2].lights = false;
+            }
         }
     }
 
@@ -547,9 +584,9 @@ class World {
     private function survey() as Void {
         var cells = level.cells;
         ways = [] as Array<Boolean>;
-        for (var i = 0; i < CELLS; i++) {
+        for (var i = 0, end = cells.size(); i < end; i++) {
             var what = cells[i];
-            ways.add(what != CELL_SOLID && what != CELL_CRATE && what != CELL_BARREL && (what < CELL_DOOR || passes(doors[what - CELL_DOOR])));
+            ways.add(what != CELL_SOLID && what != CELL_CRATE && what != CELL_BARREL && what != CELL_AIR && (what < CELL_DOOR || passes(doors[what - CELL_DOOR])));
         }
         waysVersion++;
     }
@@ -625,7 +662,7 @@ class World {
         tread(step);
         burn(real);
         spring(step);
-        field.aim(y.toNumber() * LEVEL_WIDE + x.toNumber());
+        field.aim(level.cellAt(x, y, z));
         if (!busy) { field.work(self, flying.size() + blasts.size() > 0 ? BUSY_FIELD_SQUARES : FIELD_SQUARES); }
     }
 
@@ -647,17 +684,19 @@ class World {
         var dy = (cos * mSpeed - sin * mSideways) * t;
         // Only the side that goes ahead can meet anything.
         var side = dx < 0 ? -RADIUS : RADIUS;
-        var goes = free(x + dx + side, y - RADIUS) && free(x + dx + side, y + RADIUS);
+        // Without ledges to come down from, wherever the player already reaches is free.
+        var even = level.flat || level.tall;
+        var goes = even && (x + dx + side).toNumber() == (x + side).toNumber() || free(x + dx + side, y - RADIUS) && free(x + dx + side, y + RADIUS);
         if (goes) { x += dx; }
         side = dy < 0 ? -RADIUS : RADIUS;
-        if (free(x - RADIUS, y + dy + side) && free(x + RADIUS, y + dy + side)) {
+        if (even && (y + dy + side).toNumber() == (y + side).toNumber() || free(x - RADIUS, y + dy + side) && free(x + RADIUS, y + dy + side)) {
             y += dy;
         } else {
             goes = false;
         }
         if (level.flat) { return; }
         if (!goes) { shove(t); }
-        var foot = level.height(x, y);
+        var foot = level.height(x, y, z);
         // Up a ramp at once, and off a ledge at the speed of a short fall.
         z = z - FALL_SPEED * t > foot ? z - FALL_SPEED * t : foot;
     }
@@ -686,33 +725,52 @@ class World {
 
     // Whether the player's side can be at a place: not in a wall, nor over a floor too high to step on to, nor across a ramp's low wall.
     private function fits(cx as Float, cy as Float) as Boolean {
-        if (!floorAt(cx, cy) || level.height(cx, cy) > z + STEP_UP) { return false; }
+        if (level.tall) {
+            var cell = level.cellAt(cx, cy, z);
+            // On the gallery, or at the head of the steps, whatever has no floor up there has a railing.
+            if (cell < CELLS && level.cells[cell] != CELL_RAMP && z > level.raised - STEP_UP) { return false; }
+        }
+        if (!floorAt(cx, cy) || level.height(cx, cy, z) > z + STEP_UP) { return false; }
         var row = cy.toNumber() * LEVEL_WIDE;
         return !level.fenced(row + x.toNumber(), row + cx.toNumber());
     }
 
-    function canSlide(fromX as Float, fromY as Float, toX as Float, toY as Float) as Boolean {
+    function canSlide(fromX as Float, fromY as Float, toX as Float, toY as Float, up as Float) as Boolean {
         if (!floorAt(toX, toY)) { return false; }
-        var from = fromY.toNumber() * LEVEL_WIDE + fromX.toNumber();
-        var to = toY.toNumber() * LEVEL_WIDE + toX.toNumber();
+        var from = level.cellAt(fromX, fromY, up);
+        var to = level.cellAt(toX, toY, up);
+        if (level.tall && from != to && (level.beside(from, 0) != to && level.beside(from, 1) != to && level.beside(from, 2) != to && level.beside(from, 3) != to)) { return false; }
         return from == to || level.leads(from, to);
     }
 
     private function fly(t as Float) as Void {
+        var far = SHOT_SPEED * t;
+        var chest = z + CHEST;
         for (var i = shots.size() - 1; i >= 0; i--) {
             var shot = shots[i];
-            shot.x += shot.dx * SHOT_SPEED * t;
-            shot.y += shot.dy * SHOT_SPEED * t;
-            shot.z += shot.dz * SHOT_SPEED * t;
-            var dx = shot.x - x;
-            var dy = shot.y - y;
-            if (dx * dx + dy * dy < SHOT_REACH * SHOT_REACH && (shot.z - z - CHEST).abs() < TALL_REACH) {
+            var wasX = shot.x;
+            var wasY = shot.y;
+            var wasZ = shot.z;
+            var toX = wasX + shot.dx * far;
+            var toY = wasY + shot.dy * far;
+            var toZ = wasZ + shot.dz * far;
+            shot.x = toX;
+            shot.y = toY;
+            shot.z = toZ;
+            if (level.tall && !level.open(wasZ, toX, toY, toZ)) {
+                shots.remove(shot);
+                continue;
+            }
+            var dx = toX - x;
+            var dy = toY - y;
+            if (dx * dx + dy * dy < SHOT_REACH * SHOT_REACH && (toZ - chest).abs() < TALL_REACH) {
                 hurt(SHOT_HURTS);
                 shots.remove(shot);
                 continue;
             }
-            var what = level.cells[shot.y.toNumber() * LEVEL_WIDE + shot.x.toNumber()];
-            if (what == CELL_SOLID || (what >= CELL_DOOR && doors[what - CELL_DOOR].open < DOOR_OPEN_ENOUGH) || (!level.flat && shot.z < RAISED && shot.z < level.height(shot.x, shot.y))) { shots.remove(shot); }
+            if (level.tall) { continue; }
+            var what = level.cells[toY.toNumber() * LEVEL_WIDE + toX.toNumber()];
+            if (what == CELL_SOLID || (what >= CELL_DOOR && doors[what - CELL_DOOR].open < DOOR_OPEN_ENOUGH) || (!level.flat && toZ < RAISED && toZ < level.height(toX, toY, 0.0))) { shots.remove(shot); }
         }
     }
 
@@ -744,7 +802,7 @@ class World {
     }
 
     private function tread(step as Number) as Void {
-        var what = level.cells[y.toNumber() * LEVEL_WIDE + x.toNumber()];
+        var what = level.cells[level.cellAt(x, y, z)];
         mGoo = what == CELL_GOO ? mGoo - step : 0;
         if (mGoo < 0) {
             mGoo = GOO_MS;

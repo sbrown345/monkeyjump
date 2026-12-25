@@ -22,6 +22,7 @@ const CLOSE_LIT_PIXELS = 60;
 // How wide a slice may be of a wall that runs past the player with a lantern, and how many it may take.
 const FADE_PIXELS = 100;
 const MOST_FADES = 3;
+const HALL_GLIMMER = 0xC89078;
 const SLIVER = 0.5;
 const NARROWEST = 0.05;
 // e to the power of STEP, and of half of it.
@@ -55,18 +56,14 @@ class Walls {
     private var mHigh as Number;
     // By size, then part, in one row.
     private var mPictures as Array<Array<Graphics.BufferedBitmap> > = [] as Array<Array<Graphics.BufferedBitmap> >;
-    private var mTall as Array<Number> = [] as Array<Number>;
     private var mEyeRow as Array<Float> = [] as Array<Float>;
     // The height on the screen of one row of the picture, one square away and halved.
     private var mUnit as Array<Float> = [] as Array<Float>;
-    private var mReach as Array<Float> = [] as Array<Float>;
-    private var mWide as Array<Number> = SHEET_WIDE;
+    // The same and more for `face`, together as the watch takes longer to read a field than to work out a wall. Without the largest pictures or the smallest it has the middle ones.
+    private var mSheets as Array<Array> = [] as Array<Array>;
     private var mSlants as Array<Float>;
     private var mTints as Array<Number>;
     private var mDim as Array<Number> = [] as Array<Number>;
-    // The way along a wall from its left end to its right one, by the squares it is long, then the side of a square it is on.
-    private var mAcrosses as Array<Float> = [] as Array<Float>;
-    private var mAlongs as Array<Float> = [] as Array<Float>;
     private var mLights as Lights;
     private var mLitTall as Array<Number> = [] as Array<Number>;
     private var mShineMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
@@ -78,6 +75,8 @@ class Walls {
     var crack as Number;
     var lantern as Lantern?;
     var stairs as Stairs?;
+    // What the steps are lit by: the lantern, or in a hall as if there was one.
+    var glimmer as Lantern?;
     private var mRail as Number;
     private var mMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mPlainLook as { :transform as Graphics.AffineTransform, :tintColor as Graphics.ColorType, :filterMode as Graphics.FilterMode };
@@ -96,8 +95,9 @@ class Walls {
         door = level.parts.indexOf(DOOR_PART);
         crack = level.parts.indexOf(CRACK_PART);
         mRail = level.parts.indexOf(RAIL_PART);
-        if (level.cellar) { stairs = new Stairs(kit, level.ramp); }
         lantern = level.cellar ? new Lantern(level.lantern) : null;
+        glimmer = level.tall ? new Lantern(HALL_GLIMMER) : lantern;
+        if (glimmer != null) { stairs = new Stairs(kit, level); }
         mTints = level.tints;
         for (var i = 0; i < mTints.size(); i++) { mDim.add(dimmed(mTints[i], DARK_PART)); }
         for (var size = 0; size < SHEET_WIDE.size(); size++) {
@@ -105,11 +105,16 @@ class Walls {
                 var p = level.parts[i];
                 var tall = SHEET_TALL[size][p];
                 mPictures.add(kit.pictures[size][p]);
-                mTall.add(tall);
                 mEyeRow.add((tall * (TALLNESS[p] - EYE) / TALLNESS[p]).toFloat());
                 mUnit.add(focal * TALLNESS[p] / tall / 2);
-                mReach.add(focal * TALLNESS[p]);
             }
+        }
+        for (var i = 0; i < SHEET_WIDE.size() * mParts; i++) {
+            var which = mPictures[i].size() > 0 ? i : mParts + i % mParts;
+            var size = which / mParts;
+            var p = level.parts[i % mParts];
+            // The top of a hall's walls is too dark to show a step.
+            mSheets.add([mPictures[which], SHEET_TALL[size][p], mUnit[which], mEyeRow[which], focal * (level.tall && TALLNESS[p] > WALL ? WALL : TALLNESS[p]), SHEET_WIDE[size], size == 0]);
         }
         for (var i = 0; i < mParts; i++) {
             mShines.add(kit.lit[level.parts[i]]);
@@ -125,24 +130,26 @@ class Walls {
         slices = 0;
         lightPictures = 0;
         mTints = dark ? mDim : level.tints;
-        var s = sin;
-        var c = cos;
-        if (lantern != null) {
-            mAcrosses = [0, 0, 0, 0, c, -c, s, -s, 2 * c, -2 * c, 2 * s, -2 * s, 3 * c, -3 * c, 3 * s, -3 * s] as Array<Float>;
-            mAlongs = [0, 0, 0, 0, s, -s, -c, c, 2 * s, -2 * s, -2 * c, 2 * c, 3 * s, -3 * s, -3 * c, 3 * c] as Array<Float>;
-        } else {
-            mAcrosses = [0, 0, 0, 0, c, -c, s, -s, 2 * c, -2 * c, 2 * s, -2 * s] as Array<Float>;
-            mAlongs = [0, 0, 0, 0, s, -s, -c, c, 2 * s, -2 * s, -2 * c, 2 * c] as Array<Float>;
-        }
     }
 
     // Draws the walls from `first` to `end` of a book. `ajar` has bit 0 set, and a bit more for each door that lets anything through. The cast stands among the walls, and those in it with a rank above `last` are drawn too.
     function draw(dc as Graphics.Dc, book as Array<Number>, first as Number, end as Number, ajar as Number, cast as Cast, last as Number) as Void {
+        if (first >= end && cast.next <= last) { return; }
         var faceOf = level.walls;
         var lights = mLights;
         var flips = flip;
         // Shots light the water by their pools alone, as each wall's share would take up to 5 ms.
         var reachesAhead = flips > 0 && lights.many > 0 ? lights.reachesAhead : -1.0;
+        var west = 0.0;
+        var south = 0.0;
+        var east = 0.0;
+        var north = 0.0;
+        if (reachesAhead > 0) {
+            west = lights.west;
+            south = lights.south;
+            east = lights.east;
+            north = lights.north;
+        }
         var wholeFrom = flips > 0 ? WHOLE_FROM : WATER_WHOLE_FROM;
         var tints = mTints;
         var next = cast.next;
@@ -159,10 +166,6 @@ class Walls {
         var eyeRows = mEyeRow;
         var plainLook = mPlainLook;
         var matrix = mMatrix;
-        var middleWide = mWide[1];
-        var smallWide = mWide[2];
-        var acrosses = mAcrosses;
-        var alongs = mAlongs;
         var glows = null as Array<Number>?;
         var glowScale = 0.0;
         var glowLast = 0;
@@ -175,6 +178,7 @@ class Walls {
         var cuts = 0;
         // How much higher than in the pictures a wall is, one square away on the screen.
         var below = (EYE - flips * eye) * scale * flips;
+        var half = flips * scale / 2;
         for (var i = first; i < end; i++) {
             var f = book[i];
             if ((f >> 20 & ajar) == 0) { continue; }
@@ -188,9 +192,14 @@ class Walls {
             var dy = (f >> 5 & 31) - py;
             var x0 = dx * c - dy * s;
             var z0 = dx * s + dy * c;
-            var run = f >> 10 & 15;
-            var ax = acrosses[run];
-            var az = alongs[run];
+            var run = f >> 10 & 3;
+            var ax = run == 0 ? c : run == 1 ? -c : run == 2 ? s : -s;
+            var az = run == 0 ? s : run == 1 ? -s : run == 2 ? -c : c;
+            var long = f >> 12 & 3;
+            if (long > 1) {
+                ax *= long;
+                az *= long;
+            }
             var x1 = x0 + ax;
             var z1 = z0 + az;
             // The picture's sides are 45 degrees out.
@@ -209,10 +218,11 @@ class Walls {
                 fog = ((z0 < z1 ? z0 : z1) * glowScale).toNumber();
                 tint = glows[fog < 0 ? 0 : fog > glowLast ? glowLast : fog];
             }
-            var lift = below + (f >> 23) * flips * scale / 2;
+            var lift = below + (f >> 23) * half;
             var lit = false;
-            if (z < reachesAhead) {
-                var how = lights.face(f & 31, f >> 5 & 31, run & 3, run >> 2);
+            // The wall is `long` squares one way or the other from here.
+            if (z < reachesAhead && (f & 31) - long < east && (f & 31) + long > west && (f >> 5 & 31) - long < north && (f >> 5 & 31) + long > south) {
+                var how = lights.face(f & 31, f >> 5 & 31, run, long);
                 lit = how == RELIEF_WALL && z < lights.reliefTo;
                 if (how != UNLIT_WALL && !lit) { tint = lights.whole(tint); }
             }
@@ -238,7 +248,7 @@ class Walls {
                     }
                     if (to - from < 0.004) { continue; }
                 }
-                cuts += face(dc, f >> 14 & 15, x0, z0, ax, az, from, to, tint, lit, lift, run >> 2, flips) - 1;
+                cuts += face(dc, f >> 14 & 15, x0, z0, ax, az, from, to, tint, lit, lift, long, flips) - 1;
                 plains++;
                 continue;
             }
@@ -251,8 +261,9 @@ class Walls {
                 ratio = z0 / z1;
                 k = ratio < SLANT_HALF * SLANT ? -1 : ratio < SLANT_HALF * SLANT * SLANT ? -2 : ratio < SLANT_HALF * SLANT * SLANT * SLANT ? -3 : -4;
             }
-            var small = z0 > FAR_FROM && z1 > FAR_FROM;
-            var wide = small ? smallWide : middleWide;
+            // Three squares would be too coarse in the smallest pictures.
+            var small = z0 > FAR_FROM && z1 > FAR_FROM && (long < 3 || glows != null);
+            var wide = small ? SMALL_WIDE : MIDDLE_WIDE;
             var which = (small ? parts + parts : parts) + (f >> 14 & 15);
             var slant = slants[k + MOST];
             var sx = scale + scale * x0 / z0;
@@ -275,10 +286,9 @@ class Walls {
 
     private function leaf(dc as Graphics.Dc, cast as Cast) as Number {
         var at = cast.leaf as Array<Float>;
-        var door_ = cast.ajar as Door;
         cast.leaf = null;
         faces++;
-        return face(dc, door_.kind == CRACK ? crack : door, at[0], at[1], at[2], at[3], at[4], at[5], cast.doorTint(), cast.doorLit, (EYE - eye + door_.z) * focal, 1, 1.0);
+        return face(dc, (cast.ajar as Door).kind == CRACK ? crack : door, at[0], at[1], at[2], at[3], at[4], at[5], cast.doorTint(), cast.doorLit, (EYE - eye + (cast.ajar as Door).z) * focal, 1, 1.0);
     }
 
     // Finds a wall anywhere, running along the way `side` faces, of which only part `from` to part `to` is there: what `face` needs to know of it, or null if it isn't in view.
@@ -287,8 +297,12 @@ class Walls {
         var dy = foot - y;
         var x0 = dx * cos - dy * sin;
         var z0 = dx * sin + dy * cos;
-        var ax = mAcrosses[4 + side];
-        var az = mAlongs[4 + side];
+        var ax = side < 2 ? cos : sin;
+        var az = side < 2 ? sin : -cos;
+        if (side % 2 == 1) {
+            ax = -ax;
+            az = -az;
+        }
         var in0 = x0 + z0;
         var turn = ax + az;
         var cut = turn == 0 ? 0.0 : -in0 / turn;
@@ -321,12 +335,7 @@ class Walls {
         // The light pictures have only every other slant.
         if (lit && k % 2 != 0) { k += slope > k * STEP && k < MOST ? 1 : -1; }
         var nearest = za < zb ? za : zb;
-        var size = nearest > FAR_FROM ? 2 : nearest > MIDDLE_FROM ? 1 : 0;
-        var which = size * mParts + part;
-        if (size == 0 && mPictures[which].size() == 0) {
-            size = 1;
-            which += mParts;
-        }
+        var sheet = mSheets[(nearest > FAR_FROM ? 2 : nearest > MIDDLE_FROM ? 1 : 0) * mParts + part];
         var slant = mSlants[k + MOST];
         var bend = 1 - 1 / slant;
         // Where the ends of the part lie in the picture.
@@ -339,7 +348,7 @@ class Walls {
         // The picture's own slope over that stretch, against the wall's true one.
         var off = slope - (whole ? k * STEP : Math.ln((1 - s0 * bend) / (1 - s1 * bend)).toFloat());
         if (off < 0) { off = -off; }
-        var reach = mReach[which] / nearest;
+        var reach = (sheet[4] as Float) / nearest;
         if (reach > mHigh) { reach = mHigh; }
         var many = (off * reach / (lit ? 8 * WRONG_ROWS : 4 * WRONG_ROWS)).toNumber() + 1;
         if (many > MOST_SLICES) { many = MOST_SLICES; }
@@ -358,7 +367,7 @@ class Walls {
         } else if (lit && lantern != null) {
             falls = FALL;
         }
-        var glows = [] as Array<Number>;
+        var glows = null as Array<Number>?;
         var glowScale = 0.0;
         var glowLast = 0;
         if (glow != null) {
@@ -370,25 +379,22 @@ class Walls {
             if (spread > many) { many = spread; }
         }
         // Seen almost along it, a wall is smeared anyway, so it gets no large picture, whose slices take the watch twice as long, and no relief.
-        if (size == 0 && smeared) {
-            size = 1;
-            which += mParts;
-        }
-        var picture = mPictures[which][k + MOST];
-        var wide = mWide[size];
+        if (smeared && sheet[6] as Boolean) { sheet = mSheets[mParts + part]; }
+        var picture = (sheet[0] as Array<Graphics.BufferedBitmap>)[k + MOST];
+        var wide = sheet[5] as Number;
         var first = (s0 * wide).toNumber();
         var last = Math.ceil(s1 * wide).toNumber();
         if (last > wide) { last = wide; }
         if (many > last - first) { many = last - first; }
         var least = slant < 1 ? slant : 1.0;
-        var unit = mUnit[which] / least * flip;
-        var eyeRow = mEyeRow[which];
+        var unit = (sheet[2] as Float) / least * flip;
+        var eyeRow = sheet[3] as Float;
         var look = mLook;
         look[:tintColor] = tint;
-        look[:bitmapHeight] = mTall[which];
+        look[:bitmapHeight] = sheet[1] as Number;
         var matrix = mMatrix;
         // The largest pictures lie seven to a sheet.
-        var column = size == 0 ? (k + MOST) % SHEET_SLANTS * wide : 0;
+        var column = sheet[6] as Boolean ? (k + MOST) % SHEET_SLANTS * wide : 0;
         var lights = null as Lights?;
         var shine = null as Strip?;
         var litLeft = null as Graphics.BufferedBitmap?;
@@ -404,7 +410,7 @@ class Walls {
             litLeft = shines[(k + MOST) / LIT_EVERY];
             litRight = shines[(k + MOST) / LIT_EVERY + LIT_SLANTS];
             litAcross = wide.toFloat() / LIT_WIDE;
-            litDown = mTall[which].toFloat() / mLitTall[part];
+            litDown = (sheet[1] as Number).toFloat() / mLitTall[part];
             shine[:bitmapHeight] = mLitTall[part];
         }
         // The view is as wide each way as it is far off.
@@ -445,7 +451,7 @@ class Walls {
             look[:bitmapWidth] = next - p;
             if (glow != null) {
                 var far = ((zt + zw) / 2 * Math.sqrt(least / ((zs + zv) / 2)) * glowScale).toNumber();
-                tint = glows[far > glowLast ? glowLast : far];
+                tint = (glows as Array<Number>)[far > glowLast ? glowLast : far];
                 look[:tintColor] = tint;
                 zw = zt;
                 zv = zs;

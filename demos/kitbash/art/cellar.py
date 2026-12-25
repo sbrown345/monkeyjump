@@ -87,24 +87,24 @@ def ashlar():
     P.box(0, 1, 0.72, 0.80, -0.035, 0.08, "pale", 0.015)
 
 
-def twice(build):
-    """Two squares of a wall in the width of one."""
+def in_a_row(build, times=2):
+    """Two squares of a wall, or more, in the width of one."""
     build()
     for o in list(bpy.data.objects):
-        if o.type == "MESH":
+        for i in range(1, times if o.type == "MESH" else 0):
             again = o.copy()
             again.data = o.data.copy()
-            again.matrix_world = Matrix.Translation((1, 0, 0)) @ o.matrix_world
+            again.matrix_world = Matrix.Translation((i, 0, 0)) @ o.matrix_world
             bpy.context.collection.objects.link(again)
-    P.squeezed()
+    P.squeezed(times)
 
 
 def vaults():
-    twice(vault)
+    in_a_row(vault)
 
 
 def ashlars():
-    twice(ashlar)
+    in_a_row(ashlar)
 
 
 def footing():

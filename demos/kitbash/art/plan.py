@@ -12,16 +12,23 @@ OUT = Path(__file__).resolve().parents[3] / "out" / "kitbash"
 PARTS = {"P": "panel", "S": "ribs", "M": "monitor", "V": "vent", "B": "brick", "T": "tank", "N": "rune", "c": "crate", "D": "door", "R": "door", "L": "door", "W": "bulwark", "F": "panel", "Q": "container", "K": "crack", "A": "vault", "E": "arch"}
 # Parts that a difference of heights puts up, and not a letter.
 CELLAR = ["vault", "arch", "ashlar", "footing", "flight", "rail", "vaults", "ashlars"]
-NAMES = [p for p in dict.fromkeys(PARTS.values()) if p not in CELLAR] + ["ledge", "girder", "lintel"] + CELLAR
+# Of a hall two storeys high: the wall over the lower one, the same with a window, the gallery's railing and the side of the steps up to it.
+HALL = ["nave", "lancet", "balusters", "flank", "naves", "runes", "railing", "cliff", "casement"]
+NAMES = [p for p in dict.fromkeys(PARTS.values()) if p not in CELLAR] + ["ledge", "girder", "lintel"] + CELLAR + HALL
 # Thin or high up, so they do without the largest pictures and the light ones. A level can name others as `coarse`, to save memory.
-SLIGHT = ("girder", "lintel", "vaults", "ashlars")
-# Two squares of one part in one picture, for where they are too far off to need two.
-PAIRS = {"vault": "vaults", "ashlar": "ashlars"}
+SLIGHT = ("girder", "lintel", "vaults", "ashlars", "flank", "naves", "runes", "railing", "cliff", "casement")
+# Some squares of one part in one picture, for where they are too far off to need one each.
+PAIRS = {"vault": ("vaults", 2), "ashlar": ("ashlars", 2), "nave": ("naves", 3), "rune": ("runes", 3), "balusters": ("railing", 3)}
+# In a hall also what is below and over the gallery's height, by the second.
+CLIFFS = {"nave": ("cliff", 3), "lancet": ("casement", 1)}
+# Three squares long, which is too coarse for the smallest pictures.
+LONG = ("flank", "naves", "runes", "railing", "cliff")
 # The app draws these itself, without pictures.
 DRAWN = ("rail",)
 # With holes in them, so they hide nothing. A flight's side has the shape of its steps, which hide what they do by themselves.
-OPEN = ("girder", "rail", "flight")
+OPEN = ("girder", "rail", "flight", "balusters", "railing", "flank")
 # `zones` says how high each square is. A space is a room, and _ the open yard, both at 0. ^ is open and U a room, both at RAISED. n is a ramp that rises to the north, or a flight of steps in a level with a `roof`.
+# A level with a `storey` has a second floor that high over some of the first. There a space is a square with a low ceiling and nothing over it, g one with the gallery over it, o one that is open to the top of the hall, and n the steps. `above` is the map of what is on the gallery. `windows` are the squares of wall with one over the gallery's height, `chains` the lamps that hang from the dark, and `beam` the light that falls from a window to a place on the floor.
 # A `roof` is one ceiling so high over all of it, and `lantern` the colour of the light that the player carries, which is then the only one but for the braziers.
 LEVELS = [
     dict(name="INTAKE", dim=(0.30, 0.32, 0.40), plates=(0.95, 0.93, 0.90), map="""
@@ -134,6 +141,53 @@ N.~~.....w...~rNNN
 Nah.rS...XS...hNNN
 NNNNNNNNNNNNNNNNNN
 """, lamps=[(1, 11, "white"), (5, 11, "white"), (12, 11, "red"), (16, 11, "white"), (9, 10, "red"), (3, 7, "white"), (8, 6, "red"), (14, 6, "white"), (16, 4, "red"), (6, 4, "red"), (9, 2, "red"), (12, 2, "white"), (2, 1, "white")]),
+    dict(name="THE HALL", dim=(0.30, 0.20, 0.21), plates=(0.95, 0.84, 0.80), storey=1.5, facing=0, map="""
+NNNNNNNNNNNNNNNNNN
+NNNNNNNNNNNNNNNNNN
+NNN.a.........hNNN
+NNN.........b..NNN
+NNN............NNN
+NNN............NNN
+NNN.....w......NNN
+NNN............NNN
+NNN............NNN
+NNN............NNN
+NNN...........rNNN
+NNNNNN.@.NNNNNNNNN
+NNNNNN...NNNNNNNNN
+NNNNNNNNNNNNNNNNNN
+""", zones="""
+                  
+                  
+   gggggggggggg   
+   gggggggggggg   
+   gggggggggggg   
+   nnoooooooogg   
+   nnoooooooogg   
+   nnoooooooogg   
+   oooooooooogg   
+   oooooooooogg   
+   oooooooooogg   
+                  
+                  
+                  
+""", above="""
+                  
+                  
+   ............   
+   .....d......   
+   ............   
+             ..   
+             ..   
+             d.   
+             ..   
+             ..   
+             hX   
+                  
+                  
+                  
+""", windows=[(x, 12) for x in range(6, 12)], chains=[(5.5, 4.5, 2.55), (11.0, 7.0, 2.55)], beam=(9.0, 12.0, 3.4, 8.5, 4.9),
+         lamps=[(4, 11, "red"), (9, 11, "red"), (14, 9, "red"), (14, 5, "red"), (7, 1, "white")]),
 ]
 WALLS = "PSMVBTNWFQAE"
 MONSTERS = "dbw"
@@ -142,7 +196,7 @@ ITEMS = "hakr"
 EYE = 0.64
 WALL = 1.5
 # A crate is as tall as the eye, so its top never shows.
-HEIGHTS = {"crate": EYE, "bulwark": 2.25, "ledge": 1.0, "girder": 1.0, "container": 1.0, "lintel": 0.75, "vault": 2.5, "vaults": 2.5, "arch": 2.5, "footing": 1.0, "flight": 1.0, "rail": 1.45}
+HEIGHTS = {"crate": EYE, "bulwark": 2.25, "ledge": 1.0, "girder": 1.0, "container": 1.0, "lintel": 0.75, "vault": 2.5, "vaults": 2.5, "arch": 2.5, "footing": 1.0, "flight": 1.0, "rail": 1.45, "nave": 2.5, "naves": 2.5, "lancet": 2.5, "balusters": EYE, "railing": EYE, "flank": 1.5, "cliff": 4.0, "casement": 4.0}
 # How much higher a raised square is, and how far up the wall behind the yard goes.
 RAISED = 1.0
 # A flight's steps, and the pictures that they are laid with, by their width and height.

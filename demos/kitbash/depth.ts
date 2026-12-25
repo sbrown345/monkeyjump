@@ -9,20 +9,22 @@ import { play } from "./state.ts";
 
 const [prg, levels = "0,1,2,3,4", folder = "", job] = process.argv.slice(2);
 const WIDE = 18, WORKERS = 6, HEADINGS = 16, SPOTS = [[0.5, 0.5], [0.22, 0.3], [0.8, 0.72]] as const, OPEN = [0, 0.5, 1];
-const EVERY_PIXELS = 2, RAISED = 1, RAISED_BIT = 512, RAMP = 5, STEPS = 6;
-// By their place in art/plan.py: the girder, the flight's side and its rail.
-const OPEN_PARTS = [13, 19, 20];
+const EVERY_PIXELS = 2, SKY_BIT = 256, RAISED_BIT = 512, RAMP = 5, AIR = 7, STEPS = 6;
+// In a hall the squares of its gallery come after those of its floor.
+const HIGH = 14, CELLS = WIDE * HIGH;
+// By their place in art/plan.py: the girder, the flight's side and its rail, and a hall's railing and the side of its steps.
+const OPEN_PARTS = [13, 19, 20, 25, 26, 29];
 // Walls are rounded to pixels and slants, and a thing is flat but stands for something round.
 const SURFACE_SLACK = 0.2, THING_SLACK = 0.5, SLACK_PART = 0.05;
 const CRATE = 4, EDGE_SAMPLES = 3;
 const MARK = 0xffff00ff, WORST = 12, MOST_WRONG_PART = 0.0005;
 
-interface Flight { west: number; east: number; foot: number; head: number }
+interface Flight { west: number; east: number; foot: number; head: number; high: number }
 interface Eye { x: number; y: number; z: number; sin: number; cos: number }
 
 // How far along a ray, to `u` and `v` on the screen, some of a flight's steps are first met: by a front, a top or the flight's open east side.
-function meets({ west, east, foot, head }: Flight, eye: Eye, u: number, v: number, first = 0, end = STEPS): number {
-  const dx = eye.sin + u * eye.cos, dy = eye.cos - u * eye.sin, rise = RAISED / STEPS, run = (head - foot) / STEPS;
+function meets({ west, east, foot, head, high }: Flight, eye: Eye, u: number, v: number, first = 0, end = STEPS): number {
+  const dx = eye.sin + u * eye.cos, dy = eye.cos - u * eye.sin, rise = high / STEPS, run = (head - foot) / STEPS;
   let near = Infinity;
   const test = (z: number, fits: (x: number, y: number, h: number) => boolean) => {
     if (z > 0.1 && z < near && fits(eye.x + dx * z, eye.y + dy * z, eye.z - v * z)) near = z;
@@ -46,6 +48,8 @@ function open(level: string) {
   session.run("wait 4s");
   const sees = resolvePath(sim, "view.world.level.sees") as (number[] | null)[], cells = resolvePath(sim, "view.world.level.cells") as number[];
   const lay = resolvePath(sim, "view.world.level.lay") as number[], ramp = resolvePath(sim, "view.world.level.ramp") as number[];
+  const tall = resolvePath(sim, "view.world.level.tall") === true, raised = (resolvePath(sim, "view.world.level.raised") as MFloat).v;
+  const row = (i: number) => Math.floor(i / WIDE) % HIGH;
   const squares = sees.flatMap((seen, i) => (seen ? [i] : []));
   const many = Object.fromEntries(["monsters", "barrels", "items", "doors"].map((kind) => [kind, (resolvePath(sim, `view.world.${kind}`) as Value[]).length]));
   const put = (path: string, value: number) => setPath(sim, `view.world.${path}`, value.toFixed(4));
@@ -55,14 +59,16 @@ function open(level: string) {
     let dice = seed * 7919 + 17;
     const chance = () => (dice = (dice * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
     const [x, y] = at.split(" ").map(Number) as [number, number], here = Math.floor(y) * WIDE + Math.floor(x);
-    const near = squares.filter((i) => i !== here && (sees[here]![i >> 5]! >> (i & 31)) & 1 && Math.hypot((i % WIDE) + 0.5 - x, Math.floor(i / WIDE) + 0.5 - y) < 6.5);
-    const cell = () => near[Math.floor(chance() * near.length)] ?? here;
+    const near = squares.filter((i) => i !== here && (sees[here]![i >> 5]! >> (i & 31)) & 1 && Math.hypot((i % WIDE) + 0.5 - x, row(i) + 0.5 - (y % HIGH)) < 6.5);
+    // The game counts the steps of a hall to its floor alone, and the squares seen from their upper half to the gallery too.
+    const onFloor = (i: number) => (cells[i % CELLS] === RAMP ? i % CELLS : i);
+    const cell = () => onFloor(near[Math.floor(chance() * near.length)] ?? here);
     session.run(`call view.hold ${at} ${OPEN[seed % OPEN.length]!.toFixed(1)}; call view.hang 0.0 2.0 false; call view.hang 0.0 2.0 true; call view.loose 1.0 false; call view.loose 1.0 true`);
     const place = (thing: string, i: number, off: number, height: "z" | "height", up: number) => {
-      const px = (i % WIDE) + 0.5 + (chance() - 0.5) * off, py = Math.floor(i / WIDE) + 0.5 + (chance() - 0.5) * off;
+      const px = (i % WIDE) + 0.5 + (chance() - 0.5) * off, py = row(i) + 0.5 + (chance() - 0.5) * off;
       put(`${thing}.x`, px);
       put(`${thing}.y`, py);
-      const stands = cells[i] === RAMP ? ((py - ramp[1]!) * RAISED) / (ramp[3]! - ramp[1]!) : lay[i]! & RAISED_BIT ? RAISED : 0;
+      const stands = cells[i % CELLS] === RAMP ? ((py - ramp[1]!) * raised) / (ramp[3]! - ramp[1]!) : (tall ? i >= CELLS : lay[i]! & RAISED_BIT) ? raised : 0;
       put(`${thing}.${height}`, stands + up);
       return i;
     };
@@ -83,9 +89,9 @@ function open(level: string) {
 
 // The steps in the place of a ramp, in a level that has them.
 function flightOf(sim: Simulator): Flight | null {
-  if (resolvePath(sim, "view.world.level.cellar") !== true) return null;
+  if (resolvePath(sim, "view.world.level.cellar") !== true && resolvePath(sim, "view.world.level.tall") !== true) return null;
   const [west, foot, east, head] = resolvePath(sim, "view.world.level.ramp") as [number, number, number, number];
-  return { west, east, foot, head };
+  return { west, east, foot, head, high: (resolvePath(sim, "view.world.level.raised") as MFloat).v };
 }
 
 // Keeps, for each pixel, how far off what is painted there is, how near the nearest thing painted there was, and which they were.
@@ -153,6 +159,7 @@ class Depths {
     const fn = frame.fn.name.replace(/^<.*<>|>$/g, ""), of = frame.fn.owner?.name ?? "";
     if (of === "Stairs") {
       const flight = flightOf(this.sim)!;
+      if (fn === "post") return ["the rail", () => number("z")];
       if (fn === "rail") return ["the rail", (u) => Math.max(0, (flight.east - eye.x) / (eye.sin + u * eye.cos))];
       const i = scope.has("i") ? number("i") : Number(callersI()), front = flight.foot + ((i + 0.5) * (flight.head - flight.foot)) / STEPS;
       return ["the steps", (u, v) => {
@@ -164,9 +171,10 @@ class Depths {
     if (of === "Strips" && fn === "lay") {
       const up = resolvePath(this.sim, "self.mUp", scope) === true, drop = number("drop");
       if (resolvePath(this.sim, "self.inWater", scope) === true) return ["a ceiling upside down", (_, v) => (v > 0 ? drop / v : Infinity)];
-      const name = up ? "a ceiling" : Math.abs(eye.z - drop - RAISED) < 0.01 ? "the raised floor" : "the low floor";
+      const name = up ? "a ceiling" : Math.abs(eye.z - drop - number("view.world.level.raised")) < 0.01 ? "the raised floor" : "the low floor";
       return [name, (_, v) => (up ? (v < 0 ? drop / -v : Infinity) : v > 0 ? drop / v : Infinity)];
     }
+    if (of === "Hall" && fn === "plain") return ["a ceiling", (_, v) => (v < 0 ? (number("view.world.level.raised") - eye.z) / -v : Infinity)];
     if (fn === "lean" || fn === "between") {
       const foot = (resolvePath(this.sim, "view.world.level.ramp") as number[])[1]!, rise = number("view.world.level.rise");
       return ["the ramp", (u, v) => { const z = (eye.z - (eye.y - foot) * rise) / (v + rise * (eye.cos - u * eye.sin)); return z > 0 ? z : Infinity; }];
@@ -226,8 +234,10 @@ class Depths {
       return { x: f & 31, y: (f >> 5) & 31, ax: ax! * long, ay: ay! * long, base, top: base + tallness[parts[(f >> 14) & 15]!]!, part: parts[(f >> 14) & 15]! };
     }).filter((f) => !OPEN_PARTS.includes(f.part));
     const roof = (resolvePath(sim, "view.world.level.roof") as MFloat).v, fires = resolvePath(sim, "view.world.level.flames") as number[][];
+    const raised = at("level.raised"), tall = resolvePath(sim, "view.world.level.tall") === true;
+    const isRaised = tall ? (cell: number) => cells[cell + CELLS]! > 0 && cells[cell + CELLS] !== AIR : (cell: number) => (lay[cell]! & RAISED_BIT) !== 0;
     const isWater = (cell: number) => flight !== null && cells[cell] === CRATE && !fires.some(([x, y]) => y! * WIDE + x! === cell);
-    const rise = ramp.length ? RAISED / (ramp[3]! - ramp[1]!) : 0;
+    const rise = ramp.length ? raised / (ramp[3]! - ramp[1]!) : 0;
     for (let x = 0; x < w; x += EVERY_PIXELS) {
       const u = (x + 0.5 - w / 2) / (w / 2), dx = sin + u * cos, dy = cos - u * sin;
       const walled = walls.flatMap((f) => {
@@ -240,9 +250,12 @@ class Depths {
         const cell = (z: number) => Math.floor(ey + dy * z) * WIDE + Math.floor(ex + dx * z);
         let near = hits.find((f) => ez - v * f.z > f.base + 0.04 && ez - v * f.z < f.top - 0.12)?.z ?? Infinity;
         if (v > 0) {
-          const low = ez / v, high = (ez - RAISED) / v;
+          const low = ez / v, high = (ez - raised) / v;
           if (low < near && cells[cell(low)]! > 0) near = low;
-          if (lay.length && high > 0 && high < near && lay[cell(high)]! & RAISED_BIT) near = high;
+          if (lay.length && high > 0 && high < near && isRaised(cell(high))) near = high;
+        } else if (tall && ez < raised) {
+          const over = (raised - ez) / -v, square = cell(over);
+          if (over < near && cells[square]! > 0 && (lay[square]! & (SKY_BIT | RAISED_BIT)) !== SKY_BIT) near = over;
         }
         if (flight) near = Math.min(near, meets(flight, eye, u, v));
         else if (rise) {
