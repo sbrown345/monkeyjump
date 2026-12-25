@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
@@ -9,6 +9,7 @@ import type { FrameRec } from "../src/sim/sim.ts";
 import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
 import { foldSmall, heapUse, pickedThings } from "../src/web/debug/heap.ts";
 import { pixelSize, readAppTabs } from "../src/web/debug/app-tabs.ts";
+import { buildConstants } from "../src/web/constants.ts";
 import { liveApp } from "../src/web/debug/live-app.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
 import { CODE, costsAgainst, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
@@ -20,7 +21,7 @@ import { Deck, screenHash } from "../src/web/tape.ts";
 import { MDict, MFloat, MLong, type Value } from "../src/vm/values.ts";
 import { sharedPrg } from "./fixtures.ts";
 
-const tmp = mkdtempSync(join(tmpdir(), "mj-devtools-test-"));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "mj-devtools-test-")));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
 let packed = "", info: AppInfo, prg = "";
 
@@ -260,4 +261,13 @@ module Sizes {
   expect(read("Sizes").WIDE).toBe(454);
   renameSync(join(app, "bin", "mir"), join(app, "bin", "gone"));
   expect(() => read("Sizes").WIDE).toThrow("the app's build has no .mir files");
+}, 120_000);
+
+test("the constants are there for an app opened through a linked folder", async () => {
+  const real = join(tmp, "linked-to"), link = join(tmp, "link");
+  cpSync(join(import.meta.dir, "..", "fixtures", "basic"), real, { recursive: true, filter: (path) => !/basic\/bin$/.test(path) });
+  symlinkSync(real, link);
+  const built = await buildAsync(link);
+  if (!built.ok) throw new Error(built.raw);
+  expect(buildConstants(built.prg, () => true)).toEqual({ found: [["globals/Util", "SCALE", "3"]] });
 }, 120_000);

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
@@ -15,7 +15,7 @@ import { Deck } from "../src/web/tape.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, ".."), TINKER = join(ROOT, "demos/tinker");
-const tmp = mkdtempSync(join(tmpdir(), "mj-companion-test-"));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "mj-companion-test-")));
 const phone = { routes: [] };
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 

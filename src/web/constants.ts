@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 export type Constant = [module: string, name: string, literal: string];
 export interface BuildConstants { found: Constant[]; wrong?: string }
 
+const OPENED_BY_REAL_PATH = "mir", OPENED_THROUGH_A_LINK = "external-mir";
 const REBUILD = "Build the app again with mj build, or give mj web --build";
 const TOKEN = /\bconst (\w+)(?: as [^=;]+)? = ("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^;]+);|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\bmodule (\w+) \{|[{}]/g;
 
@@ -18,10 +19,10 @@ export function constantsIn(mir: string): Constant[] {
 }
 
 export function buildConstants(prgFile: string | undefined, isOurs: (source: string) => boolean): BuildConstants {
-  const dir = prgFile && join(dirname(prgFile), "mir"), found: Constant[] = [], otherBuild: string[] = [];
+  const dirs = prgFile ? [OPENED_BY_REAL_PATH, OPENED_THROUGH_A_LINK].map((name) => join(dirname(prgFile), name)).filter((dir) => existsSync(dir)) : [], found: Constant[] = [], otherBuild: string[] = [];
   let used = 0;
-  for (const file of dir && existsSync(dir) ? readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".mir")).sort() : []) {
-    const path = join(dir!, file), mir = readFileSync(path, "utf8"), source = /@file = "([^"]+)"/.exec(mir)?.[1];
+  for (const [dir, file] of dirs.flatMap((dir) => readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".mir")).sort().map((f) => [dir, f] as const))) {
+    const path = join(dir, file), mir = readFileSync(path, "utf8"), source = /@file = "([^"]+)"/.exec(mir)?.[1];
     // monkeyc leaves the .mir of a source file that has since been deleted.
     if (!source || !existsSync(source) || !isOurs(source)) continue;
     used++;
