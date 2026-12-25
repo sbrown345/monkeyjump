@@ -470,6 +470,7 @@ describe("complications fixture", () => {
 
 describe("ANT between watches", () => {
   const lines = (s: Session) => s.sim.log.map((l) => l.text);
+  const gameLines = (s: Session) => lines(s).filter((l) => !/^(open|sent|missed|radio event) /.test(l));
 
   test("a peer redraw changes the right side of the recording while the first watch is idle", async () => {
     const prg = prgOf("demos/tictactoe");
@@ -508,13 +509,13 @@ describe("ANT between watches", () => {
     const guest = s.addPeer(prg);
     s.start();
     s.run("wait 500ms; press enter; 2: press down; wait 1s; tap 232 243; wait 600ms; 2: tap 163 174; wait 600ms; tap 301 174; wait 600ms; 2: tap 232 174; wait 600ms; tap 163 312; wait 600ms");
-    expect(lines(s)).toEqual(["hosting", "O joined", "X takes 4", "O takes 0", "X takes 2", "O takes 1", "X takes 6, X wins"]);
-    expect(lines(guest)).toEqual(["joining", "joined X", "O asks for 0", expect.stringMatching(/^on X's board after \d+ ms$/), "O asks for 1", expect.stringMatching(/^on X's board/)]);
+    expect(gameLines(s)).toEqual(["hosting", "O joined", "X takes 4", "O takes 0", "X takes 2", "O takes 1", "X takes 6, X wins"]);
+    expect(gameLines(guest)).toEqual(["joining", "joined X", "O asks for 0", expect.stringMatching(/^on X's board after \d+ ms$/), "O asks for 1", expect.stringMatching(/^on X's board/)]);
     const shot = s.groupScreenshot();
     expect(shot.w).toBeGreaterThan(2 * s.sim.profile.width);
     s.run("press back; wait 3s");
     expect(s.sim.exited).toBe(true);
-    expect(lines(guest).at(-1)).toBe("lost X, looking again");
+    expect(gameLines(guest).at(-1)).toBe("lost X, looking again");
     expect(guest.sim.crash).toBeNull();
   }, 60_000);
 
@@ -528,16 +529,16 @@ describe("ANT between watches", () => {
     s.sim.views.at(-1)!.view.f.set(s.sim.vm.idOf("mLinked"), false);
     guest.sim.invoke(guest.sim.views.at(-1)!.view, "onRadioEvent", [EVENT_TRANSFER_TX_FAILED]);
     s.run("wait 600ms");
-    expect(lines(s)).toEqual(["hosting", "O joined", "O joined"]);
+    expect(gameLines(s)).toEqual(["hosting", "O joined", "O joined"]);
   }, 60_000);
 
   test("a guest with no host gives up when its search times out", () => {
     const s = new Session(prgOf("demos/tictactoe"));
     s.start();
     s.run("wait 500ms; press down; wait 29s");
-    expect(lines(s)).toEqual(["joining"]);
+    expect(gameLines(s)).toEqual(["joining"]);
     s.run("wait 2s");
-    expect(lines(s)).toEqual(["joining", "no game found"]);
+    expect(gameLines(s)).toEqual(["joining", "no game found"]);
     expect(() => s.step("2: press down")).toThrow(/no watch 2/);
   }, 60_000);
 });

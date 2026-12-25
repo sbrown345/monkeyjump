@@ -24,6 +24,8 @@ class TicTacToeView extends WatchUi.View {
     var mPending as Number = -1;
     var mAskedMs as Number = 0;
     var mNote as String = "";
+    var mSent as Number = 0;
+    var mMissed as Number = 0;
 
     function initialize() {
         View.initialize();
@@ -103,8 +105,29 @@ class TicTacToeView extends WatchUi.View {
         mChannel.send([MSG_MOVE, mRound, mPending, 0, 0, 0, 0, 0], true);
     }
 
+    function logRadio(code as Number) as Void {
+        if (code == Ant.MSG_CODE_EVENT_TX) {
+            mSent++;
+            if (mSent == 1 || mSent % 100 == 0) {
+                log("sent " + mSent);
+            }
+        } else if (code == Ant.MSG_CODE_EVENT_RX_FAIL) {
+            mMissed++;
+            if (mMissed == 1 || mMissed % 20 == 0) {
+                log("missed " + mMissed);
+            }
+        } else {
+            log("radio event " + code);
+        }
+    }
+
     function onRadioEvent(code as Number) as Void {
-        if (code == Ant.MSG_CODE_EVENT_TRANSFER_TX_FAILED && mMe == O && mLinked) {
+        if (DIAGNOSTICS) {
+            logRadio(code);
+        }
+        if (code == Ant.MSG_CODE_EVENT_TX && mMe == X) {
+            broadcast();
+        } else if (code == Ant.MSG_CODE_EVENT_TRANSFER_TX_FAILED && mMe == O && mLinked) {
             log("send failed, again");
             if (mPending >= 0) {
                 sendMove();
@@ -119,7 +142,7 @@ class TicTacToeView extends WatchUi.View {
             mNote = "lost X, looking again";
             log(mNote);
         } else if (code == Ant.MSG_CODE_EVENT_CHANNEL_CLOSED && mMe == O && !mLinked) {
-            mChannel.open();
+            mChannel.openChannel();
         }
         WatchUi.requestUpdate();
     }

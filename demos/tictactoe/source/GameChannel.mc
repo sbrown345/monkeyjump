@@ -29,7 +29,11 @@ class GameChannel extends Ant.GenericChannel {
             :messagePeriod => PERIOD_4_HZ,
             :radioFrequency => FREQUENCY
         }));
-        GenericChannel.open();
+        openChannel();
+    }
+
+    function openChannel() as Void {
+        mView.log("open " + GenericChannel.open());
     }
 
     function send(payload as Array<Number>, acknowledged as Boolean) as Void {
