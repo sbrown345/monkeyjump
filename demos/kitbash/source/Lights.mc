@@ -18,9 +18,11 @@ const LAST_LIGHT = 1 / (SOFT + LIGHT_REACH * LIGHT_REACH);
 // In a hall, which has twice the walls of a room, a shot lights no farther than its light is plain to see.
 const HALL_SHOT_REACH = 2.6;
 const MOST_LIGHTS = 4;
-const AURA_PIXELS = 64;
+(:roomy) const AURA_PIXELS = 64;
+(:tight) const AURA_PIXELS = 40;
 // Farther out it is too faint to see, and takes the watch as long.
-const AURA_SHOWN = 54;
+(:roomy) const AURA_SHOWN = 54;
+(:tight) const AURA_SHOWN = 34;
 const AURA_LIGHT = 190;
 const FLAME_FLICKER_MS = 130;
 // Beside a rocket or its explosion, more lights than this can't be told apart.
@@ -29,15 +31,19 @@ const MOST_WITH_ROCKET = 2;
 const BIG_POOL_TO = 4.5;
 const GLOW_RINGS = 14;
 // The watch pads each row of a buffer to 32 pixels.
-const GLOW_WIDE = [320, 160, 64] as Array<Number>;
-const GLOW_TALL = [104, 50, 20] as Array<Number>;
+(:roomy) const GLOW_WIDE = [320, 160, 64] as Array<Number>;
+(:tight) const GLOW_WIDE = [128, 64, 40] as Array<Number>;
+(:roomy) const GLOW_TALL = [104, 50, 20] as Array<Number>;
+(:tight) const GLOW_TALL = [42, 20, 12] as Array<Number>;
 
 enum { MUZZLE_LIGHT, FIRE_LIGHT, COLD_LIGHT, ROCKET_LIGHT }
 const LIGHT_RED = [255, 255, 40, 225] as Array<Number>;
 const LIGHT_GREEN = [140, 70, 110, 60] as Array<Number>;
 const LIGHT_BLUE = [35, 10, 255, 255] as Array<Number>;
-const HALO_WIDE = [128, 96, 64] as Array<Number>;
-const FLASH_WIDE = 128;
+(:roomy) const HALO_WIDE = [128, 96, 64] as Array<Number>;
+(:tight) const HALO_WIDE = [64, 48, 32] as Array<Number>;
+(:roomy) const FLASH_WIDE = 128;
+(:tight) const FLASH_WIDE = 64;
 const FLASH_RINGS = 24;
 
 // A wall is lit in three parts: its flat surfaces, by how squarely the light falls on them, and whatever leans to its left or right end.

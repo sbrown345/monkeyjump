@@ -28,11 +28,14 @@
     "demos/floodlit/source/Touches.mc": 3,
     "demos/floodlit/state.ts": 2,
     "demos/floodlit/tools/sounds.ts": 2,
+    "demos/kitbash/art/fenix7x/bake.ts": 4,
+    "demos/kitbash/art/fenix7x/png.ts": 2,
     "demos/kitbash/depth.ts": 14,
     "demos/kitbash/held.ts": 2,
     "demos/kitbash/play.ts": 1,
     "demos/kitbash/source/App.mc": 43,
     "demos/kitbash/source/Baked.mc": 6,
+    "demos/kitbash/source/BakedTight.mc": 1,
     "demos/kitbash/source/Bot.mc": 2,
     "demos/kitbash/source/Cast.mc": 29,
     "demos/kitbash/source/Ground.mc": 25,
@@ -43,10 +46,10 @@
     "demos/kitbash/source/Lights.mc": 27,
     "demos/kitbash/source/Monster.mc": 11,
     "demos/kitbash/source/Screens.mc": 9,
-    "demos/kitbash/source/Sound.mc": 6,
+    "demos/kitbash/source/Sound.mc": 7,
     "demos/kitbash/source/Stairs.mc": 25,
     "demos/kitbash/source/Touch.mc": 3,
-    "demos/kitbash/source/Walls.mc": 34,
+    "demos/kitbash/source/Walls.mc": 102,
     "demos/kitbash/source/World.mc": 34,
     "demos/kitbash/state.ts": 1,
     "demos/kitbash/through.ts": 1,
@@ -418,5 +421,5 @@
     "tools/watch-main.ts": 1,
     "tools/watches.ts": 2
   },
-  "timings": 37
+  "timings": 39
 }

@@ -1401,10 +1401,12 @@ import Toybox.Lang;
 const EYE = {K.EYE};
 const WALL = {K.WALL};
 const TALLNESS = {json.dumps([float(K.height(p)) for p in NAMES])} as Array<Float>;
-const SHEET_WIDE = {json.dumps([w for w, _ in K.SIZES])} as Array<Number>;
-const MIDDLE_WIDE = {K.SIZES[1][0]};
-const SMALL_WIDE = {K.SIZES[2][0]};
-const SHEET_TALL = {json.dumps([[K.tall(p, h) for p in NAMES] for _, h in K.SIZES])} as Array<Array<Number> >;
+(:roomy) const PACKED = false;
+(:roomy) const PLANE_SHRINK = 1;
+(:roomy) const SHEET_WIDE = {json.dumps([w for w, _ in K.SIZES])} as Array<Number>;
+(:roomy) const MIDDLE_WIDE = {K.SIZES[1][0]};
+(:roomy) const SMALL_WIDE = {K.SIZES[2][0]};
+(:roomy) const SHEET_TALL = {json.dumps([[K.tall(p, h) for p in NAMES] for _, h in K.SIZES])} as Array<Array<Number> >;
 const LIT_WIDE = {K.LIT_SIZE[0]};
 const LIT_TALL = {json.dumps([K.tall(p, K.LIT_SIZE[1]) for p in NAMES])} as Array<Number>;
 const LIT_EVERY = {K.LIT_EVERY};
@@ -1428,18 +1430,18 @@ const GALLERY_EDGES = {json.dumps([round(e, 4) for e in GALLERY_EDGES])} as Arra
 const UNDER_EDGES = {json.dumps([round(e, 4) for e in UNDER_EDGES])} as Array<Float>;
 const FALL = {K.FALL};
 const STEPS = {K.STEPS};
-const TREAD_WIDE = {2 * K.TREAD[0]};
+(:roomy) const TREAD_WIDE = {2 * K.TREAD[0]};
 // How bright the picture is on the whole.
 const TREAD_LIGHT = {step("tread", *K.TREAD).clip(0, 1).mean():.2f};
-const TREAD_TALL = {K.TREAD[1]};
-const RISER_WIDE = {2 * K.RISER[0]};
-const RISER_TALL = {K.RISER[1]};
-const SKY_WIDE = {K.SKY[0]};
-const SKY_TALL = {K.SKY[1]};
+(:roomy) const TREAD_TALL = {K.TREAD[1]};
+(:roomy) const RISER_WIDE = {2 * K.RISER[0]};
+(:roomy) const RISER_TALL = {K.RISER[1]};
+(:roomy) const SKY_WIDE = {K.SKY[0]};
+(:roomy) const SKY_TALL = {K.SKY[1]};
 const FOGS = {FOGS};
 const SECTORS = {SECTORS};
-const SPRITE_WIDE = {json.dumps([w for w, _ in sizes])} as Array<Number>;
-const SPRITE_TALL = {json.dumps([h for _, h in sizes])} as Array<Number>;
+(:roomy) const SPRITE_WIDE = {json.dumps([w for w, _ in sizes])} as Array<Number>;
+(:roomy) const SPRITE_TALL = {json.dumps([h for _, h in sizes])} as Array<Number>;
 
 enum {{ {", ".join(f"SPRITE_{n.upper()}" for n in sprites)} }}
 
@@ -1451,6 +1453,7 @@ function sheets() as Array<ResourceId?> {{
 }}
 
 // For each part, what light from the left catches at every other slant, above the same for the right.
+(:roomy)
 function litSheets() as Array<ResourceId?> {{
     return [{shone}] as Array<ResourceId?>;
 }}

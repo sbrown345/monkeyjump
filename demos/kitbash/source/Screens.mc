@@ -12,13 +12,24 @@ const AMMO_COLOUR = 0xFFB830;
 const WEAK = 30;
 const ROCKET_COLOUR = 0xF088FF;
 const LAUNCHER_SCALE = 1.25;
-const DROPS = 230;
+(:roomy) const DROPS = 230;
+(:tight) const DROPS = 138;
 // How far from the lantern the gun is lit as.
 const IN_HAND = 0.8;
 const KICK_MS = 260.0;
-const KICK = 46;
+(:roomy) const KICK = 46;
+(:tight) const KICK = 28;
 const RELOAD_FROM_MS = 420;
-const RELOAD_DIP = 120;
+(:roomy) const RELOAD_DIP = 120;
+(:tight) const RELOAD_DIP = 72;
+(:roomy) const SWAY = 9;
+(:tight) const SWAY = 5;
+(:roomy) const BOB = 4;
+(:tight) const BOB = 2;
+(:roomy) const JOLT = 14;
+(:tight) const JOLT = 8;
+(:roomy) const HURT_WIDE = 26;
+(:tight) const HURT_WIDE = 16;
 const MOST_WORDS = 8;
 const WARDEN_BAR = 0.36;
 const BANNER_DOWN = 0.16;
@@ -126,8 +137,8 @@ class Screens {
         }
         if (w.hurtFor > 0) {
             dc.setColor(0xD01010, Graphics.COLOR_TRANSPARENT);
-            dc.setPenWidth(26);
-            dc.drawCircle(mWidth / 2, mHeight / 2, mWidth / 2 - 8);
+            dc.setPenWidth(HURT_WIDE);
+            dc.drawCircle(mWidth / 2, mHeight / 2, mWidth / 2 - HURT_WIDE / 3);
             dc.setPenWidth(1);
         }
     }
@@ -216,15 +227,15 @@ class Screens {
         var loaded = w.rockets > 0 && (since >= ROCKET_RELOAD_MS || reload > 0.5);
         var picture = loaded ? SPRITE_LAUNCHER1 : SPRITE_LAUNCHER0;
         var scale = LAUNCHER_SCALE * (1 + 0.14 * kick);
-        var sway = Math.sin(w.stride * 3.2).toFloat() * 9;
-        var dip = (Math.sin(w.stride * 6.4).toFloat() + 1) * 4 + drop + KICK * kick + RELOAD_DIP * Math.sin(reload * Math.PI).toFloat();
+        var sway = Math.sin(w.stride * 3.2).toFloat() * SWAY;
+        var dip = (Math.sin(w.stride * 6.4).toFloat() + 1) * BOB + drop + KICK * kick + RELOAD_DIP * Math.sin(reload * Math.PI).toFloat();
         mMatrix.setMatrix([scale, 0.0, mWidth * 0.53 + sway, 0.0, scale, mHeight * 0.6 + dip]);
         dc.drawBitmap2(0, 0, kit.sprites[picture], mLook);
     }
 
     private function gun(dc as Graphics.Dc, w as World, kit as Kit, drop as Float, lights as Lights) as Void {
-        var sway = Math.sin(w.stride * 3.2).toFloat() * 9;
-        var dip = (Math.sin(w.stride * 6.4).toFloat() + 1) * 4 + (w.flash > 0 ? 14 : 0) + drop;
+        var sway = Math.sin(w.stride * 3.2).toFloat() * SWAY;
+        var dip = (Math.sin(w.stride * 6.4).toFloat() + 1) * BOB + (w.flash > 0 ? JOLT : 0) + drop;
         var x = mWidth / 2 + sway - GUN_SCALE * SPRITE_WIDE[SPRITE_GUN] / 2;
         var y = mHeight - GUN_SCALE * SPRITE_TALL[SPRITE_GUN] * 0.8 + dip;
         if (w.flash > 0) { lights.flash(dc, mWidth / 2 + sway, y + 6); }

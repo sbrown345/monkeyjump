@@ -99,9 +99,9 @@ class Kit {
             }
             var size = i / SHEETS / TALLNESS.size();
             var part = i / SHEETS % TALLNESS.size();
-            if (size == 0) {
+            if (PACKED || size == 0) {
                 var sheet = whole(mSheets[i] as ResourceId);
-                for (var k = 0; k < SHEET_SLANTS; k++) { pictures[0][part].add(sheet); }
+                for (var k = 0; k < SHEET_SLANTS; k++) { pictures[size][part].add(sheet); }
             } else {
                 var sheet = WatchUi.loadResource(mSheets[i] as ResourceId) as WatchUi.BitmapResource;
                 var wide = SHEET_WIDE[size];

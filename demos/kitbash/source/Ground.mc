@@ -2,9 +2,12 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 
-const PLAN_WIDE = 240;
-const NEAR_ROWS = 96;
-const FAR_ROWS = 90;
+(:roomy) const PLAN_WIDE = 240;
+(:tight) const PLAN_WIDE = 128;
+(:roomy) const NEAR_ROWS = 96;
+(:tight) const NEAR_ROWS = 58;
+(:roomy) const FAR_ROWS = 90;
+(:tight) const FAR_ROWS = 54;
 const PLAN_TALL = NEAR_ROWS + FAR_ROWS;
 // How much nearer than its last strip a plan goes on, in squares.
 const PLAN_SPARE = 0.04;
@@ -45,9 +48,9 @@ class Plan {
     // Two that never show at once can share the picture they're turned into.
     function initialize(map as Graphics.BufferedBitmap, box as Array<Number>, edges_ as Array<Float>, high as Boolean, shared as Graphics.BufferedBitmap?) {
         mMap = map;
-        mPixels = box[2];
-        mLeft = box[0].toFloat() / mPixels;
-        mTop = box[1].toFloat() / mPixels;
+        mPixels = box[2] / PLANE_SHRINK;
+        mLeft = box[0].toFloat() / box[2];
+        mTop = box[1].toFloat() / box[2];
         edges = edges_;
         var strips = edges.size() - 1;
         var farthest = edges[0];

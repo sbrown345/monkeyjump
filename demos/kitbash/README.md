@@ -131,6 +131,17 @@ In a room of Intake, the floor and ceiling take about 17 ms of each frame. In th
 - Water lies flush with the low floor, and you can't wade in. It doesn't mirror items, the walls in it don't light up with a shot, and the edge of a bank is still stepped, most of all round the fire.
 - Floors, ceilings and monsters have no relief: a floor gets a pool of light, and a monster one tint.
 
+## On the fenix 7X (prototype)
+
+The same code builds for the fenix 7X. `art/fenix7x/bake.ts` shrinks the 9 Pro's pictures, dithers them to the 7X's 64 colours and writes `resources-fenix7x/` and `source/BakedTight.mc`. Run it again after `art/bake.py`. The `(:tight)` and `(:roomy)` annotations pick each watch's sizes. The 7X version has no light pictures, so a shot tints a whole wall, and it beeps instead of playing clips, starting with sound off.
+
+`mj` predicts 13 to 20 fps with the bot playing (firmware 22.06). **It hasn't run on a watch.**
+
+```sh
+bun demos/kitbash/art/fenix7x/bake.ts
+bun src/cli.ts build demos/kitbash --release --device fenix7x --out out/kitbash-7x.prg
+```
+
 ## Build
 
 ```sh

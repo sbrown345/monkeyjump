@@ -272,8 +272,21 @@ class Walls {
             down *= flips;
             plainLook[:tintColor] = tint;
             // A wall at another height is the same picture leaned, as 1 / depth is even along the screen.
-            matrix.setMatrix([(scale + scale * x1 / z1 - sx + SLIVER) / wide, 0.0, sx, lift * (1 / z0 - 1 / z1) / wide, down, eyeLevel - down * eyeRows[which] - lift / z0]);
-            dc.drawBitmap2(0, 0, pictures[which][k + MOST] as Graphics.BufferedBitmap, plainLook);
+            var across = (scale + scale * x1 / z1 - sx + SLIVER) / wide;
+            var lean = lift * (1 / z0 - 1 / z1) / wide;
+            if (PACKED) {
+                var column = (k + MOST) % SHEET_SLANTS * wide;
+                var look = mLook;
+                look[:bitmapX] = column;
+                look[:bitmapWidth] = wide;
+                look[:bitmapHeight] = mSheets[which][1] as Number;
+                look[:tintColor] = tint;
+                matrix.setMatrix([across, 0.0, sx - across * column, lean, down, eyeLevel - down * eyeRows[which] - lift / z0 - lean * column]);
+                dc.drawBitmap2(0, 0, pictures[which][k + MOST] as Graphics.BufferedBitmap, look);
+            } else {
+                matrix.setMatrix([across, 0.0, sx, lean, down, eyeLevel - down * eyeRows[which] - lift / z0]);
+                dc.drawBitmap2(0, 0, pictures[which][k + MOST] as Graphics.BufferedBitmap, plainLook);
+            }
             plains++;
         }
         while (next > last) {
@@ -394,7 +407,7 @@ class Walls {
         look[:bitmapHeight] = sheet[1] as Number;
         var matrix = mMatrix;
         // The largest pictures lie seven to a sheet.
-        var column = sheet[6] as Boolean ? (k + MOST) % SHEET_SLANTS * wide : 0;
+        var column = PACKED || sheet[6] as Boolean ? (k + MOST) % SHEET_SLANTS * wide : 0;
         var lights = null as Lights?;
         var shine = null as Strip?;
         var litLeft = null as Graphics.BufferedBitmap?;

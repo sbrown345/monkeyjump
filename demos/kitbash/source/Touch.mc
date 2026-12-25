@@ -6,7 +6,8 @@ import Toybox.WatchUi;
 const REST_MS = 90;
 const RISING_REST_MS = 260;
 const RISES = 6;
-const SWIPE_UP_PIXELS = 45;
+(:roomy) const SWIPE_UP_PIXELS = 45;
+(:tight) const SWIPE_UP_PIXELS = 27;
 const SWIPE_WITHIN_MS = 450;
 
 class Touch {

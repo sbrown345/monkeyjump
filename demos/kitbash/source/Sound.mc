@@ -1,4 +1,5 @@
 import Toybox.Application;
+import Toybox.Attention;
 import Toybox.Audio;
 import Toybox.Lang;
 import Toybox.System;
@@ -17,6 +18,7 @@ const REPEAT_REST_MS = 50;
 const WARM_MS = 1700;
 const SOUND_KEY = "sound";
 
+(:roomy)
 class Sound {
     var on as Boolean = true;
     private var mClips as Array<Audio.AudioResource>?;
@@ -70,6 +72,30 @@ class Sound {
         } catch (e) {
             mClips = null;
             mSilence = null;
+        }
+    }
+}
+
+// For a watch without a speaker: a beep for what matters most, and none until the player asks.
+(:tight)
+class Sound {
+    var on as Boolean = false;
+
+    function initialize() {}
+
+    function toggle() as Void {
+        on = !on;
+        step(CUE_PICKUP);
+    }
+
+    function step(cue as Number) as Void {
+        if (!on || !(Attention has :playTone)) { return; }
+        if (cue == CUE_SHOT || cue == CUE_DOOR || cue == CUE_LAUNCH) {
+            Attention.playTone(Attention.TONE_KEY);
+        } else if (cue == CUE_HURT || cue == CUE_LOCKED || cue == CUE_DEAD) {
+            Attention.playTone(Attention.TONE_ALERT_LO);
+        } else if (cue == CUE_PICKUP || cue == CUE_KEY || cue == CUE_ROCKETS || cue == CUE_CLEAR) {
+            Attention.playTone(Attention.TONE_ALERT_HI);
         }
     }
 }

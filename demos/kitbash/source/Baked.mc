@@ -4,10 +4,12 @@ import Toybox.Lang;
 const EYE = 0.64;
 const WALL = 1.5;
 const TALLNESS = [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.64, 1.5, 2.25, 1.0, 1.5, 1.0, 1.0, 0.75, 2.5, 2.5, 1.5, 1.0, 1.0, 1.45, 2.5, 1.5, 2.5, 2.5, 0.64, 1.5, 2.5, 1.5, 0.64, 4.0, 4.0] as Array<Float>;
-const SHEET_WIDE = [72, 48, 24] as Array<Number>;
-const MIDDLE_WIDE = 48;
-const SMALL_WIDE = 24;
-const SHEET_TALL = [[120, 120, 120, 120, 120, 120, 120, 51, 120, 120, 80, 120, 80, 80, 60, 160, 160, 120, 80, 80, 116, 120, 120, 120, 120, 51, 120, 120, 120, 51, 120, 120], [80, 80, 80, 80, 80, 80, 80, 34, 80, 80, 53, 80, 53, 53, 40, 80, 80, 80, 53, 53, 77, 80, 80, 80, 80, 34, 80, 80, 80, 34, 80, 80], [40, 40, 40, 40, 40, 40, 40, 17, 40, 40, 27, 40, 27, 27, 20, 40, 40, 40, 27, 27, 39, 40, 40, 40, 40, 17, 40, 40, 40, 17, 40, 40]] as Array<Array<Number> >;
+(:roomy) const PACKED = false;
+(:roomy) const PLANE_SHRINK = 1;
+(:roomy) const SHEET_WIDE = [72, 48, 24] as Array<Number>;
+(:roomy) const MIDDLE_WIDE = 48;
+(:roomy) const SMALL_WIDE = 24;
+(:roomy) const SHEET_TALL = [[120, 120, 120, 120, 120, 120, 120, 51, 120, 120, 80, 120, 80, 80, 60, 160, 160, 120, 80, 80, 116, 120, 120, 120, 120, 51, 120, 120, 120, 51, 120, 120], [80, 80, 80, 80, 80, 80, 80, 34, 80, 80, 53, 80, 53, 53, 40, 80, 80, 80, 53, 53, 77, 80, 80, 80, 80, 34, 80, 80, 80, 34, 80, 80], [40, 40, 40, 40, 40, 40, 40, 17, 40, 40, 27, 40, 27, 27, 20, 40, 40, 40, 27, 27, 39, 40, 40, 40, 40, 17, 40, 40, 40, 17, 40, 40]] as Array<Array<Number> >;
 const LIT_WIDE = 64;
 const LIT_TALL = [64, 64, 64, 64, 64, 64, 64, 27, 64, 64, 43, 64, 43, 43, 32, 64, 64, 64, 43, 43, 62, 64, 64, 64, 64, 27, 64, 64, 64, 27, 64, 64] as Array<Number>;
 const LIT_EVERY = 2;
@@ -31,18 +33,18 @@ const GALLERY_EDGES = [13.0, 7.8, 5.4832, 4.0221, 3.0156, 2.2914, 1.7566, 1.3513
 const UNDER_EDGES = [13.0, 8.7313, 6.557, 5.103, 4.0487, 3.2517, 2.6336, 2.1461, 1.7567, 1.4399, 1.1803, 0.9674, 0.86] as Array<Float>;
 const FALL = 0.62;
 const STEPS = 6;
-const TREAD_WIDE = 192;
+(:roomy) const TREAD_WIDE = 192;
 // How bright the picture is on the whole.
 const TREAD_LIGHT = 0.74;
-const TREAD_TALL = 32;
-const RISER_WIDE = 192;
-const RISER_TALL = 20;
-const SKY_WIDE = 1024;
-const SKY_TALL = 114;
+(:roomy) const TREAD_TALL = 32;
+(:roomy) const RISER_WIDE = 192;
+(:roomy) const RISER_TALL = 20;
+(:roomy) const SKY_WIDE = 1024;
+(:roomy) const SKY_TALL = 114;
 const FOGS = 8;
 const SECTORS = 16;
-const SPRITE_WIDE = [64, 64, 58, 58, 58, 88, 88, 36, 36, 24, 48, 110, 48, 128, 128, 64, 64, 64, 64, 96, 96, 96, 96, 96, 32, 72, 72, 72, 64] as Array<Number>;
-const SPRITE_TALL = [55, 55, 69, 69, 69, 75, 75, 32, 31, 36, 72, 220, 56, 186, 186, 73, 73, 27, 27, 96, 96, 96, 96, 96, 33, 126, 126, 126, 72] as Array<Number>;
+(:roomy) const SPRITE_WIDE = [64, 64, 58, 58, 58, 88, 88, 36, 36, 24, 48, 110, 48, 128, 128, 64, 64, 64, 64, 96, 96, 96, 96, 96, 32, 72, 72, 72, 64] as Array<Number>;
+(:roomy) const SPRITE_TALL = [55, 55, 69, 69, 69, 75, 75, 32, 31, 36, 72, 220, 56, 186, 186, 73, 73, 27, 27, 96, 96, 96, 96, 96, 33, 126, 126, 126, 72] as Array<Number>;
 
 enum { SPRITE_DRONE0, SPRITE_DRONE1, SPRITE_BRUTE0, SPRITE_BRUTE1, SPRITE_BRUTE2, SPRITE_WARDEN0, SPRITE_WARDEN1, SPRITE_HEALTH, SPRITE_AMMO, SPRITE_KEY, SPRITE_BARREL, SPRITE_GUN, SPRITE_ROCKETS, SPRITE_LAUNCHER0, SPRITE_LAUNCHER1, SPRITE_ROCKET0, SPRITE_ROCKET1, SPRITE_TURNED0, SPRITE_TURNED1, SPRITE_BOOM0, SPRITE_BOOM1, SPRITE_BOOM2, SPRITE_BOOM3, SPRITE_BOOM4, SPRITE_PUFF, SPRITE_BRAZIER0, SPRITE_BRAZIER1, SPRITE_BRAZIER2, SPRITE_LAMP }
 
@@ -149,6 +151,7 @@ function sheets() as Array<ResourceId?> {
 }
 
 // For each part, what light from the left catches at every other slant, above the same for the right.
+(:roomy)
 function litSheets() as Array<ResourceId?> {
     return [Rez.Drawables.panel_lit, Rez.Drawables.ribs_lit, Rez.Drawables.monitor_lit, Rez.Drawables.vent_lit, Rez.Drawables.brick_lit, Rez.Drawables.tank_lit, Rez.Drawables.rune_lit, Rez.Drawables.crate_lit, Rez.Drawables.door_lit, Rez.Drawables.bulwark_lit, Rez.Drawables.container_lit, Rez.Drawables.crack_lit, Rez.Drawables.ledge_lit, null, null, Rez.Drawables.vault_lit, Rez.Drawables.arch_lit, Rez.Drawables.ashlar_lit, Rez.Drawables.footing_lit, Rez.Drawables.flight_lit, null, null, null, Rez.Drawables.nave_lit, Rez.Drawables.lancet_lit, Rez.Drawables.balusters_lit, null, null, null, null, null, null] as Array<ResourceId?>;
 }
