@@ -114,7 +114,7 @@ class DragApp extends Application.AppBase {
 
 function delegateFor(handler as Number) as WatchUi.InputDelegate {
     if (handler == 1) { return new DragInputFull(); }
-    return new WatchUi.BehaviorDelegate();
+    return new DragInputNone();
 }
 
 class DragView extends WatchUi.View {
@@ -239,8 +239,24 @@ class DragView extends WatchUi.View {
     }
 }
 
+// The fenix 7X leaves the app on a swipe to the right, which a drag can look like, so only the BACK button may leave.
+class DragInputNone extends WatchUi.BehaviorDelegate {
+    function initialize() { BehaviorDelegate.initialize(); }
+    function onSwipe(e as WatchUi.SwipeEvent) as Boolean { return true; }
+    function onBack() as Boolean { return true; }
+    function onKeyReleased(e as WatchUi.KeyEvent) as Boolean { return leaveOnBack(e); }
+}
+
+function leaveOnBack(e as WatchUi.KeyEvent) as Boolean {
+    if (e.getKey() == WatchUi.KEY_ESC) { System.exit(); }
+    return true;
+}
+
 class DragInputFull extends WatchUi.InputDelegate {
     function initialize() { InputDelegate.initialize(); }
+    function onSwipe(e as WatchUi.SwipeEvent) as Boolean { return true; }
+    function onKey(e as WatchUi.KeyEvent) as Boolean { return true; }
+    function onKeyReleased(e as WatchUi.KeyEvent) as Boolean { return leaveOnBack(e); }
     function onDrag(e as WatchUi.DragEvent) as Boolean {
         var t0 = System.getTimer();
         var r = gRun;
