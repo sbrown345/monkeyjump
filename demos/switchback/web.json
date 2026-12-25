@@ -1,0 +1,7 @@
+{
+  "about": "Drive a mountain circuit at dusk against three rivals. You steer: the car turns for as long as you hold a side and goes where you point it.",
+  "controls": { "start": "Start / drive by itself", "up": "Gas, yours once pressed", "down": "Brake", "back": "Pause", "touch": "Hold a side to steer, the bottom to brake", "left": "Steer left", "right": "Steer right", "bottom": "Brake" },
+  "highlight": ["start", "bottom", "touch"],
+  "keys": { "a": "left", "d": "right", "s": "bottom", "down arrow": "bottom", "w": "up" },
+  "devtools": "devtools.js"
+}

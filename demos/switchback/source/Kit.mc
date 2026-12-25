@@ -1,0 +1,209 @@
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.WatchUi;
+
+typedef Picture as Graphics.BufferedBitmap;
+
+enum { LIGHT_TREES, LIGHT_BEAM, LIGHT_TAIL, LIGHT_TAIL_BRAKE, LIGHT_BRAKE, LIGHT_SWEEP, LIGHT_SHEEN }
+
+// One kind of flat square, photographed at many pairs of slants: how much farther its right side and its far side are.
+class Family {
+    var wide as Number;
+    var tall as Number;
+    // By cell of the table of slants: the nearest picture and the 12 numbers that lay it on four corners.
+    var shots as Array<Array> = [] as Array<Array>;
+    private var mMade as Array<Array> = [] as Array<Array>;
+    private var mFilled as Number = 0;
+
+    function initialize(i as Number, matrices as Array<Array<Float> >, table as Array<Number>) {
+        wide = FAMILY_WIDE[i];
+        tall = FAMILY_TALL[i];
+        for (var k = 0; k < matrices.size(); k++) {
+            var shot = [null] as Array;
+            shot.addAll(matrices[k] as Array);
+            mMade.add(shot);
+        }
+        for (var k = 0; k < table.size(); k++) { shots.add(mMade[table[k]]); }
+    }
+
+    // Returns whether every picture is in.
+    function fill(pictures as Array<Picture>) as Boolean {
+        for (var i = 0; i < pictures.size(); i++) {
+            mMade[mFilled][0] = pictures[i];
+            mFilled++;
+        }
+        return mFilled == mMade.size();
+    }
+}
+
+const LOOKUPS_A_TURN = 288;
+
+// One kind of wall at one size: most slants to a side, 1 / its picture's width, metres high, metres high / the picture's height, then a picture for each slant.
+typedef Panel as Array;
+
+// The photographs of one model, by size and then by how far it is turned to its own right, seen from behind.
+class Views {
+    // For each size: pixels a metre, where the nearest view for each part of a turn is (or null for a flat card), then picture, foot x and foot y of each view.
+    var shots as Array<Array> = [] as Array<Array>;
+    // The scale from which the large pictures serve.
+    var near as Float = 0.0;
+    var card as Boolean = true;
+    private var mSpecs as Array;
+
+    function initialize(specs as Array) {
+        mSpecs = specs;
+        if (specs.size() > 1) { near = 1.3 * ((specs[1] as Array)[0] as Numeric).toFloat(); }
+    }
+
+    function load(id as ResourceId) as Void {
+        var spec = mSpecs[shots.size()] as Array;
+        var rows = spec[1] as Array<Numeric>;
+        var sheet = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var made = [(spec[0] as Numeric).toFloat(), null] as Array;
+        var many = rows.size() / 7;
+        for (var i = 0; i < rows.size(); i += 7) {
+            var picture = Kit.blank(rows[i + 1] as Number, rows[i + 2] as Number);
+            picture.getDc().drawBitmap(-(rows[i + 5] as Number), -(rows[i + 6] as Number), sheet);
+            made.add(picture);
+            made.add(rows[i + 3].toFloat());
+            made.add(rows[i + 4].toFloat());
+        }
+        if (many > 1) {
+            card = false;
+            // Views run from 0 to half a turn, and their mirror images serve the other half.
+            var found = new [LOOKUPS_A_TURN + 1] as Array<Number>;
+            var at = 0;
+            for (var k = 0; k <= LOOKUPS_A_TURN / 2; k++) {
+                var turn = k * TURN / LOOKUPS_A_TURN;
+                while (at < many - 1 && rows[7 * at].toFloat() + rows[7 * at + 7].toFloat() < 2 * turn) { at++; }
+                found[LOOKUPS_A_TURN / 2 + k] = 2 + 3 * at;
+                found[LOOKUPS_A_TURN / 2 - k] = 2 + 3 * at;
+            }
+            made[1] = found;
+        }
+        shots.add(made);
+    }
+
+    // An arrow's mirror image points the other way, so the left half of a turn takes the mirror images of its twin.
+    function twin(other as Views) as Void {
+        for (var size = 0; size < shots.size(); size++) {
+            var mine = shots[size];
+            var found = mine[1] as Array<Number>?;
+            if (found == null) { continue; }
+            var from = other.shots[size];
+            var many = mine.size();
+            var shift = many - 2;
+            for (var i = 2; i < many; i++) { mine.add(from[i]); }
+            for (var k = 0; k < LOOKUPS_A_TURN / 2; k++) { found[k] += shift; }
+        }
+    }
+}
+
+// Every picture, copied to buffers, which the watch draws several times faster than resources.
+class Kit {
+    var families as Array<Family> = [] as Array<Family>;
+    // By size, then kind.
+    var walls as Array<Panel> = [] as Array<Panel>;
+    var views as Array<Views> = [] as Array<Views>;
+    var coupe as Coupe;
+    var ground as Picture?;
+    var sky as Picture?;
+    var valley as Picture?;
+    // The pictures of light, by LIGHT_.
+    var lights as Array<Picture> = [] as Array<Picture>;
+    var done as Number = 0;
+    private var mSheets as Array<ResourceId> = sheets();
+    private var mWalls as Array<ResourceId> = wallSheets();
+    private var mSprites as Array<ResourceId> = spriteSheets();
+    private var mLights as Array<ResourceId> = lightSheets();
+    private var mSpecs as Array;
+    private var mFamily as Number = 0;
+    private var mView as Number = 0;
+
+    function initialize(matrices as Array<Array<Array<Float> > >, tables as Array<Array<Number> >, specs as Array, cars as Array) {
+        mSpecs = specs;
+        coupe = new Coupe(cars);
+        for (var i = 0; i < specs.size(); i++) { views.add(new Views(specs[i] as Array)); }
+        for (var i = 0; i < FAMILY_WIDE.size(); i++) { families.add(new Family(i, matrices[i], tables[i])); }
+    }
+
+    function steps() as Number {
+        return coupe.sheets() + mSheets.size() + mWalls.size() + mSprites.size() + mLights.size() + 3;
+    }
+
+    function load() as Void {
+        var i = done;
+        // The largest first, while there is most room to decode them.
+        if (i < coupe.sheets()) {
+            coupe.load();
+            done++;
+            return;
+        }
+        i -= coupe.sheets();
+        done++;
+        if (i == 0) {
+            ground = whole(Rez.Drawables.ground);
+            return;
+        } else if (i == 1) {
+            sky = whole(Rez.Drawables.mountains);
+            return;
+        } else if (i == 2) {
+            valley = whole(Rez.Drawables.valley);
+            return;
+        }
+        i -= 3;
+        var last = mSheets.size() + mWalls.size() + mSprites.size();
+        if (i < mSheets.size()) {
+            var family = families[mFamily];
+            if (family.fill(cut(mSheets[i], family.wide, family.tall))) { mFamily++; }
+        } else if (i < mSheets.size() + mWalls.size()) {
+            i -= mSheets.size();
+            var high = WALL_HIGH[i % WALL_KINDS];
+            var pane = [WALL_SLANTS[i], 1.0 / WALL_WIDE[i], high, high / WALL_TALL[i]] as Panel;
+            pane.addAll(cut(mWalls[i], WALL_WIDE[i], WALL_TALL[i]) as Array);
+            walls.add(pane);
+        } else if (i < last) {
+            if (views[mView].shots.size() == (mSpecs[mView] as Array).size()) { mView++; }
+            views[mView].load(mSprites[i - mSheets.size() - mWalls.size()]);
+            if (i == last - 1) {
+                var left = views[ARROW_LEFT_VIEWS];
+                views[ARROW_VIEWS].twin(left);
+                left.twin(views[ARROW_VIEWS]);
+            }
+        } else {
+            i -= last;
+            lights.add(i == LIGHT_SHEEN ? soft(mLights[i]) : whole(mLights[i]));
+        }
+    }
+
+    private function cut(id as ResourceId, wide as Number, tall as Number) as Array<Picture> {
+        var sheet = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var made = [] as Array<Picture>;
+        for (var x = 0; x < sheet.getWidth(); x += wide) {
+            var picture = blank(wide, tall);
+            picture.getDc().drawBitmap(-x, 0, sheet);
+            made.add(picture);
+        }
+        return made;
+    }
+
+    static function blank(wide as Number, tall as Number) as Picture {
+        return Graphics.createBufferedBitmap({:width => wide, :height => tall, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Picture;
+    }
+
+    // Keeps every shade of see-through, at twice the memory.
+    static function soft(id as ResourceId) as Picture {
+        var from = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var out = Graphics.createBufferedBitmap({:width => from.getWidth(), :height => from.getHeight(), :alphaBlending => Graphics.ALPHA_BLENDING_FULL}).get() as Picture;
+        out.getDc().drawBitmap(0, 0, from);
+        return out;
+    }
+
+    static function whole(id as ResourceId) as Picture {
+        var from = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var out = blank(from.getWidth(), from.getHeight());
+        out.getDc().drawBitmap(0, 0, from);
+        return out;
+    }
+}

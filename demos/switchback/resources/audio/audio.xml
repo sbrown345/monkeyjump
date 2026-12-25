@@ -1,0 +1,40 @@
+<resources>
+    <audios>
+        <audio id="Rise0" filename="rise0.wav"/>
+        <audio id="Rise1" filename="rise1.wav"/>
+        <audio id="Rise2" filename="rise2.wav"/>
+        <audio id="Rise3" filename="rise3.wav"/>
+        <audio id="Rise4" filename="rise4.wav"/>
+        <audio id="Rise5" filename="rise5.wav"/>
+        <audio id="Hold0" filename="hold0.wav"/>
+        <audio id="Hold1" filename="hold1.wav"/>
+        <audio id="Hold2" filename="hold2.wav"/>
+        <audio id="Hold3" filename="hold3.wav"/>
+        <audio id="Hold4" filename="hold4.wav"/>
+        <audio id="Hold5" filename="hold5.wav"/>
+        <audio id="Fall0" filename="fall0.wav"/>
+        <audio id="Fall1" filename="fall1.wav"/>
+        <audio id="Fall2" filename="fall2.wav"/>
+        <audio id="Fall3" filename="fall3.wav"/>
+        <audio id="Fall4" filename="fall4.wav"/>
+        <audio id="Fall5" filename="fall5.wav"/>
+        <audio id="Skid0" filename="skid0.wav"/>
+        <audio id="Skid1" filename="skid1.wav"/>
+        <audio id="Skid2" filename="skid2.wav"/>
+        <audio id="Skid3" filename="skid3.wav"/>
+        <audio id="Skid4" filename="skid4.wav"/>
+        <audio id="Skid5" filename="skid5.wav"/>
+        <audio id="Again0" filename="again0.wav"/>
+        <audio id="Again1" filename="again1.wav"/>
+        <audio id="Again2" filename="again2.wav"/>
+        <audio id="Again3" filename="again3.wav"/>
+        <audio id="Again4" filename="again4.wav"/>
+        <audio id="Again5" filename="again5.wav"/>
+        <audio id="Count" filename="count.wav"/>
+        <audio id="Go" filename="go.wav"/>
+        <audio id="Crash" filename="crash.wav"/>
+        <audio id="Lap" filename="lap.wav"/>
+        <audio id="End" filename="end.wav"/>
+        <audio id="Silence" filename="silence.wav"/>
+    </audios>
+</resources>
