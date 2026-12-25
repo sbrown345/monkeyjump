@@ -2162,7 +2162,7 @@ export class Simulator implements SimHost {
     this.scheduleTouch(this.clock, `tap ${x},${y}`, () => {
       const top = this.views[this.views.length - 1];
       if (top && isDrawnByFirmware(top.view)) return this.firmwareTouch(top, y).lift();
-      const zone = this.zoneAt(x, y);
+      const zone = this.land(x, y);
       if (zone) {
         this.setZone(zone, "stateHighlighted");
         this.scheduleTouch(this.clock + TAP_US, `lift ${x},${y}`, () => this.lift(zone, true), zone);
@@ -2180,7 +2180,7 @@ export class Simulator implements SimHost {
   // (Starwake's log, firmware 7.22). A disabled one swallows
   // the touch, and a Button's :behavior replaces the selected event (Garmin's
   // simulator only).
-  private zoneAt(x: number, y: number): MObj | null {
+  private zoneUnder(x: number, y: number): MObj | null {
     const layout = this.views[this.views.length - 1]?.view.nat?.layout;
     if (!Array.isArray(layout)) return null;
     const inside = (zone: MObj) => {
@@ -2188,6 +2188,14 @@ export class Simulator implements SimHost {
       return x > at("locX") && x < at("locX") + at("width") && y >= at("locY") && y < at("locY") + at("height");
     };
     return (layout as Value[]).findLast((d): d is MObj => d instanceof MObj && d.nat?.states !== undefined && inside(d)) ?? null;
+  }
+
+  private land(x: number, y: number): MObj | null {
+    const layout = this.views[this.views.length - 1]?.view.nat?.layout;
+    const zones = Array.isArray(layout) ? (layout as Value[]).filter((d) => d instanceof MObj && d.nat?.states !== undefined).length : 0;
+    this.chargeFirmware("touch.tap", this.cost("touch.tap"));
+    this.chargeFirmware("touch.zone", this.cost("touch.zone") * zones);
+    return this.zoneUnder(x, y);
   }
 
   private setZone(zone: MObj, state: string) {
@@ -2260,7 +2268,7 @@ export class Simulator implements SimHost {
     }, finger);
     const click = (handler: string, type: number) => this.dispatch([[handler, [this.event("Toybox.WatchUi.ClickEvent", { coords: [finger.at.x, finger.at.y], type })]]]);
     touch(`land ${x},${y}`, this.clock, () => {
-      finger.zone = this.zoneAt(x, y);
+      finger.zone = this.land(x, y);
       if (finger.zone) this.setZone(finger.zone, "stateHighlighted");
     });
     touch("touch hold", this.clock + TOUCH_HOLD_US, () => {
@@ -2363,7 +2371,7 @@ export class Simulator implements SimHost {
       this.scheduleTouch(t0 + t, `drag ${type}`, () => {
         if (type === 0) landedAfterOffs = this.timesTouchWentOff;
         if (landedAfterOffs !== this.timesTouchWentOff) return;
-        if (type === 0 && (zone = this.zoneAt(x, y))) this.setZone(zone, "stateHighlighted");
+        if (type === 0 && (zone = this.land(x, y))) this.setZone(zone, "stateHighlighted");
         this.dragEvent(x, y, type);
         if (zone && type === 2) this.lift(zone, Math.hypot(x - points[0]![0], y - points[0]![1]) <= ZONE_SLIP_PX);
       });
@@ -2374,10 +2382,13 @@ export class Simulator implements SimHost {
   // the event (MJ Drag on the fenix 9 Pro, drag.event); perf shows it with
   // the next frame.
   private dragEvent(x: number, y: number, type: number) {
-    const us = this.cost("drag.event");
-    this.clock += us;
-    this.firmwareUs["drag.event"] = (this.firmwareUs["drag.event"] ?? 0) + us;
+    this.chargeFirmware("drag.event", this.cost("drag.event"));
     this.dispatch([["onDrag", [this.event("Toybox.WatchUi.DragEvent", { coords: [x, y], type })]]]);
+  }
+
+  private chargeFirmware(name: string, us: number) {
+    this.clock += us;
+    this.firmwareUs[name] = (this.firmwareUs[name] ?? 0) + us;
   }
 
   addTimer(t: Omit<TimerRec, "seq">): boolean {

@@ -1543,6 +1543,20 @@ describe("a finger on the screen", () => {
     expect(s.sim.crash).toBeNull();
   });
 
+  test("a tap costs a watch time for itself and for each Selectable in the layout", () => {
+    const s = new Session(prgOf("zones")).start();
+    Object.assign(s.sim.profile.costs, { "touch.tap": { us: 1000, source: "estimate" }, "touch.zone": { us: 1_000_000, source: "estimate" } });
+    const tapMs = () => {
+      const from = s.sim.clock;
+      s.run("tap 100 200");
+      return (s.sim.clock - from) / 1000;
+    };
+    const three = tapMs();
+    s.run("tap 233 50; wait 300ms");
+    const none = tapMs(), oneFrame = 50;
+    expect(Math.abs(three - none - 3000)).toBeLessThan(oneFrame);
+  });
+
   test("configureTouchEvents stops the events, and a finger still down when it is switched on again stays unheard", () => {
     const s = new Session(prgOf("lab/finger")).start();
     const p = s.sim.profile;

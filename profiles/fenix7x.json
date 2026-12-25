@@ -859,6 +859,31 @@
       "perPixel": 0.2748,
       "source": "watch",
       "note": "MJ Film, firmware 22.06: 51 silent first draws less a warm draw, off by 9% on average, 26% at most"
+    },
+    "drag.event": {
+      "us": 2500,
+      "source": "watch",
+      "note": "MJ Drag, fenix 7X, firmware 22.06, 2026-12-25: a resting finger added 2.2 to 3.2 ms to a frame of 42 ms and 1.8 to 2.7 to one of 63 ms, a moving one 0.8 to 3.5 and 1.2 to 3.2"
+    },
+    "drag.moveInterval": {
+      "us": 43000,
+      "source": "watch",
+      "note": "MJ Drag, fenix 7X, firmware 22.06, 2026-12-25: 23 events a second at most, about one for each 42 ms frame; a longer frame gets fewer"
+    },
+    "drag.stillInterval": {
+      "us": 56000,
+      "source": "watch",
+      "note": "MJ Drag, fenix 7X, firmware 22.06, 2026-12-25: 17.9 events a second with a finger held still; some runs cost the same and sent none"
+    },
+    "touch.tap": {
+      "us": 1500,
+      "source": "estimate",
+      "note": "MJ Drag with touch zones, fenix 7X, firmware 22.06, 2026-12-25: the 95th percentile frame of a run of taps less an untouched one's, taken as one tap a frame, 0 zones"
+    },
+    "touch.zone": {
+      "us": 62,
+      "source": "estimate",
+      "note": "as touch.tap: 36 zones added about 4 ms to a tapped frame and 144 zones 9 to 11"
     }
   },
   "fontPx": {
