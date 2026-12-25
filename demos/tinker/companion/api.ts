@@ -146,6 +146,23 @@ export const MANY: Native[] = [
   many("history", 1, 2, LIST, "history(kind, count = 60): what the watch recorded, oldest first. \"heart\", \"stress\", \"body battery\", \"altitude\", \"pressure\" or \"temperature\""),
 ];
 
+// For test() and always(), which run in companion/check.ts and never reach a watch. So they aren't part of LANGUAGE.
+export const TESTING: Native[] = ([
+  ["test", 2, 2, NULL, "test(name, f): one thing the app should do. It starts with the app freshly opened and nothing saved. The name says in plain words what the owner should see happen"],
+  ["always", 2, 2, NULL, "always(name, f): a rule that has to hold after every press. f returns whether it does"],
+  ["press", 1, 1, NULL, "press(what): presses the button, row, answer, menu item or key with that text, or the cell of a grid() with that number"],
+  ["type", 1, 1, NULL, "type(value): answers ask() with a text, or askNumber() with a number"],
+  ["key", 1, 1, NULL, "key(name): \"up\", \"down\", \"start\", \"back\" or \"menu\""],
+  ["tap", 2, 2, NULL, "tap(x, y)"],
+  ["swipe", 1, 1, NULL, "swipe(way): \"left\", \"right\", \"up\" or \"down\""],
+  ["wait", 1, 1, NULL, "wait(seconds): time goes by, with its timers and alarms"],
+  ["reopen", 0, 1, NULL, "reopen(seconds = 0): closes the app, and opens it again after so long, with what it saved"],
+  ["pretend", 1, 1, NULL, "pretend({ heart: 120, steps: 9000, random: [2, 0], time: \"2026-12-25 08:00\" }): what the watch says from now on. Also battery, activity, tilt, compass, place, altitude, pressure, weather, sun and history. random is what the next random() calls give"],
+  ["see", 1, 1, NULL, "see(text): the text is on the screen, or further down its list"],
+  ["notSee", 1, 1, NULL, "notSee(text): it isn't"],
+  ["expect", 3, 3, NULL, "expect(what, value, wanted): two values are the same. what names the value in plain words, such as \"the best score\""],
+] as [string, number, number, number, string][]).map(([name, least, most, gives, help], i) => ({ id: 200 + i, name, least, most, gives, help }));
+
 // A program holds the places of these, so one that was compiled for other lists can't run.
 export const LANGUAGE = [...OPS, "", ...ONE.map((n) => n.name), "", ...MANY.map((n) => n.name)].join(" ").split("").reduce((sum, c) => (Math.imul(sum, 31) + c.charCodeAt(0)) & 0x7fffffff, 1);
 

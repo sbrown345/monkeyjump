@@ -1,8 +1,10 @@
 // bun build.ts                      compiles apps/*/*.js for the watch, and writes the barrel's tables from companion/api.ts
 // bun build.ts dice.js dice.json    compiles one script, for an app of your own
+// bun build.ts check dice.js        runs its tests, looks for presses that break it, and says in English what it does
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { LANGUAGE, MANY, type Native, ONE } from "./companion/api.ts";
+import { check, mistakes, passed, promises } from "./companion/check.ts";
 import { compile, ScriptError } from "./companion/compile.ts";
 
 const HERE = import.meta.dir;
@@ -54,14 +56,19 @@ if (import.meta.main) {
     for (const folder of ["programs", "store"]) mkdirSync(join(HERE, "resources/apps", folder), { recursive: true });
     for (const [path, text] of Object.entries(files)) writeFileSync(join(HERE, path), text);
   } else {
-    if (!out) throw new Error("usage: bun build.ts [script.js program.json]");
+    if (!out) throw new Error("usage: bun build.ts [script.js program.json | check script.js]");
     try {
+      if (script === "check") {
+        const report = check(readFileSync(out, "utf8"));
+        console.log(passed(report) ? promises(report) : mistakes(report));
+        process.exit(passed(report) ? 0 : 1);
+      }
       const { program, lines } = compile(readFileSync(script, "utf8"), basename(script, ".js"));
       writeFileSync(out, `${JSON.stringify(program)}\n`);
       console.log(`${program.name}: ${lines.length} instructions`);
     } catch (e) {
       if (!(e instanceof ScriptError)) throw e;
-      console.error(`${script}:${e.line}: ${e.message}`);
+      console.error(`${script === "check" ? out : script}:${e.line}: ${e.message}`);
       process.exit(1);
     }
   }

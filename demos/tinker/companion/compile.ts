@@ -1,4 +1,4 @@
-import { CONSTANTS, EVENT_TYPES, EVENTS, type EventName, LANGUAGE, MANY, type Native, ONE, type Op, OPS, PRELUDE, T } from "./api.ts";
+import { CONSTANTS, EVENT_TYPES, EVENTS, type EventName, LANGUAGE, MANY, type Native, ONE, type Op, OPS, PRELUDE, T, TESTING } from "./api.ts";
 import { type Expr, type Fn, parse, type Pattern, ScriptError, type Stmt } from "./parse.ts";
 
 export type Constant = number | string | boolean | null | Constant[] | { f: number };
@@ -16,7 +16,7 @@ export interface Program {
   on: Partial<Record<EventName, number>>;
 }
 
-export interface Compiled { program: Program; lines: number[]; listing: string[]; about: string }
+export interface Compiled { program: Program; lines: number[]; listing: string[]; about: string; globals: [from: number, to: number] }
 
 const MAX_PLAIN = 0x1fff, MAX_SECOND = 0xfff, MAX_INT = 0x1ffffff;
 const MOST_ARGS = 9;
@@ -75,7 +75,9 @@ const COMPARE: Record<string, { jump: Op; not: string; flip: string }> = {
 };
 const BITS: Record<string, Op> = { "&": "AND", "|": "OR", "^": "XOR", "<<": "SHL", ">>": "SHR", ">>>": "SHR" };
 const byName = (natives: Native[]) => new Map(natives.map((n) => [n.name, n]));
-const ONES = byName(ONE), MANIES = byName(MANY);
+const ONES = byName(ONE), MANIES = byName([...MANY, ...TESTING]), TESTS = new Set(TESTING.map((n) => n.name));
+const isTest = (s: Stmt) => s.kind === "do" && s.value.kind === "call" && s.value.callee.kind === "name" && (s.value.callee.name === "test" || s.value.callee.name === "always");
+const declares = (body: Stmt[]) => body.flatMap((s): { name: string; line: number }[] => (s.kind === "function" ? [s.fn] : s.kind === "declare" ? s.items.flatMap(({ target }) => (target.kind === "name" ? [target] : [])) : []));
 const ELSEWHERE: Record<string, string> = {
   Date: "use time(), clock() or now()", JSON: "use save() and load()", document: "there is no web page here: draw in draw()", window: "there is no web page here: draw in draw()", alert: "use toast(text)", prompt: "use ask(start, onText)", requestAnimationFrame: "use setInterval: the screen is drawn again after each callback", fetch: "programs can't use the web", localStorage: "use save() and load()", print: "use console.log()", Object: "only Object.keys() and Object.values() exist", Map: "use an object", Set: "use a list or an object", Promise: "use a callback",
 };
@@ -139,7 +141,14 @@ class Compiler {
   private about: { name?: string; about?: string; color?: number; icon?: string[] } = {};
   private main: Routine;
 
-  constructor(private body: Stmt[]) {
+  constructor(private body: Stmt[], private testing: boolean) {
+    const own = declares(body);
+    // An app may have a test() of its own.
+    if (!own.some(({ name }) => name === "test" || name === "always") && body.some(isTest)) {
+      const taken = own.find(({ name }) => TESTS.has(name));
+      if (taken) this.fail(`${taken.name} is what a test calls: name this something else`, taken);
+      if (!testing) this.body = body = body.filter((s) => !isTest(s));
+    }
     this.main = this.routine({ name: "main", params: [], body, line: 1 }, null);
   }
 
@@ -280,7 +289,7 @@ class Compiler {
         if (v) {
           this.bound.set(e, v);
           for (let r: Routine | null = this.now; r && r !== v.owner; r = r.parent) r.uses.add(v);
-        } else if (!(e.name in CONSTANTS) && !["W", "H", "NaN"].includes(e.name) && !["Math", "Object", "Array", "console"].includes(e.name) && !ONES.has(e.name) && !MANIES.has(e.name)) this.fail(e.name in ELSEWHERE ? `${e.name} doesn't exist here: ${ELSEWHERE[e.name]}` : `${e.name} isn't defined`, e);
+        } else if (!(e.name in CONSTANTS) && !["W", "H", "NaN"].includes(e.name) && !["Math", "Object", "Array", "console"].includes(e.name) && !ONES.has(e.name) && (!MANIES.has(e.name) || (TESTS.has(e.name) && !this.testing))) this.fail(TESTS.has(e.name) ? (e.name === "test" || e.name === "always" ? `${e.name}() goes at the top level, outside every function and block` : `${e.name}() only works inside test()`) : e.name in ELSEWHERE ? `${e.name} doesn't exist here: ${ELSEWHERE[e.name]}` : `${e.name} isn't defined`, e);
         return;
       }
       case "function": return this.resolveFn(this.routine(e.fn, this.now), scope);
@@ -1308,7 +1317,9 @@ class Compiler {
     lay(Object.values(this.fixed));
     const constants = [...this.constants.values()];
     lay(constants.map((c) => c.slot));
+    const from = index;
     lay(this.globals);
+    const globals: Compiled["globals"] = [from, index];
     const fns: number[] = [];
     for (const r of this.routines) {
       const from = index, params = r.params.map((p) => p.slot), caught = this.captures(r);
@@ -1330,7 +1341,7 @@ class Compiler {
     const name = this.about.name ?? fallbackName, icon = this.about.icon ?? DEFAULT_ICON;
     const width = Math.max(...icon.map((row) => row.length));
     const program: Program = { v: LANGUAGE, id: idFor(name), name, color: this.about.color ?? DEFAULT_COLOR, icon: [width, ...icon.map((row) => [...row.padEnd(width, ".")].reduce((bits, c) => bits * 2 + (c === "." || c === " " ? 0 : 1), 0))], code, slots, size: index, fns, on };
-    return { program, lines: this.code.map((i) => i.line), listing, about: this.about.about ?? "" };
+    return { program, lines: this.code.map((i) => i.line), listing, about: this.about.about ?? "", globals };
   }
 
   private pack({ op, x, a, b, to }: Instruction, pc: number, listing: string[]): number {
@@ -1343,4 +1354,5 @@ class Compiler {
 }
 
 export { ScriptError };
-export const compile = (source: string, name = "My app"): Compiled => new Compiler(parse(source)).compile(name);
+// With `testing` it keeps test() and always(). A watch gets the program without them.
+export const compile = (source: string, name = "My app", testing = false): Compiled => new Compiler(parse(source), testing).compile(name);

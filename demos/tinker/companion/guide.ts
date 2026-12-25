@@ -1,5 +1,5 @@
 import tally from "../apps/lists/tally.js" with { type: "text" };
-import { CONSTANTS, MANY, type Native, ONE, PRELUDE } from "./api.ts";
+import { CONSTANTS, MANY, type Native, ONE, PRELUDE, TESTING } from "./api.ts";
 import { NEW_APP } from "./new-app.ts";
 
 export interface Screen { name: string; width: number; height: number; round: boolean }
@@ -74,6 +74,34 @@ What is different:
 - Dividing by zero and reading a field of null stop the app with a message and a line number
 
 To be fast: use grid() for boards, rows() and menu() for lists, and keep boards as one flat list of numbers. Work things out when something changes, not in draw().
+
+## Say what it should do, and test it
+
+Put tests at the end of the script. They run before the app goes to a watch, on a pretend one, and take no room on the real one.
+
+\`\`\`js
+test("Each press of + counts a glass", () => {
+  press("+");
+  press("+");
+  see("2");
+});
+test("The count starts again the next day", () => {
+  press("+");
+  reopen(24 * 3600);
+  see("0");
+});
+always("The count never goes below zero", () => my.count >= 0);
+\`\`\`
+
+${TESTING.map(line).join("\n")}
+
+- The names and the presses are shown to the owner in plain English instead of the code, and the owner says whether that is what they meant. So write each name as something they would see happen, in their words, with no names from the code
+- Write one test for each thing they asked for, and one for what could go wrong: an empty list, a cancelled question, the next day. Write an always() for what may never happen
+- Work through press() and see(), as the owner would. Setting the app's variables in a test hides whether anyone can get there
+- Every test starts from an app that was never used, at 10:00 on Monday 5 January 2026. random() gives the same numbers each time, and pretend({ random: [2, 0] }) chooses them
+- wait() stands still while a menu or a question is open
+- These functions only work inside the tests, so write helpers inside them too, and don't use their names for your own functions
+- After the tests, the app is also played in every order of presses there is time for, then at random, with and without sensors. A mistake comes back with the presses that lead to it, written as a test
 
 ## A complete example
 
