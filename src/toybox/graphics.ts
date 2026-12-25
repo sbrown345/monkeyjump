@@ -272,13 +272,6 @@ function nearestIndex(pal: number[], c: number): number {
   }
   return best;
 }
-function hasDuplicateColours(pal: number[]): boolean {
-  for (let i = 0; i < pal.length; i++) {
-    const c = pal[i]!;
-    for (let j = i + 1; j < pal.length; j++) if (pal[j] === c) return true;
-  }
-  return false;
-}
 
 // Map every pixel to its palette entry's colour in `to` (the same palette to
 // snap, a new one to recolour).
@@ -288,7 +281,6 @@ function repalette(nat: BitmapNat, to: number[]) {
   const px = nat.canvas.px, toLen = to.length;
   if (nat.indices && nat.indicesVersion === nat.canvas.version && toLen > 0) {
     const idx = nat.indices;
-    const canKeep = toLen <= 256 && !hasDuplicateColours(to);
     if (toLen >= from.length) {
       for (let i = 0; i < px.length; i++) px[i] = to[idx[i]!]!;
     } else {
@@ -300,11 +292,11 @@ function repalette(nat: BitmapNat, to: number[]) {
     }
     nat.canvas.version++;
     nat.snappedVersion = nat.canvas.version;
-    nat.indicesVersion = canKeep ? nat.canvas.version : -1;
+    nat.indicesVersion = nat.canvas.version;
     return;
   }
   const memo = new Map<number, number>();
-  const trackIdx = toLen > 0 && toLen <= 256 && !hasDuplicateColours(to);
+  const trackIdx = toLen > 0 && toLen <= 256;
   const idx = trackIdx ? (nat.indices && nat.indices.length === px.length ? nat.indices : (nat.indices = new Uint8Array(px.length))) : null;
   let lastIn = -1, lastIdx = 0, lastOut = 0;
   for (let i = 0; i < px.length; i++) {

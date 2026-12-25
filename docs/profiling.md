@@ -87,7 +87,7 @@ Commit the generated baseline with the app. Keep the device and compiler setting
 - **A `Method` takes about 120 bytes of heap**, so keep a few and don't make one per object. A BufferedBitmap with its reference takes about 590 besides its pixels.
 - **Work below the frame floor is free.** Frames are at least 21.7 ms apart. With one full-screen clear, the push and the GPU take about 7.4 ms, which leaves about 14 for `onUpdate`.
 - **`drawBitmap` and `drawBitmap2` cost the same** for an unscaled bitmap. A transform adds about 34 µs to the call.
-- **Palettes: cheap to cycle, awkward to draw.** `setPalette` costs about 26 µs at any size, so palette colour cycling is nearly free. Drawing a paletted buffer costs 30 to 80 µs more. But `drawBitmap2` refuses a paletted BufferedBitmap even with no options (InvalidValueException, on the watch and in Garmin's simulator), and `drawScaledBitmap` of one costs 2.6 times as much (233×233 to full screen: 0.93 ms against 0.36). Textures from paletted buffers work.
+- **Palettes: cheap to cycle, awkward to draw.** `setPalette` costs about 26 µs at any size, so palette colour cycling is nearly free. Drawing a paletted buffer costs 30 to 80 µs more. But `drawBitmap2` refuses a paletted BufferedBitmap even with no options (InvalidValueException, on the watch and in Garmin's simulator), and `drawScaledBitmap` of one costs 2.6 times as much (233×233 to full screen: 0.93 ms against 0.36). Textures from paletted buffers work. The pixels keep their numbers while several of them share a colour or are see-through, and the next palette tells them apart again (Garmin's simulator, SDK 9.3.0; not yet tried on the watch).
 
 From the probe and the compiler's output:
 

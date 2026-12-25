@@ -644,6 +644,57 @@ class MenusTestApp extends Application.AppBase {
   expect(s.sim.crash).toBeNull();
 }, 60_000);
 
+test("a paletted buffer keeps its numbers while two of them share a colour, as in Garmin's simulator", () => {
+  const dir = join(tmp, "palshare");
+  newApp(dir, { name: "PalShare", type: "watchapp", devices: [DEFAULT_DEVICE] });
+  writeFileSync(
+    join(dir, "source", "PalShareView.mc"),
+    `import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.WatchUi;
+
+class PalShareView extends WatchUi.View {
+    function initialize() { View.initialize(); }
+
+    function onUpdate(dc as Dc) as Void {
+        var grey = [0x000000, 0x404040, 0x808080, 0xC0C0C0] as Array<Number>;
+        var bars = Graphics.createBufferedBitmap({:width => 90, :height => 30, :palette => grey}).get() as BufferedBitmap;
+        var into = bars.getDc();
+        for (var i = 0; i < 3; i++) {
+            into.setColor(grey[i + 1], grey[i + 1]);
+            into.fillRectangle(i * 30, 0, 30, 30);
+        }
+        dc.setColor(0x202020, 0x202020);
+        dc.clear();
+        bars.setPalette([0, 0xFFFF00, 0xFFFF00, 0xFFFF00] as Array<Number>);
+        dc.drawBitmap(180, 150, bars);
+        bars.setPalette([0, Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT, 0x0000FF] as Array<Number>);
+        dc.drawBitmap(180, 200, bars);
+        bars.setPalette([0, 0xFF0000, 0x00FF00, 0x0000FF] as Array<Number>);
+        dc.drawBitmap(180, 250, bars);
+    }
+}
+`,
+  );
+  writeFileSync(
+    join(dir, "source", "PalShareDelegate.mc"),
+    `import Toybox.WatchUi;
+class PalShareDelegate extends WatchUi.BehaviorDelegate {
+    function initialize(view as PalShareView) { BehaviorDelegate.initialize(); }
+}
+`,
+  );
+  const b = buildCold(dir);
+  expect(b.ok).toBe(true);
+  const s = new Session(b.prg!).start();
+  s.run("frames 1");
+  const shot = s.sim.screenshot();
+  const row = (y: number) => [195, 225, 255].map((x) => shot.get(x, y) & 0xffffff);
+  expect(row(165)).toEqual([0xffff00, 0xffff00, 0xffff00]);
+  expect(row(215)).toEqual([0x212021, 0x212021, 0x0000ff]);
+  expect(row(265)).toEqual([0xff0000, 0x00ff00, 0x0000ff]);
+}, 60_000);
+
 test("paletted BufferedBitmap matches watch COLOR_TRANSPARENT quirk, warns, and 0x000001 does not trigger undrawn warning", () => {
   const dir = join(tmp, "paltrans");
   newApp(dir, { name: "PalAlpha", type: "watchapp", devices: [DEFAULT_DEVICE] });
