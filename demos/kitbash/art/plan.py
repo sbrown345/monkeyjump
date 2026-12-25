@@ -5,7 +5,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parents[3] / "out" / "kitbash"
 
 # North is up. A capital that names a part is a solid square with that part on its sides.
-# . floor  ~ goo  X way out  D door  R red door  c crate  @ start
+# . floor  ~ goo, or water in the cellar  X way out  D door  R red door  c crate  @ start
 # d drone  b brute  w warden  h health  a ammo  k red key  r rockets
 # L door the trap opens  K cracked wall  o barrel  C container  W wall of the yard  F wall of the building beyond it  Q two containers on each other
 # A cellar wall  E one with an arch  f brazier
@@ -93,14 +93,14 @@ A.@AAAAAAAAAAAAAAA
 A.....fEAAAAAAAAAA
 A......AAAAAAAAAAA
 A......AAAAAAAAAAA
-A......AAAAAAAAAAA
-A...A..AAAAAAAAAAA
-E.......dAAAAAAAAA
-A..h....aAAAAAAAAA
-Af.....A.EAAAAAAAA
-AAAEAAAA..AAAAAAAA
-AAAAAAAfd.AAAAAAAA
-AAAAAAAAbXAAAAAAAA
+A......AAAAEAAAAAA
+A...A..AAAA.b.dXAA
+E.......dAA.~~~~AA
+A..h....aAA.~~~~EA
+Af.....A.EA.~f~~AA
+AAAEAAAA..Aa~~~~AA
+AAAAAAAfd...~~~~AA
+AAAAAAAAAAAAAAEAAA
 AAAAAAAAAAAAAAAAAA
 """, zones="""
                   
@@ -109,13 +109,13 @@ AAAAAAAAAAAAAAAAAA
  nn____           
  nn____           
  ______           
- ___ __           
- ________         
- ________         
- ______ _         
-        __        
-       ___        
-        __        
+ ___ __    _____  
+ ________  _____  
+ ________  _____  
+ ______ _  _____  
+        __ _____  
+       _________  
+                  
                   
 """, lamps=[]),
     dict(name="THE CORE", dim=(0.36, 0.23, 0.24), plates=(0.98, 0.84, 0.80), map="""

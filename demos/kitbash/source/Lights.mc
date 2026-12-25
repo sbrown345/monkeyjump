@@ -17,6 +17,8 @@ const BIG_SOFT = 1.5;
 const LAST_LIGHT = 1 / (SOFT + LIGHT_REACH * LIGHT_REACH);
 const MOST_LIGHTS = 4;
 const AURA_PIXELS = 64;
+// Farther out it is too faint to see, and takes the watch as long.
+const AURA_SHOWN = 54;
 const AURA_LIGHT = 190;
 const FLAME_FLICKER_MS = 130;
 // Beside a rocket or its explosion, more lights than this can't be told apart.
@@ -76,6 +78,8 @@ class Lights {
     private var mOut as Array<Float> = new Array<Float>[MOST_LIGHTS];
     private var mWhich as Array<Number> = new Array<Number>[MOST_LIGHTS];
     var pixels as Number = LIT_PIXELS;
+    // Halves that a slice is wider by where a lantern's walls and water already take the time.
+    private var mCoarse as Number = 2;
     var flat as Number = 0;
     // For the pictures of what leans left and right, or 0 when no light comes from there.
     var left as Number = 0;
@@ -120,15 +124,22 @@ class Lights {
         return picture;
     }
 
+    function kindle() as Void {
+        if (mAura == null) { mAura = glow(MUZZLE_LIGHT, AURA_PIXELS, AURA_PIXELS); }
+    }
+
     function gather(world as World) as Void {
-        many = 0;
+        if (many > 0) {
+            many = 0;
+            mX = [] as Array<Float>;
+            mY = [] as Array<Float>;
+            mPower = [] as Array<Float>;
+            mColour = [] as Array<Number>;
+        }
         mBigs = 0;
         mMost = MOST_LIGHTS;
+        mCoarse = world.level.cellar ? 3 : 2;
         reachesAhead = 0.0;
-        mX = [] as Array<Float>;
-        mY = [] as Array<Float>;
-        mPower = [] as Array<Float>;
-        mColour = [] as Array<Number>;
         // The player's rockets come first, so that they are never the lights left out.
         var flying = world.flying;
         for (var i = 0; i < flying.size(); i++) { add(flying[i].x, flying[i].y, ROCKET_POWER, ROCKET_LIGHT, ROCKET_REACH, world); }
@@ -137,7 +148,7 @@ class Lights {
             var left = 1 - blasts[i].age.toFloat() / BLAST_MS;
             add(blasts[i].x, blasts[i].y, BLAST_POWER * left, left > 0.6 ? MUZZLE_LIGHT : FIRE_LIGHT, BLAST_REACH, world);
         }
-        reliefTo = many > 0 ? FAR_RELIEF_TO : RELIEF_TO;
+        reliefTo = (many > 0 ? FAR_RELIEF_TO : RELIEF_TO) * 2 / mCoarse;
         mBigs = many;
         mMost = many > 0 ? MOST_WITH_ROCKET : MOST_LIGHTS;
         if (world.lightFor > 0 && !world.level.cellar) {
@@ -162,8 +173,9 @@ class Lights {
         mPower.add(power);
         mColour.add(colour);
         var level = world.level;
-        mHeadroom[many] = level.cellar ? level.roof - level.height(x, y) : WALL;
-        mFoot[many] = level.height(x, y);
+        var foot = level.height(x, y);
+        mHeadroom[many] = level.cellar ? level.roof - foot : WALL;
+        mFoot[many] = foot;
         mRoofed[many] = level.flat || level.cellar || (level.lay[y.toNumber() * LEVEL_WIDE + x.toNumber()] & LAY_SKY) == 0;
         var ahead = (x - world.x) * Math.sin(world.heading).toFloat() + (y - world.y) * Math.cos(world.heading).toFloat() + reach;
         if (ahead > reachesAhead) { reachesAhead = ahead; }
@@ -213,7 +225,6 @@ class Lights {
 
     // Finds the lights that fall on a wall `long` squares long whose left end is at x, y, and says how it is lit.
     function face(x as Float or Number, y as Float or Number, side as Number, long as Number) as Number {
-        mHalf = long / 2.0;
         var alongs = mAlongs[side];
         var outs = mOuts[side];
         var along = side == 0 ? x : side == 1 ? -x : side == 2 ? -y : y;
@@ -221,8 +232,8 @@ class Lights {
         var near = 0;
         var how = UNLIT_WALL;
         var bigs = mBigs;
-        pixels = bigs == 0 ? LIT_PIXELS : FINE_LIT_PIXELS;
-        for (var i = 0; i < many; i++) {
+        var close = false;
+        for (var i = 0, end = many; i < end; i++) {
             var o = outs[i] - out;
             if (o <= 0) { continue; }
             var reach = i < bigs ? mReach[i] : LIGHT_REACH;
@@ -235,14 +246,18 @@ class Lights {
             near++;
             a = a < 0 ? a : a > long ? a - long : 0.0;
             a = a * a + o * o;
-            if (a < CLOSE_SQUARED) { pixels = CLOSE_LIT_PIXELS; }
+            if (a < CLOSE_SQUARED) { close = true; }
             if (a < RELIEF_REACH_SQUARED * mPower[i]) {
                 how = RELIEF_WALL;
             } else if (how == UNLIT_WALL) {
                 how = TINTED_WALL;
             }
         }
-        mNear = near;
+        if (near > 0) {
+            mNear = near;
+            mHalf = long / 2.0;
+            pixels = (close ? CLOSE_LIT_PIXELS : bigs == 0 ? LIT_PIXELS : FINE_LIT_PIXELS) * mCoarse / 2;
+        }
         return how;
     }
 
@@ -332,10 +347,9 @@ class Lights {
     function aura(dc as Graphics.Dc, walls as Walls, x as Float, y as Float, ahead as Float, wide as Float) as Void {
         var grow = walls.focal * wide / ahead / AURA_PIXELS;
         mAuraMatrix.setMatrix([grow, 0.0, x - grow * AURA_PIXELS / 2, 0.0, grow, y - grow * AURA_PIXELS / 2]);
-        if (mAura == null) { mAura = glow(MUZZLE_LIGHT, AURA_PIXELS, AURA_PIXELS); }
         var light = (AURA_LIGHT * FLICKERS[System.getTimer() / FLAME_FLICKER_MS % FLICKERS.size()]).toNumber();
         dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE);
-        dc.drawBitmap2(0, 0, mAura as Graphics.BufferedBitmap, {:transform => mAuraMatrix, :tintColor => light * 0x010101});
+        dc.drawBitmap2(0, 0, mAura as Graphics.BufferedBitmap, {:bitmapX => (AURA_PIXELS - AURA_SHOWN) / 2, :bitmapY => (AURA_PIXELS - AURA_SHOWN) / 2, :bitmapWidth => AURA_SHOWN, :bitmapHeight => AURA_SHOWN, :transform => mAuraMatrix, :tintColor => light * 0x010101});
         dc.setBlendMode(Graphics.BLEND_MODE_DEFAULT);
     }
 

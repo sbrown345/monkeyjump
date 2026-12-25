@@ -210,6 +210,8 @@ class World {
     var says as String = "";
     var saysFor as Number = 0;
     var cue as Number = CUE_NONE;
+    // Whether a sound starts in this frame, which holds the watch up (`Audio.play` in the profile), so that what can wait does.
+    var busy as Boolean = false;
     var doors as Array<Door> = [] as Array<Door>;
     var monsters as Array<Monster> = [] as Array<Monster>;
     var items as Array<Item> = [] as Array<Item>;
@@ -596,6 +598,7 @@ class World {
     // `step` is held back in long frames. Rockets are the cause of many, so they go by `real` time, or their reload and flight would drag.
     function advance(step as Number, real as Number) as Void {
         var t = step / 1000.0;
+        busy = cue != CUE_NONE;
         ms += step;
         mReload -= step;
         flash -= step;
@@ -623,7 +626,7 @@ class World {
         burn(real);
         spring(step);
         field.aim(y.toNumber() * LEVEL_WIDE + x.toNumber());
-        field.work(self, flying.size() + blasts.size() > 0 ? BUSY_FIELD_SQUARES : FIELD_SQUARES);
+        if (!busy) { field.work(self, flying.size() + blasts.size() > 0 ? BUSY_FIELD_SQUARES : FIELD_SQUARES); }
     }
 
     private function move(t as Float) as Void {

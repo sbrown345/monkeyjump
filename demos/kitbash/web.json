@@ -7,9 +7,9 @@
     "start": "Fire",
     "back": "Pause",
     "swipe up": "Change weapon",
-    "touch": "Hold a side to turn, the middle to walk, a bottom corner to strafe. A and D strafe too"
+    "touch": "Hold a side to turn, the middle to walk, a bottom corner to strafe. W and S walk, and A and D strafe"
   },
-  "keys": { "e": "swipe up", "a": "18% 80%", "d": "82% 80%" },
+  "keys": { "e": "swipe up", "w": "up", "s": "down", "a": "18% 80%", "d": "82% 80%" },
   "background": "#0c0e14",
   "accent": "#f07820",
   "devtools": "devtools.js"

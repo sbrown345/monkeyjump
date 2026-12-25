@@ -92,6 +92,10 @@ def is_raised(x, y):
     return ZONES[y][x] in "^U"
 
 
+def is_water(x, y):
+    return bool(ROOF) and at(x, y) == "~"
+
+
 def is_ramp(x, y):
     return ZONES[y][x] == "n"
 
@@ -224,15 +228,13 @@ PAIRS_FROM = 2.2
 
 
 def paired(walls):
-    """Adds, for walls beside each other, one that is both. Returns the two for each. Those by a fire stay apart, as its light falls off fast."""
+    """Adds, for walls beside each other, one that is both. Returns the two for each."""
     place = {(f["cells"][0], f["side"], f["part"], f["base"]): i for i, f in enumerate(walls)}
-    fires = [(x, y) for y in range(HIGH) for x in range(WIDE) if at(x, y) == "f"]
     pairs, taken = {}, set()
     for i, f in enumerate(list(walls)):
         along = SIDES[f["side"]][2]
         after = place.get((tuple(c + a for c, a in zip(f["cells"][0], along)), f["side"], f["part"], f["base"]))
-        far = lambda x, y: all(abs(x - i) + abs(y - j) > 2 for i, j in fires)
-        if NAMES[f["part"]] not in K.PAIRS or after is None or {i, after} & taken or f["slope"] != walls[after]["slope"] or not all(far(*g["cells"][0]) for g in (f, walls[after])):
+        if NAMES[f["part"]] not in K.PAIRS or after is None or {i, after} & taken or f["slope"] != walls[after]["slope"]:
             continue
         taken |= {i, after}
         pairs[len(walls)] = i, after
@@ -278,6 +280,8 @@ class Seen:
         self.faces, self.squares = {}, {cell}
         self.depths = {}
         self.sky = 0
+        # The faces that show upside down in water, with the headings.
+        self.mirrored = {}
 
     def show(self, face, headings, through):
         old = self.faces.get(face, (0, 0))
@@ -328,6 +332,7 @@ def follow(seen, cell, ox, oy, look, index):
     tx, ty = (((dx > 0) + x - px) / dx if dx else 9e9), (((dy > 0) + y - py) / dy if dy else 9e9)
     # The steepest line of sight that something low has already hidden, and the least steep one that something above has.
     hidden, roofed = -9e9, 9e9
+    wet = []
     for _ in range(60):
         end = min(tx, ty)
         # A bridge is open underneath.
@@ -349,6 +354,8 @@ def follow(seen, cell, ox, oy, look, index):
             if last < roofed and first > hidden:
                 seen.lay(roof_of(x, y), max(t, (over - eye) / roofed), end, depths, through)
             roofed = min(roofed, last)
+        if is_water(x, y):
+            wet.append((t, end))
         t = end
         if tx < ty:
             side, nx, ny, tx = (2 if dx > 0 else 3), x + (1 if dx > 0 else -1), y, tx + abs(1 / dx)
@@ -358,6 +365,8 @@ def follow(seen, cell, ox, oy, look, index):
         for f, base, top, part in index.get((x, y, side), ()):
             if (top - eye) / t > hidden and (base - eye) / t < roofed:
                 seen.show(f, headings, through)
+            if part not in K.OPEN and any(near < t * eye / (eye + base) and far > t * eye / (eye + top) for near, far in wet):
+                seen.mirrored[f] = seen.mirrored.get(f, 0) | headings
             if part == "lintel":
                 roofed = min(roofed, (base - eye) / t)
             elif part not in K.OPEN:
@@ -463,11 +472,37 @@ def solid_rim(p, left, foot, shape):
     return np.array([[not is_open(min(max(left + x // p, 0), WIDE - 1), min(max(foot + y // p, 0), HIGH - 1)) for x in xs] for y in ys])
 
 
+def water_box():
+    """The box round the water."""
+    wet = [(x, y) for y in range(HIGH) for x in range(WIDE) if is_water(x, y)]
+    return [min(x for x, _ in wet), min(y for _, y in wet), max(x for x, _ in wet) + 1, max(y for _, y in wet) + 1] if wet else []
+
+
+def banks():
+    """The longer edges between water and floor: where each starts, and how far on it goes east and north. A line along each costs about 0.7 ms."""
+    dry = lambda x, y: is_open(x, y) and not is_water(x, y)
+    out = []
+    for across in (0, 1):
+        at_ = lambda line, i: (i, line) if across else (line, i)
+        for line in range(1, HIGH if across else WIDE):
+            run = 0
+            for i in range((WIDE if across else HIGH) + 1):
+                here, there = at_(line, i), at_(line - 1, i)
+                if max(here[0], there[0]) < WIDE and max(here[1], there[1]) < HIGH and (is_water(*here) and dry(*there) or is_water(*there) and dry(*here)):
+                    run += 1
+                elif run:
+                    if run > 1:
+                        out.append([*at_(line, i - run), *((run, 0) if across else (0, run))])
+                    run = 0
+    return out
+
+
 def ground(p, plane):
     """A floor or a ceiling, seen from above with north up, lit. Where another plane is, it is see-through."""
     left, foot, right, head = box(plane)
     top = plane in (CEILING, HIGH_CEILING)
     picture = np.zeros((HIGH * p, WIDE * p, 4))
+    holes = np.zeros((HIGH * p, WIDE * p), bool)
     yy, xx = np.mgrid[0:p, 0:p] / p
     paving = {kind: plates_of(p, xx, yy, kind) for kind in (("vaulting" if ROOF else "ceiling",) if top else ("flags",) if ROOF else ("floor", "yard", "grating"))}
     lamps = {(int(x), int(y)): colour for x, y, colour in LAMPS}
@@ -497,6 +532,8 @@ def ground(p, plane):
                     dark *= 1 - 0.45 * np.exp(-d * 7)
                 if step < 0 and not ROOF:
                     rim |= d < 0.1
+                if not top and is_water(x + dx, y + dy) and not is_water(x, y):
+                    base = base * np.where(d < 0.03, 0.45, np.where(d < 0.14, 1.25, 1))[..., None]
             base *= (fine * 1.15) * dark[..., None]
             if (x, y) in lamps and (top or is_sky(x, y)):
                 bright = np.array(LAMP[lamps[x, y]][1])
@@ -504,7 +541,9 @@ def ground(p, plane):
                 inside = (abs(xx - 0.5) < size) & (abs(yy - 0.5) < size)
                 base[(abs(xx - 0.5) < size + 0.06) & (abs(yy - 0.5) < size + 0.06)] = 0.16
                 base[inside] = bright
-            if not top and c == "~":
+            if not top and is_water(x, y):
+                holes[y * p:(y + 1) * p, x * p:(x + 1) * p] = True
+            elif not top and c == "~":
                 n = tile_noise(p, 2.0, 1.0) + tile_noise(p, 5, 0.8)
                 goo = np.stack([0.16 + 0.10 * n, 0.62 + 0.16 * n, 0.08 + 0.03 * n], -1)
                 goo[n > 1.7] = [0.75, 1.0, 0.35]
@@ -535,7 +574,9 @@ def ground(p, plane):
                 base[band & stripe] = np.array([0.8, 0.08, 0.06] if c == "R" else [0.7, 0.52, 0.1]) * 0.8
                 base[band & ~stripe] = 0.12
             picture[y * p:(y + 1) * p, x * p:(x + 1) * p] = np.dstack([base, np.ones((p, p))])
-    picture = np.pad(picture, ((RIM, RIM), (RIM, RIM), (0, 0)))[foot * p:head * p + 2 * RIM, left * p:right * p + 2 * RIM]
+    crop = slice(foot * p, head * p + 2 * RIM), slice(left * p, right * p + 2 * RIM)
+    picture = np.pad(picture, ((RIM, RIM), (RIM, RIM), (0, 0)))[crop]
+    holes = np.pad(holes, RIM)[crop]
     # What lies past the squares shows where a wall's foot is rounded the other way, so it goes on in their colours.
     away, near = distance_transform_edt(picture[..., 3] == 0, return_indices=True)
     over = plane == UP or top and bool(RAMP_SQUARES) and not ROOF
@@ -546,7 +587,9 @@ def ground(p, plane):
         solid[max(first, 0):last] = False
     wide = away <= (RIM if not over else np.where(solid, RIM, 1))
     picture = np.where(wide[..., None], picture[near[0], near[1]], 0)
-    if not over:
+    if holes.any():
+        picture[holes[near[0], near[1]]] = 0
+    elif not over:
         picture = picture[..., :3]
     return np.clip(picture[::-1], 0, 1)
 
@@ -660,7 +703,7 @@ STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 def leads(x, y, dx, dy):
     """Whether anyone can walk from a square to the one beside it, doors aside."""
-    if not is_open(x + dx, y + dy) or at(x + dx, y + dy) in "cCf" or is_fenced(x, y, dx):
+    if not is_open(x + dx, y + dy) or at(x + dx, y + dy) in "cCf" or is_water(x + dx, y + dy) or is_fenced(x, y, dx):
         return False
     here, there = (height(x, y, 0.5 + dy / 2), height(x + dx, y + dy, 0.5 - dy / 2))
     return there - here < 0.1
@@ -779,10 +822,17 @@ def books(cell, walls, index, pairs):
         raised = (floor(UP, False, stands - K.RAISED) if upper else 0) | (1 if ROOF and sloping else floor(SLOPE, False, 0)) << 12
         out.append([flags, floor(LOW, True, stands), floor(LOW, False, stands), *roof, raised]
                    + [f | ranks[f] << 10 | through[f] << 20 for f in shown])
+    mirrored = []
+    for h in range(SECTORS):
+        shown = {f for f, headings in seen.mirrored.items() if headings >> h & 1}
+        for pair, (one, other) in far.items():
+            if one in shown and other in shown:
+                shown = shown - {one, other} | {pair}
+        mirrored.append([f | ranks[f] << 10 | 1 << 20 for f in sorted(shown, key=lambda f: -ranks[f])])
     bits = [0] * math.ceil(HIGH * WIDE / 32)
     for qx, qy in seen.squares:
         bits[(qy * WIDE + qx) // 32] |= 1 << (qy * WIDE + qx) % 32
-    return out, [b - (1 << 32) if b >> 31 else b for b in bits]
+    return out, [b - (1 << 32) if b >> 31 else b for b in bits], mirrored if any(mirrored) else None
 
 
 def planes(level):
@@ -813,10 +863,10 @@ def bake(n, pool):
     colours, nearest = quantised(np.array([f["light"] for f in walls]), 2 * LEVELS if hilly else LEVELS)
     fog = [max(0.28, 1.12 - 0.105 * b) for b in range(FOGS)]
     tints = [int("".join(f"{int(min(255, max(0, v * f * 1.05) * 255)):02x}" for v in c), 16) for c in colours for f in fog]
-    places = [(x, y) for y in range(HIGH) for x in range(WIDE) if is_open(x, y) and at(x, y) not in "cCf"]
+    places = [(x, y) for y in range(HIGH) for x in range(WIDE) if is_open(x, y) and at(x, y) not in "cCf" and not is_water(x, y)]
     found = dict(zip(places, pool.map(book_task, [(n, q) for q in places])))
-    lists, sees = zip(*(found.get((x, y), (None, None)) for y in range(HIGH) for x in range(WIDE)))
-    kinds = {"~": GOO, "X": EXIT, "c": CRATE, "f": CRATE}
+    lists, sees, mirrors = zip(*(found.get((x, y), (None, None, None)) for y in range(HIGH) for x in range(WIDE)))
+    kinds = {"~": CRATE if ROOF else GOO, "X": EXIT, "c": CRATE, "f": CRATE}
     squares = [(x, y) for y in range(HIGH) for x in range(WIDE)]
     kind = lambda x, y: DOOR + DOORS.index((x, y)) if (x, y) in DOORS else RAMP if is_ramp(x, y) else kinds.get(at(x, y), FLOOR) if is_open(x, y) else SOLID
     used = sorted({f["part"] for f in walls} | ({NAMES.index("door")} if DOORS else set()) | ({NAMES.index("crack")} if any("K" in row for row in ROWS) else set()))
@@ -828,7 +878,7 @@ def bake(n, pool):
            [[x, y, int(lies_across(x, y)), DOOR_KINDS.index(at(x, y))] for x, y in DOORS],
            [[K.MONSTERS.index(c), *q] for c, q in spots if c in K.MONSTERS], [[K.ITEMS.index(c), *q] for c, q in spots if c in K.ITEMS], [*start, level.get("facing", 90)],
            boxes, [lay(*q) for q in squares] if hilly else [], ramp, [list(q) for q in squares if at(*q) == "o"], list(level.get("trap", [])), [p for p in used if has(NAMES[p], 0) and NAMES[p] not in level.get("coarse", ())], decks() if hilly else [],
-           ROOF or 0, int("".join(f"{v:02x}" for v in level.get("lantern", (0, 0, 0))), 16), [list(q) for q in squares if at(*q) == "f"]]
+           ROOF or 0, int("".join(f"{v:02x}" for v in level.get("lantern", (0, 0, 0))), 16), [list(q) for q in squares if at(*q) == "f"], list(mirrors) if any(mirrors) else [], water_box(), banks()]
     (APP / "resources" / f"level{n}.json").write_text(json.dumps(out, separators=(",", ":")))
     for i in range(BOOK_FILES):
         (APP / "resources" / f"books{n}{i}.json").write_text(json.dumps(lists[WIDE * (HIGH * i // BOOK_FILES):WIDE * (HIGH * (i + 1) // BOOK_FILES)], separators=(",", ":")))

@@ -154,7 +154,7 @@ class Monster {
         var dy = world.y - y;
         var gap = Math.sqrt(dx * dx + dy * dy).toFloat();
         mLook -= ms;
-        if (mLook <= 0) {
+        if (mLook <= 0 && (!world.busy || mLook < -LOOK_MS)) {
             mLook = LOOK_MS;
             sees = gap < WAKES_FROM && level.clear(x, y, z + MONSTER_HEIGHT[kind], world.x, world.y, world.z + EYE, world.doors);
             if (sees) { awake = true; }

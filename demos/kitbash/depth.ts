@@ -14,6 +14,7 @@ const EVERY_PIXELS = 2, RAISED = 1, RAISED_BIT = 512, RAMP = 5, STEPS = 6;
 const OPEN_PARTS = [13, 19, 20];
 // Walls are rounded to pixels and slants, and a thing is flat but stands for something round.
 const SURFACE_SLACK = 0.2, THING_SLACK = 0.5, SLACK_PART = 0.05;
+const CRATE = 4, EDGE_SAMPLES = 3;
 const MARK = 0xffff00ff, WORST = 12, MOST_WRONG_PART = 0.0005;
 
 interface Flight { west: number; east: number; foot: number; head: number }
@@ -35,6 +36,7 @@ function meets({ west, east, foot, head }: Flight, eye: Eye, u: number, v: numbe
   return near;
 }
 
+interface Truth { near: Float32Array; pond: Float32Array }
 interface View { level: string; at: string; seed: number; wrong: number; pairs: Record<string, number> }
 
 function open(level: string) {
@@ -117,7 +119,8 @@ class Depths {
     if (canvas !== this.canvas) return;
     const no = canvas.drawNo++, surface = this.surface();
     if (!surface) return;
-    const [name, depth] = surface, { shown, least, shownBy, leastBy } = this, owner = canvas.owner!;
+    const flipped = (resolvePath(this.sim, "view.walls.flip") as MFloat).v < 0, [name, depth] = flipped ? [`${surface[0]} upside down`, surface[1]] as const : surface;
+    const mirrored = name.endsWith("upside down"), { shown, least, shownBy, leastBy } = this, owner = canvas.owner!;
     let which = this.names.indexOf(name);
     if (which < 0) which = this.names.push(name) - 1;
     const middle = canvas.w / 2;
@@ -126,7 +129,7 @@ class Depths {
       const z = depth((x + 0.5 - middle) / middle, (y + 0.5 - middle) / middle);
       shown[i] = z;
       shownBy[i] = which;
-      if (z <= least[i]!) {
+      if (!mirrored && z <= least[i]!) {
         least[i] = z;
         leastBy[i] = which;
       }
@@ -160,6 +163,7 @@ class Depths {
     if (of === "Sky" || fn === "far") return ["the sky", () => Infinity];
     if (of === "Strips" && fn === "lay") {
       const up = resolvePath(this.sim, "self.mUp", scope) === true, drop = number("drop");
+      if (resolvePath(this.sim, "self.inWater", scope) === true) return ["a ceiling upside down", (_, v) => (v > 0 ? drop / v : Infinity)];
       const name = up ? "a ceiling" : Math.abs(eye.z - drop - RAISED) < 0.01 ? "the raised floor" : "the low floor";
       return [name, (_, v) => (up ? (v < 0 ? drop / -v : Infinity) : v > 0 ? drop / v : Infinity)];
     }
@@ -169,7 +173,7 @@ class Depths {
     }
     if (of === "Walls") {
       const x0 = number("x0"), z0 = number("z0"), ax = number("ax"), az = number("az"), { fn: caller } = vm.frames[vm.frames.length - 2]!;
-      const name = fn === "face" && caller.name.endsWith("drawPast") ? "a door" : "a wall";
+      const name = fn === "face" && caller.name.endsWith("leaf>") ? "a door" : "a wall";
       return [name, (u) => z0 + az * Math.min(1, Math.max(0, (u * z0 - x0) / (ax - u * az || 1e-9)))];
     }
     if (of === "Cast") {
@@ -180,14 +184,25 @@ class Depths {
   }
 
   count(mark = false): { wrong: number; pairs: Record<string, number> } {
-    const pairs: Record<string, number> = {}, { w, h } = this.canvas!, truth = this.truth();
+    const pairs: Record<string, number> = {}, { w, h } = this.canvas!, { near: truth, pond } = this.truth();
+    // The plan of the floor is made of whole pixels, so a bank is a little out on the screen.
+    const beside = (i: number, fits: (mirrored: number) => boolean) => {
+      for (let y = -EDGE_SAMPLES; y <= EDGE_SAMPLES; y++) for (let x = -EDGE_SAMPLES; x <= EDGE_SAMPLES; x++) if (fits(pond[i + (y * w + x) * EVERY_PIXELS]!)) return true;
+      return false;
+    };
     let wrong = 0;
     for (let y = 0; y < h; y += EVERY_PIXELS) for (let x = 0; x < w; x += EVERY_PIXELS) {
       if ((x + 0.5 - w / 2) ** 2 + (y + 0.5 - h / 2) ** 2 > (w / 2 - 1) ** 2) continue;
       const i = y * w + x, over = this.names[this.shownBy[i]!]!, under = this.names[this.leastBy[i]!]!;
       const slack = (near: number) => (over === "a thing" || under === "a thing" ? THING_SLACK : SURFACE_SLACK) + near * SLACK_PART;
       let why = "";
-      if (this.shown[i]! > this.least[i]! + slack(this.least[i]!)) why = `${over} over ${under}`;
+      if (over.endsWith("upside down")) {
+        const z = this.shown[i]!;
+        if (!beside(i, (p) => !Number.isNaN(p))) why = `${over} out of the water`;
+        else if (!beside(i, (p) => Number.isNaN(p) || (z < p + slack(p) && (z > p - slack(z) || over.startsWith("a thing"))))) why = `${over} where something else is mirrored`;
+      } else if (!Number.isNaN(pond[i]!) && (over === "the sky" || over === "nothing")) {
+        if (!beside(i, (p) => !(p < Infinity))) why = "nothing where something is mirrored";
+      } else if (this.shown[i]! > this.least[i]! + slack(this.least[i]!)) why = `${over} over ${under}`;
       else if (this.shown[i]! > truth[i]! + slack(truth[i]!)) why = `${over} where something near is missing`;
       if (!why) continue;
       wrong++;
@@ -198,8 +213,9 @@ class Depths {
   }
 
   // How far off the level's own walls, floors and ramp are, by a ray for each pixel. The edges of walls are left out, as their pictures have rounded ones.
-  private truth(): Float32Array {
-    const { sim } = this, { w, h } = this.canvas!, out = new Float32Array(w * h).fill(Infinity);
+  // `pond` is how far off what the water there mirrors is, or not a number where there is no water in sight.
+  private truth(): Truth {
+    const { sim } = this, { w, h } = this.canvas!, out = new Float32Array(w * h).fill(Infinity), pond = new Float32Array(w * h).fill(NaN);
     const at = (path: string) => { const v = resolvePath(sim, `view.world.${path}`); return v instanceof MFloat ? v.v : Number(v); };
     const list = (path: string) => resolvePath(sim, path) as number[], cells = list("view.world.level.cells"), lay = list("view.world.level.lay"), ramp = list("view.world.level.ramp");
     const tallness = (resolvePath(sim, "$.TALLNESS") as Value[]).map((v) => (v as MFloat).v);
@@ -209,14 +225,16 @@ class Depths {
       const side = (f >> 10) & 3, long = (f >> 12) & 3, [ax, ay] = [[1, 0], [-1, 0], [0, -1], [0, 1]][side]!, base = (f >> 23) / 2;
       return { x: f & 31, y: (f >> 5) & 31, ax: ax! * long, ay: ay! * long, base, top: base + tallness[parts[(f >> 14) & 15]!]!, part: parts[(f >> 14) & 15]! };
     }).filter((f) => !OPEN_PARTS.includes(f.part));
+    const roof = (resolvePath(sim, "view.world.level.roof") as MFloat).v, fires = resolvePath(sim, "view.world.level.flames") as number[][];
+    const isWater = (cell: number) => flight !== null && cells[cell] === CRATE && !fires.some(([x, y]) => y! * WIDE + x! === cell);
     const rise = ramp.length ? RAISED / (ramp[3]! - ramp[1]!) : 0;
     for (let x = 0; x < w; x += EVERY_PIXELS) {
       const u = (x + 0.5 - w / 2) / (w / 2), dx = sin + u * cos, dy = cos - u * sin;
-      const hits = walls.flatMap((f) => {
+      const walled = walls.flatMap((f) => {
         const det = f.ax * dy - f.ay * dx, px = f.x - ex, py = f.y - ey;
         const z = (f.ax * py - f.ay * px) / det, t = (dx * py - dy * px) / det;
-        return z > 0.1 && t > 0.03 && t < 0.97 ? [{ z, base: f.base, top: f.top }] : [];
-      }).sort((a, b) => a.z - b.z);
+        return z > 0.1 && t >= 0 && t <= 1 ? [{ z, t, base: f.base, top: f.top }] : [];
+      }).sort((a, b) => a.z - b.z), hits = walled.filter(({ t }) => t > 0.03 && t < 0.97);
       for (let y = 0; y < h; y += EVERY_PIXELS) {
         const v = (y + 0.5 - h / 2) / (h / 2);
         const cell = (z: number) => Math.floor(ey + dy * z) * WIDE + Math.floor(ex + dx * z);
@@ -232,9 +250,14 @@ class Depths {
           if (z > 0.1 && z < near && cells[cell(z)] === RAMP) near = z;
         }
         out[y * w + x] = near;
+        if (v > 0 && near === ez / v && isWater(cell(near))) {
+          const up = (f: { z: number }) => v * f.z - ez;
+          const met = walled.find((f) => up(f) > f.base && up(f) < f.top);
+          pond[y * w + x] = met && up(met) < roof ? met.z : (ez + roof) / v;
+        }
       }
     }
-    return out;
+    return { near: out, pond };
   }
 }
 

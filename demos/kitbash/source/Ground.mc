@@ -9,6 +9,8 @@ const PLAN_TALL = NEAR_ROWS + FAR_ROWS;
 // How much nearer than its last strip a plan goes on, in squares.
 const PLAN_SPARE = 0.04;
 const BREAK_NEAR = 1.9;
+// From the floor, all that shows of a ceiling as high as the cellar's is then in the far half.
+const HIGH_BREAK_NEAR = 1.6;
 const GROUND_FOG = 0x0C0C10;
 // Seen from less far above than this, a floor is thinner than a line.
 const LEAST_DROP = 0.03;
@@ -36,7 +38,7 @@ class Plan {
     private var mLook as { :transform as Graphics.AffineTransform };
 
     // Two that never show at once can share the picture they're turned into.
-    function initialize(map as Graphics.BufferedBitmap, box as Array<Number>, edges_ as Array<Float>, shared as Graphics.BufferedBitmap?) {
+    function initialize(map as Graphics.BufferedBitmap, box as Array<Number>, edges_ as Array<Float>, high as Boolean, shared as Graphics.BufferedBitmap?) {
         mMap = map;
         mPixels = box[2];
         mLeft = box[0].toFloat() / mPixels;
@@ -49,7 +51,7 @@ class Plan {
         mLook = {:transform => mMatrix};
         middle = farthest;
         for (var i = 0; i < strips; i++) {
-            if (edges[i] >= BREAK_NEAR && i % 2 == 0) {
+            if (high ? edges[i] >= HIGH_BREAK_NEAR : edges[i] >= BREAK_NEAR && i % 2 == 0) {
                 middle = edges[i];
                 farStrips = i;
             }
@@ -117,10 +119,17 @@ class Strips {
     private var mFrom as Array<Float> = [] as Array<Float>;
     private var mLevel as Array<Float> = [] as Array<Float>;
     private var mBright as Float = 1.0;
+    // What lights it, if anything carried does, and whether it is seen in water.
+    var lantern as Lantern?;
+    var inWater as Boolean = false;
     private var mShone as Float = 0.0;
+    private var mShoneFrom as Number = 0;
+    private var mShoneTo as Number = 0;
     private var mFirst as Number = 0;
     private var mEnd as Number = 0;
     private var mShown as Number = 0;
+    private var mSeen as Number = 0;
+    private var mSeenFrom as Float = 0.0;
     // Which strip each depth lies in, STEPS_PER_SQUARE to a square.
     private var mStripAt as Array<Number> = [] as Array<Number>;
 
@@ -187,15 +196,16 @@ class Strips {
         for (var i = 0; i < mLooks.size(); i++) { mLooks[i][:tintColor] = grey(mLevel[i] * bright); }
     }
 
-    function shine(lantern as Lantern) as Void {
-        if (lantern.scale == mShone) { return; }
-        mShone = lantern.scale;
+    private function shine(by as Lantern, first as Number, end as Number) as Void {
+        mShone = by.scale;
+        mShoneFrom = first;
+        mShoneTo = end;
         var edges = mEdges;
         var looks = mLooks;
-        var tints = lantern.tints;
-        var scale = lantern.scale;
-        var last = lantern.last;
-        for (var i = looks.size() - 1; i >= 0; i--) {
+        var tints = inWater ? by.murk : by.tints;
+        var scale = by.scale;
+        var last = by.last;
+        for (var i = first; i < end; i++) {
             var n = (edges[i] * scale).toNumber();
             looks[i][:tintColor] = tints[n < last ? n : last];
         }
@@ -222,6 +232,15 @@ class Strips {
         }
     }
 
+    function shown(drop as Float) as Number {
+        if (drop != mSeenFrom) {
+            mSeenFrom = drop;
+            mSeen = 0;
+            while (mSeen < mFrom.size() && mFrom[mSeen] * drop / mBase <= mHalf) { mSeen++; }
+        }
+        return mSeen;
+    }
+
     function gap(drop as Float) as Number {
         return (mFrom[0] * drop / mBase).toNumber();
     }
@@ -233,9 +252,11 @@ class Strips {
         } else if (first < mFirst || end > mEnd) {
             reset(first < mFirst ? first : mFirst, end > mEnd ? end : mEnd);
         }
+        if (end > mShown) { end = mShown; }
+        var by = lantern;
+        if (by != null && (by.scale != mShone || first < mShoneFrom || end > mShoneTo)) { shine(by, first, end); }
         var looks = mLooks;
         var source = mPlan.picture;
-        if (end > mShown) { end = mShown; }
         for (var i = first; i < end; i++) { dc.drawBitmap2(0, 0, source, looks[i]); }
     }
 

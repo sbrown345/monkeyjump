@@ -2,9 +2,9 @@
 
 > **Playable demo.** **Purpose:** Find out whether a Doom-style shooter can be drawn from a small kit of pre-rendered parts. **Goal:** 12 fps or more in play, with clean joins between parts.
 
-Five levels for the fēnix 9 Pro 51 mm, with drones that shoot, brutes that punch, a Warden, a rocket launcher, medkits, ammo, red doors and their keys. The second, The Yard, goes outside at dusk: a ramp, a walkway round the wall, a bridge over goo, stacked containers, barrels that blow up, a cracked wall that a rocket opens, and a room where the lights go out. The fourth, The Cellar, has stone steps, and only fires and the lantern you carry light it. The game plays itself behind the title until you press START.
+Five levels for the fēnix 9 Pro 51 mm, with drones that shoot, brutes that punch, a Warden, a rocket launcher, medkits, ammo, red doors and their keys. The second, The Yard, goes outside at dusk: a ramp, a walkway round the wall, a bridge over goo, stacked containers, barrels that blow up, a cracked wall that a rocket opens, and a room where the lights go out. The fourth, The Cellar, has stone steps and a flooded vault that mirrors what stands round it, and only fires and the lantern you carry light it. The game plays itself behind the title until you press START.
 
-![The Yard at dusk with a moon behind a crane, a shot lighting orange panels in Intake, the steps of The Cellar from the top, and a fire in a corner of it](../../assets/demos/kitbash.webp)
+![The Yard at dusk with a moon behind a crane, a shot lighting orange panels in Intake, the steps of The Cellar from the top, and its flooded vault, where a fire and the walls are mirrored in the water](../../assets/demos/kitbash.webp)
 
 | Control | What it does |
 | --- | --- |
@@ -17,7 +17,7 @@ Five levels for the fēnix 9 Pro 51 mm, with drones that shoot, brutes that punc
 | Hold a finger in the middle | Walk |
 | BACK | Pause, then leave |
 
-On the web page, E changes weapon too, A and D strafe, and the arrow keys turn.
+On the web page, E changes weapon too, W walks or stops, S steps back or stops, A and D strafe, and the left and right arrow keys turn.
 
 You start with the launcher and three rockets, so you can try the swipe straight away and no level depends on finding it. Purple packs hold two more. A rocket hurts everything within two squares that no wall hides, you included if you stand too close. After the last one the gun comes back by itself.
 
@@ -67,6 +67,7 @@ New kinds of graphics start in a level of their own, so the others stay as fast 
 - **Lantern.** `Lantern` is a table of tints by distance. The flicker, and the flash of a shot, only change how the table is read, so a brighter light costs nothing. How the light falls off along a wall is baked into the 21 slants of its pictures.
 - **Steps.** `Stairs` draws each step as a top and a front, both as wide as the flight and sharing an edge. A picture can only be stretched and leaned, so a step that is much deeper at one end is cut into up to three pieces. Right underfoot, where that isn't enough, it's drawn as its exact shape in one shade. From 3.6 squares off, one picture holds two fronts.
 - **Fires.** Each is a sprite with a soft glow over what's behind it, and its light on the floor and ceiling is baked into their pictures. It doesn't light the walls as a shot does: that took 7 ms of the middle frame, and left hard edges between one piece of wall and the next.
+- **Water.** `reflect` draws the walls, monsters and ceiling round the pool upside down, darkened, before the floor. The floor's picture has holes where the water is, so the banks hide whatever isn't over it, and `depth.ts` checks that a reflection joins its wall at the waterline. It needs no picture of its own: the mirrored ceiling is the same plan as the real one, laid like a floor 3.14 squares below the eye. `art/bake.py` lists the walls that can show in the water from each square. Every reflection shares one height, which swells slightly, and two drops at a time leave rings. A dark line along the bank covers the steps in its edge close up.
 - **Memory.** It loads its own parts and lets go of the last level's, as every level does. It has no sky and one ceiling, and takes less than The Yard.
 
 ## See it work
@@ -83,11 +84,11 @@ bun src/cli.ts web demos/kitbash out/kitbash.html --build --debug
 
 | Level | Views | p50 | p95 | Slowest |
 | --- | --- | --- | --- | --- |
-| Intake | 1,464 | 42.6 ms | 52.3 ms | 61.0 ms |
-| The Yard | 1,860 | 47.9 ms | 64.9 ms | 83.9 ms |
-| Goo Works | 1,620 | 43.7 ms | 53.1 ms | 63.6 ms |
-| The Cellar | 696 | 43.6 ms | 59.7 ms | 76.9 ms |
-| The Core | 1,572 | 43.6 ms | 56.8 ms | 65.3 ms |
+| Intake | 1,464 | 42.7 ms | 52.6 ms | 61.3 ms |
+| The Yard | 1,860 | 48.0 ms | 65.2 ms | 84.3 ms |
+| Goo Works | 1,620 | 43.8 ms | 53.3 ms | 64.0 ms |
+| The Cellar | 804 | 42.6 ms | 59.2 ms | 75.7 ms |
+| The Core | 1,572 | 43.7 ms | 57.1 ms | 65.6 ms |
 
 The Yard is the slowest because it shows the most: two heights of ground, a sky and more walls. Its worst views are from the walkway and the door at its end. The Cellar's are on the steps and at the top of them, where three floors and ceilings, the steps and most of its walls all show at once.
 
@@ -95,11 +96,11 @@ The same views while something lights them, p95:
 
 | Light | Intake | The Yard | Goo Works | The Cellar | The Core |
 | --- | --- | --- | --- | --- | --- |
-| A shot just fired | 70.5 ms | 83.0 ms | 70.0 ms | 59.9 ms | 75.1 ms |
-| One fireball | 68.8 ms | 80.3 ms | 68.5 ms | 74.0 ms | 74.8 ms |
-| A shot, a fireball and one of the Warden's | 89.4 ms | 102.5 ms | 87.8 ms | 85.1 ms | 95.4 ms |
-| A rocket in flight | 82.8 ms | 96.2 ms | 80.8 ms | 87.4 ms | 87.6 ms |
-| A rocket's explosion | 84.6 ms | 98.1 ms | 82.6 ms | 88.8 ms | 89.7 ms |
+| A shot just fired | 71.0 ms | 83.4 ms | 70.3 ms | 59.2 ms | 75.5 ms |
+| One fireball | 69.2 ms | 80.7 ms | 69.0 ms | 71.1 ms | 75.2 ms |
+| A shot, a fireball and one of the Warden's | 89.7 ms | 102.8 ms | 88.0 ms | 76.8 ms | 95.7 ms |
+| A rocket in flight | 83.4 ms | 96.6 ms | 81.4 ms | 81.8 ms | 88.1 ms |
+| A rocket's explosion | 85.1 ms | 98.7 ms | 83.1 ms | 82.1 ms | 90.1 ms |
 
 In a room of Intake, the floor and ceiling take about 17 ms of each frame. In the yard, the ground and sky take about 13 ms.
 
@@ -110,6 +111,7 @@ In a room of Intake, the floor and ceiling take about 17 ms of each frame. In th
 - A wall you stand right beside is smeared along its length, and its bricks step. A step right underfoot is one flat shade.
 - Light from shots passes through walls, and a rocket's reaches farthest. It follows the relief to the left and right only, not up and down.
 - Far down a corridor, a rocket's light changes in steps from one square of wall to the next.
+- Water lies flush with the low floor, and you can't wade in. It doesn't mirror items, the walls in it don't light up with a shot, and the edge of a bank is still stepped, most of all round the fire.
 - Floors, ceilings and monsters have no relief: a floor gets a pool of light, and a monster one tint.
 
 ## Build

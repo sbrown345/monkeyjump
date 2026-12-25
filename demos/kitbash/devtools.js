@@ -3,9 +3,9 @@ const WIDE = 18, HIGH = 14, TURN = 2 * Math.PI;
 const PARTS = ["Panel", "Ribs", "Monitor", "Vent", "Brick", "Tank", "Rune", "Crate", "Door", "Yard wall", "Container", "Cracked wall", "Ledge", "Girder", "Lintel", "Vault", "Arch", "Ashlar", "Footing", "Side of the steps", "Rail", "Far vault", "Far ashlar"];
 const TALLNESS = [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.64, 1.5, 2.25, 1, 1.5, 1, 1, 0.75, 2.5, 2.5, 1.5, 1, 1, 1.45, 2.5, 1.5], RAISED = 1;
 const SHEET_WIDE = [72, 48, 24], SHEET_SLANTS = 7, SIZES = ["L", "M", "S"];
-const STEP = 0.14, MOST = 10, MIDDLE_FROM = 1.7, FAR_FROM = 4, WHOLE_FROM = 3.1, WRONG_ROWS = 3, MOST_SLICES = 14, SMEARED_FROM = 7, NARROWEST = 0.05;
-const FADE_PIXELS = 60, MOST_FADES = 4, FALL = 0.62;
-const RELIEF_TO = 3, LIT_PIXELS = 130, FINE_LIT_PIXELS = 85, CLOSE_LIT_PIXELS = 60, CLOSE_LIGHT = 0.6, RELIEF_REACH = 3.2, LEAN_SHARE = 1.7, LEAST_LIGHT = 70, LIT_SLANTS = 11;
+const STEP = 0.14, MOST = 10, MIDDLE_FROM = 1.7, FAR_FROM = 4, WHOLE_FROM = 3.1, WATER_WHOLE_FROM = 2.4, WRONG_ROWS = 3, MOST_SLICES = 14, SMEARED_FROM = 7, NARROWEST = 0.05;
+const FADE_PIXELS = 100, MOST_FADES = 3, FALL = 0.62;
+const LIT_PIXELS = 130, FINE_LIT_PIXELS = 85, CLOSE_LIT_PIXELS = 60, CLOSE_LIGHT = 0.6, RELIEF_REACH = 3.2, LEAN_SHARE = 1.7, LEAST_LIGHT = 70, LIT_SLANTS = 11;
 const LIGHT_SUM = [255 + 140 + 35, 255 + 70 + 10, 40 + 110 + 255, 225 + 60 + 255];
 const LIGHT_COLOURS = ["#ffb040", "#ff7a30", "#4c9cff", "#e66cff"];
 const ROCKET = "#f088ff", SPLASH = 2, SELF_SPLASH = 1.6, OPEN_ENOUGH = 0.75, SOLID = 0, DOOR = 10;
@@ -48,7 +48,7 @@ const held = (k) => Math.max(-MOST, Math.min(MOST, k));
 // The lights in front of a wall, as Lights.face finds them. `relief` is whether one is near enough to show what the wall is made of.
 function lightsOn(lights, x, y, side, long) {
   const near = [];
-  let relief = false, pixels = lights.reliefTo === RELIEF_TO ? LIT_PIXELS : FINE_LIT_PIXELS;
+  let relief = false, pixels = lights.bigs === 0 ? LIT_PIXELS : FINE_LIT_PIXELS;
   for (const light of lights) {
     const dx = light.x - x, dy = light.y - y, along = dx * ALONG[side][0] + dy * ALONG[side][1], out = dx * OUT[side][0] + dy * OUT[side][1];
     if (out <= 0 || out >= light.reach || along <= -light.reach || along >= long + light.reach) continue;
@@ -57,7 +57,7 @@ function lightsOn(lights, x, y, side, long) {
     if (past * past + out * out < CLOSE_LIGHT) pixels = CLOSE_LIT_PIXELS;
     if (past * past + out * out < RELIEF_REACH * light.power) relief = true;
   }
-  return { near, relief, pixels };
+  return { near, relief, pixels: Math.trunc(pixels * lights.coarse / 2) };
 }
 
 // Which light pictures Lights.at asks for at a part of a wall.
@@ -118,7 +118,7 @@ function inView(x0, z0, ax, az) {
 
 function lightsNow(lights) {
   const all = Array.from({ length: lights.many }, (_, i) => ({ x: lights.mX[i], y: lights.mY[i], power: lights.mPower[i], colour: lights.mColour[i], reach: lights.mReach[i], soft: i < lights.mBigs ? 1.5 : 0.6 }));
-  return Object.assign(all, { reliefTo: lights.reliefTo });
+  return Object.assign(all, { reliefTo: lights.reliefTo, bigs: lights.mBigs, coarse: lights.mCoarse });
 }
 
 function doorFace(door, walls, eye, lights) {
@@ -133,7 +133,7 @@ function doorFace(door, walls, eye, lights) {
   return wall(walls, eye, lights, DOOR_PART, left, foot, side, 1, { from, to });
 }
 
-function wall(walls, { deepest }, lights, part, x, y, side, long, piece) {
+function wall(walls, { deepest, wholeFrom = WHOLE_FROM }, lights, part, x, y, side, long, piece) {
   const dx = x - walls.x, dy = y - walls.y, x0 = dx * walls.cos - dy * walls.sin, z0 = dx * walls.sin + dy * walls.cos;
   const [ex, ey] = ALONG[side].map((by) => by * long), ax = ex * walls.cos - ey * walls.sin, az = ex * walls.sin + ey * walls.cos;
   const seen = inView(x0, z0, ax, az);
@@ -143,7 +143,7 @@ function wall(walls, { deepest }, lights, part, x, y, side, long, piece) {
   const close = walls.level.close.includes(part);
   const z = z0 + az / 2, fall = z < deepest || piece ? lightsOn(lights, x, y, side, long) : { near: [], relief: false, pixels: LIT_PIXELS }, { near, relief } = fall;
   const shows = piece ? near.length > 0 : relief && z < lights.reliefTo, lit = shows && close;
-  const plain = !piece && !shows && z0 > WHOLE_FROM && z0 + az > WHOLE_FROM;
+  const plain = !piece && !shows && z0 > wholeFrom && z0 + az > wholeFrom;
   const middle = x0 + ax * from <= 0 === x0 + ax * to >= 0;
   return { part, x, y, side, long, from, to, near, lit, middle, ...cut({ focal: walls.focal, high: walls.mHigh, close, cellar: walls.level.cellar }, part, x0, z0, ax, az, from, to, fall, lit, plain, long) };
 }
@@ -188,7 +188,11 @@ function drawnNow(view) {
     until(last);
     first = end;
   }
-  return { order, lights, strips: stripsNow(view, book, ajar === 1 ? 0 : 1) };
+  const mirrored = (level.mirrors[row * WIDE + column]?.[walls.sector] ?? []).flatMap((entry) => {
+    const { x, y, side, long, part } = unpacked(level.walls[entry & 1023], level.parts);
+    return wall(walls, { deepest: -1, wholeFrom: WATER_WHOLE_FROM }, lights, part, x, y, side, long) ?? [];
+  });
+  return { order, mirrored, lights, strips: stripsNow(view, book, ajar === 1 ? 0 : 1) };
 }
 
 // How many strips of floors and ceilings, at the most: those below the screen are left out as they come.
@@ -197,6 +201,7 @@ function stripsNow({ walls }, book, open) {
   return many(book[3 + open]) + many(book[1 + open]) + (walls.eye > RAISED ? many(book[5] & 4095) : 0) + (walls.level.cellar ? 0 : many(book[5] >> 12));
 }
 
+const WATER = "#40c8f060";
 const DOOR_COLOURS = ["#e8d8b0", "#ff4030", "#b080ff", "#ff9040"];
 
 // Lighter squares are a storey up, and arrows point up the ramp.
@@ -230,7 +235,8 @@ function drawLevel(ctx, px, view) {
   drawHeights(ctx, px, level);
   cells.forEach((cell, i) => {
     if (cell !== 0 && cell !== 4) return;
-    ctx.fillStyle = cell === 4 ? "#6b5b3a" : "#1b2130";
+    const wet = cell === 4 && level.cellar && !level.flames.some(([x, y]) => y * WIDE + x === i);
+    ctx.fillStyle = wet ? "#2a6a8080" : cell === 4 ? "#6b5b3a" : "#1b2130";
     ctx.fillRect(i % WIDE, HIGH - 1 - Math.floor(i / WIDE), 1.01, 1.01);
   });
   for (const { x, y, side, long } of level.walls.map((f) => unpacked(f, level.parts))) line(ctx, "#48546c", px, [[x, y], [x + ALONG[side][0] * long, y + ALONG[side][1] * long]]);
@@ -428,20 +434,21 @@ export default [{
   name: "Kitbash",
   size: ({ view }) => (view.walls && view.world && view.mKit ? [32.6, 16.8] : null),
   draw(ctx, { view }, px) {
-    const now = drawnNow(view), { order, lights } = now, faces = order.flatMap(({ face }) => (face ? [face] : [])), picked = pick(faces);
+    const now = drawnNow(view), { order, mirrored, lights } = now, faces = order.flatMap(({ face }) => (face ? [face] : [])), picked = pick(faces);
     ctx.imageSmoothingEnabled = false;
     ctx.translate(0, 0.5);
     drawLevel(ctx, px, view);
     drawView(ctx, view.walls);
     drawLights(ctx, px, lights, faces);
+    for (const { x, y, side, long, from, to } of mirrored) line(ctx, WATER, 9 * px, [from, to].map((part) => [x + ALONG[side][0] * long * part, y + ALONG[side][1] * long * part]));
     drawFaces(ctx, px, order, picked);
     drawMonsters(ctx, px, view.world);
     drawRockets(ctx, px, view.world, view.walls.level, view.world.doors);
     budget(ctx, px, now, view.walls, HIGH + 0.25);
-    const slices = faces.reduce((sum, face) => sum + face.ends.length - 1, 0), shone = faces.reduce((sum, face) => sum + face.shines.reduce((n, { left, right }) => n + left + right, 0), 0);
+    const all = [...faces, ...mirrored], slices = all.reduce((sum, face) => sum + face.ends.length - 1, 0), shone = faces.reduce((sum, face) => sum + face.shines.reduce((n, { left, right }) => n + left + right, 0), 0);
     // The app counts what it really drew, which shows up any mistake in the sums here.
-    const agrees = faces.length === view.walls.faces && slices === view.walls.slices && shone === view.walls.lightPictures;
-    text(ctx, px, `${view.walls.faces} walls, numbered far to near, blue to yellow. Ticks are slices. Lines join a light to the walls it brightens.${agrees ? "" : ` This map found ${faces.length}, ${slices}, ${shone}.`}`, 0, HIGH + 1.7, agrees ? DIM : "#ff8070", "left", 11);
+    const agrees = all.length === view.walls.faces && slices === view.walls.slices && shone === view.walls.lightPictures;
+    text(ctx, px, `${view.walls.faces} walls, numbered far to near, blue to yellow. Ticks are slices. Lines join a light to the walls it brightens.${mirrored.length ? ` ${mirrored.length} show again in the water.` : ""}${agrees ? "" : ` This map found ${all.length}, ${slices}, ${shone}.`}`, 0, HIGH + 1.7, agrees ? DIM : "#ff8070", "left", 11);
     if (picked) drawPart(ctx, px, view.mKit, faces, picked);
   },
 }];

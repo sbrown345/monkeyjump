@@ -78,14 +78,15 @@ class Screens {
 
     private function hud(dc as Graphics.Dc, w as World, kit as Kit) as Void {
         var health = w.health;
-        if (health != mHealthShown) {
+        // Text is slow, so a new number waits for the frame after a shot's sound.
+        if (health != mHealthShown && (!w.busy || mHealthPicture == null)) {
             mHealthPicture = words(dc, Graphics.FONT_SMALL, health.toString(), health <= WEAK ? 0xFF4030 : HEALTH_COLOUR);
             mHealthShown = health;
         }
         show(dc, 0.24, 0.74, mHealthPicture as Graphics.BufferedBitmap);
         var launches = w.weapon == LAUNCHER;
         var loads = launches ? w.rockets : w.ammo;
-        if (loads != mLoads || launches != mLaunches) {
+        if ((loads != mLoads || launches != mLaunches) && (!w.busy || mLoadsPicture == null)) {
             mLoadsPicture = words(dc, Graphics.FONT_SMALL, loads.toString(), loads == 0 ? 0xFF4030 : launches ? ROCKET_COLOUR : AMMO_COLOUR);
             mLoads = loads;
             mLaunches = launches;

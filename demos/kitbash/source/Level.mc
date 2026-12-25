@@ -59,6 +59,11 @@ class Level {
     var cellar as Boolean;
     var lantern as Number;
     var flames as Array<Array<Number> >;
+    // As `books`, but only the walls that show upside down in water: null where there are none, and empty without water.
+    var mirrors as Array<Array<Array<Number> >?>;
+    // The squares that hold the water, from west, south to east, north, and where its edges run beside a floor: a place, and how far on from there.
+    var pool as Array<Number>;
+    var banks as Array<Array<Number> >;
     // The squares, from west, south to east, north, where the lights go out.
     var trap as Array<Number>;
 
@@ -88,6 +93,9 @@ class Level {
         if (cellar) { roof = high; }
         lantern = a[18] as Number;
         flames = a[19] as Array<Array<Number> >;
+        mirrors = a[20] as Array<Array<Array<Number> >?>;
+        pool = a[21] as Array<Number>;
+        banks = a[22] as Array<Array<Number> >;
         books = [] as Array<Array<Array<Number> >?>;
         var shelf = shelves()[n];
         for (var i = 0; i < shelf.size(); i++) { books.addAll(WatchUi.loadResource(shelf[i]) as Array<Array<Array<Number> >?>); }
@@ -96,8 +104,8 @@ class Level {
     function height(x as Float, y as Float) as Float {
         if (flat) { return 0.0; }
         var cell = y.toNumber() * LEVEL_WIDE + x.toNumber();
-        if ((lay[cell] & LAY_RAISED) != 0) { return RAISED; }
-        return cells[cell] == CELL_RAMP ? (y - ramp[1]) * rise : 0.0;
+        if (cells[cell] == CELL_RAMP) { return (y - ramp[1]) * rise; }
+        return (lay[cell] & LAY_RAISED) != 0 ? RAISED : 0.0;
     }
 
     function leads(from as Number, to as Number) as Boolean {
@@ -121,6 +129,8 @@ class Level {
             }
             return true;
         }
+        var lays = lay;
+        var foot = ramp[1];
         var dz = (toZ - z) / many;
         var from = y.toNumber() * LEVEL_WIDE + x.toNumber();
         for (var i = 1; i < many; i++) {
@@ -129,12 +139,12 @@ class Level {
             z += dz;
             var at = y.toNumber() * LEVEL_WIDE + x.toNumber();
             if (at != from) {
-                if (z < RAISED && fenced(from, at)) { return false; }
+                if (z < RAISED && (lays[from] & (LAY_FENCE_EAST | LAY_FENCE_WEST)) != 0 && fenced(from, at)) { return false; }
                 from = at;
             }
             var cell = map[at];
             if (cell == CELL_SOLID || (cell >= CELL_DOOR && doorsNow[cell - CELL_DOOR].open < DOOR_OPEN_ENOUGH)) { return false; }
-            if (z < RAISED && z < height(x, y)) { return false; }
+            if (z < RAISED && ((lays[at] & LAY_RAISED) != 0 || cell == CELL_RAMP && z < (y - foot) * rise)) { return false; }
         }
         return true;
     }
@@ -147,8 +157,10 @@ class Level {
 
 // How many steps every square is from a goal. Found a few squares a frame, and swapped in when whole.
 class Field {
-    var steps as Array<Number> = blank();
-    private var mNext as Array<Number> = blank();
+    // Copied for each new search, as filling one by hand is slow on the watch.
+    private var mBlank as Array<Number> = blank();
+    var steps as Array<Number> = mBlank;
+    private var mNext as Array<Number> = mBlank;
     private var mTodo as Array<Number> = [] as Array<Number>;
     private var mAt as Number = 0;
     private var mGoal as Number = -1;
@@ -174,7 +186,7 @@ class Field {
             if (mWanted < 0) { return; }
             mGoal = mWanted;
             mVersion = world.waysVersion;
-            mNext = blank();
+            mNext = mBlank.slice(0, CELLS);
             mNext[mGoal] = 0;
             mTodo = [mGoal] as Array<Number>;
             mAt = 0;

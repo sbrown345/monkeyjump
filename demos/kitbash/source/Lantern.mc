@@ -8,6 +8,8 @@ const LANTERN_REACH = 14;
 const LANTERN_BRIGHT = 0.68;
 // The least there is anywhere, a little blue.
 const GLOOM = [16, 20, 30] as Array<Number>;
+// How much of its light water gives back.
+const MURK = 0.62;
 const FLICKER_EVERY = 170;
 const FLICKERS = [1.0, 0.95, 1.04, 0.98, 0.91, 1.02, 1.05, 0.96] as Array<Float>;
 const FLASH_MORE = 1.1;
@@ -17,6 +19,8 @@ const FLASH_STEPS = 3;
 // A light that the player carries. How bright it leaves things goes by a power of how far off they are, so a brighter light is the same table read nearer to its start.
 class Lantern {
     var tints as Array<Number> = [] as Array<Number>;
+    // The same, for what shows in water.
+    var murk as Array<Number> = [] as Array<Number>;
     // Where in `tints` one square away is, for now.
     var scale as Float = LANTERN_STEPS.toFloat();
     var last as Number = LANTERN_STEPS * LANTERN_REACH - 1;
@@ -27,6 +31,7 @@ class Lantern {
             if (light > 1) { light = 1.0; }
             var dim = 1 - light;
             tints.add(((colour >> 16) * light + GLOOM[0] * dim).toNumber() << 16 | ((colour >> 8 & 255) * light + GLOOM[1] * dim).toNumber() << 8 | ((colour & 255) * light + GLOOM[2] * dim).toNumber());
+            murk.add(dimmed(tints[i], MURK));
         }
     }
 
@@ -40,5 +45,10 @@ class Lantern {
     function at(away as Float) as Number {
         var i = (away * scale).toNumber();
         return tints[i < 0 ? 0 : i > last ? last : i];
+    }
+
+    function inWater(away as Float) as Number {
+        var i = (away * scale).toNumber();
+        return murk[i < 0 ? 0 : i > last ? last : i];
     }
 }

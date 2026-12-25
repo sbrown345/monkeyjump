@@ -15,6 +15,20 @@ const LOW_PART = 0.78;
 const COVERED_MS = 1500;
 const RETRY_MS = 700;
 const ENDED_MS = 900;
+// How far the water rises and falls, in squares.
+const SWELL = 0.012;
+const SWELL_MS = 420.0;
+const RINGS = 2;
+const RING_MS = 2600.0;
+const RING_WIDE = 0.55;
+const INNER_RING = 0.6;
+const INNER_UNTIL = 0.5;
+const RING_LIGHT = 105;
+const RING_COLOUR = 0xB8C8D0;
+const WET = 0x1A1511;
+const WET_PIXELS_AT_ONE_SQUARE = 8;
+const BANK_NEAREST = 0.25;
+const BANK_FARTHEST = 2.2;
 const BEST_KEY = "best" + LEVELS;
 const SWIPED_KEY = "swiped";
 const LEAST_CARRIED_ROCKETS = 2;
@@ -70,9 +84,15 @@ class KitbashView extends WatchUi.View {
     private var mCast as Cast?;
     private var mLights as Lights?;
     // One for each of the level's floors and ceilings, in Kit's order.
+    private var mHasWater as Boolean = false;
+    private var mDrops as Number = 0;
+    private var mDropX as Array<Float> = [0.0, 0.0] as Array<Float>;
+    private var mDropY as Array<Float> = [0.0, 0.0] as Array<Float>;
+    private var mDropAt as Array<Number> = [-RING_MS.toNumber(), -RING_MS.toNumber()] as Array<Number>;
     private var mPlans as Array<Plan> = [] as Array<Plan>;
     private var mFloors as Array<Strips> = [] as Array<Strips>;
     private var mRamp as Strips?;
+    private var mSunk as Strips?;
     private var mShone as Float = 0.0;
     // How high the ceiling is, but for over a raised room.
     private var mRoof as Float = WALL;
@@ -138,6 +158,7 @@ class KitbashView extends WatchUi.View {
         mPlans = [] as Array<Plan>;
         mFloors = [] as Array<Strips>;
         mRamp = null;
+        mSunk = null;
         mShone = 0.0;
         mSky = null;
     }
@@ -318,23 +339,35 @@ class KitbashView extends WatchUi.View {
         var lights = mLights;
         if (lights == null) { lights = new Lights(); }
         mLights = lights;
+        if (w.level.cellar) { lights.kindle(); }
         mCast = new Cast(lights);
-        walls = new Walls(kit, w.level, lights, width, height);
+        var made = new Walls(kit, w.level, lights, width, height);
+        walls = made;
+        for (var i = 0; i < mFloors.size(); i++) { mFloors[i].lantern = made.lantern; }
+        if (mSunk != null) { (mSunk as Strips).lantern = made.lantern; }
         mLast = System.getTimer();
     }
 
     private function lay(level as Level, kit as Kit, width as Number, height as Number) as Void {
         mRoof = level.roof;
+        mHasWater = level.mirrors.size() > 0;
         for (var i = 0; i < kit.planes.size(); i++) {
             var up = i % 2 == 1;
             var drop = up ? WALL - EYE : EYE;
             var edges = level.cellar ? (up ? ROOF_EDGES : CELLAR_EDGES) : up ? CEILING_EDGES : level.flat ? FLOOR_EDGES : YARD_EDGES;
-            var plan = new Plan(kit.planes[i], level.boxes[i], edges, i == 3 ? mPlans[1].picture : null);
+            var plan = new Plan(kit.planes[i], level.boxes[i], edges, up && level.cellar, i == 3 ? mPlans[1].picture : null);
             mPlans.add(plan);
             mFloors.add(new Strips(plan, edges, drop, up, i < 2, width, height));
         }
         if (level.flat) { return; }
-        if (level.cellar) { return; }
+        if (level.cellar) {
+            if (mHasWater) {
+                var sunk = new Strips(mPlans[1], ROOF_EDGES, EYE + mRoof, false, true, width, height);
+                sunk.inWater = true;
+                mSunk = sunk;
+            }
+            return;
+        }
         // Close by, each of the ramp's strips is two of the floor's.
         var fine = mPlans[0].farStrips;
         var edges = YARD_EDGES.slice(0, fine);
@@ -355,6 +388,7 @@ class KitbashView extends WatchUi.View {
             w.advance(ms, real);
             var heard = sound;
             if (heard != null && at == AT_PLAY) { heard.step(w.cue); }
+            w.busy = w.cue != CUE_NONE;
             w.cue = CUE_NONE;
             if (w.shook && at == AT_PLAY && Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(90, 220)] as Array<Attention.VibeProfile>); }
             w.shook = false;
@@ -531,7 +565,6 @@ class KitbashView extends WatchUi.View {
             lantern.burn(w);
             if (lantern.scale == mShone) { return; }
             mShone = lantern.scale;
-            for (var i = 0; i < mFloors.size(); i++) { mFloors[i].shine(lantern); }
             (mScreens as Screens).light(lantern.at(IN_HAND));
             return;
         }
@@ -565,12 +598,121 @@ class KitbashView extends WatchUi.View {
         strips = book[1 + open];
         var slope = book[5] >> 12;
         if (slope > 0 && made.level.cellar) { slope = 0; }
+        var wet = mHasWater && reflect(dc, made, book[3 + open]);
         if (strips > 0 || slope > 0) {
             var first = slope > 0 && (strips == 0 || (slope & 63) < (strips & 63)) ? slope & 63 : strips & 63;
             var last = slope >> 6 > strips >> 6 ? slope >> 6 : strips >> 6;
-            mPlans[0].turn(made, first, last, false);
+            mPlans[0].turn(made, first, last, wet);
             if (strips > 0) { floors[0].lay(dc, eye, strips & 63, strips >> 6); }
+            if (wet) { banks(dc, made); }
         }
+    }
+
+    // Before the low floor, which has holes where there is water and so hides the rest. Returns whether any shows.
+    private function reflect(dc as Graphics.Dc, made as Walls, ceiling as Number) as Boolean {
+        var mirrors = made.level.mirrors[made.y.toNumber() * LEVEL_WIDE + made.x.toNumber()];
+        if (mirrors == null || mirrors[made.sector].size() == 0) { return false; }
+        var mirrored = mirrors[made.sector];
+        var cast = mCast as Cast;
+        var eye = made.eye;
+        (mSunk as Strips).lay(dc, eye + mRoof, ceiling & 63, ceiling >> 6);
+        made.eye = eye + SWELL * Math.sin(System.getTimer() / SWELL_MS).toFloat();
+        made.flip = -1.0;
+        made.draw(dc, mirrored, 0, mirrored.size(), 1, cast, -1);
+        made.flip = 1.0;
+        made.eye = eye;
+        cast.rewind();
+        rings(dc, made);
+        return true;
+    }
+
+    private function rings(dc as Graphics.Dc, made as Walls) as Void {
+        var now = System.getTimer();
+        var px = made.x;
+        var py = made.y;
+        var s = made.sin;
+        var c = made.cos;
+        var focal = made.focal;
+        var horizon = made.horizon;
+        var eye = made.eye;
+        dc.setPenWidth(2);
+        for (var i = 0; i < RINGS; i++) {
+            var part = (now - mDropAt[i]) / RING_MS;
+            if (part >= 1) {
+                drop(i, now, made.level.pool);
+                part = 0.0;
+            }
+            var dx = mDropX[i] - px;
+            var dy = mDropY[i] - py;
+            var ahead = dx * s + dy * c;
+            if (ahead < BANK_NEAREST) { continue; }
+            var scale = focal / ahead;
+            var x = focal + (dx * c - dy * s) * scale;
+            var y = horizon + eye * scale;
+            var wide = (0.05 + RING_WIDE * part) * scale;
+            ahead = eye / ahead;
+            dc.setStroke(((1 - part) * RING_LIGHT).toNumber() << 24 | RING_COLOUR);
+            dc.drawEllipse(x, y, wide, wide * ahead);
+            if (part < INNER_UNTIL) {
+                wide *= INNER_RING;
+                dc.drawEllipse(x, y, wide, wide * ahead);
+            }
+        }
+        dc.setPenWidth(1);
+    }
+
+    private function drop(i as Number, now as Number, pool as Array<Number>) as Void {
+        mDrops++;
+        // The second of the first two falls half a ring later, and they keep that apart.
+        mDropAt[i] = mDrops <= RINGS ? now - i * RING_MS.toNumber() / RINGS : now;
+        mDropX[i] = pool[0] + 0.4 + mDrops * 7 % 11 / 11.0 * (pool[2] - pool[0] - 0.8);
+        mDropY[i] = pool[1] + 0.4 + mDrops * 5 % 13 / 13.0 * (pool[3] - pool[1] - 0.8);
+    }
+
+    // A dark wet line along the water's edge where it is close, as the plan's few pixels leave it in steps.
+    private function banks(dc as Graphics.Dc, made as Walls) as Void {
+        var lines = made.level.banks;
+        var s = made.sin;
+        var c = made.cos;
+        var focal = made.focal;
+        var horizon = made.horizon;
+        var eye = made.eye;
+        for (var i = 0; i < lines.size(); i++) {
+            var line = lines[i];
+            var dx = line[0] - made.x;
+            var dy = line[1] - made.y;
+            var z0 = dx * s + dy * c;
+            var x0 = dx * c - dy * s;
+            dx = line[2];
+            dy = line[3];
+            var z1 = z0 + dx * s + dy * c;
+            if (z0 < BANK_NEAREST && z1 < BANK_NEAREST || z0 > BANK_FARTHEST && z1 > BANK_FARTHEST) { continue; }
+            var x1 = x0 + dx * c - dy * s;
+            if (z0 <= x0 && z1 <= x1 || z0 <= -x0 && z1 <= -x1) { continue; }
+            if (z0 < BANK_NEAREST) {
+                x0 += (x1 - x0) * (BANK_NEAREST - z0) / (z1 - z0);
+                z0 = BANK_NEAREST;
+            } else if (z1 < BANK_NEAREST) {
+                x1 += (x0 - x1) * (BANK_NEAREST - z1) / (z0 - z1);
+                z1 = BANK_NEAREST;
+            }
+            // In two pieces, each as wide as at its middle: the watch's time for a polygon goes by the box round it.
+            var half = Math.sqrt(z0 * z1).toFloat();
+            var part = z1 == z0 ? 0.5 : (half - z0) / (z1 - z0);
+            var x = focal + (x0 + (x1 - x0) * part) * focal / half;
+            var y = horizon + eye * focal / half;
+            dc.setColor(WET, Graphics.COLOR_TRANSPARENT);
+            wet(dc, z0, half);
+            dc.drawLine(focal + x0 * focal / z0, horizon + eye * focal / z0, x, y);
+            wet(dc, z1, half);
+            dc.drawLine(x, y, focal + x1 * focal / z1, horizon + eye * focal / z1);
+        }
+        dc.setPenWidth(1);
+    }
+
+    private function wet(dc as Graphics.Dc, end as Float, half as Float) as Void {
+        var wide = (WET_PIXELS_AT_ONE_SQUARE * 2 / (end + half)).toNumber();
+        dc.setPenWidth(wide < 2 ? 2 : wide);
     }
 
     private function above(dc as Graphics.Dc, made as Walls, book as Array<Number>, open as Number) as Void {
@@ -579,8 +721,13 @@ class KitbashView extends WatchUi.View {
         var over = (roof == 3 ? RAISED + WALL : mRoof) - made.eye;
         var strips = book[3 + open];
         if (over <= 0 || strips == 0) { return; }
-        mPlans[roof].turn(made, strips & 63, strips >> 6, (flags & BOOK_SKY) != 0);
-        mFloors[roof].lay(dc, over, strips & 63, strips >> 6);
+        var end = strips >> 6;
+        if (made.level.cellar) {
+            var shown = mFloors[roof].shown(over);
+            if (end > shown) { end = shown; }
+        }
+        mPlans[roof].turn(made, strips & 63, end, (flags & BOOK_SKY) != 0);
+        mFloors[roof].lay(dc, over, strips & 63, end);
     }
 
     private function slope(dc as Graphics.Dc, made as Walls, strips as Number) as Void {

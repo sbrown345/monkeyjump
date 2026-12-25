@@ -15,6 +15,7 @@ const BARREL_HIGH = 0.68;
 const FLAME_WIDE = 0.56;
 const FLAME_HIGH = FLAME_WIDE * 126 / 72;
 const AURA_WIDE = 5.0;
+const WATER_AURA_WIDE = 2.8;
 // How many ranks its reach is, two for each square.
 const AURA_RANKS = 5;
 const FLAME_POSE_MS = 120;
@@ -49,6 +50,9 @@ enum { A_DOOR, AN_ITEM, A_MONSTER, A_SHOT, A_ROCKET, A_BLAST, A_PUFF, A_BARREL, 
 class Cast {
     // The rank of the next one to be drawn, or -1.
     var next as Number = -1;
+    // The door that comes next: where it stands, as `Walls.stand` tells it, or null.
+    var leaf as Array<Float>?;
+    var ajar as Door?;
     private var mWorld as World?;
     // Near to far: rank << 20 | how far off in its square << 12 | what it is << 8 | which of its kind, or of mWhich. The watch sorts numbers by itself, far faster than an app can.
     private var mOrder as Array<Number> = [] as Array<Number>;
@@ -77,7 +81,7 @@ class Cast {
     private var mLay as Array<Number> = [] as Array<Number>;
     private var mUnlit as Number = UNLIT;
     private var mDoorLight as Number = DOOR_LIGHT;
-    private var mDoorLit as Boolean = false;
+    var doorLit as Boolean = false;
     // The watch reads a field much faster than a constant that is an array.
     private var mItemSize as Array<Float> = ITEM_SIZE;
     private var mItemSprites as Array<Number> = ITEM_SPRITES;
@@ -176,6 +180,22 @@ class Cast {
         next = order[mAt] >> 20;
     }
 
+    // Whether water lies where some of it would show: nearer by the more, the higher up that is.
+    private function mirrored(m as Monster) as Boolean {
+        var dx = m.x - mX;
+        var dy = m.y - mY;
+        for (var part = 0.4; part < 1; part += 0.18) {
+            if (mCells[(mY + dy * part).toNumber() * LEVEL_WIDE + (mX + dx * part).toNumber()] == CELL_CRATE) { return true; }
+        }
+        return false;
+    }
+
+    // To be drawn once more, from the farthest on.
+    function rewind() as Void {
+        mAt = mOrder.size() - 1;
+        next = mAt < 0 ? -1 : mOrder[mAt] >> 20;
+    }
+
     private function findStill(world as World, here as Number, upper as Boolean) as Void {
         var level = world.level;
         mHere = here;
@@ -254,40 +274,39 @@ class Cast {
         return (d.across ? (y > d.y + 0.5) == (mY > d.y + 0.5) : (x > d.x + 0.5) == (mX > d.x + 0.5)) ? 1 : 2 * IN_DOORWAY;
     }
 
-    // Draws whatever has a higher rank than this. Returns the rank of the next one.
-    function drawPast(dc as Graphics.Dc, walls as Walls, last as Number) as Number {
+    // Draws whatever has a higher rank than this, as far as a door. That is left in `leaf` for the caller to draw, as `Walls.face` needs more of the stack than there is from here. Returns the rank of the next one.
+    function drawPast(dc as Graphics.Dc, walls as Walls, last as Number, flip as Float) as Number {
         var order = mOrder;
         var at = mAt;
+        var world = mWorld as World;
         while (at >= 0) {
             var it = order[at];
             if (it >> 20 <= last) { break; }
             at--;
-            var world = mWorld as World;
             var i = it & 255;
             var what = it >> 8 & 15;
+            if (flip < 0 && (what == AN_ITEM || what == A_MONSTER && !mirrored(world.monsters[mWhich[i]]))) { continue; }
             if (what == AN_ITEM) {
                 var item = world.items[mWhich[i]];
                 var size = mItemSize[item.kind];
-                sprite(dc, walls, i, item.x, item.y, item.z + size / 2, mItemSprites[item.kind], size, mUnlit);
+                sprite(dc, walls, i, item.x, item.y, item.z + size / 2, mItemSprites[item.kind], size, mUnlit, flip);
             } else if (what == A_MONSTER) {
-                monster(dc, walls, i, world.monsters[mWhich[i]]);
+                monster(dc, walls, i, world.monsters[mWhich[i]], flip);
             } else if (what == A_DOOR) {
-                // Not from inside `door`, as the stack has no room for one call more.
-                var d = world.doors[i];
-                var found = door(walls, d);
-                if (found != null) {
-                    walls.faces++;
-                    walls.slices += walls.face(dc, d.kind == CRACK ? walls.crack : walls.door, found[0], found[1], found[2], found[3], found[4], found[5], d.kind == RED_DOOR ? RED_DOOR_LIGHT : mDoorLight, mDoorLit, (EYE - walls.eye + d.z) * walls.focal, 1);
+                leaf = door(walls, world.doors[i]);
+                if (leaf != null) {
+                    ajar = world.doors[i];
+                    break;
                 }
             } else if (what == A_BARREL) {
                 var barrel = world.barrels[mWhich[i]];
-                sprite(dc, walls, i, barrel.x, barrel.y, barrel.z + BARREL_HIGH / 2, SPRITE_BARREL, BARREL_WIDE, barrel.fuse >= 0 ? PAIN_LIGHT : mUnlit);
+                sprite(dc, walls, i, barrel.x, barrel.y, barrel.z + BARREL_HIGH / 2, SPRITE_BARREL, BARREL_WIDE, barrel.fuse >= 0 ? PAIN_LIGHT : mUnlit, flip);
             } else if (what == A_FLAME) {
                 var flame = world.flames[mWhich[i]];
-                sprite(dc, walls, i, flame.x, flame.y, flame.z + FLAME_HIGH / 2, SPRITE_BRAZIER0 + (world.ms / FLAME_POSE_MS + mWhich[i]) % 3, FLAME_WIDE, 0xFFFFFF);
+                sprite(dc, walls, i, flame.x, flame.y, flame.z + FLAME_HIGH / 2, SPRITE_BRAZIER0 + (world.ms / FLAME_POSE_MS + mWhich[i]) % 3, FLAME_WIDE, 0xFFFFFF, flip);
             } else if (what == AN_AURA) {
                 var ahead = mAheads[i];
-                mLights.aura(dc, walls, walls.middle + mAsides[i] * walls.focal / ahead, walls.horizon + (walls.eye - world.flames[mWhich[i]].z - FLAME_HIGH) * walls.focal / ahead, ahead, AURA_WIDE);
+                mLights.aura(dc, walls, walls.middle + mAsides[i] * walls.focal / ahead, walls.horizon + (walls.eye - flip * (world.flames[mWhich[i]].z + FLAME_HIGH)) * walls.focal / ahead, ahead, flip > 0 ? AURA_WIDE : WATER_AURA_WIDE);
             } else if (what == A_SHOT) {
                 shot(dc, walls, world.shots[i]);
             } else if (what == A_ROCKET) {
@@ -299,6 +318,10 @@ class Cast {
         mAt = at;
         next = at < 0 ? -1 : order[at] >> 20;
         return next;
+    }
+
+    function doorTint() as Number {
+        return (ajar as Door).kind == RED_DOOR ? RED_DOOR_LIGHT : mDoorLight;
     }
 
     // It slides sideways into the wall, as only its part in the doorway is drawn. A cracked wall stands at the edge of its square and doesn't move.
@@ -313,11 +336,11 @@ class Cast {
     }
 
     private function found(walls as Walls, left as Numeric, foot as Numeric, side as Number, from as Float, to as Float) as Array<Float>? {
-        mDoorLit = mLights.many > 0 && mLights.face(left.toFloat(), foot.toFloat(), side, 1) != UNLIT_WALL;
+        doorLit = mLights.many > 0 && mLights.face(left.toFloat(), foot.toFloat(), side, 1) != UNLIT_WALL;
         return walls.stand(left.toFloat(), foot.toFloat(), side, from, to);
     }
 
-    private function monster(dc as Graphics.Dc, walls as Walls, i as Number, m as Monster) as Void {
+    private function monster(dc as Graphics.Dc, walls as Walls, i as Number, m as Monster, flip as Float) as Void {
         var size = MONSTER_SIZE[m.kind];
         var height = m.z + MONSTER_HEIGHT[m.kind];
         if (m.dyingFor >= 0) {
@@ -331,7 +354,7 @@ class Cast {
             height += 0.05 * Math.sin(m.age / 330.0).toFloat();
             if (m.kind == WARDEN) { picture = m.poseFor > 0 ? SPRITE_WARDEN1 : SPRITE_WARDEN0; }
         }
-        sprite(dc, walls, i, m.x, m.y, height, picture, size, m.painFor > 0 ? PAIN_LIGHT : mUnlit);
+        sprite(dc, walls, i, m.x, m.y, height, picture, size, m.painFor > 0 ? PAIN_LIGHT : mUnlit, flip);
     }
 
     private function dying(dc as Graphics.Dc, walls as Walls, m as Monster, height as Float, size as Float) as Void {
@@ -381,7 +404,7 @@ class Cast {
         } else {
             place(dc, walls, x, y, height, SPRITE_ROCKET0 + lit, ROCKET_WIDE, ROCKET_WIDE, 0.0, 0xFFFFFF);
         }
-        mLights.halo(dc, walls.middle + aside * walls.focal, walls.horizon + (walls.eye - height) * walls.focal / ahead, ahead);
+        mLights.halo(dc, walls.middle + aside * walls.focal, walls.horizon + (walls.eye - walls.flip * height) * walls.focal / ahead, ahead);
     }
 
     // A picture that may be turned by `turn`, or mirrored by a negative width.
@@ -398,26 +421,31 @@ class Cast {
         var s = Math.sin(turn).toFloat();
         var halfWide = mWide[picture] / 2.0;
         var halfTall = mTall[picture] / 2.0;
+        var flip = walls.flip;
         mMatrix.setMatrix([
             across * c, -down * s, walls.middle + aside * scale - across * c * halfWide + down * s * halfTall,
-            across * s, down * c, walls.horizon + (walls.eye - height) * scale - across * s * halfWide - down * c * halfTall
+            flip * across * s, flip * down * c, walls.horizon + (walls.eye - flip * height) * scale - flip * (across * s * halfWide + down * c * halfTall)
         ]);
-        mLook[:tintColor] = tint;
+        mLook[:tintColor] = flip > 0 ? tint : dimmed(tint, MURK);
         dc.drawBitmap2(0, 0, walls.kit.sprites[picture], mLook);
     }
 
-    private function sprite(dc as Graphics.Dc, walls as Walls, i as Number, x as Float, y as Float, height as Float, picture as Number, size as Float, tint as Number) as Void {
+    private function sprite(dc as Graphics.Dc, walls as Walls, i as Number, x as Float, y as Float, height as Float, picture as Number, size as Float, tint as Number, flip as Float) as Void {
         var scale = walls.focal / mAheads[i];
         var wide = mWide[picture];
         var grow = scale * size / wide;
-        mMatrix.setMatrix([grow, 0.0, walls.middle + mAsides[i] * scale - grow * wide / 2, 0.0, grow, walls.horizon + (walls.eye - height) * scale - grow * mTall[picture] / 2]);
+        var tall = flip * grow;
+        mMatrix.setMatrix([grow, 0.0, walls.middle + mAsides[i] * scale - grow * wide / 2, 0.0, tall, walls.horizon + (walls.eye - flip * height) * scale - tall * mTall[picture] / 2]);
         if (tint == BY_LANTERN) {
-            tint = (walls.lantern as Lantern).at(mAheads[i] * THING_AWAY);
-            mLook[:tintColor] = mLights.many > 0 ? mLights.on(tint, x, y) : tint;
-            dc.drawBitmap2(0, 0, walls.kit.sprites[picture], mLook);
-            return;
+            var lantern = walls.lantern as Lantern;
+            tint = mAheads[i] * THING_AWAY;
+            tint = flip > 0 ? lantern.at(tint) : lantern.inWater(tint);
+            if (mLights.many > 0) { tint = mLights.on(tint, x, y); }
+        } else {
+            if (mLights.many > 0 && tint == mUnlit) { tint = mLights.on(tint, x, y); }
+            if (flip < 0) { tint = dimmed(tint, MURK); }
         }
-        mLook[:tintColor] = mLights.many > 0 && tint == mUnlit ? mLights.on(tint, x, y) : tint;
+        mLook[:tintColor] = tint;
         dc.drawBitmap2(0, 0, walls.kit.sprites[picture], mLook);
     }
 
@@ -429,7 +457,7 @@ class Cast {
         if (ahead < NEAREST_THING || aside.abs() > ahead + size) { return; }
         var scale = walls.focal / ahead;
         var cx = walls.middle + aside * scale;
-        var cy = walls.horizon + (walls.eye - height) * scale;
+        var cy = walls.horizon + (walls.eye - walls.flip * height) * scale;
         dc.setColor(cold ? 0x3070FF : 0xFF7818, Graphics.COLOR_TRANSPARENT);
         dc.fillCircle(cx, cy, scale * size * (0.2 + 0.4 * part));
         dc.setColor(cold ? 0xD0F0FF : 0xFFF0A0, Graphics.COLOR_TRANSPARENT);
