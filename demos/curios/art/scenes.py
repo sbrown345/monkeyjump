@@ -11,7 +11,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from distances import HALF, HALL_CUTS, HALL_FROM, HALL_SIDES, RINGS
+from distances import HALF, HALL_CUTS, HALL_FROM, HALL_SIDES, RINGS, ring_side
 
 RAW = Path(__file__).resolve().parents[3] / "out/curios/raw"
 MATERIALS = {}
@@ -179,26 +179,15 @@ def masonry(y0, x, facing, stone, rows=6, tall=1.2):
 
 def tunnel():
     """A corridor cell of three kinds, seen from every distance in RINGS."""
-    for kind in ("plain", "gate", "niche"):
+    for kind in RINGS:
         fresh(40, (0.5, 0.55, 0.65), 0.25)
         stone = [mat("s0", (0.50, 0.48, 0.45)), mat("s1", (0.42, 0.42, 0.42)), mat("s2", (0.56, 0.52, 0.46))]
         dark, iron, wet = mat("dark", (0.06, 0.06, 0.07)), mat("iron", (0.3, 0.27, 0.25), 0.4, 0.8), mat("wet", (0.34, 0.35, 0.36), 0.25)
         for c in (-1, 0, 1):
             random.seed(9)
             for side in (-1, 1):
-                if kind == "niche" and c == 0:
-                    for y in (0.12, 0.88):
-                        box((side * 0.68, y, 0), (0.2, 0.24, 1.2), stone[1], 0.02)
-                    box((side * 1.0, 0.5, 0), (0.1, 0.8, 1.2), stone[0], 0)
-                    box((side * 0.78, 0.5, 0.45), (0.4, 0.6, 0.35), stone[2], 0.02)
-                    box((side * 0.78, 0.5, -0.5), (0.38, 0.52, 0.24), stone[2], 0.02)
-                    for y in (0.36, 0.5, 0.66):
-                        rod((side * 0.72, y, -0.33), 0.022, 0.12, mat("wax", (0.85, 0.78, 0.6)))
-                        ball((side * 0.72, y, -0.255), 0.02, mat("flame", (1, 0.72, 0.3), glow=14), 1.8)
-                    lamp((side * 0.68, 0.5, -0.2), 8, (1, 0.55, 0.2), 0.04)
-                else:
-                    masonry(c, side * 0.6, side, stone)
-                    box((side * 0.6, c + 0.04, 0), (0.12, 0.1, 1.2), stone[1], 0.02)
+                masonry(c, side * 0.6, side, stone)
+                box((side * 0.6, c + 0.06, 0), (0.12, 0.1, 1.2), stone[1], 0.02)
             for i in range(4):
                 for j in range(4):
                     box((-0.45 + i * 0.3, c + 0.125 + j * 0.25, -0.65 + random.uniform(0, 0.012)), (0.288, 0.238, 0.1), wet, 0.012)
@@ -206,10 +195,21 @@ def tunnel():
             box((0, c + 0.5, -0.72), (3, 1, 0.1), dark, 0)
             for side in (-1, 1):
                 box((side * 1.12, c + 0.5, 0), (0.1, 1, 1.4), dark, 0)
-            for y in (0.04, 0.54):
+            for y in (0.06, 0.54):
                 box((0, c + y, 0.6), (1.3, 0.1, 0.12), mat("wood", (0.3, 0.2, 0.13)), 0.012)
             lamp((0, c + 0.5, 0.3), 16, (1, 0.95, 0.9), 0.2)
-        if kind == "gate":
+        if kind != "plain":
+            for o in bpy.context.scene.objects:
+                o.visible_camera = False
+            lamp((0, -0.9, 0.1), 14, (1, 0.8, 0.6), 0.3)
+        if kind == "candle":
+            for side in (-1, 1):
+                box((side * 0.52, 0.06, -0.06), (0.05, 0.03, 0.16), iron, 0.005)
+                box((side * 0.47, 0.06, -0.13), (0.13, 0.11, 0.018), iron, 0.005)
+                for x, tall in ((0.44, 0.11), (0.485, 0.16)):
+                    rod((side * x, 0.06, -0.12 + tall / 2), 0.017, tall, mat("wax", (0.9, 0.82, 0.62), glow=0.5))
+                    ball((side * x, 0.06, -0.09 + tall), 0.017, mat("flame", (1, 0.72, 0.3), glow=14), 1.9)
+        if kind == "arch":
             for side in (-1, 1):
                 box((side * 0.5, 0.1, -0.05), (0.2, 0.2, 1.15), stone[2], 0.025)
                 for i in range(5):
@@ -219,9 +219,9 @@ def tunnel():
             rod((0, 0.1, 0.42), 0.006, 0.2, iron)
             ball((0, 0.1, 0.29), 0.05, mat("bulb", (1, 0.62, 0.25), glow=18), 1.3)
             lamp((0, 0.02, 0.24), 14, (1, 0.6, 0.25), 0.05)
-        for step, near in enumerate(RINGS):
+        for step, near in enumerate(RINGS[kind]):
             fov = 90 if near < HALF else 2 * math.degrees(math.atan(HALF / near))
-            side = 280 if near < HALF else max(24, 2 * round(HALF / near * 280 / 2))
+            side = 2 * round(ring_side(near) * (0.6 if near < 1.8 else 1.5))
             look((0, -near, 0), (0, 10, 0), fov, clip=(max(0.03, near), near + 1.2))
             shoot(f"tunnel-{kind}-{step:02d}", side)
             depth(f"tunnel-{kind}-{step:02d}", side, (0, 1, 0), 0, 1.2)

@@ -2,7 +2,8 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 
-const CRYPT_EDGES = [0.65, 1.95, 3.45, 4.95, 6.45, 7.95, 9.5] as Array<Float>;
+// The middle of each row of pillars or tombs, nearest first. Each row has a layer of its own, after an empty first one.
+const CRYPT_ROWS = [1.2, 2.7, 4.2, 5.7, 7.2] as Array<Float>;
 const FALSE_COLOURS = 24;
 const WALKER_TALL = 1.75;
 // Where Blender's camera stood, and the view it had: its height, distance back, tilt and half its angle.
@@ -11,7 +12,7 @@ const EYE_HIGH = 3.3;
 const TILT_COS = 0.9597;
 const TILT_SIN = 0.2809;
 const HALF_VIEW_TAN = 0.5543;
-const WALK = [[-3.1, 0.2], [0.0, 0.2], [0.0, 1.95], [3.2, 1.95], [3.2, 3.45], [-3.2, 3.45], [-3.2, 4.95], [0.0, 4.95], [0.0, 8.4], [0.0, 6.4], [3.1, 6.4], [3.1, 0.2], [-3.1, 0.2]] as Array<Array<Float>>;
+const WALK = [[-3.1, 0.2], [0.0, 0.2], [0.0, 1.95], [3.2, 1.95], [3.2, 3.45], [-3.2, 3.45], [-3.2, 4.95], [1.15, 4.95], [1.15, 8.4], [0.0, 8.4], [0.0, 6.45], [3.1, 6.45], [3.1, 0.2], [-3.1, 0.2]] as Array<Array<Float>>;
 
 // One picture in eight layers of depth. Whatever is nearer than the walker is drawn again over them, by a palette that hides the rest.
 class Crypt extends Curio {
@@ -78,9 +79,9 @@ class Crypt extends Curio {
         Kit.put(dc, mWalker, mLook, x - wide / 2, foot - high - bob, wide, high, 0xFFFFFF);
 
         var near = 0;
-        while (near < CRYPT_EDGES.size() && CRYPT_EDGES[near] < mY) { near++; }
+        while (near < CRYPT_ROWS.size() && CRYPT_ROWS[near] < mY) { near++; }
         if (near > 0) {
-            mFront.setPalette(mTables[light + near]);
+            mFront.setPalette(mTables[light + 1 + near]);
             dc.drawBitmap(0, 0, mFront);
         }
         mEmber.setPalette(mEmberLight[(time * 18).toNumber() % mEmberLight.size()]);

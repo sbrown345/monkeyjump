@@ -3,72 +3,108 @@ import Toybox.Lang;
 import Toybox.Math;
 
 const RINGS = 6;
-const BEND_GAPS_FROM = 1.8;
-const SPOTS_PER_CELL = 32;
+const GONE_BY = 20;
+const DARK_FROM = 254;
+const BEND_GAPS_FROM = 86;
 const CELL_HALF = 0.6;
 const PLAIN = 0;
-const GATE = 1;
-const NICHE = 2;
+const CANDLE = 1;
+const ARCH = 2;
+const STRIDES_PER_SECOND = 46;
 
-// A corridor made of ready-made rings, each a cell deep. The nearer the ring, the closer together its pictures were taken.
+// The pictures of one kind of ring. For every distance in strides, counted from where a ring has gone behind you, which to draw and how far it reaches from the middle.
+class Album {
+    var pictures as Array<Graphics.BufferedBitmap>;
+    var which as Array<Number>;
+    var reach as Array<Number>;
+
+    function initialize(ids as Array<ResourceId>, taken as Array<Float>, palette as Array<Number>, focal as Float, middle as Float?) {
+        pictures = new Array<Graphics.BufferedBitmap>[ids.size()];
+        for (var i = 0; i < ids.size(); i++) { pictures[i] = Kit.numbered(ids[i], palette); }
+        var many = GONE_BY + DARK_FROM;
+        which = new Array<Number>[many];
+        reach = new Array<Number>[many];
+        var step = 0;
+        for (var i = 0; i < many; i++) {
+            var away = (i - GONE_BY) / Baked.STRIDES_PER_CELL.toFloat();
+            while (taken[step] < away - 0.001) { step++; }
+            var from = taken[step];
+            var pin = middle != null ? away + middle : away > CELL_HALF ? away : CELL_HALF;
+            var shown = from < CELL_HALF ? focal : focal * CELL_HALF / from + 1;
+            which[i] = away < taken[0] - 0.001 ? -1 : step;
+            reach[i] = which[i] < 0 ? 0 : Math.round(shown * (from - away + pin) / pin).toNumber();
+        }
+    }
+}
+
+// A corridor made of ready-made rings, each a cell deep. Plain ones near you have a picture for every stride, so they are never stretched.
 class Rings {
     var focal as Float;
-    var pictures as Array<Array<Graphics.BufferedBitmap>>;
+    var albums as Array<Album>;
     var glow as Array<Array<Number>>;
     var bend as Float = 0.0;
-    private var mMiddle as Float;
-    private var mStepAt as Array<Number>;
+    private var mWide as Number;
+    private var mMiddle as Number;
+    private var mLantern as Array<Array<Number>>;
+    private var mSquare as Array<Float>;
 
-    function initialize(wide as Number, kinds as Array<Array<ResourceId>>) {
+    function initialize(wide as Number, candles as Boolean) {
         focal = wide / 2.0;
-        mMiddle = focal;
+        mWide = wide;
+        mMiddle = Math.round(focal).toNumber();
         glow = Kit.tables(Rez.JsonData.TunnelTables);
-        pictures = new Array<Array<Graphics.BufferedBitmap>>[kinds.size()];
-        for (var k = 0; k < kinds.size(); k++) {
-            var ring = new Array<Graphics.BufferedBitmap>[kinds[k].size()];
-            for (var s = 0; s < ring.size(); s++) { ring[s] = Kit.numbered(kinds[k][s], glow[s]); }
-            pictures[k] = ring;
+        var many = GONE_BY + DARK_FROM;
+        mLantern = new Array<Array<Number>>[many];
+        mSquare = new Array<Float>[many];
+        for (var i = 0; i < many; i++) {
+            var away = (i - GONE_BY) / Baked.STRIDES_PER_CELL.toFloat();
+            // By the ring's own distance, not its picture's, or the light flickers at every change of picture.
+            var light = away <= 0 ? 0.0 : away < Baked.LIGHT_NEAR ? away * Baked.LIGHT_NEAR_STEPS
+                : Baked.LIGHT_NEAR * Baked.LIGHT_NEAR_STEPS + (away - Baked.LIGHT_NEAR) * Baked.LIGHT_FAR_STEPS;
+            mLantern[i] = glow[light.toNumber()];
+            mSquare[i] = away * away;
         }
-        var steps = Baked.RING_AWAY;
-        var last = steps.size() - 1;
-        var spots = ((steps[last] - steps[0]) * SPOTS_PER_CELL).toNumber();
-        mStepAt = new Array<Number>[spots];
-        var step = 0;
-        for (var i = 0; i < spots; i++) {
-            while (steps[step] < steps[0] + i / SPOTS_PER_CELL.toFloat()) { step++; }
-            mStepAt[i] = step;
-        }
+        var plain = new Album(Baked.tunnelplain(), Baked.PLAIN_AWAY, glow[0], focal, null);
+        albums = [plain, candles ? new Album(Baked.tunnelcandle(), Baked.CANDLE_AWAY, glow[0], focal, Baked.CANDLE_MIDDLE) : plain, new Album(Baked.tunnelarch(), Baked.ARCH_AWAY, glow[0], focal, Baked.ARCH_MIDDLE)];
+    }
+
+    static function strides(dt as Float) as Number {
+        var some = Math.round(dt * STRIDES_PER_SECOND).toNumber();
+        return some < 1 ? 1 : some;
     }
 
     function shift(away as Float) as Float { return bend * away * away; }
 
-    function draw(dc as Graphics.Dc, kind as Number, away as Float, palette as Number) as Void {
-        var steps = Baked.RING_AWAY;
-        var spot = ((away - steps[0]) * SPOTS_PER_CELL).toNumber();
-        if (away < steps[0] || spot >= mStepAt.size()) { return; }
-        var step = mStepAt[spot];
-        while (steps[step] < away) { step++; }
-        // Always a picture from a little further back, so it only ever grows. A ring that runs off the screen grows from the screen's edge.
-        var from = steps[step];
-        var half = CELL_HALF / away * focal + 1;
-        if (away < CELL_HALF) {
-            half = focal * (from + CELL_HALF - away) / (from < CELL_HALF ? CELL_HALF : from) + 1;
+    function draw(dc as Graphics.Dc, kind as Number, strides as Number, palette as Number) as Void {
+        if (strides >= DARK_FROM || strides < -GONE_BY) { return; }
+        var at = strides + GONE_BY;
+        var album = albums[kind];
+        var which = album.which[at];
+        if (which < 0) { return; }
+        var picture = album.pictures[which];
+        picture.setPalette(palette < 0 ? mLantern[at] : glow[palette]);
+        var reach = album.reach[at];
+        var wide = reach * 2;
+        var top = mMiddle - reach;
+        var over = (bend * mSquare[at] + 100.5).toNumber() - 100;
+        if (strides > BEND_GAPS_FROM && kind == PLAIN) {
+            var before = (bend * mSquare[at - Baked.STRIDES_PER_CELL] + 100.5).toNumber() - 100;
+            var gap = over - before;
+            if (gap > 1) {
+                dc.setClip(0, 0, mMiddle + over, mWide);
+                dc.drawScaledBitmap(top + before, top, wide, wide, picture);
+                dc.clearClip();
+            } else if (gap < -1) {
+                dc.setClip(mMiddle + over, 0, mWide - mMiddle - over, mWide);
+                dc.drawScaledBitmap(top + before, top, wide, wide, picture);
+                dc.clearClip();
+            }
         }
-        var ring = pictures[kind];
-        var picture = ring[step];
-        picture.setPalette(glow[palette < 0 ? step : palette]);
-        var side = (half * 2).toNumber();
-        var middle = mMiddle + shift(away);
-        var top = (mMiddle - half).toNumber();
-        if (away > BEND_GAPS_FROM && bend != 0) {
-            var inLineWithNearer = mMiddle + shift(away - 1);
-            var split = middle.toNumber();
-            var wide = (mMiddle * 2).toNumber();
-            if (bend > 0) { dc.setClip(0, 0, split, wide); } else { dc.setClip(split, 0, wide - split, wide); }
-            dc.drawScaledBitmap((inLineWithNearer - half).toNumber(), top, side, side, picture);
-            dc.clearClip();
+        if (kind == CANDLE) {
+            dc.drawScaledBitmap(top + over, mMiddle - reach / 2, wide, reach, picture);
+        } else {
+            dc.drawScaledBitmap(top + over, top, wide, wide, picture);
         }
-        dc.drawScaledBitmap((middle - half).toNumber(), top, side, side, picture);
     }
 }
 
@@ -87,7 +123,7 @@ class Tunnel extends Curio {
     private var mStalkerLight as Array<Array<Number>>;
     private var mShade as Graphics.BufferedBitmap;
     private var mLook as Looks = Kit.looks();
-    private var mAt as Float = 0.0;
+    private var mStride as Number = 0;
     private var mThing as Float = 9.0;
     private var mBurn as Float = -1.0;
     private var mLantern as Boolean = true;
@@ -95,7 +131,7 @@ class Tunnel extends Curio {
 
     function initialize(wide as Number, high as Number) {
         Curio.initialize(wide, high);
-        mRings = new Rings(wide, [Baked.tunnelplain(), Baked.tunnelgate(), Baked.tunnelniche()]);
+        mRings = new Rings(wide, true);
         mStalkerLight = Kit.tables(Rez.JsonData.StalkerTables);
         mStalker = Kit.numbered(Rez.Drawables.Stalker, mStalkerLight[0]);
         mShade = Kit.cutout(Rez.Drawables.Shade, Graphics.ALPHA_BLENDING_FULL);
@@ -107,7 +143,7 @@ class Tunnel extends Curio {
     }
 
     function update(dt as Float) as Void {
-        mAt += dt * 0.9;
+        mStride += Rings.strides(dt);
         mRings.bend = Math.sin(time * 0.35).toFloat() * 2.6;
         mWave += dt * SONAR_SPEED;
         if (mWave > SONAR_AGAIN) { mWave = 0.0; }
@@ -124,28 +160,27 @@ class Tunnel extends Curio {
         }
     }
 
-    private function kind(cell as Number) as Number {
-        return cell % 4 == 0 ? GATE : cell % 4 == 2 ? NICHE : PLAIN;
-    }
-
     function draw(dc as Graphics.Dc) as Void {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
-        var cell = Math.floor(mAt).toNumber();
-        var part = mAt - cell;
+        var cell = mStride / Baked.STRIDES_PER_CELL;
+        var part = mStride % Baked.STRIDES_PER_CELL;
+        var thing = mThing * Baked.STRIDES_PER_CELL;
+        var place = (cell + RINGS) % 4;
         var waiting = true;
-        for (var i = RINGS; i >= 0; i--) {
-            var away = i - part;
-            if (waiting && mThing > away) {
+        for (var strides = RINGS * Baked.STRIDES_PER_CELL - part; strides >= -GONE_BY; strides -= Baked.STRIDES_PER_CELL) {
+            if (waiting && thing > strides) {
                 waiting = false;
                 stalker(dc);
             }
             var palette = -1;
             if (!mLantern) {
-                var wave = 1 + (mWave - away * BANDS).toNumber();
-                palette = Baked.RING_AWAY.size() + (wave < 0 ? 0 : wave > SONAR_STEPS ? SONAR_STEPS : wave);
+                var wave = 1 + (mWave - strides * BANDS / Baked.STRIDES_PER_CELL).toNumber();
+                palette = Baked.LIGHTS + (wave < 0 ? 0 : wave > SONAR_STEPS ? SONAR_STEPS : wave);
             }
-            mRings.draw(dc, kind(cell + i), away, palette);
+            mRings.draw(dc, PLAIN, strides, palette);
+            if (place % 2 == 0) { mRings.draw(dc, place == 0 ? ARCH : CANDLE, strides, palette); }
+            place = (place + 3) % 4;
         }
         if (waiting) { stalker(dc); }
     }
@@ -178,7 +213,8 @@ class Tunnel extends Curio {
 }
 
 const HALLS = 3;
-const START_AWAY = 6.5;
+const START_STRIDES = 312;
+const LAST_STRIDE = 26;
 
 // The corridor ends in an arch. The hall behind it is four pictures cut by depth, each growing as fast as things that deep should.
 class Doorways extends Curio {
@@ -186,12 +222,12 @@ class Doorways extends Curio {
     private var mLayers as Array<Graphics.BufferedBitmap>;
     private var mLook as Looks = Kit.looks();
     private var mHall as Number = 0;
-    private var mAway as Float = START_AWAY;
+    private var mStrides as Number = START_STRIDES;
     private var mInside as Float = 0.0;
 
     function initialize(wide as Number, high as Number) {
         Curio.initialize(wide, high);
-        mRings = new Rings(wide, [Baked.tunnelplain(), Baked.tunnelgate()]);
+        mRings = new Rings(wide, false);
         mLayers = Kit.cutouts(Baked.hall0(), Graphics.ALPHA_BLENDING_PARTIAL);
     }
 
@@ -199,13 +235,13 @@ class Doorways extends Curio {
         mHall = (mHall + 1) % HALLS;
         mLayers = [];
         mLayers = Kit.cutouts(mHall == 0 ? Baked.hall0() : mHall == 1 ? Baked.hall1() : Baked.hall2(), Graphics.ALPHA_BLENDING_PARTIAL);
-        mAway = START_AWAY;
+        mStrides = START_STRIDES;
         mInside = 0.0;
     }
 
     function update(dt as Float) as Void {
-        if (mAway > 0.52) {
-            mAway -= dt * (mAway > 2 ? 1.1 : 0.7);
+        if (mStrides > LAST_STRIDE) {
+            mStrides -= Rings.strides(dt);
         } else {
             mInside += dt;
             if (mInside > 1.6) { press(); }
@@ -216,10 +252,11 @@ class Doorways extends Curio {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
         var fade = Kit.grey(mInside > 1.2 ? (1.6 - mInside) / 0.4 : 1.0);
-        var at = mAway - mInside * 0.3;
+        var stand = mStrides / Baked.STRIDES_PER_CELL.toFloat();
+        var at = stand - mInside * 0.3;
         var sway = Math.sin(time * 1.3).toFloat() * 0.02 * mRings.focal;
         if (mInside == 0) {
-            var open = (CELL_HALF / mAway * mRings.focal).toNumber() + 1;
+            var open = (CELL_HALF / stand * mRings.focal).toNumber() + 1;
             dc.setClip(w / 2 - open, h / 2 - open, open * 2, open * 2);
         }
         for (var i = mLayers.size() - 1; i >= 0; i--) {
@@ -230,10 +267,10 @@ class Doorways extends Curio {
         }
         dc.clearClip();
         if (mInside > 0) { return; }
-        var last = Math.floor(mAway).toNumber() + 1;
-        for (var i = last; i >= 0; i--) {
-            var away = mAway - 1 + i - last + 0.95;
-            if (away > -0.7) { mRings.draw(dc, i == last ? GATE : PLAIN, away, -1); }
+        mRings.draw(dc, PLAIN, mStrides, -1);
+        mRings.draw(dc, ARCH, mStrides, -1);
+        for (var strides = mStrides - Baked.STRIDES_PER_CELL; strides >= -GONE_BY; strides -= Baked.STRIDES_PER_CELL) {
+            mRings.draw(dc, PLAIN, strides, -1);
         }
     }
 }

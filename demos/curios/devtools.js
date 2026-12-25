@@ -46,23 +46,25 @@ function sheet(ctx, px, pictures, used, x, y, across, wide, tall) {
 
 const wrap = (value, size) => ((value % size) + size) % size;
 
-function tunnel(ctx, px, curio, { RING_AWAY }) {
-  const { mRings: { pictures }, mAt: at, mThing: thing, mLantern: lantern, mWave: wave } = curio;
-  const first = Math.floor(at), part = at - first, near = 40, unit = 96;
+const STRIDES_PER_CELL = 48;
+
+function tunnel(ctx, px, curio, { PLAIN_AWAY }) {
+  const { mRings: { albums }, mStride, mThing: thing, mLantern: lantern, mWave: wave } = curio;
+  const pictures = [albums[0].pictures], at = mStride / STRIDES_PER_CELL, first = Math.floor(at), part = at - first, near = 40, unit = 96;
   say(ctx, px, `From the side. Each block is one ready-made ring, lit by a palette ${lantern ? "for its distance" : "that the sound wave picks"}.`, 20, 62);
-  const shown = [0, 1, 2, 3, 4, 5, 6].map((i) => RING_AWAY.findIndex((away) => away >= i - part));
+  const shown = [0, 1, 2, 3, 4, 5, 6].map((i) => PLAIN_AWAY.findIndex((away) => away >= i - part - 0.001));
   for (let i = 0; i <= 6; i++) {
     const x = near + (i - part) * unit, gate = (first + i) % 4 === 0;
     ctx.fillStyle = lantern ? `hsl(32 55% ${Math.max(8, 52 - i * 7)}%)` : "#16303a";
     ctx.fillRect(Math.max(20, x), 90, unit - 4, 90);
-    say(ctx, px, gate ? "arch" : (first + i) % 4 === 2 ? "niche" : "plain", Math.max(24, x + 6), 110, INK);
+    say(ctx, px, gate ? "arch" : (first + i) % 4 === 2 ? "candles" : "plain", Math.max(24, x + 6), 110, INK);
   }
   if (!lantern) line(ctx, px, COOL, [near + wave / 8 * unit, 84], [near + wave / 8 * unit, 190]);
   dot(ctx, near + thing * unit, 160, 8, "#ff5b4f");
   dot(ctx, near, 160, 8, LIT);
   say(ctx, px, "you", near - 12, 200, LIT);
-  say(ctx, px, `The ${pictures[0].length} pictures of a plain ring, closest together where walls move fastest. Framed: on show now.`, 20, 236);
-  sheet(ctx, px, pictures[0], (s) => shown.includes(s), 20, 250, 9, 78, 60);
+  say(ctx, px, `The ${pictures[0].length} pictures of a plain ring, one for each of the 48 strides through a cell near you. Framed: on show now.`, 20, 236);
+  sheet(ctx, px, pictures[0], (s) => shown.includes(s), 20, 250, 15, 46, 42);
 }
 
 function crypt(ctx, px, curio) {
@@ -71,7 +73,7 @@ function crypt(ctx, px, curio) {
   ctx.drawImage(mBack, 20, 74, 370, 370);
   say(ctx, px, "then the walker, then the parts nearer than they are", 410, 62);
   back(ctx, 410, 74, 370, 370);
-  if (mY > 0.65) ctx.drawImage(mFront, 410, 74, 370, 370);
+  if (mY > 1.2) ctx.drawImage(mFront, 410, 74, 370, 370);
   say(ctx, px, "Both are the same picture. Its numbers hold a depth and a colour, so a palette can hide everything behind the walker.", 20, 474);
   say(ctx, px, `The walker is ${mY.toFixed(1)} cells in and ${Math.abs(mX).toFixed(1)} to the ${mX < 0 ? "left" : "right"}. START colours each depth.`, 20, 500, INK);
 }
@@ -172,7 +174,7 @@ function city(ctx, px, curio) {
 const HALL_FROM = 0.52;
 
 function doorways(ctx, px, curio, { HALL_MIDDLES }) {
-  const away = Math.max(HALL_FROM, curio.mAway);
+  const away = Math.max(HALL_FROM, curio.mStrides / STRIDES_PER_CELL);
   say(ctx, px, `You are ${away.toFixed(1)} cells from the arch. The hall is four pictures, cut by depth.`, 20, 62);
   curio.mLayers.forEach((picture, k) => {
     const x = 20 + (k % 2) * 390, y = 84 + Math.floor(k / 2) * 250;

@@ -6,7 +6,7 @@ We took ten old ways to draw a 3D world and ten effects, changed each to suit th
 
 ![Twelve round watch screens: a tunnel with a burning ghost, a crypt, a brick shaft, a tower at night, a village, mountains, a tiny planet, a city, a doorway, a wet street, a scorched floor and a lantern.](../assets/curios.webp)
 
-[Watch all twelve (MP4, 56 seconds)](../assets/curios.mp4)
+[Watch all twelve (MP4, one minute)](../assets/curios.mp4)
 
 **The frame rates here are predictions.** `mj` works them out from timings taken on a real fēnix 9 Pro 51 mm with firmware 8.26, for the release build. Curios itself hasn't run on a watch yet. The screen can't show more than 46 frames a second, so 46 means "as fast as it goes".
 
@@ -36,13 +36,19 @@ We took ten old ways to draw a 3D world and ten effects, changed each to suit th
 
 <img src="../assets/curios/sonar.webp" width="230" alt="Walking down a lamp-lit stone corridor. A ghost burns away, then the light goes out and a blue wave of sound runs down the walls.">
 
-A corridor is the same short piece again and again. Blender photographs one piece from 42 distances. The watch draws seven of them from back to front, each a little larger than the last, and nudges the far ones sideways so that the corridor bends.
+A corridor is the same short piece again and again. Blender photographs a plain piece from 103 distances. The watch draws up to seven of them from back to front, and nudges the far ones sideways so that the corridor bends. Arches and candles are thin layers on top.
 
 **Old idea:** the tunnel in early dungeon crawlers. **What's new:** each pixel's number says how deep in the piece it lies as well as its colour. One list of 256 colours can then light the near end and leave the far end dark.
 
-**Space the photographs by how far a wall jumps, not evenly.** Between two photographs the watch zooms one, which is slightly wrong, and the next one puts it right with a jump. Our first try had 32 photographs a quarter of a cell apart. The nearest walls jumped 20 pixels four times a second, and the walk looked jerky even at 46 fps. Now they stand close together near you and far apart in the distance, so no wall jumps more than 4 pixels. [distances.py](../demos/curios/art/distances.py) works out where they go.
+**Getting the walk smooth took three tries**, though it ran at 46 fps all along:
 
-- **Limit:** you look straight ahead. Turning a corner needs its own set of pictures. Three kinds of piece take 4.4 MB of graphics memory and about 2.5 seconds to load.
+1. **Never stretch a wall near you.** Stretching a photograph moves its walls a little wrongly, and the next photograph snaps them back. With one every quarter of a cell they jumped 20 pixels. Now you walk in strides of 1/48 of a cell, one each frame, and every stride has its own photograph.
+2. **Stretch only what is far or thin.** Far walls hardly move, and a thin arch grows evenly, so a few photographs do. Candles in deep niches could do neither. They became candles on brackets.
+3. **Light a ring by where it is, not by which photograph it shows.** Otherwise the light flickers at every change.
+
+[distances.py](../demos/curios/art/distances.py) works out where each photograph is taken.
+
+- **Limit:** you look straight ahead. Turning a corner needs its own set of pictures. The pictures take 6.4 MB of graphics memory and about 3 seconds to load.
 - **Code:** `Rings` in [Tunnel.mc](../demos/curios/source/Tunnel.mc)
 
 ### 2. Depth in a palette
@@ -50,6 +56,8 @@ A corridor is the same short piece again and again. Blender photographs one piec
 <img src="../assets/curios/crypt.webp" width="230" alt="A shrouded figure walks behind pillars and tombs in a crypt lit by two braziers. Then every depth turns a different colour.">
 
 To walk behind a pillar, a game has to know what is in front. Here the picture itself knows. Its numbers hold one of 8 depths and one of 31 shades. The watch draws the whole crypt, then the walker, then the crypt again with a list of colours that makes everything further away than the walker see-through.
+
+**Give each row of pillars a depth of its own, and compare with its middle.** We first compared the walker with the edges between depths. The walker's path ran along those edges, so they were drawn on top of a pillar they stood behind. The floor needs a depth that never hides anything, or it covers their feet.
 
 - **Limit:** 31 shades for the whole scene, so the picture is dithered. The camera can't move.
 - **Watch out:** the crypt is held in memory twice. One copy recoloured twice in a frame looked right in Garmin's simulator, but nobody has tried it on a watch.
@@ -177,6 +185,6 @@ Building it also turned up a fault in `mj`. A picture made of numbers keeps them
 2. **Work palettes out on the computer.** Mixing 248 colours on the watch takes about 20 ms. Loading a finished list takes nothing during play.
 3. **Cut off empty space.** Trimming the blank top off each block made the city faster.
 4. **Smooth only what is stretched.** A distant card looks better without smoothing, and costs less.
-5. **Free one scene before loading the next.** Curios never uses more than 4.5 of the 8 MB of graphics memory.
+5. **Free one scene before loading the next.** Curios never uses more than 6.4 of the 8 MB of graphics memory.
 
 To see any of these taken apart, open Curios with [DevTools](../demos/curios/README.md#see-how-each-one-works).

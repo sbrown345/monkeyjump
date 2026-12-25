@@ -16,7 +16,7 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from sklearn.cluster import MiniBatchKMeans
 
-from distances import HALF, HALL_FROM, HALL_MIDDLES, HALL_SIDES, RINGS
+from distances import HALF, HALL_FROM, HALL_MIDDLES, HALL_SIDES, RINGS, STRIDES_PER_CELL, THIN, ring_side
 
 ART = Path(__file__).resolve().parent
 APP = ART.parent
@@ -24,6 +24,8 @@ RAW = APP.parents[1] / "out/curios/raw"
 RES = APP / "resources/art"
 CLEAR = -1
 BANDS, SHADES = 8, 31
+LIGHT_NEAR, LIGHT_NEAR_STEPS, LIGHT_FAR_STEPS = 2.5, 24, 12
+FAR_END = 5.5
 rng = np.random.default_rng(3)
 
 NUMBERS = np.array([((i >> 5) * 32, ((i >> 2) & 7) * 32, (i & 3) * 64) for i in range(256)], np.uint8)
@@ -121,17 +123,6 @@ def lift(c, gain):
     return np.clip(c / (1 + c * 0.35), 0, 1) ** (1 / 2.2)
 
 
-def close_rim(c):
-    """The cut end of a ring is unlit. Carry the wall just inside it out to the edge, so no black line shows between rings."""
-    side = len(c)
-    y, x = np.mgrid[0:side, 0:side] - (side - 1) / 2
-    r = np.maximum(np.abs(x), np.abs(y)) / (side / 2)
-    dark = (r > 0.8) & (c.max(-1) < 0.13)
-    k = 0.79 / np.maximum(r, 0.01)
-    inner = c[np.rint(y * k + (side - 1) / 2).astype(int).clip(0, side - 1), np.rint(x * k + (side - 1) / 2).astype(int).clip(0, side - 1)]
-    return np.where(dark[..., None], inner, c)
-
-
 def seal(c, d, solid, near):
     """The camera sees only 1.2 cells deep, so cracks in the walls came out as holes. Fill all but the far opening from the wall beside them."""
     side = len(solid)
@@ -142,19 +133,23 @@ def seal(c, d, solid, near):
 
 
 def tunnel():
-    kinds, steps = ("plain", "gate", "niche"), len(RINGS)
     shots = {}
-    for kind in kinds:
-        for s in range(steps):
-            w = Image.open(RAW / f"tunnel-{kind}-{s:02d}.png").width
-            side = max(20, round(w * 233 / 280 / 2) * 2)
+    for kind, distances in RINGS.items():
+        for s, z in enumerate(distances):
+            side = ring_side(z)
             c, solid = load(f"tunnel-{kind}-{s:02d}", (side, side))
             d, _ = load(f"tunnel-{kind}-{s:02d}-depth", (side, side))
-            c, d, solid = seal(close_rim(lift(c, 2.2)), d, solid, RINGS[s])
+            c = lift(c, 2.2)
+            if kind == "plain":
+                c, d, solid = seal(c, d, solid, z)
             shots[kind, s] = c, solid, np.clip((d[..., 0] * 1.2 * BANDS).astype(int), 0, BANDS - 1)
     book = shades([c[solid] for c, solid, _ in shots.values()], SHADES)
     for (kind, s), (c, solid, band) in shots.items():
-        numbered(f"Tunnel_{kind}_{s:02d}", np.where(solid, band * SHADES + 1 + grained(c, solid, book, 0.09), 0))
+        numbers = np.where(solid, band * SHADES + 1 + grained(c, solid, book, 0.03), 0)
+        if kind == "candle":
+            spare = len(numbers) // 4
+            numbers = numbers[spare:len(numbers) - spare]
+        numbered(f"Tunnel_{kind}_{s:02d}", numbers)
     base = linear(book)
     glow = np.clip((book[:, 0] - 0.86) * 9, 0, 1)[:, None] * (book[:, :1] > book[:, 2:] + 0.12)
 
@@ -165,8 +160,15 @@ def tunnel():
             out += packed(base * np.maximum(gain * np.array(tint), glow * 0.85))
         return out + [0] * (256 - len(out))
 
-    warm = lambda z: (min(1.9, 1.5 / (0.35 + 0.42 * max(z, 0.1) ** 2)), (1.0, 0.8, 0.58))
-    lantern = [table(lambda b: warm(z + b / BANDS)) for z in RINGS]
+    near_steps = round(LIGHT_NEAR * LIGHT_NEAR_STEPS)
+    LIGHTS = [i / LIGHT_NEAR_STEPS for i in range(near_steps)] + [LIGHT_NEAR + i / LIGHT_FAR_STEPS for i in range(round((FAR_END - LIGHT_NEAR) * LIGHT_FAR_STEPS))]
+
+    def warm(z):
+        """The furthest ring comes in unlit, so nobody sees it arrive."""
+        fade = min(1, max(0, (FAR_END - z) / 2.5)) ** 1.5
+        return min(1.9, 1.5 / (0.35 + 0.42 * max(z, 0.1) ** 2)) * fade, (1.0, 0.8, 0.58)
+
+    lantern = [table(lambda b: warm(z + b / BANDS)) for z in LIGHTS]
     cyan, night = (0.35, 0.95, 1.0), (0.3, 0.5, 1.0)
     dim = np.zeros_like(glow)
 
@@ -218,13 +220,23 @@ def stalker():
 CRYPT_EDGES = (0.65, 1.95, 3.45, 4.95, 6.45, 7.95, 9.5)
 
 
+def crypt_floor(y):
+    """Which pixels are floor, from how far in each one is and where scenes.py put the camera."""
+    side = len(y)
+    down = (np.arange(side)[:, None] * 2 - (side - 1)) / side * math.tan(math.radians(29))
+    tilt = math.atan2(3.3 - 0.9, 4.6 + 3.6)
+    ahead, drop = math.cos(tilt) - down * math.sin(tilt), math.sin(tilt) + down * math.cos(tilt)
+    return 3.3 - (y + 3.6) / ahead * drop < 0.1
+
+
 def crypt():
     c, solid = load("crypt")
     d, _ = load("crypt-depth")
     c = lift(c, 3.4)
     c[:24] = 0
     solid = np.ones_like(solid)
-    band = np.digitize(d[..., 0] * 13 - 2, CRYPT_EDGES)
+    y = d[..., 0] * 13 - 2
+    band = np.where(crypt_floor(y), BANDS - 1, np.digitize(y, CRYPT_EDGES))
     book = shades([c.reshape(-1, 3)], SHADES)
     numbered("Crypt", band * SHADES + 1 + dither(c, solid, book, 0.85))
     base = linear(book)
@@ -503,7 +515,10 @@ if __name__ == "__main__":
         if len(names) > 1:
             code += [f"    function {stem.replace('_', '').lower()}() as Array<ResourceId> {{", "        return [" + ", ".join(f"Rez.Drawables.{n}" for n in names) + "] as Array<ResourceId>;", "    }"]
     listed = lambda values: "[" + ", ".join(str(float(v)) for v in values) + "] as Array<Float>;"
-    code += [f"    const RING_AWAY = {listed(RINGS)}", f"    const HALL_FROM = {HALL_FROM};", f"    const HALL_MIDDLES = {listed(HALL_MIDDLES)}",
+    code += [f"    const {name} = {value};" for name, value in (("LIGHT_NEAR", LIGHT_NEAR), ("LIGHT_NEAR_STEPS", LIGHT_NEAR_STEPS), ("LIGHT_FAR_STEPS", LIGHT_FAR_STEPS), ("LIGHTS", len(books["Tunnel"]) - 25))]
+    code += [f"    const {kind.upper()}_AWAY = {listed(distances)}" for kind, distances in RINGS.items()]
+    code += [f"    const {kind.upper()}_MIDDLE = {middle};" for kind, (middle, _) in THIN.items()]
+    code += [f"    const STRIDES_PER_CELL = {STRIDES_PER_CELL};", f"    const HALL_FROM = {HALL_FROM};", f"    const HALL_MIDDLES = {listed(HALL_MIDDLES)}",
              "    const HALL_BOXES = [" + ", ".join("[" + ", ".join(f"{v:.4f}" for v in box) + "]" for box in hall_boxes) + "] as Array<Array<Float>>;"]
     (APP / "source/Baked.mc").write_text("\n".join(code + ["}", ""]))
     print({k: len(v) for k, v in books.items()})
