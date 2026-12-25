@@ -6,8 +6,9 @@ import { buildAsync } from "../build/build.ts";
 import { encodePNG } from "../gfx/canvas.ts";
 import { OPUS_ASSETS, OPUS_DIR } from "../probe/audio.ts";
 import { manifest, ROOT } from "../probe/gen.ts";
+import { dotsSource } from "./dots.ts";
 import { surfaceBytes } from "../sim/pool.ts";
-import { DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, WATCH_LOG_KB } from "../sim/profile.ts";
+import { DEFAULT_DEVICE, keepsLongLogs, loadProfile, MEASURED_DEVICE, WATCH_LOG_KB } from "../sim/profile.ts";
 import { storedBitmaps } from "./film.ts";
 import { FLAG, imagesOf, KIND, PARTS, schedule, speedImages, speedPixels, type SpeedCell, type SpeedImage, type SpeedPacking, type SpeedPart } from "./speedparts.ts";
 import { CELL_FLAG, speedSource } from "./speedapp.ts";
@@ -65,13 +66,15 @@ function planSpeed(device: string, only?: readonly string[]): Omit<SpeedPlan, "b
   const cells = chunks.flat();
   const data = chunks.map((part) => JSON.stringify(part.map((c) => [c.frames, (c.music ? CELL_FLAG.music : 0) | (c.burst ? CELL_FLAG.burst : 0) | (c.stats ? CELL_FLAG.stats : 0), "seed" in c.draws ? c.draws.seed : c.draws])));
   const partStarts = chunks.map((_, i) => chunks.slice(0, i).reduce((s, c) => s + c.length, 0));
-  const source = (build: string) => speedSource({ w, h, build, images, imageKb: images.map((im) => decodedKb(im, prof.bpp)), partStarts, cellCount: cells.length, audio: parts.some((p) => p.needs.audio) ? { seconds: MUSIC.seconds } : null, scenePoolKb });
+  const source = (build: string) => speedSource({ w, h, build, dots: !keepsLongLogs(device), images, imageKb: images.map((im) => decodedKb(im, prof.bpp)), partStarts, cellCount: cells.length, audio: parts.some((p) => p.needs.audio) ? { seconds: MUSIC.seconds } : null, scenePoolKb });
   return { device, images, cells, parts: parts.map(({ cells: _, ...p }) => p), scenePoolKb, source, data };
 }
 
+const SPEED_DOTS = dotsSource({ app: "S", begin: "#S begin", resume: "#S resume", done: "#S done" });
+
 export function speedPlan(device: string = DEFAULT_DEVICE, only?: readonly string[]): SpeedPlan {
   const { source, data, ...plan } = planSpeed(device, only);
-  const build = createHash("sha256").update(JSON.stringify([ART_VERSION, device, source(""), data])).digest("hex").slice(0, 8);
+  const build = createHash("sha256").update(JSON.stringify([ART_VERSION, device, source(""), data, ...(keepsLongLogs(device) ? [] : [SPEED_DOTS])])).digest("hex").slice(0, 8);
   return { ...plan, build };
 }
 
@@ -103,6 +106,8 @@ export function writeSpeedApp(device: string = DEFAULT_DEVICE, o: { only?: reado
     writeFileSync(join(audioDir, "audio.xml"), `<resources>\n    <audios>\n        <audio id="Music" filename="${MUSIC.file}"/>\n    </audios>\n</resources>\n`);
   }
   writeFileSync(join(dir, "source", "Speed.mc"), source(plan.build));
+  rmSync(join(dir, "source", "Dots.mc"), { force: true });
+  if (!keepsLongLogs(device)) writeFileSync(join(dir, "source", "Dots.mc"), SPEED_DOTS);
   return plan;
 }
 

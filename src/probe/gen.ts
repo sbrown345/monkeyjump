@@ -9,7 +9,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { BENCHES } from "../lab/benches.ts";
 import { join } from "node:path";
 import { Canvas } from "../gfx/canvas.ts";
-import { DEFAULT_DEVICE, loadProfile } from "../sim/profile.ts";
+import { DEFAULT_DEVICE, keepsLongLogs, loadProfile } from "../sim/profile.ts";
+import { dotsSource, logToDots } from "../lab/dots.ts";
 import { rampSource, writeRamps } from "./dither.ts";
 import { writeFrames } from "./frames.ts";
 import { BURST_CELLS, type BurstAudio, type BurstSounds, burstSource, writeBurstAudio } from "./burst.ts";
@@ -69,8 +70,22 @@ export function probeBuildId(src: string): string {
   return Bun.hash(src.replace(/const BUILD = "[0-9a-f]*";/, "")).toString(16).slice(0, 10);
 }
 
+const PROBE_DOTS = `
+function probeLooks() {
+    var v = new ProbeAllDoneView();
+    v.turn(1);
+    WatchUi.switchToView(v, new ProbeAllDoneDelegate(v), WatchUi.SLIDE_IMMEDIATE);
+}
+function probeAgain() {
+    Dots.again();
+    var v = new ProbeView();
+    WatchUi.switchToView(v, new ProbeDelegate(v), WatchUi.SLIDE_IMMEDIATE);
+}
+${dotsSource({ app: "P", begin: "#I start", resume: "#I resume", done: "#I done" }).replace(/^import .*\n/gm, "")}`;
+
 export function genProbeSource(passCapByTest: Map<string, number> = new Map(), device: string = DEVICE): string {
-  const src = genProbeSourceRaw(passCapByTest, device);
+  const raw = genProbeSourceRaw(passCapByTest, device);
+  const src = keepsLongLogs(device) ? raw : logToDots(raw) + PROBE_DOTS;
   return src.replace('const BUILD = "";', `const BUILD = "${probeBuildId(src)}";`);
 }
 
@@ -129,7 +144,7 @@ ${timerFields.map((f) => `        if (${f} != null) { ${f}.stop(); }`).join("\n"
     function nextBench() as Void {
         var i = mBench;
         mBench++;
-${BENCHES.map((b, i) => b.runsBeforeProbe ? "" : `        if (i == ${i}) {
+${keepsLongLogs(device) ? "" : "        Dots.flush();\n"}${BENCHES.map((b, i) => b.runsBeforeProbe ? "" : `        if (i == ${i}) {
             System.println("#B begin ${b.id}");
             var v${i} = new ${b.view}();
             v${i}.mOnDone = method(:benchDone);
@@ -137,8 +152,8 @@ ${BENCHES.map((b, i) => b.runsBeforeProbe ? "" : `        if (i == ${i}) {
             return;
         }`).join("\n")}
         System.println("#B all done");
-        var v = new ProbeAllDoneView();
-        WatchUi.switchToView(v, new ProbeAllDoneDelegate(v), WatchUi.SLIDE_IMMEDIATE);
+${keepsLongLogs(device) ? `        var v = new ProbeAllDoneView();
+        WatchUi.switchToView(v, new ProbeAllDoneDelegate(v), WatchUi.SLIDE_IMMEDIATE);` : "        Dots.show(new Lang.Method($, :probeLooks), new Lang.Method($, :probeAgain));"}
     }`;
   return `${headerFor(suite.hasScanCode)}
 // benches: ${benchIds || "none"}
@@ -708,7 +723,7 @@ ${benchFns}
         if (finished) {
             mStep++;
             mStepT0 = 0;
-            if (mStep >= mNames.size()) {
+${keepsLongLogs(device) ? "" : `            if (mStep < mNames.size() && !mKinds[mStep].equals(kind) && !mKinds[mStep].equals("Q")) { Dots.flush(); }\n`}            if (mStep >= mNames.size()) {
                 mDone = true;
                 mTick.stop();
                 System.println("#I done");
@@ -1082,8 +1097,12 @@ class ProbeDelegate extends WatchUi.BehaviorDelegate {
 class ProbeApp extends Application.AppBase {
     var mFirstTm = null;
     function initialize() { AppBase.initialize(); }
-    function getInitialView() {
-${first ? `        System.println("#B begin ${first.b.id}");
+${keepsLongLogs(device) ? "" : "    function onStop(state) { Dots.flush(); }\n"}    function getInitialView() {
+${keepsLongLogs(device) ? "" : `        if (Dots.restore()) {
+            var d = new DotsView(new Lang.Method($, :probeLooks), new Lang.Method($, :probeAgain));
+            return [d, new DotsDelegate(d)];
+        }
+`}${first ? `        System.println("#B begin ${first.b.id}");
         var b = new ${first.b.view}();
         b.mOnDone = method(:firstBenchDone);
         b.mLabel = "MJ Probe build " + BUILD;
@@ -1166,7 +1185,7 @@ export function writeProbeProject(passCapByTest?: Map<string, number>, device: s
   for (const bench of BENCHES) {
     const sources = [bench.source, ...(bench.extraSources ?? [])];
     const code = sources.map((path) => readFileSync(join(ROOT, path), "utf8")).join("\n");
-    writeFileSync(join(dir, "source", `Bench_${bench.id}.mc`), code);
+    writeFileSync(join(dir, "source", `Bench_${bench.id}.mc`), keepsLongLogs(device) ? code : logToDots(code));
     for (const [id, path] of Object.entries(bench.bitmaps ?? {})) {
       const name = `bench_${bench.id}_${id}.png`;
       writeFileSync(join(dir, "resources", name), readFileSync(join(ROOT, path)));

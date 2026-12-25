@@ -1,8 +1,8 @@
 // Device profile: screen, limits and the cost table that turns work into
 // watch time. Hardware facts come from the SDK's device folder; costs come
 // from profiles/<device>.json, which `mj lab read` / `mj probe read` write
-// from runs on that watch. Only MEASURED_DEVICE has one so far: other devices
-// borrow its costs and say so (Profile.costsFrom, Profile.gaps).
+// from runs on that watch. A device without one borrows MEASURED_DEVICE's
+// costs and says so (Profile.costsFrom, Profile.gaps).
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -19,6 +19,8 @@ export const DEFAULT_DEVICE: string = MEASURED_DEVICE;
 // The fenix 9 Pro keeps the current .TXT and one rotated .BAK.
 export const WATCH_LOG_FILE_KB = 64;
 export const WATCH_LOG_KB = 2 * WATCH_LOG_FILE_KB;
+// The fenix 7X (firmware 22.06) rotates at 5 KB, so no other watch is trusted with a long log until it is measured.
+export const keepsLongLogs = (device: string) => device === MEASURED_DEVICE;
 
 export interface Cost {
   us: number;
