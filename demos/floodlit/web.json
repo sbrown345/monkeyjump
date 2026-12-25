@@ -1,0 +1,7 @@
+{
+  "about": "A 100 metres you run with your fingers. Tap left, right, left, right as fast as you can.",
+  "controls": { "start": "Right step", "up": "Left step", "down": "Left step", "back": "Pause", "touch": "Tap left and right in turn", "left": "Left step", "right": "Right step" },
+  "highlight": ["left", "right"],
+  "keys": { "left arrow": "tap left", "right arrow": "tap right", "a": "tap left", "d": "tap right" },
+  "devtools": "devtools.js"
+}

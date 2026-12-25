@@ -1,0 +1,24 @@
+<resources>
+    <audios>
+        <audio id="Steps0" filename="steps0.wav"/>
+        <audio id="Steps1" filename="steps1.wav"/>
+        <audio id="Steps2" filename="steps2.wav"/>
+        <audio id="Steps3" filename="steps3.wav"/>
+        <audio id="Steps4" filename="steps4.wav"/>
+        <audio id="Steps5" filename="steps5.wav"/>
+        <audio id="Steps6" filename="steps6.wav"/>
+        <audio id="Steps7" filename="steps7.wav"/>
+        <audio id="Steps8" filename="steps8.wav"/>
+        <audio id="Steps9" filename="steps9.wav"/>
+        <audio id="Steps10" filename="steps10.wav"/>
+        <audio id="Steps11" filename="steps11.wav"/>
+        <audio id="Steps12" filename="steps12.wav"/>
+        <audio id="Steps13" filename="steps13.wav"/>
+        <audio id="Steps14" filename="steps14.wav"/>
+        <audio id="Steps15" filename="steps15.wav"/>
+        <audio id="Gun" filename="gun.wav"/>
+        <audio id="Cheer" filename="cheer.wav"/>
+        <audio id="Crowd" filename="crowd.wav"/>
+        <audio id="Silence" filename="silence.wav"/>
+    </audios>
+</resources>

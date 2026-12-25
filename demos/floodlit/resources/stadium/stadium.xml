@@ -1,0 +1,19 @@
+<resources>
+<drawables>
+    <bitmap id="stand0" filename="stand0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="stand1" filename="stand1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="finish" filename="finish.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at10" filename="at10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at20" filename="at20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at30" filename="at30.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at40" filename="at40.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at50" filename="at50.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at60" filename="at60.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at70" filename="at70.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at80" filename="at80.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="at90" filename="at90.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cloud0" filename="cloud0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cloud1" filename="cloud1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="blocks" filename="blocks.png" dithering="none" automaticPalette="false"/>
+</drawables>
+</resources>

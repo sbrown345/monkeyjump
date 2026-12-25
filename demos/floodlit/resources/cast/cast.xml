@@ -1,0 +1,60 @@
+<resources>
+<drawables>
+    <bitmap id="cast_0_0" filename="cast_0_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_0_1" filename="cast_0_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_0_2" filename="cast_0_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_0_3" filename="cast_0_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_0_4" filename="cast_0_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_0_5" filename="cast_0_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_0_6" filename="cast_0_6.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_0_7" filename="cast_0_7.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_0_8" filename="cast_0_8.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_1_0" filename="cast_1_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_1_1" filename="cast_1_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_1_2" filename="cast_1_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_1_3" filename="cast_1_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_1_4" filename="cast_1_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_1_5" filename="cast_1_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_2_0" filename="cast_2_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_2_1" filename="cast_2_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_2_2" filename="cast_2_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_2_3" filename="cast_2_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_2_4" filename="cast_2_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_2_5" filename="cast_2_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_3_0" filename="cast_3_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_3_1" filename="cast_3_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_3_2" filename="cast_3_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_3_3" filename="cast_3_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_3_4" filename="cast_3_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_3_5" filename="cast_3_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_4_0" filename="cast_4_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_4_1" filename="cast_4_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_4_2" filename="cast_4_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_4_3" filename="cast_4_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_4_4" filename="cast_4_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_4_5" filename="cast_4_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_5_0" filename="cast_5_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_5_1" filename="cast_5_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_5_2" filename="cast_5_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_5_3" filename="cast_5_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_5_4" filename="cast_5_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_5_5" filename="cast_5_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_6_0" filename="cast_6_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_6_1" filename="cast_6_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_6_2" filename="cast_6_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_6_3" filename="cast_6_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_6_4" filename="cast_6_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_6_5" filename="cast_6_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_7_0" filename="cast_7_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_7_1" filename="cast_7_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_7_2" filename="cast_7_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_7_3" filename="cast_7_3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_7_4" filename="cast_7_4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="cast_7_5" filename="cast_7_5.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="after_0" filename="after_0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="after_1" filename="after_1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="after_2" filename="after_2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="after_3" filename="after_3.png" dithering="none" automaticPalette="false"/>
+</drawables>
+<jsonData id="cast" filename="cast.json"/>
+</resources>
