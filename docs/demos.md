@@ -104,6 +104,7 @@ Press a picture to play it in your browser.
 | [MJ Undercroft](../demos/undercroft) (game and tech demo) | Prove that one moving lantern can light a whole horror game, by moving in fixed steps |
 | [MJ Switchback](../demos/switchback) (game and tech demo) | Prove that the watch can race a textured 3D mountain road against cars rendered from Blender models |
 | [MJ Floodlit](../demos/floodlit) | Find out whether tapping left and right in rhythm feels like running a 100 metres |
+| [MJ Skylark](../demos/skylark) (game and tech demo) | Prove that the watch can fly a camera anywhere over textured 3D mountains, banking and turning freely |
 | [The Second Hands](../demos/second-hands) (game and tech demo) | Prove that a rhythm game with a full band works on a watch that plays one sound at a time |
 | [Vitrine](../demos/vitrine) | Prove that a watch can draw textured 3D models live, face by face, with correct perspective |
 | [Tinker](../demos/tinker) | Prove that a watch can run little apps you write in JavaScript in the page next to it. A hundred come with it |

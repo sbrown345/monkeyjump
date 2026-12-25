@@ -1,0 +1,7 @@
+{
+  "about": "Fly a small plane through a mountain valley: under the viaduct, between the peaks and back onto the grass runway. Take your finger off and it flies on by itself.",
+  "controls": { "start": "Land / full power", "up": "More power", "down": "Less power", "back": "Pause", "touch": "Hold a side to turn, the top to climb, the bottom to dive", "left": "Turn left", "right": "Turn right", "top": "Climb", "bottom": "Dive" },
+  "highlight": ["touch", "start"],
+  "keys": { "left arrow": "left", "right arrow": "right", "up arrow": "top", "down arrow": "bottom", "a": "left", "d": "right", "w": "top", "s": "bottom", "e": "up", "q": "down", "space": "start" },
+  "devtools": "devtools.js"
+}

@@ -1,0 +1,37 @@
+<resources>
+    <audios>
+        <audio id="Hold0" filename="hold0.wav"/>
+        <audio id="Hold1" filename="hold1.wav"/>
+        <audio id="Hold2" filename="hold2.wav"/>
+        <audio id="Hold3" filename="hold3.wav"/>
+        <audio id="Hold4" filename="hold4.wav"/>
+        <audio id="Hold5" filename="hold5.wav"/>
+        <audio id="Again0" filename="again0.wav"/>
+        <audio id="Again1" filename="again1.wav"/>
+        <audio id="Again2" filename="again2.wav"/>
+        <audio id="Again3" filename="again3.wav"/>
+        <audio id="Again4" filename="again4.wav"/>
+        <audio id="Again5" filename="again5.wav"/>
+        <audio id="Windy0" filename="windy0.wav"/>
+        <audio id="Windy1" filename="windy1.wav"/>
+        <audio id="Windy2" filename="windy2.wav"/>
+        <audio id="Windy3" filename="windy3.wav"/>
+        <audio id="Windy4" filename="windy4.wav"/>
+        <audio id="Windy5" filename="windy5.wav"/>
+        <audio id="WindyAgain0" filename="windyAgain0.wav"/>
+        <audio id="WindyAgain1" filename="windyAgain1.wav"/>
+        <audio id="WindyAgain2" filename="windyAgain2.wav"/>
+        <audio id="WindyAgain3" filename="windyAgain3.wav"/>
+        <audio id="WindyAgain4" filename="windyAgain4.wav"/>
+        <audio id="WindyAgain5" filename="windyAgain5.wav"/>
+        <audio id="Stall" filename="stall.wav"/>
+        <audio id="StallAgain" filename="stallAgain.wav"/>
+        <audio id="Gate" filename="gate.wav"/>
+        <audio id="Missed" filename="missed.wav"/>
+        <audio id="Touch" filename="touch.wav"/>
+        <audio id="Crash" filename="crash.wav"/>
+        <audio id="Splash" filename="splash.wav"/>
+        <audio id="Landed" filename="landed.wav"/>
+        <audio id="Silence" filename="silence.wav"/>
+    </audios>
+</resources>
