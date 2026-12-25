@@ -32,6 +32,26 @@ const SIGHT_STEP = 0.2;
 // Lines are longer in a hall, and it has only its outer walls to miss.
 const HALL_SIGHT_STEP = 0.35;
 
+(:roomy)
+function shades(tints as Array<Number>) as Array<Number> {
+    return tints;
+}
+
+// A tint works on a colour that is already one of the 64, so one below half would turn the darker ones black and lose their hue.
+(:tight)
+function shades(tints as Array<Number>) as Array<Number> {
+    for (var i = 0; i < tints.size(); i++) {
+        var tint = tints[i];
+        var red = tint >> 16;
+        var green = tint >> 8 & 255;
+        var blue = tint & 255;
+        var most = red > green ? red : green;
+        if (blue > most) { most = blue; }
+        if (most > 0) { tints[i] = dimmed(tint, (255 + most) / 2.0 / most); }
+    }
+    return tints;
+}
+
 // One level as art/bake.py wrote it.
 class Level {
     var name as String;
@@ -89,7 +109,7 @@ class Level {
         name = a[0] as String;
         parts = a[1] as Array<Number>;
         walls = a[2] as Array<Number>;
-        tints = a[3] as Array<Number>;
+        tints = shades(a[3] as Array<Number>);
         sees = a[4] as Array<Array<Number>?>;
         cells = a[5] as Array<Number>;
         doors = a[6] as Array<Array<Number> >;

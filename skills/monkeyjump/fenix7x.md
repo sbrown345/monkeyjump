@@ -18,7 +18,7 @@ Build with `--device fenix7x`, after adding `<iq:product id="fenix7x"/>` to `man
 | App log kept | about 10 KB | 128 KB |
 
 - **Aim for 25 fps at most.** A 30 fps budget can't pass. Move the game by elapsed time, not by frames.
-- **Choose colours from the 64.** Others change to the nearest one, so gradients turn into bands and close shades merge. Dither the art at build time and look at it with `mj shot`.
+- **Choose colours from the 64.** Others change to the nearest one, so gradients turn into bands, close shades merge and muted colours go grey. Bake the art for it: see [Keeping colour](#keeping-colour-on-64-colours).
 - **A full-screen 8-bit buffer takes about 88 KB of the pool in mj.** Load art per level and free it: the 9 Pro's atlases won't fit.
 - **Guard newer APIs** with `has`. `mj has --app <app dir> --device fenix7x` lists the ones it lacks.
 - **Leave memory spare.** At launch MJ Probe used 661,912 bytes on the watch and 661,955 in mj. Late in its run it used 705,808 on the watch and 698,323 in mj, so keep at least 10 KB more free than mj says you need.
@@ -32,6 +32,18 @@ Build with `--device fenix7x`, after adding `<iq:product id="fenix7x"/>` to `man
 - **See-through polygons get a darker top and left edge** without anti-aliasing, and cover one more pixel to the right and below. mj does the same on every edge, but only rectangles were measured.
 - **Number fonts hold digits only.** A letter in one takes a space's width.
 - **`packingFormat="png"` is ignored** by the compiler for this watch.
+
+## Keeping colour on 64 colours
+
+Art made for the 9 Pro comes out grey if you only round it to the nearest colour. The 64 are fixed, and 4 of them are greys (`000000`, `555555`, `AAAAAA`, `FFFFFF`), so any muted surface lands on one. What brought MJ Kitbash's colour back, compared by eye with the 9 Pro in `mj shot`:
+
+1. **Strengthen the tint before rounding.** Keep each pixel's brightness and multiply its distance from grey by about 1.5. At 2 and over, brown floors turned to lava.
+2. **Share the tint between neighbours**, about 2 pixels each way on a wall and 14 on a floor, and keep each pixel's own brightness. With its own tint, each pixel becomes a pink or cyan speck.
+3. **Dither between two of the 64**, the pair whose mix comes nearest. Count it against a pair that its two colours are far apart, or that either has another hue than the original. Dithering red, green and blue apart makes confetti once a wall is close.
+4. **Don't darken much with `:tintColor`.** It works on colours that are already rounded and rounds again, so half brightness turns `AA5500` into `550000` and the detail goes. Keep the brightest channel of a tint at half or more, and scale all three together to keep its hue. This is how mj draws it: tints haven't been compared with the watch.
+5. **Leave true greys grey**, or give the place a colour in the art itself. Strengthening a tint can't add one that isn't there.
+
+`demos/kitbash/art/fenix7x/bake.ts` does steps 1 to 3 for any PNG: copy it and change its `Look` numbers. `shades` in `demos/kitbash/source/Level.mc` does step 4. Judge it with the same held view on both watches side by side, since a gun or an effect in the shot hides grey walls.
 
 ## Speed
 

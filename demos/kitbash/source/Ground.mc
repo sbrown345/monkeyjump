@@ -112,6 +112,9 @@ class Plan {
     }
 }
 
+// See `shades`.
+(:roomy) const LEAST_SHADE = 0.0;
+(:tight) const LEAST_SHADE = 0.5;
 const HAZE_A_SQUARE = 0.12;
 const HALL_HAZE = 0.07;
 
@@ -203,6 +206,7 @@ class Strips {
         if (skip < 0) { skip = 0; }
         var light = 1.1 - middle * haze;
         light = light > 1 ? 1.0 : light < 2 * haze ? 2 * haze : light;
+        light = LEAST_SHADE + (1 - LEAST_SHADE) * light;
         mLevel.add(light * 255);
         var matrix = new Graphics.AffineTransform();
         mTurns.add(matrix);

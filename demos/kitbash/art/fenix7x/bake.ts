@@ -10,16 +10,17 @@ const CLOSE = { wide: 36, shrink: 0.5 }, MIDDLE = { wide: 27, shrink: 0.6 }, SMA
 const SIZES = [CLOSE, MIDDLE, SMALL];
 const SPRITE_SHRINK = 280 / 466, PLANE_SHRINK = 2;
 const NOISE = 0.35;
-// `greyed` is how much of a colour's distance from grey is dropped: the 64 colours hold no faint tints, and a floor's would be specks.
-interface Look { gamma: number; greyed: number }
-const SOLID: Look = { gamma: 0.85, greyed: 0 }, WALLS: Look = { gamma: 0.85, greyed: 12 }, GROUND: Look = { gamma: 1, greyed: 14 };
+// Only 4 of the 64 colours are greys, so a surface that is nearly grey needs its tint made stronger to keep any. `spread` is how many pixels
+// round each one share a tint, as every pixel's own would be specks.
+interface Look { gamma: number; vivid: number; spread: number }
+const SOLID: Look = { gamma: 0.85, vivid: 1.3, spread: 0 }, WALLS: Look = { gamma: 0.85, vivid: 1.5, spread: 2 }, GROUND: Look = { gamma: 0.95, vivid: 1.6, spread: 14 };
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map((row) => row.map((v) => (v + 0.5) / 16 - 0.5));
 
 const baked = readFileSync(`${APP}/source/Baked.mc`, "utf8");
 const list = <T>(name: string) => JSON.parse(baked.match(new RegExp(`const ${name} = (\\[.*\\]) as`))![1]!) as T;
 
 function shrink(from: Image, x0: number, wide: number, toWide: number, toTall: number, look: Look): Image {
-  const out = blank(toWide, toTall);
+  const means: (number[] | undefined)[] = [];
   for (let y = 0; y < toTall; y++) for (let x = 0; x < toWide; x++) {
     const left = (x * wide) / toWide, right = ((x + 1) * wide) / toWide, top = (y * from.h) / toTall, foot = ((y + 1) * from.h) / toTall;
     const sum = [0, 0, 0];
@@ -31,10 +32,30 @@ function shrink(from: Image, x0: number, wide: number, toWide: number, toTall: n
       seen += weight;
       all += part;
     }
-    if (seen * 2 < all) continue;
-    out.rgba.set([...dither(sum.map((v) => v / seen), x, y, look), 255], (y * toWide + x) * 4);
+    means.push(seen * 2 < all ? undefined : sum.map((v) => v / seen));
+  }
+  const out = blank(toWide, toTall);
+  for (let y = 0; y < toTall; y++) for (let x = 0; x < toWide; x++) {
+    const mine = means[y * toWide + x];
+    if (!mine) continue;
+    const tint = [0, 0, 0];
+    let light = 0;
+    for (let v = Math.max(0, y - look.spread); v <= Math.min(toTall - 1, y + look.spread); v++) for (let u = Math.max(0, x - look.spread); u <= Math.min(toWide - 1, x + look.spread); u++) {
+      const near = means[v * toWide + u];
+      if (!near) continue;
+      for (let c = 0; c < 3; c++) tint[c]! += near[c]!;
+      light += bright(near);
+    }
+    out.rgba.set([...dither(vivid(mine, tint.map((v) => v / Math.max(1, light)), look), x, y), 255], (y * toWide + x) * 4);
   }
   return out;
+}
+
+const bright = ([r, g, b]: number[]) => 0.3 * r! + 0.59 * g! + 0.11 * b!;
+
+function vivid(colour: number[], tint: number[], { gamma, vivid }: Look): number[] {
+  const light = 255 * (bright(colour) / 255) ** gamma;
+  return tint.map((v) => Math.max(0, Math.min(255, light * (1 + (v - 1) * vivid))));
 }
 
 const EYE = [0.55, 0.8, 0.42];
@@ -42,7 +63,14 @@ const PALETTE = Array.from({ length: 64 }, (_, n) => [n >> 4, (n >> 2) & 3, n & 
 const PAIRS = PALETTE.flatMap((one, n) => PALETTE.slice(n).map((two) => [one, two] as const));
 const mixes = new Map<number, { one: number[]; two: number[]; part: number }>();
 
-/** The two of the 64 colours whose mix comes nearest. Two that differ much show as noise once a wall is close. */
+const HUE = 0.4;
+/** How far a dot's tint is from the one it stands for, squared. */
+function astray(dot: number[], colour: number[]): number {
+  const apart = bright(dot) - bright(colour);
+  return dot.reduce((sum, v, c) => sum + ((v - colour[c]! - apart) * EYE[c]!) ** 2, 0);
+}
+
+/** The two of the 64 colours whose mix comes nearest. Two that differ much, or have another tint, show as noise once a wall is close. */
 function mix(colour: number[]) {
   const key = colour.reduce((sum, v) => sum * 64 + (v >> 2), 0);
   let best = mixes.get(key);
@@ -57,7 +85,7 @@ function mix(colour: number[]) {
     }
     const part = apart === 0 ? 0 : Math.max(0, Math.min(1, along / apart));
     for (let c = 0; c < 3; c++) off += ((one[c]! + (two[c]! - one[c]!) * part - colour[c]!) * EYE[c]!) ** 2;
-    off += apart * NOISE * part * (1 - part);
+    off += apart * NOISE * part * (1 - part) + HUE * (astray(one, colour) * (1 - part) + astray(two, colour) * part);
     if (off < least) {
       least = off;
       best = { one, two, part };
@@ -67,13 +95,8 @@ function mix(colour: number[]) {
   return best!;
 }
 
-function strong(colour: number[], greyed: number): number[] {
-  const grey = (Math.max(...colour) + Math.min(...colour)) / 2;
-  return colour.map((v) => grey + Math.sign(v - grey) * Math.max(0, Math.abs(v - grey) - greyed));
-}
-
-function dither(colour: number[], x: number, y: number, { gamma, greyed }: Look): number[] {
-  const { one, two, part } = mix(strong(colour, greyed).map((v) => Math.min(255, 255 * (v / 255) ** gamma)));
+function dither(colour: number[], x: number, y: number): number[] {
+  const { one, two, part } = mix(colour);
   return part > BAYER[y & 3]![x & 3]! + 0.5 ? two : one;
 }
 

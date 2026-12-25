@@ -139,7 +139,7 @@ mj's screenshots have no hand in them. Check these for every screen the user tou
 | Unit tests, lint, API levels, comparing with Garmin's simulator | [testing.md](testing.md) |
 | Playtesting a game or app with branching bots and state exploration | [playtesting.md](playtesting.md) |
 | Setting up a new app, timing it, or pushing it | [release-build.md](release-build.md) |
-| Making or porting an app for the fenix 7X | [fenix7x.md](fenix7x.md) |
+| Making or porting an app for the fenix 7X, or art that looks grey or speckled on it | [fenix7x.md](fenix7x.md) |
 | Pushing to the watch, reading its logs or screenshots | [watch.md](watch.md) |
 | Web requests, the phone, LTE or notifications | [online.md](online.md) |
 | Keys, tokens, pairing, anything private | [watch-security.md](watch-security.md) |
