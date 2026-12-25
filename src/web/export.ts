@@ -14,6 +14,7 @@ import type { Simulator } from "../sim/sim.ts";
 import { decodeWav } from "../sim/sound.ts";
 import { appFacts, usesAnt } from "./app-facts.ts";
 import { companionScript } from "./companion.ts";
+import { buildConstants } from "./constants.ts";
 import { type AppInfo, packApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
 import { boldParts, withoutBold } from "./bold.ts";
@@ -133,7 +134,7 @@ function insideRoot(root: string | null | undefined, file: string): boolean {
   }
 }
 
-function debugInfo({ prg, profile }: Simulator, { tests, noSource, page, ciq = profile.ciqVersion, sourceDir }: WebExportOptions): AppInfo["debug"] {
+function debugInfo({ prg, profile, prgPath }: Simulator, { tests, noSource, page, ciq = profile.ciqVersion, sourceDir }: WebExportOptions): AppInfo["debug"] {
   const names = shortNames([...new Set([...prg.lines, ...(tests?.prg.lines ?? [])].map((l) => l.file))]);
   const named = (lines: Prg["lines"]) => lines.map((l) => ({ ...l, file: names.get(l.file)! }));
   const lines = named(prg.lines);
@@ -142,7 +143,7 @@ function debugInfo({ prg, profile }: Simulator, { tests, noSource, page, ciq = p
     lines,
     locals: prg.locals,
     ...(!noSource && { lint: lint({ ...prg, lines }, { ciq, profile }) }),
-    ...(!noSource && page?.devtools !== undefined && { tabs: page.devtools }),
+    ...(!noSource && page?.devtools !== undefined && { tabs: page.devtools, constants: buildConstants(prgPath, (source) => insideRoot(sourceDir, source)) }),
     ...(tests && { tests: { lines: named(tests.prg.lines), run: tests.run } }),
   };
 }

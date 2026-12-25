@@ -1,6 +1,7 @@
 import type { Canvas } from "../../gfx/canvas.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import type { BitmapNat } from "../../toybox/graphics.ts";
+import type { BuildConstants } from "../constants.ts";
 import { isStr, MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, type Value } from "../../vm/values.ts";
 import { member, moduleNamed, placesIn, text } from "./values.ts";
 
@@ -16,22 +17,40 @@ function readOnly(): never {
   throw new Error("a tab can only read the app. Change a value in Application or the Console");
 }
 
+const ESCAPES: Record<string, string> = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f" };
+
+function readLiteral(literal: string): unknown {
+  if (/^["']/.test(literal)) return literal.slice(1, -1).replace(/\\(?:u([\da-f]{4})|(.))/gi, (_, code, char) => (code ? String.fromCharCode(parseInt(code, 16)) : ESCAPES[char] ?? char));
+  if (/^(?:true|false|null)$/.test(literal)) return JSON.parse(literal);
+  if (literal.startsWith(":")) return literal;
+  const [, sign, digits, hex, kind] = /^(-?)((0x)[\da-f]+|[\d.]+(?:e[+-]?\d+)?)([ldf]?)$/i.exec(literal) ?? [], value = Number(digits) * (sign ? -1 : 1);
+  if (Number.isNaN(value)) throw new Error(`mj can't read ${literal}`);
+  if (/[ld]/i.test(kind!)) return value;
+  return !hex && (kind || /[.e]/i.test(digits!)) ? Math.fround(value) : value | 0;
+}
+
 // The app's objects as JavaScript: fields by name, and Monkey C's numbers, lists and pictures as JavaScript's own.
-export function liveApp(sim: Simulator, picture: (canvas: Canvas) => unknown): LiveApp {
+export function liveApp(sim: Simulator, picture: (canvas: Canvas) => unknown, constants: BuildConstants = { found: [] }): LiveApp {
   const objects = new Map<MObj | MModule, object>();
 
   function open(v: MObj | MModule): object {
-    const what = v instanceof MModule ? v.name : v.cls.name, names = () => placesIn(sim, v).map((p) => p.name);
+    const what = v instanceof MModule ? v.name : v.cls.name, removed = new Map<string, Set<string>>();
+    if (v instanceof MModule) for (const [module, name, literal] of constants.found) if (module === v.path) removed.set(name, (removed.get(name) ?? new Set()).add(literal));
+    const names = () => [...new Set([...placesIn(sim, v).map((p) => p.name), ...removed.keys()])];
+    const has = (name: string) => removed.has(name) || !!member(sim, v, name);
+    const get = (name: string) => {
+      const place = member(sim, v, name);
+      if (place) return read(place.get());
+      const literals = [...removed.get(name) ?? []];
+      if (literals.length > 1) throw new Error(`${what}.${name} is written as ${literals.join(" and as ")}, and the build doesn't say which one the app uses. Write it in the tab's file`);
+      if (literals.length) return readLiteral(literals[0]!);
+      throw new Error(`${what} has no ${name}. It has ${names().join(", ") || "no fields"}${names().some((n) => /^sym\d+$/.test(n)) ? ". This is a release build, which cuts names" : ""}${v instanceof MModule && constants.wrong ? `. ${constants.wrong}` : ""}`);
+    };
     return new Proxy({}, {
-      get(_, name) {
-        if (typeof name === "symbol") return undefined;
-        const place = member(sim, v, name);
-        if (!place) throw new Error(`${what} has no ${name}. It has ${names().join(", ") || "no fields"}${names().some((n) => /^sym\d+$/.test(n)) ? ". This is a release build, which cuts names" : ""}`);
-        return read(place.get());
-      },
-      has: (_, name) => typeof name === "string" && !!member(sim, v, name),
+      get: (_, name) => (typeof name === "string" ? get(name) : undefined),
+      has: (_, name) => typeof name === "string" && has(name),
       ownKeys: names,
-      getOwnPropertyDescriptor: (_, name) => (typeof name === "string" && member(sim, v, name) ? { configurable: true, enumerable: true, value: read(member(sim, v, name)!.get()) } : undefined),
+      getOwnPropertyDescriptor: (_, name) => (typeof name === "string" && has(name) ? { configurable: true, enumerable: true, value: get(name) } : undefined),
       set: readOnly,
       deleteProperty: readOnly,
     });
@@ -72,8 +91,9 @@ export function liveApp(sim: Simulator, picture: (canvas: Canvas) => unknown): L
   return {
     app: read(sim.app as Value), view: read(top?.view ?? null), views: sim.views.map((v) => read(v.view)), delegate: read(top?.delegate ?? null),
     module(name) {
-      const found = moduleNamed(sim, name);
-      if (!found) throw new Error(`the app has no module ${name}`);
+      const path = constants.found.find(([module]) => module.split("/").at(-1) === name)?.[0];
+      const found = moduleNamed(sim, name) ?? (path && new MModule(name, path, null));
+      if (!found) throw new Error(`the app has no module ${name}${constants.wrong ? `. ${constants.wrong}` : ""}`);
       return read(found);
     },
   };

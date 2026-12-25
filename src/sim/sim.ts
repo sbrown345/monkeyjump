@@ -308,6 +308,8 @@ export class Simulator implements SimHost {
   notificationCallback: Value = null;
   private service: MObj | null = null;
 
+  get prgPath(): string | undefined { return this.opts.prgPath; }
+
   constructor(
     private prgBytes: Uint8Array,
     private opts: SimOptions = {},

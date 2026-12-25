@@ -1,5 +1,6 @@
 import type { Canvas } from "../../gfx/canvas.ts";
 import type { Simulator } from "../../sim/sim.ts";
+import type { BuildConstants } from "../constants.ts";
 import { button, h, onPanAndPinch, paintPixels, type Spot } from "./dom.ts";
 import { type LiveApp, liveApp } from "./live-app.ts";
 
@@ -67,7 +68,7 @@ export class AppTabView {
   private shown: Camera = { zoom: 1, x: 0, y: 0 };
   private drawn: { sim: Simulator; frame: number } | null = null;
 
-  constructor(private tab: AppTab, private sim: () => Simulator) {
+  constructor(private tab: AppTab, private sim: () => Simulator, private constants?: BuildConstants) {
     const { stage } = this;
     this.body = h("div", { className: "app-tab" }, stage, h("div", { className: "foot" }, button("Fit", () => { this.camera = null; this.draw(); }, "Show all of it again"), this.at));
     onPanAndPinch(stage, (at, zoom, slide) => this.move(at, 1 / zoom, slide), () => {});
@@ -92,7 +93,7 @@ export class AppTabView {
     canvas.height = tall * sharp;
     this.wrong.textContent = "";
     try {
-      const app = liveApp(sim, pictureOf), size = tab.size(app);
+      const app = liveApp(sim, pictureOf, this.constants), size = tab.size(app);
       if (!size) { this.wrong.textContent = "The app has nothing to show here yet."; return; }
       const [w, h] = size;
       if (!(w > 0 && h > 0)) throw new Error(`size() has to return [width, height], both above 0 (got ${JSON.stringify(size)})`);

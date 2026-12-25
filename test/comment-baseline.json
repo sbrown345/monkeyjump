@@ -187,6 +187,7 @@
     "src/web/checkpoints.ts": 5,
     "src/web/companion-panel.ts": 3,
     "src/web/companion.ts": 3,
+    "src/web/constants.ts": 2,
     "src/web/debug/checks.ts": 2,
     "src/web/debug/compass.ts": 1,
     "src/web/debug/console.ts": 1,

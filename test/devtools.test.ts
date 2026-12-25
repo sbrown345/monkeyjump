@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
@@ -222,3 +222,42 @@ test("web.json names the app's tabs, and only a page with its source carries the
   expect(() => read("devtools.js", 'import x from "../yours.js"; export default [x]')).toThrow("imports ../yours.js");
   expect(() => read("devtools.js", "export default [")).toThrow();
 });
+
+test("a tab reads the constants the compiler removes, and says when the build doesn't have them", async () => {
+  const app = join(tmp, "constants"), source = join(app, "source", "Sizes.mc"), mir = join(app, "bin", "mir", "source", "Sizes.mir");
+  cpSync(join(import.meta.dir, "..", "fixtures", "basic"), app, { recursive: true, filter: (path) => !/basic\/bin$/.test(path) });
+  writeFileSync(source, `import Toybox.Lang;
+const TOP = 7;
+(:debug) const PICKED = 1;
+(:release) const PICKED = 2;
+module Sizes {
+  const WIDE = 454; const PART = -0.5; const PINK = 0xFF8800; const LONG = 5l; const EXACT = 2.1d; const YES = true;
+  const WORDS as String = "a; } \\"b\\""; const LETTER = 'x'; const LIST = [WIDE, 2] as Array<Number>;
+  module Inner { const DEEP = 3; }
+  class Box { const INSIDE = 4; }
+}
+`);
+  const built = await buildAsync(app);
+  if (!built.ok) throw new Error(built.raw);
+  const { sim } = new Session(built.prg, { logFile: false }).start();
+  const pack = (sourceDir?: string) => packWebApp(sim, { title: "constants", debug: true, garminFonts: true, page: { devtools: "export default []" }, sourceDir }).app;
+  const read = (name: string) => liveApp(sim, () => "picture", unpackApp(pack(app)).info.debug!.constants).module(name) as Record<string, unknown>;
+
+  const sizes = read("Sizes"), values = { WIDE: 454, PART: -0.5, PINK: 0xff8800, LONG: 5, EXACT: 2.1, YES: true, WORDS: 'a; } "b"', LETTER: "x", LIST: [454, 2] };
+  expect({ ...sizes }).toMatchObject(values);
+  expect("WIDE" in sizes).toBe(true);
+  expect("INSIDE" in sizes).toBe(false);
+  expect(() => sizes.HIGH).toThrow(/^Sizes has no HIGH\. It has [^.]*WIDE[^.]*$/);
+  expect(() => { sizes.WIDE = 3; }).toThrow("can only read the app");
+  expect([read("Inner").DEEP, read("globals").TOP]).toEqual([3, 7]);
+  expect(() => read("globals").PICKED).toThrow("globals.PICKED is written as 1 and as 2");
+
+  const at = (file: string, minutesAgo: number) => { const s = Date.now() / 1000 - minutesAgo * 60; utimesSync(file, s, s); };
+  at(mir, 60);
+  at(source, 30);
+  expect(() => read("Sizes").WIDE).toThrow(/source\/Sizes\.mir is older than the app\. Build the app again/);
+  at(source, 90);
+  expect(read("Sizes").WIDE).toBe(454);
+  renameSync(join(app, "bin", "mir"), join(app, "bin", "gone"));
+  expect(() => read("Sizes").WIDE).toThrow("the app's build has no .mir files");
+}, 120_000);

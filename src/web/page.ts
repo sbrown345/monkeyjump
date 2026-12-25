@@ -148,6 +148,7 @@ const debug = info.debug && new DebugPanel({
   freshTest: player.forTests,
   sleepingFace: kind === "face" && profile.display === "amoled" ? sleepingFace : undefined,
   loadAppTabs: info.debug?.tabs === undefined ? undefined : () => openAppTabs(info.debug!.tabs!),
+  constants: info.debug?.constants,
 });
 const report = new ReportDialog({
   opened: () => { speaker.halt(); releaseAll(); },

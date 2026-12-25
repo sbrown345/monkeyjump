@@ -5,6 +5,7 @@ import type { LineEntry, LocalVar } from "../prg/reader.ts";
 import type { PhoneOptions } from "../sim/phone.ts";
 import type { Profile } from "../sim/profile.ts";
 import type { AppFacts } from "./app-facts.ts";
+import type { BuildConstants } from "./constants.ts";
 import type { KeyMap } from "./keys.ts";
 
 interface DebugInfo {
@@ -14,6 +15,7 @@ interface DebugInfo {
   lint?: Finding[];
   tests?: { lines: LineEntry[]; run: boolean };
   tabs?: string;
+  constants?: BuildConstants;
 }
 
 export interface AppInfo extends AppFacts {

@@ -6,6 +6,7 @@ import type { Seat } from "../seat.ts";
 import { saveReport } from "../report-dialog.ts";
 import type { Action, Deck, Entry, Moment } from "../tape.ts";
 import { type AppTab, AppTabView } from "./app-tabs.ts";
+import type { BuildConstants } from "../constants.ts";
 import { type HeldBitmap, heldBitmaps } from "./bitmaps.ts";
 import { ChecksTab } from "./checks.ts";
 import { ConsoleTab } from "./console.ts";
@@ -61,6 +62,7 @@ export interface PageHooks {
   freshTest: (() => Simulator) | undefined;
   sleepingFace: (() => Simulator) | undefined;
   loadAppTabs?: () => Promise<AppTab[]>;
+  constants?: BuildConstants;
 }
 
 type Side = "right" | "bottom";
@@ -345,7 +347,7 @@ export class DebugPanel {
       const firstNav = this.nav.firstChild, firstMain = this.main.firstChild;
       for (const tab of loaded) {
         const key: TabName = `app:${tab.name}`;
-        const view = new AppTabView(tab, () => this.sim());
+        const view = new AppTabView(tab, () => this.sim(), this.page.constants);
         const btn = button(tab.name, () => this.go(key));
         view.body.hidden = true;
         this.appTabs.set(key, view);

@@ -260,7 +260,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
   const dir = mkdtempSync(join(tmpdir(), "mj-web-")), prgs: Record<string, string> = {};
   process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
   for (const device of devices) {
-    const b = await buildAsync(target, { ...how, device, out: join(dir, `${device}.prg`) });
+    const b = await buildAsync(target, { ...how, device, out: join(dir, device, "app.prg") });
     if (!b.ok) throw new Error(`${target} didn't build for ${device}:\n${b.errors.map((e) => `${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}`).join("\n") || b.raw}${how.tryDevice ? "" : "\n(--try builds for a watch that manifest.xml doesn't list)"}`);
     prgs[device] = b.prg;
   }
