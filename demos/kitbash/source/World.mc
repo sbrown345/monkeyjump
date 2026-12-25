@@ -152,6 +152,7 @@ class Item {
     }
 }
 
+// Something that stands in the middle of a square: a barrel, or a brazier, which nothing sets off.
 class Barrel {
     var x as Float;
     var y as Float;
@@ -195,6 +196,7 @@ class World {
     var hasKey as Boolean = false;
     var sprung as Boolean = false;
     var barrels as Array<Barrel> = [] as Array<Barrel>;
+    var flames as Array<Barrel> = [] as Array<Barrel>;
     var waysVersion as Number = 0;
     var over as Number = OVER_NOT;
     var kills as Number = 0;
@@ -238,9 +240,10 @@ class World {
             barrels.add(new Barrel(level.barrels[i], level));
             level.cells[barrels[i].cell] = CELL_BARREL;
         }
+        for (var i = 0; i < level.flames.size(); i++) { flames.add(new Barrel(level.flames[i], level)); }
         many = monsters.size();
         survey();
-        heading = Math.PI.toFloat() / 2;
+        heading = (Math.PI * level.start[2] / 180).toFloat();
     }
 
     function sound(want as Number) as Void {

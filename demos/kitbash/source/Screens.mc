@@ -13,6 +13,8 @@ const WEAK = 30;
 const ROCKET_COLOUR = 0xF088FF;
 const LAUNCHER_SCALE = 1.25;
 const DROPS = 230;
+// How far from the lantern the gun is lit as.
+const IN_HAND = 0.8;
 const KICK_MS = 260.0;
 const KICK = 46;
 const RELOAD_FROM_MS = 420;
@@ -39,6 +41,11 @@ class Screens {
         mLook = {:transform => mMatrix};
     }
 
+    // Tints the gun, or doesn't, which takes the watch less.
+    function light(tint as Number?) as Void {
+        mLook = tint == null ? {:transform => mMatrix} : {:transform => mMatrix, :tintColor => tint} as { :transform as Graphics.AffineTransform };
+    }
+
     function loading(dc as Graphics.Dc, name as String, part as Float) as Void {
         dc.setColor(0x000000, 0x000000);
         dc.clear();
@@ -48,9 +55,9 @@ class Screens {
         dc.fillRectangle(mWidth * 0.25, mHeight * 0.62, mWidth * 0.5 * part, 8);
     }
 
-    function over(dc as Graphics.Dc, view as KitbashView, w as World, kit as Kit) as Void {
+    function over(dc as Graphics.Dc, view as KitbashView, w as World, kit as Kit, lights as Lights) as Void {
         var at = view.at;
-        if (at != AT_DEAD) { weapon(dc, w, kit); }
+        if (at != AT_DEAD) { weapon(dc, w, kit, lights); }
         if (at == AT_PLAY) {
             hud(dc, w, kit);
         } else if (at == AT_TITLE) {
@@ -157,13 +164,13 @@ class Screens {
     }
 
     // One goes down in the first half of a swap, and the other comes up in the second.
-    private function weapon(dc as Graphics.Dc, w as World, kit as Kit) as Void {
+    private function weapon(dc as Graphics.Dc, w as World, kit as Kit, lights as Lights) as Void {
         var part = w.swapFor > 0 ? 2.0 * w.swapFor / SWAP_MS : 0.0;
         var drop = (part > 1 ? 2 - part : part) * DROPS;
         if ((w.weapon == LAUNCHER) == (part <= 1)) {
             launcher(dc, w, kit, drop);
         } else {
-            gun(dc, w, kit, drop);
+            gun(dc, w, kit, drop, lights);
         }
     }
 
@@ -180,17 +187,12 @@ class Screens {
         dc.drawBitmap2(0, 0, kit.sprites[picture], mLook);
     }
 
-    private function gun(dc as Graphics.Dc, w as World, kit as Kit, drop as Float) as Void {
+    private function gun(dc as Graphics.Dc, w as World, kit as Kit, drop as Float, lights as Lights) as Void {
         var sway = Math.sin(w.stride * 3.2).toFloat() * 9;
         var dip = (Math.sin(w.stride * 6.4).toFloat() + 1) * 4 + (w.flash > 0 ? 14 : 0) + drop;
         var x = mWidth / 2 + sway - GUN_SCALE * SPRITE_WIDE[SPRITE_GUN] / 2;
         var y = mHeight - GUN_SCALE * SPRITE_TALL[SPRITE_GUN] * 0.8 + dip;
-        if (w.flash > 0) {
-            dc.setColor(0xFFA020, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(mWidth / 2 + sway, y + 6, 34);
-            dc.setColor(0xFFF8C8, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(mWidth / 2 + sway, y + 6, 19);
-        }
+        if (w.flash > 0) { lights.flash(dc, mWidth / 2 + sway, y + 6); }
         mMatrix.setMatrix([GUN_SCALE, 0.0, x, 0.0, GUN_SCALE, y]);
         dc.drawBitmap2(0, 0, kit.sprites[SPRITE_GUN], mLook);
     }

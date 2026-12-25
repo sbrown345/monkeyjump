@@ -4,7 +4,7 @@ import { resolvePath } from "../../src/sim/debug.ts";
 import { play } from "./state.ts";
 
 const [prg, only] = process.argv.slice(2);
-const TRIES = [1, 2, 3, 4], LONGEST_S = 240, LEVELS = [0, 1, 2, 3];
+const TRIES = [1, 2, 3, 4], LONGEST_S = 240, LEVELS = [0, 1, 2, 3, 4];
 
 if (only === undefined) {
   const jobs = LEVELS.flatMap((level) => TRIES.map((seed) => [level, seed]));

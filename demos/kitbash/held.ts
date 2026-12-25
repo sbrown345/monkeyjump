@@ -2,7 +2,7 @@
 // bun demos/kitbash/held.ts <prg> [levels, such as 0,1] [lights, such as none,rocket]
 import { play } from "./state.ts";
 
-const [prg, levels = "0,1,2,3", lights, job] = process.argv.slice(2);
+const [prg, levels = "0,1,2,3,4", lights, job] = process.argv.slice(2);
 const WIDE = 18, HEADINGS = 12, WORKERS_PER_LEVEL = 2, SEES = 4;
 const ROCKET_AHEAD = 2.5;
 interface Lighting { flare?: boolean; balls?: { aside: number; ahead: number; cold: boolean }[]; loose?: boolean }

@@ -53,7 +53,7 @@ for part in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or
     scene.cycles.max_bounces = 0
     bpy.data.objects.remove(bpy.data.objects["sun"])
     scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0
-    getattr(P, part)()
+    P.model(part)
     for m in P.MATERIALS.values():
         plaster(m, *GRAIN.get(part, PLAIN_GRAIN))
     for bevel in (m for o in scene.objects for m in o.modifiers if m.type == "BEVEL"):

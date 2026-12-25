@@ -117,6 +117,7 @@ class Strips {
     private var mFrom as Array<Float> = [] as Array<Float>;
     private var mLevel as Array<Float> = [] as Array<Float>;
     private var mBright as Float = 1.0;
+    private var mShone as Float = 0.0;
     private var mFirst as Number = 0;
     private var mEnd as Number = 0;
     private var mShown as Number = 0;
@@ -184,6 +185,20 @@ class Strips {
         if (bright == mBright) { return; }
         mBright = bright;
         for (var i = 0; i < mLooks.size(); i++) { mLooks[i][:tintColor] = grey(mLevel[i] * bright); }
+    }
+
+    function shine(lantern as Lantern) as Void {
+        if (lantern.scale == mShone) { return; }
+        mShone = lantern.scale;
+        var edges = mEdges;
+        var looks = mLooks;
+        var tints = lantern.tints;
+        var scale = lantern.scale;
+        var last = lantern.last;
+        for (var i = looks.size() - 1; i >= 0; i--) {
+            var n = (edges[i] * scale).toNumber();
+            looks[i][:tintColor] = tints[n < last ? n : last];
+        }
     }
 
     private function reset(first as Number, end as Number) as Void {

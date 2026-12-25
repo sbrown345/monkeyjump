@@ -15,7 +15,7 @@ const LOW_PART = 0.78;
 const COVERED_MS = 1500;
 const RETRY_MS = 700;
 const ENDED_MS = 900;
-const BEST_KEY = "best";
+const BEST_KEY = "best" + LEVELS;
 const SWIPED_KEY = "swiped";
 const LEAST_CARRIED_ROCKETS = 2;
 // How much of the light is left once the lamps are out.
@@ -73,6 +73,9 @@ class KitbashView extends WatchUi.View {
     private var mPlans as Array<Plan> = [] as Array<Plan>;
     private var mFloors as Array<Strips> = [] as Array<Strips>;
     private var mRamp as Strips?;
+    private var mShone as Float = 0.0;
+    // How high the ceiling is, but for over a raised room.
+    private var mRoof as Float = WALL;
     private var mBright as Float = 1.0;
     private var mSky as Sky?;
     private var mScreens as Screens?;
@@ -135,6 +138,7 @@ class KitbashView extends WatchUi.View {
         mPlans = [] as Array<Plan>;
         mFloors = [] as Array<Strips>;
         mRamp = null;
+        mShone = 0.0;
         mSky = null;
     }
 
@@ -281,7 +285,7 @@ class KitbashView extends WatchUi.View {
             } else {
                 play(world as World);
                 picture(dc, world as World);
-                (mScreens as Screens).over(dc, self, world as World, mKit as Kit);
+                (mScreens as Screens).over(dc, self, world as World, mKit as Kit, mLights as Lights);
                 end(world as World);
             }
         } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
@@ -303,13 +307,14 @@ class KitbashView extends WatchUi.View {
         if (kit.wanted != number) { kit.want(number, w.level); }
         mKit = kit;
         kit.load();
-        screens.loading(dc, w.level.name, kit.done.toFloat() / kit.steps());
+        screens.loading(dc, w.level.name, kit.done.toFloat() / kit.many());
         if (sound == null) { sound = new Sound(); }
         (sound as Sound).step(CUE_NONE);
-        if (kit.done < kit.steps()) { return; }
+        if (kit.done < kit.many()) { return; }
         var width = dc.getWidth();
         var height = dc.getHeight();
         lay(w.level, kit, width, height);
+        screens.light(null);
         var lights = mLights;
         if (lights == null) { lights = new Lights(); }
         mLights = lights;
@@ -319,15 +324,17 @@ class KitbashView extends WatchUi.View {
     }
 
     private function lay(level as Level, kit as Kit, width as Number, height as Number) as Void {
+        mRoof = level.roof;
         for (var i = 0; i < kit.planes.size(); i++) {
             var up = i % 2 == 1;
             var drop = up ? WALL - EYE : EYE;
-            var edges = up ? CEILING_EDGES : level.flat ? FLOOR_EDGES : YARD_EDGES;
+            var edges = level.cellar ? (up ? ROOF_EDGES : CELLAR_EDGES) : up ? CEILING_EDGES : level.flat ? FLOOR_EDGES : YARD_EDGES;
             var plan = new Plan(kit.planes[i], level.boxes[i], edges, i == 3 ? mPlans[1].picture : null);
             mPlans.add(plan);
             mFloors.add(new Strips(plan, edges, drop, up, i < 2, width, height));
         }
         if (level.flat) { return; }
+        if (level.cellar) { return; }
         // Close by, each of the ramp's strips is two of the floor's.
         var fine = mPlans[0].farStrips;
         var edges = YARD_EDGES.slice(0, fine);
@@ -362,7 +369,7 @@ class KitbashView extends WatchUi.View {
             mEndedAt = System.getTimer();
             if (w.over == OVER_DEAD) {
                 at = AT_DEAD;
-            } else if (number < LEVELS - 1) {
+            } else if (number != LEVELS - 1) {
                 at = AT_CLEAR;
             } else {
                 at = AT_WON;
@@ -515,10 +522,20 @@ class KitbashView extends WatchUi.View {
         made.sin = Math.sin(w.heading).toFloat();
         made.cos = Math.cos(w.heading).toFloat();
         made.heading = w.heading;
-        made.dark = w.dark();
+        var dark = w.dark();
+        made.dark = dark;
         made.sector = ((w.heading / (TURN / SECTORS)).toNumber() % SECTORS + SECTORS) % SECTORS;
         made.start();
-        var bright = made.dark ? DARK_PART : 1.0;
+        var lantern = made.lantern;
+        if (lantern != null) {
+            lantern.burn(w);
+            if (lantern.scale == mShone) { return; }
+            mShone = lantern.scale;
+            for (var i = 0; i < mFloors.size(); i++) { mFloors[i].shine(lantern); }
+            (mScreens as Screens).light(lantern.at(IN_HAND));
+            return;
+        }
+        var bright = dark ? DARK_PART : 1.0;
         if (bright != mBright) {
             mBright = bright;
             for (var i = 0; i < mFloors.size(); i++) { mFloors[i].shade(bright); }
@@ -532,7 +549,7 @@ class KitbashView extends WatchUi.View {
         var eye = made.eye;
         var half = dc.getHeight() / 2;
         var roof = (flags & BOOK_ROOF) != 0 ? 3 : 1;
-        var over = (roof == 3 ? RAISED + WALL : WALL) - eye;
+        var over = (roof == 3 ? RAISED + WALL : mRoof) - eye;
         var strips = over > 0 ? book[3 + open] : 0;
         var ground = (flags & BOOK_LOW) != 0 ? 0 : 2;
         var foot = floors[ground].gap(eye - (ground == 2 ? RAISED : 0.0)) + 2;
@@ -547,6 +564,7 @@ class KitbashView extends WatchUi.View {
         if (flags >> 24 == 0) { above(dc, made, book, open); }
         strips = book[1 + open];
         var slope = book[5] >> 12;
+        if (slope > 0 && made.level.cellar) { slope = 0; }
         if (strips > 0 || slope > 0) {
             var first = slope > 0 && (strips == 0 || (slope & 63) < (strips & 63)) ? slope & 63 : strips & 63;
             var last = slope >> 6 > strips >> 6 ? slope >> 6 : strips >> 6;
@@ -558,7 +576,7 @@ class KitbashView extends WatchUi.View {
     private function above(dc as Graphics.Dc, made as Walls, book as Array<Number>, open as Number) as Void {
         var flags = book[0];
         var roof = (flags & BOOK_ROOF) != 0 ? 3 : 1;
-        var over = (roof == 3 ? RAISED + WALL : WALL) - made.eye;
+        var over = (roof == 3 ? RAISED + WALL : mRoof) - made.eye;
         var strips = book[3 + open];
         if (over <= 0 || strips == 0) { return; }
         mPlans[roof].turn(made, strips & 63, strips >> 6, (flags & BOOK_SKY) != 0);
@@ -566,6 +584,10 @@ class KitbashView extends WatchUi.View {
     }
 
     private function slope(dc as Graphics.Dc, made as Walls, strips as Number) as Void {
+        if (made.stairs != null) {
+            (made.stairs as Stairs).draw(dc, made, mLights as Lights);
+            return;
+        }
         var level = made.level;
         var ramp = level.ramp;
         var rise = level.rise;

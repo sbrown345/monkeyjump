@@ -188,6 +188,28 @@ def rockets():
     P.box(-0.53, 0.53, -0.36, -0.26, -0.31, 0.28, "violet", 0.01)
 
 
+def brazier(n):
+    """An iron basket on three legs, with a flame that `n` turns another way."""
+    chance = random.Random(n + 3)
+    for a in (0.5, 2.6, 4.7):
+        x, y = math.cos(a) * 0.2, math.sin(a) * 0.2
+        P.rod(x, -0.75, -0.05, 0.028, y, "dark")
+    for r, z in ((0.2, -0.5), (0.27, -0.08), (0.33, 0.12)):
+        bpy.ops.mesh.primitive_torus_add(location=(0, 0, z), major_radius=r, minor_radius=0.028)
+        P.finish(bpy.context.object, "rust")
+    for i in range(12):
+        a = i * math.pi / 6
+        P.rod(math.cos(a) * 0.29, -0.1, 0.14, 0.014, math.sin(a) * 0.29, "rust")
+    for i in range(14):
+        a, r = chance.uniform(0, 6.28), chance.uniform(0, 0.2)
+        ball((math.cos(a) * r, math.sin(a) * r, chance.uniform(-0.05, 0.08)), (0.08, 0.08, 0.06), "lava" if i % 3 else "dark")
+    for name, wide, high, many, front in (("lava", 0.2, 0.42, 7, 0), ("amber", 0.13, 0.36, 6, -0.16), ("whitehot", 0.08, 0.2, 4, -0.3)):
+        for i in range(many):
+            x = (i / (many - 1) - 0.5) * 2 * wide
+            tall = high * (1 - 0.6 * abs(x) / wide) * chance.uniform(0.7, 1.15)
+            cone((x, front, 0.08), (chance.uniform(-0.25, 0.25), 0, 1), 0.085 if name != "whitehot" else 0.05, tall, name)
+
+
 def fire(age):
     """Hot where the noise is high, and ever more of it soot."""
     m = bpy.data.materials.new("fire")
@@ -268,6 +290,7 @@ JOBS = {
     **{f"rocket{n}": (lambda n=n: rocket(n), (-0.5, -5, 0.9), (0, 0, 0), 3.4, (512, 512)) for n in (0, 1)},
     **{f"turned{n}": (lambda n=n: rocket(n), (-4, -3, 0.9), (0, 0, 0), 2.6, (512, 512)) for n in (0, 1)},
     **{f"boom{n}": (lambda n=n: boom(n), FRONT, (0, 0, 0), 1.7, (512, 512)) for n in range(BOOMS)},
+    **{f"brazier{n}": (lambda n=n: brazier(n), (0, -5, 1.2), (0, 0, -0.12), 3.2, (512, 512)) for n in range(3)},
     "puff": (puff, FRONT, (0, 0, 0), 3, (256, 256)),
 }
 P.RAW.mkdir(parents=True, exist_ok=True)

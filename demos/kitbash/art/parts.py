@@ -370,6 +370,14 @@ def stage():
     return scene, cam
 
 
+def by_lantern(scene):
+    """Light from low on the right, where the player holds the lantern, so that the stone's relief shows."""
+    scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0.22
+    sun = bpy.data.objects["sun"]
+    sun.data.color, sun.data.energy = (1, 1, 1), 3.6
+    sun.rotation_euler = Vector((-0.75, 1, 0.28)).to_track_quat("-Z", "Y").to_euler()
+
+
 def quick(scene, samples=48):
     scene.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -417,12 +425,23 @@ def photograph(scene, cam, slant, part, path):
     bpy.ops.render.render(write_still=True)
 
 
+def model(part):
+    if part in K.CELLAR:
+        import cellar
+        cellar.materials()
+        getattr(cellar, part)()
+    else:
+        globals()[part]()
+
+
 if __name__ == "__main__":
     RAW.mkdir(parents=True, exist_ok=True)
     names = sys.argv[sys.argv.index("--") + 1:] or K.NAMES
     for part in names:
         scene, cam = stage()
         quick(scene)
-        globals()[part]()
+        if part in K.CELLAR:
+            by_lantern(scene)
+        model(part)
         for i, slant in enumerate(K.SLANTS):
             photograph(scene, cam, slant, part, RAW / f"{part}-{i:02d}.png")

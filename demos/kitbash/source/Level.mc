@@ -31,7 +31,7 @@ class Level {
     var parts as Array<Number>;
     // Those with their largest pictures and their light ones too.
     var close as Array<Number>;
-    // Of each wall: x and y of its left end, 5 bits each, the side it is on, 2, how many squares long it is, 2, its part, 4, its row of tints, 5, and how many half squares up its foot is.
+    // Of each wall: x and y of its left end, 5 bits each, the side it is on, 2, how many squares long it is, 2, its part by its place in `parts`, 4, its row of tints, 5, and how many half squares up its foot is.
     var walls as Array<Number>;
     var tints as Array<Number>;
     // For each square and each of SECTORS headings, BOOK_HEAD numbers, then the walls in sight, far to near: number | rank << 10 | doors in front << 20.
@@ -53,6 +53,12 @@ class Level {
     // The raised floor outside, but for what stands alone: rectangles from west, south to east, north.
     var decks as Array<Array<Number> >;
     var barrels as Array<Array<Number> >;
+    // How high the ceiling is, but for over a raised room.
+    var roof as Float = WALL;
+    // Whether one roof is over all of it, and then the ramp is a flight of steps, and the player's lantern, of this colour, its only light but for the flames.
+    var cellar as Boolean;
+    var lantern as Number;
+    var flames as Array<Array<Number> >;
     // The squares, from west, south to east, north, where the lights go out.
     var trap as Array<Number>;
 
@@ -77,6 +83,11 @@ class Level {
         trap = a[14] as Array<Number>;
         close = a[15] as Array<Number>;
         decks = a[16] as Array<Array<Number> >;
+        var high = (a[17] as Numeric).toFloat();
+        cellar = high > 0;
+        if (cellar) { roof = high; }
+        lantern = a[18] as Number;
+        flames = a[19] as Array<Array<Number> >;
         books = [] as Array<Array<Array<Number> >?>;
         var shelf = shelves()[n];
         for (var i = 0; i < shelf.size(); i++) { books.addAll(WatchUi.loadResource(shelf[i]) as Array<Array<Array<Number> >?>); }

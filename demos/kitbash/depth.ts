@@ -7,12 +7,33 @@ import type { Simulator } from "../../src/sim/sim.ts";
 import { MFloat, type Value } from "../../src/vm/values.ts";
 import { play } from "./state.ts";
 
-const [prg, levels = "0,1,2,3", folder = "", job] = process.argv.slice(2);
+const [prg, levels = "0,1,2,3,4", folder = "", job] = process.argv.slice(2);
 const WIDE = 18, WORKERS = 6, HEADINGS = 16, SPOTS = [[0.5, 0.5], [0.22, 0.3], [0.8, 0.72]] as const, OPEN = [0, 0.5, 1];
-const EVERY_PIXELS = 2, RAISED = 1, RAISED_BIT = 512, RAMP = 5, GIRDER = 13;
+const EVERY_PIXELS = 2, RAISED = 1, RAISED_BIT = 512, RAMP = 5, STEPS = 6;
+// By their place in art/plan.py: the girder, the flight's side and its rail.
+const OPEN_PARTS = [13, 19, 20];
 // Walls are rounded to pixels and slants, and a thing is flat but stands for something round.
 const SURFACE_SLACK = 0.2, THING_SLACK = 0.5, SLACK_PART = 0.05;
 const MARK = 0xffff00ff, WORST = 12, MOST_WRONG_PART = 0.0005;
+
+interface Flight { west: number; east: number; foot: number; head: number }
+interface Eye { x: number; y: number; z: number; sin: number; cos: number }
+
+// How far along a ray, to `u` and `v` on the screen, some of a flight's steps are first met: by a front, a top or the flight's open east side.
+function meets({ west, east, foot, head }: Flight, eye: Eye, u: number, v: number, first = 0, end = STEPS): number {
+  const dx = eye.sin + u * eye.cos, dy = eye.cos - u * eye.sin, rise = RAISED / STEPS, run = (head - foot) / STEPS;
+  let near = Infinity;
+  const test = (z: number, fits: (x: number, y: number, h: number) => boolean) => {
+    if (z > 0.1 && z < near && fits(eye.x + dx * z, eye.y + dy * z, eye.z - v * z)) near = z;
+  };
+  for (let i = first; i < end; i++) {
+    const y0 = foot + (i + 0.5) * run, y1 = Math.min(y0 + run, head), top = (i + 1) * rise;
+    if (dy > 0) test((y0 - eye.y) / dy, (x, _, h) => x > west && x < east && h > top - rise && h < top);
+    if (v > 0) test((eye.z - top) / v, (x, y) => x > west && x < east && y > y0 && y < y1);
+    if (dx < 0) test((east - eye.x) / dx, (_, y, h) => y > y0 && y < y1 && h > 0 && h < top);
+  }
+  return near;
+}
 
 interface View { level: string; at: string; seed: number; wrong: number; pairs: Record<string, number> }
 
@@ -53,8 +74,16 @@ function open(level: string) {
     // It notes where what never moves is only once a square.
     setPath(sim, "view.mCast.mHere", "-1");
     session.run("frames 1");
+    if (sim.crash) throw new Error(JSON.stringify(sim.crash));
   }
   return { session, squares, hold };
+}
+
+// The steps in the place of a ramp, in a level that has them.
+function flightOf(sim: Simulator): Flight | null {
+  if (resolvePath(sim, "view.world.level.cellar") !== true) return null;
+  const [west, foot, east, head] = resolvePath(sim, "view.world.level.ramp") as [number, number, number, number];
+  return { west, east, foot, head };
 }
 
 // Keeps, for each pixel, how far off what is painted there is, how near the nearest thing painted there was, and which they were.
@@ -113,7 +142,21 @@ class Depths {
       return v instanceof MFloat ? v.v : Number(v);
     };
     const eye = { x: number("view.world.x"), y: number("view.world.y"), z: number("view.world.z") + 0.64, sin: Math.sin(number("view.world.heading")), cos: Math.cos(number("view.world.heading")) };
+    // Stairs.plate draws for the step of whoever called it.
+    const callersI = () => {
+      const caller = vm.frames[vm.frames.length - 2]!, local = prg.locals.find((l) => l.name === "i" && l.start <= caller.pc && caller.pc <= l.end)!;
+      return caller.locals[local.slot];
+    };
     const fn = frame.fn.name.replace(/^<.*<>|>$/g, ""), of = frame.fn.owner?.name ?? "";
+    if (of === "Stairs") {
+      const flight = flightOf(this.sim)!;
+      if (fn === "rail") return ["the rail", (u) => Math.max(0, (flight.east - eye.x) / (eye.sin + u * eye.cos))];
+      const i = scope.has("i") ? number("i") : Number(callersI()), front = flight.foot + ((i + 0.5) * (flight.head - flight.foot)) / STEPS;
+      return ["the steps", (u, v) => {
+        const z = meets(flight, eye, u, v, fn === "far" ? i - 1 : i, i + 1);
+        return z < Infinity ? z : Math.max(0, (front - eye.y) / (eye.cos - u * eye.sin));
+      }];
+    }
     if (of === "Sky" || fn === "far") return ["the sky", () => Infinity];
     if (of === "Strips" && fn === "lay") {
       const up = resolvePath(this.sim, "self.mUp", scope) === true, drop = number("drop");
@@ -161,10 +204,11 @@ class Depths {
     const list = (path: string) => resolvePath(sim, path) as number[], cells = list("view.world.level.cells"), lay = list("view.world.level.lay"), ramp = list("view.world.level.ramp");
     const tallness = (resolvePath(sim, "$.TALLNESS") as Value[]).map((v) => (v as MFloat).v);
     const ex = at("x"), ey = at("y"), ez = at("z") + 0.64, sin = Math.sin(at("heading")), cos = Math.cos(at("heading"));
+    const parts = list("view.world.level.parts"), flight = flightOf(sim), eye = { x: ex, y: ey, z: ez, sin, cos };
     const walls = list("view.world.level.walls").map((f) => {
       const side = (f >> 10) & 3, long = (f >> 12) & 3, [ax, ay] = [[1, 0], [-1, 0], [0, -1], [0, 1]][side]!, base = (f >> 23) / 2;
-      return { x: f & 31, y: (f >> 5) & 31, ax: ax! * long, ay: ay! * long, base, top: base + tallness[(f >> 14) & 15]!, part: (f >> 14) & 15 };
-    }).filter((f) => f.part !== GIRDER);
+      return { x: f & 31, y: (f >> 5) & 31, ax: ax! * long, ay: ay! * long, base, top: base + tallness[parts[(f >> 14) & 15]!]!, part: parts[(f >> 14) & 15]! };
+    }).filter((f) => !OPEN_PARTS.includes(f.part));
     const rise = ramp.length ? RAISED / (ramp[3]! - ramp[1]!) : 0;
     for (let x = 0; x < w; x += EVERY_PIXELS) {
       const u = (x + 0.5 - w / 2) / (w / 2), dx = sin + u * cos, dy = cos - u * sin;
@@ -182,7 +226,8 @@ class Depths {
           if (low < near && cells[cell(low)]! > 0) near = low;
           if (lay.length && high > 0 && high < near && lay[cell(high)]! & RAISED_BIT) near = high;
         }
-        if (rise) {
+        if (flight) near = Math.min(near, meets(flight, eye, u, v));
+        else if (rise) {
           const z = (ez - (ey - ramp[1]!) * rise) / (v + rise * dy);
           if (z > 0.1 && z < near && cells[cell(z)] === RAMP) near = z;
         }

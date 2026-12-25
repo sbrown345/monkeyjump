@@ -18,6 +18,9 @@ const FAR_RELIEF_TO = 4.6;
 const LIT_PIXELS = 130;
 const FINE_LIT_PIXELS = 85;
 const CLOSE_LIT_PIXELS = 60;
+// How wide a slice may be of a wall that runs past the player with a lantern, and how many it may take.
+const FADE_PIXELS = 100;
+const MOST_FADES = 3;
 const SLIVER = 0.5;
 const NARROWEST = 0.05;
 // e to the power of STEP, and of half of it.
@@ -62,10 +65,17 @@ class Walls {
     private var mAcrosses as Array<Float> = [] as Array<Float>;
     private var mAlongs as Array<Float> = [] as Array<Float>;
     private var mLights as Lights;
-    private var mLitTall as Array<Number> = LIT_TALL;
+    private var mLitTall as Array<Number> = [] as Array<Number>;
     private var mShineMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mShineLook as Strip;
-    private var mParts as Number = TALLNESS.size();
+    // How many the level has. They go by their place among those from here on.
+    private var mParts as Number;
+    private var mShines as Array<Array<Graphics.BufferedBitmap> > = [] as Array<Array<Graphics.BufferedBitmap> >;
+    var door as Number;
+    var crack as Number;
+    var lantern as Lantern?;
+    var stairs as Stairs?;
+    private var mRail as Number;
     private var mMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mPlainLook as { :transform as Graphics.AffineTransform, :tintColor as Graphics.ColorType, :filterMode as Graphics.FilterMode };
     private var mLook as Strip;
@@ -79,10 +89,17 @@ class Walls {
         horizon = height / 2.0;
         mHigh = height;
         mSlants = kit.slants;
+        mParts = level.parts.size();
+        door = level.parts.indexOf(DOOR_PART);
+        crack = level.parts.indexOf(CRACK_PART);
+        mRail = level.parts.indexOf(RAIL_PART);
+        if (level.cellar) { stairs = new Stairs(kit, level.ramp); }
+        lantern = level.cellar ? new Lantern(level.lantern) : null;
         mTints = level.tints;
         for (var i = 0; i < mTints.size(); i++) { mDim.add(dimmed(mTints[i], DARK_PART)); }
         for (var size = 0; size < SHEET_WIDE.size(); size++) {
-            for (var p = 0; p < mParts; p++) {
+            for (var i = 0; i < mParts; i++) {
+                var p = level.parts[i];
                 var tall = SHEET_TALL[size][p];
                 mPictures.add(kit.pictures[size][p]);
                 mTall.add(tall);
@@ -90,6 +107,10 @@ class Walls {
                 mUnit.add(focal * TALLNESS[p] / tall / 2);
                 mReach.add(focal * TALLNESS[p]);
             }
+        }
+        for (var i = 0; i < mParts; i++) {
+            mShines.add(kit.lit[level.parts[i]]);
+            mLitTall.add(LIT_TALL[level.parts[i]]);
         }
         mLook = {:bitmapX => 0, :bitmapY => 0, :bitmapWidth => 0, :bitmapHeight => 0, :transform => mMatrix, :tintColor => 0xFFFFFF, :filterMode => Graphics.FILTER_MODE_POINT};
         mPlainLook = {:transform => mMatrix, :tintColor => 0xFFFFFF, :filterMode => Graphics.FILTER_MODE_POINT};
@@ -105,6 +126,10 @@ class Walls {
         var c = cos;
         mAcrosses = [0, 0, 0, 0, c, -c, s, -s, 2 * c, -2 * c, 2 * s, -2 * s] as Array<Float>;
         mAlongs = [0, 0, 0, 0, s, -s, -c, c, 2 * s, -2 * s, -2 * c, 2 * c] as Array<Float>;
+        if (lantern != null) {
+            mAcrosses.addAll([3 * c, -3 * c, 3 * s, -3 * s] as Array<Float>);
+            mAlongs.addAll([3 * s, -3 * s, -3 * c, 3 * c] as Array<Float>);
+        }
     }
 
     // Draws the walls from `first` to `end` of a book. `ajar` has bit 0 set, and a bit more for each door that lets anything through. The cast stands among the walls, and those in it with a rank above `last` are drawn too.
@@ -128,10 +153,19 @@ class Walls {
         var eyeRows = mEyeRow;
         var plainLook = mPlainLook;
         var matrix = mMatrix;
-        var middleWide = mWide[1];
-        var smallWide = mWide[2];
+        var wides = mWide;
+        var middleWide = wides[1];
+        var smallWide = wides[2];
         var acrosses = mAcrosses;
         var alongs = mAlongs;
+        var glows = null as Array<Number>?;
+        var glowScale = 0.0;
+        var glowLast = 0;
+        if (lantern != null) {
+            glows = (lantern as Lantern).tints;
+            glowScale = (lantern as Lantern).scale;
+            glowLast = (lantern as Lantern).last;
+        }
         var plains = 0;
         var near = 0;
         var cuts = 0;
@@ -156,7 +190,18 @@ class Walls {
             if (z0 <= x0 && z1 <= x1 || z0 <= -x0 && z1 <= -x1) { continue; }
             var z = (z0 + z1) / 2;
             var fog = z < 0 ? 0 : z >= FOGS ? FOGS - 1 : z.toNumber();
-            var tint = tints[f >> 15 & 248 | fog];
+            var tint;
+            if (glows == null) {
+                tint = tints[f >> 15 & 248 | fog];
+            } else {
+                if ((f >> 14 & 15) == mRail) {
+                    (stairs as Stairs).rail(dc, self);
+                    continue;
+                }
+                // The light's fall along a wall is in its picture, against its nearer end.
+                fog = ((z0 < z1 ? z0 : z1) * glowScale).toNumber();
+                tint = glows[fog < 0 ? 0 : fog > glowLast ? glowLast : fog];
+            }
             var lift = below + (f >> 23) * scale / 2;
             var lit = false;
             if (z < reachesAhead) {
@@ -250,7 +295,7 @@ class Walls {
         var k = whole ? Math.round(slope / STEP).toNumber() : z0 <= NARROWEST ? MOST : z1 <= NARROWEST ? -MOST : Math.round(Math.ln(z1 / z0) / STEP).toNumber();
         if (k > MOST) { k = MOST; }
         if (k < -MOST) { k = -MOST; }
-        if (lit && kit.lit[part].size() == 0) {
+        if (lit && mShines[part].size() == 0) {
             tint = mLights.whole(tint);
             lit = false;
         }
@@ -285,6 +330,26 @@ class Walls {
             if (spread > many) { many = spread; }
             if (many > MOST_SLICES) { many = MOST_SLICES; }
         }
+        // The steepest pictures hold only half of the fall of the lantern's light, and the tint of each slice makes up the rest.
+        var glow = null as Lantern?;
+        var falls = 0.0;
+        if (k == MOST || k == -MOST) {
+            glow = lantern;
+            if (glow != null) { falls = FALL / 2; }
+        } else if (lit && lantern != null) {
+            falls = FALL;
+        }
+        var glows = [] as Array<Number>;
+        var glowScale = 0.0;
+        var glowLast = 0;
+        if (glow != null) {
+            glows = glow.tints;
+            glowScale = glow.scale;
+            glowLast = glow.last;
+            var spread = (((x0 + ax * to) / zb - (x0 + ax * from) / za) * focal / FADE_PIXELS).toNumber() + 1;
+            if (spread > MOST_FADES) { spread = MOST_FADES; }
+            if (spread > many) { many = spread; }
+        }
         // Seen almost along it, a wall is smeared anyway, so it gets no large picture, whose slices take the watch twice as long, and no relief.
         if (size == 0 && smeared) {
             size = 1;
@@ -316,7 +381,7 @@ class Walls {
         }
         if (lit && !smeared) {
             shine = mShineLook;
-            var shines = kit.lit[part];
+            var shines = mShines[part];
             var litTall = mLitTall[part];
             litLeft = shines[(k + MOST) / LIT_EVERY];
             litRight = shines[(k + MOST) / LIT_EVERY + LIT_SLANTS];
@@ -337,6 +402,9 @@ class Walls {
         var sx = centre + scale * (x0 + ax * u) / zt;
         var grow = zs / zt;
         var begun = u;
+        // Of the slice's left end: its depth, and its picture's.
+        var zw = zt;
+        var zv = zs;
         var raised = lift / zt;
         for (var i = 1; i <= many; i++) {
             var next = i == many ? last : first + (last - first) * i / many;
@@ -358,8 +426,15 @@ class Walls {
             matrix.setMatrix([across, 0.0, sx - across * (column + p), lean, down, top - lean * (column + p)]);
             look[:bitmapX] = column + p;
             look[:bitmapWidth] = next - p;
+            if (glow != null) {
+                var far = ((zt + zw) / 2 * Math.sqrt(least / ((zs + zv) / 2)) * glowScale).toNumber();
+                tint = glows[far > glowLast ? glowLast : far];
+                look[:tintColor] = tint;
+                zw = zt;
+                zv = zs;
+            }
             if (lights != null) {
-                lights.at((begun + u) / 2 * long, tint);
+                lights.at((begun + u) / 2 * long, tint, falls == 0 ? 1.0 : Math.pow(zs / least, falls).toFloat());
                 look[:tintColor] = lights.flat;
             }
             dc.drawBitmap2(0, 0, picture, look);

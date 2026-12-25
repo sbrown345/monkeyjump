@@ -1,14 +1,15 @@
 // Written again from the source, as the page can't read constants.
 const WIDE = 18, HIGH = 14, TURN = 2 * Math.PI;
-const PARTS = ["Panel", "Ribs", "Monitor", "Vent", "Brick", "Tank", "Rune", "Crate", "Door", "Yard wall", "Container", "Cracked wall", "Ledge", "Girder", "Lintel"];
-const TALLNESS = [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.64, 1.5, 2.25, 1, 1.5, 1, 1, 0.75], RAISED = 1;
+const PARTS = ["Panel", "Ribs", "Monitor", "Vent", "Brick", "Tank", "Rune", "Crate", "Door", "Yard wall", "Container", "Cracked wall", "Ledge", "Girder", "Lintel", "Vault", "Arch", "Ashlar", "Footing", "Side of the steps", "Rail", "Far vault", "Far ashlar"];
+const TALLNESS = [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.64, 1.5, 2.25, 1, 1.5, 1, 1, 0.75, 2.5, 2.5, 1.5, 1, 1, 1.45, 2.5, 1.5], RAISED = 1;
 const SHEET_WIDE = [72, 48, 24], SHEET_SLANTS = 7, SIZES = ["L", "M", "S"];
 const STEP = 0.14, MOST = 10, MIDDLE_FROM = 1.7, FAR_FROM = 4, WHOLE_FROM = 3.1, WRONG_ROWS = 3, MOST_SLICES = 14, SMEARED_FROM = 7, NARROWEST = 0.05;
+const FADE_PIXELS = 60, MOST_FADES = 4, FALL = 0.62;
 const RELIEF_TO = 3, LIT_PIXELS = 130, FINE_LIT_PIXELS = 85, CLOSE_LIT_PIXELS = 60, CLOSE_LIGHT = 0.6, RELIEF_REACH = 3.2, LEAN_SHARE = 1.7, LEAST_LIGHT = 70, LIT_SLANTS = 11;
 const LIGHT_SUM = [255 + 140 + 35, 255 + 70 + 10, 40 + 110 + 255, 225 + 60 + 255];
 const LIGHT_COLOURS = ["#ffb040", "#ff7a30", "#4c9cff", "#e66cff"];
 const ROCKET = "#f088ff", SPLASH = 2, SELF_SPLASH = 1.6, OPEN_ENOUGH = 0.75, SOLID = 0, DOOR = 10;
-const DOOR_PART = 8, CRACK_PART = 10, CRACK = 3, RAMP = 5, LAY_RAISED = 512;
+const DOOR_PART = 8, CRACK_PART = 11, RAIL_PART = 20, CRACK = 3, RAMP = 5, LAY_RAISED = 512;
 const BOOK_LOW = 2, BOOK_UPPER = 4, BOOK_HEAD = 6, LOWER = 512, OUTSIDE = 256, ACROSS = 64, A_DOOR = 0;
 const ALONG = [[1, 0], [-1, 0], [0, -1], [0, 1]], OUT = [[0, -1], [0, 1], [-1, 0], [1, 0]];
 const MONSTERS = [["Drone", "#ff9a5c", 1.1], ["Brute", "#ff5fa8", 1.1], ["Warden", "#5cc8ff", 1.6]], ITEMS = ["+", "ammo", "key", "rockets"];
@@ -60,10 +61,10 @@ function lightsOn(lights, x, y, side, long) {
 }
 
 // Which light pictures Lights.at asks for at a part of a wall.
-function leans(near, part) {
+function leans(near, part, boost) {
   let left = 0, right = 0;
   for (const { light, along, out } of near) {
-    const aside = along - part, gap = aside * aside + out * out, much = 1 / (light.soft + gap) - 1 / (light.soft + light.reach ** 2);
+    const aside = along - part, gap = aside * aside + out * out, much = boost * (1 / (light.soft + gap) - 1 / (light.soft + light.reach ** 2));
     if (much <= 0) continue;
     const share = aside * aside / gap, sum = LIGHT_SUM[light.colour] * light.power * much * LEAN_SHARE * share * (2 - share);
     if (aside > 0) right += sum; else left += sum;
@@ -72,7 +73,7 @@ function leans(near, part) {
 }
 
 // The same sums as Walls.plain and Walls.face, for one wall whose left end is at x0, z0 in the camera's own squares.
-function cut({ focal, high, close }, part, x0, z0, ax, az, from, to, { near, pixels }, lit, plain, long) {
+function cut({ focal, high, close, cellar }, part, x0, z0, ax, az, from, to, { near, pixels }, lit, plain, long) {
   const z1 = z0 + az;
   if (plain) return { k: held(Math.round(Math.log(z1 / z0) / STEP)), size: z0 > FAR_FROM && z1 > FAR_FROM ? 2 : 1, ends: [0, 1], shines: [] };
   const za = Math.max(NARROWEST, z0 + az * from), zb = Math.max(NARROWEST, z0 + az * to);
@@ -90,13 +91,16 @@ function cut({ focal, high, close }, part, x0, z0, ax, az, from, to, { near, pix
   let many = Math.min(MOST_SLICES, Math.trunc(off * reach / ((lit ? 8 : 4) * WRONG_ROWS)) + 1);
   const smeared = many >= SMEARED_FROM, size = fits === 0 && smeared ? 1 : fits, wide = SHEET_WIDE[size];
   if (lit) many = Math.min(MOST_SLICES, Math.max(many, Math.trunc(((x0 + ax * to) / zb - (x0 + ax * from) / za) * focal / pixels) + 1));
+  const steepest = Math.abs(k) === MOST, falls = !cellar ? 0 : steepest ? FALL / 2 : lit ? FALL : 0;
+  if (cellar && steepest) many = Math.max(many, Math.min(MOST_FADES, Math.trunc(((x0 + ax * to) / zb - (x0 + ax * from) / za) * focal / FADE_PIXELS) + 1));
   const first = Math.trunc(s0 * wide), last = Math.min(wide, Math.ceil(s1 * wide));
   many = Math.min(many, last - first);
   const partAt = (p) => (k === 0 ? p / wide : (1 / (1 - p / wide * bend) - 1) / (slant - 1));
   const ends = [partAt(first)], shines = [];
   for (let i = 1; i <= many; i++) {
-    ends.push(partAt(i === many ? last : first + Math.trunc((last - first) * i / many)));
-    if (lit && !smeared) shines.push(leans(near, (ends[i - 1] + ends[i]) / 2 * long));
+    const end = i === many ? last : first + Math.trunc((last - first) * i / many);
+    ends.push(partAt(end));
+    if (lit && !smeared) shines.push(leans(near, (ends[i - 1] + ends[i]) / 2 * long, (1 / (1 - end / wide * bend) / Math.min(1, slant)) ** falls));
   }
   return { k, size, ends, shines };
 }
@@ -141,11 +145,11 @@ function wall(walls, { deepest }, lights, part, x, y, side, long, piece) {
   const shows = piece ? near.length > 0 : relief && z < lights.reliefTo, lit = shows && close;
   const plain = !piece && !shows && z0 > WHOLE_FROM && z0 + az > WHOLE_FROM;
   const middle = x0 + ax * from <= 0 === x0 + ax * to >= 0;
-  return { part, x, y, side, long, from, to, near, lit, middle, ...cut({ focal: walls.focal, high: walls.mHigh, close }, part, x0, z0, ax, az, from, to, fall, lit, plain, long) };
+  return { part, x, y, side, long, from, to, near, lit, middle, ...cut({ focal: walls.focal, high: walls.mHigh, close, cellar: walls.level.cellar }, part, x0, z0, ax, az, from, to, fall, lit, plain, long) };
 }
 
-// A wall as art/bake.py packs it into a number.
-const unpacked = (f) => ({ x: f & 31, y: f >> 5 & 31, side: f >> 10 & 3, long: f >> 12 & 3, part: f >> 14 & 15 });
+// A wall as art/bake.py packs it into a number, with its part by its place among the level's.
+const unpacked = (f, parts) => ({ x: f & 31, y: f >> 5 & 31, side: f >> 10 & 3, long: f >> 12 & 3, part: parts[f >> 14 & 15] });
 
 // Everything Walls.draw draws in this frame, in its order.
 function drawnNow(view) {
@@ -178,7 +182,7 @@ function drawnNow(view) {
     for (const entry of book.slice(first, end)) {
       if ((entry >> 20 & ajar) === 0) continue;
       until(entry >> 10 & 1023);
-      const { x, y, side, long, part } = unpacked(level.walls[entry & 1023]), face = wall(walls, eye, lights, part, x, y, side, long);
+      const { x, y, side, long, part } = unpacked(level.walls[entry & 1023], level.parts), face = part === RAIL_PART ? null : wall(walls, eye, lights, part, x, y, side, long);
       if (face) order.push({ face });
     }
     until(last);
@@ -190,7 +194,7 @@ function drawnNow(view) {
 // How many strips of floors and ceilings, at the most: those below the screen are left out as they come.
 function stripsNow({ walls }, book, open) {
   const many = (range) => (range >> 6 & 63) - (range & 63);
-  return many(book[3 + open]) + many(book[1 + open]) + (walls.eye > RAISED ? many(book[5] & 4095) : 0) + many(book[5] >> 12);
+  return many(book[3 + open]) + many(book[1 + open]) + (walls.eye > RAISED ? many(book[5] & 4095) : 0) + (walls.level.cellar ? 0 : many(book[5] >> 12));
 }
 
 const DOOR_COLOURS = ["#e8d8b0", "#ff4030", "#b080ff", "#ff9040"];
@@ -229,7 +233,7 @@ function drawLevel(ctx, px, view) {
     ctx.fillStyle = cell === 4 ? "#6b5b3a" : "#1b2130";
     ctx.fillRect(i % WIDE, HIGH - 1 - Math.floor(i / WIDE), 1.01, 1.01);
   });
-  for (const { x, y, side, long } of level.walls.map(unpacked)) line(ctx, "#48546c", px, [[x, y], [x + ALONG[side][0] * long, y + ALONG[side][1] * long]]);
+  for (const { x, y, side, long } of level.walls.map((f) => unpacked(f, level.parts))) line(ctx, "#48546c", px, [[x, y], [x + ALONG[side][0] * long, y + ALONG[side][1] * long]]);
   for (const { x, y, across, kind, open } of view.world.doors) {
     if (kind === CRACK && open > 0) continue;
     const ends = across ? [[x + open, y + 0.5], [x + 1, y + 0.5]] : [[x + 0.5, y + open], [x + 0.5, y + 1]];

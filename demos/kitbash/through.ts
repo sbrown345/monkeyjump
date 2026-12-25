@@ -4,7 +4,7 @@ import { resolvePath } from "../../src/sim/debug.ts";
 import { play } from "./state.ts";
 
 const [prg, folder] = process.argv.slice(2);
-const AT = ["title", "play", "pause", "dead", "clear", "won"], LEVELS = 4;
+const AT = ["title", "play", "pause", "dead", "clear", "won"], LEVELS = 5;
 const { session: s, number } = play(prg!);
 const at = () => AT[number("view.at")]!;
 

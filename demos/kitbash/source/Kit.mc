@@ -19,6 +19,11 @@ class Kit {
     var planes as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
     var sky as Graphics.BufferedBitmap?;
     var sprites as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
+    // The top of a step, its front, and the fronts of two.
+    var steps as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
+    private var mHasSky as Boolean = false;
+    private var mCellar as Boolean = false;
+    private var mSprites as Number = 0;
     var done as Number = 0;
     private var mSheets as Array<ResourceId?> = sheets();
     private var mLitSheets as Array<ResourceId?> = litSheets();
@@ -43,8 +48,13 @@ class Kit {
         done = 0;
         mWanted = [] as Array<Number>;
         planes = [] as Array<Graphics.BufferedBitmap>;
-        if (level.flat) { sky = null; }
-        mAhead = grounds()[n].size() + (level.flat ? 0 : 1);
+        mCellar = level.cellar;
+        mHasSky = !level.flat && !mCellar;
+        if (!mHasSky) { sky = null; }
+        if (!mCellar) { steps = [] as Array<Graphics.BufferedBitmap>; }
+        mSprites = level.flames.size() > 0 ? $.sprites().size() : SPRITE_BRAZIER0;
+        if (sprites.size() > mSprites) { sprites = sprites.slice(0, mSprites); }
+        mAhead = grounds()[n].size() + (mHasSky ? 1 : 0);
         for (var size = 0; size < pictures.size(); size++) {
             for (var p = 0; p < TALLNESS.size(); p++) {
                 if ((size == 0 ? level.close : level.parts).indexOf(p) < 0) {
@@ -66,7 +76,7 @@ class Kit {
         }
     }
 
-    function steps() as Number {
+    function many() as Number {
         return mWanted.size() + mAhead + 1;
     }
 
@@ -94,7 +104,8 @@ class Kit {
             }
         } else {
             var ids = $.sprites();
-            while (sprites.size() < ids.size()) { sprites.add(whole(ids[sprites.size()])); }
+            if (mCellar && steps.size() == 0) { steps = [whole(Rez.Drawables.tread), whole(Rez.Drawables.riser), whole(Rez.Drawables.risers)] as Array<Graphics.BufferedBitmap>; }
+            while (sprites.size() < mSprites) { sprites.add(whole(ids[sprites.size()])); }
         }
         done++;
     }

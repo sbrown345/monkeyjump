@@ -1,6 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 
 const LIGHT_REACH = 3.6;
 const ROCKET_REACH = 5.5;
@@ -15,6 +16,9 @@ const SOFT = 0.6;
 const BIG_SOFT = 1.5;
 const LAST_LIGHT = 1 / (SOFT + LIGHT_REACH * LIGHT_REACH);
 const MOST_LIGHTS = 4;
+const AURA_PIXELS = 64;
+const AURA_LIGHT = 190;
+const FLAME_FLICKER_MS = 130;
 // Beside a rocket or its explosion, more lights than this can't be told apart.
 const MOST_WITH_ROCKET = 2;
 // A big light this many squares ahead still gets the largest pool.
@@ -29,6 +33,8 @@ const LIGHT_RED = [255, 255, 40, 225] as Array<Number>;
 const LIGHT_GREEN = [140, 70, 110, 60] as Array<Number>;
 const LIGHT_BLUE = [35, 10, 255, 255] as Array<Number>;
 const HALO_WIDE = [128, 96, 64] as Array<Number>;
+const FLASH_WIDE = 128;
+const FLASH_RINGS = 24;
 
 // A wall is lit in three parts: its flat surfaces, by how squarely the light falls on them, and whatever leans to its left or right end.
 const FLAT_SHARE = 0.8;
@@ -54,6 +60,7 @@ class Lights {
     // The floor under each, and whether a ceiling is over it.
     private var mFoot as Array<Float> = new Array<Float>[MOST_LIGHTS];
     private var mRoofed as Array<Boolean> = new Array<Boolean>[MOST_LIGHTS];
+    private var mHeadroom as Array<Float> = new Array<Float>[MOST_LIGHTS];
     private var mReach as Array<Float> = new Array<Float>[MOST_LIGHTS];
     private var mLast as Array<Float> = new Array<Float>[MOST_LIGHTS];
     private var mRed as Array<Float> = new Array<Float>[MOST_LIGHTS];
@@ -75,6 +82,9 @@ class Lights {
     var right as Number = 0;
     // By colour, then size.
     private var mGlows as Array<Array<Graphics.BufferedBitmap> > = [] as Array<Array<Graphics.BufferedBitmap> >;
+    private var mFlash as Graphics.BufferedBitmap;
+    private var mAura as Graphics.BufferedBitmap?;
+    private var mAuraMatrix as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var mHalos as Array<Graphics.BufferedBitmap> = [] as Array<Graphics.BufferedBitmap>;
 
     function initialize() {
@@ -84,6 +94,16 @@ class Lights {
             mGlows.add(sizes);
         }
         for (var i = 0; i < HALO_WIDE.size(); i++) { mHalos.add(glow(ROCKET_LIGHT, HALO_WIDE[i], HALO_WIDE[i])); }
+        mFlash = Graphics.createBufferedBitmap({:width => FLASH_WIDE, :height => FLASH_WIDE, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
+        var dc = mFlash.getDc();
+        dc.setColor(0x000000, 0x000000);
+        dc.clear();
+        for (var ring = 1; ring <= FLASH_RINGS; ring++) {
+            var part = ring.toFloat() / FLASH_RINGS;
+            var red = part < 0.6 ? part / 0.6 : 1.0;
+            dc.setColor((255 * red * red).toNumber() << 16 | (240 * part * part).toNumber() << 8 | (200 * part * part * part * part).toNumber(), Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(FLASH_WIDE / 2, FLASH_WIDE / 2, FLASH_WIDE / 2 * (1 + 1.0 / FLASH_RINGS - part));
+        }
     }
 
     private function glow(colour as Number, wide as Number, tall as Number) as Graphics.BufferedBitmap {
@@ -120,11 +140,11 @@ class Lights {
         reliefTo = many > 0 ? FAR_RELIEF_TO : RELIEF_TO;
         mBigs = many;
         mMost = many > 0 ? MOST_WITH_ROCKET : MOST_LIGHTS;
-        if (world.lightFor > 0) {
+        if (world.lightFor > 0 && !world.level.cellar) {
             add(world.x + 0.2 * Math.sin(world.heading).toFloat(), world.y + 0.2 * Math.cos(world.heading).toFloat(), MUZZLE_POWER * world.lightFor / LIGHT_MS, MUZZLE_LIGHT, LIGHT_REACH, world);
         }
         var monsters = world.monsters;
-        for (var i = 0; i < monsters.size(); i++) {
+        for (var i = 0, end = monsters.size(); i < end; i++) {
             var m = monsters[i];
             // One thrown by a rocket is lit by the rocket's own explosion.
             if (m.dyingFor >= 0 && m.dyingMs == DYING_MS) { add(m.x, m.y, BURST_POWER * (1 - m.dyingFor.toFloat() / m.dyingMs), FIRE_LIGHT, LIGHT_REACH, world); }
@@ -142,8 +162,9 @@ class Lights {
         mPower.add(power);
         mColour.add(colour);
         var level = world.level;
+        mHeadroom[many] = level.cellar ? level.roof - level.height(x, y) : WALL;
         mFoot[many] = level.height(x, y);
-        mRoofed[many] = level.flat || (level.lay[y.toNumber() * LEVEL_WIDE + x.toNumber()] & LAY_SKY) == 0;
+        mRoofed[many] = level.flat || level.cellar || (level.lay[y.toNumber() * LEVEL_WIDE + x.toNumber()] & LAY_SKY) == 0;
         var ahead = (x - world.x) * Math.sin(world.heading).toFloat() + (y - world.y) * Math.cos(world.heading).toFloat() + reach;
         if (ahead > reachesAhead) { reachesAhead = ahead; }
         mRed[many] = LIGHT_RED[colour] * power;
@@ -247,7 +268,8 @@ class Lights {
     }
 
     // Lights the wall that `face` was asked about, so many squares along it. Sets `flat`, `left` and `right`.
-    function at(part as Float, tint as Number) as Void {
+    // Where the wall's picture is itself dark from the lantern's light, `boost` makes up for that.
+    function at(part as Float, tint as Number, boost as Float) as Void {
         var red = (tint >> 16).toFloat();
         var green = (tint >> 8 & 255).toFloat();
         var blue = (tint & 255).toFloat();
@@ -267,6 +289,7 @@ class Lights {
             var big = which < bigs;
             var much = big ? 1 / (BIG_SOFT + gap) - mLast[which] : 1 / (SOFT + gap) - LAST_LIGHT;
             if (much <= 0) { continue; }
+            much *= boost;
             var r = mRed[which] * much;
             var g = mGreen[which] * much;
             var b = mBlue[which] * much;
@@ -299,6 +322,23 @@ class Lights {
         dc.setBlendMode(Graphics.BLEND_MODE_DEFAULT);
     }
 
+    function flash(dc as Graphics.Dc, x as Float, y as Float) as Void {
+        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE);
+        dc.drawBitmap(x - FLASH_WIDE / 2, y - FLASH_WIDE / 2, mFlash);
+        dc.setBlendMode(Graphics.BLEND_MODE_DEFAULT);
+    }
+
+    // The glow of a fire on whatever is behind it, `wide` squares across. Fires don't light the walls as shots do, which would cost several ms in every frame.
+    function aura(dc as Graphics.Dc, walls as Walls, x as Float, y as Float, ahead as Float, wide as Float) as Void {
+        var grow = walls.focal * wide / ahead / AURA_PIXELS;
+        mAuraMatrix.setMatrix([grow, 0.0, x - grow * AURA_PIXELS / 2, 0.0, grow, y - grow * AURA_PIXELS / 2]);
+        if (mAura == null) { mAura = glow(MUZZLE_LIGHT, AURA_PIXELS, AURA_PIXELS); }
+        var light = (AURA_LIGHT * FLICKERS[System.getTimer() / FLAME_FLICKER_MS % FLICKERS.size()]).toNumber();
+        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE);
+        dc.drawBitmap2(0, 0, mAura as Graphics.BufferedBitmap, {:transform => mAuraMatrix, :tintColor => light * 0x010101});
+        dc.setBlendMode(Graphics.BLEND_MODE_DEFAULT);
+    }
+
     // Pools of light on the raised floor or on the low one, before the walls are drawn. The muzzle's also falls on the ceiling.
     function pools(dc as Graphics.Dc, walls as Walls, from as Float, to as Float) as Void {
         if (many == 0) { return; }
@@ -322,7 +362,7 @@ class Lights {
             var scale = walls.focal / ahead;
             var left = walls.middle + (dx * walls.cos - dy * walls.sin) * scale - GLOW_WIDE[size] / 2;
             dc.drawBitmap(left, walls.horizon + drop * scale - GLOW_TALL[size] / 2, glows[size]);
-            if (big && mRoofed[i] && drop < WALL) { dc.drawBitmap(left, walls.horizon - (WALL - drop) * scale - GLOW_TALL[size] / 2, glows[size]); }
+            if (big && mRoofed[i] && drop < mHeadroom[i]) { dc.drawBitmap(left, walls.horizon - (mHeadroom[i] - drop) * scale - GLOW_TALL[size] / 2, glows[size]); }
         }
         dc.setBlendMode(Graphics.BLEND_MODE_DEFAULT);
     }

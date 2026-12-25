@@ -12,6 +12,15 @@ const DIM_THING = 0.34;
 const NEAREST_THING = 0.3;
 const BARREL_WIDE = 0.5;
 const BARREL_HIGH = 0.68;
+const FLAME_WIDE = 0.56;
+const FLAME_HIGH = FLAME_WIDE * 126 / 72;
+const AURA_WIDE = 5.0;
+// How many ranks its reach is, two for each square.
+const AURA_RANKS = 5;
+const FLAME_POSE_MS = 120;
+// A thing shows as if this much nearer to the lantern than it is, so that it stands out from the walls.
+const THING_AWAY = 0.6;
+const BY_LANTERN = -1;
 const STEP_POSE_MS = 220;
 const ITEM_SPRITES = [SPRITE_HEALTH, SPRITE_AMMO, SPRITE_KEY, SPRITE_ROCKETS] as Array<Number>;
 const ITEM_SIZE = [0.36, 0.36, 0.24, 0.46] as Array<Float>;
@@ -34,7 +43,7 @@ const SPIN = 7.0;
 const THROWN_UP = 0.35;
 const THROWN_PART = 0.5;
 
-enum { A_DOOR, AN_ITEM, A_MONSTER, A_SHOT, A_ROCKET, A_BLAST, A_PUFF, A_BARREL }
+enum { A_DOOR, AN_ITEM, A_MONSTER, A_SHOT, A_ROCKET, A_BLAST, A_PUFF, A_BARREL, A_FLAME, AN_AURA }
 
 // Everything that stands in the level, sorted far to near each frame so that Walls can draw it among the walls.
 class Cast {
@@ -84,7 +93,7 @@ class Cast {
 
     // From above the raised floor, whatever is lower is drawn before it.
     function gather(world as World, upper as Boolean) as Void {
-        mUnlit = world.dark() ? dimmed(UNLIT, DIM_THING) : UNLIT;
+        mUnlit = world.level.cellar ? BY_LANTERN : world.dark() ? dimmed(UNLIT, DIM_THING) : UNLIT;
         mDoorLight = world.dark() ? dimmed(DOOR_LIGHT, DARK_PART) : DOOR_LIGHT;
         mWorld = world;
         var order = [] as Array<Number>;
@@ -128,7 +137,7 @@ class Cast {
                     if (doors[i].open < 1) { order.add(it); }
                     continue;
                 }
-                var thing = what == AN_ITEM ? items[i] : barrels[i];
+                var thing = what == AN_ITEM ? items[i] : what == A_BARREL ? barrels[i] : world.flames[i];
                 x = thing.x;
                 y = thing.y;
             } else {
@@ -198,6 +207,16 @@ class Cast {
             var cell = world.barrels[i].cell;
             if ((sees[cell / 32] >> (cell % 32) & 1) != 0) { still.add(rank(cell) << 20 | A_BARREL << 8 | i); }
         }
+        for (var i = 0; i < world.flames.size(); i++) {
+            var cell = world.flames[i].cell;
+            if ((sees[cell / 32] >> (cell % 32) & 1) != 0) {
+                var far = rank(cell);
+                var away = far & (ACROSS - 1);
+                still.add(far << 20 | A_FLAME << 8 | i);
+                // Its glow comes after the walls beside it, on either side of the ramp, or they would cut it off.
+                still.add((far - (far & ACROSS) - (away < AURA_RANKS ? away : AURA_RANKS)) << 20 | AN_AURA << 8 | i);
+            }
+        }
     }
 
     private function leave(what as Number, i as Number, x as Float, y as Float, sees as Array<Number>?) as Void {
@@ -258,11 +277,17 @@ class Cast {
                 var found = door(walls, d);
                 if (found != null) {
                     walls.faces++;
-                    walls.slices += walls.face(dc, d.kind == CRACK ? CRACK_PART : DOOR_PART, found[0], found[1], found[2], found[3], found[4], found[5], d.kind == RED_DOOR ? RED_DOOR_LIGHT : mDoorLight, mDoorLit, (EYE - walls.eye + d.z) * walls.focal, 1);
+                    walls.slices += walls.face(dc, d.kind == CRACK ? walls.crack : walls.door, found[0], found[1], found[2], found[3], found[4], found[5], d.kind == RED_DOOR ? RED_DOOR_LIGHT : mDoorLight, mDoorLit, (EYE - walls.eye + d.z) * walls.focal, 1);
                 }
             } else if (what == A_BARREL) {
                 var barrel = world.barrels[mWhich[i]];
                 sprite(dc, walls, i, barrel.x, barrel.y, barrel.z + BARREL_HIGH / 2, SPRITE_BARREL, BARREL_WIDE, barrel.fuse >= 0 ? PAIN_LIGHT : mUnlit);
+            } else if (what == A_FLAME) {
+                var flame = world.flames[mWhich[i]];
+                sprite(dc, walls, i, flame.x, flame.y, flame.z + FLAME_HIGH / 2, SPRITE_BRAZIER0 + (world.ms / FLAME_POSE_MS + mWhich[i]) % 3, FLAME_WIDE, 0xFFFFFF);
+            } else if (what == AN_AURA) {
+                var ahead = mAheads[i];
+                mLights.aura(dc, walls, walls.middle + mAsides[i] * walls.focal / ahead, walls.horizon + (walls.eye - world.flames[mWhich[i]].z - FLAME_HIGH) * walls.focal / ahead, ahead, AURA_WIDE);
             } else if (what == A_SHOT) {
                 shot(dc, walls, world.shots[i]);
             } else if (what == A_ROCKET) {
@@ -386,6 +411,12 @@ class Cast {
         var wide = mWide[picture];
         var grow = scale * size / wide;
         mMatrix.setMatrix([grow, 0.0, walls.middle + mAsides[i] * scale - grow * wide / 2, 0.0, grow, walls.horizon + (walls.eye - height) * scale - grow * mTall[picture] / 2]);
+        if (tint == BY_LANTERN) {
+            tint = (walls.lantern as Lantern).at(mAheads[i] * THING_AWAY);
+            mLook[:tintColor] = mLights.many > 0 ? mLights.on(tint, x, y) : tint;
+            dc.drawBitmap2(0, 0, walls.kit.sprites[picture], mLook);
+            return;
+        }
         mLook[:tintColor] = mLights.many > 0 && tint == mUnlit ? mLights.on(tint, x, y) : tint;
         dc.drawBitmap2(0, 0, walls.kit.sprites[picture], mLook);
     }

@@ -32,6 +32,8 @@ FOGS = 8
 BOOK_FILES = 3
 # What a wall's rank has more for being below the floor that the eye is above, for being outside the rooms that the viewer is in, and for being across the line of the ramp's east side.
 LOWER, OUTSIDE, ACROSS = 512, 256, 64
+# The cellar's renders are this much too dark, as the lantern's tints can only darken.
+STONE_GAIN = 1.38
 # How many pixels a floor's picture goes on past its squares.
 RIM = 12
 SECTORS = 16
@@ -48,6 +50,8 @@ def edges(farthest, nearest, step):
 
 
 FLOOR_EDGES, YARD_EDGES, CEILING_EDGES = edges(7.5, 0.64, 0.095), edges(11.0, 0.47, 0.1), edges(7.5, 0.86, 0.14)
+# For a level under one roof, which the lantern lights only so far.
+CELLAR_EDGES, ROOF_EDGES = edges(8.5, 0.47, 0.19), edges(8.5, 0.86, 0.2)
 # As tall as anything that walks or flies, so that what is left out for being hidden has no head showing.
 THING = 1.3
 STACK = 2 * K.height("container")
@@ -58,13 +62,15 @@ LAMP = {"white": ([0.85, 0.8, 0.7], [1.0, 0.98, 0.9]), "red": ([1.0, 0.35, 0.2],
 
 def enter(level):
     """Every function below works on one level, and each level has its own process."""
-    global ROWS, ZONES, HIGH, WIDE, LAMPS, DOORS, DIM, NIGHT, PLATES, RAMP_SQUARES, rng
+    global ROWS, ZONES, HIGH, WIDE, LAMPS, FIRES, DOORS, DIM, NIGHT, PLATES, RAMP_SQUARES, ROOF, rng
     rng = np.random.default_rng(4)
     ROWS, ZONES = K.rows(level), K.zones(level)
     HIGH, WIDE = len(ROWS), len(ROWS[0])
     LAMPS = [(x + 0.5, y + 0.5, colour) for x, y, colour in level["lamps"]]
     DOORS = [(x, y) for y in range(HIGH) for x in range(WIDE) if at(x, y) in DOOR_KINDS]
+    FIRES = [(x, y) for y in range(HIGH) for x in range(WIDE) if at(x, y) == "f"]
     RAMP_SQUARES = [(x, y) for y in range(HIGH) for x in range(WIDE) if ZONES[y][x] == "n"]
+    ROOF = level.get("roof")
     DIM, NIGHT, PLATES = np.array(level["dim"]), np.array(level.get("night", level["dim"])), np.array(level["plates"])
     dark = [(x, y) for x, y, _ in level["lamps"] if not is_open(x, y)]
     assert not dark, f"{level['name']}: lamps inside walls at {dark}"
@@ -93,7 +99,7 @@ def is_ramp(x, y):
 def height(x, y, v=0.5):
     """Of the floor of a square, `v` of the way north across it."""
     if is_ramp(x, y):
-        return K.RAISED * (y + v - RAMP_SQUARES[0][1]) / len(RAMP_SQUARES)
+        return K.RAISED * (y + v - RAMP_SQUARES[0][1]) / (RAMP_SQUARES[-1][1] + 1 - RAMP_SQUARES[0][1])
     return K.RAISED if is_raised(x, y) else 0.0
 
 
@@ -103,6 +109,8 @@ def is_fenced(x, y, dx):
 
 
 def ceiling(x, y):
+    if ROOF:
+        return ROOF
     return None if is_sky(x, y) else height(x, y) + K.WALL
 
 
@@ -113,6 +121,8 @@ def lies_across(x, y):
 
 def light_at(x, y, moon=1.0):
     """Colour of the light at a point, from the lamps it can see and the nukage."""
+    if ROOF:
+        return np.ones(3)
     out = NIGHT * moon if is_sky(int(x), int(y)) else DIM.copy()
     for lx, ly, colour in LAMPS:
         d2 = (x - lx) ** 2 + (y - ly) ** 2
@@ -136,6 +146,13 @@ def edge(x, y, side):
     """The walls between an open square and the one beside it: part, how high its foot is, and whether it can hide something on the raised floor."""
     dx, dy = SIDES[side][0]
     c, sky, up = at(x + dx, y + dy), is_sky(x, y), is_raised(x, y)
+    if ROOF:
+        if c in K.WALLS:
+            return [("ashlar", K.RAISED, True)] if up else [(K.PARTS[c], 0.0, False)]
+        if is_fenced(x, y, dx):
+            assert dx == (1 if is_ramp(x, y) else -1), "a flight's open side is its east one"
+            return [("flight", 0.0, False)] * (not is_ramp(x, y)) + [("rail", 0.0, False)]
+        return [("footing", 0.0, False)] if not up and is_raised(x + dx, y + dy) and not is_ramp(x, y) else []
     if c in K.WALLS:
         if not sky:
             return [(K.PARTS[c], height(x, y), up)]
@@ -169,15 +186,18 @@ def faces():
     return joined(out)
 
 
+# What a fire adds to the floor and the ceiling around it.
+FIRELIGHT = np.array([1.7, 0.75, 0.1])
+
 # How many squares of wall one picture may cover.
-JOINS = {"bulwark": 2, "ledge": 2, "container": 2}
+JOINS = {"bulwark": 2, "ledge": 2, "container": 2, "flight": 3, "rail": 3}
 
 
 def joined(faces):
     """Joins squares of wall in line into one, where the part is made to be stretched, as the watch's time goes by the number of walls."""
     out, taken = [], set()
     # What lies across the line of the ramp's east side is drawn at another time.
-    alike = lambda f, g: f["slope"] == g["slope"] and not (RAMP_SQUARES and (f["cells"][0][0] > RAMP_SQUARES[0][0]) != (g["cells"][0][0] > RAMP_SQUARES[0][0]))
+    alike = lambda f, g: f["slope"] == g["slope"] and not (RAMP_SQUARES and (f["cells"][0][0] > RAMP_SQUARES[-1][0]) != (g["cells"][0][0] > RAMP_SQUARES[-1][0]))
     place = {(f["cells"][0], f["side"], f["part"], f["base"]): i for i, f in enumerate(faces)}
     for i, f in enumerate(faces):
         if i in taken:
@@ -197,6 +217,35 @@ def joined(faces):
             out.append({**some[0], "cells": [c for g in some for c in g["cells"]], "light": np.mean([g["light"] for g in some], 0)})
         taken.update(run)
     return out
+
+
+# How far from anywhere in the viewer's square a wall must be to be drawn two squares at a time.
+PAIRS_FROM = 2.2
+
+
+def paired(walls):
+    """Adds, for walls beside each other, one that is both. Returns the two for each. Those by a fire stay apart, as its light falls off fast."""
+    place = {(f["cells"][0], f["side"], f["part"], f["base"]): i for i, f in enumerate(walls)}
+    fires = [(x, y) for y in range(HIGH) for x in range(WIDE) if at(x, y) == "f"]
+    pairs, taken = {}, set()
+    for i, f in enumerate(list(walls)):
+        along = SIDES[f["side"]][2]
+        after = place.get((tuple(c + a for c, a in zip(f["cells"][0], along)), f["side"], f["part"], f["base"]))
+        far = lambda x, y: all(abs(x - i) + abs(y - j) > 2 for i, j in fires)
+        if NAMES[f["part"]] not in K.PAIRS or after is None or {i, after} & taken or f["slope"] != walls[after]["slope"] or not all(far(*g["cells"][0]) for g in (f, walls[after])):
+            continue
+        taken |= {i, after}
+        pairs[len(walls)] = i, after
+        walls.append({**f, "part": NAMES.index(K.PAIRS[NAMES[f["part"]]]), "cells": f["cells"] + walls[after]["cells"]})
+    return pairs
+
+
+def away(cell, f):
+    """The least from anywhere in a square to a wall."""
+    (ax, ay), long = SIDES[f["side"]][2], len(f["cells"])
+    xs, ys = sorted((f["x"], f["x"] + ax * long)), sorted((f["y"], f["y"] + ay * long))
+    gap = lambda low, high, at: max(low - at - 1, at - high, 0)
+    return math.hypot(gap(*xs, cell[0]), gap(*ys, cell[1]))
 
 
 LOOKS = 420
@@ -243,6 +292,10 @@ class Seen:
 
 def floor_of(x, y):
     return SLOPE if is_ramp(x, y) else DECK if is_deck(x, y) else UP if is_raised(x, y) else LOW
+
+
+def roof_of(x, y):
+    return HIGH_CEILING if is_raised(x, y) and not ROOF else CEILING
 
 
 def is_deck(x, y):
@@ -294,7 +347,7 @@ def follow(seen, cell, ox, oy, look, index):
         elif over > eye:
             first, last = (over - eye) / max(t, 0.01), (over - eye) / end
             if last < roofed and first > hidden:
-                seen.lay(HIGH_CEILING if is_raised(x, y) else CEILING, max(t, (over - eye) / roofed), end, depths, through)
+                seen.lay(roof_of(x, y), max(t, (over - eye) / roofed), end, depths, through)
             roofed = min(roofed, last)
         t = end
         if tx < ty:
@@ -307,7 +360,7 @@ def follow(seen, cell, ox, oy, look, index):
                 seen.show(f, headings, through)
             if part == "lintel":
                 roofed = min(roofed, (base - eye) / t)
-            elif part != "girder":
+            elif part not in K.OPEN:
                 rises = max(rises, (top - eye) / t)
         hidden = rises
         if not is_open(nx, ny) and at(nx, ny) != "Q":
@@ -331,7 +384,7 @@ def follow(seen, cell, ox, oy, look, index):
             if (height(x, y) - eye) / before > hidden:
                 seen.lay(floor_of(x, y), t, before, depths, through)
             if ceiling(x, y) is not None and ceiling(x, y) > eye and (ceiling(x, y) - eye) / before < roofed:
-                seen.lay(HIGH_CEILING if is_raised(x, y) else CEILING, t, before, depths, through)
+                seen.lay(roof_of(x, y), t, before, depths, through)
             through = 2 << DOORS.index((x, y))
 
 
@@ -359,6 +412,19 @@ def plates_of(p, xx, yy, kind):
         if kind == "ceiling":
             half = np.minimum.reduce([xx % 0.5, yy % 0.5, 0.5 - xx % 0.5, 0.5 - yy % 0.5])
             shade = 0.44 + n - 0.16 * (half < 0.03) + 0.04 * ((half > 0.03) & (half < 0.07))
+        elif kind == "flags":
+            # Four slabs of two sizes, each of its own shade.
+            u, v = np.where(yy < 0.5, xx, (xx + 0.38) % 1), yy % 0.5
+            left = u < 0.6
+            slab = np.minimum.reduce([np.where(left, u, u - 0.6), np.where(left, 0.6 - u, 1 - u), v, 0.5 - v])
+            tone = rng.uniform(-0.07, 0.07, 4)[(yy < 0.5) * 2 + left]
+            shade = 0.62 + 0.8 * n + tone - 0.2 * np.exp(-(slab / 0.03) ** 2) + 0.05 * ((slab > 0.05) & (slab < 0.08))
+        elif kind == "vaulting":
+            slab = np.minimum.reduce([xx, 1 - xx, yy % 0.5, 0.5 - yy % 0.5])
+            shade = 0.5 + 0.7 * n - 0.12 * np.exp(-(slab / 0.035) ** 2)
+            beam = abs(yy - 0.5) < 0.11
+            grain = gaussian_filter(rng.standard_normal((p, p)), (0.6, 6), mode="wrap")
+            shade = np.where(beam, 0.42 + 0.5 * grain - 0.12 * (abs(yy - 0.5) > 0.07), shade)
         elif kind == "yard":
             joint = np.minimum(xx, 1 - xx) < 0.02
             shade = 0.50 + n - 0.14 * joint - 0.14 * (np.minimum(yy, 1 - yy) < 0.02)
@@ -377,6 +443,8 @@ def shows(plane, x, y):
     """Whether a square of the map belongs in a plane's picture."""
     if not is_open(x, y):
         return False
+    if ROOF and plane == CEILING:
+        return True
     if plane in (CEILING, HIGH_CEILING):
         return not is_sky(x, y) and is_raised(x, y) == (plane == HIGH_CEILING)
     return is_raised(x, y) if plane == UP else not is_raised(x, y) or at(x, y) == "="
@@ -401,7 +469,7 @@ def ground(p, plane):
     top = plane in (CEILING, HIGH_CEILING)
     picture = np.zeros((HIGH * p, WIDE * p, 4))
     yy, xx = np.mgrid[0:p, 0:p] / p
-    paving = {kind: plates_of(p, xx, yy, kind) for kind in (("ceiling",) if top else ("floor", "yard", "grating"))}
+    paving = {kind: plates_of(p, xx, yy, kind) for kind in (("vaulting" if ROOF else "ceiling",) if top else ("flags",) if ROOF else ("floor", "yard", "grating"))}
     lamps = {(int(x), int(y)): colour for x, y, colour in LAMPS}
     for y in range(foot, head):
         for x in range(left, right):
@@ -410,19 +478,24 @@ def ground(p, plane):
             c = at(x, y)
             under = c == "=" and plane == LOW
             c = "~" if under else c
-            kind = "ceiling" if top else "floor" if not is_sky(x, y) else "grating" if is_raised(x, y) or is_ramp(x, y) else "yard"
+            kind = "vaulting" if ROOF and top else "flags" if ROOF else "ceiling" if top else "floor" if not is_sky(x, y) else "grating" if is_raised(x, y) or is_ramp(x, y) else "yard"
             base = paving[kind][(x * 7 + y * 3) % 3].copy()
             points = np.linspace(0, 1, 5)
             corner = np.array([[light_at(min(max(x + u, x + 0.02), x + 0.98), min(max(y + v, y + 0.02), y + 0.98)) for u in points] for v in points])
             fine = np.stack([np.array(Image.fromarray(corner[..., k].astype(np.float32)).resize((p, p), Image.BILINEAR)) for k in range(3)], -1)
+            if ROOF:
+                for i, j in FIRES:
+                    fine *= 1 + np.exp(-((x + xx - i - 0.5) ** 2 + (y + yy - j - 0.5) ** 2) / 1.6)[..., None] * FIRELIGHT
             dark = np.ones((p, p))
             rim = np.zeros((p, p), bool)
             for (dx, dy), d in (((-1, 0), xx), ((1, 0), 1 - xx), ((0, -1), yy), ((0, 1), 1 - yy)):
                 beside = at(x + dx, y + dy)
                 step = 0 if beside in K.WALLS or is_ramp(x, y) or is_ramp(x + dx, y + dy) else height(x + dx, y + dy) - height(x, y)
+                if ROOF and top and beside not in K.WALLS:
+                    continue
                 if beside in K.WALLS + "c" or c == "c" or step > 0 or is_fenced(x, y, dx):
                     dark *= 1 - 0.45 * np.exp(-d * 7)
-                if step < 0:
+                if step < 0 and not ROOF:
                     rim |= d < 0.1
             base *= (fine * 1.15) * dark[..., None]
             if (x, y) in lamps and (top or is_sky(x, y)):
@@ -445,7 +518,14 @@ def ground(p, plane):
                 stripe = ((xx + yy) * 5 % 1) < 0.5
                 base[rim & stripe] = np.array([0.95, 0.68, 0.12]) * fine[rim & stripe].clip(0.45, 1)
                 base[rim & ~stripe] = 0.1
-            if not top and c == "X":
+            if not top and c == "X" and ROOF:
+                plank = np.minimum(xx % 0.2, 0.2 - xx % 0.2)
+                hatch = np.maximum(abs(xx - 0.5), abs(yy - 0.5))
+                wood = np.array([0.62, 0.42, 0.24]) * (0.8 + 0.8 * tile_noise(p, 1.0, 0.12) - 0.4 * (plank < 0.02))[..., None]
+                base[hatch < 0.44] = [0.1, 0.09, 0.08]
+                base[hatch < 0.4] = wood[hatch < 0.4]
+                base[(abs(abs(yy - 0.5) - 0.24) < 0.04) & (hatch < 0.4)] = 0.3
+            elif not top and c == "X":
                 ring = np.maximum(abs(xx - 0.5), abs(yy - 0.5))
                 base[ring < 0.44] = [0.05, 0.12, 0.17]
                 base[(ring % 0.16 < 0.06) & (ring < 0.44)] = [0.35, 0.95, 1.0]
@@ -458,8 +538,13 @@ def ground(p, plane):
     picture = np.pad(picture, ((RIM, RIM), (RIM, RIM), (0, 0)))[foot * p:head * p + 2 * RIM, left * p:right * p + 2 * RIM]
     # What lies past the squares shows where a wall's foot is rounded the other way, so it goes on in their colours.
     away, near = distance_transform_edt(picture[..., 3] == 0, return_indices=True)
-    over = plane == UP or top and bool(RAMP_SQUARES)
-    wide = away <= (RIM if not over else np.where(solid_rim(p, left, foot, picture.shape), RIM, 1))
+    over = plane == UP or top and bool(RAMP_SQUARES) and not ROOF
+    solid = solid_rim(p, left, foot, picture.shape)
+    if ROOF:
+        # The walls beside the flight are drawn before the landing, so its rim must not run into them.
+        first, last = (int(RIM + (j - foot) * p) for j in (RAMP_SQUARES[0][1], RAMP_SQUARES[-1][1] + 1))
+        solid[max(first, 0):last] = False
+    wide = away <= (RIM if not over else np.where(solid, RIM, 1))
     picture = np.where(wide[..., None], picture[near[0], near[1]], 0)
     if not over:
         picture = picture[..., :3]
@@ -498,6 +583,19 @@ def outline(part, k, w, h):
     return (rows > level - tall * level - 0.6) & (rows < level + tall * (h - level) + 0.6)
 
 
+def fades(part, k, w):
+    """How much of the lantern's light each column of a cellar wall gets, against its nearer end. Where one is seen along its length the watch does half of that itself, as its tints can't pass white."""
+    if part not in K.CELLAR:
+        return 1
+    slant = K.SLANTS[k]
+    away = min(1, slant) * (1 + (1 / slant - 1) * (np.arange(w) + 0.5) / w)
+    return (away ** (K.FALL / (2 if k in (0, 2 * K.MOST) else 1)))[None, :, None] * STONE_GAIN
+
+
+def holes(part, k, w, h):
+    return small(raw(part, k)[..., 3], w, h) > 0.4
+
+
 def cut(part, k):
     """One render, made small, with the hole outside its four corners cut exactly."""
     a = render(part, k)
@@ -505,9 +603,9 @@ def cut(part, k):
     for w, h in K.SIZES:
         h = K.tall(part, h)
         solid = outline(part, k, w, h)
-        if part == "girder":
-            solid = solid & (small(raw(part, k)[..., 3], w, h) > 0.4)
-        out.append(np.dstack([small(a, w, h) * solid[..., None], solid]))
+        if part in K.OPEN:
+            solid = solid & holes(part, k, w, h)
+        out.append(np.dstack([np.clip(small(a, w, h) * fades(part, k, w), 0, 1) * solid[..., None], solid]))
     return out
 
 
@@ -517,9 +615,13 @@ def shines(part, k):
     A pixel is either there or not, as the watch's 16-bit buffers promise only one bit of alpha.
     """
     w, h = K.LIT_SIZE[0], K.tall(part, K.LIT_SIZE[1])
-    colour = small(render(part, k), w, h)
+    colour = small(render(part, k), w, h) * fades(part, k, w)
+    if part in K.CELLAR:
+        colour = colour / STONE_GAIN
     lean = small(np.asarray(Image.open(RAW / f"relief-{part}-{k:02d}.png").convert("RGB")) / 255, w, h) ** 2.2
     solid = outline(part, k, w, h)
+    if part == "flight":
+        solid = solid & holes(part, k, w, h)
     out = []
     for much in (lean[..., 0] - lean[..., 1], lean[..., 1] - lean[..., 0]):
         shown = solid & (much > LEANS)
@@ -558,7 +660,7 @@ STEPS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 
 def leads(x, y, dx, dy):
     """Whether anyone can walk from a square to the one beside it, doors aside."""
-    if not is_open(x + dx, y + dy) or at(x + dx, y + dy) in "cC" or is_fenced(x, y, dx):
+    if not is_open(x + dx, y + dy) or at(x + dx, y + dy) in "cCf" or is_fenced(x, y, dx):
         return False
     here, there = (height(x, y, 0.5 + dy / 2), height(x + dx, y + dy, 0.5 - dy / 2))
     return there - here < 0.1
@@ -606,7 +708,10 @@ def book_task(task):
     n, cell = task
     if INDEXED[0] != n:
         enter(K.LEVELS[n])
-        INDEXED = n, *indexed(faces())
+        single = faces()
+        found = indexed(single)[1]
+        pairs = paired(single)
+        INDEXED = n, single, found, pairs
     return books(cell, *INDEXED[1:])
 
 
@@ -621,7 +726,7 @@ def indexed(walls):
     return walls, index
 
 
-def books(cell, walls, index):
+def books(cell, walls, index, pairs):
     """For each heading, what the watch draws from a square: six numbers that say which strips, and how many walls come before the ramp, the raised floor and the ceiling, then the walls.
 
     A wall's rank is twice how many squares away it is, and one more on the raised floor, so that what stands up there comes before the ledge in front of it. Whatever lies across the line of the ramp's east side from the viewer is farther than all that doesn't, or a ramp and a ledge as long could each hide a part of the other.
@@ -632,17 +737,23 @@ def books(cell, walls, index):
     seen, upper = seen_from(cell, index), is_upper(x, y)
 
     def rank(squares, over=False):
-        across = RAMP_SQUARES and any((i > RAMP_SQUARES[0][0]) != (x > RAMP_SQUARES[0][0]) for i, _ in squares)
+        across = RAMP_SQUARES and any((i > RAMP_SQUARES[-1][0]) != (x > RAMP_SQUARES[-1][0]) for i, _ in squares)
         away = max(2 * (abs(i - x) + abs(j - y)) + is_raised(i, j) for i, j in squares)
         over = over or is_ramp(x, y) and all(is_ramp(*q) for q in squares)
         return away + LOWER * (upper and not over) + OUTSIDE * (not is_sky(x, y) and (is_sky(*squares[0]) or is_raised(*squares[0]) != is_raised(x, y))) + ACROSS * bool(across and not (upper and over))
 
     ranks = [rank(RAMP_SQUARES if f["slope"] else f["cells"], f["over"]) for f in walls]
-    laid = YARD_EDGES if RAMP_SQUARES else FLOOR_EDGES
+    laid = CELLAR_EDGES if ROOF else YARD_EDGES if RAMP_SQUARES else FLOOR_EDGES
+    far = {pair: two for pair, two in pairs.items() if away(cell, walls[pair]) > PAIRS_FROM}
     stands = K.EYE + height(x, y, 0.02)
     out = []
     for h in range(SECTORS):
-        shown = sorted((f for f in seen.faces if seen.faces[f][0] >> h & 1), key=lambda f: -ranks[f])
+        shown = {f: seen.faces[f][1] for f in seen.faces if seen.faces[f][0] >> h & 1}
+        for pair, (one, other) in far.items():
+            if one in shown and other in shown:
+                shown[pair] = shown.pop(one) | shown.pop(other)
+        through = shown
+        shown = sorted(shown, key=lambda f: -ranks[f])
         sloping = seen.depths.get((SLOPE, h, False))
         # The ramp lies on its own squares' walls, and on all that is beyond them.
         if sloping:
@@ -652,7 +763,11 @@ def books(cell, walls, index):
         lower, outside = (sum(ranks[f] >= least for f in shown) for least in (LOWER, OUTSIDE))
         lay = lambda plane, shut: seen.depths.get((plane, h, shut))
         floor = lambda plane, shut, eye: bands(lay(plane, shut), laid, eye)
-        roofs = {plane: [bands(lay(plane, shut), CEILING_EDGES, K.WALL - K.EYE) for shut in (True, False)] for plane in (HIGH_CEILING, CEILING)}
+        if ROOF and sloping:
+            # The floor goes on under the first step, and however far off a flight is, some of it shows.
+            low = lay(LOW, False) or sloping
+            seen.depths[LOW, h, False] = seen.depths[LOW, h, True] = min(low[0], sloping[0]), max(low[1], sloping[1])
+        roofs = {plane: [bands(lay(plane, shut), ROOF_EDGES if ROOF else CEILING_EDGES, ROOF - K.EYE - height(x, y, 0.98) if ROOF else K.WALL - K.EYE) for shut in (True, False)] for plane in (HIGH_CEILING, CEILING)}
         strips = lambda plane: (roofs[plane][1] >> 6) - (roofs[plane][1] & 63)
         high = strips(HIGH_CEILING) > strips(CEILING)
         roof = roofs[HIGH_CEILING if high else CEILING]
@@ -661,9 +776,9 @@ def books(cell, walls, index):
         if not is_sky(x, y) and lay(DECK, False):
             wide = [d for d in (lay(UP, False), lay(DECK, False)) if d]
             seen.depths[UP, h, False] = min(d[0] for d in wide), max(d[1] for d in wide)
-        raised = (floor(UP, False, stands - K.RAISED) if upper else 0) | floor(SLOPE, False, 0) << 12
+        raised = (floor(UP, False, stands - K.RAISED) if upper else 0) | (1 if ROOF and sloping else floor(SLOPE, False, 0)) << 12
         out.append([flags, floor(LOW, True, stands), floor(LOW, False, stands), *roof, raised]
-                   + [f | ranks[f] << 10 | seen.faces[f][1] << 20 for f in shown])
+                   + [f | ranks[f] << 10 | through[f] << 20 for f in shown])
     bits = [0] * math.ceil(HIGH * WIDE / 32)
     for qx, qy in seen.squares:
         bits[(qy * WIDE + qx) // 32] |= 1 << (qy * WIDE + qx) % 32
@@ -673,18 +788,18 @@ def books(cell, walls, index):
 def planes(level):
     """The pictures of floors and ceilings a level has: name, plane, and pixels for each square."""
     hilly = "zones" in level
-    return [("floor", LOW, level.get("pixels", K.FLOOR_PIXELS)), ("ceiling", CEILING, K.CEILING_PIXELS)] + ([("raised", UP, K.RAISED_PIXELS), ("roof", HIGH_CEILING, K.CEILING_PIXELS)] if hilly else [])
+    return [("floor", LOW, level.get("pixels", K.FLOOR_PIXELS)), ("ceiling", CEILING, K.CEILING_PIXELS)] + ([("raised", UP, K.RAISED_PIXELS), ("roof", HIGH_CEILING, K.CEILING_PIXELS)] if hilly and "roof" not in level else [("raised", UP, K.RAISED_PIXELS)] if hilly else [])
 
 
-def packed(f, colour):
+def packed(f, colour, used):
     """One number for a wall, as the watch takes longer to read a second one than to take this apart: x, y, side, squares long, part, colour of light and half squares high."""
-    return f["x"] | f["y"] << 5 | f["side"] << 10 | len(f["cells"]) << 12 | f["part"] << 14 | colour << 18 | int(f["base"] * 2) << 23
+    return f["x"] | f["y"] << 5 | f["side"] << 10 | len(f["cells"]) << 12 | used.index(f["part"]) << 14 | colour << 18 | int(f["base"] * 2) << 23
 
 
 def bake(n, pool):
     level = K.LEVELS[n]
     enter(level)
-    spots = [(at(x, y), (x, y)) for y in range(HIGH) for x in range(WIDE) if is_open(x, y) and at(x, y) not in ".~cC=oK"]
+    spots = [(at(x, y), (x, y)) for y in range(HIGH) for x in range(WIDE) if is_open(x, y) and at(x, y) not in ".~cC=oKf"]
     check(level["name"], spots)
     boxes = []
     for name, plane, pixels in planes(level):
@@ -692,25 +807,28 @@ def bake(n, pool):
         left, _, _, head = box(plane)
         boxes.append([left * pixels - RIM, head * pixels + RIM, pixels])
     walls = faces()
+    paired(walls)
     hilly = "zones" in level
     # Each colour of light has a row of ever darker steps for the distance.
     colours, nearest = quantised(np.array([f["light"] for f in walls]), 2 * LEVELS if hilly else LEVELS)
     fog = [max(0.28, 1.12 - 0.105 * b) for b in range(FOGS)]
     tints = [int("".join(f"{int(min(255, max(0, v * f * 1.05) * 255)):02x}" for v in c), 16) for c in colours for f in fog]
-    places = [(x, y) for y in range(HIGH) for x in range(WIDE) if is_open(x, y) and at(x, y) not in "cC"]
+    places = [(x, y) for y in range(HIGH) for x in range(WIDE) if is_open(x, y) and at(x, y) not in "cCf"]
     found = dict(zip(places, pool.map(book_task, [(n, q) for q in places])))
     lists, sees = zip(*(found.get((x, y), (None, None)) for y in range(HIGH) for x in range(WIDE)))
-    kinds = {"~": GOO, "X": EXIT, "c": CRATE}
+    kinds = {"~": GOO, "X": EXIT, "c": CRATE, "f": CRATE}
     squares = [(x, y) for y in range(HIGH) for x in range(WIDE)]
     kind = lambda x, y: DOOR + DOORS.index((x, y)) if (x, y) in DOORS else RAMP if is_ramp(x, y) else kinds.get(at(x, y), FLOOR) if is_open(x, y) else SOLID
-    used = sorted({f["part"] for f in walls} | {NAMES.index("door")} | ({NAMES.index("crack")} if any("K" in row for row in ROWS) else set()))
+    used = sorted({f["part"] for f in walls} | ({NAMES.index("door")} if DOORS else set()) | ({NAMES.index("crack")} if any("K" in row for row in ROWS) else set()))
+    assert len(used) <= 16 and (not ROOF or all(NAMES[p] in K.CELLAR for p in used)), f"{level['name']}: only the cellar's parts are lit by a lantern"
     start = next(q for c, q in spots if c == "@")
     lay = lambda x, y: sum(leads(x, y, *d) << i for i, d in enumerate(STEPS)) | is_fenced(x, y, 1) << 4 | is_fenced(x, y, -1) << 5 | is_sky(x, y) << 8 | is_raised(x, y) << 9 | is_upper(x, y) << 10 if is_open(x, y) else 0
     ramp = [*RAMP_SQUARES[0], RAMP_SQUARES[-1][0] + 1, RAMP_SQUARES[-1][1] + 1] if hilly else []
-    out = [level["name"], used, [packed(f, int(k)) for f, k in zip(walls, nearest)], tints, sees, [kind(*q) for q in squares],
+    out = [level["name"], used, [packed(f, int(k), used) for f, k in zip(walls, nearest)], tints, sees, [kind(*q) for q in squares],
            [[x, y, int(lies_across(x, y)), DOOR_KINDS.index(at(x, y))] for x, y in DOORS],
-           [[K.MONSTERS.index(c), *q] for c, q in spots if c in K.MONSTERS], [[K.ITEMS.index(c), *q] for c, q in spots if c in K.ITEMS], list(start),
-           boxes, [lay(*q) for q in squares] if hilly else [], ramp, [list(q) for q in squares if at(*q) == "o"], list(level.get("trap", [])), [p for p in used if has(NAMES[p], 0) and NAMES[p] not in level.get("coarse", ())], decks() if hilly else []]
+           [[K.MONSTERS.index(c), *q] for c, q in spots if c in K.MONSTERS], [[K.ITEMS.index(c), *q] for c, q in spots if c in K.ITEMS], [*start, level.get("facing", 90)],
+           boxes, [lay(*q) for q in squares] if hilly else [], ramp, [list(q) for q in squares if at(*q) == "o"], list(level.get("trap", [])), [p for p in used if has(NAMES[p], 0) and NAMES[p] not in level.get("coarse", ())], decks() if hilly else [],
+           ROOF or 0, int("".join(f"{v:02x}" for v in level.get("lantern", (0, 0, 0))), 16), [list(q) for q in squares if at(*q) == "f"]]
     (APP / "resources" / f"level{n}.json").write_text(json.dumps(out, separators=(",", ":")))
     for i in range(BOOK_FILES):
         (APP / "resources" / f"books{n}{i}.json").write_text(json.dumps(lists[WIDE * (HIGH * i // BOOK_FILES):WIDE * (HIGH * (i + 1) // BOOK_FILES)], separators=(",", ":")))
@@ -719,7 +837,23 @@ def bake(n, pool):
 
 
 def has(part, size):
-    return size > 0 or part not in K.SLIGHT
+    return part not in K.DRAWN and (size > 0 or part not in K.SLIGHT)
+
+
+def step(name, wide, tall):
+    """The top of a step, from its front edge back, or its front, from the edge down."""
+    a = np.asarray(Image.open(RAW / f"step-{name}.png").convert("RGB")) / 255
+    if name == "tread":
+        # One slab without its joints, which would lean with whichever end the picture is held by.
+        a = a[int(a.shape[0] * 0.12):, int(a.shape[1] * 0.04):int(a.shape[1] * 0.52)]
+    a = small(a, wide, tall) * STONE_GAIN
+    down = (np.arange(tall) + 0.5) / tall
+    if name == "riser":
+        a = np.concatenate([a, np.roll(a, wide // 3, 1)], 1)
+        return a * (0.86 - 0.3 * down ** 2)[:, None, None]
+    # The next step up keeps the light from where they meet.
+    a = np.concatenate([a, a[:, ::-1]], 1)
+    return a[::-1] * (0.86 + 0.3 * (down < 0.1) - 0.16 * np.exp(-(1 - down) * 3))[:, None, None]
 
 
 def sky():
@@ -731,11 +865,11 @@ def sky():
 if __name__ == "__main__":
     PICTURES.mkdir(parents=True, exist_ok=True)
     sprites = [(["drone0", "drone1"], 64), (["brute0", "brute1", "brute2"], 58), (["warden0", "warden1"], 88), (["health"], 36), (["ammo"], 36), (["key"], 24), (["barrel"], 48), (["gun"], 110), (["rockets"], 48), (["launcher0", "launcher1"], 128),
-               (["rocket0", "rocket1"], 64), (["turned0", "turned1"], 64), ([f"boom{n}" for n in range(5)], 96), (["puff"], 32)]
+               (["rocket0", "rocket1"], 64), (["turned0", "turned1"], 64), ([f"boom{n}" for n in range(5)], 96), (["puff"], 32), ([f"brazier{n}" for n in range(3)], 72)]
     sizes = [size for names, wide in sprites for size in [thing(names, wide)] * len(names)]
     asked = sys.argv[1:]
     with ProcessPoolExecutor(12) as pool:
-        shaped = pool.map(shape, [p for p in NAMES if not asked or p in asked])
+        shaped = pool.map(shape, [p for p in NAMES if p not in K.DRAWN and (not asked or p in asked)])
         for n in range(len(K.LEVELS)):
             if not asked or str(n) in asked:
                 print(bake(n, pool))
@@ -745,7 +879,11 @@ if __name__ == "__main__":
     grounds = [f"{g}{n}" for n in range(len(K.LEVELS)) for g, *_ in planes(K.LEVELS[n])]
     lines = ["<resources>", "<drawables>"]
     save(sky(), "sky.png")
-    for n in pictures + sprites + grounds + ["sky"]:
+    for name, (wide, tall) in (("tread", K.TREAD), ("riser", K.RISER)):
+        save(step(name, wide, tall), f"{name}.png")
+    # Two steps' fronts, for where the top between them is too thin to see.
+    save(np.concatenate([step("riser", *K.RISER)] * 2), "risers.png")
+    for n in pictures + sprites + grounds + ["sky", "tread", "riser", "risers"]:
         # The floors would be 4 of the app's 9 MB unpacked, and each is only read once a level.
         packed = ' packingFormat="png"' if n in grounds or n == "sky" else ""
         lines.append(f'    <bitmap id="{n.replace("-", "_")}" filename="kit/{n}.png" dithering="none" automaticPalette="false"{packed}/>')
@@ -771,6 +909,7 @@ const LIT_WIDE = {K.LIT_SIZE[0]};
 const LIT_TALL = {json.dumps([K.tall(p, K.LIT_SIZE[1]) for p in NAMES])} as Array<Number>;
 const LIT_EVERY = {K.LIT_EVERY};
 const LIT_GAIN = {LIT_GAIN};
+const RAIL_PART = {NAMES.index("rail")};
 const DOOR_PART = {NAMES.index("door")};
 const CRACK_PART = {NAMES.index("crack")};
 const STEP = {K.STEP};
@@ -782,6 +921,16 @@ const RAISED = {K.RAISED};
 const FLOOR_EDGES = {json.dumps([round(e, 4) for e in FLOOR_EDGES])} as Array<Float>;
 const YARD_EDGES = {json.dumps([round(e, 4) for e in YARD_EDGES])} as Array<Float>;
 const CEILING_EDGES = {json.dumps([round(e, 4) for e in CEILING_EDGES])} as Array<Float>;
+const CELLAR_EDGES = {json.dumps([round(e, 4) for e in CELLAR_EDGES])} as Array<Float>;
+const ROOF_EDGES = {json.dumps([round(e, 4) for e in ROOF_EDGES])} as Array<Float>;
+const FALL = {K.FALL};
+const STEPS = {K.STEPS};
+const TREAD_WIDE = {2 * K.TREAD[0]};
+// How bright the picture is on the whole.
+const TREAD_LIGHT = {step("tread", *K.TREAD).clip(0, 1).mean():.2f};
+const TREAD_TALL = {K.TREAD[1]};
+const RISER_WIDE = {2 * K.RISER[0]};
+const RISER_TALL = {K.RISER[1]};
 const SKY_WIDE = {K.SKY[0]};
 const SKY_TALL = {K.SKY[1]};
 const FOGS = {FOGS};
