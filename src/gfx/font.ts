@@ -9,6 +9,7 @@ import { BLEND, EXPAND, IDENTITY, Raster, SCREEN_WHITE } from "./raster.ts";
 export interface FontSpec {
   file: string;
   emPx: number;
+  missingIsSpace?: boolean; // a letter the font lacks takes a space's width, not the font's empty box
   // The line metrics of the font this file stands in for.
   ascent?: number;
   descent?: number;
@@ -37,11 +38,12 @@ function loadTtf(file: string): any {
   return f;
 }
 
-function loadCft(file: string): CftFont {
-  let f = cftCache.get(file);
+function loadCft({ file, missingIsSpace }: FontSpec): CftFont {
+  const key = `${file} ${!!missingIsSpace}`;
+  let f = cftCache.get(key);
   if (!f) {
-    f = new CftFont(file);
-    cftCache.set(file, f);
+    f = new CftFont(file, missingIsSpace);
+    cftCache.set(key, f);
   }
   return f;
 }
@@ -80,7 +82,7 @@ export class Font {
       this.descent = bitmap.descent;
       this.height = bitmap.height;
     } else if (spec.file.endsWith(".cft")) {
-      this.cft = loadCft(spec.file);
+      this.cft = loadCft(spec);
       this.ascent = this.cft.ascent;
       this.descent = this.cft.descent;
       this.height = this.cft.height;

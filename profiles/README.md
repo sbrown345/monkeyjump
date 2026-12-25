@@ -30,6 +30,6 @@ Each `<device>.json` holds what one real watch was measured to do, on the firmwa
 - `fontPx`: the pixel size of each system font, by its `Graphics.FONT_*` number.
 - `memSizes`: bytes each kind of object takes on the app's heap.
 - `limits`: bytecodes per callback before the watchdog stops the app, timers, stack slots, heap and graphics pool bytes.
-- `facts`: other behaviour, such as whether the screen keeps its last frame.
+- `facts`: other behaviour, such as whether the screen keeps its last frame. Three are written by hand from screenshots: `brokenColorDepths` (buffer depths that draw wrongly), `fourBitBuffers: "misread"` (mj draws them as wrongly as the watch does) and `missingLetter: "space"` (the width of a letter a font lacks). `limits.logFileKb` is the size at which the watch starts a new log file.
 - `risky`: the last run of MJ Risk, which finds limits by crossing them.
 - `raw`: the probe's own results that the rest is fitted from. `usPerUnit` is microseconds per pass of that test's loop, the loop itself included.

@@ -33,7 +33,7 @@ mj perf bin/release/App.prg "wait 2s" --budget 33.3
 
 [Split debug and release builds](../skills/monkeyjump/release-build.md) if your app has only one. Keep the `.prg.debug.xml` file beside a release PRG so mj can name source lines.
 
-`mj run` and `mj perf` report `log-budget` when the app prints more than the 128 KB the fēnix 9 Pro keeps. The warning gives the run's UTF-8 byte count, including newlines. The start would be lost on the watch. Use `--no-log-file` to simulate a watch without the app's log file.
+`mj run` and `mj perf` report `log-budget` when the app prints more than the watch keeps: 128 KB on the fēnix 9 Pro, 10 KB on the fēnix 7X. The warning gives the run's UTF-8 byte count, including newlines. The start would be lost on the watch. Use `--no-log-file` to simulate a watch without the app's log file.
 
 **Memory an app can't get back.** Monkey C counts references and never collects a circle of them, so two objects that point at each other stay in memory after the app drops them, with every buffer they hold. mj keeps such memory taken, as Garmin's simulator does, and `mj run` names the circle:
 

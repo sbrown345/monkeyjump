@@ -239,6 +239,7 @@ export interface Profile {
   costs: Record<string, Cost>;
   costsFrom: string; // device whose probe runs measured these costs
   measuredOn?: MeasuredOn;
+  logFileKb: number; // the watch keeps two log files (.TXT and .BAK) of this size
   gaps: string[]; // what mj can't model for this device (the sim warns at start)
   maxTimers: number;
   minTimerMs: number;
@@ -255,6 +256,8 @@ export interface Profile {
   glance?: { width: number; height: number; liveUpdates: boolean };
   boost?: Boost;
 }
+
+export const isArgb2222 = (profile: Pick<Profile, "channelBits">) => profile.channelBits.every((bits) => bits === 2);
 
 export function ciqHome(): string {
   return process.platform === "darwin"
@@ -587,6 +590,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   }
   const { raw: plain, ...packed } = DECODE_COST;
   if (costs[plain]) for (const key of Object.values(packed)) costs[key] ??= { ...costs[plain], source: "estimate", note: "Extrapolated from the default bitmap packing until MJ Film measures this one." };
+  if (cal.facts?.missingLetter === "space") for (const font of fonts) font.missingIsSpace = true;
   for (const [i, px] of Object.entries(cal.fontPx ?? {})) if (fonts[Number(i)]) fonts[Number(i)]!.emPx = px as number;
   const buttons = parseButtons(sim.keys, sim.display.location);
   const ciqVersion: string = part?.connectIQVersion ?? "6.0.0";
@@ -619,6 +623,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     costsFrom,
     measuredOn: source?.measuredOn && { firmware: source.measuredOn.firmware, ciq: source.measuredOn.ciq, date: source.updated?.slice(0, 10) },
     gaps,
+    logFileKb: cal.limits?.logFileKb ?? WATCH_LOG_FILE_KB,
     maxTimers: cal.limits?.maxTimers ?? 3,
     minTimerMs: cal.limits?.minTimerMs ?? 50,
     maxCallDepth: cal.limits?.maxCallDepth ?? 128,

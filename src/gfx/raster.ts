@@ -28,9 +28,14 @@ export type FillRule = "even-odd" | "non-zero";
 // in 64ths of the pixel, fall inside (MJ Probe f51d88cf3d, look page 20;
 // tools/aacoverage.ts). It blends the colour cut to 565 with its high bits
 // repeated over the screen's 565 pixel shifted up with zeros (look page 9).
-const AA_SAMPLES = ([[44, 4], [12, 12], [60, 20], [4, 32], [32, 32], [32, 44], [52, 52], [20, 60]] as const).map(([x, y]) => [x / 64, y / 64] as const);
-const AA_ROWS = [...new Set(AA_SAMPLES.map(([, y]) => y))];
-const AA_BY_ROW = AA_ROWS.map((sy) => ({ sy, sxs: AA_SAMPLES.filter(([, y]) => y === sy).map(([x]) => x) }));
+const samplePoints = (points: [number, number][]) => ({
+  count: points.length,
+  rows: [...new Set(points.map(([, y]) => y))].map((y) => ({ sy: y / 64, sxs: points.filter((p) => p[1] === y).map(([x]) => x / 64) })),
+});
+const AA_SAMPLES = samplePoints([[44, 4], [12, 12], [60, 20], [4, 32], [32, 32], [32, 44], [52, 52], [20, 60]]);
+// The fenix 7X takes 4 points (firmware 22.06, look page 20: 984 of 996 edge pixels fit).
+const AA_SAMPLES_2222 = samplePoints([[8, 8], [40, 8], [8, 40], [40, 40]]);
+const cut2222 = (mixed: number) => Math.min(3, Math.floor(mixed) >>> 6) * 85;
 // The fenix 9 Pro stores white drawn on the screen as 565 0xFFDF; white
 // copied from a buffer stays 0xFFFF (look page 20, MJ Hold's swatches).
 // Only a 565 panel is assumed to do this until another watch is measured.
@@ -121,6 +126,7 @@ export class Raster {
   // source-over in any mode (fenix 9 Pro look page 17; page 21 in Garmin's simulator).
   bitmapBlend = 0;
   copying = false;
+  argb2222 = false;
   aa = false;
   quant: [number, number, number] | null = null;
   // Pixels touched since the counter was reset (feeds the cost model).
@@ -153,8 +159,8 @@ export class Raster {
       x0: x0 > 0 ? x0 + margin : 0, y0: y0 > 0 ? y0 + margin : 0,
       xEnd: xEnd < this.cv.w ? xEnd + margin : canvas.w, yEnd: yEnd < this.cv.h ? yEnd + margin : canvas.h,
     };
-    const { aa, blend, bitmapBlend, quant } = this;
-    Object.assign(far, { aa, blend, bitmapBlend, quant });
+    const { aa, blend, bitmapBlend, quant, argb2222 } = this;
+    Object.assign(far, { aa, blend, bitmapBlend, quant, argb2222 });
     draw(far, margin);
   }
 
@@ -171,6 +177,19 @@ export class Raster {
     cv.paints![i]!++;
     if (opaque) cv.owner![i] = cv.drawNo;
     else cv.blended = true;
+  }
+
+  // The fenix 7X blends a fill by its whole alpha byte. A bitmap holds 2 bits of alpha, and 2-bit colours already
+  // multiplied by it (look pages 15-18 and 21).
+  private blend2222(color: number, dst: number, a: number): number {
+    const whole = Math.round((color >>> 24) * a), level = whole >>> 6, alpha = this.copying ? level * 85 : whole;
+    let out = 0xff000000;
+    for (let shift = 16; shift >= 0; shift -= 8) {
+      const raw = (color >>> shift) & 255, d = EXPAND[2]![(dst >>> shift) & 255]!;
+      const s = this.copying ? Math.round((raw * level) / 255) * 85 : (EXPAND[2]![raw]! * alpha) / 255;
+      out |= cut2222((this.blend === BLEND.MULTIPLY ? (s * d) / 255 : s) + (d * (256 - alpha)) / 255) << shift;
+    }
+    return out >>> 0;
   }
 
   // Composite one pixel. `a` scales the paint's alpha (0..1).
@@ -202,6 +221,10 @@ export class Raster {
       return;
     }
     const dst = cv.px[i]!;
+    if (this.argb2222 && color >>> 24 < 255 && (!cv.hasAlpha || dst >>> 24 === 255) && (this.blend === BLEND.SOURCE_OVER || this.blend === BLEND.MULTIPLY)) {
+      cv.px[i] = this.blend2222(color, dst, a);
+      return;
+    }
     const dr = (dst >>> 16) & 255, dg = (dst >>> 8) & 255, db = dst & 255;
     if (this.blend === BLEND.SOURCE_OVER || this.blend === BLEND.SOURCE) {
       const er = q ? EXPAND[q[0]]! : IDENTITY, eg = q ? EXPAND[q[1]]! : IDENTITY, eb = q ? EXPAND[q[2]]! : IDENTITY;
@@ -273,21 +296,21 @@ export class Raster {
     cv.px[i] = out >>> 0;
   }
 
-  private plotCount(x: number, y: number, color: number, n: number) {
+  private plotCount(x: number, y: number, color: number, n: number, m: number) {
     color = this.onScreen(color);
     const q = this.quant;
     if (!q || this.blend !== BLEND.SOURCE_OVER || color >>> 24 !== 255) {
-      this.plot(x, y, color, n / AA_SAMPLES.length);
+      this.plot(x, y, color, n / m);
       return;
     }
     this.pixels++;
-    const cv = this.cv, i = y * cv.w + x, dst = cv.px[i]!, m = AA_SAMPLES.length;
+    const cv = this.cv, i = y * cv.w + x, dst = cv.px[i]!;
     cv.version++;
     if (cv.owner) this.mark(i, n >= m);
     let out = 0xff000000;
     for (let c = 0, shift = 16; c < 3; c++, shift -= 8) {
-      const lost = 8 - q[c]!, s = EXPAND[q[c]!]![(color >>> shift) & 255]!, d = (((dst >>> shift) & 255) >>> lost) << lost;
-      out |= Math.floor((s * n + d * (m - n)) / m) << shift;
+      const lost = 8 - q[c]!, s = EXPAND[q[c]!]![(color >>> shift) & 255]!, d = this.argb2222 ? (dst >>> shift) & 255 : (((dst >>> shift) & 255) >>> lost) << lost;
+      out |= (this.argb2222 ? n >= m ? s : cut2222((s * Math.round((255 * n) / m) + d * (256 - Math.round((255 * n) / m))) / 255) : Math.floor((s * n + d * (m - n)) / m)) << shift;
     }
     cv.px[i] = out >>> 0;
   }
@@ -362,7 +385,7 @@ export class Raster {
       cv.version++;
       return;
     }
-    if (intOx && !owner && !cv.hasAlpha) {
+    if (intOx && !owner && !cv.hasAlpha && !this.argb2222) {
       const er = q ? EXPAND[q[0]]! : IDENTITY, eg = q ? EXPAND[q[1]]! : IDENTITY, eb = q ? EXPAND[q[2]]! : IDENTITY;
       const drawn = paintTexturedAlphaRow(px, rowOff + xa, xb - xa, qpx, sRow, tw, u, is565, er, eg, eb, !!(q && q[0] > 2));
       if (drawn) { this.pixels += drawn; cv.version++; }
@@ -380,7 +403,9 @@ export class Raster {
       } else if (c !== 0) {
         this.pixels += drawn;
         drawn = 0;
+        this.copying = true;
         this.plot(x, y, spx[sRow + ui]!);
+        this.copying = false;
       }
       if (intOx) { if (++u === tw) u = 0; }
       else { u += 1; if (u >= tw) u -= tw; }
@@ -429,7 +454,7 @@ export class Raster {
       for (let yy = y0; yy < y1; yy++) this.texturedSpan(p, yy, x0, x1, x0, y0);
       return;
     }
-    if (!p.tex && this.blend === BLEND.SOURCE_OVER && !cv.hasAlpha && !cv.owner) {
+    if (!p.tex && this.blend === BLEND.SOURCE_OVER && !cv.hasAlpha && !cv.owner && !this.argb2222) {
       const aByte = p.color >>> 24;
       if (aByte === 0) return;
       fillAlphaRect(cv.px, cv.w, x0, y0, x1, y1, p.color, this.quant);
@@ -438,6 +463,27 @@ export class Raster {
       return;
     }
     for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) this.plot(xx, yy, this.paintAt(p, xx, yy, x0, y0));
+  }
+
+  // The fenix 7X also blends a see-through polygon's outline, so its top and left edges, inside the fill, are blended twice
+  // (look pages 15 and 18, on rectangles only; a slanted edge is assumed to do the same).
+  outline2222(polygon: Contour, p: Paint) {
+    if (this.cv.overscan) this.repeat((far, by) => far.outline2222(polygon.map((v) => v + by), p));
+    const { pixels } = this, { x0, y0, xEnd, yEnd } = this.clip;
+    const bx = Math.min(...polygon.filter((_, i) => i % 2 === 0)), by = Math.min(...polygon.filter((_, i) => i % 2 === 1));
+    const outline = new Map<number, [number, number]>();
+    for (let i = 0; i < polygon.length; i += 2) {
+      const ax = polygon[i]!, ay = polygon[i + 1]!, dx = polygon[(i + 2) % polygon.length]! - ax, dy = polygon[(i + 3) % polygon.length]! - ay;
+      const steps = Math.max(Math.abs(dx), Math.abs(dy), 1);
+      for (let k = 0; k <= steps; k++) {
+        const x = Math.round(ax + (dx * k) / steps), y = Math.round(ay + (dy * k) / steps);
+        if (x >= x0 && x < xEnd && y >= y0 && y < yEnd) outline.set(y * this.cv.w + x, [x, y]);
+      }
+    }
+    this.copying = !!p.tex;
+    for (const [x, y] of outline.values()) this.plot(x, y, this.paintAt(p, x, y, bx, by));
+    this.copying = false;
+    this.pixels = pixels;
   }
 
   fill(contours: Contour[], p: Paint, aa = this.aa, rule: FillRule = "even-odd") {
@@ -468,7 +514,7 @@ export class Raster {
     const crossingsAt = rule === "even-odd" ? crossings : windingCrossings;
     const nEdges = useEdges ? buildEdges(contours, y0, y1) : 0;
     if (!aa) {
-      const solidAlpha = span === null && !p.tex && this.blend === BLEND.SOURCE_OVER && !cv.hasAlpha && !owner && (p.color >>> 24) > 0;
+      const solidAlpha = span === null && !p.tex && this.blend === BLEND.SOURCE_OVER && !cv.hasAlpha && !owner && !this.argb2222 && (p.color >>> 24) > 0;
       const alphaColor = solidAlpha ? this.onScreen(p.color) : 0;
       for (let y = y0; y < y1; y++) {
         xs.length = 0;
@@ -489,7 +535,8 @@ export class Raster {
       }
       return;
     }
-    const aaSolidQuant = span !== null && q !== null && !owner;
+    const samples = this.argb2222 ? AA_SAMPLES_2222 : AA_SAMPLES;
+    const aaSolidQuant = span !== null && q !== null && !owner && !this.argb2222;
     let sR = 0, sG = 0, sB = 0, maskR = 0, maskG = 0, maskB = 0;
     if (aaSolidQuant) {
       const col = this.onScreen(p.color);
@@ -510,8 +557,8 @@ export class Raster {
         if (nActive === 0) continue;
       }
       let lo = Infinity, hi = -Infinity;
-      for (let r = 0; r < AA_BY_ROW.length; r++) {
-        const grp = AA_BY_ROW[r]!;
+      for (let r = 0; r < samples.rows.length; r++) {
+        const grp = samples.rows[r]!;
         xs.length = 0;
         if (useEdges) crossingsFromActive(nActive, y + grp.sy, xs);
         else crossingsAt(contours, y + grp.sy, xs);
@@ -541,7 +588,7 @@ export class Raster {
       for (let x = lo; x < hi; x++) {
         n += hits[x]!;
         hits[x] = 0;
-        if (n > 0) this.plotCount(x, y, this.paintAt(p, x, y, bx, by), n);
+        if (n > 0) this.plotCount(x, y, this.paintAt(p, x, y, bx, by), n, samples.count);
       }
       hits[hi] = 0;
     }
@@ -915,7 +962,7 @@ function blitPixels(r: Raster, src: Canvas, dx: number, dy: number, o: BlitOpts)
   const er = q ? EXPAND[q[0]]! : IDENTITY, eg = q ? EXPAND[q[1]]! : IDENTITY, eb = q ? EXPAND[q[2]]! : IDENTITY;
   const blend = r.blend;
   const direct = blend === BLEND.SOURCE_OVER && ga >= 1 && tint === null;
-  const fastOver = !owner && !cv.hasAlpha && blend === BLEND.SOURCE_OVER;
+  const fastOver = !owner && !cv.hasAlpha && !r.argb2222 && blend === BLEND.SOURCE_OVER;
   const fastAdd = !owner && !cv.hasAlpha && blend === BLEND.ADDITIVE;
   const cutFloor = !!(q && q[0] > 2);
   const px = cv.px, spx = src.px, sAlpha = src.hasAlpha, srcW = src.w;
@@ -937,7 +984,7 @@ function blitPixels(r: Raster, src: Canvas, dx: number, dy: number, o: BlitOpts)
         drawn = blitUnscaledOpaque(px, w, qc.px, srcW, x0, y0, x1, y1, ox, oy);
         if (x0 === 0 && y0 === 0 && x1 === w && y1 === cv.h) cv.fullyDrawn = true;
       } else if (qc.noTranslucent) drawn = blitUnscaledMask(px, w, qc.px, srcW, x0, y0, x1, y1, ox, oy);
-      else if (!cv.hasAlpha) drawn = blitUnscaledOver(px, w, qc.px, srcW, x0, y0, x1, y1, ox, oy, er, eg, eb, cutFloor);
+      else if (fastOver) drawn = blitUnscaledOver(px, w, qc.px, srcW, x0, y0, x1, y1, ox, oy, er, eg, eb, cutFloor);
       else { blitUnscaledFallback(r, src, x0, y0, x1, y1, ox, oy, direct, tint, ga, er, eg, eb); return; }
     } else if (fastOver) {
       drawn = blitUnscaledTintOver(px, w, spx, srcW, sAlpha, x0, y0, x1, y1, ox, oy, ga, sEr, sEg, sEb, er, eg, eb, cutFloor);
@@ -1036,7 +1083,7 @@ function blitPixels(r: Raster, src: Canvas, dx: number, dy: number, o: BlitOpts)
           drawn = blitScaledOpaque();
           if (drawn === w * cv.h) cv.fullyDrawn = true;
         } else if (qc.noTranslucent) drawn = blitScaledMask();
-        else if (!cv.hasAlpha) drawn = blitScaledOver();
+        else if (fastOver) drawn = blitScaledOver();
         else { blitScaledNearestFallback(r, src, direct, tint); return; }
       } else if (fastOver) {
         drawn = blitScaledTintOver();
@@ -1061,7 +1108,7 @@ function blitPixels(r: Raster, src: Canvas, dx: number, dy: number, o: BlitOpts)
   }
 
   let drawn = 0;
-  if (!bilinear && direct && !owner && !cv.hasAlpha) {
+  if (!bilinear && direct && fastOver) {
     const qc = src.quantCache(q);
     bCtx.spx = qc.px;
     if (qc.allOpaque) drawn = blitRotOpaque();

@@ -1,5 +1,6 @@
 import type { Simulator } from "../sim/sim.ts";
 import type { Canvas } from "../gfx/canvas.ts";
+import { isArgb2222 } from "../sim/profile.ts";
 import { blit, Raster } from "../gfx/raster.ts";
 import { toNum, type VM } from "../vm/vm.ts";
 import { MDict, MObj, type Value } from "../vm/values.ts";
@@ -14,6 +15,7 @@ export function compositeLayers(sim: Simulator, view: MObj) {
   if (!layers?.length) return;
   const r = new Raster(sim.screen);
   r.quant = sim.profile.channelBits;
+  r.argb2222 = isArgb2222(sim.profile);
   for (const l of layers) {
     const n = l.nat as LayerNat;
     if (n.visible) blit(r, n.canvas, n.x, n.y);

@@ -30,7 +30,7 @@ import { installDevice } from "../toybox/device.ts";
 import { installBackground } from "../toybox/background.ts";
 import { MAX_BORN, McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
 import { isFn, isStr, MClass, MMethod, MObj, MSym, newBytes, newStr, type Fn, type Value } from "../vm/values.ts";
-import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, WATCH_LOG_KB, type Profile } from "./profile.ts";
+import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
 import { DecodedImages, type FullPool } from "./pool.ts";
@@ -222,8 +222,8 @@ export class Simulator implements SimHost {
   private unseenFills = new Map<number, string>();
   get warnings(): Warning[] {
     const bytes = this.sys.logBytes;
-    if (this.opts.child || bytes <= WATCH_LOG_KB * 1024) return this.reportedWarnings;
-    const text = `This run printed ${bytes} bytes. The fenix 9 Pro keeps only the last ${WATCH_LOG_KB} KB (.TXT and one .BAK), so the start of the log would be lost on the watch.`;
+    if (this.opts.child || bytes <= 2 * this.profile.logFileKb * 1024) return this.reportedWarnings;
+    const text = `This run printed ${bytes} bytes. The ${this.profile.name} keeps only the last ${2 * this.profile.logFileKb} KB (.TXT and one .BAK), so the start of the log would be lost on the watch.`;
     return [...this.reportedWarnings, { ms: Math.round(this.nowMs()), kind: "log-budget", text }];
   }
   timers: TimerRec[] = [];

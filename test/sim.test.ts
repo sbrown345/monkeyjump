@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
 import { decodePNG, Canvas } from "../src/gfx/canvas.ts";
+import { BLEND, blit, Raster, type Paint } from "../src/gfx/raster.ts";
 import { lint } from "../src/lint/lint.ts";
 import { enrichPrg } from "../src/prg/debugxml.ts";
 import { parsePrg } from "../src/prg/reader.ts";
@@ -701,6 +702,73 @@ describe("devices", () => {
     }
   });
 
+  test("a 64-colour watch blends see-through fills and bitmaps as the fenix 7X did", () => {
+    const red = 0x80ff0000, white = 0xffffffff, blue = 0xff0055aa;
+    const src = new Canvas(1, 1, true);
+    src.px[0] = red;
+    const drawn = (draw: (r: Raster) => void) => [white, blue].map((under) => {
+      const cv = new Canvas(1, 1);
+      cv.px[0] = under;
+      const r = new Raster(cv);
+      r.quant = [2, 2, 2];
+      r.argb2222 = true;
+      draw(r);
+      return (cv.px[0]! & 0xffffff).toString(16).padStart(6, "0");
+    });
+    const square = [[0, 0, 1, 0, 1, 1, 0, 1]];
+    expect(drawn((r) => r.fillRect(0, 0, 1, 1, { color: red }))).toEqual(["ffaaaa", "aa0055"]);
+    expect(drawn((r) => r.fill(square, { color: red }))).toEqual(["ffaaaa", "aa0055"]);
+    expect(drawn((r) => r.fill(square, { color: 0, tex: { bmp: src, ox: 0, oy: 0 } }))).toEqual(["ff5555", "aa0000"]);
+    expect(drawn((r) => blit(r, src, 0, 0))).toEqual(["ff5555", "aa0000"]);
+    expect(drawn((r) => blit(r, src, 0, 0, { m: [2, 0, 0, 2, 0, 0] }))).toEqual(["ff5555", "aa0000"]);
+    expect(drawn((r) => { r.bitmapBlend = BLEND.MULTIPLY; blit(r, src, 0, 0); })).toEqual(["ff5555", "000000"]);
+    const outlined = (paint: Paint) => drawn((r) => { r.fill(square, paint); r.outline2222(square[0]!, paint); });
+    expect(outlined({ color: red })).toEqual(["ff5555", "ff0000"]);
+    expect(outlined({ color: 0, tex: { bmp: src, ox: 0, oy: 0 } })).toEqual(["ff0000", "ff0000"]);
+  });
+
+  test("a 64-colour watch smooths edges with four sample points, as the fenix 7X did", () => {
+    const covered = (points: number) => {
+      const cv = new Canvas(1, 1);
+      cv.px[0] = 0xff000000;
+      const r = new Raster(cv);
+      r.quant = [2, 2, 2];
+      r.argb2222 = true;
+      const upTo = (x: number, top: number, bottom: number) => [0, top, x, top, x, bottom, 0, bottom];
+      r.fill([[], [upTo(0.5, 0, 0.5)], [upTo(1, 0, 0.5)], [upTo(1, 0, 0.5), upTo(0.5, 0.5, 1)], [upTo(1, 0, 1)]][points]!, { color: 0xffffffff }, true);
+      return cv.px[0]! & 255;
+    };
+    expect([1, 2, 3, 4].map(covered)).toEqual([0x55, 0xaa, 0xaa, 0xff]);
+  });
+
+  test("the fenix 7X shows nothing of a 4-bit buffer with drawBitmap2, and wrong colours with drawBitmap", () => {
+    const out = mkdtempSync(join(tmpdir(), "mj-buffers-"));
+    try {
+      const prg = join(out, "Buffers.prg");
+      const built = buildCold(fx("buffers"), { out: prg, device: "fenix7x" });
+      if (!built.ok) throw new Error(built.raw);
+      const s = new Session(prg, { deviceId: "fenix7x" }).start();
+      s.sim.runFor(500);
+      const { px, w } = s.sim.screenshot();
+      const at = (x: number, y: number) => (px[y * w + x]! & 0xffffff).toString(16).padStart(6, "0");
+      expect([at(100, 60), at(101, 60), at(108, 60), at(109, 60)]).toEqual(["000000", "00ffff", "000000", "00ffff"]);
+      expect([at(100, 65), at(101, 65)]).toEqual(["0055aa", "00ffaa"]);
+      expect(at(101, 100)).toBe("000000");
+      expect(s.sim.warnings.some((warning) => warning.kind === "device" && warning.text.includes("4-bit BufferedBitmap"))).toBe(true);
+      expect([at(101, 140), at(101, 146), at(101, 152)]).toEqual(["555500", "aa5555", "000000"]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  test("a watch with a short log warns at its own size, and names itself", () => {
+    const s = new Session(prgOf("packing"), { deviceId: "fenix7x" }).start();
+    s.run("wait 200ms; press down");
+    const { logFileKb, name } = s.sim.profile;
+    expect(logFileKb).toBe(5);
+    expect(s.sim.warnings.find((w) => w.kind === "log-budget")?.text).toContain(`The ${name} keeps only the last 10 KB`);
+  });
+
   test("the watch experiments fit a 64-colour watch: no 16-bit buffers, and only apps its Connect IQ can run", () => {
     const depths = (deviceId: string) => new Set(speedPlan(deviceId).cells.flatMap((c) => /^createBufferedBitmap \S+ (\S+)/.exec(c.note)?.[1] ?? []));
     expect(depths(DEFAULT_DEVICE)).toEqual(new Set(["default", "16-bit", "8-bit"]));
@@ -718,7 +786,7 @@ describe("devices", () => {
     expect(s.sim.crash?.detail).toContain("6.0.0");
   });
 
-  test("fenix 7X .cft font metrics and multi-page font sheet match Garmin's simulator", () => {
+  test("fenix 7X font metrics match the watch's own (all but GLANCE, w=90,156,53 there), and every font sheet page draws", () => {
     const s = new Session(prgOf("fontsheet"), { deviceId: "fenix7x" }).start();
     s.sim.runFor(500);
     const metrics = s.sim.log.map((l) => l.text).filter((l) => l.startsWith("FONT "));
@@ -728,21 +796,21 @@ describe("devices", () => {
       "FONT SMALL h=34/34 asc=27 desc=7 w=140,239,80 dim=43x71",
       "FONT MEDIUM h=40/40 asc=32 desc=8 w=170,283,96 dim=50x83",
       "FONT LARGE h=43/43 asc=34 desc=9 w=180,306,103 dim=55x89",
-      "FONT NUM_MILD h=64/64 asc=47 desc=17 w=240,524,154 dim=96x131",
-      "FONT NUM_MED h=78/78 asc=57 desc=21 w=290,637,187 dim=117x159",
-      "FONT NUM_HOT h=107/107 asc=78 desc=29 w=430,879,254 dim=159x217",
-      "FONT NUM_THAI h=122/122 asc=89 desc=33 w=490,1010,290 dim=183x247",
+      "FONT NUM_MILD h=64/64 asc=47 desc=17 w=240,264,154 dim=36x131",
+      "FONT NUM_MED h=78/78 asc=57 desc=21 w=290,312,187 dim=42x159",
+      "FONT NUM_HOT h=107/107 asc=78 desc=29 w=430,424,254 dim=54x217",
+      "FONT NUM_THAI h=122/122 asc=89 desc=33 w=490,490,290 dim=63x247",
       "FONT SYS_XTINY h=19/19 asc=15 desc=4 w=80,136,46 dim=25x41",
       "FONT SYS_TINY h=31/31 asc=25 desc=6 w=130,216,72 dim=39x65",
       "FONT SYS_SMALL h=34/34 asc=27 desc=7 w=140,239,80 dim=43x71",
       "FONT SYS_MEDIUM h=40/40 asc=32 desc=8 w=170,283,96 dim=50x83",
       "FONT SYS_LARGE h=43/43 asc=34 desc=9 w=180,306,103 dim=55x89",
-      "FONT SYS_NUM_MILD h=64/64 asc=47 desc=17 w=240,524,154 dim=96x131",
-      "FONT SYS_NUM_MED h=78/78 asc=57 desc=21 w=290,637,187 dim=117x159",
-      "FONT SYS_NUM_HOT h=107/107 asc=78 desc=29 w=430,879,254 dim=159x217",
-      "FONT SYS_NUM_THAI h=122/122 asc=89 desc=33 w=490,1010,290 dim=183x247",
+      "FONT SYS_NUM_MILD h=64/64 asc=47 desc=17 w=240,264,154 dim=36x131",
+      "FONT SYS_NUM_MED h=78/78 asc=57 desc=21 w=290,312,187 dim=42x159",
+      "FONT SYS_NUM_HOT h=107/107 asc=78 desc=29 w=430,424,254 dim=54x217",
+      "FONT SYS_NUM_THAI h=122/122 asc=89 desc=33 w=490,490,290 dim=63x247",
       "FONT GLANCE h=22/22 asc=17 desc=5 w=90,146,50 dim=25x47",
-      "FONT GLANCE_NUM h=37/37 asc=27 desc=10 w=140,296,86 dim=54x77",
+      "FONT GLANCE_NUM h=37/37 asc=27 desc=10 w=140,140,86 dim=18x77",
     ]);
     for (let page = 0; page < 5; page++) {
       if (page > 0) s.run("press down; wait 300ms");

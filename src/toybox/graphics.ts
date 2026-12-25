@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { clippedArea, type GpuDraw } from "../sim/gpu.ts";
 import { POOL_FULL, surfaceBytes } from "../sim/pool.ts";
-import { ciqHome, costOf, DECODE_COST } from "../sim/profile.ts";
+import { ciqHome, costOf, DECODE_COST, isArgb2222 } from "../sim/profile.ts";
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, type Argb } from "../gfx/canvas.ts";
@@ -179,8 +179,19 @@ export interface BitmapNat {
   indicesVersion?: number;
   bpp?: number; // resources: stored bit depth
   drawnBytes?: number;
+  misread?: boolean; // the watch misreads this buffer's 4-bit pixels (Profile.facts.fourBitBuffers)
   dc?: MObj;
   kind: "resource" | "buffered";
+}
+
+// What the fenix 7X shows when drawBitmap copies a 4-bit buffer (look page 14: every pixel of its strips fits). drawBitmap2 shows nothing.
+function misreadFourBit(buffer: Canvas): Canvas {
+  const shown = new Canvas(buffer.w, buffer.h);
+  buffer.px.forEach((c, i) => {
+    const red = (c >>> 16) & 255, green = (c >>> 8) & 255, blue = c & 255;
+    shown.px[i] = ((i % buffer.w) % 8 === 0 ? 0xff000000 | (green << 8) | blue : 0xff00ff00 | Math.max(red, blue)) >>> 0;
+  });
+  return shown;
 }
 
 function bufferPaletteBytes(bits: number, colors: number) {
@@ -253,13 +264,18 @@ function resourceBytes(sim: Simulator, image: Canvas, format: BitmapFormat | und
 // palette's colours, and setPalette recolours every pixel at once. Here the
 // pixels are kept as colours and snapped to the palette when the bitmap is
 // used (drawn from, or recoloured).
-function paletteColours(v: Value): Argb[] | null {
+// The fenix 7X rounds the palette to its own 64 colours first, then picks the entry nearest to the colour drawn (look pages 3-5: all 1,536 swatches fit).
+function paletteColours(sim: Simulator, v: Value): Argb[] | null {
   if (!Array.isArray(v) || !v.length) return null;
-  return v.map((c) => {
+  const colours = v.map((c) => {
     const n = typeof c === "number" ? c : 0;
     if (n === COLOR_TRANSPARENT) return 0;
     return (n >>> 0) <= 0xffffff ? (0xff000000 | n) >>> 0 : n >>> 0;
   });
+  if (!isArgb2222(sim.profile)) return colours;
+  const own = new Canvas(colours.length, 1, true);
+  own.px.set(colours);
+  return [...own.quantised(sim.profile.channelBits).px];
 }
 function nearestIndex(pal: number[], c: number): number {
   let best = 0, bd = Infinity;
@@ -359,6 +375,8 @@ function textWork(st: DcState, text: string, glyphPixels: number) {
 
 const onScreenPrice = (st: DcState, b: BitmapNat) => (st.isScreen && b.kind === "resource" && st.sim.profile.costs["Dc.drawBitmap.resource"] ? "Dc.drawBitmap.resource" : undefined);
 
+const seeThrough = (paint: Paint) => (paint.tex ? paint.tex.bmp.hasAlpha && !paint.tex.bmp.quantCache(null).allOpaque : paint.color >>> 24 < 255);
+
 // A shape costs the GPU its whole bounding box, not only the pixels it covers, and a texture is one more image over it.
 function shapeWork(st: DcState, name: string, box: Box, paint?: Paint): GpuDraw {
   const c = st.r.clip;
@@ -426,6 +444,7 @@ export class DcState {
   ) {
     this.r = new Raster(cv);
     if (isScreen) this.r.quant = sim.profile.channelBits;
+    this.r.argb2222 = isArgb2222(sim.profile);
   }
   obj(): MObj {
     if (!this.o) {
@@ -556,12 +575,13 @@ export function installGraphics(vm: VM, sim: Simulator) {
   const symBlendMode = sym(vm, "blendMode");
   const symFilterMode = sym(vm, "filterMode");
 
-  const shape = (name: string, f: (st: DcState, a: Value[]) => { contours: Contour[]; paint: Paint; vertices?: number }) =>
+  const shape = (name: string, f: (st: DcState, a: Value[]) => { contours: Contour[]; paint: Paint; vertices?: number; outline?: Contour }) =>
     vm.defNative(Dc, name, (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      const { contours, paint, vertices } = f(st, a);
+      const { contours, paint, vertices, outline } = f(st, a);
       st.r.fill(contours, paint);
+      if (outline) st.r.outline2222(outline, paint);
       const box = bounds(contours);
       charge(sim, st, `Dc.${name}`, px0, paint, { vertices, area: boxArea(box), gpu: shapeWork(st, `Dc.${name}`, box, paint) });
       return null;
@@ -679,7 +699,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const b = bitmapOf(A(a, 2));
       drawResource(st, b);
       snapPalette(b);
-      blit(st.r, b.canvas, N(a, 0), N(a, 1));
+      blit(st.r, b.misread ? misreadFourBit(b.canvas) : b.canvas, N(a, 0), N(a, 1));
       charge(sim, st, b.kind === "resource" && sim.profile.costs["Dc.drawBitmap.resource"] ? "Dc.drawBitmap.resource" : "Dc.drawBitmap", px0, null, { extras: b.paletted && b.kind === "buffered" ? ["Dc.drawBitmap.paletted"] : [],
         gpu: onGpu(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h),
         source: sim.frameTrace?.active ? { width: b.canvas.w, height: b.canvas.h, kind: b.kind } : undefined });
@@ -759,7 +779,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const bilinear = filterOpt !== null && toNum(filterOpt) === 1;
       if (filterOpt !== null && toNum(filterOpt) > 1) vm.throwException("Toybox.Lang.InvalidValueException", "The specified filterMode is not valid");
       const dx = N(a, 0), dy = N(a, 1);
-      blit(st.r, b.canvas, dx, dy, {
+      if (!b.misread) blit(st.r, b.canvas, dx, dy, {
         sx: bxOpt === null ? undefined : sx,
         sy: byOpt === null ? undefined : sy,
         sw: bwOpt === null ? undefined : sw,
@@ -830,7 +850,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     // Anti-aliased, the fenix 9 Pro puts the corners on pixel corners: polygons
     // sharing a horizontal edge leave no seam and a top edge is hard (MJ Probe
     // 97807b5287, AA seam page screenshot; tools/seamcheck.ts).
-    return { contours: [st.r.aa ? c : c.map((v) => v + 0.5)], paint: st.fill, vertices: c.length / 2 };
+    return { contours: [st.r.aa ? c : c.map((v) => v + 0.5)], paint: st.fill, vertices: c.length / 2, outline: st.r.argb2222 && !st.r.aa && seeThrough(st.fill) ? c : undefined };
   });
   shape("fillCircle", (st, a) => ({ contours: [ellipse(N(a, 0) + 0.5, N(a, 1) + 0.5, N(a, 2), N(a, 2))], paint: st.fill }));
   shape("drawCircle", (st, a) => ({ contours: ring(N(a, 0) + 0.5, N(a, 1) + 0.5, N(a, 2), st.pen), paint: st.stroke }));
@@ -908,7 +928,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     // palette's index. Cost from the probe (BufferedBitmap.setPalette).
     setPalette: (vm, self, a) => {
       const nat = (self as MObj).nat as BitmapNat;
-      const np = paletteColours(A(a, 0));
+      const np = paletteColours(sim, A(a, 0));
       if (!np) return vm.throwException("Toybox.Lang.InvalidValueException", "setPalette needs an array of colours");
       if (!nat.palette) {
         sim.warn("hazard", `setPalette on a BufferedBitmap made without :palette (${sim.vm.where()}): untested on the watch`);
@@ -1120,14 +1140,15 @@ function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
   if (typeof depth === "number" && depth > sim.profile.bpp) vm.throwException("Toybox.Graphics.InvalidPaletteException", "Color depth cannot exceed the system palette size");
   if (Array.isArray(pal) && pal.length > MAX_PALETTE) vm.throwException("Toybox.Graphics.InvalidPaletteException", `Palette cannot exceed ${MAX_PALETTE} colors`);
   const broken = sim.profile.facts?.brokenColorDepths;
+  const misread = depth === 4 && !pal && sim.profile.facts?.fourBitBuffers === "misread";
   if (typeof depth === "number" && Array.isArray(broken) && broken.includes(depth)) {
-    sim.warn("device", `a ${depth}-bit BufferedBitmap (${vm.where()}) doesn't draw correctly on the ${sim.profile.name}: ${String(sim.profile.facts?.brokenColorDepthsFrom ?? "")}. This simulator draws it as if it worked.`);
+    sim.warn("device", `a ${depth}-bit BufferedBitmap (${vm.where()}) doesn't draw correctly on the ${sim.profile.name}: ${String(sim.profile.facts?.brokenColorDepthsFrom ?? "")}. This simulator ${misread ? "does the same in drawBitmap and drawBitmap2, and draws it as if it worked elsewhere" : "draws it as if it worked"}.`);
   }
   const bmp = vm.newObject(vm.nativeClass("Toybox.Graphics.BufferedBitmap", "Toybox.Graphics.BitmapReference"));
   const canvas = new Canvas(w, h, true);
-  const palette = paletteColours(pal) ?? undefined;
+  const palette = paletteColours(sim, pal) ?? undefined;
   if (palette && palette[0] !== undefined) canvas.px.fill(palette[0]);
-  const nat: BitmapNat = { canvas, kind: "buffered", paletted: !!pal, palette, paletteValue: pal ?? undefined };
+  const nat: BitmapNat = { canvas, kind: "buffered", paletted: !!pal, palette, paletteValue: pal ?? undefined, misread };
   bmp.nat = nat;
   const colors = nat.palette?.length ?? 0;
   const alpha = get("alphaBlending");

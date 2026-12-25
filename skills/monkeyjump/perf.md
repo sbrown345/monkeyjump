@@ -1,6 +1,6 @@
 # Making a watch app fast
 
-mj's frame times are predictions for the fenix 9 Pro, built from costs measured on it. `mj perf` prints which firmware they were measured on. Before you pick a drawing technique, read WATCH-PERF.md and "Performance notes for app authors" in `docs/profiling.md`, both in the folder `mj version` prints. Many tricks from PCs, consoles and phones are slower here.
+mj's frame times are predictions built from costs measured on the watch: the fenix 9 Pro, or the fenix 7X ([its own speeds and limits](fenix7x.md)). `mj perf` prints which firmware they were measured on. Before you pick a drawing technique, read WATCH-PERF.md and "Performance notes for app authors" in `docs/profiling.md`, both in the folder `mj version` prints. Many tricks from PCs, consoles and phones are slower here.
 
 ## The loop
 

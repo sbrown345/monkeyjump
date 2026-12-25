@@ -33,9 +33,10 @@ export class CftFont {
   private readonly glyphCount: number;
   private readonly ranges: CharRange[];
   private readonly rawData: Uint8Array | null;
+  private readonly missing: number = 0;
   private readonly cache = new Map<number, CftGlyph>();
 
-  constructor(file: string) {
+  constructor(file: string, missingIsSpace = false) {
     const buf = readFileSync(file);
     this.buf = buf;
     const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
@@ -59,6 +60,7 @@ export class CftFont {
       ranges.push({ first: dv.getUint32(o), last: dv.getUint32(o + 4), glyph: dv.getUint32(o + 8) });
     }
     this.ranges = ranges;
+    if (missingIsSpace) this.missing = this.glyphIndex(0x20);
 
     if (!this.isRle) {
       const zlen = dv.getUint32(this.sec3);
@@ -77,7 +79,7 @@ export class CftFont {
       else if (cp > r.last) lo = mid + 1;
       else return r.glyph + (cp - r.first);
     }
-    return 0;
+    return this.missing;
   }
 
   glyphWidth(cp: number): number {

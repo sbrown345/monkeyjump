@@ -5,7 +5,7 @@ description: Build, run, see, debug, test and speed up Garmin Connect IQ (Monkey
 
 # Working on a watch app with mj
 
-mj runs the real `.prg` in watch time and charges each call what it cost on a fenix 9 Pro, so an app can be built, driven, looked at and timed without a watch. Check every change in mj. Never claim an app works or got faster from reading the code.
+mj runs the real `.prg` in watch time and charges each call what it cost on a real fenix 9 Pro or fenix 7X, so an app can be built, driven, looked at and timed without a watch. Check every change in mj. Never claim an app works or got faster from reading the code.
 
 ## Read Garmin's guides first
 
@@ -35,7 +35,7 @@ If `mj doctor` reports a missing system font or other gap on the user's watch, t
 - **A new app:** `mj new <dir> [--name "Trail Timer"] [--type watchapp|watchface|datafield|glance] [--device ID,ID]` makes one with debug and release builds, a perf suite and an `AGENTS.md`, and prints the watch's hardware (screen, display, touch, buttons) and next commands.
 - **A copy of a demo:** `mj new <dir> --from firebridge [--name "Ice Bridge"]` copies a demo out of monkeyjump under a new name, with new app IDs. Pick one from [examples.md](examples.md). An unknown name lists them all.
 - **An existing app:** run mj in its folder. It builds and runs for the manifest's watch (the fenix 9 Pro if listed, else the first) and prints which. `--device ID` picks another installed watch; add `--try` on `mj build` to test an installed watch that isn't in `manifest.xml` yet. If a watch isn't downloaded, `mj similar ID` names the nearest installed one. If an app has one build only, split it before you optimise it or push it ([release-build.md](release-build.md)), not for other edits.
-- **Another watch:** its screen, buttons, fonts (TTF or `.cft`), memory and APIs are its own (`mj profile --device ID` prints them and its timing tier). Timings without a measured profile borrow the fenix 9 Pro's costs (scaled by WristBench on CPU/memory/I/O where outside benchmark noise), labelled as borrowed: compare them, don't quote them as that watch's speed.
+- **Another watch:** its screen, buttons, fonts (TTF or `.cft`), memory and APIs are its own (`mj profile --device ID` prints them and its timing tier). The fenix 7X has its own measured timings and tight limits: read [fenix7x.md](fenix7x.md) before designing for it. Timings without a measured profile borrow the fenix 9 Pro's costs (scaled by WristBench on CPU/memory/I/O where outside benchmark noise), labelled as borrowed: compare them, don't quote them as that watch's speed.
 - **Onto the user's watch:** build the release (`mj build . --release`), plug the watch in, and `mj device push bin/release/<App>.prg` ([watch.md](watch.md)). The app appears in the watch's app list after the user unplugs it.
 
 ## The loop
@@ -105,6 +105,7 @@ mj's screenshots have no hand in them. Check these for every screen the user tou
 | Finding out why it misbehaves | [debugging.md](debugging.md) |
 | Unit tests, lint, API levels, comparing with Garmin's simulator | [testing.md](testing.md) |
 | Setting up a new app, timing it, or pushing it | [release-build.md](release-build.md) |
+| Making or porting an app for the fenix 7X | [fenix7x.md](fenix7x.md) |
 | Pushing to the watch, reading its logs or screenshots | [watch.md](watch.md) |
 | Keys, tokens, pairing, anything private | [watch-security.md](watch-security.md) |
 | Drawing a new kind of view (watch face, raycaster, 3D, Mode 7): start from a demo | [examples.md](examples.md) |

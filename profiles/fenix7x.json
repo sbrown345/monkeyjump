@@ -886,9 +886,16 @@
   "limits": {
     "minTimerMs": 50,
     "memoryTotal": 782008,
-    "graphicsPool": 1048576
+    "graphicsPool": 1048576,
+    "logFileKb": 5
   },
   "facts": {
+    "brokenColorDepths": [
+      4
+    ],
+    "fourBitBuffers": "misread",
+    "missingLetter": "space",
+    "brokenColorDepthsFrom": "watch screenshots of MJ Probe look pages 2, 13 and 14 (firmware 22.06): drawBitmap2 draws nothing, drawBitmap draws the wrong colours",
     "tonesBackToBack": "1,2,1,1,",
     "listenerPeriod0Delivers": true,
     "chainedFrameMs": 38.900002,
