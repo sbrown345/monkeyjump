@@ -19,7 +19,7 @@ The tomb has keyed seals, sliding walls, pickups and three kinds of demon with t
 | [`source/Controls.mc`](source/Controls.mc) | Control presets saved in app storage. |
 | [`devtools.js`](devtools.js) | A **Map** tab for the DevTools of `mj web demos/duat out/duat.html --debug`: the whole level, with you, every demon and every door on it. |
 
-The controls are taps only (UP walks and stops, START and BACK turn, DOWN strikes, holding UP pauses), because holding DOWN opens the watch's own shortcut menu.
+On a touch watch, UP walks forward, DOWN walks back, START strikes, and BACK or holding UP pauses. Tap a side to turn or the middle to strike. Without a touchscreen, START and BACK turn and striking is automatic. You can change what each button and tap does in the game.
 
 ## Check and play it from the command line
 
