@@ -1543,7 +1543,7 @@ describe("a finger on the screen", () => {
     expect(s.sim.crash).toBeNull();
   });
 
-  test("a tap costs a watch time for itself and for each Selectable in the layout", () => {
+  test("a landing and a lift each cost a watch time for themselves and for each Selectable in the layout", () => {
     const s = new Session(prgOf("zones")).start();
     Object.assign(s.sim.profile.costs, { "touch.tap": { us: 1000, source: "estimate" }, "touch.zone": { us: 1_000_000, source: "estimate" } });
     const tapMs = () => {

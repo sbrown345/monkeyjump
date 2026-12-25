@@ -2191,11 +2191,15 @@ export class Simulator implements SimHost {
   }
 
   private land(x: number, y: number): MObj | null {
+    this.chargeTouch();
+    return this.zoneUnder(x, y);
+  }
+
+  private chargeTouch() {
     const layout = this.views[this.views.length - 1]?.view.nat?.layout;
     const zones = Array.isArray(layout) ? (layout as Value[]).filter((d) => d instanceof MObj && d.nat?.states !== undefined).length : 0;
     this.chargeFirmware("touch.tap", this.cost("touch.tap"));
     this.chargeFirmware("touch.zone", this.cost("touch.zone") * zones);
-    return this.zoneUnder(x, y);
   }
 
   private setZone(zone: MObj, state: string) {
@@ -2206,6 +2210,7 @@ export class Simulator implements SimHost {
   }
 
   private lift(zone: MObj, stayed: boolean) {
+    this.chargeTouch();
     const behavior = zone.nat.behavior;
     if (stayed && zone.nat.state !== "stateDisabled") {
       if (behavior instanceof MSym) {

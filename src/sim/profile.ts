@@ -151,7 +151,7 @@ export const COSTS: Record<string, Cost> = {
   musicPlaying: { us: 0, source: "watch", note: "music playback slowed frames by ~20% (Opus); modelled as a multiplier" },
   "drag.event": { us: 7000, source: "estimate", note: "firmware time per drag event outside the app, whether or not the app handles onDrag" },
   "drag.moveInterval": { us: 12000, source: "estimate", note: "time between drag events while the finger moves" },
-  "touch.tap": { us: 0, source: "estimate", note: "firmware time as a finger lands: not measured on this watch, so left out" },
+  "touch.tap": { us: 0, source: "estimate", note: "firmware time as a finger lands, and again as it lifts off a Selectable: not measured on this watch, so left out" },
   "touch.zone": { us: 0, source: "estimate", note: "added to touch.tap for each Selectable in the view's layout: not measured on this watch, so left out" },
   "touch.switchOn": { us: 150000, source: "estimate", note: "WatchUi.configureTouchEvents switching touch back on" },
   "drag.stillInterval": { us: 100000, source: "estimate", note: "time between drag events while the finger rests on the screen" },

@@ -878,12 +878,12 @@
     "touch.tap": {
       "us": 1500,
       "source": "estimate",
-      "note": "MJ Drag with touch zones, fenix 7X, firmware 22.06, 2026-12-25: the 95th percentile frame of a run of taps less an untouched one's, taken as one tap a frame, 0 zones"
+      "note": "MJ Drag with touch zones, fenix 7X, firmware 22.06, 2026-12-25: the 95th percentile frame of a run of taps less an untouched one's, taken as one landing or lift a frame, 0 zones"
     },
     "touch.zone": {
       "us": 62,
       "source": "estimate",
-      "note": "as touch.tap: 36 zones added about 4 ms to a tapped frame and 144 zones 9 to 11"
+      "note": "as touch.tap: 36 zones added about 4 ms to such a frame and 144 zones 9 to 11"
     }
   },
   "fontPx": {
