@@ -48,7 +48,7 @@ Garmin's compiler builds your app. Monkeyjump (`mj`) runs the `.prg` file it pro
 - **Bug reports that replay.** Any player of a web page can press **Report a problem** and send you the file it [saves](docs/web.md#send-an-agent-what-you-saw-mj-replay). It records the app, its saved data and every input, so an agent can return to the same frame with the same state, look around, then try the same inputs on a fix.
 - **Easy to share.** [`mj web`](#share-it-with-someone-who-has-no-watch) turns an app into one web page that anyone can play on a computer or phone.
 
-Only the fēnix 9 Pro has measured timings. `mj` can simulate [other watches](docs/using-mj.md) too, but their speeds are estimates, good for comparing one change with another.
+The fēnix 9 Pro and the fēnix 7X have measured timings. `mj` can simulate [other watches](docs/using-mj.md) too, but their speeds are estimates, good for comparing one change with another.
 
 ## Make a game with one prompt
 
