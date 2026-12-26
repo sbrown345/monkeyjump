@@ -10,7 +10,7 @@
 // It works in its own clone, ~/.monkeyjump/main, and keeps its results and logs in ~/.monkeyjump/main-results.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { availableParallelism, homedir } from "node:os";
 import { join } from "node:path";
 import { signature, type Failure } from "../src/tools/verify-run.ts";
 
@@ -18,7 +18,8 @@ const HOME = join(homedir(), ".monkeyjump"), CLONE = join(HOME, "main"), RESULTS
 const UNITS = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "systemd", "user");
 const SCHEDULE = { push: "OnCalendar=*:0/10", night: "OnCalendar=*-*-* 03:00:00" };
 const ONE_RUN_AT_A_TIME = join(RESULTS, "lock");
-const DEMOS_AT_ONCE = 3, SECONDS_PER_DEMO = 120, FUZZ_ROUNDS = 10;
+const JOBS_PER_DEMO = 4, DEMOS_AT_ONCE = Math.max(1, Math.min(3, Math.floor(availableParallelism() / JOBS_PER_DEMO)));
+const SECONDS_PER_DEMO = 120, FUZZ_ROUNDS = 10;
 
 interface Outcome { commit: string; subject: string; at: string; ok: boolean; problems: string[]; log: string }
 
@@ -77,7 +78,7 @@ async function verifyDemo(demo: string, seed: number, log: string): Promise<stri
   if (!ok) return [`${demo}: doesn't build`];
   const prg = readdirSync(join(CLONE, dir, "bin")).find((f) => f.endsWith(".prg"));
   if (!prg) return [`${demo}: its build left no PRG in bin`];
-  await sh(["bun", "src/cli.ts", "verify", join(dir, "bin", prg), "--secs", String(SECONDS_PER_DEMO), "--jobs", "4", "--seed", String(seed), "--out", out], CLONE, log);
+  await sh(["bun", "src/cli.ts", "verify", join(dir, "bin", prg), "--secs", String(SECONDS_PER_DEMO), "--jobs", String(JOBS_PER_DEMO), "--seed", String(seed), "--out", out], CLONE, log);
   if (!existsSync(out)) return [`${demo}: mj verify stopped without a report`];
   return (JSON.parse(readFileSync(out, "utf8")) as { findings: Failure[] }).findings.map((f) => `${demo}: ${signature(f)}`);
 }
