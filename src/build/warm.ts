@@ -21,12 +21,15 @@ import { dirname, join } from "node:path";
 const CACHE = join(import.meta.dir, "..", "..", ".cache");
 const SOURCE = join(import.meta.dir, "MonkeycDaemon.java");
 // monkeyc recurses down a long expression, and Java's 1 MB default overflows on the largest apps.
-export const JAVA_STACK = "-Xss64m";
-const MIN_HEAP_MB = 1024;
+const JAVA_STACK = "-Xss64m";
+// Java won't start with two collectors named, so one chosen in the environment wins.
+const choosesCollector = [process.env.JDK_JAVA_OPTIONS, process.env.JAVA_TOOL_OPTIONS].some((o) => /-XX:\+Use\w+GC\b/.test(o ?? ""));
+const COLLECTOR = choosesCollector ? [] : ["-XX:+UseSerialGC"];
+const MIN_HEAP_LIMIT_MB = 1024;
 const JAVA_DEFAULT_HEAP_MB = Math.floor(totalmem() / 4 / 2 ** 20);
-const MAX_HEAP_MB = Math.max(MIN_HEAP_MB, Math.min(6 * 1024, JAVA_DEFAULT_HEAP_MB));
-export const JAVA_CPUS = `-XX:ActiveProcessorCount=${Math.min(4, availableParallelism())}`;
-const JVM_FLAGS = [`-Xms${MIN_HEAP_MB}m`, `-Xmx${MAX_HEAP_MB}m`, JAVA_CPUS, JAVA_STACK];
+const MAX_HEAP_MB = Math.max(MIN_HEAP_LIMIT_MB, Math.min(6 * 1024, JAVA_DEFAULT_HEAP_MB));
+export const JAVA_FLAGS = [JAVA_STACK, `-XX:ActiveProcessorCount=${Math.min(4, availableParallelism())}`, ...COLLECTOR];
+const JVM_FLAGS = [...JAVA_FLAGS, "-Xms64m", `-Xmx${MAX_HEAP_MB}m`];
 const QUEUE_TIMEOUT_MS = 60_000;
 const STARTED = 1;
 // A socket path must fit sun_path: 104 bytes on macOS, 108 on Linux.

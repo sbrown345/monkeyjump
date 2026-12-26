@@ -155,7 +155,7 @@ Those parts take 22 arguments each. Each call also uses stack, so check `mj lint
 
 **These don't make builds faster:** `-O` levels (a release build comes out the same from `-O 2` up), turning type checks off, leaving out types, more or fewer source files, or dropping `(:extendedCode)`.
 
-**Many builds at once** cost more than one slow one. Each checkout keeps a warm compiler of its own, about 1.3 GB when idle and up to 6 GB, for 15 minutes after its last build.
+**Many builds at once** cost more than one slow one. Each checkout keeps a warm compiler of its own, about 0.6 GB when idle and up to 6 GB, for 15 minutes after its last build.
 
 **Storing a table as data is another way out, but a trade.** Split the functions first. The same 192 tables of 720 numbers, built side by side on one computer:
 

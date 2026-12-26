@@ -204,7 +204,7 @@
     "src/api/lookup.ts": 1,
     "src/build/build.ts": 6,
     "src/build/keys.ts": 1,
-    "src/build/warm.ts": 7,
+    "src/build/warm.ts": 8,
     "src/device/gvfs.ts": 3,
     "src/device/installed.ts": 1,
     "src/device/mtp.ts": 13,

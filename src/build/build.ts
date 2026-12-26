@@ -9,7 +9,7 @@ import { basename, join, resolve } from "node:path";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
 import { ensureDevKey } from "./keys.ts";
 import { findBigFunctions, slowBuildWarning } from "./slow.ts";
-import { JAVA_CPUS, JAVA_STACK, monkeycWarm } from "./warm.ts";
+import { JAVA_FLAGS, monkeycWarm } from "./warm.ts";
 
 export type BuildResult = ({ ok: true; prg: string } | { ok: false; prg?: undefined }) & {
   ms: number;
@@ -150,7 +150,7 @@ function newHasSites(dir: string): Diag[] {
 }
 
 function coldCommand(p: Prepared, javaHeap?: string) {
-  const env = { ...process.env, JDK_JAVA_OPTIONS: `${JAVA_STACK} ${JAVA_CPUS} ${process.env.JDK_JAVA_OPTIONS ?? ""}`.trim(), ...(javaHeap && { JAVA_TOOL_OPTIONS: `${process.env.JAVA_TOOL_OPTIONS ?? ""} -Xmx${javaHeap}`.trim() }) };
+  const env = { ...process.env, JDK_JAVA_OPTIONS: `${JAVA_FLAGS.join(" ")} ${process.env.JDK_JAVA_OPTIONS ?? ""}`.trim(), ...(javaHeap && { JAVA_TOOL_OPTIONS: `${process.env.JAVA_TOOL_OPTIONS ?? ""} -Xmx${javaHeap}`.trim() }) };
   return { monkeyc: join(sdkPath(), "bin", "monkeyc"), options: { cwd: p.dir, env } };
 }
 
