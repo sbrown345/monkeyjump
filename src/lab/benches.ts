@@ -82,7 +82,7 @@ const ALL_BENCHES: Bench[] = [
     delegate: "LifeDelegate",
     key: "s",
     metrics: ["t"],
-    approxWatchSeconds: 10,
+    approxWatchSeconds: 29,
     compare: "text",
     project: "lab/lifecycle",
   },

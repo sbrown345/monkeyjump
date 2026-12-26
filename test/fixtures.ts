@@ -36,6 +36,7 @@ const SHARED = {
   "lab/drag": "MJDrag",
   "lab/finger": "MJFinger",
   "lab/hold": "Hold",
+  "lab/lifecycle": "Life",
   "lab/mix": "Mix",
 } as const;
 export type SharedApp = keyof typeof SHARED;

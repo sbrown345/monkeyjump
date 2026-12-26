@@ -13,12 +13,12 @@ import Toybox.Time;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// benches: lanterncamera=696abe7093 lanterntrace=7f4c848d71 raycrawl=90661d0b55 mesh3d=2f73026407 lifecycle=9f0bbe2d92 fuzz=5004732ba1
+// benches: lanterncamera=1c61d428e0 lanterntrace=7f4c848d71 raycrawl=870ab2d08c mesh3d=2f73026407 lifecycle=b3d2ebd633 fuzz=7d748bbe36
 const DUR = 150;
 const CARD_MS = 3000;
 const LAUNCH_POOL_BUFS = 20;
 const LAUNCH_POOL_SIDE = 233;
-const BUILD = "979894c390";
+const BUILD = "58ee372958";
 
 var gProbe = 1; // a global, for the scope tests
 
@@ -1052,6 +1052,7 @@ class ProbeView extends WatchUi.View {
             mStep = mResumeAt;
             System.println("#I resume at step " + mStep + " (" + mNames[mStep] + "), build " + BUILD);
         } else {
+            System.println("#I first view updates=" + mUpdates);
             System.println("#I start " + mNames.size() + " steps, DUR " + DUR + ", build " + BUILD);
         }
         mSettle = [];
@@ -3328,7 +3329,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 575) {
+        while (t1 - t0 < DUR && k < 576) {
             k++;
             dc.drawArc(233, 233, 200, Graphics.ARC_CLOCKWISE, 90, 0);
             dc.drawArc(233, 233, 200, Graphics.ARC_CLOCKWISE, 90, 0);
@@ -3416,7 +3417,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 832) {
+        while (t1 - t0 < DUR && k < 833) {
             k++;
             dc.drawPoint(100, 100);
             dc.drawPoint(100, 100);
@@ -3438,7 +3439,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
+        while (t1 - t0 < DUR && k < 622) {
             k++;
             dc.drawText(233, 100, Graphics.FONT_XTINY, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER);
             dc.drawText(233, 100, Graphics.FONT_XTINY, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER);
@@ -3460,7 +3461,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
+        while (t1 - t0 < DUR && k < 622) {
             k++;
             dc.drawText(233, 100, Graphics.FONT_SMALL, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER);
             dc.drawText(233, 100, Graphics.FONT_SMALL, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER);
@@ -3482,7 +3483,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
+        while (t1 - t0 < DUR && k < 622) {
             k++;
             dc.drawText(233, 100, Graphics.FONT_LARGE, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER);
             dc.drawText(233, 100, Graphics.FONT_LARGE, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER);
@@ -3702,7 +3703,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
+        while (t1 - t0 < DUR && k < 622) {
             k++;
             dc.drawText(233, 100, Graphics.FONT_SMALL, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER);
             dc.drawText(233, 100, Graphics.FONT_SMALL, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER);
@@ -3724,7 +3725,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
+        while (t1 - t0 < DUR && k < 622) {
             k++;
             dc.drawText(233, 233, Graphics.FONT_SMALL, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             dc.drawText(233, 233, Graphics.FONT_SMALL, "SCORE 1234", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -5165,7 +5166,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 740) {
+        while (t1 - t0 < DUR && k < 748) {
             k++;
             dc.drawBitmap(100, 100, mBufRef);
             dc.drawBitmap(100, 100, mBufRef);
@@ -5695,7 +5696,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 340) {
+        while (t1 - t0 < DUR && k < 339) {
             k++;
             dc.fillPolygon([[293, 233], [233, 293], [173, 233], [233, 173]]);
             dc.fillPolygon([[293, 233], [233, 293], [173, 233], [233, 173]]);
@@ -7356,7 +7357,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 936) {
+        while (t1 - t0 < DUR && k < 935) {
             k++;
             bd.fillPolygon(pts);
             bd.fillPolygon(pts);
@@ -7444,7 +7445,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 936) {
+        while (t1 - t0 < DUR && k < 935) {
             k++;
             bd.fillPolygon(pts);
             bd.fillPolygon(pts);
@@ -7642,7 +7643,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 936) {
+        while (t1 - t0 < DUR && k < 935) {
             k++;
             bd.fillPolygon(pts);
             bd.fillPolygon(pts);
@@ -8038,7 +8039,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 934) {
+        while (t1 - t0 < DUR && k < 935) {
             k++;
             dc.fillPolygon(pts);
             dc.fillPolygon(pts);
@@ -13172,7 +13173,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 960) {
+        while (t1 - t0 < DUR && k < 961) {
             k++;
             dc.fillPolygon([[463, 233], [233, 463], [3, 233], [233, 3]]);
             dc.fillPolygon([[463, 233], [233, 463], [3, 233], [233, 3]]);
@@ -13428,7 +13429,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1199) {
+        while (t1 - t0 < DUR && k < 1198) {
             k++;
             if (vf != null) { dc.drawAngledText(233, 233, vf, "Score 99", Graphics.TEXT_JUSTIFY_CENTER, 30); }
             if (vf != null) { dc.drawAngledText(233, 233, vf, "Score 99", Graphics.TEXT_JUSTIFY_CENTER, 30); }
@@ -13476,7 +13477,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1199) {
+        while (t1 - t0 < DUR && k < 1198) {
             k++;
             if (vf != null) { dc.drawAngledText(233, 233, vf, "Score 99", Graphics.TEXT_JUSTIFY_CENTER, 30); }
             if (vf != null) { dc.drawAngledText(233, 233, vf, "Score 99", Graphics.TEXT_JUSTIFY_CENTER, 30); }
@@ -14376,7 +14377,7 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1198) {
+        while (t1 - t0 < DUR && k < 1199) {
             k++;
             dc.drawBitmap2(0, 0, ab, { :transform => xf });
             dc.drawBitmap2(0, 0, ab, { :transform => xf });
@@ -14574,7 +14575,7 @@ class ProbeView extends WatchUi.View {
         var tb = [];
         for (var b = 0; b < 20; b++) {
             var t0 = System.getTimer();
-            ring[b % 4] = new [2000];
+            ring[b % 2] = new [2000];
             tb.add(System.getTimer() - t0);
         }
         System.println("#Q gcPauses small8=" + join(ts) + " big2000=" + join(tb));
@@ -16650,6 +16651,7 @@ class ProbeView extends WatchUi.View {
     }
 
     var mLastUpdateMs = 0;
+    var mUpdates = 0;
     var mLitMs = 0;
     // Build 1cbf3bd453 ran its first loop tests several times slower right after launch (bytecode only, drawing unaffected):
     // wait until a busy loop's count stops rising.
@@ -16676,6 +16678,7 @@ class ProbeView extends WatchUi.View {
         var nowMs = System.getTimer();
         if (mLastUpdateMs > 0 && nowMs - mLastUpdateMs > 2000 && mStep >= 0 && !mDone) { System.println("#I gap " + (nowMs - mLastUpdateMs) + " ms before " + mNames[mStep]); }
         mLastUpdateMs = nowMs;
+        mUpdates++;
         if (!mBare) {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
             dc.clear();

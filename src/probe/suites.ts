@@ -1092,7 +1092,7 @@ export function probeSuite(deviceId: string = DEFAULT_DEVICE): ProbeSuite {
         var tb = [];
         for (var b = 0; b < 20; b++) {
             var t0 = System.getTimer();
-            ring[b % 4] = new [2000];
+            ring[b % 2] = new [2000];
             tb.add(System.getTimer() - t0);
         }
         System.println("#Q gcPauses small8=" + join(ts) + " big2000=" + join(tb));`,

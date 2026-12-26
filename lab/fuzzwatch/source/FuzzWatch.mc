@@ -3,14 +3,17 @@ import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.StringUtil;
 import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// 7878 cases: 16 operators x 20 x 20 values, 28 methods x 20, 24 formats x 20.
+// 8833 cases: 16 operators x 20 x 20 values, 28 methods x 20, 24 formats x 20, and 8 smaller grids.
 const FW_VERBOSE = false;
 const FW_START = 0; // calibration resumes after a fatal case
-const FW_TOTAL = 7878;
+const FW_TOTAL = 8833;
 const FW_CHUNK = 64;
 const FW_NV = 20;
 const FW_NB = 6400;
@@ -21,8 +24,15 @@ const FW_NSV = 9;
 const FW_NSC = 16;
 const FW_NSP = 15;
 const FW_SPECS = ["%d", "%5d", "%05d", "%+d", "%i", "%u", "%x", "%X", "%o", "%f", "%.2f", "%.0f", "%8.3f", "%e", "%.3E", "%g", "%G", "%s", "%c", "%-4d", "%%", "x%dy", "%.10f", "%3x"];
-const FW_SKIP = [51, 52, 91, 92, 222, 224, 242, 244, 1200, 1205, 1206, 1220, 1225, 1226, 1240, 1245, 1246, 1260, 1265, 1266, 1280, 1285, 1286, 1300, 1305, 1306, 1320, 1325, 1326, 1340, 1345, 1346, 1360, 1365, 1366, 1380, 1385, 1386, 1400, 1405, 1406, 1600, 1620, 1640, 1660, 1680, 6417, 6437, 6457, 6477, 6497, 6501, 6502, 6517, 6537, 6557, 6577, 6597, 6617, 6637, 6657, 6677, 6683, 6684, 6690, 6697, 6698, 6699, 6717, 6737, 6757, 6777, 6797, 6817, 6837, 6857, 6877, 6897, 6917, 6937, 6951, 6952, 6953, 6954, 6955, 6956, 6957, 6958, 6959, 6971, 6972, 6973, 6974, 6975, 6976, 6977, 6978, 6979, 6991, 6992, 6993, 6994, 6995, 6996, 6997, 6998, 6999, 7011, 7012, 7013, 7014, 7015, 7016, 7017, 7018, 7019, 7031, 7032, 7033, 7034, 7035, 7036, 7037, 7038, 7039, 7051, 7052, 7053, 7054, 7055, 7056, 7057, 7058, 7059, 7071, 7072, 7073, 7074, 7075, 7076, 7077, 7078, 7079, 7091, 7092, 7093, 7094, 7095, 7096, 7097, 7098, 7099, 7111, 7112, 7113, 7114, 7115, 7116, 7117, 7118, 7119, 7131, 7132, 7133, 7134, 7135, 7136, 7137, 7138, 7139, 7151, 7152, 7153, 7154, 7155, 7156, 7157, 7158, 7159, 7171, 7172, 7173, 7174, 7175, 7176, 7177, 7178, 7179, 7191, 7192, 7193, 7194, 7195, 7196, 7197, 7198, 7199, 7211, 7212, 7213, 7214, 7215, 7216, 7217, 7218, 7219, 7231, 7232, 7233, 7234, 7235, 7236, 7237, 7238, 7239, 7251, 7252, 7253, 7254, 7255, 7256, 7257, 7258, 7259, 7271, 7272, 7273, 7274, 7275, 7276, 7277, 7278, 7279, 7291, 7292, 7293, 7294, 7295, 7296, 7297, 7298, 7299, 7300, 7301, 7302, 7303, 7304, 7305, 7306, 7307, 7308, 7309, 7310, 7311, 7312, 7313, 7314, 7315, 7316, 7317, 7318, 7319, 7320, 7321, 7322, 7323, 7324, 7325, 7326, 7327, 7328, 7329, 7330, 7331, 7332, 7333, 7334, 7335, 7336, 7337, 7338, 7339, 7340, 7341, 7342, 7343, 7344, 7345, 7346, 7347, 7348, 7349, 7350, 7351, 7352, 7353, 7354, 7355, 7356, 7357, 7358, 7359, 7360, 7361, 7362, 7363, 7364, 7365, 7366, 7367, 7368, 7369, 7370, 7371, 7372, 7373, 7374, 7375, 7376, 7377, 7378, 7379, 7380, 7381, 7382, 7383, 7384, 7385, 7386, 7387, 7388, 7389, 7390, 7391, 7392, 7393, 7394, 7395, 7396, 7397, 7398, 7399, 7411, 7412, 7413, 7414, 7415, 7416, 7417, 7418, 7419, 7431, 7432, 7433, 7434, 7435, 7436, 7437, 7438, 7439];
-const FW_EXPECT = [-2039641352, -647287190, -264124535, 311695652, -2036414770, -2053759502, 201854534, 1637392113, 1021345844, -515660535, 2060250809, 261104261, 2060199509, -960080198, 277841740, -589420579, -1058509854, -560281694, -1228760501, 1384560314, -1278898526, 835173328, 1544009443, -334105133, 1152848398, -1301666230, -1350711002, -48379480, 2084339317, 1316837526, 262435654, -1149680208, 1851473275, 1082154506, 1362258225, 1368430401, -1970051114, -1938932337, -874713660, 1249799846, 507268325, 948958210, -1558880512, -1359713266, 830735066, -1906889752, 179769045, -1224864321, 188234331, 474013018, -1713537533, -1256142692, -967415612, 1403937569, -913218894, -1673962698, 206537807, 1744466568, -1351862182, -768312727, -757305975, -1556020035, 990529889, 1626289594, -1479011528, -343375685, -569050801, -698851464, -382223439, 1483715788, 830237460, 1238224201, -286031654, 1216457661, 1403430365, -2105348450, -209254265, -906708431, -436820741, -1132887986, 369707314, -1446067625, -551792692, 1658478595, -1535572158, -1540549452, 1988457921, 1910944181, -996415510, -1871285108, 2001340760, -1549609372, 927838598, -1190685439, -1691852049, 496400520, 574591760, -296064427, 1024573165, -1102160850, 1441539064, 1565231382, 2129883084, -1443489166, -285283452, 1572945195, 263141242, 1027657606, -1069610764, -1540928347, 538992699, 332716840, 791447129, 1030504712, -2128831035, -21877793, 1420048763, 1085727820, -833806290, -1913490393, -65200291, 1991252419, 1515380989, 504285885];
+
+// Built only while the fuzz stage runs, so MJ Probe's own tests have the memory. Each character is the gap to the next case to skip.
+function fwSkipped() as Dictionary {
+    var gaps = "T!Ê4Ϟ%!.%!.%!.%!.%!.%!.%!.%!.%!.%!.%!â4444ኡ4444$!/44444444&!&'!!244444444444.!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!,!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!,!!!!!!!!,!!!!!!!!Ϯ".toCharArray();
+    var skipped = {};
+    for (var i = 0, id = -1; i < gaps.size(); i++) { id += gaps[i].toNumber() - 32; skipped.put(id, true); }
+    return skipped;
+}
+function fwExpected() as Array<Number> { return [-2039641352, -1105274668, -264124535, -1048317703, -2036414770, -2053759502, 201854534, 1637392113, 1021345844, -515660535, 2060250809, 261104261, 2060199509, -960080198, 277841740, -589420579, -1058509854, -560281694, -1228760501, 1384560314, -1278898526, 835173328, 1544009443, -334105133, 1152848398, -1301666230, -1350711002, -48379480, 2084339317, 1316837526, 262435654, -1149680208, 1851473275, 1082154506, 1362258225, 1368430401, -1970051114, -1938932337, -874713660, 1249799846, 507268325, 948958210, -1558880512, -1359713266, 830735066, -1906889752, 179769045, -1224864321, 188234331, 474013018, -795618507, 1397240122, -967415612, 1403937569, -913218894, -1673962698, 206537807, 1632464620, -1351862182, -768312727, -757305975, -1556020035, 990529889, 1626289594, -1479011528, -343375685, -569050801, -698851464, -382223439, 1483715788, 830237460, 1238224201, -286031654, 1216457661, 1403430365, -2105348450, -209254265, -906708431, -436820741, -1132887986, 369707314, -1446067625, -551792692, 1658478595, -1535572158, -1540549452, 1988457921, 1910944181, -996415510, -1871285108, 2001340760, -1549609372, 927838598, -1190685439, -1691852049, 496400520, 574591760, -296064427, 1024573165, -1102160850, 1441539064, 1565231382, 2129883084, -1443489166, -285283452, 1572945195, 263141242, 1027657606, -1069610764, -1540928347, 538992699, 332716840, 791447129, 1030504712, -2128831035, -21877793, -1320459359, -1495733170, -534381685, -1481320918, 116895554, 1991252419, 1515380989, 503434271, -511059403, -264776804, -1823088914, -583791573, -855176430, -1408383610, 1943964064, -485325776, 404721974, -809279946, 50097378, 227655672, -845641167, 2100289115, 1430103795]; }
 
 function fwU(x) { return x; }
 
@@ -168,6 +178,352 @@ function fwConv(k, v) {
         return null;
 }
 
+const FW_MORE_SPECS = ["%+08.3e", "%.0e", "%+012.4f", "%.12d", "%+05i", "%08X", "%+08X", "%.0E", "%.2g", "%012g", "%.10G", "%080d", "%.3x", "%05.2f", "%+.0f", "%.20f", "%3.1e", "%+u", "%08.3d", "%.0d", "%.d", "%.e"];
+function fwConverted(text, from, to) { return StringUtil.convertEncodedString(text, {:fromRepresentation => from, :toRepresentation => to}); }
+class FwCompares {
+    var pairs as String = "";
+    function initialize() {}
+    function compare(a, b) { pairs += "(" + a + "," + b + ")"; return a - b; }
+}
+function fwSortTrace(list) { var c = new FwCompares(); list.sort(c); return list + " " + c.pairs; }
+function fwSorted(list) { list.sort(null); return list; }
+function fwUtc(seconds) {
+    var i = Gregorian.utcInfo(new Time.Moment(seconds), Time.FORMAT_SHORT);
+    return i.year + "/" + i.month + "/" + i.day + " " + i.hour + ":" + i.min + ":" + i.sec;
+}
+module FwInitLog {
+    function mark(name as String) as Number { fwStartUpLines.add("init " + name); return name.length(); }
+}
+function FwInitstep(text) as Void { fwStartUpLines.add("" + text); }
+function FwInitsame(value) { return value; }
+
+var FwInitcounter = 5;
+const FwInitWORDS = [1];
+
+module FwInitRead { var a = FwInitLog.mark("Read.a"); const LITERAL = 7; const RUN = FwInitLog.mark("Read.RUN"); var b = FwInitLog.mark("Read.b"); }
+module FwInitWritten { var a = FwInitLog.mark("Written.a"); }
+module FwInitCalled { var a = FwInitLog.mark("Called.a"); function f() { return 1; } }
+module FwInitAsked { var a = FwInitLog.mark("Asked.a"); }
+module FwInitParent {
+    var a = FwInitLog.mark("Parent.a");
+    module Direct { var a = FwInitLog.mark("Parent.Direct.a"); function own() { return a; } function outer() { return FwInitcounter; } }
+}
+module FwInitStore {
+    var total = FwInitLog.mark("Store.total");
+    module Inner { var a = FwInitLog.mark("Store.Inner.a"); module Leaf { function put() { total = 99; } } }
+}
+module FwInitShadow {
+    const EARLY = FwInitWORDS;
+    const FwInitWORDS = [];
+    var FwInitcounter = null;
+    function read() { return FwInitcounter; }
+}
+
+class FwInitMade { static var s = FwInitLog.mark("Made.s"); var i = FwInitLog.mark("Made.i"); function initialize() {} function plain() { return i; } function global() { return FwInitcounter; } }
+class FwInitBase1 { static var b = FwInitLog.mark("Base1.b"); function initialize() {} static function own() { return b; } static function owner() { return self; } }
+class FwInitChild1 extends FwInitBase1 { static var c = FwInitLog.mark("Child1.c"); function initialize() { FwInitBase1.initialize(); } }
+class FwInitBase2 { static var b = FwInitLog.mark("Base2.b"); function initialize() {} }
+class FwInitChild2 extends FwInitBase2 { static var c = FwInitLog.mark("Child2.c"); function initialize() { FwInitBase2.initialize(); } function parents() { return b; } }
+class FwInitBase3 { static var b = FwInitLog.mark("Base3.b"); function initialize() {} }
+class FwInitChild3 extends FwInitBase3 { static var c = FwInitLog.mark("Child3.c"); function initialize() { FwInitBase3.initialize(); } }
+class FwInitTally { function initialize() {} static function bump() { FwInitcounter += 1; } function bumpFromObject() { FwInitcounter += 1; } }
+
+class FwInitRoot {
+    var value = 11;
+    function initialize() {}
+    function step() { return 1; }
+    function mine() { return value; }
+    function peek(o) { return o.value; }
+    function call(o) { return o.step(); }
+    function poke(o) { o.value = 77; }
+}
+class FwInitLeaf extends FwInitRoot {
+    protected var value = 22;
+    function initialize() { FwInitRoot.initialize(); }
+    protected function step() { return 2; }
+}
+class FwInitSibling extends FwInitRoot { function initialize() { FwInitRoot.initialize(); } }
+class FwInitStranger { function initialize() {} function peek(o) { return o.value; } function poke(o) { o.value = 88; } }
+
+class FwInitOpen { var value = FwInitsame(41); function initialize() {} function mine() { return value; } }
+class FwInitFixed extends FwInitOpen { const value = 42; const TEXT = "text"; function initialize() { FwInitOpen.initialize(); } }
+
+function FwInitputValue(o) { o.value = 50; }
+var fwStartUpLines = [];
+var fwStartedUp = false;
+function fwStartUpSteps() as Void {
+            FwInitstep(FwInitRead.LITERAL);
+            FwInitstep(FwInitRead.a);
+            FwInitWritten.a = 3; FwInitstep(FwInitWritten.a);
+            FwInitCalled.f();
+            FwInitstep(FwInitAsked has :a);
+            FwInitstep(FwInitParent.Direct.own());
+            FwInitstep(FwInitParent.Direct.outer());
+            FwInitStore.Inner.Leaf.put(); FwInitstep(FwInitStore.total);
+            FwInitstep(FwInitShadow.read()); FwInitstep(FwInitShadow.EARLY == null);
+
+            var made = new FwInitMade();
+            made.plain();
+            made.global();
+            FwInitstep(FwInitChild1.b);
+            FwInitstep(FwInitBase1.own());
+            FwInitstep(FwInitChild1.owner() == FwInitChild1.owner()); FwInitstep(FwInitChild1.owner() == FwInitBase1.owner()); FwInitstep(FwInitChild1.owner() has :c);
+            var child2 = new FwInitChild2();
+            child2.parents();
+            FwInitstep(FwInitChild3.c);
+            FwInitTally.bump(); FwInitstep(FwInitcounter);
+            new FwInitTally().bumpFromObject(); FwInitstep(FwInitcounter);
+
+            var root = new FwInitRoot(), leaf = new FwInitLeaf(), sibling = new FwInitSibling(), stranger = new FwInitStranger();
+            FwInitstep([leaf.mine(), root.peek(leaf), sibling.peek(leaf), stranger.peek(leaf)]);
+            FwInitstep([root.call(leaf), sibling.call(leaf)]);
+            root.poke(leaf); stranger.poke(leaf); FwInitstep([leaf.mine(), stranger.peek(leaf)]);
+
+            var fixed = new FwInitFixed(); FwInitputValue(fixed); FwInitstep([fixed.value, fixed.mine()]);
+            FwInitstep(fixed.TEXT == fixed.TEXT); FwInitstep(fixed.TEXT == new FwInitFixed().TEXT);
+}
+function fwStartUp(i) {
+    if (!fwStartedUp) { fwStartedUp = true; fwStartUpSteps(); }
+    return i < fwStartUpLines.size() ? fwStartUpLines[i] : "<none>";
+}
+
+function fwGrid0Value(i) {
+        if (i == 0) { return Math.sqrt(fwU(-2.5d)); }
+        if (i == 1) { return Math.pow(fwU(-1.0), fwU(3.14159)); }
+        if (i == 2) { return Math.acos(fwU(2.0d)); }
+        if (i == 3) { return (fwU(1.0e300d) * fwU(1.0e300d) * fwU(0.0d)); }
+        return null;
+}
+function fwGrid0Call(k, v) {
+        if (k == 0) { return v; }
+        if (k == 1) { return v.toNumber(); }
+        if (k == 2) { return v.toLong(); }
+        if (k == 3) { return v.toFloat(); }
+        if (k == 4) { return v.format("%d"); }
+        if (k == 5) { return v.format("%x"); }
+        if (k == 6) { return v.format("%u"); }
+        if (k == 7) { return v.format("%f"); }
+        if (k == 8) { return v.format("%G"); }
+        if (k == 9) { return v.compareTo(1.0); }
+        if (k == 10) { return (1.0).compareTo(v); }
+        if (k == 11) { return fwSorted([1, v, 0]); }
+        return null;
+}
+
+function fwGrid1Value(i) {
+        if (i == 0) { return fwU(3); }
+        if (i == 1) { return fwU(3l); }
+        if (i == 2) { return fwU(0.5); }
+        if (i == 3) { return fwU(0.5d); }
+        if (i == 4) { return fwU(-0.5); }
+        if (i == 5) { return fwU(-2.5d); }
+        if (i == 6) { return fwU(2147483647); }
+        if (i == 7) { return fwU(5000000000l); }
+        return null;
+}
+function fwGrid1Call(k, v) {
+        if (k == 0) { return Math.floor(v); }
+        if (k == 1) { return Math.ceil(v); }
+        if (k == 2) { return Math.round(v); }
+        if (k == 3) { return Math.sqrt(v); }
+        if (k == 4) { return Math.atan(v); }
+        if (k == 5) { return Math.ln(v); }
+        if (k == 6) { return Math.log(v, 2); }
+        if (k == 7) { return Math.pow(2, v); }
+        if (k == 8) { return Math.pow(v, 2); }
+        if (k == 9) { return Math.atan2(v, 2); }
+        if (k == 10) { return Math.atan2(2, v); }
+        if (k == 11) { return Math.toRadians(v); }
+        if (k == 12) { return Math.abs(v); }
+        return null;
+}
+
+function fwGrid2Value(i) {
+        if (i == 0) { return fwU(5.926316); }
+        if (i == 1) { return fwU(-3.990246); }
+        if (i == 2) { return fwU(0.432144); }
+        if (i == 3) { return fwU(0.831532); }
+        if (i == 4) { return fwU(0.87037); }
+        if (i == 5) { return fwU(0.574752); }
+        if (i == 6) { return fwU(0.129889); }
+        if (i == 7) { return fwU(965.921555); }
+        if (i == 8) { return fwU(0.09626); }
+        if (i == 9) { return fwU(123456.789); }
+        return null;
+}
+function fwGrid2Call(k, v) {
+        if (k == 0) { return Math.atan(v).hashCode(); }
+        if (k == 1) { return Math.atan2(v, -1.0).hashCode(); }
+        if (k == 2) { return Math.atan2(v, 260.798587).hashCode(); }
+        if (k == 3) { return Math.atan2(-1.0, v).hashCode(); }
+        if (k == 4) { return Math.sin(v).hashCode(); }
+        if (k == 5) { return Math.cos(v).hashCode(); }
+        if (k == 6) { return Math.tan(v).hashCode(); }
+        if (k == 7) { return Math.asin(v).hashCode(); }
+        if (k == 8) { return Math.acos(v).hashCode(); }
+        if (k == 9) { return Math.ln(v).hashCode(); }
+        if (k == 10) { return Math.sqrt(v).hashCode(); }
+        if (k == 11) { return Math.pow(v, 0.7).hashCode(); }
+        return null;
+}
+
+function fwGrid3Value(i) {
+        if (i == 0) { return fwU("0x1.8p3"); }
+        if (i == 1) { return fwU(" +5"); }
+        if (i == 2) { return fwU("1e400"); }
+        if (i == 3) { return fwU("1e39"); }
+        if (i == 4) { return fwU("1e-50"); }
+        if (i == 5) { return fwU("0x"); }
+        if (i == 6) { return fwU("0x.8"); }
+        if (i == 7) { return fwU("0x1F"); }
+        if (i == 8) { return fwU("-inf"); }
+        if (i == 9) { return fwU("nan"); }
+        if (i == 10) { return fwU("+-5"); }
+        if (i == 11) { return fwU("--5"); }
+        if (i == 12) { return fwU("5 "); }
+        if (i == 13) { return fwU("\t7"); }
+        if (i == 14) { return fwU(".5"); }
+        if (i == 15) { return fwU("5."); }
+        if (i == 16) { return fwU("1e"); }
+        if (i == 17) { return fwU("08"); }
+        if (i == 18) { return fwU("0b11"); }
+        if (i == 19) { return fwU("1_000"); }
+        if (i == 20) { return fwU("2147483648"); }
+        if (i == 21) { return fwU("-2147483649"); }
+        if (i == 22) { return fwU("9223372036854775808"); }
+        if (i == 23) { return fwU("z"); }
+        return null;
+}
+function fwGrid3Call(k, v) {
+        if (k == 0) { return v.toNumber(); }
+        if (k == 1) { return v.toLong(); }
+        if (k == 2) { return v.toFloat(); }
+        if (k == 3) { return v.toDouble(); }
+        if (k == 4) { return v.toNumberWithBase(16); }
+        if (k == 5) { return v.toLongWithBase(0); }
+        if (k == 6) { return v.toNumberWithBase(8); }
+        if (k == 7) { return v.toLongWithBase(36); }
+        return null;
+}
+
+function fwGrid4Value(i) {
+        if (i == 0) { return fwU(-1); }
+        if (i == 1) { return fwU(258); }
+        if (i == 2) { return fwU(2147483647); }
+        if (i == 3) { return fwU(4294967295l); }
+        if (i == 4) { return fwU(-4294967297l); }
+        if (i == 5) { return fwU(9223372036854775807l); }
+        if (i == 6) { return fwU(300.7); }
+        if (i == 7) { return fwU(-2.5); }
+        if (i == 8) { return fwU(3.0e9); }
+        if (i == 9) { return fwU(-3.0e9d); }
+        if (i == 10) { return fwU(1.0e20); }
+        if (i == 11) { return fwU(true); }
+        return null;
+}
+function fwGrid4Call(k, v) {
+        return [0, 0, 0, 0, 0]b.encodeNumber(v, k as Lang.NumberFormat, {:offset => 1, :endianness => Lang.ENDIAN_BIG});
+}
+
+function fwGrid5Value(i) {
+        if (i == 0) { return fwU(1); }
+        return null;
+}
+function fwGrid5Call(k, v) {
+        if (k == 0) { return [200, 1]b.hashCode(); }
+        if (k == 1) { return [1, 2, 3, 4]b.slice(fwU(1.5), 3); }
+        if (k == 2) { return [1, 2, 3, 4].slice(fwU(1.5), 3); }
+        if (k == 3) { return [1]b.add(fwU(256)); }
+        if (k == 4) { return [1]b.add(fwU(-129)); }
+        if (k == 5) { return [1]b.add(fwU(1.5)); }
+        if (k == 6) { return [1]b.addAll(fwU([300])); }
+        if (k == 7) { return [1]b.addAll(fwU(5)); }
+        if (k == 8) { return [1, 2, 3]b.encodeNumber(7, Lang.NUMBER_FORMAT_UINT16, null); }
+        if (k == 9) { return [1, 2, 3]b.encodeNumber(7, Lang.NUMBER_FORMAT_UINT16, {:offset => 1.9}); }
+        if (k == 10) { return [1, 2, 3]b.encodeNumber(7, Lang.NUMBER_FORMAT_UINT16, {:offset => -1}); }
+        if (k == 11) { return [1, 2, 3]b.encodeNumber(7, Lang.NUMBER_FORMAT_UINT16, {:offset => 2}); }
+        if (k == 12) { return [1, 2, 3]b.encodeNumber(7, Lang.NUMBER_FORMAT_UINT16, {:offset => null}); }
+        if (k == 13) { return [1, 2, 3]b.encodeNumber(7, Lang.NUMBER_FORMAT_UINT16, {:offset => -1, :endianness => 9}); }
+        if (k == 14) { return [1, 2]b.decodeNumber(Lang.NUMBER_FORMAT_UINT32, null); }
+        if (k == 15) { return [1, 2]b.decodeNumber(fwU(99), null); }
+        if (k == 16) { return [0]b.encodeNumber(fwU('a'), Lang.NUMBER_FORMAT_UINT8, null); }
+        if (k == 17) { return [0]b.encodeNumber(fwU(null), Lang.NUMBER_FORMAT_UINT8, null); }
+        if (k == 18) { return fwSortTrace([2, 1]); }
+        if (k == 19) { return fwSortTrace([1, 2, 3]); }
+        if (k == 20) { return fwSortTrace([4, 3, 2, 1]); }
+        if (k == 21) { return fwSortTrace([5, 1, 4, 2, 3]); }
+        if (k == 22) { return fwSortTrace([3, 9, 1, 12, 5, 7, 2, 11, 4, 10, 6, 8]); }
+        if (k == 23) { return fwSorted([2, 1.5, 'a', true, 0l, 0.5d]); }
+        if (k == 24) { return fwSorted([2.0, Math.acos(fwU(2.0)), 1.0]); }
+        if (k == 25) { return fwSorted(["b", "a", 1]); }
+        if (k == 26) { return fwSorted([1, "a"]); }
+        if (k == 27) { return fwSorted([null, 2, 1]); }
+        if (k == 28) { return (16777217).compareTo(fwU(16777216.0)); }
+        if (k == 29) { return (16777217).compareTo(fwU(16777216.0d)); }
+        if (k == 30) { return true.compareTo(fwU(false)); }
+        if (k == 31) { return (1).compareTo(fwU(null)); }
+        if (k == 32) { return "a".compareTo(fwU(1)); }
+        if (k == 33) { return "b".compareTo(fwU("abc")); }
+        if (k == 34) { return fwConverted("ab", StringUtil.REPRESENTATION_STRING_BASE64, StringUtil.REPRESENTATION_BYTE_ARRAY); }
+        if (k == 35) { return fwConverted("SGVsbG8", StringUtil.REPRESENTATION_STRING_BASE64, StringUtil.REPRESENTATION_STRING_PLAIN_TEXT); }
+        if (k == 36) { return fwConverted("SGVs bG8=", StringUtil.REPRESENTATION_STRING_BASE64, StringUtil.REPRESENTATION_STRING_PLAIN_TEXT); }
+        if (k == 37) { return fwConverted("_-8=", StringUtil.REPRESENTATION_STRING_BASE64, StringUtil.REPRESENTATION_STRING_HEX); }
+        if (k == 38) { return fwConverted("abc", StringUtil.REPRESENTATION_STRING_HEX, StringUtil.REPRESENTATION_BYTE_ARRAY); }
+        if (k == 39) { return fwConverted("ff", StringUtil.REPRESENTATION_STRING_HEX, StringUtil.REPRESENTATION_STRING_PLAIN_TEXT); }
+        if (k == 40) { return fwConverted([65, 0, 66]b, StringUtil.REPRESENTATION_BYTE_ARRAY, StringUtil.REPRESENTATION_STRING_PLAIN_TEXT); }
+        if (k == 41) { return fwConverted("abc", StringUtil.REPRESENTATION_STRING_PLAIN_TEXT, StringUtil.REPRESENTATION_STRING_PLAIN_TEXT); }
+        if (k == 42) { return StringUtil.utf8ArrayToString([195]); }
+        if (k == 43) { return StringUtil.utf8ArrayToString([65, 0, 66]); }
+        if (k == 44) { return fwUtc(fwU(-1)); }
+        if (k == 45) { return fwUtc(fwU(5000000000l)); }
+        if (k == 46) { return fwUtc(fwU(1.5)); }
+        if (k == 47) { return Gregorian.moment({:year => 2038, :month => 1, :day => 20, :hour => 0, :minute => 0, :second => 0}).value(); }
+        if (k == 48) { return Gregorian.moment({}).value() == Time.today().value(); }
+        if (k == 49) { return Gregorian.duration({:hours => 1.5}).value(); }
+        if (k == 50) { return Gregorian.duration({:seconds => 2.5d}).value(); }
+        if (k == 51) { return Gregorian.duration({:days => 2l}).value(); }
+        if (k == 52) { return Gregorian.duration({:years => 1}).value(); }
+        if (k == 53) { return Gregorian.duration({}).value(); }
+        if (k == 54) { return Gregorian.duration({:minutes => null}).value(); }
+        if (k == 55) { return Gregorian.duration({:days => 30000}).value(); }
+        if (k == 56) { return new Time.Moment(1.5).value(); }
+        if (k == 57) { return new Time.Moment(3).subtract(new Time.Moment(5)).value(); }
+        if (k == 58) { return new Time.Moment(3).compare(new Time.Moment(5)); }
+        if (k == 59) { return new Time.Duration(3).subtract(new Time.Duration(5)).value(); }
+        if (k == 60) { return new Time.Duration(-7).multiply(0.5).value(); }
+        if (k == 61) { return new Time.Duration(3600).divide(1.9).value(); }
+        return null;
+}
+
+function fwGrid6Value(i) {
+        if (i == 0) { return fwU(0); }
+        if (i == 1) { return fwU(-7); }
+        if (i == 2) { return fwU(2147483647); }
+        if (i == 3) { return fwU(5000000000l); }
+        if (i == 4) { return fwU(-1l); }
+        if (i == 5) { return fwU(1234.5); }
+        if (i == 6) { return fwU(-0.0); }
+        if (i == 7) { return fwU(2.5); }
+        if (i == 8) { return fwU(99999.95); }
+        if (i == 9) { return fwU(1.0e-5); }
+        if (i == 10) { return fwU(123456.789d); }
+        if (i == 11) { return fwU(1.0e22d); }
+        if (i == 12) { return Math.sqrt(fwU(-2.5d)); }
+        if (i == 13) { return (fwU(1.0e38) * fwU(100.0)); }
+        return null;
+}
+function fwGrid6Call(k, v) {
+        return v.format(FW_MORE_SPECS[k]);
+}
+
+function fwGrid7Value(i) {
+        return i;
+}
+function fwGrid7Call(k, v) {
+        if (k == 0) { return fwStartUp(v); }
+        return null;
+}
+
 function fwTy(x) as String {
     if (x == null) { return "Null"; }
     if (x instanceof Lang.Number) { return "Number"; }
@@ -208,9 +564,35 @@ function fwCase(id) as String {
             var k = id - FW_FIRST;
             var a = fwShiftVal((k / FW_NSC) % FW_NSV), c = fwCount(k % FW_NSC);
             r = (k / (FW_NSV * FW_NSC) == 0) ? a << c : a >> c;
-        } else {
+        } else if (id < 7878) {
             var k = id - FW_FIRST - FW_NSH;
             r = fwConv(k / FW_NSP, fwSpecial(k % FW_NSP));
+        } else if (id < 7926) {
+            var k = id - 7878;
+            r = fwGrid0Call(k / 4, fwGrid0Value(k % 4));
+        } else if (id < 8030) {
+            var k = id - 7926;
+            r = fwGrid1Call(k / 8, fwGrid1Value(k % 8));
+        } else if (id < 8150) {
+            var k = id - 8030;
+            r = fwGrid2Call(k / 10, fwGrid2Value(k % 10));
+        } else if (id < 8342) {
+            var k = id - 8150;
+            r = fwGrid3Call(k / 24, fwGrid3Value(k % 24));
+        } else if (id < 8426) {
+            var k = id - 8342;
+            r = fwGrid4Call(k / 12, fwGrid4Value(k % 12));
+        } else if (id < 8488) {
+            var k = id - 8426;
+            r = fwGrid5Call(k / 1, fwGrid5Value(k % 1));
+        } else if (id < 8796) {
+            var k = id - 8488;
+            r = fwGrid6Call(k / 14, fwGrid6Value(k % 14));
+        } else if (id < 8833) {
+            var k = id - 8796;
+            r = fwGrid7Call(k / 37, fwGrid7Value(k % 37));
+        } else {
+            r = null;
         }
         return id + " " + fwTy(r) + " " + r;
     } catch (e) {
@@ -237,13 +619,15 @@ class FuzzWatchView extends WatchUi.View {
     var mOnDone = null;
     var mTm = null;
     var mNext = FW_START;
-    var mSkip = {};
+    var mSkip as Dictionary;
+    var mExpect as Array<Number>;
     var mBad = 0;
     var mDone = false;
 
     function initialize() {
         View.initialize();
-        for (var i = 0; i < FW_SKIP.size(); i++) { mSkip.put(FW_SKIP[i], true); }
+        mSkip = fwSkipped();
+        mExpect = fwExpected();
     }
     function onShow() as Void {
         if (mTm == null) {
@@ -269,7 +653,7 @@ class FuzzWatchView extends WatchUi.View {
             if (FW_VERBOSE) { System.println("#Z " + line); } else { h = fwHash(h, line); }
         }
         if (!FW_VERBOSE) {
-            var differs = k < FW_EXPECT.size() && FW_EXPECT[k] != h;
+            var differs = k < mExpect.size() && mExpect[k] != h;
             System.println("#B c=" + k + " d=" + h);
             if (differs) {
                 mBad++;

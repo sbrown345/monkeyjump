@@ -395,6 +395,7 @@ ${CARDS.map((_, i) => `        mC.add(method(:c${i}));`).join("\n")}
             mStep = mResumeAt;
             System.println("#I resume at step " + mStep + " (" + mNames[mStep] + "), build " + BUILD);
         } else {
+            System.println("#I first view updates=" + mUpdates);
             System.println("#I start " + mNames.size() + " steps, DUR " + DUR + ", build " + BUILD);
         }
         mSettle = [];
@@ -610,6 +611,7 @@ ${C}
     }
 
     var mLastUpdateMs = 0;
+    var mUpdates = 0;
     var mLitMs = 0;
     // Build 1cbf3bd453 ran its first loop tests several times slower right after launch (bytecode only, drawing unaffected):
     // wait until a busy loop's count stops rising.
@@ -636,6 +638,7 @@ ${C}
         var nowMs = System.getTimer();
         if (mLastUpdateMs > 0 && nowMs - mLastUpdateMs > 2000 && mStep >= 0 && !mDone) { System.println("#I gap " + (nowMs - mLastUpdateMs) + " ms before " + mNames[mStep]); }
         mLastUpdateMs = nowMs;
+        mUpdates++;
         if (!mBare) {
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
             dc.clear();

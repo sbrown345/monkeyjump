@@ -204,7 +204,8 @@ class LanternView extends WatchUi.View {
             mStride = 0;
         }
         if (mQuest == InHall && mPlayerZ >= 8.9 && mPlayer.abs() <= 1.09) {
-            enterVault();
+            enterRoom(FindKey, LANTERN_VAULT_FACES);
+            System.println("#QUEST vault");
             return;
         }
         if (mQuest == FindKey || mQuest == CarryKey || (mQuest == GateOpen && mPlayer.abs() > 1.05)) {
@@ -222,10 +223,10 @@ class LanternView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    function enterVault() {
-        mQuest = FindKey;
+    function enterRoom(quest, faces) {
+        mQuest = quest;
         mChangingRoom = true;
-        mSceneFaces = LANTERN_VAULT_FACES;
+        mSceneFaces = faces;
         mBaked = false;
         mPlayer = 0.0;
         mPlayerZ = 5.0;
@@ -235,7 +236,6 @@ class LanternView extends WatchUi.View {
         mWalkTimer.stop();
         mDestination = null;
         recenter(false);
-        System.println("#QUEST vault");
     }
 
     function centerView() as Void {
@@ -262,6 +262,9 @@ class LanternView extends WatchUi.View {
             mQuest = GateOpen;
             mGateOpenedAt = System.getTimer();
             System.println("#QUEST gate");
+            WatchUi.requestUpdate();
+        } else if (mQuest == Escaped) {
+            enterRoom(InHall, LANTERN_FACES);
             WatchUi.requestUpdate();
         } else {
             centerView();
@@ -597,10 +600,13 @@ class LanternView extends WatchUi.View {
             }
             if (mQuest == CarryKey) { label = nearGate() ? "START  Open gate" : "Key found"; }
             if (mQuest == GateOpen) { label = "Walk through the gate"; }
-            if (mQuest == Escaped) { label = "Vault unlocked"; }
+            if (mQuest == Escaped) { label = "START  Play again"; }
             if (mFace >= 0) { label = "Recentering..."; }
         }
         dc.setColor(0xffe3b5, Graphics.COLOR_TRANSPARENT);
+        if (mQuest == Escaped) {
+            dc.drawText(233, 350, Graphics.FONT_XTINY, "Vault unlocked", Graphics.TEXT_JUSTIFY_CENTER);
+        }
         dc.drawText(233, 386, Graphics.FONT_XTINY, label, Graphics.TEXT_JUSTIFY_CENTER);
     }
 
@@ -658,7 +664,7 @@ class LanternView extends WatchUi.View {
         if (mChangingRoom || mBackground == null) {
             dc.setColor(0xc1e7cf, 0x122837);
             dc.clear();
-            dc.drawText(233, 208, Graphics.FONT_SMALL, mChangingRoom ? "The Tide Vault" : "Lantern Hall", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 208, Graphics.FONT_SMALL, mQuest != InHall ? "The Tide Vault" : "Lantern Hall", Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
         dc.drawBitmap2(0, 0, mBackground, mScale);
