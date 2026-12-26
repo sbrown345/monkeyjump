@@ -27,7 +27,7 @@ import { probeSuite } from "../src/probe/suites.ts";
 import { codeRows } from "../src/sim/prof.ts";
 import { captureProfile, readProfile } from "../src/tools/prof.ts";
 import { OP, OP_GETFIELDK_PRIM, VM } from "../src/vm/vm.ts";
-import { MMethod } from "../src/vm/values.ts";
+import { type Fn, MMethod, MObj } from "../src/vm/values.ts";
 import { sharedPrg, type SharedApp } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -400,6 +400,22 @@ describe("complications fixture", () => {
     const expected = readFileSync(join(fx("complications"), "expected-garmin.txt"), "utf8").trim().split("\n");
     expect(s.sim.log.map((l) => l.text)).toEqual(expected);
     expect(s.sim.crash).toBeNull();
+  }, 60_000);
+
+  test("a profile's upcoming sleep and wake times are the next ones on the watch's own clock, over a clock change", () => {
+    const s = new Session(prgOf("complications"), {});
+    s.start();
+    const { vm } = s.sim, value = (step: string, field: string) => {
+      s.step(step);
+      const module = vm.nativeModule("Toybox.UserProfile"), profile = (module.members.get(vm.idOf("getProfile")) as Fn).native!(vm, module, []);
+      return new Date((vm.getMember(profile, vm.idOf(field)) as MObj).nat.v * 1000).toISOString();
+    };
+    s.step("state profile.sleepTime 22:30");
+    s.step("state profile.wakeTime 07:00");
+    s.step("state timezone Europe/London");
+    expect(value("state time 2026-03-28T21:00", "upcomingSleepTime")).toBe("2026-03-28T22:30:00.000Z");
+    expect(value("state time 2026-03-28T23:00", "upcomingSleepTime")).toBe("2026-03-29T21:30:00.000Z");
+    expect(value("state time 2026-03-28T23:00", "upcomingWakeTime")).toBe("2026-03-29T06:00:00.000Z");
   }, 60_000);
 
   test("--state and the state step set the watch's state, and a subscribed complication hears of a change", () => {

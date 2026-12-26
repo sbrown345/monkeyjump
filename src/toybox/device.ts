@@ -6,6 +6,7 @@ import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { type VM } from "../vm/vm.ts";
 import { MDict, MDouble, MFloat, MObj, type Value } from "../vm/values.ts";
+import { watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { makeMoment } from "./system.ts";
 
 const GENDER_MALE = 1;
@@ -125,7 +126,13 @@ export function installDevice(vm: VM, sim: Simulator) {
     getProfile: () => {
       made("UserProfile.getProfile");
       const { currentSport: _, sleepTime, wakeTime, ...fields } = sim.watch.profile;
-      return obj("Toybox.UserProfile.Profile", { ...fields, sleepTime: dur(sleepTime!), wakeTime: dur(wakeTime!) });
+      const upcoming = (secondOfDay: number) => {
+        const zone = sim.watch.timezone, now = watchNowS(sim);
+        const today = Math.floor((now + zoneOffsetS(zone, now)) / 86400) * 86400 + secondOfDay;
+        const [first, next] = [today, today + 86400].map((local) => local - zoneOffsetS(zone, local - zoneOffsetS(zone, local)));
+        return makeMoment(vm, first! > now ? first! : next!);
+      };
+      return obj("Toybox.UserProfile.Profile", { ...fields, sleepTime: dur(sleepTime!), wakeTime: dur(wakeTime!), upcomingSleepTime: upcoming(sleepTime!), upcomingWakeTime: upcoming(wakeTime!) });
     },
     getHeartRateZones: () => [...sim.watch.heartRateZones],
     getCurrentSport: () => sim.watch.profile.currentSport!,

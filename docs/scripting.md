@@ -65,7 +65,7 @@ Crashes print in Garmin's format (`Error:`, `Details:`, `Stack:` with file:line)
 | `weather` | `on` / `off` (default on); off is a watch with no weather data | every `Weather` call returns null, and so do the weather complications |
 | `weather.FIELD` | a number for any `CurrentConditions` field, like `weather.temperature -3` | `getCurrentConditions`, the weather complications |
 | `hourly.N.FIELD`, `daily.N.FIELD` | a number for one forecast row (12 hours from the next whole hour, 5 days from today), or `hourly.FIELD` for every row | `getHourlyForecast`, `getDailyForecast`, the forecast and high/low complications |
-| `profile.FIELD` | a number for any `UserProfile.Profile` field (`weight` in g, `height` in cm, step lengths in mm), `sleepTime` / `wakeTime` as `23:15` or seconds, and `currentSport` | `UserProfile.getProfile`, `getCurrentSport`, the VO2 max complications |
+| `profile.FIELD` | a number for any `UserProfile.Profile` field (`weight` in g, `height` in cm, step lengths in mm), `sleepTime` / `wakeTime` as `23:15` or seconds (`upcomingSleepTime` and `upcomingWakeTime` follow from them, the same every day), and `currentSport` | `UserProfile.getProfile`, `getCurrentSport`, the VO2 max complications |
 | `heartRateZones` | six numbers, like `90,110,130,150,170,185` | `UserProfile.getHeartRateZones` |
 | `history.SENSOR` | samples newest first, two minutes apart, as `150,140,120`, a `.csv` or `.txt` file of numbers, or `none`. SENSOR is `heartRate`, `stress`, `bodyBattery`, `temperature`, `elevation`, `pressure` or `oxygenSaturation` | that `SensorHistory.get…History` |
 | `complication.NAME` | any value, for a complication by type number or label without spaces (`complication.sleepScore 80`) | that complication |
