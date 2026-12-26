@@ -68,6 +68,7 @@ export class Run {
 
   readonly peak: Peak;
   readonly pool: FullPool;
+  private readonly probed: string[] = [];
 
   constructor(private readonly target: Target, readonly save: number, private readonly covered?: Uint8Array, fullAt?: string) {
     this.pool = new FullPool(fullAt);
@@ -78,6 +79,7 @@ export class Run {
     this.peak = { ops: 0, callback: "", watchdog: vm.watchdogOpsPerCallback, bytes: 0, memory: this.session.sim.memoryLimit(), pool: 0, poolLimit: profile.graphicsPool ?? 0 };
     for (const step of target.setup) this.apply(step);
     this.check();
+    this.cover();
   }
 
   get over(): boolean {
@@ -126,9 +128,11 @@ export class Run {
   }
 
   private probe(step: string) {
+    this.probed.push(step, "wait 400ms");
     this.apply(step);
     this.apply("wait 400ms");
     this.check();
+    if (this.over) this.steps.push(...this.probed);
   }
 
   private warn(title: string, kind: FailureKind = "warning") {
@@ -184,6 +188,10 @@ export class Run {
     if (!session) throw new Error(`no watch ${to![1]} in this run`);
     const value = resolvePath(session.sim, to ? to[2]! : path);
     return value instanceof MObj ? { $class: value.cls.name } : readable(valueToJson(value));
+  }
+
+  forgetCodeRanInOtherStates() {
+    for (const s of [this.session, ...this.session.peers]) s.sim.vm.codeProfile?.bytecodeUs.fill(0);
   }
 
   private cover(): boolean {

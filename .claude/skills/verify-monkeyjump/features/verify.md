@@ -29,4 +29,5 @@ Preconditions: the doctor passes and `fixtures/verify` and `fixtures/fullpool` a
 
 - `fixtures/verify` is meant to fail. A clean run there means the search is broken.
 - A clean run on another app is a proof only when the search line ends in "no new states are left".
+- `NOT CONFIRMED` in the output is a bug in `mj`: a state it went back to differs from the one the steps give. `test/verify-states.test.ts` compares the two.
 - The time is a budget, so two runs of one seed can stop at different depths. Compare findings, not counts.

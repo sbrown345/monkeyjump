@@ -69,6 +69,38 @@ test("an app that stops drawing is reported and doesn't fail the run", async () 
   expect(r.ok).toBe(true);
 });
 
+test("the same seed gives the same report", async () => {
+  const once = async () => {
+    const { wallMs: _, ...r } = await verify({ prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 1, secs: HUNG_SECS, depth: 2, walkLength: 15, maxWalks: 6 });
+    return r;
+  };
+  expect(await once()).toEqual(await once());
+});
+
+test("a rule that only the last checks of a walk break is confirmed with their steps", async () => {
+  const specFile = join(mkdtempSync(join(tmpdir(), "mj-verify-")), "spec.ts");
+  writeFileSync(specFile, `export default { invariants: { "the dial stays at 0": (read) => read("view.mDial") === 0 } };`);
+  const r = await run({ actions: ["wait 100ms"], specFile, depth: 0, walkLength: 1, maxWalks: 1 });
+  expect(r.findings).toMatchObject([{ kind: "invariant", steps: ["press up"], reproduced: true }]);
+});
+
+test("a failure that playing from launch doesn't show is marked as not confirmed", () => {
+  const specFile = join(mkdtempSync(join(tmpdir(), "mj-verify-")), "spec.ts"), out = join(tmpdir(), "mj-verify-unconfirmed.json");
+  writeFileSync(specFile, `let asked = 0; export default { invariants: { "fails once": () => ++asked !== 3 } };`);
+  const { stdout } = Bun.spawnSync(["bun", CLI, "verify", prg, "--spec", specFile, "--actions", "press up", "--secs", String(HUNG_SECS), "--walk", "0", "--jobs", "1", "--out", out]);
+  expect(stdout.toString()).toContain("NOT CONFIRMED  invariant  fails once");
+  expect(stdout.toString()).toContain("0 invariant");
+  expect(stdout.toString()).toContain("1 not confirmed");
+});
+
+test("the output names what mj couldn't save", () => {
+  const specFile = join(mkdtempSync(join(tmpdir(), "mj-verify-")), "spec.ts"), out = join(tmpdir(), "mj-verify-unsaved.json");
+  writeFileSync(specFile, `export default { setup: "wait 500ms; watch view.mDial" };`);
+  const r = Bun.spawnSync(["bun", CLI, "verify", prg, "--spec", specFile, "--actions", "press up", "--secs", String(HUNG_SECS), "--walk", "0", "--jobs", "1", "--out", out]);
+  expect(r.stdout.toString()).toMatch(/search: 4 states .*no new states are left/);
+  expect(r.stdout.toString()).toMatch(/couldn't save \d+ states.*Debugger/);
+});
+
 test("--full-pool finds the callback that doesn't survive a full graphics pool, and its script shows it again", async () => {
   const full = sharedPrg("fixtures/fullpool");
   const r = await verify({ prg: full, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["press enter", "wait 100ms"], depth: 2, walkLength: 0, fullPool: true });
