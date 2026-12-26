@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { generated } from "../demos/tinker/build.ts";
 import { PRELUDE } from "../demos/tinker/companion/api.ts";
+import { type Said, spoken } from "../demos/tinker/companion/voice.ts";
 import { compile, ScriptError } from "../demos/tinker/companion/compile.ts";
 import { Session } from "../src/session.ts";
 import { sharedPrg } from "./fixtures.ts";
@@ -145,6 +146,15 @@ describe("Tinker's own functions", () => {
     onWatch().session.run("state heartRate 71; state altitude 120; state location 51.5,-0.1; state gps on; heading 1.5708; wait 2s");
     const [said] = onWatch().run(`setInterval(() => { place(); }, 200); setTimeout(() => { const p = place(); console.log(heart(), Math.round(altitude()), Math.round(compass()), p.lat.toFixed(1), p.lon.toFixed(1), Math.round(distance(p, { lat: p.lat + 0.001, lon: p.lon })), activity().goal > 0, tilt().z.toFixed(0), history("heart", 5).length); }, 1500);`, "wait 3s");
     expect(said).toBe("71 120 90 51.5 -0.1 111 true -1 5");
+  });
+
+  test("speak() says on the watch what the compiler's rules say", () => {
+    const parts: Said[] = [0, 7, 10, 19, 20, 21, 99, 100, 101, 120, 342, 1000, 1005, 1100, 21_013, 100_000, 999_999, -4, 2.5, 0.04, -0.04, -12.96, 99.95, { seconds: 0 }, { seconds: 1 }, { seconds: 95 }, { seconds: 3600 }, { seconds: 7384 }, { clock: 0 }, { clock: 605 }, { clock: 720 }, { clock: 1361 }, "time's up", "breathe in"];
+    const written = (p: Said) => (typeof p === "object" ? `{ ${Object.entries(p).map(([k, v]) => `${k}: ${v}`).join()} }` : JSON.stringify(p));
+    expect(onWatch().run(parts.map((p) => `speak(${written(p)});`).join("\n"))).toEqual(parts.map((p) => `says ${spoken([p]).join(" ")}`));
+    expect(onWatch().run(`speak("round", 3, "of", 8);`)).toEqual(["says round three of eight"]);
+    expect(onWatch().run("speak(1000000);")).toEqual(["line 1: speak() says numbers up to 999999"]);
+    expect(onWatch().run("speak({ clock: 1440 });")[0]).toContain("from 0 to 1439");
   });
 
   test("a program made for another version is refused, and the store has every app", () => {

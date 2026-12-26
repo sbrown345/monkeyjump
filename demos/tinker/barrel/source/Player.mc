@@ -276,6 +276,7 @@ module Tinker {
 
         function tap(x as Number, y as Number) as Boolean {
             if (error != null) { return false; }
+            if (host.tapped(x, y)) { WatchUi.requestUpdate(); return true; }
             if (answer(mNatives.widgets.tap(x, y)) || answer(mNatives.tapCell(x, y))) { return true; }
             return send("onTap", [x, y]);
         }
@@ -298,6 +299,7 @@ module Tinker {
                 dc.drawText(wide / 2, tall / 2, Graphics.FONT_MEDIUM, "…", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             }
             if (error != null) { drawError(dc, wide, tall); return; }
+            host.drawOver(dc);
             var words = mToast;
             if (words == null) { return; }
             if (System.getTimer() >= mToastEnds) { mToast = null; return; }

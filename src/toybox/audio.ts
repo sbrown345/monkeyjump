@@ -30,6 +30,7 @@ export interface AudioFormat {
 export interface DynamicClip {
   format: AudioFormat | null;
   parts: Uint8Array[];
+  streamed?: true;
 }
 
 interface Hooks {
@@ -255,7 +256,7 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
       if (format?.codec === CODEC.OPUS) opusGap("StreamingAudioSource with CODEC_OPUS");
       const size = get(o, "bufferSize");
       if (typeof size !== "number") warnOnce("stream-buffer", `StreamingAudioSource: no :bufferSize, so mj uses ${DEFAULT_STREAM_BUFFER} bytes; the watch's default isn't measured`);
-      (self as MObj).nat = { stream: { format, size: typeof size === "number" && size > 0 ? size : DEFAULT_STREAM_BUFFER, buffered: 0, ended: false, asked: false, head: 0, headPlayed: 0, dry: false, clip: { format, parts: [] } as DynamicClip } };
+      (self as MObj).nat = { stream: { format, size: typeof size === "number" && size > 0 ? size : DEFAULT_STREAM_BUFFER, buffered: 0, ended: false, asked: false, head: 0, headPlayed: 0, dry: false, clip: { format, parts: [], streamed: true } as DynamicClip } };
       return null;
     },
     getBufferSize: (_vm, self) => streamOf(self).size,

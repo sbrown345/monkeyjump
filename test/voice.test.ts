@@ -9,6 +9,7 @@ import { Session } from "../src/session.ts";
 import { linkOptions } from "../src/sim/phone.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { encodeWav } from "../src/sim/sound.ts";
+import { Speaker } from "../src/web/speaker.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 let PRG = "";
@@ -52,6 +53,29 @@ describe("voice fixture: LTE, microphone, streamed audio", () => {
     const heardMs = windows.reduce((n, w) => n + Number(w[7]), 0) / 16;
     expect(heardMs).toBeGreaterThanOrEqual(1200);
     expect(heardMs).toBeLessThan(1220);
+  });
+
+  test("a web page plays the whole stream, each piece from where the last one ends", () => {
+    const played: { atS: number; lengthS: number }[] = [], page = { nowS: 0 };
+    class Node { gain = {}; buffer: { duration: number } | null = null; connect() {} stop() {} start(atS: number) { played.push({ atS, lengthS: this.buffer!.duration }); } }
+    class Context { state = "running"; destination = {}; get currentTime() { return page.nowS; } createBufferSource() { return new Node(); } createBuffer(_: number, n: number, rate: number) { return { duration: n / rate, copyToChannel() {} }; } }
+    const real = { AudioContext: globalThis.AudioContext, GainNode: globalThis.GainNode };
+    Object.assign(globalThis, { AudioContext: Context, GainNode: Node });
+    try {
+      const s = new Session(PRG, { ...linkOptions({ web: join(tmp, "routes.json"), lte: true }), mic: join(tmp, "mic.wav") }), speaker = new Speaker();
+      speaker.wake();
+      s.start();
+      for (let ms = 0; ms < 14_000 && !s.sim.log.some((l) => l.text === "state 0"); ms += 40) {
+        s.sim.runFor(40);
+        page.nowS = ms / 1000;
+        speaker.play(s.sim);
+      }
+    } finally {
+      Object.assign(globalThis, real);
+    }
+    expect(played.length).toBeGreaterThan(1);
+    expect(played.reduce((n, p) => n + p.lengthS, 0)).toBeCloseTo(1, 3);
+    for (const [i, p] of played.slice(1).entries()) expect(p.atS).toBeCloseTo(played[i]!.atS + played[i]!.lengthS, 6);
   });
 
   test("the stream plays for as long as its PCM lasts", () => {

@@ -145,6 +145,7 @@ export const MANY: Native[] = [
   many("sun", 0, 0, T.OBJECT | NULL, "sun(): { rise, set } in minutes after midnight, or null"),
   many("history", 1, 2, LIST, "history(kind, count = 60): what the watch recorded, oldest first. \"heart\", \"stress\", \"body battery\", \"altitude\", \"pressure\" or \"temperature\""),
   many("tick", 3, 3, NULL, "tick(title, items, onDone): the watch's own list with tick boxes, to choose several. An item is a text, or { text, note, done }: done is whether it starts ticked. Back closes it and calls onDone(list), with true or false for each item"),
+  many("speak", 1, 8, NULL, "speak(...parts): says words aloud, such as speak(\"round\", 3, \"of\", 8). A part is one of the texts in the list below, a number, { seconds: 95 } for \"one minute thirty five seconds\", or { clock: 605 }, minutes after midnight, for \"ten oh five\". A new speak() cuts off the last one, so say it all in one call. Each time the app opens the voice is off until the owner taps the speaker at the top, so show the same thing on the screen"),
 ];
 
 // For test() and always(), which run in companion/check.ts and never reach a watch. So they aren't part of LANGUAGE.
@@ -159,6 +160,7 @@ export const TESTING: Native[] = ([
   ["wait", 1, 1, NULL, "wait(seconds): time goes by, with its timers and alarms"],
   ["reopen", 0, 1, NULL, "reopen(seconds = 0): closes the app, and opens it again after so long, with what it saved"],
   ["pretend", 1, 1, NULL, "pretend({ heart: 120, steps: 9000, random: [2, 0], time: \"2026-12-25 08:00\" }): what the watch says from now on. Also battery, activity, tilt, compass, place, altitude, pressure, weather, sun and history. random is what the next random() calls give"],
+  ["hear", 1, 8, NULL, "hear(...parts): what speak() said last, with the same parts as speak(). The voice counts as on in a test"],
   ["see", 1, 1, NULL, "see(text): the text is on the screen, or further down its list"],
   ["notSee", 1, 1, NULL, "notSee(text): it isn't"],
   ["expect", 3, 3, NULL, "expect(what, value, wanted): two values are the same. what names the value in plain words, such as \"the best score\""],

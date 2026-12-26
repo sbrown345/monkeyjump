@@ -1,4 +1,5 @@
 import { CONSTANTS, EVENT_TYPES, EVENTS, type EventName, LANGUAGE, MANY, type Native, ONE, type Op, OPS, PRELUDE, T, TESTING } from "./api.ts";
+import { unknownWord } from "./voice.ts";
 import { type Expr, type Fn, parse, type Pattern, ScriptError, type Stmt } from "./parse.ts";
 
 export type Constant = number | string | boolean | null | Constant[] | { f: number };
@@ -14,6 +15,8 @@ export interface Program {
   size: number;
   fns: number[];
   on: Partial<Record<EventName, number>>;
+  // It calls speak(), so the watch offers a switch for the voice as it opens.
+  speaks?: true;
 }
 
 export interface Compiled { program: Program; lines: number[]; listing: string[]; about: string; globals: [from: number, to: number] }
@@ -564,6 +567,7 @@ class Compiler {
     return own;
   }
 
+  private speaks = false;
   private literal(e: Expr): number | undefined {
     switch (e.kind) {
       case "number": return e.value;
@@ -1056,6 +1060,11 @@ class Compiler {
     const shown = method ? native.name.slice(1) : native.name, extra = method ? 1 : 0;
     if (native.name === "console.log" && args.length > 1) args.splice(0, args.length, { kind: "template", texts: args.map((_, i) => (i ? " " : "")).concat(""), values: [...args], line: e.line });
     if (["String", "Number", "parseInt"].includes(native.name)) args.splice(1);
+    if (native.name === "speak" || native.name === "hear") for (const a of args) {
+      const wrong = a.kind === "string" && unknownWord(a.value);
+      if (wrong) this.fail(wrong, a);
+    }
+    if (native.name === "speak") this.speaks = true;
     if (native.name === "color" || native.name === "clear") args.splice(0, 1, ...args.slice(0, 1).map((a) => this.tinted(a)));
     if (native.name === "grid" && args[2]?.kind === "array") args[2] = { ...args[2], items: args[2].items.map((i) => ({ ...i, value: this.tinted(i.value) })) };
     if (args.length < native.least || args.length > native.most) this.fail(`${shown}() takes ${native.least === native.most ? native.least - extra : `${native.least - extra} to ${native.most - extra}`} value${native.most - extra === 1 ? "" : "s"}, and here it gets ${args.length - extra}${native.help ? `. ${native.help}` : ""}`, e);
@@ -1340,7 +1349,7 @@ class Compiler {
     if (index > MAX_SECOND || code.length > MAX_SECOND) this.fail(`this program is too big: it needs ${code.length} instructions and ${index} values, and the most is ${MAX_SECOND} of each`);
     const name = this.about.name ?? fallbackName, icon = this.about.icon ?? DEFAULT_ICON;
     const width = Math.max(...icon.map((row) => row.length));
-    const program: Program = { v: LANGUAGE, id: idFor(name), name, color: this.about.color ?? DEFAULT_COLOR, icon: [width, ...icon.map((row) => [...row.padEnd(width, ".")].reduce((bits, c) => bits * 2 + (c === "." || c === " " ? 0 : 1), 0))], code, slots, size: index, fns, on };
+    const program: Program = { v: LANGUAGE, id: idFor(name), name, color: this.about.color ?? DEFAULT_COLOR, icon: [width, ...icon.map((row) => [...row.padEnd(width, ".")].reduce((bits, c) => bits * 2 + (c === "." || c === " " ? 0 : 1), 0))], code, slots, size: index, fns, on, ...(this.speaks && { speaks: true as const }) };
     return { program, lines: this.code.map((i) => i.line), listing, about: this.about.about ?? "", globals };
   }
 

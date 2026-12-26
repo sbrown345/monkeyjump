@@ -19,6 +19,14 @@ class DeskHost extends Tinker.Host {
     }
     function log(text as String) as Void { mDesk.tell({ "say" => "log", "id" => mId, "text" => text }); }
     function stopped(text as String, at as Number) as Void { mDesk.tell({ "say" => "stopped", "id" => mId, "text" => text, "at" => at }); }
+    // Tinker has no recorded voice of its own, so it shows the words.
+    function speak(words as Array<String>) as String? {
+        var line = "";
+        for (var i = 0; i < words.size(); i++) { line += (i > 0 ? " " : "") + words[i]; }
+        log("says " + line);
+        if (WatchUi has :showToast) { WatchUi.showToast(line, null); }
+        return null;
+    }
     function sense(name as String, values as Array) as Object? { return mSense.read(name, values); }
     function closed() as Void {
         mSense.stop();

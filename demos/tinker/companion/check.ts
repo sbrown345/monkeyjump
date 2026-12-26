@@ -116,17 +116,25 @@ function runTest(made: Compiled, index: number): TestResult {
     const test = watch.state.tests[index]!;
     ({ name } = test);
     was = keyOf(watch.state, made.globals);
-    const { act } = watch;
+    const { act, update } = watch;
+    let acting = false;
+    watch.update = () => {
+      if (!acting) own();
+      update.call(watch);
+      if (!acting) was = keyOf(watch.state, made.globals);
+    };
     watch.act = (what) => {
       own();
       teller.did(inEnglish(what));
+      acting = true;
       act.call(watch, what);
+      acting = false;
       was = keyOf(watch.state, made.globals);
     };
     watch.onSee = (what) => {
       own();
       was = keyOf(watch.state, made.globals);
-      teller.saw("sees" in what ? `the screen shows "${what.sees}"` : "misses" in what ? `the screen doesn't show "${what.misses}"` : `${what.finds} is ${what.value}`);
+      teller.saw("sees" in what ? `the screen shows "${what.sees}"` : "misses" in what ? `the screen doesn't show "${what.misses}"` : "hears" in what ? `it says "${what.hears}"` : `${what.finds} is ${what.value}`);
     };
     watch.checkRules();
     watch.vm.run(test.run, []);

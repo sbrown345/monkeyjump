@@ -1,5 +1,6 @@
 import tally from "../apps/lists/tally.js" with { type: "text" };
 import { CONSTANTS, MANY, type Native, ONE, PRELUDE, TESTING } from "./api.ts";
+import { WORDS } from "./voice.ts";
 import { NEW_APP } from "./new-app.ts";
 
 export interface Screen { name: string; width: number; height: number; round: boolean }
@@ -53,6 +54,8 @@ ${from("keeper").map(line).join("\n")}
 ## Functions of the watch
 
 ${own.map(line).join("\n")}
+
+The texts speak() knows, besides numbers: ${Object.entries(WORDS).filter(([k]) => k !== "numbers").map(([, words]) => words.map((w) => `"${w}"`).join(", ")).join(", ")}.
 
 Colours: "#rrggbb" or ${kind(0, 12)}. Text sizes: ${kind(12, 17)}. Alignment: ${kind(17, 20)}.
 

@@ -230,6 +230,24 @@ test("e", () => { press("Alarm"); reopen(600); see("tea rang"); });`);
     expect(report.tests.map((t) => t.steps)[3]).toBe('Press "Alarm", then wait 299 seconds. The screen doesn\'t show "tea rang". Wait 1 second. The screen shows "tea rang".');
   });
 
+  test("what draw() changes isn't told as the test's doing", () => {
+    const report = check(`let shown = 0; function draw() { shown = second(); card("Clock", shown); refresh(1000); } function second() { return Math.floor(now() / 1000) % 7; } test("a", () => { wait(3); see("Clock"); });`);
+    expect(report.tests[0]!.steps).toBe("Wait 3 seconds. The screen shows \"Clock\".");
+  });
+
+  test("what an app says can be tested, and a word the voice lacks is refused", () => {
+    const report = check(`let n = 0;
+function draw() { card("Round", n); buttons(["Next"], () => { n += 1; speak("round", n, "of", 8); }); }
+test("It says the round", () => { press("Next"); press("Next"); hear("round", 2, "of", 8); });
+test("It says another", () => { press("Next"); hear("round", 2); });`);
+    expect(report.tests[0]!.steps).toBe('Press "Next" twice. It says "round two of eight".');
+    expect(mistakes(report)).toContain('the app should have said "round two", and last said "round one of eight"');
+    expect(() => compile(`speak("abracadabra");`)).toThrow(`speak() doesn't know "abracadabra"`);
+    expect(mistakes(check(`const words = ["go", "abracadabra"]; function draw() { buttons(["A"], () => speak(words[1])); } test("a", () => { press("A"); see("A"); });`))).toContain("abracadabra");
+    expect(compile(`speak("go");`).program.speaks).toBe(true);
+    expect(compile(`beep(1);`).program).not.toHaveProperty("speaks");
+  });
+
   test("words that belong to tests are refused elsewhere, and an app may have its own test()", () => {
     expect(() => compile(`function draw() { press("a"); }`)).toThrow("press() only works inside test()");
     expect(() => compile(`function draw() { test("a", () => {}); }`)).toThrow("top level");

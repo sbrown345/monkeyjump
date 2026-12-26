@@ -723,6 +723,11 @@ module Tinker {
             if (Attention has :playTone && Attention has :ToneProfile && hz > 0 && ms > 0) { Attention.playTone({ :toneProfile => [new Attention.ToneProfile(hz, ms > 3000 ? 3000 : ms)] }); }
             return null;
         }
+        function manySpeak(r as Array, at as Number, n as Number) as Object? {
+            var speech = new Speech(r.slice(at, at + n)), wrong = speech.wrong;
+            if (wrong == null) { wrong = player().host.speak(speech.words); }
+            return wrong == null ? null : fail(wrong);
+        }
         function manyAskNumber(r as Array, at as Number, n as Number) as Object? {
             if (!numbers(r, at + 1, 3, "askNumber")) { return null; }
             showNumber(player(), text(r[at]), r[at + 1] as Numeric, r[at + 2] as Numeric, r[at + 3] as Numeric, n > 5 ? number(r[at + 5], "askNumber") : 1, func(r[at + 4], "askNumber"));

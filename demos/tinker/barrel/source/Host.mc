@@ -1,4 +1,5 @@
 import Toybox.Application;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 
@@ -65,6 +66,11 @@ module Tinker {
         // Answers tilt(), compass(), place(), altitude(), pressure(), weather(), sun() and history(), which need
         // permissions that not every app wants to ask for. :none stops the program with a message.
         function sense(name as String, values as Array) as Object? { return :none; }
+        // Says the words of speak() (companion/voice.ts lists them), or returns why it can't.
+        function speak(words as Array<String>) as String? { return "speak(): the app around this one has no voice"; }
+        // Draws over the program, such as a switch for the voice, and takes the taps that are for it.
+        function drawOver(dc as Graphics.Dc) as Void {}
+        function tapped(x as Number, y as Number) as Boolean { return false; }
         function log(text as String) as Void { System.println(text); }
         // `at` is the instruction it stopped at, or -1.
         function stopped(text as String, at as Number) as Void { System.println("stopped at " + at + ": " + text); }

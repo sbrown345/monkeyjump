@@ -1,4 +1,5 @@
 import { pastEdge, type Screen, textPastEdge } from "./edges.ts";
+import { type Said, spoken, Unsaid } from "./voice.ts";
 import { type EventName, MANY, type Native, ONE, TESTING } from "./api.ts";
 import type { Program } from "./compile.ts";
 import { DRAW_STEPS, Float, float, Func, isNumber, isObj, keyOf, keysOf, MOST_ITEMS, MOST_TEXT, type NativeFn, type Obj, plain, same, show, Stop, text, toInt, truth, type Value, Vm } from "./vm.ts";
@@ -73,6 +74,7 @@ export interface State {
   alarms: Map<string, number>;
   alarmTimers: Map<string, number>;
   logs: string[];
+  said: string;
   tests: { name: string; run: Func }[];
   rules: { name: string; holds: Func }[];
 }
@@ -138,6 +140,19 @@ const num = (v: Value | undefined, name: string) => plain(numberOf(v, name));
 const whole = (v: Value | undefined, name: string) => toInt(num(v, name));
 const funcOf = (v: Value | undefined, name: string): Func | null => { if (v === null || v === undefined || v instanceof Func) return v ?? null; throw new Stop(`${name}() needs a function, and got ${text(v)}`); };
 const room = (size: number) => { if (size > MOST_ITEMS) throw new Stop(`a list holds ${MOST_ITEMS} items at most`); };
+function aloud(parts: Value[]): string {
+  try {
+    return spoken(parts.map((v) => {
+      if (isNumber(v)) return plain(v);
+      if (typeof v === "string") return v;
+      const field = isObj(v) ? (["seconds", "clock"] as const).find((k) => typeof v.get(k) === "number") : undefined;
+      if (!field) throw new Unsaid("speak() takes texts, numbers, { seconds } and { clock }");
+      return { [field]: (v as Obj).get(field) } as Said;
+    })).join(" ");
+  } catch (e) {
+    throw e instanceof Unsaid ? new Stop(e.message) : e;
+  }
+}
 const textRoom = (s: string) => { if (s.length > MOST_TEXT) throw new Stop(`a text holds ${MOST_TEXT} characters at most`); return s; };
 const kindOf = (v: Value) => (v === null ? "undefined" : typeof v === "string" ? "string" : typeof v === "boolean" ? "boolean" : v instanceof Func ? "function" : isNumber(v) ? "number" : "object");
 const copyOf = (v: Value): Value => (Array.isArray(v) || isObj(v) ? (Array.isArray(v) ? v.map(copyOf) : new Map(keysOf(v).map((k) => [keyOf(k), copyOf(v.get(keyOf(k)) ?? null)]))) : v);
@@ -166,7 +181,7 @@ export class Watch {
   readonly screen: Screen;
   s: State;
   onDo: (what: Do) => void = () => {};
-  onSee: (what: { sees: string } | { misses: string } | { finds: string; value: string }) => void = () => {};
+  onSee: (what: { sees: string } | { misses: string } | { hears: string } | { finds: string; value: string }) => void = () => {};
   // A search rather than a test: a moment passes before each press, as with a finger, and a long wait skips what a fast
   // timer would do all night. It also minds what the round edge cuts off.
   exploring = false;
@@ -185,7 +200,7 @@ export class Watch {
     this.s = {
       slots: this.vm.slots, ms: 60_000, epochMs: MONDAY_MORNING_MS, random: 1, nextRandom: [], sensors: new Map([...allSensors(), ...(sensors ?? [])]), saved: cloned(saved ?? new Map()),
       closed: true, leaving: false, frame: emptyFrame(), layers: [newLayer(null)], dialogs: [], timers: [], nextTimer: 1, refreshing: false, saving: false, toast: null,
-      kept: null, today: null, fresh: null, day: 0, alarms: new Map(), alarmTimers: new Map(), logs: [], tests: [], rules: [],
+      kept: null, today: null, fresh: null, day: 0, alarms: new Map(), alarmTimers: new Map(), logs: [], said: "", tests: [], rules: [],
     };
   }
 
@@ -267,7 +282,7 @@ export class Watch {
     this.update();
   }
 
-  private update() {
+  update() {
     const { s } = this;
     for (let again = true; again && !s.closed && !s.dialogs.length;) {
       s.refreshing = false;
@@ -850,6 +865,7 @@ export class Watch {
       "console.log": ([v = null]) => { this.s.logs.push(text(v)); if (this.s.logs.length > MOST_LOGS) this.s.logs.shift(); return null; },
       vibrate: ([v]) => { if (Array.isArray(v)) v.slice(0, 8).forEach((ms) => whole(ms, "vibrate")); else whole(v, "vibrate"); return null; },
       beep: ([v]) => { whole(v, "beep"); return null; }, tone: ([hz, ms]) => { whole(hz, "tone"); whole(ms, "tone"); return null; }, light: () => null, host: () => null,
+      speak: (parts) => { this.s.said = aloud(parts); return null; },
 
       setInterval: timer("setInterval", true), setTimeout: timer("setTimeout", false), clearInterval: ([v]) => { if (typeof v === "number") this.forget(v); return null; },
       refresh: ([v]) => { const ms = whole(v, "refresh"); if (!this.s.refreshing) { this.s.refreshing = true; this.timed("draw", ms, false); } return null; },
@@ -908,6 +924,12 @@ export class Watch {
       pretend: ([v = null]) => { if (!isObj(v)) throw new Stop("pretend() takes an object, such as pretend({ heart: 120 })"); return act({ do: "pretend", that: copyOf(v) as Obj }); },
       see: ([v = null]) => { this.update(); const words = text(v); if (!this.shows(words)) throw new Stop(`"${words}" isn't on the screen. ${this.seen()}`); this.onSee({ sees: words }); return null; },
       notSee: ([v = null]) => { this.update(); const words = text(v); if (this.shows(words)) throw new Stop(`"${words}" is on the screen, and shouldn't be. ${this.seen()}`); this.onSee({ misses: words }); return null; },
+      hear: (parts) => {
+        const wanted = aloud(parts);
+        if (this.s.said !== wanted) throw new Stop(`the app should have said "${wanted}", and ${this.s.said ? `last said "${this.s.said}"` : "said nothing"}`);
+        this.onSee({ hears: wanted });
+        return null;
+      },
       expect: ([what = null, got = null, wanted = null]) => {
         if (JSON.stringify(comparable(got)) !== JSON.stringify(comparable(wanted))) throw new Stop(`${text(what)} should be ${show(wanted)}, and is ${show(got)}`);
         this.onSee({ finds: text(what), value: show(wanted) });
