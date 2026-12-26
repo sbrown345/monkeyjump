@@ -1,6 +1,6 @@
 import type { Session } from "../session.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MSym } from "../vm/values.ts";
+import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MSym } from "../vm/values.ts";
 
 // Two runs with the same key are explored once. Watch time, timer phase, the random seed and pixels
 // stay out of it: with them in, an app with a clock would never reach the same state twice.
@@ -21,6 +21,7 @@ function describe(sim: Simulator): string {
     if (v instanceof MChar) return void out.push(`c:${v.c}`);
     if (v instanceof MSym) return void out.push(`y:${v.id}`);
     if (v instanceof MClass || v instanceof MModule) return void out.push(v.path);
+    if (v instanceof MStaticSelf) return void out.push(v.cls.path);
     if (isFn(v)) return void out.push(`${v.owner?.name}.${v.name}`);
     const before = seen.get(v);
     if (before !== undefined) return void out.push(`#${before}`);
@@ -42,7 +43,7 @@ function describe(sim: Simulator): string {
   };
   const { vm } = sim;
   for (const owner of [...vm.moduleByOffset.values(), ...vm.classByOffset.values()]) {
-    for (const [k, v] of owner.members) if (!isFn(v)) list(`${owner.path}.${vm.symName(k)}`, [v]);
+    for (const [k, v] of owner instanceof MClass ? owner.variables() : owner.members) if (!isFn(v)) list(`${owner.path}.${vm.symName(k)}`, [v]);
   }
   visit([sim.exited, sim.sleeping, sim.touchEnabled, sim.shown, sim.app, sim.views, sim.storage, sim.sensor.listener?.cb, sim.audio.playing?.id, sim.audio.handler]);
   visit(sim.timers.map((t) => [t.cb, t.periodUs, t.repeat]));

@@ -18,7 +18,7 @@ import { installWeather } from "../toybox/weather.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
 import { Canvas, roundSpans } from "../gfx/canvas.ts";
-import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type Prg } from "../prg/reader.ts";
+import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type EntryPoint, type Prg } from "../prg/reader.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
 import { installGraphics, DcState, type BufferCopies } from "../toybox/graphics.ts";
 import { installLang } from "../toybox/lang.ts";
@@ -833,6 +833,11 @@ export class Simulator implements SimHost {
 
   // Unit-test mode (a PRG built with --unit-test): load and construct the
   // app (so getApp() and globals set in initialize work), no views.
+  private entryClass(ep: EntryPoint): Value {
+    const module = this.vm.moduleByPath.get(this.vm.symName(ep.moduleSym)) ?? this.vm.globals;
+    return this.vm.lookupScoped(module, { name: "<start>", owner: module, pc: -1 }, ep.classSym);
+  }
+
   startForTests(): boolean {
     const vm = this.vm;
     this.callback("load", () => {
@@ -842,7 +847,7 @@ export class Simulator implements SimHost {
     });
     if (this.crash) return false;
     const ep = this.prg.entryPoints[0];
-    const appCls = ep ? vm.lookupScoped(vm.globals, { name: "<start>", owner: vm.globals, pc: -1 }, ep.classSym) : null;
+    const appCls = ep ? this.entryClass(ep) : null;
     if (appCls instanceof MClass)
       this.callback("AppBase.initialize", () => {
         const app = vm.newObject(appCls);
@@ -863,7 +868,7 @@ export class Simulator implements SimHost {
     if (this.crash) return;
     const ep = this.prg.entryPoints[0];
     if (!ep) throw new Error("no entry point in PRG");
-    const appCls = vm.lookupScoped(vm.globals, { name: "<start>", owner: vm.globals, pc: -1 }, ep.classSym);
+    const appCls = this.entryClass(ep);
     if (!(appCls instanceof MClass)) throw new Error("entry class not found");
     this.callback("AppBase.initialize", () => {
       const app = vm.newObject(appCls);
@@ -1800,7 +1805,7 @@ export class Simulator implements SimHost {
       yield [v.delegate, "delegate"];
     }
     for (const m of vm.moduleByOffset.values()) for (const [k, v] of m.members) if (!isFn(v)) yield [v, `${m.path}.${vm.symName(k)}`];
-    for (const c of vm.classByOffset.values()) for (const [k, v] of c.members) if (!isFn(v)) yield [v, `${c.name}.${vm.symName(k)}`];
+    for (const c of vm.classByOffset.values()) for (const [k, v] of c.variables()) yield [v, `${c.name}.${vm.symName(k)}`];
     yield [this.service, "service"];
     yield [this.notificationCallback, "notifications"];
     for (const t of this.timers) {

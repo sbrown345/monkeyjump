@@ -135,6 +135,49 @@ function mkDict(keys as Array) as Dictionary {
     return d;
 }
 
+class AlwaysEqual { function initialize() {} function equals(o) { return true; } }
+
+function side() { System.println("  right side ran"); return true; }
+
+function orRuns(name as String, v) as Void {
+    p(name, "");
+    if (v || side()) { p(name, "true"); }
+    if (v) { p(name + ".if", "true"); }
+}
+
+function matching() as Void {
+    orRuns("or.true", u(true)); orRuns("or.number", u(2)); orRuns("or.long", u(2l)); orRuns("or.zero", u(0));
+    orRuns("or.float", u(2.0)); orRuns("or.char", u('x')); orRuns("or.symbol", u(:x)); orRuns("or.dict", u({ 1 => 1 }));
+    p("eq.charNumber", (u('A') == u(65)) + " " + (u(65.0) == u('A')) + " " + (u('A') == u(66l)) + " " + u('A').equals(65) + " " + u(65).equals('A'));
+    p("char.longWraps", u('A') + u(4294967297l));
+    var o = new AlwaysEqual(), m = o.method(:equals);
+    p("eq.method", (m == m) + " " + (m == o.method(:equals)) + " " + m.equals(o.method(:equals)) + " " + [m].indexOf(o.method(:equals)));
+    var a = [1];
+    p("eq.weak", (a.weak() == a.weak()) + " " + [a.weak()].indexOf(a.weak()));
+    p("weak.small", u('A').weak() + " " + u(:a).weak().equals(:a));
+    var mixed = ["x", 1, 'c', 2l, 1.5, null, :s, true];
+    p("indexOf.kinds", [mixed.indexOf("x"), mixed.indexOf('c'), mixed.indexOf(2l), mixed.indexOf(2), mixed.indexOf(1.5), mixed.indexOf(1.5d), mixed.indexOf(null), mixed.indexOf(:s), mixed.indexOf(true)]);
+    p("indexOf.equals", [new AlwaysEqual()].indexOf(3) + " " + [3].indexOf(new AlwaysEqual()) + " " + [[0], new AlwaysEqual()].removeAll(new AlwaysEqual()) + " " + [[1]].indexOf([1]) + " " + [[1]b].indexOf([1]b));
+    var ones = [1.0, 1, 1l, 1];
+    p("removeAll.kinds", ones.removeAll(1) + " " + ones + " " + ones.remove(1.0d));
+    p("dict.numberKinds", { 1 => 1, 1l => 2, 1.0 => 3, 1.0d => 4 }.size() + " " + { 0.0 => 1, -0.0 => 2 }.size());
+    var b = [1, 2, 1, 255, 65]b;
+    p("bytes.find", [b.indexOf('A'), b.indexOf(-1), b.removeAll(1), b.removeAll(9), b]);
+    try { p("bytes.indexOfBig", b.indexOf(258)); } catch (e) { p("bytes.indexOfBig", exName(e)); }
+    try { p("bytes.removeLong", b.removeAll(u(2l))); } catch (e) { p("bytes.removeLong", exName(e)); }
+    var h = [1, 2]b, before = h.hashCode();
+    h[0] = 5;
+    p("bytes.hash", (before == [1, 2]b.hashCode()) + " " + (h.hashCode() == before));
+    p("compareTo.string", ["ab".compareTo("a"), "a".compareTo("ab"), "ab".compareTo("az"), "é".compareTo("e"), "ab".compareTo("ab")]);
+    p("compareTo.small", [u(true).compareTo(false), u(true).compareTo(1), u('A').compareTo(66), u('C').compareTo('A'), u(false).compareTo('A')]);
+    p("symbol.toNumber", u(:f).toNumber() == u(:f).hashCode());
+    p("toLong.big", ["9223372036854775807".toLong(), "9223372036854775808".toLong(), "-9223372036854775809".toLong()]);
+    p("toLongWithBase", ["100000000".toLongWithBase(16), "0x100000000".toLongWithBase(0), "017".toLongWithBase(0), "z".toLongWithBase(36), "bad".toLongWithBase(2), "ffffffffffffffff".toLongWithBase(16)]);
+    var plain = new Lang.Object();
+    plain.initialize();
+    p("object.new", plain.equals(plain) + " " + plain.equals(new Lang.Object()));
+}
+
 function p(name as String, v) as Void {
     System.println(name + " = " + v);
 }
@@ -655,6 +698,7 @@ class SemView extends WatchUi.View {
         if (!mDone) {
             mDone = true;
             try { lang(); } catch (e) { p("lang.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { matching(); } catch (e) { p("matching.crash", exName(e) + " " + e.getErrorMessage()); }
             try { facts(); } catch (e) { p("facts.crash", exName(e) + " " + e.getErrorMessage()); }
             try { crypto(); } catch (e) { p("crypto.crash", exName(e) + " " + e.getErrorMessage()); }
             try { toybox(); } catch (e) { p("toybox.crash", exName(e) + " " + e.getErrorMessage()); }

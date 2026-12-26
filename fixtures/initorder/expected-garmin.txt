@@ -1,0 +1,62 @@
+read a literal constant
+7
+read a module variable
+  init Read.a
+  init Read.RUN
+  init Read.b
+6
+write one
+  init Written.a
+3
+call a module's function
+  init Called.a
+ask what a module has
+true
+use a nested module
+  init Parent.Direct.a
+15
+look past it for a global
+  init Parent.a
+5
+set an outer module's variable
+  init Store.Inner.a
+  init Store.total
+99
+a null module variable hides a global
+null
+true
+make an object
+  init Made.i
+call its method
+look for a global from it
+  init Made.s
+read a parent's static through the child
+  init Child1.c
+  init Base1.b
+7
+again
+7
+self in a static
+true
+false
+false
+make a child
+  init Base2.b
+read a parent's static from a method
+  init Child2.c
+read the child's own static
+  init Child3.c
+8
+a static function sets a global
+6
+so does a method
+7
+protected member seen by itself, a parent, a sibling, a stranger
+[22, 22, 11, 11]
+[2, 1]
+[77, 88]
+a constant over a parent's variable
+[42, 42]
+constant Strings of two objects
+true
+false

@@ -200,7 +200,7 @@ function memberId(vm: VM, v: Value, name: string): number | undefined {
   if (id >= 0 && vm.member(v, id) !== undefined) return id;
   if (!(v instanceof MObj)) return undefined;
   const ids = [...v.f.keys()];
-  for (let c: MClass | null = v.cls; c; c = c.parent) ids.push(...c.members.keys());
+  for (let c: MClass | null = v.cls; c; c = c.parent) ids.push(...c.members.keys(), ...c.statics.keys());
   return ids.find((k) => vm.symName(k).startsWith("<globals/") && plain(vm.symName(k)) === name);
 }
 

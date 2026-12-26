@@ -19,7 +19,7 @@ export function heldBitmaps(sim: Simulator): Map<Canvas, HeldBitmap> {
   const push = (v: unknown, holder: string, at = "") => { if (typeof v === "object" && v !== null) queue.push({ v, holder, at }); };
   push(sim.app, "app");
   for (const { view, delegate } of sim.views) { push(view, "view"); push(delegate, "delegate"); }
-  for (const c of vm.classByOffset.values()) for (const [k, v] of c.members) if (!isFn(v)) push(v, `${c.name}.${plain(vm.symName(k))}`);
+  for (const c of vm.classByOffset.values()) for (const [k, v] of c.variables()) push(v, `${c.name}.${plain(vm.symName(k))}`);
   for (const m of vm.moduleByOffset.values()) for (const [k, v] of m.members) if (!isFn(v)) push(v, `${m.name}.${plain(vm.symName(k))}`);
   for (let i = 0; i < queue.length; i++) {
     const { v, holder, at } = queue[i]!;

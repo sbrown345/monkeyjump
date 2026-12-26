@@ -5,7 +5,7 @@
 // fixtures/semantics).
 
 import type { LongShiftRule } from "../sim/profile.ts";
-import { codePc, containerStrings, FIELD_STATIC, FIELD_HIDDEN, lineFor, SPACE, space, VT, type ClassDef, type Prg } from "../prg/reader.ts";
+import { codePc, containerStrings, FIELD_CONST, FIELD_STATIC, FIELD_HIDDEN, lineFor, SPACE, space, VT, type ClassDef, type Prg } from "../prg/reader.ts";
 import {
   f32,
   fmtFloat,
@@ -19,6 +19,7 @@ import {
   MMethod,
   MModule,
   MObj,
+  MStaticSelf,
   MSym,
   newBytes,
   newStr,
@@ -140,6 +141,7 @@ export class VM {
   native = new Map<string, MClass | MModule>(); // "Toybox.Graphics.Dc" -> class/module
   containerCache = new Map<number, (vm: VM) => Value>();
   ops = 0;
+  private initializersRun = 0;
   opHist = new Float64Array(80);
   watchdogOpsPerCallback = 200_000;
   watchdogBase = 0;
@@ -296,6 +298,7 @@ export class VM {
           if (this.symName(f.sym) === "<init>") m.init = fn;
           m.members.set(f.sym, fn);
         } else {
+          if (f.flags & FIELD_CONST) m.consts.add(f.sym);
           m.members.set(f.sym, this.fieldValue(f.type, f.flags, f.value, m.path));
         }
       }
@@ -381,11 +384,16 @@ export class VM {
     const path = mod && !name.startsWith("class@") ? `${mod.path}/${name}` : name;
     const c = new MClass(name, path, parent, mod);
     this.classByOffset.set(off, c);
-    if (parent) for (const [sym, decl] of parent.hidden) c.hidden.set(sym, decl);
+    if (parent) {
+      for (const [sym, decl] of parent.hidden) c.hidden.set(sym, decl);
+      for (const [sym, decl] of parent.consts) c.consts.set(sym, decl);
+    }
     for (const f of cd.fields) {
       const fname = this.symName(f.sym);
-      if (f.flags & FIELD_HIDDEN) c.hidden.set(f.sym, c);
+      if (f.flags & FIELD_HIDDEN && fname !== "<init>") c.hidden.set(f.sym, c);
       else c.hidden.delete(f.sym);
+      if (f.flags & FIELD_CONST && f.type !== VT.METHOD) c.consts.set(f.sym, c);
+      else c.consts.delete(f.sym);
       if (f.type === VT.METHOD) {
         const fn = this.fnFor(f.value, fname, c);
         c.members.set(f.sym, fn);
@@ -394,7 +402,7 @@ export class VM {
         c.members.set(f.sym, this.fieldValue(f.type, f.flags, f.value, mod?.path ?? "globals"));
       } else {
         const { type, flags, value } = f;
-        c.ownInstanceFields.push({ sym: f.sym, make: () => this.fieldValue(type, flags, value, "") });
+        c.ownInstanceFields.push({ sym: f.sym, make: () => { const v = this.fieldValue(type, flags, value, ""); return typeof v === "string" ? newStr(v) : v; } });
       }
     }
     // Static functions (`static function f()`, called as Class.f()) live in
@@ -405,8 +413,13 @@ export class VM {
     if (sd && so !== off) {
       for (const f of sd.fields) {
         const fname = this.symName(f.sym);
-        if (fname === "<init>" || c.members.has(f.sym)) continue;
-        c.members.set(f.sym, f.type === VT.METHOD ? this.fnFor(f.value, fname, c) : this.fieldValue(f.type, f.flags, f.value, mod?.path ?? "globals"));
+        if (fname === "<init>") {
+          const init = this.fnFor(f.value, "<statics>", c);
+          if (init.pc >= 0) c.staticInit = init;
+          continue;
+        }
+        if (f.flags & FIELD_CONST) c.staticConsts.add(f.sym);
+        c.statics.set(f.sym, f.type === VT.METHOD ? this.fnFor(f.value, fname, c) : this.fieldValue(f.type, f.flags, f.value, mod?.path ?? "globals"));
       }
     }
     return c;
@@ -541,34 +554,45 @@ export class VM {
 
   resourceId: (table: string, symbol: number) => number = (_table, symbol) => symbol;
 
+  // Garmin sets a module's variables when anything first uses the module, and a class's static variables when a
+  // name is first looked for among them. Making an object isn't enough. fixtures/initorder has the cases.
+  private initModule(m: MModule) {
+    if (m.initialized) return;
+    m.initialized = true;
+    if (m.init && m.init.pc >= 0) this.runInitializer(m.init, m);
+  }
+
+  private initStatics(c: MClass) {
+    const init = c.staticInit;
+    if (!init) return;
+    c.staticInit = null;
+    this.runInitializer(init, c.staticSelf);
+  }
+
+  private runInitializer(init: Fn, self: Value) {
+    this.initializersRun++;
+    this.call(init, self, []);
+  }
+
+  private lookupStatic(cls: MClass, sym: number): { cls: MClass; value: Value | Fn } | undefined {
+    for (let c: MClass | null = cls; c; c = c.parent) {
+      this.initStatics(c);
+      const value = c.statics.get(sym);
+      if (value !== undefined) return { cls: c, value };
+    }
+    return undefined;
+  }
+
   initModules() {
-    const visit = (m: MModule) => {
-      if (m.initialized) return;
-      m.initialized = true;
-      if (m.init && m.init.pc >= 0) this.call(m.init, m, []);
-    };
-    const mods = [...this.moduleByOffset.values()];
-    for (const m of mods) {
+    for (const m of this.moduleByOffset.values()) {
       const rez = /^globals\/(?:([^/]+)\/)?Rez(?:\/|$)/.exec(m.path);
       if (!rez) continue;
-      visit(m);
+      m.initialized = true;
+      if (m.init && m.init.pc >= 0) this.runInitializer(m.init, m);
       const table = rez[1] === undefined ? m.name : `${rez[1]}/${m.name}`;
       for (const [name, v] of m.members) if (typeof v === "number") m.members.set(name, this.resourceId(table, v));
     }
-    for (const m of mods) visit(m);
-    // Static variable initialisers (`static var x = new Foo()`) are the
-    // <init> of each class's statics classdef; run them with the class as
-    // self, after the modules.
-    for (const [off, cd] of this.prg.classdefs) {
-      if (!cd.staticsSym || cd.moduleSym || this.outOfScope(off)) continue;
-      const so = this.staticsOffsets().get(this.symName(cd.staticsSym));
-      const sd = so !== undefined && so !== off ? this.prg.classdefs.get(so) : undefined;
-      const init = sd?.fields.find((f) => f.type === VT.METHOD && this.symName(f.sym) === "<init>");
-      if (!init) continue;
-      const c = this.classByOffset.get(off) ?? this.buildClass(off, cd);
-      const fn = this.fnFor(init.value, "<statics>", c);
-      if (fn.pc >= 0) this.call(fn, c, []);
-    }
+    this.initModule(this.globals);
   }
 
   newObject(cls: MClass): MObj {
@@ -580,7 +604,11 @@ export class VM {
     for (const c of chain) this.refuse(c, c.name);
     for (const c of chain) {
       c.native?.alloc?.(o);
-      for (const f of c.ownInstanceFields) o.f.set(f.sym, f.make());
+      for (const f of c.ownInstanceFields) {
+        const inherited = c.hidden.get(f.sym) === c || c.consts.get(f.sym) === c ? o.f.get(f.sym) : undefined;
+        if (inherited !== undefined) (o.covered ??= new Map()).set(f.sym, inherited);
+        o.f.set(f.sym, f.make());
+      }
     }
     if (cls.init && (cls.init.pc >= 0 || cls.init.native !== NOOP_INIT.native)) this.call(cls.init, o, []);
     return o;
@@ -610,27 +638,43 @@ export class VM {
     if (v instanceof MObj) {
       const own = v.f.get(sym);
       if (own !== undefined) return own;
-      const m = v.cls.lookup(sym);
-      if (m === undefined) return undefined;
-      return isFn(m) ? new MMethod(m, v) : (m as Value);
+      for (let c: MClass | null = v.cls; c; c = c.parent) {
+        const m = c.members.get(sym);
+        if (m !== undefined) return isFn(m) ? new MMethod(m, v) : (m as Value);
+      }
+      const s = this.lookupStatic(v.cls, sym)?.value;
+      if (s === undefined) return undefined;
+      return isFn(s) ? new MMethod(s, v) : (s as Value);
     }
     if (v instanceof MModule) {
       this.refuse(v, `${v.name}.${this.symName(sym)}`);
+      this.initModule(v);
       const m = v.members.get(sym);
       if (m === undefined) {
         for (let p = v.parent; p; p = p.parent) {
+          this.initModule(p);
           const x = p.members.get(sym);
-          if (x !== undefined && x !== null) return isFn(x) ? new MMethod(x, p) : (x as Value);
+          if (x !== undefined) return isFn(x) ? new MMethod(x, p) : (x as Value);
         }
         return undefined;
       }
       return isFn(m) ? new MMethod(m, v) : (m as Value);
     }
+    if (v instanceof MStaticSelf) {
+      this.initStatics(v.cls);
+      const s = v.cls.statics.get(sym);
+      return s !== undefined && isFn(s) ? new MMethod(s, v) : (s as Value | undefined);
+    }
     if (v instanceof MClass) {
       this.refuse(v, `${v.name}.${this.symName(sym)}`);
-      const m = v.lookup(sym);
-      if (m === undefined) return undefined;
-      return isFn(m) ? new MMethod(m, v) : (m as Value);
+      for (let c: MClass | null = v; c; c = c.parent) {
+        this.initStatics(c);
+        const s = c.statics.get(sym);
+        if (s !== undefined) return isFn(s) ? new MMethod(s, v.staticSelf) : (s as Value);
+        const m = c.members.get(sym);
+        if (m !== undefined) return isFn(m) ? new MMethod(m, v) : (m as Value);
+      }
+      return undefined;
     }
     const cls = this.classOf(v);
     if (!cls) return undefined;
@@ -641,12 +685,39 @@ export class VM {
 
   // The watch refuses a `hidden` member to code outside its class and subclasses with this error (WD Bench read
   // WristDoomView.mKnobs from another class: CIQ_LOG on the fenix 9 Pro, 2026-11-28).
-  checkHidden(o: Value, sym: number, fn: Fn) {
-    if (!(o instanceof MObj) || o.cls.hidden.size === 0) return;
+  // A parent's own version, where there is one, is what that code gets instead.
+  private getMemberFrom(o: Value, sym: number, fn: Fn, self: Value): Value {
+    if (!this.isHiddenFrom(o, sym, self)) {
+      const own = this.member(o, sym);
+      if (own !== undefined) return own;
+      // The compiler emits `self.x` for the read in a bare `x += 1`, also when x is a global.
+      return o === self && o !== null ? this.lookupScoped(self, fn, sym) : this.getMember(o, sym);
+    }
+    const parents = this.memberUnderHidden(o, sym, self);
+    if (parents === undefined) throw new VmError("Symbol Not Found Error", `Could not find symbol '${this.symName(sym)}'`);
+    return parents;
+  }
+
+  private isHiddenFrom(o: Value, sym: number, self: Value): o is MObj {
+    if (!(o instanceof MObj) || o === self || o.cls.hidden.size === 0) return false;
     const decl = o.cls.hidden.get(sym);
-    if (decl === undefined) return;
-    if (fn.owner instanceof MClass && fn.owner.isSubclassOf(decl)) return;
-    throw new VmError("Symbol Not Found Error", `Could not find symbol '${this.symName(sym)}'`);
+    return decl !== undefined && !this.seesHidden(o.cls, decl, self);
+  }
+
+  private seesHidden(cls: MClass, decl: MClass, self: Value): boolean {
+    return self instanceof MObj && (self.cls.isSubclassOf(decl) || cls.isSubclassOf(self.cls));
+  }
+
+  private memberUnderHidden(o: MObj, sym: number, self: Value): Value | undefined {
+    let c: MClass | null = o.cls;
+    for (let decl = c.hidden.get(sym); decl && !this.seesHidden(o.cls, decl, self); decl = c?.hidden.get(sym)) c = decl.parent;
+    const field = o.covered?.get(sym);
+    if (field !== undefined) return field;
+    for (; c; c = c.parent) {
+      const m = c.members.get(sym);
+      if (m !== undefined) return isFn(m) ? new MMethod(m, o) : (m as Value);
+    }
+    return undefined;
   }
 
   private missingMemberError(v: Value, name: string): VmError {
@@ -670,29 +741,52 @@ export class VM {
     return r;
   }
 
+  private setMemberFrom(o: Value, sym: number, val: Value, fn: Fn, self: Value) {
+    if (!this.isHiddenFrom(o, sym, self) && !this.isConstTo(o, sym, fn)) return this.setMember(o, sym, val, o === self);
+    if (!(o instanceof MObj) || !o.covered?.has(sym)) throw new VmError("Symbol Not Found Error", `Could not find symbol '${this.symName(sym)}'`);
+    o.covered.set(sym, val);
+  }
+
+  private isConstTo(o: Value, sym: number, fn: Fn): boolean {
+    if (o instanceof MObj) {
+      const decl = o.cls.consts.get(sym);
+      return decl !== undefined && fn !== decl.init;
+    }
+    if (o instanceof MModule) return o.consts.has(sym) && fn !== o.init;
+    if (o instanceof MClass || o instanceof MStaticSelf) return (o instanceof MClass ? o : o.cls).staticConsts.has(sym) && fn.name !== "<statics>";
+    return false;
+  }
+
+  private setStatic(cls: MClass, sym: number, val: Value): boolean {
+    for (let c: MClass | null = cls; c; c = c.parent) {
+      this.initStatics(c);
+      for (const held of [c.statics, c.members]) {
+        if (!held.has(sym) || isFn(held.get(sym))) continue;
+        held.set(sym, val);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // The compiler emits `self.x = v` for a bare `x = v`, also when x is a variable of an enclosing module.
+  private setInModules(from: MModule | null, sym: number, val: Value): boolean {
+    for (let m = from; m; m = m.parent) {
+      this.initModule(m);
+      const held = m.members.get(sym);
+      if (held === undefined || isFn(held)) continue;
+      m.members.set(sym, val);
+      return true;
+    }
+    return false;
+  }
+
   setMember(o: Value, sym: number, val: Value, bareAssign = false) {
     if (o instanceof MObj) {
       if (!o.f.has(sym)) {
-        for (let c: MClass | null = o.cls; c; c = c.parent) {
-          if (c.members.has(sym) && !isFn(c.members.get(sym))) {
-            c.members.set(sym, val);
-            return;
-          }
-        }
-        // Not a field: a variable in an enclosing module or globals. The
-        // compiler emits `self.x = v` for a bare `x = v` in a method.
-        if (bareAssign) for (let c: MClass | null = o.cls; c; c = c.parent) {
-          for (let m = c.module; m; m = m.parent) {
-            if (m.members.has(sym) && !isFn(m.members.get(sym))) {
-              m.members.set(sym, val);
-              return;
-            }
-          }
-        }
-        if (bareAssign && this.globals.members.has(sym) && !isFn(this.globals.members.get(sym))) {
-          this.globals.members.set(sym, val);
-          return;
-        }
+        if (this.setStatic(o.cls, sym, val)) return;
+        if (bareAssign) for (let c: MClass | null = o.cls; c; c = c.parent) if (this.setInModules(c.module, sym, val)) return;
+        if (bareAssign && this.setInModules(this.globals, sym, val)) return;
         // The fenix 9 Pro stops the app with this (MJ Probe build ea877d0f3a, setting a field its bench view didn't declare).
         if (!bareAssign && !o.cls.native) throw new VmError("Symbol Not Found Error", `Could not find symbol '${this.symName(sym)}'`);
       }
@@ -700,11 +794,14 @@ export class VM {
       return;
     }
     if (o instanceof MModule) {
-      o.members.set(sym, val);
+      this.initModule(o);
+      if (!bareAssign || !this.setInModules(o, sym, val)) o.members.set(sym, val);
       return;
     }
-    if (o instanceof MClass) {
-      o.members.set(sym, val);
+    if (o instanceof MClass || o instanceof MStaticSelf) {
+      const cls = o instanceof MClass ? o : o.cls;
+      if (this.setStatic(cls, sym, val) || (bareAssign && this.setInModules(cls.module ?? this.globals, sym, val))) return;
+      cls.statics.set(sym, val);
       return;
     }
     throw new VmError("Unexpected Type Error", `cannot set :${this.symName(sym)} on ${describe(o)}`);
@@ -721,18 +818,17 @@ export class VM {
       const tm = this.toyboxBySym.get(sym);
       if (tm !== undefined) return tm;
     }
-    const own = self !== null ? this.member(self, sym) : undefined;
-    let nullVar = false;
-    if (own === null && self instanceof MModule) nullVar = true;
-    else if (own !== undefined) return own;
+    const own = self === null ? undefined : this.member(self, sym);
+    if (own !== undefined) return own;
     // A name found in the function's own module costs like a field; one
     // found further out (globals, an enclosing module) pays the walk.
     // Statics of the function's own class (a static function calling
     // another by bare name, whatever `self` is).
-    if (fn.owner instanceof MClass && fn.owner !== (self instanceof MObj ? self.cls : null)) {
+    if (fn.owner instanceof MClass && self !== null && !(self instanceof MStaticSelf) && fn.owner !== (self instanceof MObj ? self.cls : null)) {
       for (let c: MClass | null = fn.owner; c; c = c.parent) {
-        const v = c.members.get(sym);
-        if (v !== undefined) return isFn(v) ? new MMethod(v, c) : (v as Value);
+        this.initStatics(c);
+        const v = c.statics.get(sym) ?? c.members.get(sym);
+        if (v !== undefined) return isFn(v) ? new MMethod(v, c.staticSelf) : (v as Value);
       }
     }
     let scope: MModule | null = null;
@@ -741,13 +837,9 @@ export class VM {
     } else if (fn.owner instanceof MModule) scope = fn.owner;
     if (self instanceof MObj && !scope) scope = self.cls.module;
     for (let m = scope; m; m = m.parent) {
+      if (walk) this.initModule(m);
       const v = m.members.get(sym);
-      if (v === null) {
-        // A module variable not yet set (`var Foo = [new Foo()]` while it is
-        // being built): keep looking, and give null if nothing else matches.
-        nullVar = true;
-        continue;
-      }
+      if (v === null && !walk) continue;
       if (v !== undefined) {
         if (m !== fn.owner && walk) this.host?.onScopeWalk?.();
         return isFn(v) ? new MMethod(v, m) : (v as Value);
@@ -770,7 +862,6 @@ export class VM {
     const lang = this.langMod;
     const lv = lang ? lang.members.get(sym) : undefined;
     if (lv !== undefined) return isFn(lv) ? new MMethod(lv, lang!) : (lv as Value);
-    if (nullVar) return null;
     const name = this.symName(sym);
     if (name === "Toybox") return this.toybox;
     {
@@ -908,6 +999,14 @@ export class VM {
     let pc = fr.pc;
     let ops = 0;
     let limit = this.remainingWatchdogOps();
+    let initializersSeen = this.initializersRun;
+    // An initializer's bytecodes count against the same watchdog as the callback that set it off.
+    const recount = () => {
+      initializersSeen = this.initializersRun;
+      this.ops += ops;
+      ops = 0;
+      limit = this.remainingWatchdogOps();
+    };
     const profile = this.codeProfile;
     const savedProfilePc = profile?.pc ?? -1;
     if (profile) profile.functions.set(fr.fn.pc, fr.fn);
@@ -1002,16 +1101,16 @@ export class VM {
           case OP.GETFIELD: {
             const s = st.pop() as MSym;
             const o = st.pop()!;
-            this.checkHidden(o, s.id, fr.fn);
-            st.push(this.getMember(o, s.id));
+            st.push(this.getMemberFrom(o, s.id, fr.fn, loc[0]!));
+            if (this.initializersRun !== initializersSeen) recount();
             break;
           }
           case OP.SETFIELD: {
             const v = st.pop()!;
             const s = st.pop() as MSym;
             const o = st.pop()!;
-            this.checkHidden(o, s.id, fr.fn);
-            this.setMember(o, s.id, v, o === loc[0]);
+            this.setMemberFrom(o, s.id, v, fr.fn, loc[0]!);
+            if (this.initializersRun !== initializersSeen) recount();
             break;
           }
           case OP.CALL:
@@ -1175,8 +1274,7 @@ export class VM {
           case OP.IFTRUE:
           case OP.IFFALSE: {
             const v = st.pop()!;
-            const t = truthy(v);
-            if (t === (op === OP.IFTRUE)) pc = pc + 2 + dv.getInt16(pc);
+            if (op === OP.IFTRUE ? shortCircuitsOr(v) : !truthy(v)) pc = pc + 2 + dv.getInt16(pc);
             else pc += 2;
             break;
           }
@@ -1220,7 +1318,8 @@ export class VM {
             const v = st.pop()!;
             // Garmin: `null has :x` is fatal, not false
             if (v === null) throw new VmError("Null Reference Error", `has :${this.symName(s.id)} on null`);
-            st.push(this.has(v, s.id));
+            st.push(this.isHiddenFrom(v, s.id, loc[0]!) ? this.memberUnderHidden(v, s.id, loc[0]!) !== undefined : this.has(v, s.id));
+            if (this.initializersRun !== initializersSeen) recount();
             break;
           }
           case OP.SKIP:
@@ -1262,7 +1361,10 @@ export class VM {
             const s = st.pop() as MSym;
             // A module by its path (a module function's prologue): not a
             // scope search.
-            st.push(this.lookupScoped(null, fr.fn, s.id, false));
+            const m = this.lookupScoped(null, fr.fn, s.id, false);
+            if (m instanceof MModule) this.initModule(m);
+            if (this.initializersRun !== initializersSeen) recount();
+            st.push(m);
             break;
           }
           case OP.PUSHLONG:
@@ -1340,6 +1442,7 @@ export class VM {
             const s = dv.getUint32(pc);
             pc += 4;
             st.push(this.lookupScoped(loc[0]!, fr.fn, s));
+            if (this.initializersRun !== initializersSeen) recount();
             break;
           }
           case OP.FINDFIELD: {
@@ -1350,6 +1453,7 @@ export class VM {
             // App modules and globals ($.x, PM.v) cost more than Toybox ones.
             if (mod instanceof MModule && (mod.path === "globals" || mod.path.startsWith("globals/"))) this.host?.onAppModuleGet?.();
             st.push(this.getMember(mod, s));
+            if (this.initializersRun !== initializersSeen) recount();
             break;
           }
           case OP.GETLOCALFIELD: {
@@ -1364,8 +1468,8 @@ export class VM {
               hist[OP_GETFIELDK_PRIM]!++;
               if (profile) profile.bytecodeUs[profile.pc]! += (profile.opUs[OP_GETFIELDK_PRIM]! - profile.opUs[op]!) * profile.scale;
             }
-            this.checkHidden(lv, s, fr.fn);
-            st.push(this.getMember(lv, s));
+            st.push(this.getMemberFrom(lv, s, fr.fn, loc[0]!));
+            if (this.initializersRun !== initializersSeen) recount();
             break;
           }
           case OP.GETFIELDK: {
@@ -1377,8 +1481,8 @@ export class VM {
               hist[OP_GETFIELDK_PRIM]!++;
               if (profile) profile.bytecodeUs[profile.pc]! += (profile.opUs[OP_GETFIELDK_PRIM]! - profile.opUs[op]!) * profile.scale;
             }
-            this.checkHidden(recv, s, fr.fn);
-            st.push(this.getMember(recv, s));
+            st.push(this.getMemberFrom(recv, s, fr.fn, loc[0]!));
+            if (this.initializersRun !== initializersSeen) recount();
             break;
           }
           default:
@@ -1487,8 +1591,8 @@ export class VM {
     if (ca || cb) {
       const whole = (v: Value) => typeof v === "number" || v instanceof MLong;
       if (op === OP.ADD) {
-        if (ca && whole(b)) return new MChar((a as MChar).c + Number(toBig(b)));
-        if (cb && whole(a)) return new MChar((b as MChar).c + Number(toBig(a)));
+        if (ca && whole(b)) return new MChar((a as MChar).c + Number(BigInt.asIntN(32, toBig(b))));
+        if (cb && whole(a)) return new MChar((b as MChar).c + Number(BigInt.asIntN(32, toBig(a))));
         if (ca && cb) return newStr(this.str(a) + this.str(b));
       }
       this.typeError(op, a, b);
@@ -1612,6 +1716,7 @@ export class VM {
   }
 
   isA(v: Value, c: Value): boolean {
+    if (v instanceof MStaticSelf) return false;
     if (c instanceof MClass) {
       const vc = this.classOf(v);
       if (vc && vc.isSubclassOf(c)) return true;
@@ -1624,6 +1729,7 @@ export class VM {
 
   has(v: Value, sym: number): boolean {
     if (v instanceof MModule) {
+      this.initModule(v);
       const m = v.members.get(sym);
       if (m instanceof MClass && m.standIn) return this.host?.apiHas?.(v.path, this.symName(sym)) ?? false;
       if (m !== undefined) return this.host?.apiAllowed?.(v.path, this.symName(sym)) ?? true;
@@ -1631,8 +1737,9 @@ export class VM {
       // simulator has not implemented still answer like the device).
       return this.host?.apiHas?.(v.path, this.symName(sym)) ?? false;
     }
+    if (v instanceof MStaticSelf) return false;
     if (v instanceof MClass) {
-      if (v.lookup(sym) !== undefined) return this.host?.apiAllowed?.(v.path, this.symName(sym)) ?? true;
+      if (this.member(v, sym) !== undefined) return this.host?.apiAllowed?.(v.path, this.symName(sym)) ?? true;
       return this.host?.apiHas?.(v.path, this.symName(sym)) ?? false;
     }
     if (v === null) return false;
@@ -1685,6 +1792,10 @@ function cloneConst(v: Value): Value {
   if (v instanceof Uint8Array) return newBytes(v);
   return v;
 }
+
+// `iftrue` is what `a || b` compiles to. Garmin's simulator takes it for a true Boolean, Number or Long only, so
+// `object || b` still runs b, and `if (object)` (iffalse) counts as true. fixtures/semantics or.dict.
+const shortCircuitsOr = (v: Value): boolean => (typeof v === "boolean" || typeof v === "number" || v instanceof MLong) && truthy(v);
 
 export function truthy(v: Value): boolean {
   if (typeof v === "boolean") return v;
@@ -1789,16 +1900,15 @@ export function eq(a: Value, b: Value): boolean {
   if (a === b) return true;
   if (a === null || b === null) return false;
   const ra = rank(a), rb = rank(b);
-  if (ra !== RANK.NONE && rb !== RANK.NONE && !(a instanceof MChar) && !(b instanceof MChar)) {
+  if (ra !== RANK.NONE && rb !== RANK.NONE) {
     if (ra === RANK.LONG || rb === RANK.LONG) {
       if (ra <= RANK.LONG && rb <= RANK.LONG) return toBig(a) === toBig(b);
     }
     return toNum(a) === toNum(b);
   }
-  if (a instanceof MChar && b instanceof MChar) return a.c === b.c;
   if (isStr(a) && isStr(b)) return String(a) === String(b); // by text (equals, indexOf, keys)
   if (a instanceof MSym && b instanceof MSym) return a.id === b.id;
-  if (a instanceof MMethod && b instanceof MMethod) return a.fn === b.fn && a.self === b.self;
+  if (a instanceof MObj && b instanceof MObj) return a.nat?.weakly !== undefined && a.nat.weakly === b.nat?.weakly;
   return false;
 }
 

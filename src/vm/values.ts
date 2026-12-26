@@ -33,10 +33,15 @@ export interface Fn {
 
 export class MClass {
   members = new Map<number, Value | Fn>();
+  statics = new Map<number, Value | Fn>();
+  staticInit: Fn | null = null;
+  readonly staticSelf = new MStaticSelf(this);
   ownInstanceFields: { sym: number; make: () => Value }[] = [];
   init: Fn | null = null; // <init> (field initialisers)
   native: NativeClass | null = null;
   hidden = new Map<number, MClass>();
+  consts = new Map<number, MClass>();
+  staticConsts = new Set<number>();
   notLoadedIn?: string;
   unavailable?: string;
   standIn?: boolean;
@@ -51,12 +56,24 @@ export class MClass {
       const v = c.members.get(sym);
       if (v !== undefined) return v;
     }
+    for (let c: MClass | null = this; c; c = c.parent) {
+      const v = c.statics.get(sym);
+      if (v !== undefined) return v;
+    }
     return undefined;
+  }
+  *variables(): Generator<[number, Value]> {
+    for (const held of [this.members, this.statics]) for (const [sym, v] of held) if (!isFn(v)) yield [sym, v];
   }
   isSubclassOf(other: MClass): boolean {
     for (let c: MClass | null = this; c; c = c.parent) if (c === other) return true;
     return false;
   }
+}
+
+// What `self` is in a static function called through its class: Garmin's simulator says it isn't == to the class.
+export class MStaticSelf {
+  constructor(public cls: MClass) {}
 }
 
 export interface NativeClass {
@@ -67,6 +84,7 @@ export interface NativeClass {
 
 export class MModule {
   members = new Map<number, Value | Fn>();
+  consts = new Set<number>();
   init: Fn | null = null;
   initialized = false;
   notLoadedIn?: string;
@@ -82,6 +100,8 @@ export class MModule {
 // in any process.
 export class MObj {
   f = new Map<number, Value>();
+  // A parent's fields that a subclass redeclares as hidden: code that can't see the subclass's own gets these.
+  covered: Map<number, Value> | null = null;
   nat: any = undefined;
   constructor(
     public cls: MClass,
@@ -209,7 +229,7 @@ export class MDict {
     if (k === null || typeof k === "number" || typeof k === "boolean") return k;
     if (isStr(k)) return "s\u0000" + k;
     if (k instanceof MSym) return "y\u0000" + k.id;
-    if (k instanceof MFloat || k instanceof MDouble) return "f\u0000" + k.v;
+    if (k instanceof MFloat || k instanceof MDouble) return (k instanceof MFloat ? "f\u0000" : "d\u0000") + (Object.is(k.v, -0) ? "-0" : k.v);
     if (k instanceof MLong) return "l\u0000" + k.v;
     if (k instanceof MChar) return "c\u0000" + k.c;
     return k;
@@ -259,6 +279,7 @@ export type Value =
   | MDict
   | MObj
   | MClass
+  | MStaticSelf
   | MModule
   | MMethod;
 
@@ -282,7 +303,7 @@ export function typeName(v: Value): string {
   if (v instanceof Uint8Array) return "ByteArray";
   if (v instanceof MDict) return "Dictionary";
   if (v instanceof MMethod) return "Method";
-  if (v instanceof MClass) return "Class";
+  if (v instanceof MClass || v instanceof MStaticSelf) return "Class";
   if (v instanceof MModule) return "Module";
   if (v instanceof MObj) return v.cls.name;
   return "?";

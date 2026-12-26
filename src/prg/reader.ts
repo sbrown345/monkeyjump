@@ -129,6 +129,7 @@ export enum VT {
 }
 
 export const FIELD_STATIC = 4;
+export const FIELD_CONST = 1;
 export const FIELD_HIDDEN = 2;
 
 export const utf8KeepBom = new TextDecoder("utf-8", { ignoreBOM: true });

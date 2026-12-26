@@ -1,6 +1,6 @@
 // Toybox.Lang: methods on the built-in value types, Lang.format, exceptions.
 
-import { eq, toNum, VmError, type VM } from "../vm/vm.ts";
+import { eq, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
 import { f32, fmtFloat, growBytes, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
@@ -91,6 +91,16 @@ function numFormat(vm: VM, self: Value, args: Value[]) {
 // String.toNumber / toNumberWithBase. Base 0 reads a 0x (hex) or 0 (octal)
 // prefix; out-of-range values give null, as on Garmin's VM.
 function parseNumber(s: string, base = 10): number | null {
+  const v = parseWhole(s, base);
+  return v === null || BigInt.asIntN(32, v) !== v ? null : Number(v);
+}
+
+function parseLong(s: string, base = 10): MLong | null {
+  const v = parseWhole(s, base);
+  return v === null || BigInt.asIntN(64, v) !== v ? null : new MLong(v);
+}
+
+function parseWhole(s: string, base: number): bigint | null {
   let t = s.trim();
   let sign = 1;
   if (t[0] === "+" || t[0] === "-") {
@@ -112,15 +122,14 @@ function parseNumber(s: string, base = 10): number | null {
     i++;
   }
   if (i === 0) return null;
-  const r = BigInt(sign) * v;
-  if (r > 2147483647n || r < -2147483648n) return null;
-  return Number(r);
+  return BigInt(sign) * v;
 }
 
 export function installLang(vm: VM) {
   const L = "Toybox.Lang.";
   const Obj = vm.nativeClass(L + "Object", null);
   vm.defFns(Obj, {
+    initialize: () => null,
     method: (vm, self, a) => {
       const s = a[0];
       if (!(s instanceof MSym)) throw new VmError("Unexpected Type Error", "method() needs a Symbol");
@@ -129,19 +138,20 @@ export function installLang(vm: VM) {
       return m;
     },
     toString: (vm: VM, self: Value) => vm.str(self),
-    equals: (_vm, self, a) => eq(self, arg(a, 0)),
+    equals: (_vm, self, a) => sameKindAndValue(self, arg(a, 0)),
     hashCode: (_vm, self) => (self instanceof MObj ? self.id : hashOf(self)),
     weak: (vm, self) => {
-      if (typeof self === "number" || isStr(self) || typeof self === "boolean" || self instanceof MFloat || self instanceof MDouble || self instanceof MLong) return self;
+      if (typeof self === "number" || isStr(self) || typeof self === "boolean" || self instanceof MFloat || self instanceof MDouble || self instanceof MLong || self instanceof MChar || self instanceof MSym) return self;
       const w = vm.newObject(vm.nativeClass(L + "WeakReference"));
-      w.nat = { ref: self };
+      w.nat = { weakly: self };
       return w;
     },
   });
   const Weak = vm.nativeClass(L + "WeakReference");
   vm.defFns(Weak, {
-    get: (_vm, self) => (self as MObj).nat?.ref ?? null,
+    get: (_vm, self) => (self as MObj).nat?.weakly ?? null,
     stillAlive: () => true,
+    equals: (_vm, self, a) => eq(self, arg(a, 0)),
   });
 
   const num = vm.nativeClass(L + "Number");
@@ -155,13 +165,7 @@ export function installLang(vm: VM) {
     toFloat: (_vm: VM, self: Value) => new MFloat(f32(toNum(self))),
     toDouble: (_vm: VM, self: Value) => new MDouble(toNum(self)),
     toLong: (vm: VM, self: Value) => (self instanceof MLong ? new MLong(self.v) : new MLong(to64(vm, toNum(self)))),
-    equals: (_vm: VM, self: Value, a: Value[]) => {
-      const o = arg(a, 0);
-      const kind = (v: Value) => (typeof v === "number" ? "n" : v instanceof MFloat ? "f" : v instanceof MDouble ? "d" : v instanceof MLong ? "l" : "x");
-      if (kind(self) !== kind(o)) return false;
-      if ((self instanceof MFloat || self instanceof MDouble) && Number.isNaN(self.v) && Number.isNaN((o as MFloat).v)) return true;
-      return eq(self, o);
-    },
+    equals: (_vm: VM, self: Value, a: Value[]) => sameKindAndValue(self, arg(a, 0)),
     hashCode: (_vm: VM, self: Value) => hashOf(self),
     compareTo: (_vm: VM, self: Value, a: Value[]) => Math.sign(toNum(self) - toNum(arg(a, 0))),
   };
@@ -200,15 +204,16 @@ export function installLang(vm: VM) {
     toNumber: (_vm, self) => (self as MChar).c,
     toUpper: (_vm, self) => { const c = (self as MChar).c; if (c === 0xdf) return new MChar(0x1e9e); const u = String.fromCodePoint(c).toUpperCase(); return new MChar([...u].length === 1 ? u.codePointAt(0)! : c); },
     toLower: (_vm, self) => new MChar(String.fromCodePoint((self as MChar).c).toLowerCase().codePointAt(0)!),
-    equals: (_vm, self, a) => eq(self, arg(a, 0)),
+    equals: (_vm, self, a) => sameKindAndValue(self, arg(a, 0)),
     hashCode: (_vm, self) => (self as MChar).c,
+    compareTo: common.compareTo!,
   });
 
   const bool = vm.nativeClass(L + "Boolean");
-  vm.defFns(bool, { toString: (_vm: VM, self: Value) => String(self), equals: (_vm, self, a) => self === arg(a, 0), hashCode: (_vm, self) => (self ? 1 : 0) });
+  vm.defFns(bool, { toString: (_vm: VM, self: Value) => String(self), equals: (_vm, self, a) => self === arg(a, 0), hashCode: (_vm, self) => (self ? 1 : 0), compareTo: common.compareTo! });
 
   const sym = vm.nativeClass(L + "Symbol");
-  vm.defFns(sym, { toString: (_vm: VM, self: Value) => (self as MSym).name, equals: (_vm, self, a) => eq(self, arg(a, 0)), hashCode: (_vm, self) => (self as MSym).id });
+  vm.defFns(sym, { toString: (_vm: VM, self: Value) => (self as MSym).name, equals: (_vm, self, a) => eq(self, arg(a, 0)), hashCode: (_vm, self) => (self as MSym).id, toNumber: (_vm, self) => (self as MSym).id });
 
   const str = vm.nativeClass(L + "String");
   vm.defFns(str, {
@@ -247,10 +252,8 @@ export function installLang(vm: VM) {
     },
     toNumber: (_vm, self) => parseNumber(self as string),
     toNumberWithBase: (_vm, self, a) => parseNumber(self as string, arg(a, 0) as number),
-    toLong: (_vm, self) => {
-      const m = /^[+-]?\d+/.exec((self as string).trim());
-      return m ? new MLong(BigInt(m[0])) : null;
-    },
+    toLong: (_vm, self) => parseLong(self as string),
+    toLongWithBase: (_vm, self, a) => parseLong(self as string, arg(a, 0) as number),
     toFloat: (_vm, self) => {
       const v = parseFloat(self as string);
       return Number.isNaN(v) ? null : new MFloat(f32(v));
@@ -264,9 +267,11 @@ export function installLang(vm: VM) {
     toString: (_vm: VM, self: Value) => self,
     equals: (_vm, self, a) => isStr(arg(a, 0)) && String(self) === String(arg(a, 0)),
     hashCode: (_vm, self) => hashOf(self),
-    compareTo: (_vm, self, a) => {
-      const o = arg(a, 0) as string;
-      return (self as string) < o ? -1 : (self as string) > o ? 1 : 0;
+    compareTo: (vm, self, a) => {
+      const [x, y] = [self, arg(a, 0)].map((s) => new TextEncoder().encode(vm.str(s))) as [Uint8Array, Uint8Array];
+      let i = 0;
+      while (i < x.length && x[i] === y[i]) i++;
+      return (x[i] ?? 0) - (y[i] ?? 0);
     },
   });
 
@@ -284,23 +289,23 @@ export function installLang(vm: VM) {
       vm.host?.alloc?.(8 * (Array.isArray(o) ? o.length : 0));
       return self;
     },
-    remove: (_vm, self, a) => {
+    remove: (vm, self, a) => {
       const s = self as Value[];
-      const i = s.findIndex((x) => eq(x, arg(a, 0)));
+      const i = s.findIndex((x) => itemEquals(vm, x, arg(a, 0)));
       if (i < 0) return false;
       s.splice(i, 1);
       return true;
     },
-    removeAll: (_vm, self, a) => {
+    removeAll: (vm, self, a) => {
       const s = self as Value[];
       let found = false;
-      for (let i = s.length - 1; i >= 0; i--) if (eq(s[i]!, arg(a, 0))) {
+      for (let i = s.length - 1; i >= 0; i--) if (itemEquals(vm, s[i]!, arg(a, 0))) {
         s.splice(i, 1);
         found = true;
       }
       return found;
     },
-    indexOf: (_vm, self, a) => (self as Value[]).findIndex((x) => eq(x, arg(a, 0))),
+    indexOf: (vm, self, a) => (self as Value[]).findIndex((x) => itemEquals(vm, x, arg(a, 0))),
     slice: (_vm, self, a) => {
       const s = self as Value[];
       const st = arg(a, 0) === null ? 0 : (arg(a, 0) as number);
@@ -350,23 +355,19 @@ export function installLang(vm: VM) {
       const en = arg(a, 1) === null ? s.length : (arg(a, 1) as number);
       return newBytes(s.subarray(st < 0 ? s.length + st : st, en < 0 ? s.length + en : en));
     },
-    indexOf: (_vm, self, a) => (self as Uint8Array).indexOf(arg(a, 0) as number),
-    remove: (_vm, self, a) => {
+    indexOf: (vm, self, a) => (self as Uint8Array).indexOf(byteOf(vm, arg(a, 0), "indexOf")),
+    remove: (vm, self, a) => {
       const b = self as Uint8Array;
-      const i = b.indexOf(toNum(arg(a, 0)) & 255);
+      const i = b.indexOf(byteOf(vm, arg(a, 0), "remove"));
       if (i < 0) return false;
       b.copyWithin(i, i + 1);
       (b.buffer as ArrayBuffer & { resize(n: number): void }).resize(b.length - 1);
       return true;
     },
     add: (vm, self, a) => {
-      const b = arg(a, 0);
-      if (b instanceof MChar && b.c > 127) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", "ByteArray.add takes ASCII Chars only");
-      if (typeof b !== "number" && !(b instanceof MChar)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "ByteArray.add takes a Number or Char");
-      const n = b instanceof MChar ? b.c : (b as number);
-      if (n < -128 || n > 255) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", `${n} does not fit in a byte`);
+      const n = byteOf(vm, arg(a, 0), "add");
       vm.host?.alloc?.(1);
-      if (!growBytes(self as Uint8Array, [n & 255])) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
+      if (!growBytes(self as Uint8Array, [n])) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
       return self;
     },
     addAll: (vm, self, a) => {
@@ -376,6 +377,13 @@ export function installLang(vm: VM) {
       vm.host?.alloc?.(bytes.length);
       if (!growBytes(self as Uint8Array, bytes)) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
       return self;
+    },
+    removeAll: (vm, self, a) => {
+      const b = self as Uint8Array, value = byteOf(vm, arg(a, 0), "removeAll");
+      const kept = b.filter((x) => x !== value), found = kept.length < b.length;
+      b.set(kept);
+      if (found) (b.buffer as ArrayBuffer & { resize(n: number): void }).resize(kept.length);
+      return found;
     },
     reverse: (_vm, self) => newBytes([...(self as Uint8Array)].reverse()),
     decodeNumber: (vm, self, a) => {
@@ -430,7 +438,7 @@ export function installLang(vm: VM) {
       const s = self as Uint8Array;
       return s.length === o.length && s.every((x, i) => x === o[i]);
     },
-    hashCode: (_vm, self) => hashOf(self),
+    hashCode: (_vm, self) => strHash(String.fromCharCode(...(self as Uint8Array))),
   });
 
   const dict = vm.nativeClass(L + "Dictionary");
@@ -589,6 +597,28 @@ function to64(vm: VM, x: number): bigint {
 function special(x: number): string | null {
   return Number.isNaN(x) ? "nan" : x === Infinity ? "inf" : x === -Infinity ? "-inf" : null;
 }
+function sameKindAndValue(a: Value, b: Value): boolean {
+  const boxed = typeof a === "object" && a !== null && !isStr(a);
+  if (boxed ? !(b instanceof (a.constructor as new () => object)) : typeof a !== typeof b && !(isStr(a) && isStr(b))) return false;
+  if ((a instanceof MFloat || a instanceof MDouble) && Number.isNaN(a.v) && Number.isNaN((b as MFloat).v)) return true;
+  return eq(a, b);
+}
+
+// Garmin asks the value it looks for, not the item: [3].indexOf(object) calls object.equals(3).
+function itemEquals(vm: VM, item: Value, wanted: Value): boolean {
+  if (typeof wanted === "number") return item === wanted;
+  const equals = wanted instanceof MObj || wanted instanceof Uint8Array ? vm.member(wanted, vm.idOf("equals")) : undefined;
+  return equals instanceof MMethod ? truthy(vm.call(equals.fn, wanted, [item])) : sameKindAndValue(item, wanted);
+}
+
+function byteOf(vm: VM, v: Value, method: string): number {
+  if (v instanceof MChar && v.c > 127) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", `ByteArray.${method} takes ASCII Chars only`);
+  if (typeof v !== "number" && !(v instanceof MChar)) vm.throwException("Toybox.Lang.UnexpectedTypeException", `ByteArray.${method} takes a Number or Char`);
+  const n = toNum(v);
+  if (n < -128 || n > 255) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", `${n} does not fit in a byte`);
+  return n & 255;
+}
+
 function hashOf(v: Value): number {
   if (typeof v === "number") return v;
   if (isStr(v)) return strHash(String(v));

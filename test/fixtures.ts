@@ -20,6 +20,7 @@ const SHARED = {
   "fixtures/fontsheet": "FontSheet",
   "fixtures/fullpool": "Full",
   "fixtures/hazards": "Hazard",
+  "fixtures/initorder": "Outer.Init",
   "fixtures/leaks": "Leak",
   "fixtures/packing": "Packing",
   "fixtures/processes": "Proc",

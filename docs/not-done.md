@@ -8,3 +8,4 @@
 - Values left on the operand stack during a call don't count toward the stack limit (fitted from two recursions that pass only their arguments).
 - Communications pieces: failed messages from a companion phone app (`registerForPhoneAppMessageErrors`), the old mailbox, starting an app from a phone message, FIT, GPX, audio and HLS downloads, Wi-Fi sync mode, and web requests from `mj test` unit tests. How long a request takes on the watch hasn't been measured.
 - Setting up the SDK without Garmin's SDK Manager. The SDK and device files need the user's Garmin login. `mj` doesn't install libmtp either.
+- Weak references that expire. Garmin's simulator frees an object as soon as nothing holds it, and then `WeakReference.get()` gives null and `stillAlive()` false. In `mj` they keep answering as if the object were alive.

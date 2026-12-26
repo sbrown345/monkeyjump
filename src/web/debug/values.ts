@@ -35,7 +35,7 @@ export function placesIn({ vm }: Simulator, v: Value): Place[] {
 function methodsOf(sim: Simulator, v: Value): Map<string, Fn> {
   const out = new Map<string, Fn>();
   const add = (members: Map<number, Value | Fn>) => { for (const [k, x] of members) { const name = plain(sim.vm.symName(k)); if (isFn(x) && !out.has(name)) out.set(name, x as Fn); } };
-  if (v instanceof MObj) for (let c: MClass | null = v.cls; c; c = c.parent) add(c.members);
+  if (v instanceof MObj) for (let c: MClass | null = v.cls; c; c = c.parent) { add(c.members); add(c.statics); }
   if (v instanceof MModule) add(v.members);
   return out;
 }

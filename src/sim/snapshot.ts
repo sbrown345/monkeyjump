@@ -5,7 +5,7 @@ import { Font } from "../gfx/font.ts";
 import { Raster } from "../gfx/raster.ts";
 import { DcState } from "../toybox/graphics.ts";
 import { AntAir } from "../toybox/ant.ts";
-import { MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MSym } from "../vm/values.ts";
+import { MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MSym } from "../vm/values.ts";
 import { VM } from "../vm/vm.ts";
 import { Gpu } from "./gpu.ts";
 import { LeakFinder } from "./leaks.ts";
@@ -85,7 +85,7 @@ const TYPED: Class[] = [Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Ar
 
 // What a class holds besides the run's state: the app and device it was given, caches, and what DevTools hangs on it.
 const LEFT_ALONE = new Map<Class, string[]>([
-  [Object, []], [MObj, []], [MDict, []], [MClass, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [AntAir, []],
+  [Object, []], [MObj, []], [MDict, []], [MClass, []], [MStaticSelf, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [AntAir, []],
   [Simulator, ["prg", "prgBytes", "profile", "api", "opts", "frameTrace", "perfTrace", "traceCalls", "overdraw", "queueOnGpu"]],
   [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile"]],
   [Canvas, ["owner", "paints", "overscan", "drawNo", "blended", "qCache"]],
