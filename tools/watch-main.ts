@@ -17,6 +17,7 @@ import { signature, type Failure } from "../src/tools/verify-run.ts";
 const HOME = join(homedir(), ".monkeyjump"), CLONE = join(HOME, "main"), RESULTS = join(HOME, "main-results");
 const UNITS = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "systemd", "user");
 const SCHEDULE = { push: "OnCalendar=*:0/10", night: "OnCalendar=*-*-* 03:00:00" };
+const ONE_RUN_AT_A_TIME = join(RESULTS, "lock");
 const DEMOS_AT_ONCE = 3, SECONDS_PER_DEMO = 120, FUZZ_ROUNDS = 10;
 
 interface Outcome { commit: string; subject: string; at: string; ok: boolean; problems: string[]; log: string }
@@ -101,10 +102,12 @@ async function night() {
 
 async function install() {
   if (!Bun.which("systemctl")) throw new Error("this computer has no systemd: run `bun tools/watch-main.ts push` and `night` from its own scheduler instead");
+  const flock = Bun.which("flock");
+  if (!flock) throw new Error("install needs flock (util-linux), which keeps the two timers from using the clone at once");
   await newestMain();
   mkdirSync(UNITS, { recursive: true });
   for (const [kind, when] of Object.entries(SCHEDULE)) {
-    writeFileSync(join(UNITS, `monkeyjump-${kind}.service`), `[Unit]\nDescription=monkeyjump: test main (${kind})\n\n[Service]\nType=oneshot\nWorkingDirectory=${CLONE}\nEnvironment=PATH=${process.env.PATH}\nExecStart=${process.execPath} tools/watch-main.ts ${kind}\nNice=19\nIOSchedulingClass=idle\nTimeoutStartSec=4h\n`);
+    writeFileSync(join(UNITS, `monkeyjump-${kind}.service`), `[Unit]\nDescription=monkeyjump: test main (${kind})\n\n[Service]\nType=oneshot\nWorkingDirectory=${CLONE}\nEnvironment=PATH=${process.env.PATH}\nExecStart=${flock} ${ONE_RUN_AT_A_TIME} ${process.execPath} tools/watch-main.ts ${kind}\nNice=19\nIOSchedulingClass=idle\nTimeoutStartSec=4h\n`);
     writeFileSync(join(UNITS, `monkeyjump-${kind}.timer`), `[Unit]\nDescription=monkeyjump: test main (${kind})\n\n[Timer]\n${when}\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n`);
   }
   await must(["systemctl", "--user", "daemon-reload"], HOME);
