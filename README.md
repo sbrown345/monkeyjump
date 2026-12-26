@@ -164,7 +164,7 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 | Page | What it covers |
 | --- | --- |
 | [Using mj with your app](docs/using-mj.md) | New apps, copies of demos, apps you already have, other watches, Docker and CI |
-| [Commands](docs/commands.md) | Every `mj` command and its flags |
+| [Commands](docs/commands.md) · [CLI reference](docs/cli-reference.md) | Usage, flags and examples for each command. Run `mj help <command>` for one command. |
 | [Scripting a run](docs/scripting.md) | Script steps, watch state, background services, web requests, audio, two watches |
 | [Debugging](docs/debugging.md) | Timelines, watches, breakpoints and checkpoints |
 | [Web pages and reports](docs/web.md) | `mj web`, its DevTools and `mj replay` |

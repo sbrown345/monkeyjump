@@ -48,7 +48,7 @@ There is no plugin system, so both are edits to core files.
 
 - **A script step** is a `case` in `src/session.ts`. If it changes the simulation, add its name to `JOURNALED` there, or checkpoints and replays skip it. If it writes files too, journal it as a plain `wait`, as `overdraw` does, or a restored checkpoint writes the files again.
 - **A command** is a `case` in `src/cli.ts`. Put its code in its own file and import it there. Add new flags to `BOOLEAN_FLAGS` or `VALUE_FLAGS`.
-- For both, update `HELP` in `src/cli.ts` and [Script steps](docs/scripting.md#script-steps) or [Commands](docs/commands.md). Add a test that runs it on a fixture. If agents should use it, add it to `skills/monkeyjump/` too.
+- For both, update the command path or `script` topic in `src/cli-help.ts` and [Script steps](docs/scripting.md#script-steps) or [Commands](docs/commands.md). Run `bun tools/cli-docs.ts` to regenerate the [CLI reference](docs/cli-reference.md) and [skill index](skills/monkeyjump/commands.md). Add a test that runs it on a fixture. If agents should use it, add it to `skills/monkeyjump/` too.
 
 ## Use another watch by default
 
@@ -57,7 +57,7 @@ There is no plugin system, so both are edits to core files.
 ## Layout
 
 ```
-src/cli.ts     commands, flags and help
+src/cli.ts     commands and flags    src/cli-help.ts   help topics
 src/session.ts script steps
 src/app        mj new, mj doctor, an app's manifest and watch
 src/prg        PRG reader, debug-xml symbols, disassembler

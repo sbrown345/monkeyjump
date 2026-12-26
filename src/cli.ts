@@ -16,7 +16,7 @@ import { processReport, readable } from "./sim/processes.ts";
 import { detectFindings, findingCounts, type Finding } from "./sim/findings.ts";
 import { Recorder, videoFps } from "./sim/record.ts";
 import { formatCrash, parseAssumptions, parseDuration, Session, splitSteps, StepError, type StepResult, writeTimeline } from "./session.ts";
-import { costBehind, COSTS, DEFAULT_DEVICE, formatButtons, formatTier, loadProfile, olderTimings, similarDevices, timingsFrom, type Cost } from "./sim/profile.ts";
+import { costBehind, COSTS, formatButtons, formatTier, loadProfile, olderTimings, similarDevices, timingsFrom, type Cost } from "./sim/profile.ts";
 import { firmwareNotice, type Timings } from "./device/firmware.ts";
 import type { RepeatedRead } from "./lint/repeats.ts";
 import type { Saving } from "./lint/savings.ts";
@@ -26,196 +26,7 @@ import { FullPool } from "./sim/pool.ts";
 import { ASSUMED_PREFIX, assumedText, type AssumedFn } from "./sim/assume.ts";
 import { chooseDevice, deviceNote, releaseJungle } from "./app/project.ts";
 import { LayerExport, parseMargin, parseSplit } from "./tools/layers.ts";
-
-const HELP = `mj - headless fenix 9 Pro simulator for Connect IQ apps
-
-  mj version                                     version, commit and source folder (README.md, docs/, WATCH-PERF.md)
-  mj doctor [app dir]                            check the SDK, Java, devices, key, PATH, skill and an app; each problem with its fix
-  mj new <dir> [--name Name] [--type watchapp|watchface|datafield|glance] [--device ID[,ID…]]
-                                                 a new Connect IQ app: debug and release builds, a perf suite,
-                                                 AGENTS.md for coding agents
-  mj new <dir> --from DEMO [--name Name]         your own copy of a demo: its name, class, app IDs and PRG are new
-  mj build [dir] [--release] [--device ID] [--try] [--cold] [--typecheck 0-3]  compile with monkeyc; warm JVM after the first build
-        [--jungle F.jungle] [--out F.prg]       pick the jungle file and where the PRG goes
-                                                 (--try builds for an installed device missing from manifest.xml;
-                                                 --typecheck 0 for older projects that fail strict type checks)
-  mj run <app.prg|dir> [script] [options]        run headless; script steps below
-  mj shot <app.prg|dir> <out.png> [script]       run the script, save a screenshot
-  mj record <app.prg|dir> <out.png|out.mp4> [script]
-                                                 capture up to --frames N app frames (default 600)
-                                                 .mp4 with sound needs ffmpeg. --fps N sets the video
-                                                 frame rate (1 to 240, default 30).
-                                                 .png --audio adds a .wav and a .html page that
-                                                 plays the animation and sound together.
-                                                 --from 9s starts the recording at that watch time
-                                                 --sheet out.png also writes a contact sheet of frames
-                                                 --layers DIR also saves what each function draws as its own
-                                                 see-through PNGs (.mp4 only). --by line|draw splits it finer,
-                                                 --margin 100 keeps what is drawn up to 100 px off the screen,
-                                                 --values view.mX,view.mY notes those for every picture
-  mj web <app.prg|dir> <out.html> [script] [--build --release]  export the app as one web page that plays it in a browser
-                                                 (touch, keyboard and sound). --name sets its title. --controls
-                                                 "up=Jump, hold up=Pause, touch=Tap to aim" labels its
-                                                 buttons with what they do. --get URL links to where the
-                                                 app can be had. web.json in the app's folder, or --page FILE,
-                                                 keeps these with a description, links and colours. --url PAGE
-                                                 adds a link preview and writes its picture, the screen after
-                                                 script. --seed, --state, --mic and --ciq work as for run.
-                                                 Garmin's own fonts are drawn as Roboto; --garmin-fonts keeps
-                                                 them, for a page you don't publish. An app that uses ANT gets
-                                                 a button for a second watch, and --watches 2 opens with both.
-                                                 --tilt puts a tilt control beside the watch.
-                                                 --device ID,ID… builds the app for each of them and adds
-                                                 a menu to pick one (--try for one manifest.xml lacks).
-                                                 --web routes.json answers the app's web requests from that
-                                                 file (a page never uses the internet). --debug adds
-                                                 DevTools to the page, with the app's source and its
-                                                 (:test) functions in it; --tests also runs them at once,
-                                                 and --debug --no-source leaves both out.
-                                                 "devtools" in web.json adds the app's own tabs.
-                                                 "companion" adds the app's phone app beside the watch.
-                                                 --split puts the app in a file beside the page, so a big
-                                                 one opens at once and shows how far it has loaded
-                                                 --webmcp offers the page's controls to an AI agent as
-                                                 WebMCP tools (on with --debug; --no-webmcp leaves them out)
-  mj replay <report.zip> [script]                play a report saved in an mj web page again, to the same
-                                                 frame, then run the script's steps there
-    --app <dir|prg> [--build]                    give the same inputs to this build, to check a fix
-    --at 3s                                      stop there instead of at the end
-    --draws                                      list every draw call of the last frame
-  mj perf <app.prg|dir> [script]                 run, then print frame-time breakdown
-    --budget MS                                  exit 1 if frame p95 is over MS watch ms
-  mj prof <app.prg|dir> [script] [--by fn|line|op] [--top N] [--frames N | --measure STEPS] [--json]
-                                                 exact bytecode and native watch ms per frame
-          [--compare FILE] [--ratchet FILE [--write-ratchet]]
-          [--tolerance-pct N] [--tolerance-ms N] [--new-threshold-ms N] [--assume Fn=1ms]
-  mj perf-suite <suite.json> [--jobs N] [--only re] [--write] [--json]
-                                                 every scenario of a suite in parallel, each checked
-                                                 against its own baseline; exit 1 on a regression
-  mj lint <app.prg|dir> [--ciq 5.2.0]            static checks for watch-only problems
-    --stack-report                             show the deepest resolved stack path per entry
-    --perf-baseline FILE                       fail if loop findings grow or cost more
-    --write-perf-baseline                      write FILE (default perf-lint.json)
-  mj disasm <app.prg|dir> [--fn name]            bytecode with source lines
-  mj has <Scope.member> | <Scope> [has] :member | --app <prg|dir> [--device ID] [--ciq X.Y.Z] [--json]
-                                                 is it in the SDK, on this watch, and in mj? (--app scans every
-                                                 Toybox API a PRG calls). exit 0 yes/partial, 2 unknown,
-                                                 3 not on this target, 4 not in mj
-  mj diff <app.prg|dir> [script] [--secs 8] [--show] [--garmin-from FILE] [--json]
-                                                 compare println output with Garmin's simulator (--garmin-from
-                                                 re-checks a saved Garmin output without launching it; --show prints lines)
-  mj verify <app.prg|dir> [--secs 30] [--depth N] [--walk 40] [--spec FILE] [--actions "a;b"]
-          [--saves a.json,b.json|DIR] [--full-pool]
-          [--seed N] [--jobs N] [--state K=V] [--web routes.json] [--out FILE] [--json]
-                                                 look for a way to crash the app or break rules in --spec FILE:
-                                                 every input order up to a depth, then random walks. Prints the
-                                                 shortest script for each finding; exit 1 on a crash or broken invariant.
-                                                 --saves starts from saved games (Application.Storage as JSON).
-                                                 --full-pool then plays again to each place that makes a
-                                                 BufferedBitmap, with no graphics memory left for that one
-  mj fuzz [--seed N] [--rounds 5] [--cases 250]  random Monkey C cases, compared with Garmin's simulator
-  mj fuzz watch                                  build MJ Probe's fuzz stage (every operator, method and
-                                                 format on edge values), calibrated on both simulators
-  mj test [dir] [--filter re] [--jobs N] [--device ID,ID|all]
-                                                 build with --unit-test and run every (:test) function,
-                                                 each in a fresh simulator, in parallel; exit 1 on failure.
-                                                 --device all: on every watch in the app's manifest
-  mj profile                                     show the device hardware, buttons, cost table and where each number came from
-  mj similar <deviceId> [--json]                 nearest installed watches to an uninstalled Garmin device id
-  mj device <wait|ls|pull|put|touch|del|logs|crashes|push|installed>  USB/MTP access to the watch (see docs/commands.md)
-  mj probe <build|push|read|compare|sim|cards>   measure real per-call costs on the watch (see docs/commands.md)
-  mj lab plan|build|push|read [ids] [--crash]    every watch experiment in one batch (probe, RayCrawl,
-                                                 MJ Risk with --crash); --device ID for another watch;
-                                                 build checks an app without the watch (MJ Speed);
-                                                 build|push speed --from PART leaves out earlier parts;
-                                                 read --offline reuses the logs already pulled
-  mj lab read cadence --from FILE [--write]      fit JPEG and Opus costs from paired frame data
-  mj lab read loads --from FILE [--write]        fit the cost of jsonData loads by size
-
-script steps (';' or newline separated):
-  wait 2s | press enter|up|down|back|light [ms] | hold up 1s | tap X Y | swipe left
-  drag X0 Y0 X1 Y1 [ms] | tilt AX AY AZ | heading RAD | replay file.csv
-  frames N | until /regex/ [10s] | shot out.png | perf | log | storage | relaunch [1s] | suspend [5s]
-  storage KEY | storage set KEY JSON | storage delete KEY
-                                  read or change one Application.Storage value: storage set mode "dark"
-  sheet out.png [columns]         every screenshot so far in one picture, named
-  overdraw 5s [heat.png]          run that long and report draw calls nobody sees (docs/scripting.md, "Overdraw")
-  message app.json | message {"do": "list"}
-                                  the companion phone app sends this JSON (needs --phone or --web)
-  sleep | wake | burnin 10m       watch-face sleep/wake transitions and Garmin's always-on rule for AMOLED (<10% luminance)
-  timer start|pause|resume|stop|lap|reset
-                                  drive a data field's activity timer and callbacks
-  expect PATH OP V | expect [no] [log|storage|notification|complication|warning] /regex/
-                                  stop the run (exit 1) unless it holds: expect view.mScore == 3
-
-the app's other processes (each loads only the code marked for it, in its own memory limit):
-  background                      run the background service now: ServiceDelegate.onTemporalEvent
-                                  until Background.exit or 30 s. A registered temporal event also
-                                  fires by itself as watch time passes, with the app open or closed
-  glance [out.png] [1s]           run the glance for that long and save what it drew
-  close | open [1s]               leave the app (onHide, onStop) and stay out; launch it again
-  notifications                   what the app showed with Notifications, and its wake requests
-  notification select LABEL | notification dismiss
-
-debugging steps (paths: app, view, delegate, $ for globals, or a module name,
-then .field and [index], e.g. view.mScore, $.gTrace, Util.bump):
-  timeline on [mem] | timeline off | timeline dump out.jsonl
-                      record callbacks, frames, view changes, logs, crashes
-                      (mem: app memory after each callback, slower)
-  watch PATH | unwatch PATH       timeline entry each time the value changes
-  inspect PATH [depth]            the value, objects one level deep by default
-  call PATH [args]                run a method as a callback: call view.reset 3 "a" [1, 2]
-  set PATH VALUE                  write a field or element; PATH[*] fills an array: set view.mSeen[*] 1
-  until PATH OP V [10s]           run until a value compares true: until view.mMode == 1 60s
-  checkpoint NAME [file.json]     save the launch storage and the steps since launch
-  restore NAME|file.json          relaunch and replay a checkpoint to the same state
-  break FILE:LINE [if PATH OP V]  log-point: stack and locals on the timeline
-                                  (break alone lists them), e.g. break View.mc:42 if i > 3
-  unbreak FILE:LINE | unbreak all
-  until break [10s]               run until the next breakpoint hit
-
-run options:
-  --for 3s            run this long after the script: 3s, 500ms, 2m or plain seconds (default 1s with no script)
-  --ciq 5.2.0         emulate older watch firmware (API level); missing APIs vanish
-  --storage s.json    persist Application.Storage across runs (catches crash-on-relaunch);
-                      a script's end doesn't close the app: finish with close to test saving on exit
-  --seed s.json       start with this Application.Storage; the file is only read
-  --full-pool-at N    graphics memory has no room for the Nth BufferedBitmap the app makes
-  --build             compile the app directory first (mj warns when its .prg is older than its sources)
-  --glance            run the app's glance instead of the app: the screen is the glance's box
-  --background        run the app's background service instead of the app
-  --phone             a phone is connected: web requests reach the network (real HTTP)
-  --web routes.json   a phone is connected and answers from this file; with --phone too,
-                      URLs the file doesn't cover go to the network
-  --lte               the watch has its own LTE modem: once the app calls enableConnection,
-                      web requests reach the network over it (with --web, the file first)
-  --allow-http        let plain http:// through (Garmin's simulator and the phone want https)
-  --mic voice.wav     Audio.Capture records this file (any rate, mono or stereo); silence without it
-  --activity run.gpx  feed a CSV or GPX run into Activity.Info and a data field's 1 Hz compute()
-  --ble strap.json    simulate a BluetoothLowEnergy peripheral (and optional Sensor heartBeatIntervals)
-  --wall-clock        hold watch time to the wall clock, for a live server with real delays
-  --state 'time=2026-03-29T00:59;location=51.5,-0.12;battery=12'
-                      start the watch in this state (repeatable); the state step changes it
-                      during a run. Keys: docs/scripting.md "Watch state"
-  --peer APP          run another watch beside this one (repeatable), sharing its ANT radio;
-                      "2: press enter" sends a step to it, and shot puts the watches side by side
-  --no-log-file       time println as a released app does (no LOGS/<APP>.TXT): ~2 ms, not ~6
-  --timeline t.jsonl  record the run's timeline (as timeline on) and write it as JSON lines
-  --trace t.json      export a Chrome trace: every frame, callback and input, plus calls,
-                      draws and screenshots for the slowest 24 frames, and the findings
-  --trace-frames N    set how many frames --trace keeps
-  --trace-from 3s     ignore frames that started before this watch time
-  --assume 'Fn=1ms,Other=0'
-                      what-if: each call to Fn (its whole subtree) costs 1 ms of watch time;
-                      it still runs. Names as mj prof --by fn prints them. Repeatable
-  --json              machine-readable output
-  --quiet             no log echo
-  --device ID         device profile (default: the app manifest's ${DEFAULT_DEVICE} if listed, else its first watch)
-  --boost 'cpu=4,mem=4M,pool=8M'
-                      what-if: a faster, bigger watch. cpu divides compute and drawing costs,
-                      mem sets app memory, pool the graphics pool, watchdog the bytecodes per
-                      callback (default the device's × cpu). Also MJ_BOOST; any command
-`;
+import { topics, renderHelp, children } from "./cli-help.ts";
 
 function linkFlags(flags: Record<string, string | boolean>) {
   return linkOptions({ web: flags.web ? String(flags.web) : undefined, phone: !!flags.phone, lte: !!flags.lte, allowHttp: !!flags["allow-http"] });
@@ -251,6 +62,7 @@ async function buildFlag(dir: string, device: string, flags: Record<string, stri
   if (!flags.build) return undefined;
   const b = await buildAsync(dir, { device, release: !!flags.release });
   if (b.ok) return b.prg;
+  if (flags.json) throw new CliError("BUILD_FAILED", b.errors.map((e) => `${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}`).join("\n") || b.raw, `Try mj build ${dir}`);
   for (const e of b.errors) console.error(`error ${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}`);
   if (!b.errors.length) console.error(b.raw);
   console.error("mj: --build failed");
@@ -269,7 +81,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
   return prgs;
 }
 
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool"]);
+const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool"]);
 const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
@@ -280,8 +92,8 @@ function parseArgs(argv: string[]) {
     if (a.startsWith("--")) {
       const k = a.slice(2);
       if (!BOOLEAN_FLAGS.has(k) && !VALUE_FLAGS.has(k)) {
-        const near = [...BOOLEAN_FLAGS, ...VALUE_FLAGS].map((f) => ({ f, d: editDistance(f, k) })).filter((x) => x.d <= 2).sort((x, y) => x.d - y.d)[0]?.f;
-        throw new Error(`unknown flag --${k}${near ? ` (did you mean --${near}?)` : ""}; mj help lists them`);
+        const near = suggest(k, [...BOOLEAN_FLAGS, ...VALUE_FLAGS]);
+        throw new CliError("UNKNOWN_FLAG", `unknown flag --${k}${near ? ` (did you mean --${near}?)` : ""}`);
       }
       const next = argv[i + 1];
       if ((k === "assume" || k === "state" || k === "peer") && next !== undefined && !next.startsWith("--")) {
@@ -294,6 +106,12 @@ function parseArgs(argv: string[]) {
     } else pos.push(a);
   }
   return { pos, flags };
+}
+
+function suggest(word: string, choices: string[]) {
+  return choices.filter((c) => Math.abs(c.length - word.length) <= 2)
+    .map((c) => ({ c, distance: editDistance(c, word) }))
+    .filter((x) => x.distance <= 2).sort((a, b) => a.distance - b.distance)[0]?.c;
 }
 
 function editDistance(a: string, b: string): number {
@@ -346,31 +164,62 @@ function printSuite(r: Awaited<ReturnType<typeof import("./tools/perf-suite.ts")
   console.log(`\n${verb}: ${r.results.length} scenarios on ${r.workers} workers in ${(r.wallMs / 1000).toFixed(1)} s`);
 }
 
-function printFindings(f: { frames: number; found: Finding[] } | undefined, scope: string) {
+function omitted(count: number, one: string, many = one + "s") {
+  if (count > 0) console.log(`  … ${count} ${count === 1 ? one : many} omitted (use --full to show all)`);
+}
+
+function simulationLog(full: boolean) {
+  const headSize = 30, tailSize = 10;
+  const tail: string[] = [];
+  let count = 0;
+  return {
+    print(line: string) {
+      if (full || ++count <= headSize) return console.log(line);
+      tail.push(line);
+      if (tail.length > tailSize) tail.shift();
+    },
+    flush() {
+      omitted(count - headSize - tail.length, "log entry", "log entries");
+      for (const line of tail) console.log(line);
+      count = 0;
+      tail.length = 0;
+    },
+  };
+}
+
+function frameCount(n: number) {
+  return n === 1 ? "1 frame" : `${n} frames`;
+}
+
+function printFindings(f: { frames: number; found: Finding[] } | undefined, scope: string, full: boolean) {
   if (!f) return;
   if (!f.found.length) {
-    console.log(`  findings: none over ${f.frames} frames ${scope}`);
+    console.log(`  findings: none over ${frameCount(f.frames)} ${scope}`);
     return;
   }
-  console.log(`  findings over ${f.frames} frames ${scope}:`);
-  for (const x of f.found) {
+  console.log(`  findings over ${frameCount(f.frames)} ${scope}:`);
+  const shown = full ? f.found : f.found.slice(0, 5);
+  for (const x of shown) {
     const cost = x.msPerFrame !== undefined ? `, ${x.msPerFrame} ms each, ${x.totalMs} ms in all` : "";
     console.log(`    ${x.kind} ${x.count}${cost}${x.where ? `  at ${x.where}` : ""}`);
     console.log(`      ${x.detail}`);
     console.log(`      fix: ${x.fix}`);
   }
+  omitted(f.found.length - shown.length, "finding");
 }
 
 function printAssumed(assumed: readonly AssumedFn[] | undefined) {
   if (assumed) console.log(`  hypothetical: ${assumedText(assumed)}`);
 }
 
-function printTrace(t: TraceFiles) {
+function printTrace(t: TraceFiles, full: boolean) {
   const { split } = t;
   console.log(`trace ${t.path}: ${t.frames} frames timed, the slowest ${t.kept} with call and draw spans, ${t.screenshots} screenshots`);
   printAssumed(t.assumed);
   console.log(`  per frame: work ${split.workMs.toFixed(2)} ms, present ${split.presentMs.toFixed(2)} ms, floor wait ${split.floorWaitMs.toFixed(2)} ms; ${split.workBound} bound by work, ${split.floorBound} by the frame floor`);
-  for (const p of t.pngs) console.log(`  frame ${p}`);
+  const shown = full ? t.pngs : t.pngs.slice(0, 5);
+  for (const p of shown) console.log(`  frame ${p}`);
+  omitted(t.pngs.length - shown.length, "frame path");
 }
 
 function printProfileRows({ totals, rows }: { totals: ProfileCost; rows: ProfileRow[] }, top: number, delta = false) {
@@ -439,11 +288,11 @@ function printFirmwareNotice(timings: Timings) {
 const BUFFERS_WORTH_LISTING = 0.25;
 const BUFFER_LINES = 8;
 
-function printPerf(p: any, costs: Record<string, Cost> = COSTS) {
-  console.log(`\nperf (last ${p.frames} frames, watch time${p.assumed || parseBoost(process.env.MJ_BOOST) ? ", hypothetical" : ""}):`);
+function printPerf(p: any, full: boolean, costs: Record<string, Cost> = COSTS) {
+  console.log(`\nperf (last ${frameCount(p.frames)}, watch time${p.assumed || parseBoost(process.env.MJ_BOOST) ? ", hypothetical" : ""}):`);
   printAssumed(p.assumed);
   console.log(`  timings from ${timingsFrom(p)}`);
-  console.log(`  fps ${p.fps}   frame ms p50 ${p.frameMs.p50}  p95 ${p.frameMs.p95}  max ${p.frameMs.max}`);
+  console.log(`  fps ${p.frames < 2 ? "n/a (need two frames)" : p.fps}   frame ms p50 ${p.frameMs.p50}  p95 ${p.frameMs.p95}  max ${p.frameMs.max}`);
   console.log(`  ops/frame ${p.opsPerFrame}   worst frame ${p.watchdog.worstFrameOps} of ${p.watchdog.limit} watchdog`);
   const leaked = (bytes: number) => (bytes ? `, ${Math.ceil(bytes / 1024)} KB of it leaked` : "");
   console.log(`  memory ~${Math.round(p.memory.usedApprox / 1024)} KB of ${Math.round(p.memory.limit / 1024)} KB${leaked(p.memory.leaked)}`);
@@ -466,7 +315,7 @@ function printPerf(p: any, costs: Record<string, Cost> = COSTS) {
   }
   if (p.costsFrom !== p.device) console.log(`  all of it is a guess: ${p.device} has no probe runs, so these are the ${p.costsFrom}'s costs (mj lab push --device ${p.device} measures it)`);
   else if (p.estimatedShare !== undefined) console.log(`  ${Math.round(p.estimatedShare * 100)}% of frame time comes from estimated (unmeasured) costs: run \`mj probe\` to measure them`);
-  printFindings(p.findings, "since launch");
+  printFindings(p.findings, "since launch", full);
 }
 
 function versionLine(): string {
@@ -499,7 +348,7 @@ async function testBuild(target: string, device: string, wanted: boolean, tryDev
 const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
 const RUNS_A_PRG = new Set(["verify", "run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
-const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "device"]);
+const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "full", "device"]);
 const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "mic", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
@@ -510,24 +359,75 @@ function existingPrg(target: string): string | undefined {
   }
 }
 
+type FailureCode = "UNKNOWN_COMMAND" | "UNKNOWN_FLAG" | "USAGE" | "BUILD_FAILED" | "COMMAND_FAILED"
+  | "STEP_FAILED" | "APP_CRASH" | "BUDGET_EXCEEDED";
+
+class CliError extends Error {
+  constructor(readonly code: FailureCode, message: string, readonly hint?: string) {
+    super(message);
+  }
+}
+
+function unknownCommand(path: string, parent = ""): never {
+  const near = suggest(path, children(parent).filter((key) => key !== "script"));
+  throw new CliError("UNKNOWN_COMMAND", `unknown command ${path}${near ? ` (did you mean mj ${near}?)` : ""}`, `Try mj help ${near ?? parent}`.trim());
+}
+
+function helpPath(words: string[], strict: boolean) {
+  let path = "";
+  for (const word of words) {
+    if (word.startsWith("-")) break;
+    const next = path ? path + " " + word : word;
+    if (next !== "all" && !Object.hasOwn(topics, next)) {
+      if (strict || (children(path).length && !topics[path]?.takesIds)) unknownCommand(next, path);
+      break;
+    }
+    path = next;
+  }
+  return path;
+}
+
+const [command, ...rest] = process.argv.slice(2);
+const cmd = command === "--version" ? "version" : command;
+const helpHint = cmd && Object.hasOwn(topics, cmd) ? `Try mj help ${cmd}` : "Try mj help";
+
+function failure(code: FailureCode, message: string, hint = helpHint) {
+  return { code, message, hint };
+}
+
+function stepFailure(failed: StepError) {
+  return { ...failure("STEP_FAILED", failed.message, "Try mj help script"), error: failed.message };
+}
+
 async function main() {
-  const [cmd, ...rest] = process.argv.slice(2);
-  if (rest.includes("--help") || rest.includes("-h")) {
-    console.log(HELP);
+  if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") {
+    console.log(renderHelp(helpPath(rest, true)));
     return;
   }
+  if (rest.includes("--help") || rest.includes("-h")) {
+    console.log(renderHelp(helpPath([cmd, ...rest], false)));
+    return;
+  }
+  if (!rest.length && (cmd === "probe" || cmd === "device")) {
+    console.log(renderHelp(cmd));
+    return;
+  }
+  if (cmd === "script") throw new CliError("USAGE", "Pass the script to mj run", "Try mj help script");
+  if (!Object.hasOwn(topics, cmd)) unknownCommand(cmd);
   const { pos, flags } = parseArgs(rest);
+  const usage = () => new CliError("USAGE", `usage: ${topics[cmd]!.usage}`);
+  if (pos[0] && children(cmd).length) helpPath([cmd, ...pos], false);
   let fps: number | undefined;
   if (flags.fps !== undefined) {
     if (cmd !== "record" || !pos[1]?.toLowerCase().endsWith(".mp4")) throw new Error("--fps requires mj record with .mp4 output");
     fps = videoFps(wholeFlag("fps", flags.fps, 1));
   }
   const json = !!flags.json;
-  const target = APP_COMMANDS.has(cmd ?? "") ? pos[0] ?? "." : undefined;
+  const target = APP_COMMANDS.has(cmd) ? pos[0] ?? "." : undefined;
   const devices = cmd === "web" && typeof flags.device === "string" ? [...new Set(flags.device.split(",").map((d) => d.trim()).filter(Boolean))] : [];
   const choice = chooseDevice(target, devices[0] ?? (flags.device as string | undefined), {
     jungle: typeof flags.jungle === "string" ? resolve(flags.jungle) : flags.release && target !== undefined ? releaseJungle(target) : undefined,
-    prg: target !== undefined && RUNS_A_PRG.has(cmd ?? "") && !flags.build && devices.length < 2 ? existingPrg(target) : undefined,
+    prg: target !== undefined && RUNS_A_PRG.has(cmd) && !flags.build && devices.length < 2 ? existingPrg(target) : undefined,
   });
   const device = choice.device;
   const note = deviceNote(choice);
@@ -537,14 +437,7 @@ async function main() {
   if (boost && !json && !flags.quiet) console.error(`hypothetical device: ${boostText(boost)}`);
   const assume = flags.assume === undefined ? undefined : parseAssumptions(String(flags.assume));
   switch (cmd) {
-    case undefined:
-    case "help":
-    case "--help":
-    case "-h":
-      console.log(HELP);
-      return;
     case "version":
-    case "--version":
       console.log(versionLine());
       return;
     case "doctor": {
@@ -565,7 +458,7 @@ async function main() {
       return;
     }
     case "new": {
-      if (!pos[0]) throw new Error("usage: mj new <dir> [--name Name] [--type watchapp|watchface|datafield|glance] [--device ID[,ID…]] | mj new <dir> --from DEMO [--name Name]");
+      if (!pos[0]) throw usage();
       if (flags.from !== undefined) {
         if (flags.type !== undefined || flags.device !== undefined) throw new Error("--from keeps the demo's type and watches: leave out --type and --device, and edit manifest.xml for other watches");
         const { remixDemo } = await import("./app/remix.ts");
@@ -609,7 +502,7 @@ async function main() {
         out: typeof flags.out === "string" ? resolve(flags.out) : undefined,
       });
       const findings = r.ok && flags.release ? lintRelease(loadPrgFor(r.prg, device).prg) : [];
-      if (json) console.log(JSON.stringify({ ...r, raw: undefined, findings }, null, 2));
+      if (json) console.log(JSON.stringify({ ...r, raw: undefined, findings, ...(!r.ok && failure("BUILD_FAILED", r.errors[0]?.message ?? "Compilation failed", "Check errors or run mj doctor")) }, null, 2));
       else {
         for (const e of r.errors) console.log(`error ${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}`);
         for (const w of r.warnings.slice(0, 20)) console.log(`warn  ${w.file}:${w.line}: ${w.message}`);
@@ -620,7 +513,7 @@ async function main() {
       process.exit(r.ok ? 0 : 1);
     }
     case "perf-suite": {
-      if (!pos[0]) throw new Error("usage: mj perf-suite <suite.json> [--jobs N] [--only re] [--write]");
+      if (!pos[0]) throw usage();
       const { runSuite } = await import("./tools/perf-suite.ts");
       const r = await runSuite(pos[0], {
         jobs: flags.jobs === undefined ? undefined : wholeFlag("jobs", flags.jobs, 1),
@@ -634,7 +527,7 @@ async function main() {
       return;
     }
     case "prof": {
-      if (!pos[0]) throw new Error("usage: mj prof <app.prg|dir> [script] [--by fn|line|op] [--frames N]");
+      if (!pos[0]) throw usage();
       const { captureProfile, readProfile, compareProfiles, checkRatchet, writeRatchet } = await import("./tools/prof.ts");
       const by = PROFILE_GROUPS.find((group) => group === (flags.by ?? "fn"));
       if (!by) throw new Error("--by takes fn, line or op");
@@ -694,14 +587,14 @@ async function main() {
         if (ratchet && !ratchet.ok) process.exitCode = 1;
       } catch (e) {
         if (!s.sim.crash) throw e;
-        if (json) console.log(JSON.stringify({ crash: s.sim.crash }));
+        if (json) console.log(JSON.stringify({ crash: s.sim.crash, ...failure("APP_CRASH", formatCrash(s.sim.crash)) }));
         else console.error(formatCrash(s.sim.crash));
         process.exitCode = s.sim.crash.kind === "Not Implemented in mj" ? 4 : 2;
       }
       return;
     }
     case "web": {
-      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw new Error("usage: mj web <app.prg|dir> <out.html> [script] [--name TITLE] [--controls up=Jump,…] [--get https://…] [--url https://…] [--watches 2] [--web routes.json] [--mic voice.wav] [--tilt] [--split] [--debug [--no-source]] [--tests] [--webmcp|--no-webmcp] [--device ID[,ID…] [--try]]");
+      if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw usage();
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
       if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const built = devices.length > 1 || flags.try ? await buildEach(pos[0], devices.length ? devices : [device], { release: !!flags.release, tryDevice: !!flags.try }) : null;
@@ -718,7 +611,8 @@ async function main() {
         const s = new Session(prg, { deviceId: id, ciq, storage, watch, phone, mic }).start();
         s.run(script);
         if (!s.sim.crash) return s;
-        console.error(`${built ? `on ${id}: ` : ""}${formatCrash(s.sim.crash)}`);
+        if (json) console.log(JSON.stringify({ crash: s.sim.crash, ...failure("APP_CRASH", formatCrash(s.sim.crash)) }));
+        else console.error(`${built ? `on ${id}: ` : ""}${formatCrash(s.sim.crash)}`);
         process.exit(2);
       };
       const s = play(device, prgPath, pos.slice(2).join(" ") || "wait 1s"), others = devices.slice(1).map((id) => play(id, built![id]!, "wait 1s").sim);
@@ -782,7 +676,7 @@ async function main() {
     }
     case "replay": {
       const unsupported = Object.keys(flags).filter((f) => !REPLAY_FLAGS.has(f));
-      if (!pos[0] || unsupported.length) throw new Error("usage: mj replay <report.zip> [script] [--app dir|prg [--build]] [--at 3s] [--draws] [--json]");
+      if (!pos[0] || unsupported.length) throw usage();
       const { replayReport } = await import("./tools/replay.ts");
       const newer = typeof flags.app === "string" ? flags.app : undefined;
       if (flags.app !== undefined && !newer) throw new Error("--app takes the app's folder or .prg");
@@ -790,9 +684,10 @@ async function main() {
       const stale = newer && prgPath && !built ? staleSource(newer, prgPath) : null;
       if (stale) console.error(`warning [stale] ${stale} is newer than ${prgPath}: this replays on the old build (mj build ${newer}, or pass --build)`);
       const quiet = json || !!flags.quiet;
+      const log = simulationLog(!!flags.full);
       const r = replayReport(pos[0], {
         app: prgPath, atMs: flags.at === undefined ? undefined : parseDuration(String(flags.at)), draws: !!flags.draws,
-        ...(!quiet && { onPrint: (watch, ms, text) => console.log(`[${ms.toFixed(1).padStart(8)} ms] ${watch ? `${watch + 1}: ` : ""}${text}`) }),
+        ...(!quiet && { onPrint: (watch, ms, text) => log.print(`[${ms.toFixed(1).padStart(8)} ms] ${watch ? `${watch + 1}: ` : ""}${text}`) }),
       });
       process.on("exit", () => r.dispose());
       const { session: s, checks } = r, seconds = (ms: number) => `${(ms / 1000).toFixed(2)} s`;
@@ -804,9 +699,11 @@ async function main() {
         if (!(e instanceof StepError)) throw e;
         results = e.results;
         failed = e;
+      } finally {
+        log.flush();
       }
       const steps = results.filter((x) => x.output !== null && x.output !== undefined);
-      if (json) console.log(JSON.stringify({ app: r.saved.app, device: r.saved.device, build: r.build, replayed: ended, checks, ...(failed && { error: failed.message }), steps, shots: s.shots, status: s.status(), log: s.sim.log, warnings: s.sim.warnings, ...(r.draws && { draws: r.draws }) }, null, 1));
+      if (json) console.log(JSON.stringify({ app: r.saved.app, device: r.saved.device, build: r.build, replayed: ended, checks, ...(!failed && s.sim.crash && failure("APP_CRASH", formatCrash(s.sim.crash))), ...(failed && stepFailure(failed)), steps, shots: s.shots, status: s.status(), log: s.sim.log, warnings: s.sim.warnings, ...(r.draws && { draws: r.draws }) }, null, 1));
       else {
         console.log(`replayed ${r.saved.app} on ${newer ? r.build : "the report's own build"}: ${seconds(r.reachedMs)}, frame ${ended.frames}, on ${ended.views.join(" > ") || "no view"}`);
         if (checks?.of) console.log(checks.firstOtherMs === undefined ? `the screen matched the page at all ${checks.of} checks` : `warning: the screen first differs from the page's at ${seconds(checks.firstOtherMs)} (${checks.same} of ${checks.of} checks match), so this may not be the player's frame`);
@@ -816,20 +713,19 @@ async function main() {
         if (s.sim.crash) console.log("\n" + formatCrash(s.sim.crash));
         if (r.draws) console.log("\n" + r.draws);
       }
-      if (failed) console.error(`mj: ${failed.message}`);
+      if (failed && !json) console.error(`mj: ${failed.message}\nTry mj help script`);
       process.exit(failed ? 1 : s.sim.crash ? s.sim.crash.kind === "Not Implemented in mj" ? 4 : 2 : 0);
     }
     case "run":
     case "shot":
     case "record":
     case "perf": {
-      if (!pos[0]) throw new Error(`usage: mj ${cmd} <app.prg|dir> ...`);
+      const outArg = cmd === "shot" || cmd === "record";
+      if (!pos[0] || (outArg && !pos[1])) throw usage();
       const built = await buildFlag(pos[0], device, flags);
       const prgPath = built ?? Session.resolvePrg(pos[0]);
       const stale = flags.build ? null : staleSource(pos[0], prgPath);
       if (stale) console.error(`warning [stale] ${stale} is newer than ${prgPath}: this runs the old build (mj build ${pos[0]}, or pass --build)`);
-      const outArg = cmd === "shot" || cmd === "record";
-      if (outArg && !pos[1]) throw new Error(`usage: mj ${cmd} <app.prg|dir> <out.png> [script]`);
       const shotPath = cmd === "shot" ? pos[1] : undefined;
       const recordPath = cmd === "record" ? resolve(pos[1]!) : undefined;
       const budgetMs = flags.budget === undefined ? undefined : Number(flags.budget);
@@ -855,16 +751,19 @@ async function main() {
       });
       const peerArgs = typeof flags.peer === "string" ? flags.peer.split(",").filter(Boolean) : [];
       const peers = peerArgs.map((p) => s.addPeer(resolve(p) === resolve(pos[0]!) ? prgPath : Session.resolvePrg(p)));
+      const log = simulationLog(!!flags.full || !!flags["wall-clock"]);
       if (!json && !flags.quiet) {
         const ts = (ms: number) => ((s.totalWatchMs() - s.sim.nowMs()) + ms).toFixed(1).padStart(8);
-        peers.forEach((p, i) => (p.sim.onPrint = (l) => console.log(`[${l.ms.toFixed(1).padStart(8)} ms] ${i + 2}: ${l.text}`)));
-        s.sim.sys.onEvent = (e) => console.log(`[${ts(e.ms)} ms] ${e.text}`);
-        s.sim.onPrint = (l) => console.log(`[${ts(l.ms)} ms] ${l.text}`);
-        s.sim.onWeb = (r) => console.log(`[${ts(r.ms)} ms] web ${r.op} ${r.url} -> ${r.code}${r.bytes ? ` (${r.bytes} B)` : ""} [${r.from}]`);
-        s.sim.onTransmit = (message) => console.log(`[${ts(s.sim.nowMs())} ms] to the phone app: ${message}`);
+        peers.forEach((p, i) => (p.sim.onPrint = (l) => log.print(`[${l.ms.toFixed(1).padStart(8)} ms] ${i + 2}: ${l.text}`)));
+        s.sim.sys.onEvent = (e) => log.print(`[${ts(e.ms)} ms] ${e.text}`);
+        s.sim.onPrint = (l) => log.print(`[${ts(l.ms)} ms] ${l.text}`);
+        s.sim.onWeb = (r) => log.print(`[${ts(r.ms)} ms] web ${r.op} ${r.url} -> ${r.code}${r.bytes ? ` (${r.bytes} B)` : ""} [${r.from}]`);
+        s.sim.onTransmit = (message) => log.print(`[${ts(s.sim.nowMs())} ms] to the phone app: ${message}`);
         s.onEntry = (e) => {
+          if (e.kind !== "watch" && e.kind !== "break") return;
+          log.flush();
           if (e.kind === "watch") console.log(`[${ts(e.t)} ms] watch ${e.path} = ${e.value}`);
-          if (e.kind === "break") console.log(`[${ts(e.t)} ms] break ${e.at} #${e.hit} in ${e.stack[0]?.split(" ")[1] ?? "?"}: ${Object.entries(e.locals).map(([k, v]) => `${k}=${v}`).join(" ")}`);
+          else console.log(`[${ts(e.t)} ms] break ${e.at} #${e.hit} in ${e.stack[0]?.split(" ")[1] ?? "?"}: ${Object.entries(e.locals).map(([k, v]) => `${k}=${v}`).join(" ")}`);
         };
       }
       const timelinePath = flags.timeline ? resolve(String(flags.timeline)) : undefined;
@@ -880,30 +779,32 @@ async function main() {
         fps: fps ?? 30, split: parseSplit(flags.by === undefined ? undefined : String(flags.by)), margin: parseMargin(flags.margin === undefined ? undefined : String(flags.margin)), values: String(flags.values ?? "").split(",").filter(Boolean), fromUs, stopped: () => recorder.capped,
       }) : null;
       const t0 = performance.now();
-      s.start();
       let results: StepResult[];
       let failed: StepError | null = null;
       try {
+        s.start();
         results = s.run(script);
+        if (fullPool && !fullPool.refused) throw new Error(`--full-pool-at ${flags["full-pool-at"]}: the app made only ${fullPool.made} BufferedBitmap${fullPool.made === 1 ? "" : "s"}`);
+        if (fullPool?.refused && !json) console.log(`graphics memory was full for BufferedBitmap ${fullPool.refused.n}: ${fullPool.refused.at}`);
+        const forArg = flags.for === undefined ? undefined : String(flags.for);
+        const forMs = forArg === undefined ? (script ? 0 : 1000) : /^[\d.]+$/.test(forArg) ? Number(forArg) * 1000 : parseDuration(forArg);
+        if (!Number.isFinite(forMs) || forMs < 0) throw new Error(`bad --for "${forArg}" (use 3s, 500ms, 2m or plain seconds)`);
+        if (forMs && !s.sim.crash) s.sim.runFor(forMs);
       } catch (e) {
         if (!(e instanceof StepError)) throw e;
         results = e.results;
         failed = e;
+      } finally {
+        log.flush();
       }
       if (failed) {
         if (tracePath) frameTrace?.write(tracePath, s.sim.profile, s.sim.assumptions());
         if (timelinePath) writeTimeline(timelinePath, s.debug!.entries);
-        if (json) console.log(JSON.stringify({ error: failed.message, status: s.status(), crash: s.sim.crash, log: s.sim.log, warnings: s.sim.warnings, steps: results.filter((r) => r.output !== null) }, null, 1));
+        if (json) console.log(JSON.stringify({ ...stepFailure(failed), status: s.status(), crash: s.sim.crash, log: s.sim.log, warnings: s.sim.warnings, steps: results.filter((r) => r.output !== null) }, null, 1));
         else for (const r of results) if (r.output !== null && r.output !== undefined && !r.step.startsWith("log")) console.log(`> ${r.step}: ${JSON.stringify(r.output)}`);
-        console.error(`mj: ${failed.message}`);
+        if (!json) console.error(`mj: ${failed.message}\nTry mj help script`);
         process.exit(1);
       }
-      if (fullPool && !fullPool.refused) throw new Error(`--full-pool-at ${flags["full-pool-at"]}: the app made only ${fullPool.made} BufferedBitmap${fullPool.made === 1 ? "" : "s"}`);
-      if (fullPool?.refused && !json) console.log(`graphics memory was full for BufferedBitmap ${fullPool.refused.n}: ${fullPool.refused.at}`);
-      const forArg = flags.for === undefined ? undefined : String(flags.for);
-      const forMs = forArg === undefined ? (script ? 0 : 1000) : /^[\d.]+$/.test(forArg) ? Number(forArg) * 1000 : parseDuration(forArg);
-      if (!Number.isFinite(forMs) || forMs < 0) throw new Error(`bad --for "${forArg}" (use 3s, 500ms, 2m or plain seconds)`);
-      if (forMs && !s.sim.crash) s.sim.runFor(forMs);
       if (shotPath) s.shot(shotPath);
       if (recorder && recordPath) {
         recorder.detach();
@@ -925,10 +826,14 @@ async function main() {
       const hostMs = performance.now() - t0;
       const budget = budgetMs === undefined ? undefined : { ms: budgetMs, p95: perf.frameMs.p95, ok: perf.frames > 0 && perf.frameMs.p95 <= budgetMs };
       if (timelinePath) writeTimeline(timelinePath, s.debug!.entries);
+      const crashes = [s.sim.crash, ...s.sim.sys.crashes.map((c) => c.crash), ...peers.map((p) => p.sim.crash)].filter((c): c is NonNullable<typeof c> => !!c);
+      const primaryCrash = crashes.find((c) => c.kind === "Not Implemented in mj") ?? crashes[0];
+      const exitCode = primaryCrash?.kind === "Not Implemented in mj" ? 4 : primaryCrash ? 2 : budget && !budget.ok ? 1 : 0;
       if (json) {
         console.log(
           JSON.stringify(
             {
+              ...(primaryCrash ? failure("APP_CRASH", formatCrash(primaryCrash)) : budget && !budget.ok ? failure("BUDGET_EXCEEDED", perf.frames ? `Frame p95 exceeded ${budget.ms} ms` : "No frames drawn") : {}),
               status: s.status(),
               crash: s.sim.crash,
               log: s.sim.log,
@@ -957,7 +862,7 @@ async function main() {
         );
       } else {
         for (const r of results) if (r.output !== null && r.output !== undefined && !(Array.isArray(r.output) && !r.output.length)) {
-          if (r.step.startsWith("perf")) printPerf(r.output, s.sim.profile.costs);
+          if (r.step.startsWith("perf")) printPerf(r.output, !!flags.full, s.sim.profile.costs);
           else if (!r.step.startsWith("log")) console.log(`> ${r.step}: ${JSON.stringify(r.output)}`);
         }
         const own = processReport(s.sim);
@@ -971,7 +876,7 @@ async function main() {
           for (const shot of p.shots) console.log(`screenshot ${shot}`);
         });
         if (cmd === "perf") {
-          printPerf(perf, s.sim.profile.costs);
+          printPerf(perf, !!flags.full, s.sim.profile.costs);
           const h = s.sim.hotspots(10);
           const relAt = (at: string) => {
             const m = /^(.*):(\d+)$/.exec(at);
@@ -984,8 +889,8 @@ async function main() {
         }
         for (const p of s.shots) console.log(`screenshot ${p}`);
         if (trace) {
-          printTrace(trace);
-          printFindings(traceFindings, "in the trace");
+          printTrace(trace, !!flags.full);
+          printFindings(traceFindings, "in the trace", !!flags.full);
         }
         if (timelinePath) console.log(`timeline ${s.debug!.entries.length} entries to ${timelinePath}`);
         const totalMs = s.totalWatchMs();
@@ -996,12 +901,10 @@ async function main() {
         if (budget) console.log(perf.frames ? `budget ${budget.ms} ms: frame p95 ${budget.p95} ms, ${budget.ok ? "within" : "over"}` : `budget ${budget.ms} ms: no frames drawn, so nothing to check`);
         printAssumed(s.sim.assumptions());
       }
-      const crashes = [s.sim.crash, ...s.sim.sys.crashes.map((c) => c.crash), ...peers.map((p) => p.sim.crash)].filter((c): c is NonNullable<typeof c> => !!c);
-      const exitCode = crashes.some((c) => c.kind === "Not Implemented in mj") ? 4 : crashes.length ? 2 : budget && !budget.ok ? 1 : 0;
       process.exit(exitCode);
     }
     case "lint": {
-      if (!pos[0]) throw new Error("usage: mj lint <app.prg|dir> [--ciq X.Y.Z]");
+      if (!pos[0]) throw usage();
       const { prg } = loadPrgFor(pos[0], device);
       const prof = loadProfile(device);
       const { findings, perf } = lintReport(prg, { ciq: (flags.ciq as string) ?? prof.ciqVersion, profile: prof, stackReport: !!flags["stack-report"] });
@@ -1047,7 +950,7 @@ async function main() {
       return;
     }
     case "disasm": {
-      if (!pos[0]) throw new Error("usage: mj disasm <app.prg|dir>");
+      if (!pos[0]) throw usage();
       const { prg } = loadPrgFor(pos[0], device);
       let text = disasm(prg);
       if (flags.fn) {
@@ -1152,7 +1055,7 @@ async function main() {
       process.exit({ identical: 0, differ: 1, "prefix-match": 3, "no-garmin-output": 4 }[r.outcome]);
     }
     case "similar": {
-      if (!pos[0]) throw new Error("usage: mj similar <deviceId> [--json]");
+      if (!pos[0]) throw usage();
       const res = similarDevices(pos[0]);
       if (json) console.log(JSON.stringify(res, null, 2));
       else {
@@ -1210,14 +1113,15 @@ async function main() {
       return;
     }
     default:
-      console.log(`unknown command ${cmd}\n`);
-      console.log(HELP);
-      process.exit(1);
+      unknownCommand(cmd);
   }
 }
 
 main().catch((e) => {
-  console.error(`mj: ${e instanceof Error ? e.message : e}`);
+  const message = e instanceof Error ? e.message : String(e);
+  const info = e instanceof CliError ? failure(e.code, message, e.hint) : e instanceof StepError ? stepFailure(e) : failure("COMMAND_FAILED", message);
+  if (rest.includes("--json")) console.log(JSON.stringify(info));
+  else console.error(`mj: ${message}\n${info.hint}`);
   if (process.env.MJ_DEBUG) console.error(e);
   process.exit(1);
 });

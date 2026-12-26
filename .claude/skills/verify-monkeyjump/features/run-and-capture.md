@@ -22,6 +22,8 @@
 
 Preconditions: `bun src/cli.ts build fixtures/basic` and `bun src/cli.ts build demos/raycrawl` succeed.
 
+- **Command help.** Run `bun src/cli.ts help` and follow the four starter commands in an empty folder. Compare `mj help record` with `mj record --help`. A typo such as `mj buidl --json` exits 1 and suggests `mj help build`.
+- **Long logs.** Compare `mj run fixtures/basic "relaunch; relaunch" --trace out/verify/basic.json` with the same command plus `--full`. Check that the short version counts omitted entries and paths and that the final `DONE` remains visible.
 - **New watch face.** With `out/verify/dial` unused, run `bun src/cli.ts new out/verify/dial --name DialTest --type watchface`. Check for `manifest.xml` and `monkey.jungle`. Run `bun src/cli.ts run out/verify/dial --build --state 'time=2026-12-20T10:09' "wait 2m; sleep; wait 1m; wake"`. Look for `awake 10:11`, `sleep 10:12` and `awake 10:12` in order. To check burn-in, replace `wait 1m` with `burnin 4m`. Inspect the step's `ok` field. The CLI can exit 0 even if the face fails the check.
 - **Log and input.** Run `bun src/cli.ts run fixtures/basic "wait 1s; press enter; wait 500ms"`. The log ends `DONE`, then `KEY 4` at about 1331 ms. The summary reads `1881 ms watch time, 17 frames` and the exit code is 0.
 - **Screen before input.** Run `bun src/cli.ts shot demos/raycrawl out/visuals/raycrawl-start.png "wait 500ms"`. The image shows a round screen with a brick corridor, `4 px columns timing` at the top and `Test 1 of 4` at the bottom.

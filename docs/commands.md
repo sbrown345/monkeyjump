@@ -1,5 +1,11 @@
 # Commands
 
+Run `mj help` for a starter project and the command groups. Use `mj help record` or `mj record --help` for one command, `mj help lab read` for a subcommand and `mj help script` for script steps. The [CLI reference](cli-reference.md) covers every topic in `mj help all`.
+
+Long simulation logs show the first 30 and last 10 entries between debugger events. Breakpoints and watched values always print unless log echo is off. Trace paths and each list of performance findings show the first five. The summary gives the omitted count. Live runs with `--wall-clock` stream every entry. Use `--full` to see every entry or `--quiet` to skip log echo. These limits leave JSON and saved files intact.
+
+With `--json`, invocation errors print one object on stdout. Branch on `code` and show `message` and `hint`. Codes include `UNKNOWN_COMMAND`, `UNKNOWN_FLAG`, `USAGE`, `BUILD_FAILED` and `COMMAND_FAILED`. Simulation reports keep their fields and add these keys for `STEP_FAILED`, `APP_CRASH` and `BUDGET_EXCEEDED`. Commands with domain verdicts such as `has` retain their reports and exit codes.
+
 | Command | Use |
 | --- | --- |
 | `mj version` | version, commit and mj's source folder |

@@ -23,7 +23,9 @@ test("--help after any command prints the help and does nothing else", () => {
   for (const args of [["lab", "push", "--help"], ["device", "push", "-h"], ["build", "fixtures/processes", "--help"]]) {
     const r = mj(...args);
     expect(r.code).toBe(0);
-    expect(r.text).toStartWith("mj - headless");
+    const path = args[0] === "build" ? ["build"] : args.slice(0, 2);
+    expect(r.text).toStartWith("mj " + path.join(" ") + " - ");
+    expect(r.text).toBe(mj("help", ...path).text);
   }
 });
 

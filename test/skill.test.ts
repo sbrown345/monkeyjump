@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { children, topics } from "../src/cli-help.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const SKILL = join(ROOT, "skills", "monkeyjump");
@@ -27,8 +28,15 @@ test("every link between the skill's pages resolves", () => {
   expect(broken).toEqual([]);
 });
 
+test("every command has help and every related topic exists", () => {
+  expect(new Set(children())).toEqual(new Set([...cases("src/cli.ts"), "help", "script"]));
+  for (const topic of Object.values(topics)) {
+    for (const path of topic.related ?? []) expect(Object.hasOwn(topics, path), path).toBe(true);
+  }
+});
+
 test("every mj command the skill names exists", () => {
-  const commands = new Set([...cliSource.matchAll(/case "([a-z-]+)":/g)].map((m) => m[1]!));
+  const commands = new Set(children().filter((path) => path !== "script"));
   const unknown = pages.flatMap(({ file, text }) => [...text.matchAll(/`mj ([a-z-]+)/g)].map((m) => m[1]!).filter((c) => !commands.has(c)).map((c) => `${file}: mj ${c}`));
   expect(unknown).toEqual([]);
 });
