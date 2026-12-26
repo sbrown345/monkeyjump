@@ -212,7 +212,7 @@
     "src/gfx/canvas.ts": 4,
     "src/gfx/cft.ts": 1,
     "src/gfx/font.ts": 4,
-    "src/gfx/raster.ts": 20,
+    "src/gfx/raster.ts": 22,
     "src/lab/benches.ts": 11,
     "src/lab/dots.ts": 3,
     "src/lab/drag.ts": 3,
