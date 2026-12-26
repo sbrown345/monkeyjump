@@ -55,6 +55,7 @@ Crashes print in Garmin's format (`Error:`, `Details:`, `Stack:` with file:line)
 | `time` | `2026-03-29T00:59` (watch-local), `…Z` or `…+02:00`, or epoch seconds | `Time.now`, `today`, `getClockTime`, everything dated. Timers keep counting in watch time |
 | `timezone` | an IANA zone, like `Europe/London`; default `UTC` | `getClockTime` (with DST), `Gregorian.info`, `today`, the date complications |
 | `is24Hour` | `on` / `off` (default on) | `DeviceSettings.is24Hour` |
+| `display` | `high` (default), `low` or `off` | `System.getDisplayMode`; a change calls `AppBase.onDisplayModeChanged` |
 | `location` | `lat,lon` in degrees; also sets `timezone` from it | Weather, sunrise and sunset complications, the GPS fix |
 | `gps` | `on` / `off` (default off) | `Position.getInfo`, `enableLocationEvents` (a fix each second), `Activity.Info.currentLocation` |
 | `battery`, `batteryInDays`, `charging` | number, number, `on` / `off` | `getSystemStats`, the battery complication |

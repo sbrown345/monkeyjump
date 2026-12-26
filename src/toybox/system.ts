@@ -4,7 +4,7 @@ import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { TONE_NOTES, type Note } from "../sim/sound.ts";
 import tzLookup from "tz-lookup";
-import { standardOffsetS, watchNowS, zoneOffsetS } from "../sim/watch.ts";
+import { displayModeValue, standardOffsetS, watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { installAudioIo } from "./audio.ts";
 import { locationDegrees, makeLocation } from "./position.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
@@ -173,7 +173,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     error: (vm, _self, a) => {
       throw new VmError("System Error", vm.str(A(a, 0)));
     },
-    getDisplayMode: () => 0,
+    getDisplayMode: () => displayModeValue(sim.watch.display),
   });
 
   const M = vm.nativeModule("Toybox.Math");

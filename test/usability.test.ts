@@ -421,6 +421,12 @@ class MenusTestView extends WatchUi.View {
         drawLayout(dc);
     }
 
+    function openIcons() as Void {
+        var menu = new WatchUi.Menu2({ :title => "Icons" });
+        menu.addItem(new WatchUi.IconMenuItem("Red", "drawn", :red, new RedIcon(), null));
+        WatchUi.pushView(menu, new WatchUi.Menu2InputDelegate(), WatchUi.SLIDE_IMMEDIATE);
+    }
+
     function openCheckbox() as Void {
         var menu = new WatchUi.CheckboxMenu({ :title => "Gear" });
         menu.setFooter("Press BACK when done");
@@ -487,6 +493,14 @@ class ActDelegate extends WatchUi.ActionMenuDelegate {
 
     function onBack() as Void {
         mHost.logEvent("act:back");
+    }
+}
+
+class RedIcon extends WatchUi.Drawable {
+    function initialize() { Drawable.initialize({}); }
+    function draw(dc as Dc) as Void {
+        dc.setColor(0xFF0000, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, 0, dc.getWidth(), dc.getHeight());
     }
 }
 
@@ -584,12 +598,14 @@ class MenusTestDelegate extends WatchUi.BehaviorDelegate {
     join(dir, "source", "MenusTestApp.mc"),
     `import Toybox.Application;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
 class MenusTestApp extends Application.AppBase {
     function initialize() {
         AppBase.initialize();
     }
+    function onDisplayModeChanged() as Void { System.println("display " + System.getDisplayMode()); }
     function getInitialView() as [Views] or [Views, InputDelegates] {
         var v = new MenusTestView();
         return [v, new MenusTestDelegate(v)];
@@ -601,6 +617,12 @@ class MenusTestApp extends Application.AppBase {
   expect(b.ok).toBe(true);
   const s = new Session(b.prg!).start();
   s.run("wait 200ms");
+
+  s.run("call view.openIcons; wait 150ms");
+  expect(s.sim.screenshot().px.filter((p) => (p & 0xffffff) === 0xff0000).length).toBeGreaterThan(500);
+  s.run("press back; wait 150ms; state display low; state display low; state display high; expect /^display 1$/");
+  expect(s.sim.log.map((l) => l.text)).toEqual(["display 1", "display 0"]);
+  expect(() => s.run("state display dim")).toThrow('state display: expected high, low, off, got "dim"');
 
   s.run("press down; wait 150ms");
   const cbState = s.sim.menuState();

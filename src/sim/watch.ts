@@ -6,6 +6,10 @@ import { CURRENT, DAILY, HOURLY } from "../toybox/weather.ts";
 import type { WatchFaceSettings } from "../toybox/watchfaceconfig.ts";
 import type { Simulator } from "./sim.ts";
 
+const DISPLAY_MODES = ["high", "low", "off"] as const;
+export type DisplayMode = (typeof DISPLAY_MODES)[number];
+export const displayModeValue = (mode: DisplayMode) => DISPLAY_MODES.indexOf(mode);
+
 // Garmin's simulator's values (its weather position, complications and
 // sensors), so a run matches it until a script changes them.
 export function defaultWatch() {
@@ -17,6 +21,7 @@ export function defaultWatch() {
     battery: 87,
     batteryInDays: 12,
     charging: false,
+    display: "high" as DisplayMode,
     heartRate: 70,
     altitude: 120,
     pressure: 101325,
@@ -44,7 +49,7 @@ export type WatchState = ReturnType<typeof defaultWatch>;
 
 const NUMBER_KEYS = ["battery", "batteryInDays", "heartRate", "altitude", "pressure", "temperature", "speed", "steps", "calories", "floorsClimbed", "stress", "respirationRate", "notifications", "bodyBattery"] as const;
 const BOOLEAN_KEYS = ["gps", "charging", "is24Hour"] as const;
-export const WATCH_KEYS = ["time", "timezone", "location", ...BOOLEAN_KEYS, ...NUMBER_KEYS, "weather", "weather.<field>", "hourly.[<hour>.]<field>", "daily.[<day>.]<field>", "profile.<field>", "heartRateZones", "history.<sensor>", "complication.<name>", "watchFace.<setting>"];
+export const WATCH_KEYS = ["time", "timezone", "location", "display", ...BOOLEAN_KEYS, ...NUMBER_KEYS, "weather", "weather.<field>", "hourly.[<hour>.]<field>", "daily.[<day>.]<field>", "profile.<field>", "heartRateZones", "history.<sensor>", "complication.<name>", "watchFace.<setting>"];
 
 const offsetFormats = new Map<string, Intl.DateTimeFormat>();
 export function zoneOffsetS(zone: string, secs: number): number {
@@ -111,6 +116,13 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
     w.timezone = tzLookup(lat, lon);
     sim.watchListeners.forEach((f) => f());
     return { location: w.location, timezone: w.timezone };
+  } else if (key === "display") {
+    const mode = DISPLAY_MODES.find((m) => m === raw);
+    if (!mode) throw new Error(`state display: expected ${DISPLAY_MODES.join(", ")}, got ${JSON.stringify(raw)}`);
+    if (mode !== w.display) {
+      w.display = mode;
+      if (sim.app) sim.callback("onDisplayModeChanged", () => sim.invoke(sim.app!, "onDisplayModeChanged", []));
+    }
   } else if ((BOOLEAN_KEYS as readonly string[]).includes(key)) {
     w[key as (typeof BOOLEAN_KEYS)[number]] = onOff(key, raw);
   } else if ((NUMBER_KEYS as readonly string[]).includes(key)) {

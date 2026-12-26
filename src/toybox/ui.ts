@@ -1106,6 +1106,13 @@ function drawMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
     if (rowRight - rowLeft < Math.round(W * 0.45)) continue;
     if (i === focus) st.r.fill([roundRect(edge, Math.round(y), W - 2 * edge, rowH - rowGap, 12)], { color: 0xff1e3a5a });
     const label = sim.vm.str(it.label ?? null);
+    const icon = it.icon instanceof MObj ? it.icon : null, iconSize = Math.round(rowH * 0.5), iconY = Math.round(y + (rowH - rowGap - iconSize) / 2);
+    const wordsLeft = icon ? rowLeft + iconSize + Math.round(W * 0.025) : rowLeft;
+    if (icon && sim.hasMethod(icon, "draw")) {
+      const drawn = new Canvas(iconSize, iconSize, true);
+      sim.invoke(icon, "draw", [new DcState(sim, drawn, false).obj()]);
+      blit(st.r, drawn, rowLeft, iconY);
+    } else if (icon) sim.invoke(dcObj, "drawBitmap", [rowLeft, iconY, icon]);
     const hasCtrl = !!(it.toggle || it.checkbox);
     const ctrlRight = rowRight;
     const ctrlLeft = ctrlRight - toggleW;
@@ -1118,8 +1125,8 @@ function drawMenu(sim: Simulator, menu: MObj, dcObj: MObj) {
     const fgCol = dim ? 0xff888888 : 0xffffffff;
     const subCol = dim ? 0xff666666 : 0xffaaaaaa;
     const top = Math.round(y + (rowH - rowGap - f.height - (hasSub ? fs.height : 0)) / 2);
-    f.draw(st.r, rowLeft, top, label, fgCol);
-    if (hasSub && top + f.height + fs.height <= H - Math.round(H * 0.04)) fs.draw(st.r, rowLeft, top + f.height, sim.vm.str(sub), subCol);
+    f.draw(st.r, wordsLeft, top, label, fgCol);
+    if (hasSub && top + f.height + fs.height <= H - Math.round(H * 0.04)) fs.draw(st.r, wordsLeft, top + f.height, sim.vm.str(sub), subCol);
     st.r.clip = whole;
     if (it.toggle) {
       const on = it.enabled;
