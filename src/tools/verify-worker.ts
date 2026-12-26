@@ -3,6 +3,7 @@ import { splitSteps } from "../session.ts";
 import { mulberry32, randomStep, type InputDevice } from "./verify-inputs.ts";
 import { Run, signature, type Failure, type Path, type Peak, type Save, type Target, type VerifySpec } from "./verify-run.ts";
 import { stateKey } from "./verify-state.ts";
+import { States } from "./verify-states.ts";
 import type { SimOptions } from "../sim/sim.ts";
 
 export interface WorkerInit {
@@ -16,8 +17,14 @@ export interface WorkerInit {
   boost: string | undefined;
 }
 
+export interface Siblings {
+  save: number;
+  from: string[];
+  then: string[][];
+}
+
 export type Job =
-  | ({ kind: "path" } & Path)
+  | ({ kind: "siblings"; forMs: number } & Siblings)
   | { kind: "walk"; seed: number; length: number }
   | ({ kind: "full-pool"; at: string } & Path)
   | ({ kind: "shrink"; signature: string; at?: string; deadlineMs: number } & Path)
@@ -28,12 +35,19 @@ export interface Found extends Path {
   at?: string;
 }
 
+export interface Reached {
+  key: string;
+  exited: boolean;
+  found: Found[];
+  buffers: string[];
+}
+
 export type JobResult =
-  | { kind: "path"; key: string; exited: boolean; found: Found[]; buffers: string[] }
+  | { kind: "siblings"; reached: Reached[] }
   | ({ kind: "walk"; found: Found[]; buffers: string[] } & Path)
   | { kind: "full-pool"; found: Found[] }
   | { kind: "shrink"; steps: string[]; reproduced: boolean; failure?: Failure }
-  | { kind: "coverage"; covered: Uint8Array; peak: Peak | undefined };
+  | { kind: "coverage"; covered: Uint8Array; peak: Peak | undefined; unsaved: Map<string, number>; replayed: number };
 
 declare const self: Worker;
 
@@ -43,6 +57,7 @@ const FOUND_AT_THE_END = /^(trapped|frozen|warning\|\[nan\])/;
 let init: WorkerInit;
 let target: Target;
 let covered: Uint8Array;
+let states: States;
 let peak: Peak | undefined;
 const corpus: Path[] = [];
 
@@ -52,7 +67,7 @@ export async function loadSpec(file: string | undefined, actions: string[] | und
 }
 
 export function higher(a: Peak | undefined, b: Peak | undefined): Peak | undefined {
-  if (!a || !b) return a ?? b;
+  if (!a || !b) return a || b ? { ...(a ?? b)! } : undefined;
   return { ...(a.ops >= b.ops ? a : b), bytes: Math.max(a.bytes, b.bytes), pool: Math.max(a.pool, b.pool) };
 }
 
@@ -64,18 +79,34 @@ function found(run: Run): Found[] {
   return out;
 }
 
+function siblings({ save, from, then }: Siblings, forMs: number): JobResult {
+  const deadline = performance.now() + forMs, reached: Reached[] = [];
+  if (then.length > 1) states.hold(states.at({ save, steps: from }));
+  for (const steps of then) {
+    if (performance.now() >= deadline) break;
+    const run = states.at({ save, steps: [...from, ...steps] });
+    reached.push({ key: run.over ? "" : stateKey(run.session), exited: run.exited, found: found(run), buffers: [...run.pool.sites.keys()] });
+  }
+  return { kind: "siblings", reached };
+}
+
 function walk(seed: number, length: number): JobResult {
   const random = mulberry32(seed);
   const from: Path = corpus.length && random() < CORPUS_SHARE ? corpus[Math.floor(random() * corpus.length)]! : { save: Math.floor(random() * target.saves.length), steps: [] };
-  const run = new Run(target, from.save, covered).replay(from.steps);
+  const run = states.at(from);
+  states.hold(run);
   while (!run.over && run.steps.length < from.steps.length + length) {
     const actions = target.spec.actions;
     const step = run.exited ? "relaunch 500ms" : actions ? actions[Math.floor(random() * actions.length)]! : randomStep(random, init.inputs);
     if (run.exited && run.session.peers.length) break;
-    if (run.step(step)) corpus.push({ save: from.save, steps: run.steps.slice() });
+    if (run.step(step)) {
+      corpus.push({ save: from.save, steps: run.steps.slice() });
+      states.hold(run);
+    }
   }
+  const steps = run.steps.slice();
   run.finish(init.inputs);
-  return { kind: "walk", save: run.save, steps: run.steps, found: found(run), buffers: [...run.pool.sites.keys()] };
+  return { kind: "walk", save: run.save, steps, found: found(run), buffers: [...run.pool.sites.keys()] };
 }
 
 function crashOnlyWhenFull({ save, steps }: Path, at: string): Found[] {
@@ -108,14 +139,11 @@ function shrink({ save, steps, signature: want, at: fullAt, deadlineMs }: Job & 
 
 function perform(job: Job): JobResult {
   switch (job.kind) {
-    case "path": {
-      const run = new Run(target, job.save, covered).replay(job.steps);
-      return { kind: "path", key: run.over ? "" : stateKey(run.session), exited: run.exited, found: found(run), buffers: [...run.pool.sites.keys()] };
-    }
+    case "siblings": return siblings(job, job.forMs);
     case "walk": return walk(job.seed, job.length);
     case "full-pool": return { kind: "full-pool", found: crashOnlyWhenFull(job, job.at) };
     case "shrink": return shrink(job);
-    case "coverage": return { kind: "coverage", covered, peak };
+    case "coverage": return { kind: "coverage", covered, peak, unsaved: states.unsaved, replayed: states.replayed };
   }
 }
 
@@ -127,6 +155,7 @@ if (!Bun.isMainThread) {
       const spec = await loadSpec(init.specFile, init.actions);
       target = { prg: init.prg, opts: init.opts, spec, setup: splitSteps(spec.setup ?? "wait 500ms"), saves: init.saves };
       covered = new Uint8Array(init.codeSize);
+      states = new States(target, covered);
       self.postMessage("ready");
       return;
     }

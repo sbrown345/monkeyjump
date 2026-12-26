@@ -191,7 +191,7 @@ export class VM {
     this.toyboxSym = prg.symbolIds.get("Toybox") ?? -2;
   }
 
-  private identities = new WeakMap<object, number>();
+  private identities = new Map<object, number>();
   private lastIdentity = 0;
   identityHash(v: object): number {
     let id = this.identities.get(v);

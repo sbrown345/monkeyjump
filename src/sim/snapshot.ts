@@ -36,10 +36,10 @@ class Pack {
   holders = 0;
   bytes: number;
   private packed: Uint8Array | null = null;
-  constructor(readonly pages: Page[], private repriced: (by: number) => void) {
+  constructor(readonly pages: Page[], squeezed: boolean, private repriced: (by: number) => void) {
     this.bytes = pages.reduce((sum, page) => sum + page.length * page.kind.BYTES_PER_ELEMENT, 0);
     for (const page of pages) page.pack = this;
-    if (typeof CompressionStream !== "undefined") void this.squeeze();
+    if (squeezed && typeof CompressionStream !== "undefined") void this.squeeze();
   }
 
   private async squeeze() {
@@ -87,7 +87,7 @@ const TYPED: Class[] = [Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Ar
 const LEFT_ALONE = new Map<Class, string[]>([
   [Object, []], [MObj, []], [MDict, []], [MClass, []], [MStaticSelf, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [AntAir, []],
   [Simulator, ["prg", "prgBytes", "profile", "api", "opts", "frameTrace", "perfTrace", "traceCalls", "overdraw", "queueOnGpu"]],
-  [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile", "identities", "lastIdentity"]],
+  [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile"]],
   [Canvas, ["owner", "paints", "overscan", "drawNo", "blended", "qCache"]],
   [Raster, ["far", "hits", "xs"]],
   [Resources, ["buf", "dv", "bySymbol", "byTable", "idsByTable"]],
@@ -102,6 +102,11 @@ const SHAPES = new Map<object | null, Shape>([
   ...[...FIELD_CLASSES.keys()].map((proto) => [proto, "fields"] as const),
 ]);
 const NOTHING_LEFT_ALONE = new Set<string>();
+
+export function savesFieldsOf(cls: Class, leftAlone: string[]) {
+  FIELD_CLASSES.set(cls.prototype as object, new Set(leftAlone));
+  SHAPES.set(cls.prototype as object, "fields");
+}
 
 function shapeOf(o: object): Shape {
   const shape = SHAPES.get(Object.getPrototypeOf(o) as object | null);
@@ -151,7 +156,10 @@ export class Snapshots {
   private inUse = new Set<Page>();
   private added: Page[] = [];
 
+  constructor(private readonly squeezed = true) {}
+
   take(roots: object[]): Snapshot {
+    this.added = [];
     const objects: object[] = [], saves: Save[] = [], shapes: Shape[] = [], seen = new Set<object>();
     const visit = (v: unknown) => {
       if (typeof v !== "object" || v === null || seen.has(v)) return;
@@ -170,8 +178,7 @@ export class Snapshots {
       saves.push(was && sameList(was.slots, slots) && (!keys || sameList(was.keys!, keys)) ? was
         : { keys, slots: shape === "list" ? slots.slice() : slots, pages: null, length: slots.length, bytes: SAVE_BYTES + slots.length * SLOT_BYTES, holders: 0 });
     }
-    if (this.added.length) new Pack(this.added, (by) => { this.bytes += by; });
-    this.added = [];
+    if (this.added.length) new Pack(this.added, this.squeezed, (by) => { this.bytes += by; });
     for (const save of saves) this.hold(save);
     this.bytes += objects.length * 2 * SLOT_BYTES;
     return this.standOn({ objects, saves });

@@ -52,9 +52,15 @@ It is the kind called explicit-state model checking: run the real program from e
 
 1. **The app runs unchanged.** `mj` executes the compiled PRG, so there is no separate model to write or keep up to date.
 2. **A state is the list of steps that led to it.** The simulator is deterministic, so running the steps again gives the same state, and every finding comes with its script.
-3. **The search** tries every input order, one step deeper at a time. It stops at a state whose app data it has seen before: globals, objects, views, storage and running timers.
-4. **The random walks** use the other half of the time. They press, tap, drag, tilt, cover and reopen the app, starting from wherever new code was reached.
-5. **Shrinking** drops steps from a finding for as long as it still happens.
+3. **Going back to a state is a copy, not a replay.** `mj` saves the whole simulator, linked watches included, at a state it goes on from. It puts that copy back before each input it tries there. Copies take up to 64 MB in each of the `--jobs` workers, and the least recently used go first. A state whose copy is gone is played again from the nearest one left, or from launch. That changes how fast the search is, not what a state is.
+4. **The search** tries every input order, one step deeper at a time. It stops at a state whose app data it has seen before: globals, objects, views, storage and running timers.
+5. **The random walks** use the other half of the time. They press, tap, drag, tilt, cover and reopen the app, starting from wherever new code was reached.
+6. **Shrinking** first plays a finding's steps from a new launch, without copies, then drops steps for as long as it still happens.
+
+Two lines in the output say when this went wrong:
+
+- `NOT CONFIRMED` marks something the search saw that the same steps from launch don't show. It is a fault in `mj`, or in a rule that remembers something between calls, not a finding about the app. It isn't counted with the findings, but an unconfirmed crash, broken rule or leak still exits 1, because the run can't be trusted.
+- `slower:` means the app held something `mj` can't copy, and names it. Those states were played again instead, so the search is complete but covers less in the same time.
 
 The code is in `src/tools/verify*.ts`.
 

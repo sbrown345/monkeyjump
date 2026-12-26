@@ -9,7 +9,7 @@ import { loadProfile } from "../sim/profile.ts";
 import type { SimOptions } from "../sim/sim.ts";
 import { inputDevice, searchActions } from "./verify-inputs.ts";
 import { signature, type Failure, type FailureKind, type Path, type Peak, type Save } from "./verify-run.ts";
-import { higher, loadSpec, type Found, type Job, type JobResult, type WorkerInit } from "./verify-worker.ts";
+import { higher, loadSpec, type Found, type Job, type JobResult, type Reached, type Siblings, type WorkerInit } from "./verify-worker.ts";
 
 export const SPEC_FILE = "invariants.ts";
 
@@ -44,6 +44,7 @@ export interface VerifyReport {
   fullPool: { places: number; tried: number } | undefined;
   coverage: { functions: number; reached: number; missed: string[] };
   peak: Peak | undefined;
+  replays: { steps: number; unsaved: { why: string; states: number }[] };
   findings: VerifyFinding[];
   setup: string;
   peers: number;
@@ -78,11 +79,13 @@ class Pool {
     });
   }
 
-  async run(next: () => Job | undefined, take: (r: JobResult, job: Job) => void): Promise<void> {
-    await Promise.all(this.workers.map(async (w) => {
-      for (let job = next(); job; job = next()) take(await this.ask<JobResult>(w, { job }), job);
+  async run(next: (worker: number) => Job | undefined, take: (r: JobResult, job: Job, worker: number) => void): Promise<void> {
+    await Promise.all(this.workers.map(async (w, i) => {
+      for (let job = next(i); job; job = next(i)) take(await this.ask<JobResult>(w, { job }), job, i);
     }));
   }
+
+  get size() { return this.workers.length; }
 
   coverage(): Promise<(JobResult & { kind: "coverage" })[]> {
     return Promise.all(this.workers.map((w) => this.ask<JobResult & { kind: "coverage" }>(w, { job: { kind: "coverage" } })));
@@ -91,6 +94,17 @@ class Pool {
   stop() {
     for (const w of this.workers) w.terminate();
   }
+}
+
+interface Group extends Siblings {
+  heldBy: number | undefined;
+}
+
+function toTheWorkerThatHoldsIt(level: Group[], workers: number): (worker: number) => Group | undefined {
+  const unheld: Group[] = [], held = Array.from({ length: workers }, (): Group[] => []);
+  for (const group of level) (group.heldBy === undefined ? unheld : held[group.heldBy]!).push(group);
+  const stolen = () => held.reduce((a, b) => (b.length > a.length ? b : a)).pop();
+  return (worker) => held[worker]!.shift() ?? unheld.shift() ?? stolen();
 }
 
 export async function verify(o: VerifyOptions): Promise<VerifyReport> {
@@ -128,30 +142,37 @@ export async function verify(o: VerifyOptions): Promise<VerifyReport> {
     const search = { depth: 0, states: 0, paths: 0, complete: false };
     const searchUntil = t0 + budgetMs * (o.walkLength === 0 ? 1 : 0.5);
     const seen = new Set<string>();
-    let level: Path[] = saves.map((_, save) => ({ save, steps: [] }));
+    let level: Group[] = saves.map((_, save) => ({ save, from: [], then: [[]], heldBy: undefined }));
     while (level.length && search.depth <= (o.depth ?? Infinity)) {
-      const results = new Map<string[], JobResult & { kind: "path" }>();
-      let at = 0;
+      const results = new Map<string[][], { reached: Reached[]; worker: number }>();
+      const next = toTheWorkerThatHoldsIt(level, pool.size);
       await pool.run(
-        () => (at < level.length && performance.now() < searchUntil ? { kind: "path", ...level[at++]! } : undefined),
-        (r, job) => void (r.kind === "path" && job.kind === "path" && results.set(job.steps, r)),
+        (worker) => {
+          const forMs = searchUntil - performance.now(), group = forMs > 0 ? next(worker) : undefined;
+          return group && { kind: "siblings", save: group.save, from: group.from, then: group.then, forMs };
+        },
+        (r, job, worker) => void (r.kind === "siblings" && job.kind === "siblings" && results.set(job.then, { reached: r.reached, worker })),
       );
-      const next: Path[] = [];
-      for (const { save, steps } of level) {
-        const r = results.get(steps);
-        if (!r) continue;
-        search.paths++;
-        noteBuffers(r.buffers, { save, steps });
-        note(r.found);
-        if (!r.key || seen.has(r.key)) continue;
-        seen.add(r.key);
-        const enabled = !r.exited ? actions : spec.peers ? [] : actions.filter((a) => a.startsWith("relaunch"));
-        for (const a of enabled) next.push({ save, steps: [...steps, a] });
+      const deeper: Group[] = [];
+      let whole = true;
+      for (const { save, from, then } of level) {
+        const { reached = [], worker } = results.get(then) ?? {};
+        whole &&= reached.length === then.length;
+        for (const [i, r] of reached.entries()) {
+          const steps = [...from, ...then[i]!];
+          search.paths++;
+          noteBuffers(r.buffers, { save, steps });
+          note(r.found);
+          if (!r.key || seen.has(r.key)) continue;
+          seen.add(r.key);
+          const enabled = !r.exited ? actions : spec.peers ? [] : actions.filter((a) => a.startsWith("relaunch"));
+          if (enabled.length) deeper.push({ save, from: steps, then: enabled.map((a) => [a]), heldBy: worker });
+        }
       }
-      if (results.size < level.length) break;
+      if (!whole) break;
       search.depth++;
-      level = next;
-      search.complete = next.length === 0;
+      level = deeper;
+      search.complete = deeper.length === 0;
     }
     search.states = seen.size;
     search.depth = Math.max(0, search.depth - 1);
@@ -202,6 +223,9 @@ export async function verify(o: VerifyOptions): Promise<VerifyReport> {
     );
     findings.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.times - a.times || a.title.localeCompare(b.title));
 
+    const unsaved = new Map<string, number>();
+    for (const r of reached) for (const [why, states] of r.unsaved) unsaved.set(why, (unsaved.get(why) ?? 0) + states);
+
     const functions = analyzeBytecode(prg);
     const missed = functions.filter((f) => !reached.some((r) => r.covered[f.pc])).map((f) => f.qualified);
     return {
@@ -209,6 +233,7 @@ export async function verify(o: VerifyOptions): Promise<VerifyReport> {
       search, walks, findings, seed, fullPool,
       coverage: { functions: functions.length, reached: functions.length - missed.length, missed },
       peak: reached.reduce<Peak | undefined>((most, r) => higher(most, r.peak), undefined),
+      replays: { steps: reached.reduce((sum, r) => sum + r.replayed, 0), unsaved: [...unsaved].map(([why, states]) => ({ why, states })) },
       setup: splitSteps(spec.setup ?? "wait 500ms").join("; "),
       peers: spec.peers ?? 0,
       boost: process.env.MJ_BOOST,
@@ -269,16 +294,19 @@ export function printVerify(r: VerifyReport, prg: string, out: string) {
   console.log(`search: ${search.states} states over ${search.paths} paths, every input order up to ${search.depth} steps${search.complete && search.states ? "; no new states are left" : ""}`);
   console.log(`walks:  ${walks.count} random walks, ${walks.steps} steps (seed ${r.seed})`);
   console.log(`code:   ${coverage.reached} of ${coverage.functions} functions ran${coverage.missed.length ? `; not reached: ${coverage.missed.slice(0, 8).join(", ")}${coverage.missed.length > 8 ? ` and ${coverage.missed.length - 8} more` : ""}` : ""}`);
+  for (const { why, states } of r.replays.unsaved) console.log(`slower: mj couldn't save ${states} states, so it played them again from an earlier one: ${why}`);
   if (r.peak) console.log(`peak:   ${r.peak.ops} of ${r.peak.watchdog} watchdog bytecodes in one ${r.peak.callback}, ~${Math.round(r.peak.bytes / 1024)} of ${Math.round(r.peak.memory / 1024)} KB${r.peak.pool ? `, ${(r.peak.pool / 1048576).toFixed(1)} of ${(r.peak.poolLimit / 1048576).toFixed(1)} MB of graphics memory` : ""}`);
   if (r.fullPool) console.log(`full:   graphics memory ran out at ${r.fullPool.tried} of the ${r.fullPool.places} places that make a BufferedBitmap${r.fullPool.tried < r.fullPool.places ? "; raise --secs for the rest" : ""}`);
   else if (r.peak && r.peak.pool > r.peak.poolLimit * POOL_WORTH_FILLING) console.log("        --full-pool tries each BufferedBitmap with no room for it");
   for (const f of r.findings) {
-    console.log(`\n${f.kind}  ${f.title}${f.where ? `\n  at ${f.where}` : ""}`);
-    console.log(`  seen ${f.times}x, ${f.steps.length} steps (shrunk from ${f.shrunkFrom})${f.reproduced ? "" : ", NOT reproduced on replay"}`);
+    console.log(`\n${f.reproduced ? "" : "NOT CONFIRMED  "}${f.kind}  ${f.title}${f.where ? `\n  at ${f.where}` : ""}`);
+    console.log(`  seen ${f.times}x, ${f.steps.length} steps (shrunk from ${f.shrunkFrom})`);
+    if (!f.reproduced) console.log("  mj saw this in the search, but playing the steps from launch doesn't show it. That is a fault in mj or in the rule, not a finding about the app.");
     console.log(`  mj run ${app} --no-log-file${f.save ? ` --seed ${f.save}` : ""}${f.fullPoolAt ? ` --full-pool-at ${f.fullPoolAt}` : ""}${r.boost ? ` --boost ${r.boost}` : ""}${` --peer ${app}`.repeat(r.peers)} "${[r.setup, ...f.steps].join("; ")}"`);
   }
-  const count = (k: FailureKind) => r.findings.filter((f) => f.kind === k).length;
-  console.log(`\n${r.ok ? "no crash, broken invariant or leak found" : "FAILED"}: ${ORDER.map((k) => `${count(k)} ${k}`).join(", ")} in ${(r.wallMs / 1000).toFixed(1)} s; ${out}`);
+  const count = (k: FailureKind) => r.findings.filter((f) => f.reproduced && f.kind === k).length;
+  const unconfirmed = r.findings.filter((f) => !f.reproduced).length;
+  console.log(`\n${r.ok ? "no crash, broken invariant or leak found" : "FAILED"}: ${ORDER.map((k) => `${count(k)} ${k}`).join(", ")}${unconfirmed ? `, ${unconfirmed} not confirmed` : ""} in ${(r.wallMs / 1000).toFixed(1)} s; ${out}`);
 }
 
 export function saveVerify(r: VerifyReport, prg: string, out: string | undefined): string {
