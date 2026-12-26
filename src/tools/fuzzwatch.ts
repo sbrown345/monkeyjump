@@ -18,7 +18,7 @@ import { buildAsync } from "../build/build.ts";
 import { DEFAULT_DEVICE } from "../sim/profile.ts";
 import { ROOT } from "../probe/gen.ts";
 import { Session } from "../session.ts";
-import { restartGarminSim, runInGarmin } from "./diff.ts";
+import { differsOnlyInNanSign, knownDifferences, restartGarminSim, runInGarmin } from "./diff.ts";
 
 export const FW_DIR = join(ROOT, "lab", "fuzzwatch");
 export const FW_OUT = join(ROOT, "out", "fuzzwatch");
@@ -351,9 +351,14 @@ export function writeWatchCases(cases: Record<string, string>) {
   writeFileSync(WATCH_CASES_FILE, JSON.stringify(sorted, null, 1) + "\n");
 }
 
-// The watch bench from the saved calibration: the watch's last known result
-// per chunk (Garmin's where the watch agrees), leaving out the fatal cases
-// and the unsafe ones.
+// What the watch should print for a case: its last known line, else Garmin's, except where mj knows the watch differs.
+export function expectedLine(cal: Calibration, watch: Record<string, string>, id: number): string | undefined {
+  const garmin = cal.garmin[id], ours = cal.ours[id];
+  const watchDiffers = garmin !== undefined && ours !== undefined && (cal.known?.includes(id) || differsOnlyInNanSign(garmin, ours));
+  return watch[id] ?? (watchDiffers ? ours : garmin);
+}
+
+// The watch bench from the saved calibration, leaving out the fatal cases and the unsafe ones.
 export async function writeWatchBench(device: string) {
   setupProject(device);
   const cal = readCalibration();
@@ -364,7 +369,7 @@ export async function writeWatchBench(device: string) {
   const expect: number[] = [];
   for (let k = 0; k * CHUNK < TOTAL; k++) {
     const lines: string[] = [];
-    for (let id = k * CHUNK; id < Math.min(TOTAL, (k + 1) * CHUNK); id++) if (!skip.has(id)) lines.push(watch[id] ?? cal.garmin[id]!);
+    for (let id = k * CHUNK; id < Math.min(TOTAL, (k + 1) * CHUNK); id++) if (!skip.has(id)) lines.push(expectedLine(cal, watch, id)!);
     expect.push(chunkHash(lines));
   }
   writeFileSync(join(FW_DIR, "source", "FuzzWatch.mc"), source({ verbose: false, skip: [...skip].sort((a, b) => a - b), expect }));
@@ -485,12 +490,14 @@ export async function fuzzWatchCli(flags: Record<string, string | boolean>) {
     if (!b.ok) throw new Error(`FuzzWatch did not build: ${b.errors[0]?.message ?? b.raw.slice(-300)}`);
   };
   // 1. this simulator: drop every case it finds fatal
-  const ours = new Map<number, string>();
+  const ours = new Map<number, string>(), known = new Set<number>();
   for (let pass = 0, start = 0; pass < 1000; pass++) {
     await build(true, [], start);
     const s = new Session(prg, { deviceId: device });
+    const byLine = knownDifferences(s.sim);
     s.start();
     s.sim.runFor(120_000);
+    for (const at of byLine.keys()) for (const id of parse([s.sim.log[at]!.text]).keys()) known.add(id);
     for (const [k, v] of parse(s.sim.log.map((l) => l.text))) ours.set(k, v);
     const miss = firstMissing(ours, skip);
     if (miss < 0) break;
@@ -523,18 +530,17 @@ export async function fuzzWatchCli(flags: Record<string, string | boolean>) {
     start = miss + 1;
   }
   // 3. the bench, with Garmin's checksum per chunk
-  const toObj0 = (m: Map<number, string>) => Object.fromEntries([...m].map(([k, v]) => [k, v]));
-  writeFileSync(join(FW_OUT, "calibration.json"), JSON.stringify({ device, total: TOTAL, chunk: CHUNK, skip: [...skip], garmin: toObj0(garmin), ours: toObj0(ours) }, null, 1));
+  const calibration = { device, total: TOTAL, chunk: CHUNK, skip: [...skip], garmin: Object.fromEntries(garmin), ours: Object.fromEntries(ours), known: [...known] };
+  writeFileSync(join(FW_OUT, "calibration.json"), JSON.stringify(calibration, null, 1));
   await writeWatchBench(device);
-  const toObj = (m: Map<number, string>) => Object.fromEntries([...m].map(([k, v]) => [k, v]));
-  writeFileSync(join(FW_OUT, "calibration.json"), JSON.stringify({ device, total: TOTAL, chunk: CHUNK, skip: [...skip], garmin: toObj(garmin), ours: toObj(ours) }, null, 1));
-  const differ = [...garmin.keys()].filter((id) => garmin.get(id) !== ours.get(id));
-  console.log(`\n${TOTAL} cases, ${skip.size} left out (fatal or not comparable), ${differ.length} differ between Garmin's simulator and this one:`);
+  const differ = [...garmin.keys()].filter((id) => garmin.get(id) !== ours.get(id) && !known.has(id) && !differsOnlyInNanSign(garmin.get(id)!, ours.get(id)!));
+  console.log(`\n${TOTAL} cases, ${skip.size} left out (fatal or not comparable), ${differ.length} differ between Garmin's simulator and this one, besides the known ones:`);
   for (const id of differ.slice(0, 60)) console.log(`  #${id} ${describeCase(id)}\n    garmin: ${garmin.get(id)}\n    mj:     ${ours.get(id)}`);
   console.log(`wrote ${join(FW_DIR, "source", "FuzzWatch.mc")} (rebuild MJ Probe to carry it) and ${join(FW_OUT, "calibration.json")}`);
 }
 
-export function readCalibration(): { total?: number; skip: number[]; garmin: Record<string, string>; ours: Record<string, string> } | null {
+export interface Calibration { total?: number; skip: number[]; garmin: Record<string, string>; ours: Record<string, string>; known?: number[] }
+export function readCalibration(): Calibration | null {
   const f = join(FW_OUT, "calibration.json");
   return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : null;
 }

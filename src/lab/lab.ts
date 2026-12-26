@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { deviceRun } from "../device/mtp.ts";
 import { buildAsync } from "../build/build.ts";
 import { runInGarmin } from "../tools/diff.ts";
-import { CHUNK, describeCase, readCalibration, readUnsafe, readWatchCases, writeHunt, writeUnsafe, writeWatchBench, writeWatchCases } from "../tools/fuzzwatch.ts";
+import { CHUNK, describeCase, expectedLine, readCalibration, readUnsafe, readWatchCases, writeHunt, writeUnsafe, writeWatchBench, writeWatchCases } from "../tools/fuzzwatch.ts";
 import { PROBE_DIR, ROOT } from "../probe/gen.ts";
 import { AUDIO_APP_DIR, writeAudioApp } from "../probe/audioapp.ts";
 import { buildSizeApps, readPrgBytes, readSizeLog, SIZE_APPS, SIZE_DIR, sizeAppName, sizeLogName } from "./size.ts";
@@ -192,7 +192,7 @@ function readDigestBench(device: string, b: Bench, text: string, sim: ProbeSim):
   const known = readWatchCases();
   const garmin = (id: number) => cal.garmin[id] ?? null;
   // Both print a chunk's lines only where it differs from what the bench expects: the watch's last known lines.
-  const expected = (id: number) => known[id] ?? garmin(id);
+  const expected = (id: number) => expectedLine(cal, known, id) ?? null;
   const mine = (id: number) => mz.get(id) ?? expected(id);
   const changedChunks = new Set([...wz.keys()].map((id) => Math.floor(id / CHUNK)));
   const ids = new Set([...wz.keys(), ...mz.keys(), ...Object.keys(known).map(Number)]);

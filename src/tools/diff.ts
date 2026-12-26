@@ -9,6 +9,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { Session } from "../session.ts";
 import { sdkPath } from "../sim/profile.ts";
+import type { Simulator } from "../sim/sim.ts";
 import { ensureGarminSim, stopGarminSim } from "./garmin-sim.ts";
 
 // Garmin's simulator runs one app at a time for the whole user, so every
@@ -120,6 +121,25 @@ function readSavedGarmin(path: string): string[] {
   return text.split("\n").map((l) => l.replace(/\r$/, "")).filter((l) => l.trim() !== "");
 }
 
+// The known watch-vs-Garmin differences the app met before each line it printed, by the line's place in the log.
+export function knownDifferences(sim: Simulator): Map<number, string[]> {
+  const known = new Map<number, string[]>();
+  let pending: string[] = [];
+  sim.onDiffers = (k) => pending.push(k);
+  sim.onPrint = () => {
+    if (pending.length) known.set(sim.log.length - 1, pending);
+    pending = [];
+  };
+  return known;
+}
+
+// Garmin's simulator on an Intel or AMD computer prints some NaNs as -nan, where the watch and mj print nan.
+const NAN_AND_ITS_PADDING = /\s*-?nan/gi;
+export function differsOnlyInNanSign(garmin: string, mj: string): boolean {
+  const plain = (s: string) => s.replace(NAN_AND_ITS_PADDING, " nan");
+  return garmin !== mj && /-nan/i.test(garmin) && !/-nan/i.test(mj) && plain(garmin) === plain(mj);
+}
+
 export async function diffWithGarmin(prg: string, o: { device: string; secs: number; garminFrom?: string; script?: string }) {
   let garmin: string[];
   if (o.garminFrom) {
@@ -132,14 +152,7 @@ export async function diffWithGarmin(prg: string, o: { device: string; secs: num
     }
   }
   const s = new Session(prg, { deviceId: o.device });
-  // which printed lines followed a known watch-vs-Garmin difference
-  const known = new Map<number, string[]>();
-  let pending: string[] = [];
-  s.sim.onDiffers = (k) => pending.push(k);
-  s.sim.onPrint = () => {
-    if (pending.length) known.set(s.sim.log.length - 1, pending);
-    pending = [];
-  };
+  const known = knownDifferences(s.sim);
   s.start();
   if (o.script) s.run(o.script);
   else s.sim.runFor(o.secs * 1000);
@@ -153,7 +166,7 @@ export async function diffWithGarmin(prg: string, o: { device: string; secs: num
   let knownN = 0;
   for (let i = 0; i < n; i++) {
     if (gLines[i] === oLines[i]) continue;
-    const k = known.get(kept[i]!.at);
+    const k = known.get(kept[i]!.at) ?? (differsOnlyInNanSign(gLines[i]!, oLines[i]!) ? ["nanSign"] : undefined);
     if (k) { knownN++; diffs.push(`line ${i + 1} (known: the watch differs from Garmin's simulator here: ${k.join(", ")})\n  garmin: ${gLines[i]}\n  mj:     ${oLines[i]}`); continue; }
     diffs.push(`line ${i + 1}\n  garmin: ${gLines[i]}\n  mj:     ${oLines[i]}`);
   }
