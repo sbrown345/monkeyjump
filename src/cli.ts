@@ -82,7 +82,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool"]);
-const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "walk", "web"]);
+const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "episodes", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -1025,6 +1025,11 @@ async function main() {
       if (pos[0] === "watch") {
         const { fuzzWatchCli } = await import("./tools/fuzzwatch.ts");
         await fuzzWatchCli(flags);
+        return;
+      }
+      if (pos[0] === "app") {
+        const { fuzzAppCli } = await import("./tools/fuzzapp.ts");
+        await fuzzAppCli(flags);
         return;
       }
       const { fuzzCli } = await import("./tools/fuzz.ts");

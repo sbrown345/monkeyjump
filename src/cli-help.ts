@@ -209,6 +209,13 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
     examples: ["mj fuzz --rounds 1"],
     related: ["diff"],
   },
+  "fuzz app": {
+    group: "Check", summary: "Compare random view, timer and storage calls with Garmin’s simulator",
+    usage: "mj fuzz app [--seed N] [--rounds 3] [--episodes 20] [--device ID]",
+    details: "Each episode is a few steps, 250 ms apart. A difference is shrunk by dropping steps.",
+    examples: ["mj fuzz app --rounds 1"],
+    related: ["fuzz"],
+  },
   "fuzz watch": {
     group: "Check", summary: "Build the probe fuzz stage with checksums from both simulators",
     usage: "mj fuzz watch [--fresh] [--device ID]",

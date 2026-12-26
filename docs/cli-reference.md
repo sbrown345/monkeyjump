@@ -318,12 +318,28 @@ mj fuzz - Compare random Monkey C cases with Garmin’s simulator
 
 Usage: mj fuzz [--seed N] [--rounds 5] [--cases 250] [--fatal 1] [--secs 20] [--device ID]
 
+  fuzz app               Compare random view, timer and storage calls with Garmin’s simulator
   fuzz watch             Build the probe fuzz stage with checksums from both simulators
 
 Examples
   mj fuzz --rounds 1
 
 See also: mj help diff
+```
+
+## fuzz app
+
+```text
+mj fuzz app - Compare random view, timer and storage calls with Garmin’s simulator
+
+Usage: mj fuzz app [--seed N] [--rounds 3] [--episodes 20] [--device ID]
+
+Each episode is a few steps, 250 ms apart. A difference is shrunk by dropping steps.
+
+Examples
+  mj fuzz app --rounds 1
+
+See also: mj help fuzz
 ```
 
 ## fuzz watch
