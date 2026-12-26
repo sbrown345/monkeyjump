@@ -407,13 +407,14 @@ export class Session {
 
   private expect(rest: string): unknown {
     const sim = this.sim;
-    const m = /^(no\s+)?(?:(log|storage|notification|warning)\s+)?\/(.*)\/$/.exec(rest);
+    const m = /^(no\s+)?(?:(log|storage|notification|complication|warning)\s+)?\/(.*)\/$/.exec(rest);
     if (m) {
       const re = new RegExp(m[3]!);
       const what = m[2] ?? "log";
       const lines =
         what === "log" ? sim.log.map((l) => l.text)
         : what === "storage" ? [...sim.storage].map(([k, v]) => `${k}=${sim.vm.str(v)}`)
+        : what === "complication" ? [...sim.sys.published].map(([id, { value }]) => `${id}: ${readable(value)}`)
         : what === "warning" ? sim.warnings.map((w) => `[${w.kind}] ${w.text}`)
         : sim.sys.notifications.map((n) => `${n.title}: ${n.subTitle}${n.body ? ` / ${n.body}` : ""}`);
       const hit = lines.find((l) => re.test(l));
@@ -425,7 +426,7 @@ export class Session {
     }
     const cond = pathCondition(sim, rest);
     const path = /^(\S+?)\s*(==|!=|<=|>=|<|>)/.exec(rest)?.[1];
-    if (!cond || !path) throw new Error(`expected PATH OP VALUE (view.mScore == 3), /regex/ for a log line, or [no] log|storage|notification|warning /regex/; got "${rest}"`);
+    if (!cond || !path) throw new Error(`expected PATH OP VALUE (view.mScore == 3), /regex/ for a log line, or [no] log|storage|notification|complication|warning /regex/; got "${rest}"`);
     if (!cond()) {
       let actual: string;
       try {

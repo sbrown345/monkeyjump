@@ -35,6 +35,12 @@ test("a registered temporal event runs the service, which hands its data and sto
   expect(s.sim.sys.notifications.map((n) => [n.from, n.title, n.subTitle, n.body, n.data, n.actions.map((a) => a.label)])).toEqual([["background", "Proc", "run 1", "the body", 1, ["Open", "Later"]]]);
 });
 
+test("a service publishes complications, and what an update leaves out stays", () => {
+  const { s } = run(["wait 2s", "expect complication /^0: run 1$/", "expect no complication /^1:/", "close", "wait 10m", "expect complication /^0: run 2$/"]);
+  expect(s.sim.sys.published.get(0)).toEqual({ value: "run 2", shortLabel: "RUNS" });
+  expect(() => s.step("expect complication /run 9/")).toThrow("no complication line matches /run 9/; the last 1 of 1:\n    0: run 2");
+});
+
 test("the event repeats at its interval, with the app open and with it closed", () => {
   const { s, lines } = run(["wait 11m", "close", "wait 10m"]);
   expect(lines.filter((l) => l.startsWith("[background] service run"))).toEqual(["[background] service run 1, free true", "[background] service run 2, free true", "[background] service run 3, free true"]);
@@ -60,7 +66,7 @@ test("a service or glance that touches code not marked for it stops with Illegal
   expect(s.sim.crash).toBeNull();
   expect(lines).toContain("[background] Illegal Access (Out of Bounds): Failed invoking <symbol>: Unmarked isn't loaded in the background process (mark it (:background))");
   expect(lines).toContain("[glance] Illegal Access (Out of Bounds): Failed invoking <symbol>: Unmarked isn't loaded in the glance process (mark it (:glance))");
-  expect(s.sim.sys.crashes.map((c) => [c.process, c.crash.stack[0]])).toEqual([["background", "ProcService.onTemporalEvent (source/ProcApp.mc:64)"], ["glance", "ProcGlance.onUpdate (source/ProcApp.mc:96)"]]);
+  expect(s.sim.sys.crashes.map((c) => [c.process, c.crash.stack[0]])).toEqual([["background", "ProcService.onTemporalEvent (source/ProcApp.mc:65)"], ["glance", "ProcGlance.onUpdate (source/ProcApp.mc:99)"]]);
 });
 
 test("a service is held to the background's memory, not the app's", () => {

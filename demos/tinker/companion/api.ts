@@ -93,7 +93,7 @@ export const MANY: Native[] = [
   many("grid", 3, 5, NULL, "grid(cells, columns, colors, labels, onCell): draws a flat list of numbers as a board in the middle of the screen. A cell v is filled with colors[v], and labels[v] is written on it (without labels, a cell holding text shows that text). A cell can also be [v, label], with a label of its own. Far faster than drawing cells yourself"),
   many("cellAt", 2, 2, INT, "cellAt(x, y): the index of the last grid()'s cell there, or -1"),
   many("list", 2, 3, NULL, "list(items, selected, title): a scrolling list of texts with one marked"),
-  many("menu", 3, 3, NULL, "menu(title, items, onPick): the watch's own menu. Calls onPick(index, text)"),
+  many("menu", 3, 3, NULL, "menu(title, items, onPick): the watch's own menu. Calls onPick(index, text). An item is a text, or { text, note }: note is a small second line, such as what a setting is at now"),
   many("ask", 2, 2, NULL, "ask(start, onText): the watch's keyboard, with start already typed. Calls onText(text)"),
   many("confirm", 2, 2, NULL, "confirm(question, onYes): Yes or No. Calls onYes() for Yes"),
   many("save", 2, 2, NULL, "save(key, value): keeps a number, text, list or object for the next time. Takes 20 ms, so call it when something changed, not in draw()"),
@@ -144,6 +144,7 @@ export const MANY: Native[] = [
   many("weather", 0, 0, T.OBJECT | NULL, "weather(): { temp, feels, low, high, rain, wind, humidity, temps, rains }, or null. °C, km/h and %. temps and rains are the coming hours"),
   many("sun", 0, 0, T.OBJECT | NULL, "sun(): { rise, set } in minutes after midnight, or null"),
   many("history", 1, 2, LIST, "history(kind, count = 60): what the watch recorded, oldest first. \"heart\", \"stress\", \"body battery\", \"altitude\", \"pressure\" or \"temperature\""),
+  many("tick", 3, 3, NULL, "tick(title, items, onDone): the watch's own list with tick boxes, to choose several. An item is a text, or { text, note, done }: done is whether it starts ticked. Back closes it and calls onDone(list), with true or false for each item"),
 ];
 
 // For test() and always(), which run in companion/check.ts and never reach a watch. So they aren't part of LANGUAGE.

@@ -2,7 +2,7 @@ import Toybox.Lang;
 
 // Made by build.ts, so change that instead.
 module Tinker {
-    const LANGUAGE = 1108038000;
+    const LANGUAGE = 1182225997;
 
     function oneTable(n as Natives) as Array<Method> {
         return [
@@ -146,7 +146,8 @@ module Tinker {
             n.method(:manyPressure),
             n.method(:manyWeather),
             n.method(:manySun),
-            n.method(:manyHistory)
+            n.method(:manyHistory),
+            n.method(:manyTick)
         ] as Array<Method>;
     }
 }

@@ -41,6 +41,8 @@ export interface NotificationMessage {
   data: unknown;
 }
 
+export interface PublishedComplication { value: unknown; shortLabel?: unknown; unit?: unknown; ranges?: unknown }
+
 export interface AppSystem {
   logBytes: number;
   temporal: { everyS: number } | { atS: number } | null;
@@ -51,6 +53,7 @@ export interface AppSystem {
   notifications: NotificationRec[];
   messages: NotificationMessage[];
   wakeRequests: { ms: number; text: string }[];
+  published: Map<number, PublishedComplication>;
   runs: BackgroundRun[];
   crashes: { process: Process; crash: CrashInfo }[];
   onEvent?: (e: { ms: number; text: string }) => void;
@@ -59,7 +62,7 @@ export interface AppSystem {
 }
 
 export function newAppSystem(): AppSystem {
-  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, pendingData: null, notifications: [], messages: [], wakeRequests: [], runs: [], crashes: [], momentFreeSinceStart: false };
+  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, pendingData: null, notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], crashes: [], momentFreeSinceStart: false };
 }
 
 // valueToJson's dictionaries as plain objects, for a report.

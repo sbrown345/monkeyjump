@@ -83,10 +83,24 @@ module Tinker {
         function onBack() as Void { WatchUi.popView(WatchUi.SLIDE_RIGHT); }
     }
 
-    function showMenu(player as Player, title as String, names as Array<String>, then as Func?) as Void {
-        var menu = new WatchUi.Menu2({ :title => title });
-        for (var i = 0; i < names.size(); i++) { menu.addItem(new WatchUi.MenuItem(names[i], null, i, null)); }
-        WatchUi.pushView(menu, new PickDelegate(player, then), WatchUi.SLIDE_LEFT);
+    class TickDelegate extends WatchUi.Menu2InputDelegate {
+        private var mPlayer as Player;
+        private var mBoxes as Array<WatchUi.CheckboxMenuItem>;
+        private var mThen as Func?;
+        function initialize(player as Player, boxes as Array<WatchUi.CheckboxMenuItem>, then as Func?) {
+            Menu2InputDelegate.initialize();
+            mPlayer = player;
+            mBoxes = boxes;
+            mThen = then;
+        }
+        // A watch with a Done button on its list calls onDone, and the Back button calls onBack.
+        function onDone() as Void { onBack(); }
+        function onBack() as Void {
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            var done = [];
+            for (var i = 0; i < mBoxes.size(); i++) { done.add(mBoxes[i].isChecked()); }
+            mPlayer.post(mThen, [done]);
+        }
     }
 
     class TypedDelegate extends WatchUi.TextPickerDelegate {

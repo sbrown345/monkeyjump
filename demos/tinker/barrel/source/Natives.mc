@@ -686,10 +686,28 @@ module Tinker {
             return v == null && n > 1 ? r[at + 1] : copyOf(v);
         }
         function manyMenu(r as Array, at as Number, n as Number) as Object? {
-            var items = list(r[at + 1], "menu"), names = [], then = func(r[at + 2], "menu");
-            if (items.size() > MOST_IN_MENU) { return fail("menu() holds " + MOST_IN_MENU + " items at most: use rows() for more"); }
-            for (var i = 0; i < items.size(); i++) { names.add(text(items[i])); }
-            if (names.size() > 0) { showMenu(player(), text(r[at]), names, then); }
+            return pickFrom("menu", new WatchUi.Menu2({ :title => text(r[at]) }), r[at + 1], func(r[at + 2], "menu"));
+        }
+        function manyTick(r as Array, at as Number, n as Number) as Object? {
+            return pickFrom("tick", new WatchUi.CheckboxMenu({ :title => text(r[at]) }), r[at + 1], func(r[at + 2], "tick"));
+        }
+        private function pickFrom(name as String, menu as WatchUi.Menu2, from as Object?, then as Func?) as Object? {
+            var items = list(from, name), ticks = name.equals("tick"), boxes = [] as Array<WatchUi.CheckboxMenuItem>;
+            if (items.size() > MOST_IN_MENU) { return fail(name + "() holds " + MOST_IN_MENU + " items at most: use rows() for more"); }
+            for (var i = 0; i < items.size(); i++) {
+                var item = items[i], words = item, note = null, done = null;
+                if (item instanceof Lang.Dictionary) {
+                    words = item["text"];
+                    note = item["note"];
+                    done = item["done"];
+                }
+                note = note == null ? null : text(note);
+                if (ticks) {
+                    boxes.add(new WatchUi.CheckboxMenuItem(text(words), note, i, done == true, null));
+                    (menu as WatchUi.CheckboxMenu).addItem(boxes[i]);
+                } else { menu.addItem(new WatchUi.MenuItem(text(words), note, i, null)); }
+            }
+            if (items.size() > 0) { WatchUi.pushView(menu, ticks ? new TickDelegate(player(), boxes, then) : new PickDelegate(player(), then), WatchUi.SLIDE_LEFT); }
             return null;
         }
         function manyAsk(r as Array, at as Number, n as Number) as Object? {

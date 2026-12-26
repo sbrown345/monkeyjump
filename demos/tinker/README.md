@@ -59,7 +59,7 @@ It is a small JavaScript: closures, lists, objects, spread and `switch`, but no 
 
 | For | Functions |
 | --- | --- |
-| Whole screens that take taps and keys by themselves | `rows`, `card`, `buttons`, `choices`, `pages`, `screen`, `letters`, `askNumber`, `menu`, `ask` |
+| Whole screens that take taps and keys by themselves | `rows`, `card`, `buttons`, `choices`, `pages`, `screen`, `letters`, `askNumber`, `menu`, `tick`, `ask` |
 | Data that saves itself, and waiting | `keep`, `keepToday`, `alarm`, `refresh` |
 | Boards and cards | `grid`, `around`, `inRow`, `count`, `playingCard`, `shuffle`, `seed` |
 | Pictures of numbers | `gauge`, `bars`, `plot`, `pixels` |

@@ -14,7 +14,7 @@ frames 30               until /regex/ [10s]                     shot out.png
 menu                    select Run benchmark                    relaunch [1s]
 perf                    log                                     storage
 suspend [5s]            type what's the weather         sheet out.png [columns]
-expect view.mScore == 3 expect [no] [log|storage|notification|warning] /regex/
+expect view.mScore == 3 expect [no] [log|storage|notification|complication|warning] /regex/
 background              glance [out.png] [1s]           close | open [1s]
 sleep | wake            burnin [10m]                    timer start|pause|resume|stop|lap|reset
 overdraw 5s [heat.png]   state battery 12        state time 2026-03-29T00:59
@@ -96,6 +96,7 @@ mj run app --background "wait 5s; inspect app"                     # the service
 - **The glance** gets `getGlanceView`, then `onLayout`, `onShow` and `onUpdate` with a Dc the size of the device's glance content area (`simulator.json`, 359x130 on the fenix 9 Pro). `requestUpdate` and timers work where the device updates glances live, and elsewhere the glance is drawn once. A `getGlanceView` that returns null is the watch's default glance (the app's name), which mj doesn't draw.
 - **Code that isn't marked** stops that process with `Illegal Access (Out of Bounds)` and names what to mark. The app runs on, the crash prints under "In the app's background process", and `mj` exits 2.
 - **Notifications.** `showNotification` is recorded with its title, sub-title, body, actions and data, and printed as a `notification` line. `notification select` and `notification dismiss` send a `NotificationMessage` to the callback the app gave `registerForNotificationMessages`, at once or when it registers. With the app closed, `notification select` and `notification open` (the launch action every notification has) start it with `{:launchedFromNotification => data}` in `onStart`: the action's data, or the notification's own.
+- **Published complications.** `Complications.updateComplication` keeps each value by its id, prints a `complication` line when it changes, and `expect complication /^0: 1$/` checks it. mj doesn't check the id against the app's resources, and no watch face receives the value: a face is run by itself.
 - **Storage is shared and copied.** All three processes read and write one `Application.Storage`, and each `getValue` and `setValue` copies, as serialising does: a dictionary changed after it was stored, or after it was read, isn't in storage until it is stored again.
 - **Memory.** Each process has its own limit from the device (64 KB each on the fenix 9 Pro). The running checks sample, so a process's peak is checked once more when it ends. `Background.requestApplicationWake` prints a `wake request` line.
 

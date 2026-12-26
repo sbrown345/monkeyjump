@@ -189,6 +189,31 @@ Always:
     expect(nothing!.wrong!.text).toContain("checks nothing");
   });
 
+  test("a menu shows notes, and tick() gives back what is ticked, on the pretend watch and in mj", () => {
+    const source = `app({ name: "Packing", about: "What to take" });
+let bag = [false, true, false], said = "";
+function draw() { text(said, W / 2, H / 2); }
+function onButton(b) {
+  if (b === "up") menu("Trip", [{ text: "Where", note: "Lisbon" }, "When"], (i, words) => { said = i + words; });
+  else tick("Take", ["Tent", { text: "Lamp", note: "charged", done: bag[1] }, "Rope"], (ticked) => { bag = ticked; said = ticked.join(" "); });
+}
+test("Ticks are kept", () => { key("down"); see("charged"); press("Rope"); press("Lamp"); key("back"); see("false false true"); });
+test("A note is a second line", () => { key("up"); see("Lisbon"); press("Where"); see("0Where"); });`;
+    const { program } = compile(source, "packing"), result = check(source);
+    expect(mistakes(result)).toBe("");
+    const perfTrace = new PerfTrace(), session = new Session(sharedPrg("demos/tinker"), { logFile: false, phone: { routes: [] }, randomSeed: SEED, perfTrace }).start(), { sim } = session;
+    sim.onTransmit = () => {};
+    sim.sendFromPhone(JSON.stringify({ do: "install", app: program, open: true }));
+    session.run("wait 3s; press down; wait 300ms");
+    expect(sim.menuState()!.items.map((i) => i.label)).toEqual(["Tent", "Lamp", "Rope"]);
+    session.run("select Rope; select Lamp; press back; wait 500ms");
+    expect(sim.menuState()).toBeNull();
+    expect(perfTrace.texts.at(-1)!.text).toBe("false false true");
+    session.run("press up; wait 300ms; select Where; wait 500ms");
+    expect(sim.crash).toBeNull();
+    expect(perfTrace.texts.at(-1)!.text).toBe("0Where");
+  });
+
   test("time, menus, questions, chance and alarms can be tested", () => {
     const report = check(`let said = "", n = 0;
 function onAlarm(name) { said = name + " rang"; }

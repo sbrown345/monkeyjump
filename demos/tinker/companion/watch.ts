@@ -42,7 +42,7 @@ interface Frame {
 }
 interface Layer { on: Obj | null; places: Map<string, number>; page: number; focus: number; focusable: number }
 type Dialog =
-  | { kind: "menu"; title: string; items: string[]; at: number; then: Func | null }
+  | { kind: "menu"; title: string; items: string[]; notes: string[]; at: number; then: Func | null; ticks: boolean[] | null }
   | { kind: "ask"; start: string; then: Func | null }
   | { kind: "confirm"; title: string; then: Func | null }
   | { kind: "number"; title: string; value: number | Float; least: number | Float; most: number | Float; step: number | Float; then: Func | null };
@@ -362,6 +362,7 @@ export class Watch {
     if (dialog?.kind === "menu") {
       const i = dialog.items.indexOf(words);
       if (i < 0) throw missing();
+      if (dialog.ticks) { dialog.at = i; dialog.ticks[i] = !dialog.ticks[i]; return; }
       s.dialogs.pop();
       this.post(dialog.then, [i, words]);
       return;
@@ -402,7 +403,10 @@ export class Watch {
     const { s } = this, { frame } = s, dialog = s.dialogs.at(-1), layer = this.top();
     if (!["up", "down", "start", "back", "menu"].includes(name)) throw new Stop(`key() takes "up", "down", "start", "back" or "menu", and got "${name}"`);
     if (dialog) {
-      if (name === "back") s.dialogs.pop();
+      if (name === "back") {
+        s.dialogs.pop();
+        if (dialog.kind === "menu" && dialog.ticks) this.post(dialog.then, [dialog.ticks]);
+      }
       else if (dialog.kind === "menu" && name === "start") this.press(dialog.items[dialog.at]!);
       else if (dialog.kind === "menu" && name !== "menu") dialog.at = (dialog.at + (name === "down" ? 1 : dialog.items.length - 1)) % dialog.items.length;
       else if (dialog.kind === "confirm" && name === "start") this.press("Yes");
@@ -505,12 +509,12 @@ export class Watch {
 
   shows(words: string): boolean {
     const { frame, dialogs, toast, ms } = this.s, dialog = dialogs.at(-1);
-    const texts = !dialog ? [...frame.texts, ...frame.below, ...(toast && ms < toast.ends ? [toast.words] : [])] : dialog.kind === "menu" ? [dialog.title, ...dialog.items] : dialog.kind === "ask" ? [dialog.start] : dialog.kind === "confirm" ? [dialog.title, "Yes", "No"] : [dialog.title, text(dialog.value)];
+    const texts = !dialog ? [...frame.texts, ...frame.below, ...(toast && ms < toast.ends ? [toast.words] : [])] : dialog.kind === "menu" ? [dialog.title, ...dialog.items, ...dialog.notes] : dialog.kind === "ask" ? [dialog.start] : dialog.kind === "confirm" ? [dialog.title, "Yes", "No"] : [dialog.title, text(dialog.value)];
     return texts.some((t) => t.includes(words));
   }
   texts(): string[] {
     const { frame, dialogs } = this.s, dialog = dialogs.at(-1);
-    return this.s.closed ? [] : !dialog ? [...frame.texts, ...frame.below] : dialog.kind === "ask" ? [dialog.start] : dialog.kind === "menu" ? [dialog.title, ...dialog.items] : dialog.kind === "confirm" ? [dialog.title] : [dialog.title, text(dialog.value)];
+    return this.s.closed ? [] : !dialog ? [...frame.texts, ...frame.below] : dialog.kind === "ask" ? [dialog.start] : dialog.kind === "menu" ? [dialog.title, ...dialog.items, ...dialog.notes] : dialog.kind === "confirm" ? [dialog.title] : [dialog.title, text(dialog.value)];
   }
 
   // ——— Keeper.mc
@@ -609,6 +613,13 @@ export class Watch {
       return [plain(lat) * Math.PI / 180, plain(lon) * Math.PI / 180];
     };
     const push = (dialog: Dialog) => { this.s.dialogs.push(dialog); return null; };
+    const pickFrom = (name: "menu" | "tick"): NativeFn => ([title = null, v, f]) => {
+      const list = listOf(v, name), then = funcOf(f, name), field = (item: Value, key: string) => (isObj(item) ? item.get(key) ?? null : null);
+      if (list.length > MOST_IN_MENU) throw new Stop(`${name}() holds ${MOST_IN_MENU} items at most: use rows() for more`);
+      if (!list.length) return null;
+      const items = list.map((item) => text(isObj(item) ? field(item, "text") : item)), notes = list.map((item) => field(item, "note")).filter((n) => n !== null).map(text);
+      return push({ kind: "menu", title: text(title), items, notes, at: 0, then, ticks: name === "tick" ? list.map((item) => field(item, "done") === true) : null });
+    };
     const colorOnly = (name: string): NativeFn => ([v]) => { canvas(name); tint(v, name); return null; };
     const onlyTexts = (name: string, v: Value | undefined) => { if (typeof v !== "string") throw new Stop(`${name}() takes a text, and got ${show(v ?? null)}`); return v; };
     const timer = (name: string, again: boolean): NativeFn => ([f, ms]) => {
@@ -828,7 +839,7 @@ export class Watch {
       },
       back: () => { if (!this.closeLayer()) this.s.leaving = true; return null; },
       exit: () => { this.s.leaving = true; return null; },
-      menu: ([title = null, v, f]) => { const items = listOf(v, "menu").map(text), then = funcOf(f, "menu"); if (items.length > MOST_IN_MENU) throw new Stop(`menu() holds ${MOST_IN_MENU} items at most: use rows() for more`); return items.length ? push({ kind: "menu", title: text(title), items, at: 0, then }) : null; },
+      menu: pickFrom("menu"), tick: pickFrom("tick"),
       ask: ([start = null, f]) => push({ kind: "ask", start: text(start), then: funcOf(f, "ask") }),
       confirm: ([question = null, f]) => push({ kind: "confirm", title: text(question), then: funcOf(f, "confirm") }),
       askNumber: ([title = null, v, a, b, f, by]) => {

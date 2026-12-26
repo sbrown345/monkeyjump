@@ -143,7 +143,7 @@ script steps (';' or newline separated):
   sleep | wake | burnin 10m       watch-face sleep/wake transitions and Garmin's always-on rule for AMOLED (<10% luminance)
   timer start|pause|resume|stop|lap|reset
                                   drive a data field's activity timer and callbacks
-  expect PATH OP V | expect [no] [log|storage|notification|warning] /regex/
+  expect PATH OP V | expect [no] [log|storage|notification|complication|warning] /regex/
                                   stop the run (exit 1) unless it holds: expect view.mScore == 3
 
 the app's other processes (each loads only the code marked for it, in its own memory limit):

@@ -1,5 +1,6 @@
 import Toybox.Application;
 import Toybox.Background;
+import Toybox.Complications;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Notifications;
@@ -78,6 +79,8 @@ class ProcService extends System.ServiceDelegate {
             :data => runs,
             :actions => [{:label => "Open", :data => "open"}, {:label => "Later", :data => "later"}]
         });
+        Complications.updateComplication(0, {:value => runs, :shortLabel => "RUNS"});
+        Complications.updateComplication(0, {:value => "run " + runs});
         Background.requestApplicationWake("open me");
         Background.exit({"runs" => runs});
     }

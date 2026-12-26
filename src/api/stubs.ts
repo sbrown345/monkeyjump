@@ -9,7 +9,7 @@ export const STUBBED_APIS: Record<string, StubEntry> = {
   "Toybox.Ant.GenericChannel.enableEncryption": { mode: "stub", note: "returns false; ANT encryption isn't simulated" },
   "Toybox.Complications.Complication.getIcon": { mode: "stub", note: "returns null; system complication icons aren't bundled" },
   "Toybox.Complications.exitTo": { mode: "stub", note: "no-op; native complication targets don't run in mj" },
-  "Toybox.Complications.updateComplication": { mode: "stub", note: "no-op; complication publishing isn't persisted" },
+  "Toybox.Complications.updateComplication": { mode: "approx", note: "recorded for `expect complication`; the id isn't checked against the app's resources, and no watch face receives it" },
   "Toybox.UserProfile.getUserActivityHistory": { mode: "stub", note: "returns null; user activity history isn't simulated" },
   "Toybox.WatchUi.animate": { mode: "stub", note: "no-op; WatchUi property animations don't run" },
   "Toybox.WatchUi.Menu2.setIcon": { mode: "stub", note: "ignored; Menu2 icons aren't drawn" },

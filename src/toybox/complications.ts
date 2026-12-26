@@ -1,7 +1,8 @@
 import { stubWarning } from "../api/stubs.ts";
-import type { Simulator } from "../sim/sim.ts";
+import { readable } from "../sim/processes.ts";
+import { type Simulator, valueToJson } from "../sim/sim.ts";
 import { toNum, type VM } from "../vm/vm.ts";
-import { f32, MFloat, MObj, type Value } from "../vm/values.ts";
+import { f32, MDict, MFloat, MObj, type Value } from "../vm/values.ts";
 import { watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { sunEventUtc } from "./weather.ts";
 
@@ -193,8 +194,16 @@ export function installComplications(vm: VM, sim: Simulator) {
       stubWarning(sim, "Toybox.Complications.exitTo");
       return null;
     },
-    updateComplication: () => {
-      stubWarning(sim, "Toybox.Complications.updateComplication");
+    updateComplication: (_vm, _self, a) => {
+      sim.requirePermission("ComplicationPublisher", "Complications.updateComplication");
+      const id = toNum(a[0] ?? null), data = a[1], { published } = sim.sys, before = published.get(id), now = { ...(before ?? { value: null }) };
+      if (!(data instanceof MDict)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "updateComplication takes a dictionary such as {:value => 1}");
+      for (const key of ["value", "shortLabel", "unit", "ranges"] as const) {
+        const k = vm.idOf(key);
+        if (k >= 0 && data.has(vm.sym(k))) now[key] = valueToJson(data.get(vm.sym(k))!);
+      }
+      published.set(id, now);
+      if (JSON.stringify(now) !== JSON.stringify(before)) sim.systemEvent(`complication ${id}: ${JSON.stringify(readable(now.value))}`);
       return null;
     },
   });
