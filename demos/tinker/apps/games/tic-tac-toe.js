@@ -24,7 +24,7 @@ function draw() {
   text(result || "Your turn", W / 2, H * 0.1, SMALL);
   color(GRAY);
   text(
-    result ? "Press a cell for a new game" : `Won ${my.wins}`,
+    result ? "Tap to restart" : `Won ${my.wins}`,
     W / 2,
     H * 0.9,
     TINY,

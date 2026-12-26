@@ -114,7 +114,7 @@ Always:
 I also tried 37,379 presses, through 1,739 different situations, and nothing broke. There are more than I could try.
 ```
 
-It runs on a pretend watch, so it doesn't see texts that overlap or run off the screen. Look at the app in `mj` for that.
+It also finds a `text()`, `button()`, `bars()` or `plot()` that the round edge cuts off, on any screen those presses reach. It runs on a pretend watch, so it doesn't see things that overlap: look at the app in `mj` for that.
 
 ## Put scripts in your own app
 
@@ -143,7 +143,7 @@ The barrel asks for no permissions. To let scripts read sensors, answer `sense` 
 ## What to read
 
 - [`companion/compile.ts`](companion/compile.ts): from JavaScript to packed instructions, with `parse.ts` in front of it.
-- [`companion/check.ts`](companion/check.ts): an app's own `test()` and `always()`, and the search for presses that break it. It runs on [`vm.ts`](companion/vm.ts) and [`watch.ts`](companion/watch.ts), the interpreter and the screen parts again in TypeScript, for places with no simulator.
+- [`companion/check.ts`](companion/check.ts): an app's own `test()` and `always()`, and the search for presses that break it. It runs on [`vm.ts`](companion/vm.ts) and [`watch.ts`](companion/watch.ts), the interpreter and the screen parts again in TypeScript, for places with no simulator. [`edges.ts`](companion/edges.ts) knows how wide the watch's letters are.
 - [`companion/api.ts`](companion/api.ts): every operation and function. To add one, put it here and in `barrel/source/Natives.mc`, then run `bun demos/tinker/build.ts`. `companion/watch.ts` needs it too.
 - [`apps/`](apps): the hundred apps by category. A new file there joins the gallery and the watch's list when you run `build.ts`.
 - [`barrel/source/Widgets.mc`](barrel/source/Widgets.mc): lists, cards, buttons and pages. [`Keeper.mc`](barrel/source/Keeper.mc) saves and keeps alarms.

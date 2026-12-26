@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { APPS } from "../demos/tinker/build.ts";
 import { compile } from "../demos/tinker/companion/compile.ts";
 import { check, mistakes, promises, passed } from "../demos/tinker/companion/check.ts";
+import { sizeOf } from "../demos/tinker/companion/edges.ts";
 import { type Do, Watch } from "../demos/tinker/companion/watch.ts";
 import { Stop } from "../demos/tinker/companion/vm.ts";
 import { Session } from "../src/session.ts";
+import { fontMetricsFor } from "../src/toybox/graphics.ts";
 import { PerfTrace } from "../src/sim/perf-trace.ts";
 import { sharedPrg } from "./fixtures.ts";
 import { PROGRAMS } from "./tinker-programs.ts";
@@ -139,7 +141,7 @@ Always:
 
   test("a broken rule is found with the fewest presses, though no test tries them", () => {
     const { findings } = check(COUNTER.replace("Math.max(0, my.glasses + (i ? 1 : -1))", "my.glasses + (i ? 1 : -1)") + TESTS);
-    expect(findings).toEqual([expect.objectContaining({ rule: true, code: 'press("-");', text: "this rule is broken: The count never goes below zero", steps: 'Press "-".' })]);
+    expect(findings).toEqual([expect.objectContaining({ kind: "rule", code: 'press("-");', text: "this rule is broken: The count never goes below zero", steps: 'Press "-".' })]);
   });
 
   const WRONG: [string, string, Record<string, unknown>][] = [
@@ -151,6 +153,22 @@ Always:
     ["too many timers", `function draw() { buttons(["Go"], () => { setInterval(() => {}, 60000); }); }`, { text: "too many timers: 20 at most" }],
   ];
   for (const [name, source, found] of WRONG) test(`finds ${name}`, () => expect(check(source).findings[0]).toMatchObject(found));
+
+  test("finds what the round edge cuts off, and lets the middle be", () => {
+    const at = (y: number, words = "Neck, left and right") => check(`function draw() { text(${JSON.stringify(words)}, W / 2, H * ${y}, MEDIUM); }`).findings;
+    expect(at(0.12)).toEqual([expect.objectContaining({ kind: "cut", line: 1, text: expect.stringMatching(/^the round edge of the watch cuts off "Neck, left and right" by \d+ pixels$/) })]);
+    expect(at(0.12, "Neck")).toEqual([]);
+    expect(at(0.5)).toEqual([]);
+    expect(mistakes(check(`let n = 1; function draw() { button("Next", 10, 10 * n, 100, 60, () => { n = 0; }); }`))).toContain('cuts off the button "Next"');
+  });
+
+  test("knows how wide the watch's own letters are", () => {
+    const { sim } = new Session(sharedPrg("demos/tinker"), { logFile: false, phone: { routes: [] } }).start(), fonts = [0, 1, 2, 4, 7];
+    for (const words of ["Neck, left and right", "Won! 12 : 07", "12:34", "WAVY quiz (50%)"]) fonts.forEach((font, size) => {
+      const theirs = fontMetricsFor(sim, size === 4 && !/^[\d:.-]*$/.test(words) ? 4 : font).width(words);
+      expect(Math.abs(sizeOf(words, size, sim.profile).w - theirs)).toBeLessThan(theirs * 0.03 + 2);
+    });
+  });
 
   test("what the last version saved can break the next one", () => {
     const before = `const my = keep({ list: [] }); function draw() { card("List", my.list.length); buttons(["Add"], () => my.list.push("milk")); }`;

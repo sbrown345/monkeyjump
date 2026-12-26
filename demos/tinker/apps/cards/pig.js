@@ -42,7 +42,7 @@ function dice(n, x, y, s) {
 
 function draw() {
   color(GRAY);
-  text(`You ${mine} : ${theirs} Watch`, W / 2, H * 0.14, SMALL);
+  text(`You ${mine} : ${theirs} Watch`, W / 2, H * 0.17, SMALL);
   dice(die, W / 2, H * 0.36, W * 0.22);
   color(WHITE);
   text(turn ? `+${turn}` : "", W * 0.78, H * 0.36, LARGE);

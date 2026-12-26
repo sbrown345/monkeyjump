@@ -139,6 +139,7 @@
     "demos/tinker/companion/api.ts": 6,
     "demos/tinker/companion/check.ts": 11,
     "demos/tinker/companion/compile.ts": 12,
+    "demos/tinker/companion/edges.ts": 3,
     "demos/tinker/companion/gallery.ts": 1,
     "demos/tinker/companion/guide.ts": 1,
     "demos/tinker/companion/index.ts": 6,

@@ -1,3 +1,4 @@
+import { pastEdge, type Screen, textPastEdge } from "./edges.ts";
 import { type EventName, MANY, type Native, ONE, TESTING } from "./api.ts";
 import type { Program } from "./compile.ts";
 import { DRAW_STEPS, Float, float, Func, isNumber, isObj, keyOf, keysOf, MOST_ITEMS, MOST_TEXT, type NativeFn, type Obj, plain, same, show, Stop, text, toInt, truth, type Value, Vm } from "./vm.ts";
@@ -5,11 +6,11 @@ import { DRAW_STEPS, Float, float, Func, isNumber, isObj, keyOf, keysOf, MOST_IT
 // What barrel/source/Player.mc, Natives.mc, Widgets.mc, Keeper.mc and Screens.mc do for a program, with the screen kept
 // as a list of texts and places to press. Positions are the watch's own, so a part that covers another one takes its taps.
 
-export interface Screen { width: number; height: number; round: boolean }
 const FENIX_9_PRO: Screen = { width: 466, height: 466, round: true };
 
 const MONDAY_MORNING_MS = Date.UTC(2026, 0, 5, 10);
 const SHORTEST_MS = 50, TOAST_MS = 1800, SAVE_MS = 5000, DAY_MS = 86_400_000;
+const EDGE_ROOM = 0.012, BUTTON_ROUNDING = 0.1;
 const MOST_TIMERS = 20, MOST_SCREENS = 8, MOST_IN_MENU = 60, MOST_CELLS = 400, MOST_KEPT = 1500, MOST_SORTED = 1200, MOST_LOGS = 100;
 // A long wait() skips the redraws after this many: a clock would ask for one each second, all night.
 const MOST_REDRAWS = 300, MOST_RINGS = 5000, FINGER_SECONDS = 0.2;
@@ -167,7 +168,7 @@ export class Watch {
   onDo: (what: Do) => void = () => {};
   onSee: (what: { sees: string } | { misses: string } | { finds: string; value: string }) => void = () => {};
   // A search rather than a test: a moment passes before each press, as with a finger, and a long wait skips what a fast
-  // timer would do all night.
+  // timer would do all night. It also minds what the round edge cuts off.
   exploring = false;
   private inEvent = false;
 
@@ -565,6 +566,9 @@ export class Watch {
     this.spot(1, then, gets, mustChoose);
     this.vm.spend(8);
   }
+  private inside(what: string, past: number) {
+    if (this.exploring && past > this.screen.width * EDGE_ROOM) throw new Cut(what, past);
+  }
   private wideAt(y: number): number {
     const { width, height, round } = this.screen;
     if (!round) return width * 0.94;
@@ -578,6 +582,10 @@ export class Watch {
     const nums = (v: Value[], from: number, count: number, name: string) => { for (let i = from; i < from + count; i++) numberOf(v[i], name); };
     // A drawing call that leaves nothing to press or read.
     const shape = (name: string, from = 0, count = 99): NativeFn => (v) => { canvas(name); nums(v, from, Math.min(count, v.length - from), name); return null; };
+    const cornersPast = (v: Value[], at: number, rounding: number) => {
+      const [x, y, w, h] = v.slice(at, at + 4).map((n) => plain(n as number)) as [number, number, number, number], inset = h * rounding;
+      return pastEdge(x + inset, y + inset, w - 2 * inset, h - 2 * inset, this.screen);
+    };
     const best = (values: Value[], name: string, most: boolean) => { nums(values, 0, values.length, name); return values.reduce((a, b) => ((most ? plain(b as number) > plain(a as number) : plain(b as number) < plain(a as number)) ? b : a)); };
     const maths = (name: string, f: (x: number) => number): NativeFn => ([v]) => toInt(f(num(v, name)));
     const fraction = (name: string, f: (x: number) => number): NativeFn => ([v]) => float(f(num(v, name)));
@@ -712,14 +720,21 @@ export class Watch {
       ".toFixed": ([v, n]) => { const digits = n === undefined ? 0 : whole(n, "toFixed"); if (digits < 0 || digits > 6) throw new Stop("toFixed() takes 0 to 6"); return num(v, "toFixed").toFixed(digits); },
 
       color: colorOnly("color"), clear: colorOnly("clear"),
-      text: (v) => { canvas("text"); nums(v, 1, 2, "text"); said(v[0]); return null; },
+      text: (v) => {
+        canvas("text");
+        nums(v, 1, 2, "text");
+        said(v[0]);
+        const words = text(v[0]!), whole = (at: number, otherwise: number) => (typeof v[at] === "number" ? v[at] : otherwise);
+        this.inside(`"${words}"`, textPastEdge(words, plain(v[1] as number), plain(v[2] as number), whole(3, 2), whole(4, 1), this.screen));
+        return null;
+      },
       paragraph: (v) => { canvas("paragraph"); nums(v, 1, 4, "paragraph"); said(v[0]); spend(text(v[0]!).length / 4); return null; },
       rect: shape("rect"), box: shape("box"), circle: shape("circle"), ring: shape("ring"), arc: shape("arc"), line: shape("line"), gauge: shape("gauge"),
-      bars: (v) => { shape("bars", 1, 4)(v); spend(listOf(v[0], "bars").length * 3 / 2); return null; },
-      plot: (v) => { shape("plot", 1, 4)(v); spend(listOf(v[0], "plot").length * 3 / 2); return null; },
+      bars: (v) => { shape("bars", 1, 4)(v); this.inside("the bars()", cornersPast(v, 1, 0)); spend(listOf(v[0], "bars").length * 3 / 2); return null; },
+      plot: (v) => { shape("plot", 1, 4)(v); this.inside("the plot()", cornersPast(v, 1, 0)); spend(listOf(v[0], "plot").length * 3 / 2); return null; },
       pixels: (v) => { shape("pixels", 1, 3)(v); const rows = listOf(v[0], "pixels").map(text), colors = v[4]; spend(rows.length * Math.max(0, ...rows.map((r) => r.length))); if (isObj(colors ?? null)) for (const c of new Set(rows.join(""))) if ((colors as Obj).get(c) != null) tint((colors as Obj).get(c), "pixels"); return null; },
       playingCard: (v) => { shape("playingCard", 1, 3)(v); if (v[0] !== null) { const c = whole(v[0], "playingCard"); this.s.frame.texts.push(["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"][Math.abs(c) % 13]!); } spend(12); return null; },
-      button: (v) => { canvas("button"); nums(v, 1, 4, "button"); this.button(text(v[0]!), num(v[1], "button"), num(v[2], "button"), num(v[3], "button"), num(v[4], "button"), funcOf(v[5], "button"), [], false); return null; },
+      button: (v) => { canvas("button"); nums(v, 1, 4, "button"); this.inside(`the button "${text(v[0]!)}"`, cornersPast(v, 1, BUTTON_ROUNDING)); this.button(text(v[0]!), num(v[1], "button"), num(v[2], "button"), num(v[3], "button"), num(v[4], "button"), funcOf(v[5], "button"), [], false); return null; },
       grid: (v) => {
         canvas("grid");
         const cells = listOf(v[0], "grid"), columns = whole(v[1], "grid"), colors = listOf(v[2], "grid"), labels = v[3] ?? null, then = funcOf(v[4], "grid"), { width, height, round } = this.screen;
@@ -896,6 +911,9 @@ export class Watch {
   }
 }
 
+export class Cut extends Stop {
+  constructor(what: string, past: number) { super(`the round edge of the watch cuts off ${what} by ${Math.ceil(past)} pixels`); }
+}
 export class Broken extends Stop {
   constructor(readonly rule: string) { super(`this rule is broken: ${rule}`); }
 }

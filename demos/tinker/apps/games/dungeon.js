@@ -93,7 +93,7 @@ function draw() {
 
 function go(to) {
   if (!around(at, SIDE, CELLS).includes(to)) {
-    said = "One step at a time";
+    said = "Too far";
     return;
   }
   const there = map[to];
@@ -105,7 +105,7 @@ function go(to) {
     const hurt = there === RAT ? random(3) : 1 + random(4);
     life -= hurt;
     vibrate(80);
-    said = `${there === RAT ? "Rat" : "Ogre"} killed. ${hurt ? `It cost ${hurt}` : "Not a scratch"}`;
+    said = `${there === RAT ? "Rat" : "Ogre"} killed${hurt ? `, -${hurt}` : ""}`;
     map[to] = 0;
     my.deepest = Math.max(my.deepest, level);
     return;

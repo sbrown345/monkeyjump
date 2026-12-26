@@ -1,15 +1,14 @@
 import { type Compiled, compile } from "./compile.ts";
-import { Broken, cloned, comparable, type Do, noSensors, type State, Watch } from "./watch.ts";
+import { Broken, cloned, comparable, Cut, type Do, noSensors, type State, Watch } from "./watch.ts";
 import { Float, Func, isObj, show, Stop, type Value } from "./vm.ts";
 
 // Checks a script before it goes to a watch, as `mj verify` checks an app: its own tests first, then every order of
 // presses for as long as its share of the work lasts, then presses at random. docs/verify.md says what such a search
-// proves. This one runs on a pretend watch (watch.ts), so it also misses what only the screen shows, such as texts that
-// overlap.
+// proves. This one runs on a pretend watch (watch.ts), so it misses texts that overlap.
 
 export interface Told { name: string; steps: string }
 export interface TestResult extends Told { wrong?: { text: string; line: number } }
-export interface Finding { text: string; line: number; rule: boolean; code: string; steps: string }
+export interface Finding { text: string; line: number; kind: "stop" | "rule" | "cut"; code: string; steps: string }
 export interface Report {
   tests: TestResult[];
   rules: string[];
@@ -223,7 +222,7 @@ class Explorer {
       const fewer = dos.toSpliced(i, 1);
       if (still({ root, dos: fewer })) dos = fewer;
     }
-    this.findings.push({ text: stop.message, line: this.lineOf(stop), rule: stop instanceof Broken, code: [...root.code, ...dos.map(inCode)].join(" "), steps: sentence(repeated([...root.steps, ...dos.map(inEnglish)]), ", then ") || "Open the app." });
+    this.findings.push({ text: stop.message, line: this.lineOf(stop), kind: stop instanceof Broken ? "rule" : stop instanceof Cut ? "cut" : "stop", code: [...root.code, ...dos.map(inCode)].join(" "), steps: sentence(repeated([...root.steps, ...dos.map(inEnglish)]), ", then ") || "Open the app." });
   }
 
   // One press further at a time, never from a state it has been in.
@@ -320,7 +319,7 @@ export const passed = ({ tests, findings }: Report) => !findings.length && tests
 export function mistakes({ tests, findings }: Report): string {
   return [
     ...tests.flatMap(({ name, wrong }) => (wrong ? [`test "${name}" fails at line ${wrong.line}: ${wrong.text}`] : [])),
-    ...findings.map(({ text, line, rule, code }) => `${rule ? text : `the app stops at line ${line}: ${text}`}\n  to see it: ${code || "open the app"}`),
+    ...findings.map(({ text, line, kind, code }) => `${{ rule: text, stop: `the app stops at line ${line}: ${text}`, cut: `line ${line}: ${text}. Move it nearer the middle, make it smaller or shorter, or use paragraph()` }[kind]}\n  to see it: ${code || "open the app"}`),
   ].join("\n");
 }
 
@@ -330,7 +329,7 @@ export function promises({ tests, rules, findings, presses, states, everyOrder }
     ...tests.map(({ name, steps }, i) => `${i + 1}. ${name}\n   ${steps}`),
     ...(rules.length ? ["", "Always:", ...rules.map((r) => `- ${r}`)] : []),
     "",
-    ...(findings.length ? ["Known problems:", ...findings.map(({ text, rule, steps }) => `- ${steps} ${rule ? `Then ${text}` : `The app stops: ${text}`}.`)]
+    ...(findings.length ? ["Known problems:", ...findings.map(({ text, kind, steps }) => `- ${steps} ${kind === "stop" ? "The app stops:" : "Then"} ${text}.`)]
       : [everyOrder ? `I also tried every order of the buttons, ${presses.toLocaleString("en")} presses in all, and nothing broke.` : `I also tried ${presses.toLocaleString("en")} presses, through ${states.toLocaleString("en")} different situations, and nothing broke. There are more than I could try.`]),
   ].join("\n").trim();
 }
