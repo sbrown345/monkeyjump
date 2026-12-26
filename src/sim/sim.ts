@@ -213,7 +213,7 @@ export class Simulator implements SimHost {
   frames: FrameRec[] = [];
   frameCount = 0;
   app: MObj | null = null;
-  views: { view: MObj; delegate: MObj | null; loop?: MObj; loopDelegate?: MObj | null }[] = [];
+  views: { view: MObj; delegate: MObj | null; loop?: MObj; loopDelegate?: MObj | null; laidOut?: boolean }[] = [];
   exited = false;
   crash: CrashInfo | null = null;
   log: LogLine[] = [];
@@ -1223,17 +1223,34 @@ export class Simulator implements SimHost {
   //   marked to show. Popping a view that was pushed but never shown just
   //   cancels it: push + pop in one callback hides the old view and shows
   //   nothing, and that view stays hidden (no onUpdate) until a transition.
-  // - At the end only the marked view is shown: onLayout if it is new to the
-  //   stack, onShow, then two onUpdates. A hidden view never draws.
+  // - At the end only the marked view is shown: onLayout the first time,
+  //   onShow, then two onUpdates. A hidden view never draws.
+  // From Garmin's simulator, not measured on the watch (mj fuzz app):
+  // - A view covered before it was ever shown gets its onLayout when it is.
+  // - requestUpdate in the onHide, onLayout, onShow or first onUpdate of a transition adds
+  //   a third onUpdate. Next to the pushView itself it's a race there: a third in 11 of 30.
+  // - A transition asked for in one of those four waits for the two onUpdates, and
+  //   takes the place of the third.
   shown: MObj | null = null;
-  private pending: { view: MObj; layout: boolean; fromPush: boolean } | null = null;
+  private pending: { view: MObj; fromPush: boolean } | null = null;
   private queued: ({ kind: "push" | "switch"; view: MObj; delegate: MObj | null; where?: string } | { kind: "pop"; where?: string })[] = [];
   private extraFrames = 0;
+  private showing = false;
+  private firstNewFrame = false;
+  private askedAgain = false;
+  private queuedWhileShowing = false;
   private hiddenByPushPop = false; // the view under a cancelled push stays hidden
 
   queueTransition(t: Simulator["queued"][number]) {
-    if (!this.queued.length) this.schedule(this.now(), "views", () => this.runTransitions());
+    if (this.showing || this.firstNewFrame) this.queuedWhileShowing = true;
+    else if (!this.queued.length) this.schedule(this.now(), "views", () => this.runTransitions());
     this.queued.push({ ...t, where: this.vm.where() });
+  }
+
+  private runQueuedWhileShowing() {
+    if (!this.queuedWhileShowing) return;
+    this.queuedWhileShowing = false;
+    this.schedule(this.now(), "views", () => this.runTransitions());
   }
 
   private hideShown() {
@@ -1245,6 +1262,11 @@ export class Simulator implements SimHost {
   }
 
   runTransitions(ops = this.queued.splice(0)) {
+    const askedBefore = this.pendingUpdate;
+    this.pendingUpdate = false;
+    this.firstNewFrame = false;
+    this.askedAgain = false;
+    this.showing = true;
     if (this.hiddenByPushPop) {
       this.differs("pushPop", "a transition after pushView + popView: Garmin's simulator hides the view it had shown again first");
       this.hiddenByPushPop = false;
@@ -1261,7 +1283,7 @@ export class Simulator implements SimHost {
         const entry = page ? { ...page, loop: op.view, loopDelegate: op.delegate } : { view: op.view, delegate: op.delegate };
         this.views.push(entry);
         this.debug?.view(op.kind, entry.view);
-        this.pending = { view: entry.view, layout: true, fromPush: true };
+        this.pending = { view: entry.view, fromPush: true };
       } else {
         const top = this.views.pop();
         if (!top) continue;
@@ -1275,7 +1297,7 @@ export class Simulator implements SimHost {
         }
         else {
           const next = this.views[this.views.length - 1];
-          this.pending = next ? { view: next.view, layout: false, fromPush: false } : null;
+          this.pending = next ? { view: next.view, fromPush: false } : null;
         }
         if (!this.views.length) {
           this.stopApp();
@@ -1285,9 +1307,20 @@ export class Simulator implements SimHost {
     }
     const p = this.pending;
     this.pending = null;
-    if (!p) return;
-    if (p.layout) this.callback("onLayout", () => this.invoke(p.view, "onLayout", [this.screenDc.obj()]));
+    if (!p) {
+      this.showing = false;
+      this.pendingUpdate ||= askedBefore;
+      this.runQueuedWhileShowing();
+      return;
+    }
+    const entry = this.views.findLast((v) => v.view === p.view);
+    if (entry && !entry.laidOut) {
+      entry.laidOut = true;
+      this.callback("onLayout", () => this.invoke(p.view, "onLayout", [this.screenDc.obj()]));
+    }
     this.callback("onShow", () => this.invoke(p.view, "onShow", []));
+    this.showing = false;
+    this.askedAgain = this.pendingUpdate;
     this.shown = p.view;
     this.debug?.view("show", p.view);
     this.requestUpdate("view shown");
@@ -1333,7 +1366,7 @@ export class Simulator implements SimHost {
     }
     const top = this.views[this.views.length - 1];
     if (this.exited || this.shown || !top) return;
-    this.pending = { view: top.view, layout: false, fromPush: false };
+    this.pending = { view: top.view, fromPush: false };
     this.runTransitions([]);
   }
 
@@ -1416,6 +1449,7 @@ export class Simulator implements SimHost {
     }
     if (this.perfTrace) this.perfTrace.request(this.traceRun, this.now(), by === "requestUpdate" ? { by, where: this.vm.where() } : { by }, this.pendingUpdate);
     this.pendingUpdate = true;
+    if (this.firstNewFrame && by === "requestUpdate") this.askedAgain = true;
   }
 
   renderFrame() {
@@ -1426,10 +1460,14 @@ export class Simulator implements SimHost {
       if (this.hiddenByPushPop) this.differs("pushPop", "requestUpdate while the view stays hidden after pushView + popView: no onUpdate on the watch, one in Garmin's simulator");
       return;
     }
-    if (this.extraFrames > 0) {
+    this.firstNewFrame = this.extraFrames > 0;
+    if (this.firstNewFrame) {
       this.extraFrames--;
       this.requestUpdate("view shown");
-    }
+    } else if (this.askedAgain && !this.queuedWhileShowing) {
+      this.askedAgain = false;
+      this.requestUpdate("requestUpdate");
+    } else this.runQueuedWhileShowing();
     const t0 = this.clock;
     const h0 = this.vm.opHist.slice();
     this.screenDc.reset();

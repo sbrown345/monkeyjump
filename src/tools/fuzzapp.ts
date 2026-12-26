@@ -41,13 +41,15 @@ function step(r: Rng, hooks: string[]): string {
 
 // The watch and Garmin's simulator differ after a push and a pop in one callback (docs/accuracy.md), so no step does both.
 const cancelsItsPush = (code: string) => /(push|swap)\(.*pop\(/.test(code);
+// Garmin's simulator gives two or three onUpdates, at random, for a requestUpdate next to a transition.
+const racesItsUpdate = (code: string) => /\bru\(/.test(code) && /(push|swap|pop)\(/.test(code);
 
 function episode(r: Rng, id: number): Episode {
   const steps: string[] = [];
   while (steps.length < STEPS_PER_EPISODE) {
     const hooks: string[] = [], code = step(r, hooks);
     const whole = code.replace(/@(\d+)@/g, (_m, i: string) => `"${hooks[Number(i)]!.replaceAll('"', "'")}"`);
-    if (!cancelsItsPush(whole)) steps.push(whole);
+    if (!cancelsItsPush(whole) && ![code, ...hooks].some(racesItsUpdate)) steps.push(whole);
   }
   return { id, steps };
 }

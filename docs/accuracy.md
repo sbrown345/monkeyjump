@@ -52,9 +52,15 @@ As MJ Life measured it on the watch (`src/sim/sim.ts`, `runTransitions`):
 - **Queued:** `pushView`, `popView` and `switchToView` queue up during a callback and run together after it, in order.
 - **Push or switch:** the view on screen gets `onHide` straight away, and the new view is marked to show. A switch replaces the top of the stack.
 - **Pop:** the popped view gets `onHide` if it was on screen, and the view below is marked to show. Popping a view that was pushed but never shown just cancels it, so nothing is marked and the view underneath stays hidden.
-- **Shown:** after the queue, only the marked view is shown. It gets `onLayout` if it is new to the stack (pushed or switched in), then `onShow`, then two `onUpdate`s. Views pushed and covered in the same callback never get `onLayout` or `onShow`.
+- **Shown:** after the queue, only the marked view is shown. It gets `onLayout` if it is new to the stack (pushed or switched in), then `onShow`, then two `onUpdate`s. Views pushed and covered in the same callback get neither until they are uncovered.
 - **Hidden views don't draw:** `requestUpdate` does nothing while no view is on screen.
 - **Updates coalesce:** three `requestUpdate`s in one callback give one `onUpdate`.
+
+From Garmin's simulator, by `mj fuzz app`, and not measured on the watch yet:
+
+- **Covered before it was shown:** such a view gets its `onLayout` when the view above it is popped.
+- **Asked for while showing:** `requestUpdate` in the `onHide`, `onLayout`, `onShow` or first `onUpdate` of a transition adds a third `onUpdate`. In the same callback as the `pushView` it gave a third in 11 of 30 runs, so that is a race in Garmin's simulator; mj always gives two. A push, switch or pop in one of those four waits for the two `onUpdate`s, and then there is no third.
+- **An app's first view:** Garmin's simulator gives it two `onUpdate`s as well. mj gives it one, and MJ Probe's next run counts them on the watch (`#I first view updates=`).
 
 ### Other people's apps
 
@@ -179,7 +185,7 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 - **`StringUtil`** rejects text that isn't UTF-8 with an `InvalidValueException`, and text stops at a zero byte. Base64 skips characters it doesn't know.
 - **`Gregorian.moment`** takes a missing part from `Time.today()`, as the docs say, and a date that doesn't exist is a fatal Invalid Value. Times are 32-bit: `utcInfo` reads them as unsigned, so 1 second before 1970 is in 2106. `Gregorian.duration` keeps a Float's fraction.
 - **`null`:** `null has :x` is fatal, and a method call on `null` is a Null Reference Error.
-- **Small ones:** `Long.abs()` of the minimum stays negative, `Float.toNumber()` saturates, only a Number has `toChar()`, `Symbol.toString()` is the name, `'ß'.toUpper()` is `'ẞ'`, and `Char 0` prints as nothing.
+- **Small ones:** `Long.abs()` of the minimum stays negative, `Float.toNumber()` saturates, only a Number has `toChar()`, `Symbol.toString()` is the name, `'ß'.toUpper()` is `'ẞ'`, and `Char 0` prints as nothing. A Char that isn't a Unicode character prints as `\ufffd`, and `StringUtil.charArrayToString` fails on one.
 
 `mj fuzz app [--seed N] [--rounds R] [--episodes E]` does the same for what an app does over time: random runs of pushing, switching and popping views, starting and stopping timers, and reading and writing `Storage`, with everything the app saw compared line by line. It doesn't cover drawing calls, because Connect IQ can't read a pixel back. `fixtures/contracts` checks what the drawing calls accept.
 

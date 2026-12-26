@@ -264,7 +264,7 @@
     "src/sim/watch.ts": 2,
     "src/tools/diff.ts": 8,
     "src/tools/fuzz.ts": 20,
-    "src/tools/fuzzapp.ts": 5,
+    "src/tools/fuzzapp.ts": 6,
     "src/tools/fuzzwatch.ts": 22,
     "src/tools/layers.ts": 1,
     "src/tools/perf-suite.ts": 1,
