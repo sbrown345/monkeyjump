@@ -152,8 +152,12 @@ export const newStr = (s: string): String => new String(s);
 // Garmin's String.hashCode (SDK 9.3 simulator): h = h * 997 + byte in 32
 // bits over the UTF-8 bytes read as signed chars, then h + (h >>> 5).
 export function strHash(s: string): number {
+  return hashBytes(new Int8Array(new TextEncoder().encode(s)));
+}
+
+export function hashBytes(bytes: Int8Array | Uint8Array): number {
   let h = 0;
-  for (const c of new TextEncoder().encode(s)) h = (Math.imul(h, 997) + ((c << 24) >> 24)) | 0;
+  for (const c of bytes) h = (Math.imul(h, 997) + c) | 0;
   return (h + (h >>> 5)) | 0;
 }
 

@@ -5,9 +5,10 @@ import type { Simulator } from "../sim/sim.ts";
 import { TONE_NOTES, type Note } from "../sim/sound.ts";
 import tzLookup from "tz-lookup";
 import { displayModeValue, standardOffsetS, watchNowS, zoneOffsetS } from "../sim/watch.ts";
+import { singleAtan, singleAtan2 } from "./atan.ts";
 import { installAudioIo } from "./audio.ts";
 import { locationDegrees, makeLocation } from "./position.ts";
-import { toNum, VmError, type VM } from "../vm/vm.ts";
+import { OP, toNum, VmError, type VM } from "../vm/vm.ts";
 import { f32, MDict, MDouble, MFloat, MLong, MObj, MSym, type Value } from "../vm/values.ts";
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
@@ -55,7 +56,7 @@ const SUB_SPORT_GENERIC = 0;
 const RUN_PROFILE_ID = 16777216;
 
 export const EPOCH0 = Date.UTC(2026, 10, 17, 10, 0, 0) / 1000;
-export function makeMoment(vm: VM, secs: number) {
+export function makeMoment(vm: VM, secs: Value) {
   const o = vm.newObject(vm.nativeClass("Toybox.Time.Moment"));
   o.nat = { v: secs };
   return o;
@@ -183,10 +184,18 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     const m = A(a, 1) === null ? xs.reduce((p, q) => p + q, 0) / xs.length : N(a, 1);
     return xs.reduce((p, q) => p + (q - m) * (q - m), 0) / (xs.length - 1);
   };
-  const fl = (f: (x: number) => number) => (_vm: VM, _s: Value, a: Value[]) => {
+  const isWide = (v: Value) => v instanceof MDouble || v instanceof MLong;
+  const fl = (double: (x: number) => number, single = double) => (_vm: VM, _s: Value, a: Value[]) => {
     const x = A(a, 0);
-    const r = f(toNum(x));
-    return x instanceof MDouble ? new MDouble(r) : F(r);
+    return isWide(x) ? new MDouble(double(toNum(x))) : F(single(f32(toNum(x))));
+  };
+  const fl2 = (double: (x: number, y: number) => number, single = double) => (_vm: VM, _s: Value, a: Value[]) => {
+    const x = A(a, 0), y = A(a, 1);
+    return isWide(x) || isWide(y) ? new MDouble(double(toNum(x), toNum(y))) : F(single(f32(toNum(x)), f32(toNum(y))));
+  };
+  const toWhole = (f: (x: number) => number) => {
+    const real = fl(f);
+    return (vm: VM, self: Value, a: Value[]) => (typeof a[0] === "number" || a[0] instanceof MLong ? a[0] : real(vm, self, a));
   };
   const numeric = (vm: VM, v: Value): number => {
     if (typeof v === "number" || v instanceof MFloat || v instanceof MDouble || v instanceof MLong) return toNum(v);
@@ -200,14 +209,11 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   };
   vm.defFns(M, {
     sin: fl(Math.sin), cos: fl(Math.cos), tan: fl(Math.tan),
-    asin: fl(Math.asin), acos: fl(Math.acos), atan: fl(Math.atan),
-    sqrt: fl(Math.sqrt), ln: fl(Math.log), log: (_vm, _s, a) => F(Math.log(N(a, 0)) / Math.log(N(a, 1))),
-    floor: fl(Math.floor), ceil: fl(Math.ceil), round: fl(Math.round), toRadians: fl((x) => (x * Math.PI) / 180), toDegrees: fl((x) => (x * 180) / Math.PI),
-    atan2: (_vm, _s, a) => F(Math.atan2(N(a, 0), N(a, 1))),
-    pow: (_vm, _s, a) => {
-      const r = Math.pow(N(a, 0), N(a, 1));
-      return A(a, 0) instanceof MDouble || A(a, 1) instanceof MDouble ? new MDouble(r) : F(r);
-    },
+    asin: fl(Math.asin), acos: fl(Math.acos), atan: fl(Math.atan, singleAtan),
+    sqrt: fl(Math.sqrt), ln: fl(Math.log), log: fl2((x, base) => Math.log(x) / Math.log(base)),
+    floor: toWhole(Math.floor), ceil: toWhole(Math.ceil), round: toWhole((x) => Math.round(x) + 0), toRadians: fl((x) => (x * Math.PI) / 180), toDegrees: fl((x) => (x * 180) / Math.PI),
+    atan2: fl2(Math.atan2, singleAtan2),
+    pow: fl2(Math.pow),
     max: (vm, _s, a) => (numeric(vm, A(a, 1)) > numeric(vm, A(a, 0)) ? A(a, 1) : A(a, 0)),
     min: (vm, _s, a) => (numeric(vm, A(a, 1)) < numeric(vm, A(a, 0)) ? A(a, 1) : A(a, 0)),
     abs: (vm, _s, a) => {
@@ -273,56 +279,59 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   });
 
   const T = vm.nativeModule("Toybox.Time");
+  const secondsOf = (time: Value): Value => (time as MObj).nat.v;
   const moment = makeMoment;
-  const duration = (vm: VM, secs: number) => {
+  const duration = (vm: VM, secs: Value) => {
     const o = vm.newObject(vm.nativeClass("Toybox.Time.Duration"));
     o.nat = { v: secs };
     return o;
   };
+  const todayS = () => {
+    const zone = sim.watch.timezone, now = watchNowS(sim);
+    const midnight = Math.floor((now + zoneOffsetS(zone, now)) / 86400) * 86400;
+    return midnight - zoneOffsetS(zone, midnight - zoneOffsetS(zone, midnight));
+  };
   vm.defFns(T, {
     now: (vm) => moment(vm, Math.floor(sim.epochS + sim.nowMs() / 1000)),
-    today: (vm) => {
-      const zone = sim.watch.timezone, now = watchNowS(sim);
-      const midnight = Math.floor((now + zoneOffsetS(zone, now)) / 86400) * 86400;
-      return moment(vm, midnight - zoneOffsetS(zone, midnight - zoneOffsetS(zone, midnight)));
-    },
+    today: (vm) => moment(vm, todayS()),
   });
   const Moment = vm.nativeClass("Toybox.Time.Moment");
   const Dur = vm.nativeClass("Toybox.Time.Duration");
   for (const C of [Moment, Dur]) {
     vm.defFns(C, {
       initialize: (_vm, self, a) => {
-        (self as MObj).nat = { v: N(a, 0) };
+        (self as MObj).nat = { v: A(a, 0) };
         return null;
       },
-      value: (_vm, self) => (self as MObj).nat.v,
-      add: (vm, self, a) => (C === Moment ? moment : duration)(vm, (self as MObj).nat.v + (A(a, 0) as MObj).nat.v),
+      value: (_vm, self) => secondsOf(self),
+      add: (vm, self, a) => (C === Moment ? moment : duration)(vm, vm.arith(OP.ADD, secondsOf(self), secondsOf(A(a, 0)))),
       subtract: (vm, self, a) => {
         const o = A(a, 0) as MObj;
-        const d = (self as MObj).nat.v - o.nat.v;
-        return o.cls === Moment ? duration(vm, Math.abs(d)) : (C === Moment ? moment : duration)(vm, d);
+        const d = vm.arith(OP.SUB, secondsOf(self), secondsOf(o));
+        if (C === Moment && o.cls !== Moment) return moment(vm, d);
+        return duration(vm, toNum(d) < 0 ? vm.arith(OP.SUB, 0, d) : d);
       },
-      compare: (_vm, self, a) => (self as MObj).nat.v - (A(a, 0) as MObj).nat.v,
-      greaterThan: (_vm, self, a) => (self as MObj).nat.v > (A(a, 0) as MObj).nat.v,
-      lessThan: (_vm, self, a) => (self as MObj).nat.v < (A(a, 0) as MObj).nat.v,
+      compare: (vm, self, a) => vm.arith(OP.SUB, secondsOf(self), secondsOf(A(a, 0))),
+      greaterThan: (_vm, self, a) => toNum(secondsOf(self)) > toNum(secondsOf(A(a, 0))),
+      lessThan: (_vm, self, a) => toNum(secondsOf(self)) < toNum(secondsOf(A(a, 0))),
     });
   }
-  // Durations scale by a number (whole seconds).
+  const scaled = (vm: VM, op: number, self: Value, by: Value) => {
+    if (typeof by !== "number" && !(by instanceof MFloat)) throw new VmError("System.error()", "a Duration is multiplied and divided by a Number or Float only");
+    return duration(vm, Math.trunc(toNum(vm.arith(op, secondsOf(self), by))) | 0);
+  };
   vm.defFns(Dur, {
-    divide: (vm, self, a) => {
-      const n = toNum(A(a, 0));
-      if (!n) throw new VmError("Invalid Value", "Duration.divide by zero");
-      return duration(vm, Math.trunc((self as MObj).nat.v / n));
-    },
-    multiply: (vm, self, a) => duration(vm, Math.trunc((self as MObj).nat.v * toNum(A(a, 0)))),
+    divide: (vm, self, a) => scaled(vm, OP.DIV, self, A(a, 0)),
+    multiply: (vm, self, a) => scaled(vm, OP.MUL, self, A(a, 0)),
   });
   const Greg = vm.nativeModule("Toybox.Time.Gregorian");
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const unsigned32 = (v: Value) => (v instanceof MLong ? Number(BigInt.asUintN(32, v.v)) : Math.trunc(toNum(v)) >>> 0);
   const info = (vm: VM, a: Value[], medium: boolean, local: boolean) => {
-    const nat = (A(a, 0) as MObj).nat as { v: number; off?: number };
-    const secs = nat.v + (nat.off ?? (local ? zoneOffsetS(sim.watch.timezone, nat.v) : 0));
-    const d = new Date(secs * 1000);
+    const nat = (A(a, 0) as MObj).nat as { v: Value; off?: number };
+    const at = unsigned32(nat.v);
+    const d = new Date(unsigned32(at + (nat.off ?? (local ? zoneOffsetS(sim.watch.timezone, at) : 0))) * 1000);
     const o = vm.newObject(vm.nativeClass("Toybox.Time.Gregorian.Info"));
     const set = (k: string, v: Value) => {
       const id = vm.idOf(k);
@@ -342,12 +351,12 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     utcInfo: (vm, _s, a) => info(vm, a, N(a, 1) !== 0, false),
     duration: (vm, _s, a) => {
       const o = A(a, 0) as MDict;
-      let s = 0;
+      let total: Value = 0;
       for (const [k, v] of o.entries()) {
-        const n = (k as MSym).name;
-        s += toNum(v) * ({ seconds: 1, minutes: 60, hours: 3600, days: 86400 }[n] ?? 0);
+        const unit = { seconds: 1, minutes: 60, hours: 3600, days: 86400, years: 31557600 }[(k as MSym).name];
+        if (unit !== undefined && v !== null) total = vm.arith(OP.ADD, total, vm.arith(OP.MUL, v, unit));
       }
-      return duration(vm, s);
+      return duration(vm, total);
     },
     localMoment: (vm, _s, a) => {
       const [lat, lon] = locationDegrees(A(a, 0));
@@ -361,8 +370,15 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     },
     moment: (vm, _s, a) => {
       const o = A(a, 0) as MDict;
-      const g = (k: string) => toNum(o.get(vm.sym(vm.idOf(k))) ?? 0);
-      return moment(vm, Date.UTC(g("year"), g("month") - 1, g("day") || 1, g("hour"), g("minute"), g("second")) / 1000);
+      const today = new Date(todayS() * 1000);
+      const given = (name: string, otherwise: number) => {
+        const v = o.get(vm.sym(vm.idOf(name)));
+        return v === null ? otherwise : Math.trunc(toNum(v));
+      };
+      const month = given("month", today.getUTCMonth() + 1) - 1;
+      const at = new Date(Date.UTC(given("year", today.getUTCFullYear()), month, given("day", today.getUTCDate()), given("hour", today.getUTCHours()), given("minute", today.getUTCMinutes()), given("second", today.getUTCSeconds())));
+      if (at.getUTCMonth() !== month || at.getUTCFullYear() < 1970) throw new VmError("Invalid Value", `Gregorian.moment: no such date, ${vm.str(o)}`);
+      return moment(vm, (at.getTime() / 1000) | 0);
     },
   });
 

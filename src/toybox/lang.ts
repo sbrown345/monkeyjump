@@ -1,78 +1,52 @@
 // Toybox.Lang: methods on the built-in value types, Lang.format, exceptions.
 
-import { eq, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
-import { f32, fmtFloat, growBytes, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, strHash, isStr, type Value } from "../vm/values.ts";
+import { sortStable } from "./sort.ts";
+import { describe, eq, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
+import { f32, fmtFloat, growBytes, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
 
 const NUMBER_FORMAT_FLOAT = 0, NUMBER_FORMAT_SINT16 = 1, NUMBER_FORMAT_SINT32 = 2, NUMBER_FORMAT_SINT8 = 3, NUMBER_FORMAT_UINT16 = 4, NUMBER_FORMAT_UINT32 = 5, NUMBER_FORMAT_UINT8 = 6;
-const ENDIAN_LITTLE = 0;
+const ENDIAN_LITTLE = 0, ENDIAN_BIG = 1;
 
+const FORMAT_SPEC = /%([-+ 0#]*)(\d+)?(?:\.(\d*))?([diuxXoeEfgGsc%])?/g;
+const LONGEST_FORMATTED = 63;
+
+// C's printf, as far as Garmin takes it.
 export function sprintf(vm: VM, fmt: string, vals: Value[]): string {
   // Garmin's simulator rejects, as a fatal Invalid Value: a "%" with no
   // conversion, "%%", the "-", " " and "#" flags, and %s / %c (found by mj
   // fuzz, then one spec per run: "%5d", "%+5d", "%05d", "%.2f", "%x", "%e",
   // "%g" work).
-  for (const m of fmt.matchAll(/%([-+ 0#]*)(\d+)?(?:\.(\d+))?([diuxXoeEfgGsc%])?/g)) {
+  for (const m of fmt.matchAll(FORMAT_SPEC)) {
     if (!m[4] || m[4] === "%" || /[- #]/.test(m[1]!) || m[4] === "s" || m[4] === "c") throw new VmError("Invalid Value", `format "${fmt}"`);
   }
   let i = 0;
-  return fmt.replace(/%([-+ 0#]*)(\d+)?(?:\.(\d+))?([diuxXoeEfgGsc%])/g, (_m, flags: string, width: string, prec: string, conv: string) => {
-    if (conv === "%") return "%";
-    const v = vals[i++] ?? null;
-    let s: string;
-    const p = prec !== undefined ? Number(prec) : undefined;
-    switch (conv) {
-      case "d":
-      case "i":
-      case "u": {
-        // A Float converts through 32 bits and a Double through 64, both
-        // saturating (inf -> 2147483647); "%u" of a negative wraps at that width.
-        const bits = v instanceof MLong || v instanceof MDouble ? 64 : 32;
-        const n0 = v instanceof MLong ? v.v : v instanceof MDouble ? to64(vm, v.v) : BigInt(to32(vm, toNumSafe(v)));
-        s = (conv === "u" && n0 < 0n ? BigInt.asUintN(bits, n0) : n0).toString();
-        if (p !== undefined) s = s.replace(/^(-?)(\d+)$/, (_x, sg, d) => sg + d.padStart(p, "0"));
-        break;
-      }
-      case "x":
-      case "X":
-      case "o": {
-        const n = v instanceof MLong ? BigInt.asUintN(64, v.v) : v instanceof MDouble ? BigInt.asUintN(64, to64(vm, v.v)) : BigInt.asUintN(32, BigInt(to32(vm, toNumSafe(v))));
-        s = n.toString(conv === "o" ? 8 : 16);
-        if (conv === "X") s = s.toUpperCase();
-        if (p !== undefined) s = s.padStart(p, "0");
-        break;
-      }
-      case "e":
-      case "E":
-        s = special(toNumSafe(v)) ?? (Object.is(toNumSafe(v), -0) ? "-" : "") + toNumSafe(v).toExponential(p ?? 6).replace(/e([+-])(\d)$/, "e$10$2");
-        if (conv === "E") s = s.toUpperCase();
-        break;
-      case "f":
-        s = special(toNumSafe(v)) ?? toFixedEven(toNumSafe(v), p ?? 6).slice(0, 63);
-        break;
-      case "g":
-      case "G":
-        s = special(toNumSafe(v)) ?? cG(toNumSafe(v), p === undefined ? 6 : p || 1);
-        if (conv === "G") s = s.toUpperCase();
-        break;
-      case "c":
-        s = v instanceof MChar ? String.fromCodePoint(v.c) : String.fromCodePoint(toNumSafe(v));
-        break;
-      default:
-        s = vm.str(v);
-    }
-    if (flags.includes("+") && /^[0-9]/.test(s) && "dieEfgG".includes(conv)) s = "+" + s;
-    const w = width ? Number(width) : 0;
-    if (s.length < w) {
-      if (flags.includes("-")) s = s.padEnd(w);
-      else if (flags.includes("0") && conv !== "s") {
-        const neg = s.startsWith("-") || s.startsWith("+");
-        s = neg ? s[0] + s.slice(1).padStart(w - 1, "0") : s.padStart(w, "0");
-      } else s = s.padStart(w);
-    }
-    return s;
+  return fmt.replace(FORMAT_SPEC, (_m, flags: string, width: string | undefined, precision: string | undefined, conv: string) => {
+    const v = vals[i++] ?? null, p = precision === undefined ? undefined : Number(precision);
+    const whole = "diuxXo".includes(conv);
+    let { sign, body } = whole ? wholeDigits(vm, v, conv, p) : realDigits(toNumSafe(v), conv, p);
+    if (!sign && flags.includes("+") && !"uxXo".includes(conv)) sign = "+";
+    const zeros = flags.includes("0") && /^[0-9a-f]/i.test(body) && !(whole && p !== undefined);
+    const text = zeros ? sign + body.padStart(Number(width ?? 0) - sign.length, "0") : (sign + body).padStart(Number(width ?? 0));
+    return text.slice(0, LONGEST_FORMATTED);
   });
+}
+
+function wholeDigits(vm: VM, v: Value, conv: string, precision: number | undefined): { sign: string; body: string } {
+  // A Float converts through 32 bits and a Double through 64; "%u", "%x" and "%o" of a negative wrap at that width.
+  const bits = v instanceof MLong || v instanceof MDouble ? 64 : 32;
+  const n = v instanceof MLong ? v.v : v instanceof MDouble ? to64(vm, v.v) : BigInt(to32(vm, toNumSafe(v)));
+  const signed = conv === "d" || conv === "i";
+  const size = signed ? (n < 0n ? -n : n) : BigInt.asUintN(bits, n);
+  const digits = precision === 0 && size === 0n ? "" : size.toString(conv === "o" ? 8 : conv === "x" || conv === "X" ? 16 : 10).padStart(precision ?? 0, "0");
+  return { sign: signed && n < 0n ? "-" : "", body: conv === "X" ? digits.toUpperCase() : digits };
+}
+
+function realDigits(x: number, conv: string, precision = 6): { sign: string; body: string } {
+  const size = Math.abs(x), kind = conv.toLowerCase();
+  const body = special(size) ?? (kind === "f" ? toFixedEven(size, precision) : kind === "e" ? cE(size, precision) : cG(size, precision || 1));
+  return { sign: x < 0 || Object.is(x, -0) ? "-" : "", body: conv === kind ? body : body.toUpperCase() };
 }
 
 function toNumSafe(v: Value): number {
@@ -83,7 +57,7 @@ function toNumSafe(v: Value): number {
 function numFormat(vm: VM, self: Value, args: Value[]) {
   const fmt = vm.str(arg(args, 0));
   // Garmin takes a lone conversion: "x%dy" is a fatal Invalid Value.
-  if (!/^%[-+ 0#]*\d*(?:\.\d+)?[diuxXoeEfgGsc]$/.test(fmt)) throw new VmError("Invalid Value", `format "${fmt}"`);
+  if (!/^%[-+ 0#]*\d*(?:\.\d*)?[diuxXoeEfgGsc]$/.test(fmt)) throw new VmError("Invalid Value", `format "${fmt}"`);
   return sprintf(vm, fmt, [self]);
 }
 
@@ -123,7 +97,8 @@ function parseWhole(s: string, base: number): bigint | null {
     else if (/^0\d/.test(t)) base = 8;
     else base = 10;
   }
-  if (base === 16) t = t.replace(/^0[xX]/, "");
+  const prefixed = base === 16 && /^0x/i.test(t);
+  if (prefixed) t = t.slice(2);
   if (base < 2 || base > 36) return null;
   const digits = "0123456789abcdefghijklmnopqrstuvwxyz".slice(0, base);
   let i = 0;
@@ -132,7 +107,7 @@ function parseWhole(s: string, base: number): bigint | null {
     v = v * BigInt(base) + BigInt(digits.indexOf(t[i]!.toLowerCase()));
     i++;
   }
-  if (i === 0) return null;
+  if (i === 0 && !prefixed) return null; // "0x" alone is its "0"
   return BigInt(sign) * v;
 }
 
@@ -179,7 +154,7 @@ export function installLang(vm: VM) {
     toLong: (vm: VM, self: Value) => (self instanceof MLong ? new MLong(self.v) : new MLong(to64(vm, toNum(self)))),
     equals: (_vm: VM, self: Value, a: Value[]) => sameKindAndValue(self, arg(a, 0)),
     hashCode: (vm: VM, self: Value) => hashOf(vm, self),
-    compareTo: (_vm: VM, self: Value, a: Value[]) => Math.sign(toNum(self) - toNum(arg(a, 0))),
+    compareTo: (vm: VM, self: Value, a: Value[]) => compareValues(vm, self, arg(a, 0)),
   };
   vm.defFns(num, {
     ...common,
@@ -280,12 +255,7 @@ export function installLang(vm: VM) {
     toString: (_vm: VM, self: Value) => self,
     equals: (_vm, self, a) => isStr(arg(a, 0)) && String(self) === String(arg(a, 0)),
     hashCode: (vm, self) => hashOf(vm, self),
-    compareTo: (vm, self, a) => {
-      const [x, y] = [self, arg(a, 0)].map((s) => new TextEncoder().encode(vm.str(s))) as [Uint8Array, Uint8Array];
-      let i = 0;
-      while (i < x.length && x[i] === y[i]) i++;
-      return (x[i] ?? 0) - (y[i] ?? 0);
-    },
+    compareTo: (vm, self, a) => compareValues(vm, self, arg(a, 0)),
   });
 
   const arr = vm.nativeClass(L + "Array");
@@ -321,9 +291,7 @@ export function installLang(vm: VM) {
     indexOf: (vm, self, a) => (self as Value[]).findIndex((x) => itemEquals(vm, x, arg(a, 0))),
     slice: (_vm, self, a) => {
       const s = self as Value[];
-      const st = arg(a, 0) === null ? 0 : (arg(a, 0) as number);
-      const en = arg(a, 1) === null ? s.length : (arg(a, 1) as number);
-      return s.slice(st < 0 ? s.length + st : st, en < 0 ? s.length + en : en);
+      return s.slice(...sliceRange(s.length, a));
     },
     reverse: (_vm, self) => [...(self as Value[])].reverse(),
     toString: (vm: VM, self: Value) => vm.str(self),
@@ -335,25 +303,7 @@ export function installLang(vm: VM) {
       const compares = s.length > 1 ? s.length * Math.log2(s.length) : 0;
       const host = vm.host;
       if (host) host.charge("Array.sort", host.cost("Array.sort") + compares * host.cost(cmp ? "Array.sort.callback" : "Array.sort.compare"));
-      if (cmp) s.sort((x, y) => toNum(vm.callValue(vm.getMember(cmp, vm.idOf("compare")), [x, y])));
-      else {
-        // Numbers of any type compare with each other; Strings, Chars and
-        // Booleans only with their own kind. Anything else throws.
-        const kind = (v: Value) => (typeof v === "number" || v instanceof MFloat || v instanceof MDouble || v instanceof MLong ? "num" : isStr(v) ? "str" : v instanceof MChar ? "chr" : typeof v === "boolean" ? "bool" : "other");
-        const k0 = s.length ? kind(s[0]!) : "num";
-        if (s.some((x) => kind(x) !== k0 || kind(x) === "other")) vm.throwException("Toybox.Lang.UnexpectedTypeException", "Array.sort: values cannot be compared");
-        if (k0 === "str") s.sort((x, y) => ((x as string) < (y as string) ? -1 : (x as string) > (y as string) ? 1 : 0));
-        else if (k0 === "chr") s.sort((x, y) => (x as MChar).c - (y as MChar).c);
-        else if (k0 === "bool") s.sort((x, y) => Number(x) - Number(y));
-        else {
-          const exact = (v: Value): bigint | null => (v instanceof MLong ? v.v : typeof v === "number" ? BigInt(v) : null);
-          s.sort((x, y) => {
-            const bx = exact(x), by = exact(y);
-            if (bx !== null && by !== null) return bx < by ? -1 : bx > by ? 1 : 0;
-            return toNum(x) - toNum(y);
-          });
-        }
-      }
+      sortStable(s, cmp ? (x, y) => toNum(vm.callValue(vm.getMember(cmp, vm.idOf("compare")), [x, y])) : (x, y) => compareValues(vm, x, y));
       return null;
     },
   });
@@ -364,35 +314,32 @@ export function installLang(vm: VM) {
     toString: (vm: VM, self: Value) => vm.str(self),
     slice: (_vm, self, a) => {
       const s = self as Uint8Array;
-      const st = arg(a, 0) === null ? 0 : (arg(a, 0) as number);
-      const en = arg(a, 1) === null ? s.length : (arg(a, 1) as number);
-      return newBytes(s.subarray(st < 0 ? s.length + st : st, en < 0 ? s.length + en : en));
+      return newBytes(s.subarray(...sliceRange(s.length, a)));
     },
-    indexOf: (vm, self, a) => (self as Uint8Array).indexOf(byteOf(vm, arg(a, 0), "indexOf")),
+    indexOf: (vm, self, a) => (self as Uint8Array).indexOf(byteOf(vm, arg(a, 0))),
     remove: (vm, self, a) => {
       const b = self as Uint8Array;
-      const i = b.indexOf(byteOf(vm, arg(a, 0), "remove"));
+      const i = b.indexOf(byteOf(vm, arg(a, 0)));
       if (i < 0) return false;
       b.copyWithin(i, i + 1);
       (b.buffer as ArrayBuffer & { resize(n: number): void }).resize(b.length - 1);
       return true;
     },
     add: (vm, self, a) => {
-      const n = byteOf(vm, arg(a, 0), "add");
+      const n = byteOf(vm, arg(a, 0));
       vm.host?.alloc?.(1);
       if (!growBytes(self as Uint8Array, [n])) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
       return self;
     },
     addAll: (vm, self, a) => {
       const o = arg(a, 0);
-      const bytes = o instanceof Uint8Array ? o : Array.isArray(o) ? o.map((x) => toNum(x) & 255) : null;
-      if (!bytes) throw new VmError("Unexpected Type Error", "addAll needs a ByteArray or Array");
+      const bytes: ArrayLike<number> = o instanceof Uint8Array ? o : Array.isArray(o) ? o.map((x) => byteOf(vm, x)) : vm.typeMismatch("Array/ByteArray", o);
       vm.host?.alloc?.(bytes.length);
       if (!growBytes(self as Uint8Array, bytes)) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
       return self;
     },
     removeAll: (vm, self, a) => {
-      const b = self as Uint8Array, value = byteOf(vm, arg(a, 0), "removeAll");
+      const b = self as Uint8Array, value = byteOf(vm, arg(a, 0));
       const kept = b.filter((x) => x !== value), found = kept.length < b.length;
       b.set(kept);
       if (found) (b.buffer as ArrayBuffer & { resize(n: number): void }).resize(kept.length);
@@ -400,49 +347,12 @@ export function installLang(vm: VM) {
     },
     reverse: (_vm, self) => newBytes([...(self as Uint8Array)].reverse()),
     decodeNumber: (vm, self, a) => {
-      const b = self as Uint8Array;
-      const { fmt, off, little, size } = numberFormat(vm, a);
-      if (off < 0 || off + size > b.length) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", `decodeNumber reads ${size} bytes at ${off} of ${b.length}`);
-      const dv = new DataView(b.buffer, b.byteOffset + off, size);
-      switch (fmt) {
-        case NUMBER_FORMAT_FLOAT:
-          return new MFloat(dv.getFloat32(0, little));
-        case NUMBER_FORMAT_SINT16:
-          return dv.getInt16(0, little);
-        case NUMBER_FORMAT_SINT32:
-          return dv.getInt32(0, little);
-        case NUMBER_FORMAT_SINT8:
-          return dv.getInt8(0);
-        case NUMBER_FORMAT_UINT16:
-          return dv.getUint16(0, little);
-        case NUMBER_FORMAT_UINT32:
-          return new MLong(BigInt(dv.getUint32(0, little)));
-        default:
-          return dv.getUint8(0);
-      }
+      const { format, view, little } = numberIn(vm, self as Uint8Array, arg(a, 0), arg(a, 1));
+      return format.read(view, little);
     },
     encodeNumber: (vm, self, a) => {
-      const b = self as Uint8Array;
-      const { fmt, off, little, size } = numberFormat(vm, a.slice(1));
-      if (off < 0 || off + size > b.length) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", `encodeNumber writes ${size} bytes at ${off} of ${b.length}`);
-      const v = arg(a, 0);
-      const dv = new DataView(b.buffer, b.byteOffset + off, size);
-      const n = v instanceof MLong ? Number(BigInt.asIntN(64, v.v)) : toNum(v);
-      switch (fmt) {
-        case NUMBER_FORMAT_FLOAT:
-          dv.setFloat32(0, n, little);
-          break;
-        case NUMBER_FORMAT_SINT16:
-        case NUMBER_FORMAT_UINT16:
-          dv.setUint16(0, n & 0xffff, little);
-          break;
-        case NUMBER_FORMAT_SINT32:
-        case NUMBER_FORMAT_UINT32:
-          dv.setUint32(0, n >>> 0, little);
-          break;
-        default:
-          dv.setUint8(0, n & 0xff);
-      }
+      const { format, view, little } = numberIn(vm, self as Uint8Array, arg(a, 1), arg(a, 2));
+      format.write(vm, view, arg(a, 0), little);
       return self;
     },
     equals: (_vm, self, a) => {
@@ -451,7 +361,7 @@ export function installLang(vm: VM) {
       const s = self as Uint8Array;
       return s.length === o.length && s.every((x, i) => x === o[i]);
     },
-    hashCode: (_vm, self) => strHash(String.fromCharCode(...(self as Uint8Array))),
+    hashCode: (_vm, self) => hashBytes(self as Uint8Array),
   });
 
   const dict = vm.nativeClass(L + "Dictionary");
@@ -560,7 +470,10 @@ export function installLang(vm: VM) {
 }
 
 function to32(vm: VM, x: number): number {
-  if (Number.isNaN(x)) return 0;
+  if (Number.isNaN(x)) {
+    vm.host?.differs?.("nanTo32", `NaN converted to a Number at ${vm.where()}: 0 on the watch, -2147483648 in Garmin's simulator on an Intel or AMD computer`);
+    return 0;
+  }
   if (x >= 2147483648) {
     vm.host?.differs?.("floatTo32", `${x} converted to a Number at ${vm.where()}: 2147483647 on the watch, -2147483648 in Garmin's simulator on an Intel or AMD computer`);
   }
@@ -579,28 +492,42 @@ export function watchTo64(x: number): bigint {
 }
 
 function satBig(x: number): bigint {
-  if (Number.isNaN(x)) return 0n;
   if (x >= 9223372036854775807) return 9223372036854775807n;
   if (x <= -9223372036854775808) return -9223372036854775808n;
   return BigInt(Math.trunc(x));
 }
 
+// toExponential rounds a tie away from zero, where C rounds it to the even digit.
+const DIGITS_THAT_SHOW_A_TIE = 60;
+function exponential(x: number, precision: number): { digits: string; exponent: number } {
+  const [mantissa, exponent] = x.toExponential(Math.min(100, precision)).split("e") as [string, string];
+  const exact = x.toExponential(Math.min(100, precision + DIGITS_THAT_SHOW_A_TIE)).split("e")[0]!.replace(".", "");
+  const kept = exact.slice(0, precision + 1), tie = /^50*$/.test(exact.slice(precision + 1)) && Number(kept.at(-1)) % 2 === 0;
+  return tie ? { digits: kept, exponent: Math.floor(Math.log10(x)) } : { digits: mantissa.replace(".", ""), exponent: Number(exponent) };
+}
+const withPoint = (digits: string) => (digits.length > 1 ? `${digits[0]}.${digits.slice(1)}` : digits);
+const powerOfTen = (e: number) => `e${e < 0 ? "-" : "+"}${String(Math.abs(e)).padStart(2, "0")}`;
+
+function cE(x: number, precision: number): string {
+  const { digits, exponent } = exponential(x, precision);
+  return withPoint(digits) + powerOfTen(exponent);
+}
+
 // C's %g: P significant digits, exponential when the exponent is below -4 or
 // at least P, trailing zeros dropped (2147483647 -> 2.14748e+09).
 function cG(x: number, P: number): string {
-  if (x === 0) return Object.is(x, -0) ? "-0" : "0";
-  const e = Number(x.toExponential(P - 1).split("e")[1]);
+  if (x === 0) return "0";
+  const { digits, exponent } = exponential(x, P - 1);
   const trim = (s: string) => (s.includes(".") ? s.replace(/\.?0+$/, "") : s);
-  if (e < -4 || e >= P) {
-    const [m, ex] = x.toExponential(P - 1).split("e");
-    const n = Number(ex);
-    return `${trim(m!)}e${n < 0 ? "-" : "+"}${String(Math.abs(n)).padStart(2, "0")}`;
-  }
-  return trim(toFixedEven(x, P - 1 - e));
+  return exponent < -4 || exponent >= P ? trim(withPoint(digits)) + powerOfTen(exponent) : trim(toFixedEven(x, P - 1 - exponent));
 }
 
 // watchTo64, noting where Garmin's simulator (signed saturation) differs.
 function to64(vm: VM, x: number): bigint {
+  if (Number.isNaN(x)) {
+    vm.host?.differs?.("nanTo64", `NaN converted to 64 bits at ${vm.where()}: 0 on the watch, -9223372036854775808 in Garmin's simulator on an Intel or AMD computer`);
+    return 0n;
+  }
   const w = watchTo64(x), g = satBig(x);
   if (w !== g) vm.host?.differs?.("floatTo64", `${x} converted to 64 bits at ${vm.where()}: ${w} on the watch (unsigned, wrapping), ${g} in Garmin's simulator`);
   return w;
@@ -624,11 +551,18 @@ function itemEquals(vm: VM, item: Value, wanted: Value): boolean {
   return equals instanceof MMethod ? truthy(vm.call(equals.fn, wanted, [item])) : sameKindAndValue(item, wanted);
 }
 
-function byteOf(vm: VM, v: Value, method: string): number {
-  if (v instanceof MChar && v.c > 127) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", `ByteArray.${method} takes ASCII Chars only`);
-  if (typeof v !== "number" && !(v instanceof MChar)) vm.throwException("Toybox.Lang.UnexpectedTypeException", `ByteArray.${method} takes a Number or Char`);
+function sliceRange(length: number, args: Value[]): [number, number] {
+  const at = (v: Value, otherwise: number) => {
+    const i = v === null ? otherwise : Math.trunc(toNum(v));
+    return i < 0 ? length + i : i;
+  };
+  return [at(arg(args, 0), 0), at(arg(args, 1), length)];
+}
+
+function byteOf(vm: VM, v: Value): number {
+  if (typeof v !== "number" && !(v instanceof MChar)) vm.typeMismatch("Number/Char", v);
   const n = toNum(v);
-  if (n < -128 || n > 255) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", `${n} does not fit in a byte`);
+  if (n < -128 || n > (v instanceof MChar ? 127 : 255)) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", "Number is too large to fit within a byte");
   return n & 255;
 }
 
@@ -651,14 +585,79 @@ function hashOf(vm: VM, v: Value): number {
 
 export { fmtFloat };
 
-function numberFormat(vm: VM, a: Value[]) {
-  const fmt = toNum(arg(a, 0));
-  const o = arg(a, 1);
-  const opt = (k: string) => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
-  const off = opt("offset") === null ? 0 : toNum(opt("offset"));
-  const little = opt("endianness") === null ? true : toNum(opt("endianness")) === ENDIAN_LITTLE;
-  const size = fmt === NUMBER_FORMAT_SINT8 || fmt === NUMBER_FORMAT_UINT8 ? 1 : fmt === NUMBER_FORMAT_SINT16 || fmt === NUMBER_FORMAT_UINT16 ? 2 : 4;
-  return { fmt, off, little, size };
+const ENCODABLE = "Number/Float/Boolean/Long/Double", COMPARABLE = `${ENCODABLE}/Char`;
+const isEncodable = (v: Value) => typeof v === "number" || typeof v === "boolean" || v instanceof MFloat || v instanceof MLong || v instanceof MDouble;
+
+function low32(vm: VM, v: Value): number {
+  if (!isEncodable(v)) vm.typeMismatch(ENCODABLE, v);
+  return v instanceof MLong ? Number(BigInt.asIntN(32, v.v)) : to32(vm, toNum(v));
+}
+
+function unsigned32(vm: VM, v: Value): number {
+  if (!isEncodable(v) || typeof v === "boolean") throw new VmError("Invalid Value", `can't encode ${describe(v)} as NUMBER_FORMAT_UINT32`);
+  return Number(BigInt.asUintN(32, v instanceof MLong ? v.v : to64(vm, toNum(v))));
+}
+
+function encodedFloat(v: Value): number {
+  if (!isEncodable(v)) throw new VmError("Invalid Value", `can't encode ${describe(v)} as NUMBER_FORMAT_FLOAT`);
+  return toNum(v);
+}
+
+interface NumberFormat {
+  bytes: number;
+  read(view: DataView, little: boolean): Value;
+  write(vm: VM, view: DataView, v: Value, little: boolean): void;
+}
+
+const NUMBER_FORMATS: Record<number, NumberFormat> = {
+  [NUMBER_FORMAT_FLOAT]: { bytes: 4, read: (d, little) => new MFloat(d.getFloat32(0, little)), write: (_vm, d, v, little) => d.setFloat32(0, encodedFloat(v), little) },
+  [NUMBER_FORMAT_SINT16]: { bytes: 2, read: (d, little) => d.getInt16(0, little), write: (vm, d, v, little) => d.setInt16(0, low32(vm, v), little) },
+  [NUMBER_FORMAT_SINT32]: { bytes: 4, read: (d, little) => d.getInt32(0, little), write: (vm, d, v, little) => d.setInt32(0, low32(vm, v), little) },
+  [NUMBER_FORMAT_SINT8]: { bytes: 1, read: (d) => d.getInt8(0), write: (vm, d, v) => d.setInt8(0, low32(vm, v)) },
+  [NUMBER_FORMAT_UINT16]: { bytes: 2, read: (d, little) => d.getUint16(0, little), write: (vm, d, v, little) => d.setUint16(0, low32(vm, v), little) },
+  [NUMBER_FORMAT_UINT32]: { bytes: 4, read: (d, little) => new MLong(BigInt(d.getUint32(0, little))), write: (vm, d, v, little) => d.setUint32(0, unsigned32(vm, v), little) },
+  [NUMBER_FORMAT_UINT8]: { bytes: 1, read: (d) => d.getUint8(0), write: (vm, d, v) => d.setUint8(0, low32(vm, v)) },
+};
+
+function numberIn(vm: VM, bytes: Uint8Array, formatId: Value, options: Value) {
+  const invalid = (message: string): never => vm.throwException("Toybox.Lang.InvalidValueException", message);
+  if (options !== null && !(options instanceof MDict)) throw new VmError("Unexpected Type Error", `expected a Dictionary of options, got ${describe(options)}`);
+  const option = (name: string) => {
+    const key = vm.sym(vm.idOf(name));
+    return options?.has(key) ? low32(vm, options.get(key)) : 0;
+  };
+  const offset = option("offset"), endianness = option("endianness");
+  const format = NUMBER_FORMATS[low32(vm, formatId)] ?? invalid("Unknown format requested");
+  if (format.bytes > bytes.length) invalid("format is too large for array");
+  if (endianness !== ENDIAN_LITTLE && endianness !== ENDIAN_BIG) invalid("Unknown :endianness requested");
+  if (offset < 0) invalid(":offset cannot be negative");
+  if (offset + format.bytes > bytes.length) invalid(":offset is not valid for array");
+  return { format, view: new DataView(bytes.buffer, bytes.byteOffset + offset, format.bytes), little: endianness === ENDIAN_LITTLE };
+}
+
+function compareValues(vm: VM, self: Value, other: Value): number {
+  if (isStr(self)) {
+    if (!isStr(other)) vm.typeMismatch("String", self, other);
+    return compareUtf8(String(self), String(other));
+  }
+  const comparable = (v: Value) => isEncodable(v) || v instanceof MChar;
+  if (!comparable(self)) return toNum(vm.callValue(vm.getMember(self, vm.idOf("compareTo")), [other]));
+  if (!comparable(other)) vm.typeMismatch(COMPARABLE, self, other);
+  const x = exactWhole(self), y = exactWhole(other);
+  if (x !== null && y !== null) return x < y ? -1 : x > y ? 1 : 0;
+  const single = !(self instanceof MDouble || other instanceof MDouble);
+  const a = single ? f32(toNum(self)) : toNum(self), b = single ? f32(toNum(other)) : toNum(other);
+  if (Number.isNaN(a) || Number.isNaN(b)) return Number(Number.isNaN(a)) - Number(Number.isNaN(b)); // NaN comes last
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+const exactWhole = (v: Value): bigint | null => (v instanceof MLong ? v.v : v instanceof MFloat || v instanceof MDouble ? null : BigInt(toNum(v)));
+
+function compareUtf8(a: string, b: string): number {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  let i = 0;
+  while (i < x.length && x[i] === y[i]) i++;
+  return (x[i] ?? 0) - (y[i] ?? 0);
 }
 
 // Toybox.StringUtil. Representation values from the SDK's api.mir.
@@ -670,31 +669,31 @@ function installStringUtil(vm: VM) {
     (self as MObj).nat = { message: a.length ? vm.str(a[0]!) : null };
     return null;
   });
-  const utf8 = new TextDecoder("utf-8", { ignoreBOM: true });
-  const textOf = (resizable: Uint8Array) => utf8.decode(resizable.slice());
-  const bytesOf = (v: Value): Uint8Array => {
-    if (v instanceof Uint8Array) return v;
-    if (Array.isArray(v)) return Uint8Array.from(v.map((x) => toNum(x) & 255));
-    throw new VmError("Unexpected Type Error", "expected a ByteArray");
+  const reject = (message: string): never => vm.throwException("Toybox.Lang.InvalidValueException", message);
+  const utf8 = new TextDecoder("utf-8", { ignoreBOM: true, fatal: true });
+  const textOf = (bytes: Uint8Array): string => {
+    const end = bytes.indexOf(0);
+    try {
+      return utf8.decode(bytes.slice(0, end < 0 ? undefined : end));
+    } catch {
+      return reject("Invalid UTF-8 sequence");
+    }
+  };
+  const listOf = (v: Value, ok: (x: Value) => boolean): Value[] => {
+    if (!Array.isArray(v) || !v.every(ok)) throw new VmError("Unexpected Type Error", `unexpected ${describe(v)}`);
+    return v;
   };
   vm.defFns(su, {
-    utf8ArrayToString: (_vm, _self, a) => textOf(bytesOf(arg(a, 0))),
-    charArrayToString: (_vm, _self, a) => ((arg(a, 0) as Value[]) ?? []).map((c) => (c instanceof MChar ? String.fromCodePoint(c.c) : "")).join(""),
+    utf8ArrayToString: (_vm, _self, a) => textOf(Uint8Array.from(listOf(arg(a, 0), (x) => typeof x === "number" && x >= 0 && x <= 255) as number[])),
+    charArrayToString: (_vm, _self, a) => listOf(arg(a, 0), (x) => x instanceof MChar).map((c) => String.fromCodePoint((c as MChar).c)).join(""),
     encodeBase64: (vm, _self, a) => Buffer.from(vm.str(arg(a, 0)), "utf8").toString("base64"),
     convertEncodedString: (vm, _self, a) => {
       const input = arg(a, 0), o = arg(a, 1);
       const opt = (k: string) => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
       const from = toNum(opt("fromRepresentation") ?? REP_PLAIN), to = toNum(opt("toRepresentation") ?? REP_PLAIN);
-      let bytes: Uint8Array;
-      if (from === REP_BYTES) bytes = bytesOf(input);
-      else {
-        const s = vm.str(input);
-        if (from === REP_BASE64) bytes = new Uint8Array(Buffer.from(s, "base64"));
-        else if (from === REP_HEX) {
-          if (!/^([0-9a-fA-F]{2})*$/.test(s)) vm.throwException("Toybox.StringUtil.InvalidHexStringException", "invalid hex string");
-          bytes = new Uint8Array(Buffer.from(s, "hex"));
-        } else bytes = new TextEncoder().encode(s);
-      }
+      if (from === REP_BYTES ? !(input instanceof Uint8Array) : !isStr(input)) vm.typeMismatch(from === REP_BYTES ? "ByteArray" : "String", input);
+      if (from === to) vm.throwException("Toybox.Lang.InvalidOptionsException", ":toRepresentation option is not a valid REPRESENTATION_* enumeration.");
+      const bytes = input instanceof Uint8Array ? input : decoded(vm, String(input), from, to);
       vm.host?.alloc?.(bytes.length + 16);
       if (to === REP_BYTES) return newBytes(bytes);
       if (to === REP_BASE64) return Buffer.from(bytes).toString("base64");
@@ -702,4 +701,28 @@ function installStringUtil(vm: VM) {
       return textOf(bytes);
     },
   });
+}
+
+function decoded(vm: VM, text: string, from: number, to: number): Uint8Array {
+  if (from === REP_PLAIN) return new TextEncoder().encode(text);
+  if (from === REP_HEX && !/^([0-9a-fA-F]{2})*$/.test(text)) vm.throwException("Toybox.StringUtil.InvalidHexStringException", "Invalid hex string provided");
+  const room = from === REP_HEX ? text.length / 2 : Math.floor((text.length * 3) / 4);
+  if (room === 0 && (to === REP_HEX || to === REP_BASE64)) throw new VmError("Invalid Value", `convertEncodedString: "${text}" holds no bytes`);
+  return from === REP_HEX ? Buffer.from(text, "hex") : fromBase64(text, to === REP_PLAIN);
+}
+
+// Text keeps the bits left over after the last whole byte as one more byte: "a" reads as "h".
+function fromBase64(text: string, keepLeftover: boolean): Uint8Array {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const out: number[] = [];
+  let bits = 0, count = 0;
+  for (const c of text) {
+    const six = alphabet.indexOf(c);
+    if (six < 0) continue;
+    bits = ((bits << 6) | six) & 0xffff;
+    count += 6;
+    if (count >= 8) out.push((bits >> (count -= 8)) & 255);
+  }
+  if (keepLeftover && count > 0) out.push((bits << (8 - count)) & 255);
+  return Uint8Array.from(out);
 }

@@ -35,6 +35,17 @@ function exName(e) as String {
 
 function u(x) { return x; }
 
+function utcOf(secs) as String {
+    var i = Gregorian.utcInfo(new Time.Moment(secs), Time.FORMAT_SHORT);
+    return i.year + "/" + i.month + "/" + i.day + " " + i.hour + ":" + i.min + ":" + i.sec;
+}
+
+class Compares {
+    var pairs as String = "";
+    function initialize() {}
+    function compare(a, b) { pairs += "(" + a + "," + b + ")"; return a - b; }
+}
+
 function hex(b as ByteArray) as String {
     return StringUtil.convertEncodedString(b, { :fromRepresentation => StringUtil.REPRESENTATION_BYTE_ARRAY, :toRepresentation => StringUtil.REPRESENTATION_STRING_HEX }) as String;
 }
@@ -699,6 +710,114 @@ class SemView extends WatchUi.View {
         p("ly.dcAfterClear", ty(l.getDc().getWidth()));
     }
 
+    function encoded(name, value, format, options) as Void {
+        try { p(name, [0, 0, 0, 0, 0, 0]b.encodeNumber(value, format, options)); } catch (e) { p(name, exName(e) + " " + e.getErrorMessage()); }
+    }
+
+    function decoded(name, bytes, format, options) as Void {
+        try { p(name, bytes.decodeNumber(format, options)); } catch (e) { p(name, exName(e) + " " + e.getErrorMessage()); }
+    }
+
+    function byteArrays() as Void {
+        encoded("enc.u32.long", u(9223372036854775807l), Lang.NUMBER_FORMAT_UINT32, null);
+        encoded("enc.u32.neg", u(-1), Lang.NUMBER_FORMAT_UINT32, null);
+        encoded("enc.s16.long", u(-4294967297l), Lang.NUMBER_FORMAT_SINT16, null);
+        encoded("enc.u8.float", u(300.7), Lang.NUMBER_FORMAT_UINT8, null);
+        encoded("enc.u8.true", u(true), Lang.NUMBER_FORMAT_UINT8, null);
+        encoded("enc.u8.char", u('a'), Lang.NUMBER_FORMAT_UINT8, null);
+        encoded("enc.u8.null", u(null), Lang.NUMBER_FORMAT_UINT8, null);
+        encoded("enc.big", u(258), Lang.NUMBER_FORMAT_UINT16, { :offset => 1, :endianness => Lang.ENDIAN_BIG });
+        encoded("enc.offFloat", u(7), Lang.NUMBER_FORMAT_UINT8, { :offset => 1.9 });
+        encoded("enc.offNeg", u(7), Lang.NUMBER_FORMAT_UINT8, { :offset => -1 });
+        encoded("enc.offPast", u(7), Lang.NUMBER_FORMAT_UINT16, { :offset => 5 });
+        encoded("enc.offNull", u(7), Lang.NUMBER_FORMAT_UINT8, { :offset => null });
+        encoded("enc.endian", u(7), Lang.NUMBER_FORMAT_UINT8, { :offset => -1, :endianness => 9 });
+        encoded("enc.format", u(7), u(99), null);
+        decoded("dec.small", [1, 2]b, Lang.NUMBER_FORMAT_UINT32, { :offset => -1 });
+        decoded("dec.u32", [255, 255, 255, 255]b, Lang.NUMBER_FORMAT_UINT32, null);
+        p("ba.hash", [200, 1]b.hashCode());
+        var b = [1, 2, 3, 4]b;
+        p("ba.sliceFloat", b.slice(u(1.5), u(3)));
+        p("slice.float", [1, 2, 3, 4].slice(u(1.5), u(3)));
+        var bad = [256, -129, 1.5, 1l, null, "a"];
+        for (var i = 0; i < bad.size(); i++) { try { b.add(bad[i]); p("ba.add" + i, b); } catch (e) { p("ba.add" + i, exName(e) + " " + e.getErrorMessage()); } }
+        try { b.addAll(u([300])); p("ba.addAll300", b); } catch (e) { p("ba.addAll300", exName(e) + " " + e.getErrorMessage()); }
+        try { b.addAll(u(5)); p("ba.addAllNumber", b); } catch (e) { p("ba.addAllNumber", exName(e) + " " + e.getErrorMessage()); }
+    }
+
+    function sorting() as Void {
+        var orders = [[2, 1], [1, 2, 3], [4, 3, 2, 1], [5, 1, 4, 2, 3], [1, 1, 1], [3, 9, 1, 12, 5, 7, 2, 11, 4, 10, 6, 8], [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]];
+        for (var i = 0; i < orders.size(); i++) {
+            var c = new Compares();
+            orders[i].sort(c as Lang.Comparator);
+            p("sort.trace" + i, orders[i] + " " + c.pairs);
+        }
+        var nan = Math.acos(u(2.0));
+        var lists = [[2.0, nan, 1.0], [2, 1.5, 'a', true, 0l, 0.5d], ["b", "a", 1], [1, "a"], [null, 2, 1], [{}]];
+        for (var i = 0; i < lists.size(); i++) {
+            try { (lists[i] as Array<Object>).sort(null); p("sort.list" + i, lists[i]); } catch (e) { p("sort.list" + i, exName(e) + " " + e.getErrorMessage()); }
+        }
+        p("cmp.nan", nan.compareTo(1.0) + " " + (1.0).compareTo(nan) + " " + nan.compareTo(nan));
+        p("cmp.true", true.compareTo(u(false)));
+        p("cmp.floatEqual", (16777217).compareTo(16777216.0) + " " + (16777217).compareTo(16777216.0d));
+        try { p("cmp.null", (1).compareTo(u(null))); } catch (e) { p("cmp.null", exName(e) + " " + e.getErrorMessage()); }
+        try { p("cmp.str", "a".compareTo(u(1))); } catch (e) { p("cmp.str", exName(e) + " " + e.getErrorMessage()); }
+    }
+
+    function converted(name, text, from, to) as Void {
+        try { p(name, StringUtil.convertEncodedString(text, { :fromRepresentation => from, :toRepresentation => to })); } catch (e) { p(name, exName(e) + " " + e.getErrorMessage()); }
+    }
+
+    function texts() as Void {
+        var b64 = StringUtil.REPRESENTATION_STRING_BASE64, hex = StringUtil.REPRESENTATION_STRING_HEX, plain = StringUtil.REPRESENTATION_STRING_PLAIN_TEXT, bytes = StringUtil.REPRESENTATION_BYTE_ARRAY;
+        converted("conv.b64.partial", "ab", b64, bytes);
+        converted("conv.b64.leftover", "a", b64, plain);
+        converted("conv.b64.space", "SGVs bG8=", b64, plain);
+        converted("conv.b64.url", "_-8=", b64, hex);
+        converted("conv.b64.empty", "", b64, bytes);
+        converted("conv.hex.odd", "abc", hex, bytes);
+        converted("conv.hex.utf8", "ff", hex, plain);
+        converted("conv.nul", [65, 0, 66]b, bytes, plain);
+        converted("conv.same", "abc", plain, plain);
+        converted("conv.array", [1], bytes, hex);
+        try { p("utf8.cut", StringUtil.utf8ArrayToString([195])); } catch (e) { p("utf8.cut", exName(e) + " " + e.getErrorMessage()); }
+        p("utf8.nul", StringUtil.utf8ArrayToString([65, 0, 66]));
+        p("num.0x", "0x".toNumberWithBase(16) + " " + "0x.8".toLongWithBase(0) + " " + "0x".toNumberWithBase(10));
+        var x = 1234.5, big = -2147483648;
+        p("fmt.e", x.format("%+012.3e") + " " + x.format("%.0E") + " " + x.format("%.e") + " " + (2.5).format("%.0f"));
+        p("fmt.g", x.format("%g") + " " + (0.00001234).format("%.2g") + " " + (100000.0).format("%G") + " " + (1.0e10).format("%012g"));
+        p("fmt.whole", big.format("%x") + " " + big.format("%.12d") + " " + (0).format("%.0d") + "| " + (7).format("%+05i") + " " + (255).format("%+08X") + " " + (-7).format("%o"));
+        p("fmt.long63", (1).format("%080d").length());
+    }
+
+    function maths() as Void {
+        var xs = [3, 3l, 0.5, 0.5d];
+        for (var i = 0; i < xs.size(); i++) {
+            var x = xs[i];
+            p("math.types" + i, ty(Math.floor(x)) + " " + ty(Math.ceil(x)) + " " + ty(Math.round(x)) + " " + ty(Math.sqrt(x)) + " " + ty(Math.atan2(x, 2)) + " " + ty(Math.pow(2, x)) + " " + ty(Math.log(x, 2)));
+        }
+        p("math.floorBig", Math.floor(u(2147483647)) + " " + Math.round(u(5000000000l)));
+        p("math.roundNegHalf", Math.round(u(-0.5)));
+        p("atan2", Math.atan2(u(-2147483648.0), u(-1.0)).hashCode() + " " + Math.atan2(u(123456.789), u(-1.0)).hashCode() + " " + Math.atan2(u(0.09626), u(260.798587)).hashCode());
+        p("atan", Math.atan(u(5.926316)).hashCode() + " " + Math.atan(u(-3.990246)).hashCode());
+    }
+
+    function calendars() as Void {
+        p("utc.neg", utcOf(-1));
+        p("utc.long", utcOf(5000000000l));
+        p("greg.2038", Gregorian.moment({ :year => 2038, :month => 1, :day => 20, :hour => 0, :minute => 0, :second => 0 }).value());
+        p("greg.floats", Gregorian.duration({ :hours => 1.5 }).value() + " " + Gregorian.duration({ :seconds => 2.5d }).value() + " " + Gregorian.duration({ :days => 2l }).value());
+        p("greg.years", Gregorian.duration({ :years => 1 }).value());
+        p("greg.none", Gregorian.duration({}).value() + " " + Gregorian.duration({ :minutes => null }).value());
+        p("greg.wraps", Gregorian.duration({ :days => 30000 }).value());
+        try { p("greg.str", Gregorian.duration({ :minutes => u("1") }).value()); } catch (e) { p("greg.str", exName(e) + " " + e.getErrorMessage()); }
+        p("moment.float", new Time.Moment(1.5).value());
+        p("moment.order", new Time.Moment(3).subtract(new Time.Moment(5)).value() + " " + new Time.Moment(3).compare(new Time.Moment(5)));
+        p("duration.order", new Time.Duration(3).subtract(new Time.Duration(5)).value());
+        p("moment.wraps", new Time.Moment(-2147483647).compare(new Time.Moment(2147483647)));
+        p("duration.scale", new Time.Duration(-7).multiply(0.5).value() + " " + new Time.Duration(3600).divide(1.9).value());
+    }
+
     function draw(dc as Dc) as Void {
         var bmp = Graphics.createBufferedBitmap({ :width => 20, :height => 20 }).get();
         try { dc.drawBitmap2(10, 10, bmp, { :bitmapX => 15, :bitmapY => 0, :bitmapWidth => 10, :bitmapHeight => 10 }); p("dbm2.sliceOutside", "ok"); } catch (e) { p("dbm2.sliceOutside", exName(e)); }
@@ -747,6 +866,11 @@ class SemView extends WatchUi.View {
             try { layers(); } catch (e) { p("layers.crash", exName(e) + " " + e.getErrorMessage()); }
             try { filters(); } catch (e) { p("filters.crash", exName(e) + " " + e.getErrorMessage()); }
             try { var pi = Activity.getProfileInfo(); p("profile", ty(pi.sport) + " " + ty(pi.subSport) + " " + pi.name + " " + ty(pi.uniqueIdentifier)); } catch (e) { p("profile", exName(e)); }
+            try { byteArrays(); } catch (e) { p("byteArrays.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { sorting(); } catch (e) { p("sorting.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { texts(); } catch (e) { p("texts.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { maths(); } catch (e) { p("maths.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { calendars(); } catch (e) { p("calendars.crash", exName(e) + " " + e.getErrorMessage()); }
             try { draw(dc); } catch (e) { p("draw.crash", exName(e) + " " + e.getErrorMessage()); }
         }
     }

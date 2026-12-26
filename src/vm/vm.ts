@@ -1526,9 +1526,12 @@ export class VM {
       : op === OP.MOD || op === OP.SHL || op === OP.SHR || op === OP.XOR ? "Number/Long"
       : op === OP.AND || op === OP.OR ? "Number/Boolean/Long"
       : "Number/Float/Long/Double/Char";
-    const ta = typeTag(a), tb = typeTag(b);
-    const given = ta[0] === tb[0] ? ta[1] : (ta[0] < tb[0] ? [ta[1], tb[1]] : [tb[1], ta[1]]).join("/");
-    this.throwException("Toybox.Lang.UnexpectedTypeException", `UnexpectedTypeException: Expected ${want}, given ${given}`);
+    this.typeMismatch(want, a, b);
+  }
+
+  typeMismatch(want: string, ...given: Value[]): never {
+    const kinds = new Map(given.map(typeTag).sort(([x], [y]) => x - y));
+    this.throwException("Toybox.Lang.UnexpectedTypeException", `UnexpectedTypeException: Expected ${want}, given ${[...kinds.values()].join("/")}`);
   }
 
   arith(op: number, a: Value, b: Value): Value {
