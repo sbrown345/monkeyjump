@@ -5,7 +5,8 @@ import { expect, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { branchesNearExtendedCode, buildAsync, buildCold, slowBuildWarning } from "../src/build/build.ts";
+import { buildAsync, buildCold } from "../src/build/build.ts";
+import { bigFunctions, findBigFunctions, slowBuildWarning } from "../src/build/slow.ts";
 import { monkeycWarm, socketPath } from "../src/build/warm.ts";
 import { ensureDevKey } from "../src/build/keys.ts";
 import { DEFAULT_DEVICE, sdkPath } from "../src/sim/profile.ts";
@@ -118,21 +119,35 @@ test("a build waits its turn for a limited time, then for as long as the compile
   }
 });
 
-test("a slow build names its extended code, and a quick one or one without much of it doesn't", () => {
-  expect(slowBuildWarning(720_000, 2_688_143)).toContain("took 720 s and holds 2625 KB of (:extendedCode)");
-  expect(slowBuildWarning(12_000, 2_688_143)).toBeUndefined();
-  expect(slowBuildWarning(720_000, 8_000)).toBeUndefined();
+const table = (name: string, ifs: number) => `function ${name}(i as Number) as Number {\n${Array.from({ length: ifs }, (_, i) => `  if (i == ${i}) { return ${i * 7}; }`).join("\n")}\n  return 0;\n}\n`;
+
+test("the slow-build warning names a function with too many branches, and not the same branches split up", () => {
+  const warning = slowBuildWarning(bigFunctions(`// function old() {\n${table("tiny", 10)}${table("lookup", 1000)}`, "source/T.mc"));
+  expect(warning).toContain("source/T.mc:15 lookup: 1000 branches");
+  expect(warning).not.toContain("tiny");
+  expect(slowBuildWarning(bigFunctions(Array.from({ length: 10 }, (_, i) => table(`part${i}`, 100)).join(""), "source/T.mc"))).toBeUndefined();
 });
 
-test("only branches in files that use extended code count towards the early slow-build warning", () => {
-  const dir = mkdtempSync(join(tmpdir(), "mj-branches-"));
+test("the slow-build warning names a very long array, and not the same numbers in short ones", () => {
+  const numbers = (n: number) => `[${Array.from({ length: n }, (_, i) => i)}]`;
+  expect(slowBuildWarning(bigFunctions(`function all() { return ${numbers(20_000)}; }`, "source/T.mc"))).toContain("all: an array of 20000 items");
+  expect(slowBuildWarning(bigFunctions(`function parts() { return [${Array.from({ length: 20 }, () => numbers(1000))}]; }`, "source/T.mc"))).toBeUndefined();
+});
+
+test("only files the jungle compiles count towards the slow-build warning", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-slow-"));
   try {
-    mkdirSync(join(dir, "source")), mkdirSync(join(dir, "bin"));
-    const table = "function t(i) { if (i < 1) { return 7; } if (i < 2) { return 9; } return 0; }\n";
-    writeFileSync(join(dir, "source/Tables.mc"), "(:extendedCode)\n" + table);
-    writeFileSync(join(dir, "source/Game.mc"), table);
-    writeFileSync(join(dir, "bin/Old.mc"), "(:extendedCode)\n" + table);
-    expect(branchesNearExtendedCode(dir)).toBe(2);
+    for (const at of ["source", "gen/source", "proto"]) {
+      mkdirSync(join(dir, at), { recursive: true });
+      writeFileSync(join(dir, at, "T.mc"), table("lookup", 1000));
+    }
+    const jungle = join(dir, "monkey.jungle");
+    writeFileSync(jungle, "project.manifest = manifest.xml\nbase.sourcePath = source;gen/source\n");
+    expect(findBigFunctions(dir, jungle).map((f) => f.at)).toEqual(["source/T.mc:1", "gen/source/T.mc:1"]);
+    writeFileSync(jungle, "base.sourcePath = gen/**.mc\n");
+    expect(findBigFunctions(dir, jungle).map((f) => f.at)).toEqual(["gen/source/T.mc:1"]);
+    writeFileSync(jungle, "project.manifest = manifest.xml\n");
+    expect(findBigFunctions(dir, jungle)).toHaveLength(3);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

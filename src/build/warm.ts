@@ -25,8 +25,8 @@ export const JAVA_STACK = "-Xss64m";
 const MIN_HEAP_MB = 1024;
 const JAVA_DEFAULT_HEAP_MB = Math.floor(totalmem() / 4 / 2 ** 20);
 const MAX_HEAP_MB = Math.max(MIN_HEAP_MB, Math.min(6 * 1024, JAVA_DEFAULT_HEAP_MB));
-const MAX_CPUS = Math.min(4, availableParallelism());
-const JVM_FLAGS = [`-Xms${MIN_HEAP_MB}m`, `-Xmx${MAX_HEAP_MB}m`, `-XX:ActiveProcessorCount=${MAX_CPUS}`, JAVA_STACK];
+export const JAVA_CPUS = `-XX:ActiveProcessorCount=${Math.min(4, availableParallelism())}`;
+const JVM_FLAGS = [`-Xms${MIN_HEAP_MB}m`, `-Xmx${MAX_HEAP_MB}m`, JAVA_CPUS, JAVA_STACK];
 const QUEUE_TIMEOUT_MS = 60_000;
 const STARTED = 1;
 // A socket path must fit sun_path: 104 bytes on macOS, 108 on Linux.

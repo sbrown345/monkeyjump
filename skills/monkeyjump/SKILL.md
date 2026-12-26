@@ -40,7 +40,7 @@ If `mj doctor` reports a missing system font or other gap on the user's watch, t
 
 ## The loop
 
-1. `mj build <app dir>` (add `--release` for a release build). Errors come back as `file:line`. If it prints `warning [slow-build]` or runs for over a minute, read [perf.md](perf.md#when-a-build-takes-minutes) rather than starting it again: the faster form of a table costs memory.
+1. `mj build <app dir>` (add `--release` for a release build). Errors come back as `file:line`. If it prints `warning [slow-build]` or runs for over a minute, read [perf.md](perf.md#when-a-build-takes-minutes) rather than starting it again: the functions it names need splitting. Keep `bin/` between builds, because it holds the packed pictures.
 2. Drive it as a user would: `mj run <app dir> "wait 1s; press enter; wait 2s; shot out/after.png"`. `run`, `shot`, `perf` and `record` on a directory load the newest PRG in `bin/` and don't build, so build first or pass `--build`.
 3. Open every screenshot before you cite it. A blank frame, or the start screen after input, is a finding.
 4. Read the output: log lines with watch-time stamps, warnings, then a summary. An app crash prints in Garmin's format and exits 2; an API that exists on the watch but isn't implemented in mj prints `Not Implemented in mj` and exits 4. `--json` gives output to assert on.

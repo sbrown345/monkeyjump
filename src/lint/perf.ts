@@ -36,16 +36,22 @@ const LOOKUP = new Set<number>([OP.GETFIELDK, OP.GETLOCALFIELD]);
 const ALLOC = new Set<number>([OP.NEWARRAY, OP.NEWDICT, OP.NEWBYTES, OP.NEWOBJECT, OP.PUSHARRAY, OP.PUSHDICT, OP.PUSHBYTES]);
 const END_GUARD = new Set<number>([OP.SETLOCAL, OP.SETFIELD, OP.SETINDEX, OP.SETINDEXKEEP, OP.POP]);
 
-function fieldEffects(functions: BytecodeFunction[]): Map<number, Set<number | undefined>> {
+type Call = BytecodeFunction["calls"] extends Map<number, infer C> ? C : never;
+export type Targets = (call: Call) => number[] | "anything";
+
+export function fieldEffects(functions: BytecodeFunction[], targetsOf: Targets = ({ target }) => target === undefined ? [] : [target]): Map<number, Set<number | undefined>> {
   const writes = new Map<number, Set<number | undefined>>();
   const callers = new Map<number, Set<number>>();
   for (const fn of functions) {
     writes.set(fn.pc, new Set([...fn.writes.values()].map((write) => write.sym)));
-    for (const { target } of fn.calls.values()) {
-      if (target === undefined) continue;
-      const parents = callers.get(target) ?? new Set<number>();
-      parents.add(fn.pc);
-      callers.set(target, parents);
+    for (const call of fn.calls.values()) {
+      const targets = targetsOf(call);
+      if (targets === "anything") writes.get(fn.pc)!.add(undefined);
+      else for (const target of targets) {
+        const parents = callers.get(target) ?? new Set<number>();
+        parents.add(fn.pc);
+        callers.set(target, parents);
+      }
     }
   }
   const pending = new Set(writes.keys());

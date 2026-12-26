@@ -18,6 +18,7 @@ import { Recorder, videoFps } from "./sim/record.ts";
 import { formatCrash, parseAssumptions, parseDuration, Session, splitSteps, StepError, type StepResult, writeTimeline } from "./session.ts";
 import { costBehind, COSTS, DEFAULT_DEVICE, formatButtons, formatTier, loadProfile, olderTimings, similarDevices, timingsFrom, type Cost } from "./sim/profile.ts";
 import { firmwareNotice, type Timings } from "./device/firmware.ts";
+import type { RepeatedRead } from "./lint/repeats.ts";
 import { PROFILE_GROUPS, type ProfileCost, type ProfileRow } from "./sim/prof.ts";
 import { boostText, parseBoost } from "./sim/boost.ts";
 import { FullPool } from "./sim/pool.ts";
@@ -379,6 +380,15 @@ function printProfileRows({ totals, rows }: { totals: ProfileCost; rows: Profile
   }
 }
 
+const WORTH_CACHING_MS = 0.05;
+
+function printRepeatedReads(repeats: RepeatedRead[]) {
+  const worth = repeats.filter(({ msPerFrame }) => msPerFrame >= WORTH_CACHING_MS).slice(0, 5);
+  if (!worth.length) return;
+  console.log("\nRead again although nothing wrote to it in between: keep it in a local (up to this many ms/frame)");
+  for (const r of worth) console.log(`${r.msPerFrame.toFixed(3).padStart(10)}  ${r.function} ${r.name}  ${r.file}${r.lines.length ? `:${r.lines.join(",")}` : ""}`);
+}
+
 function typecheckFlag(v: string | boolean | undefined): number | undefined {
   if (v === undefined) return undefined;
   if (typeof v !== "string" || !/^[0-3]$/.test(v)) throw new Error(`--typecheck takes 0, 1, 2 or 3 (got ${v})`);
@@ -643,12 +653,14 @@ async function main() {
         const functionProfile = () => by === "fn" ? profile : report("fn");
         const ratchet = ratchetBase ? checkRatchet(functionProfile(), ratchetBase, limits) : undefined;
         if (ratchetPath && flags["write-ratchet"]) writeRatchet(ratchetPath, functionProfile());
-        if (json) console.log(JSON.stringify({ ...profile, comparison, ratchet }, null, 2));
+        const repeats = report.repeatedReads();
+        if (json) console.log(JSON.stringify({ ...profile, comparison, ratchet, repeatedReads: repeats }, null, 2));
         else {
           console.log(`${profile.frames} frames over ${profile.watchMs.toFixed(2)} ms watch time (timings from ${timingsFrom(s.sim.profile)})`);
           printFirmwareNotice(s.sim.profile);
           printAssumed(profile.assumed);
           printProfileRows(profile, top);
+          printRepeatedReads(repeats);
           if (comparison) {
             if (compareBase?.timingsFrom !== profile.timingsFrom) console.log(`the baseline's timings are from ${compareBase?.timingsFrom ?? "a profile that didn't record its firmware"}: part of the difference can be mj's timings, not your code`);
             console.log(`\nChange from ${comparePath}`);

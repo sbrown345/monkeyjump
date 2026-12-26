@@ -3,6 +3,7 @@ import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { formatCrash, type Session } from "../session.ts";
 import { codeRows, mergeCodeProfile, NO_BYTECODE_CALLER, PROFILE_GROUPS, type ProfileCost, type ProfileGroup } from "../sim/prof.ts";
+import { repeatedReads } from "../lint/repeats.ts";
 import { frameTimesMs } from "../sim/perf-trace.ts";
 import { detectFindings } from "../sim/findings.ts";
 import { timingsFrom } from "../sim/profile.ts";
@@ -60,7 +61,7 @@ export function captureProfile(s: Session, { script, frames, measure }: { script
       const before = sameLaunch ? callsBefore.get(a.fn) : undefined;
       return { ...a, calls: a.calls - (before?.calls ?? 0), nested: a.nested - (before?.nested ?? 0) };
     });
-    return (by: ProfileGroup): ProfileReport => {
+    const report = (by: ProfileGroup): ProfileReport => {
       const rows = codeRows(current.prg, profile, by, count * 1000);
       const totals = rows.reduce((sum, row) => {
         sum.bytecodeMs += row.bytecodeMs;
@@ -73,6 +74,7 @@ export function captureProfile(s: Session, { script, frames, measure }: { script
         frames: count, watchMs, frameP95Ms, totals, rows, ...(findings ? { findings } : {}), ...(assumed ? { assumed } : {}),
       };
     };
+    return Object.assign(report, { repeatedReads: () => repeatedReads(current.prg, profile, count) });
   } finally {
     if (previous) mergeCodeProfile(previous, captured);
     sim.vm.codeProfile = previous;

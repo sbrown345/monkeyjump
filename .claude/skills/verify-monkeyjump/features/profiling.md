@@ -10,7 +10,7 @@
   - callbacks, input, dropped ticks, and arrows from each cause to its frame
   - nested calls and draw calls for the slowest frames
   - a filmstrip, with full-size PNGs in `<trace>.frames/`
-- `prof` gives exact costs by function, line or opcode, and checks them against a saved baseline.
+- `prof` gives exact costs by function, line or opcode, and checks them against a saved baseline. Under the table it lists fields a function reads again with nothing written in between. `test/prof-repeats.test.ts` covers that.
 - `perf-suite` runs scenarios in parallel. It fails on cost or frame p95 regressions, on watch-time growth for scenarios with `"watchMs": true`, on a failed scenario or missing baseline, and on new `unchangedFrames`, `redrawnBuffers` or `droppedTicks`.
 - `overdraw 5s [heat.png]` is a script step that reports draw calls with no pixel left in the finished picture, by source line. `test/overdraw.test.ts` covers it.
 - `assume` charges a fixed watch time for a named function, so a run shows the best frame time the rest of the app allows. Its output is marked hypothetical. `prof` refuses any `--ratchet` with it, `perf-suite --write` refuses a suite with an assumed scenario, and without `--write` such a scenario gets status `assumed` and isn't checked.

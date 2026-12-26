@@ -63,7 +63,7 @@ const HAZARDS: Record<string, { rule: string; severity: Finding["severity"]; mes
 };
 
 // The compiler's name for a private member: <globals/Shop/<>mTown>.
-const PRIVATE_NAME = /<globals\/[^<>]*<>([^<>]+)>/g;
+export const PRIVATE_NAME = /<globals\/[^<>]*<>([^<>]+)>/g;
 
 interface LintOptions {
   ciq: string;
@@ -189,10 +189,12 @@ export function lintReport(prg: Prg, opts: LintOptions): { findings: Finding[]; 
   return { findings: findings.sort((a, b) => rank[a.severity] - rank[b.severity]), perf };
 }
 
+export const shortFile = (file: string) => file.split("/").slice(-2).join("/");
+
 function whereFor(prg: Prg): (pc: number) => string {
   return (pc) => {
     const l = lineFor(prg, pc);
-    return l ? `${l.file.split("/").slice(-2).join("/")}:${l.line}` : `pc ${pc}`;
+    return l ? `${shortFile(l.file)}:${l.line}` : `pc ${pc}`;
   };
 }
 
