@@ -119,6 +119,22 @@ test("a build waits its turn for a limited time, then for as long as the compile
   }
 });
 
+test("checkouts share one warm compiler", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "mj-share-")), runtime = join(tmp, "run");
+  mkdirSync(runtime, { mode: 0o700 });
+  const pathFrom = (checkout: string) => {
+    cpSync(join(root, "src/build"), join(tmp, checkout, "src/build"), { recursive: true });
+    const code = `import { socketPath } from ${JSON.stringify(join(tmp, checkout, "src/build/warm.ts"))}; console.log(socketPath("/sdk"));`;
+    return Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, XDG_RUNTIME_DIR: runtime } }).stdout.toString().trim();
+  };
+  try {
+    expect(pathFrom("a")).toStartWith(join(runtime, "mj"));
+    expect(pathFrom("b")).toBe(pathFrom("a"));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 const table = (name: string, ifs: number) => `function ${name}(i as Number) as Number {\n${Array.from({ length: ifs }, (_, i) => `  if (i == ${i}) { return ${i * 7}; }`).join("\n")}\n  return 0;\n}\n`;
 
 test("the slow-build warning names a function with too many branches, and not the same branches split up", () => {

@@ -127,7 +127,7 @@ The time goes into Garmin's compiler. Two things cause it, and only the second c
 | --- | ---: | ---: | --- |
 | WristQuake (2,702 pictures) | 27 s | 4 s (1.3 s warm) | Pictures |
 | Atelier Astra (679 pictures, big tables) | 59 s | 30 s | Both |
-| Vitrine (seven huge `draw` functions) | 47 s | 44 s | Big functions |
+| Vitrine, before its seven huge `draw` functions were split | 47 s | 44 s | Big functions |
 
 - **Keep `bin/`.** The compiler stores each packed picture in `gen/` beside the PRG and reuses it. Deleting `bin/`, building to a new `--out` folder, a new clone or worktree, or touching the files packs them all again, and takes 4 to 6 GB of memory for these apps.
 - **Split big functions.** The time grows with about the square of the branches in one function. The total amount of code hardly matters.
@@ -155,7 +155,7 @@ Those parts take 22 arguments each. Each call also uses stack, so check `mj lint
 
 **These don't make builds faster:** `-O` levels (a release build comes out the same from `-O 2` up), turning type checks off, leaving out types, more or fewer source files, or dropping `(:extendedCode)`.
 
-**Many builds at once** cost more than one slow one. Each checkout keeps a warm compiler of its own, about 0.6 GB when idle and up to 6 GB, for 15 minutes after its last build.
+**Many builds at once** cost more than one slow one. Checkouts on the same SDK and mj version share one warm compiler, about 0.6 GB when idle and up to 6 GB, which stays for 15 minutes after its last build. It takes one build at a time, and a build that has waited 10 s runs in a compiler of its own.
 
 **Storing a table as data is another way out, but a trade.** Split the functions first. The same 192 tables of 720 numbers, built side by side on one computer:
 

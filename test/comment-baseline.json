@@ -1,7 +1,7 @@
 {
   "files": {
     "demos/atelier-astra/court.ts": 1,
-    "demos/atelier-astra/lookups.ts": 3,
+    "demos/atelier-astra/lookups.ts": 4,
     "demos/curios/source/Baked.mc": 1,
     "demos/curios/source/Crypt.mc": 3,
     "demos/curios/source/Kit.mc": 4,
@@ -174,7 +174,7 @@
     "demos/undercroft/tour.ts": 1,
     "demos/vitrine/bake.ts": 1,
     "demos/vitrine/faces.ts": 3,
-    "demos/vitrine/models.ts": 2,
+    "demos/vitrine/models.ts": 3,
     "demos/vitrine/obj.ts": 3,
     "demos/vitrine/source/App.mc": 2,
     "demos/vitrine/source/Chest.mc": 1,
