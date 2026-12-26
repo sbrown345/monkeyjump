@@ -8,7 +8,7 @@ savesFieldsOf(Run, ["target", "covered"]);
 savesFieldsOf(Session, []);
 savesFieldsOf(FullPool, []);
 
-const MOST_BYTES = 256 * 1024 * 1024;
+const MOST_BYTES = 64 * 1024 * 1024;
 const LIVE_LAUNCH_BYTES = 4 * 1024 * 1024;
 
 interface Held { run: Run; launch: Simulator; snapshot: Snapshot }

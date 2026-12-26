@@ -52,7 +52,7 @@ It is the kind called explicit-state model checking: run the real program from e
 
 1. **The app runs unchanged.** `mj` executes the compiled PRG, so there is no separate model to write or keep up to date.
 2. **A state is the list of steps that led to it.** The simulator is deterministic, so running the steps again gives the same state, and every finding comes with its script.
-3. **Going back to a state is a copy, not a replay.** `mj` saves the whole simulator, linked watches included, at a state it goes on from. It puts that copy back before each input it tries there. Copies take up to 256 MB in each of the `--jobs` workers, and the least recently used go first. A state whose copy is gone is played again from the nearest one left, or from launch. That changes how fast the search is, not what a state is.
+3. **Going back to a state is a copy, not a replay.** `mj` saves the whole simulator, linked watches included, at a state it goes on from. It puts that copy back before each input it tries there. Copies take up to 64 MB in each of the `--jobs` workers, and the least recently used go first. A state whose copy is gone is played again from the nearest one left, or from launch. That changes how fast the search is, not what a state is.
 4. **The search** tries every input order, one step deeper at a time. It stops at a state whose app data it has seen before: globals, objects, views, storage and running timers.
 5. **The random walks** use the other half of the time. They press, tap, drag, tilt, cover and reopen the app, starting from wherever new code was reached.
 6. **Shrinking** first plays a finding's steps from a new launch, without copies, then drops steps for as long as it still happens.
