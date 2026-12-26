@@ -150,8 +150,10 @@ async function readTextBench(device: string, b: Bench, text: string, sim: ProbeS
   const simRows = simRun ? benchLines(simRun, b.key) : [];
   console.log(`# ${b.id}: running its app in Garmin's simulator`);
   const garmin = await garminLines(device, b);
-  const rows = watch.map((w) => {
-    const m = simRows.find((x) => x[b.key] === w[b.key]), g = garmin.find((x) => x[b.key] === w[b.key]);
+  const before = (i: number, name: string) => watch.slice(0, i).filter((x) => x[b.key] === name).length;
+  const nth = (rows: Record<string, string>[], name: string, i: number) => rows.filter((x) => x[b.key] === name)[before(i, name)]; // MJ Life runs some scenarios twice
+  const rows = watch.map((w, i) => {
+    const m = nth(simRows, w[b.key]!, i), g = nth(garmin, w[b.key]!, i);
     return { [b.key]: w[b.key], ...Object.fromEntries(b.metrics.map((k) => [k, { watch: w[k], sim: m?.[k] ?? null, garmin: g?.[k] ?? null }])) };
   });
   writeFileSync(join(labDir(device), `${b.id}.json`), JSON.stringify(rows, null, 2));

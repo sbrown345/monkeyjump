@@ -26,17 +26,17 @@ test("views get their callbacks in the order MJ Life measured on the watch", () 
   ]));
 }, 60_000);
 
-test("requests and transitions made while a view is being shown follow Garmin's simulator", () => {
+test("requests and transitions made while a view is being shown follow the watch", () => {
   const said = traces();
   expect(said).toEqual(expect.arrayContaining([
     "pop T,BH,AL,AS,AU,AU",
     "ruInLayout T,AI,MH,AL,AS,AU,AU,AU",
     "ruInShow T,AI,MH,AL,AS,AU,AU,AU",
-    "pushInLayout T,AI,MH,AL,BI,AS,AU,AU,AH,BL,BS,BU,BU",
-    "pushInShow T,AI,MH,AL,AS,BI,AU,AU,AH,BL,BS,BU,BU",
-    "pushInUpdate T,AI,MH,AL,AS,AU,BI,AU,AH,BL,BS,BU,BU",
+    "pushInLayout T,AI,MH,AL,BI,AS,AU,AU,AU,AH,BL,BS,BU,BU,BU",
+    "pushInShow T,AI,MH,AL,AS,BI,AU,AH,BL,BS,BU,BU,BU",
+    "pushInUpdate T,AI,MH,AL,AS,AU,BI,AH,BL,BS,BU,BU,BU",
   ]));
   const after = (name: string) => said[said.findIndex((l) => l.startsWith(`${name} `)) + 1];
   expect(after("ruInHide")).toBe("pushOver T,BI,AH,BL,BS,BU,BU,BU");
-  expect(after("pushInHide")).toBe("pushOver T,BI,AH,BI,BL,BS,BU,BU,BH,BL,BS,BU,BU");
+  expect(after("pushInHide")).toBe("pushOver T,BI,AH,BI,BL,BS,BU,BH,BL,BS,BU,BU,BU");
 }, 60_000);

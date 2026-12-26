@@ -29,7 +29,11 @@ export function sprintf(vm: VM, fmt: string, vals: Value[]): string {
     if (!sign && flags.includes("+") && !"uxXo".includes(conv)) sign = "+";
     const zeros = flags.includes("0") && /^[0-9a-f]/i.test(body) && !(whole && p !== undefined);
     const text = zeros ? sign + body.padStart(Number(width ?? 0) - sign.length, "0") : (sign + body).padStart(Number(width ?? 0));
-    return text.slice(0, LONGEST_FORMATTED);
+    if (text.length <= LONGEST_FORMATTED) return text;
+    const cut = text.slice(0, LONGEST_FORMATTED);
+    if (!whole) return cut;
+    vm.host?.differs?.("longFormat", `format "${fmt}" at ${vm.where()}: all ${text.length} characters on the watch, the first ${LONGEST_FORMATTED} in Garmin's simulator`);
+    return text;
   });
 }
 
@@ -75,17 +79,17 @@ function parseReal(s: string): number | null {
   return Number.isNaN(v) ? null : v;
 }
 
-function parseNumber(s: string, base = 10): number | null {
-  const v = parseWhole(s, base);
+function parseNumber(vm: VM, s: string, base = 10): number | null {
+  const v = parseWhole(vm, s, base);
   return v === null || BigInt.asIntN(32, v) !== v ? null : Number(v);
 }
 
-function parseLong(s: string, base = 10): MLong | null {
-  const v = parseWhole(s, base);
+function parseLong(vm: VM, s: string, base = 10): MLong | null {
+  const v = parseWhole(vm, s, base);
   return v === null || BigInt.asIntN(64, v) !== v ? null : new MLong(v);
 }
 
-function parseWhole(s: string, base: number): bigint | null {
+function parseWhole(vm: VM, s: string, base: number): bigint | null {
   let t = s.trim();
   let sign = 1;
   if (t[0] === "+" || t[0] === "-") {
@@ -107,7 +111,10 @@ function parseWhole(s: string, base: number): bigint | null {
     v = v * BigInt(base) + BigInt(digits.indexOf(t[i]!.toLowerCase()));
     i++;
   }
-  if (i === 0 && !prefixed) return null; // "0x" alone is its "0"
+  if (i === 0) {
+    if (prefixed) vm.host?.differs?.("bareHexPrefix", `"${s}" read in base 16 at ${vm.where()}: null on the watch, 0 in Garmin's simulator`);
+    return null;
+  }
   return BigInt(sign) * v;
 }
 
@@ -163,7 +170,7 @@ export function installLang(vm: VM) {
     toChar: (_vm: VM, self: Value) => new MChar(self as number),
   });
   const flt = vm.nativeClass(L + "Float");
-  vm.defFns(flt, { ...common, abs: (_vm, self) => new MFloat(Math.abs((self as MFloat).v)), hashCode: (_vm, self) => { const d = new DataView(new ArrayBuffer(4)); d.setFloat32(0, (self as MFloat).v); return d.getInt32(0); } });
+  vm.defFns(flt, { ...common, abs: (_vm, self) => new MFloat(Math.abs((self as MFloat).v)), hashCode: (vm, self) => floatBits(vm, (self as MFloat).v) });
   const dbl = vm.nativeClass(L + "Double");
   vm.defFns(dbl, { ...common, abs: (_vm, self) => new MDouble(Math.abs((self as MDouble).v)) });
   const lng = vm.nativeClass(L + "Long");
@@ -237,10 +244,10 @@ export function installLang(vm: VM) {
       const items = seq instanceof MDict ? seq.entries().map(([k]) => k) : (seq as Value[]);
       return items.map((v) => vm.str(v)).join(self as string);
     },
-    toNumber: (_vm, self) => parseNumber(self as string),
-    toNumberWithBase: (_vm, self, a) => parseNumber(self as string, arg(a, 0) as number),
-    toLong: (_vm, self) => parseLong(self as string),
-    toLongWithBase: (_vm, self, a) => parseLong(self as string, arg(a, 0) as number),
+    toNumber: (vm, self) => parseNumber(vm, self as string),
+    toNumberWithBase: (vm, self, a) => parseNumber(vm, self as string, arg(a, 0) as number),
+    toLong: (vm, self) => parseLong(vm, self as string),
+    toLongWithBase: (vm, self, a) => parseLong(vm, self as string, arg(a, 0) as number),
     toFloat: (_vm, self) => {
       const v = f32(parseReal(self as string) ?? NaN);
       return Number.isFinite(v) ? new MFloat(v) : null;
@@ -572,6 +579,15 @@ function weakAlive(vm: VM, weak: MObj): boolean {
 }
 
 // An Array, a Dictionary, a Long or a Double hashes by which object it is: two equal Longs have different hash codes.
+const NAN_BITS = 0x7fc00000;
+function floatBits(vm: VM, x: number): number {
+  if (Number.isNaN(x)) {
+    vm.host?.differs?.("nanBits", `hashCode() of nan at ${vm.where()}: ${NAN_BITS} on the watch, sometimes ${NAN_BITS | -0x80000000} in Garmin's simulator on an Intel or AMD computer`);
+    return NAN_BITS;
+  }
+  return new Int32Array(Float32Array.of(x).buffer)[0]!;
+}
+
 function hashOf(vm: VM, v: Value): number {
   if (typeof v === "number") return v;
   if (isStr(v)) return strHash(String(v));
@@ -707,26 +723,15 @@ function installStringUtil(vm: VM) {
   });
 }
 
+const WHOLE_BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 function decoded(vm: VM, text: string, from: number, to: number): Uint8Array {
   if (from === REP_PLAIN) return new TextEncoder().encode(text);
   if (from === REP_HEX && !/^([0-9a-fA-F]{2})*$/.test(text)) vm.throwException("Toybox.StringUtil.InvalidHexStringException", "Invalid hex string provided");
   const room = from === REP_HEX ? text.length / 2 : Math.floor((text.length * 3) / 4);
   if (room === 0 && (to === REP_HEX || to === REP_BASE64)) throw new VmError("Invalid Value", `convertEncodedString: "${text}" holds no bytes`);
-  return from === REP_HEX ? Buffer.from(text, "hex") : fromBase64(text, to === REP_PLAIN);
-}
-
-// Text keeps the bits left over after the last whole byte as one more byte: "a" reads as "h".
-function fromBase64(text: string, keepLeftover: boolean): Uint8Array {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  const out: number[] = [];
-  let bits = 0, count = 0;
-  for (const c of text) {
-    const six = alphabet.indexOf(c);
-    if (six < 0) continue;
-    bits = ((bits << 6) | six) & 0xffff;
-    count += 6;
-    if (count >= 8) out.push((bits >> (count -= 8)) & 255);
+  if (from === REP_BASE64 && !WHOLE_BASE64.test(text)) {
+    vm.host?.differs?.("looseBase64", `"${text}" read as Base64 at ${vm.where()}: an InvalidValueException on the watch, which wants the padding and only A-Z a-z 0-9 + /; Garmin's simulator reads what it can`);
+    vm.throwException("Toybox.Lang.InvalidValueException", "Invalid base64 input");
   }
-  if (keepLeftover && count > 0) out.push((bits << (8 - count)) & 255);
-  return Uint8Array.from(out);
+  return Buffer.from(text, from === REP_HEX ? "hex" : "base64");
 }

@@ -42,8 +42,14 @@ This simulator follows the watch. Where Garmin's simulator does something else, 
 | `Long.abs()` of a value of 2^31 or more | works on the low 32 bits only: `2147483648l.abs()` is -2147483648, `Long.MIN.abs()` 0, `(-Long.MAX).abs()` 1 | right | fuzz stage |
 | A Double (or Float) to 64 bits: `toLong()`, `format("%d")`, `%x`, `%u` | an unsigned conversion of the size that saturates at 2^64 - 1, negated for a negative value: `1e19` is 1e19 - 2^64, `1e300` and `inf` are -1, `-inf` is 1 | saturates at the signed range | fuzz stage |
 | A Float or Double of 2^31 or more to a Number: `toNumber()`, a Float's `format("%d")` | saturates: `1e10` is 2147483647 | the same on an ARM Mac; -2147483648 on an Intel or AMD computer | `fixtures/semantics` |
-| NaN to a whole number: a Float's `toLong()` and `format` with `%d`, `%x` or `%u` | 0 | on an Intel or AMD computer the lowest value: -2147483648, or -9223372036854775808 for `toLong()` | fuzz stage. Not measured on the watch, where mj also gives 0: a Float NaN's `toNumber()`, and every conversion of a Double NaN |
-| NaN as text, from `inf - inf`, `inf * 0.0` or `inf / inf` | `nan` | `-nan` on an Intel or AMD computer | fuzz stage. Not measured on the watch, where mj also gives `nan`: `Math.sqrt(-2.5d)` and `Math.pow(-1.0, 3.14159)` |
+| NaN to a whole number, from a Float or a Double: `toNumber()`, `toLong()` and `format` with `%d`, `%x` or `%u` | 0 | on an Intel or AMD computer the lowest value: -2147483648, or -9223372036854775808 for `toLong()` | fuzz stage, firmware 8.26 |
+| NaN as text, from `inf - inf`, `inf * 0.0`, `inf / inf`, `Math.sqrt(-2.5d)` or `Math.pow(-1.0, 3.14159)` | `nan` | `-nan` on an Intel or AMD computer | fuzz stage, firmware 8.26 |
+| `hashCode()` of a NaN Float, from `Math.ln`, `Math.sqrt` or `Math.pow` of a negative number | 2143289344 | -4194304 on an Intel or AMD computer | fuzz stage, firmware 8.26 |
+| A push, switch or pop in the `onHide`, `onLayout`, `onShow` or first `onUpdate` of another one | runs after the first `onUpdate`, or after a third if asked for in `onLayout`, and the view it shows gets three | waits for two `onUpdate`s, and the view it shows gets two | MJ Life, firmware 8.26 |
+| `"0x"` and `"0x.8"` through `toNumberWithBase(16)` or `toLongWithBase(0)` | `null` | 0 | fuzz stage, firmware 8.26 |
+| Base64 without its padding, with a space, or with `-` or `_`, through `StringUtil.convertEncodedString` | throws `InvalidValueException`, "Invalid base64 input" | reads what it can | fuzz stage, firmware 8.26 |
+| A whole-number `format` more than 63 characters wide, such as `%080d` | all 80 characters. A wide `%f`, `%e` or `%g` isn't measured, and mj cuts it as Garmin's simulator does | cut at 63 | fuzz stage, firmware 8.26 |
+| The last digit of `Math.atan`, `atan2`, `tan` and `asin`, in 4 of the 120 `Math` cases tried. mj follows Garmin's simulator for `atan` and `atan2` | one lower or higher | | fuzz stage, firmware 8.26 |
 
 ### The view lifecycle
 
@@ -56,11 +62,12 @@ As MJ Life measured it on the watch (`src/sim/sim.ts`, `runTransitions`):
 - **Hidden views don't draw:** `requestUpdate` does nothing while no view is on screen.
 - **Updates coalesce:** three `requestUpdate`s in one callback give one `onUpdate`.
 
-From Garmin's simulator, by `mj fuzz app`, and not measured on the watch yet:
+`mj fuzz app` found these in Garmin's simulator, and MJ Life then measured them on the watch (firmware 8.26, build 58ee372958):
 
 - **Covered before it was shown:** such a view gets its `onLayout` when the view above it is popped.
-- **Asked for while showing:** `requestUpdate` in the `onHide`, `onLayout`, `onShow` or first `onUpdate` of a transition adds a third `onUpdate`. In the same callback as the `pushView` it gave a third in 11 of 30 runs, so that is a race in Garmin's simulator; mj always gives two. A push, switch or pop in one of those four waits for the two `onUpdate`s, and then there is no third.
-- **An app's first view:** Garmin's simulator gives it two `onUpdate`s as well. mj gives it one, and MJ Probe's next run counts them on the watch (`#I first view updates=`).
+- **Asked for while showing:** `requestUpdate` in the `onHide`, `onLayout`, `onShow` or first `onUpdate` of a transition adds a third `onUpdate`. The first `onUpdate` case is from Garmin's simulator only. So is `requestUpdate` in the same callback as the `pushView`: it gave a third in 11 of 30 runs there, a race, and mj always gives two.
+- **A transition inside a transition:** the watch and Garmin's simulator differ, see the table above.
+- **An app's first view** gets one `onUpdate` on the watch. Garmin's simulator gives it two.
 
 ### Other people's apps
 
@@ -180,9 +187,9 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 - **Weak references** expire as soon as nothing holds the object. A circle of objects never lets go, so weak references into one stay alive. mj works this out from what it can reach whenever an app asks.
 - **`String.compareTo`** gives the difference between the first two bytes that differ, not just -1, 0 or 1.
 - **`sort(null)`** compares with `compareTo`: Numbers, Longs, Floats, Doubles, Chars and Booleans mix, a Number and a Float compare as Floats, and `nan` comes last. A String with anything else throws. A comparator sees the same pairs in the same order as in Garmin's simulator.
-- **`Math`** gives a Double when any argument is a Long or a Double, and a Float otherwise. `floor`, `ceil` and `round` give a Number for a Number and a Long for a Long. `atan` and `atan2` match to the last digit. `cos`, `tan`, `asin` and `acos` were one last digit off in 9 of 240 random cases.
+- **`Math`** gives a Double when any argument is a Long or a Double, and a Float otherwise. `floor`, `ceil` and `round` give a Number for a Number and a Long for a Long. `atan` and `atan2` match to the last digit. `cos`, `tan`, `asin` and `acos` were one last digit off in 9 of 240 random cases, and in 5 of 40 on the watch.
 - **`encodeNumber` and `decodeNumber`** convert through 32 bits, or 64 for `NUMBER_FORMAT_UINT32`, and take Booleans but not Chars. A bad offset, endianness or format is an `InvalidValueException`.
-- **`StringUtil`** rejects text that isn't UTF-8 with an `InvalidValueException`, and text stops at a zero byte. Base64 skips characters it doesn't know.
+- **`StringUtil`** rejects text that isn't UTF-8 with an `InvalidValueException`, and text stops at a zero byte. Garmin's simulator skips Base64 characters it doesn't know; the watch throws (see the table above).
 - **`Gregorian.moment`** takes a missing part from `Time.today()`, as the docs say, and a date that doesn't exist is a fatal Invalid Value. Times are 32-bit: `utcInfo` reads them as unsigned, so 1 second before 1970 is in 2106. `Gregorian.duration` keeps a Float's fraction.
 - **`null`:** `null has :x` is fatal, and a method call on `null` is a Null Reference Error.
 - **Small ones:** `Long.abs()` of the minimum stays negative, `Float.toNumber()` saturates, only a Number has `toChar()`, `Symbol.toString()` is the name, `'ß'.toUpper()` is `'ẞ'`, and `Char 0` prints as nothing. A Char that isn't a Unicode character prints as `\ufffd`, and `StringUtil.charArrayToString` fails on one.
