@@ -5,7 +5,7 @@ import { buildAsync } from "../build/build.ts";
 import { ROOT } from "../probe/gen.ts";
 import { Session } from "../session.ts";
 import { DEFAULT_DEVICE, sdkPath } from "../sim/profile.ts";
-import { differsOnlyInNanSign, killMonkeydo, knownDifferences, restartGarminSim, withGarmin } from "./diff.ts";
+import { differsOnlyInNanSign, killMonkeydo, knownDifferences, printedLines, restartGarminSim, withGarmin } from "./diff.ts";
 import { ensureGarminSim } from "./garmin-sim.ts";
 
 export function rng(seed: number) {
@@ -119,7 +119,7 @@ function collected(r: Rng, d: number): Term {
     case 8: { const t = r.pick(["S", "S", "N", "F", "C", "L"] as T[]), a = gen(r, t, 1), b = gen(r, r.chance(0.9) ? t : "N", 1); return term("N", `${a.s}.compareTo(${b.s})`, [a, b]); }
     case 9: {
       const from = r.pick(REPRESENTATIONS), to = r.pick(REPRESENTATIONS);
-      const input = from === "BYTE_ARRAY" ? bytes(r, 1) : from === "STRING_HEX" ? spelled(r.pick(["", "00", "ff", "48656c6c6f", "C3A9", "abc", "zz", "0x41"])) : from === "BASE64" ? spelled(r.pick(["", "SGVsbG8=", "SGVsbG8", "w6k=", "/+8=", "_-8=", "a", "****"])) : gen(r, "S", 1);
+      const input = from === "BYTE_ARRAY" ? bytes(r, 1) : from === "STRING_HEX" ? spelled(r.pick(["", "00", "ff", "48656c6c6f", "C3A9", "abc", "zz", "0x41"])) : from === "BASE64" ? spelled(r.pick(["", "SGVsbG8=", "SGVsbG8", "w6k=", "/+8=", "_-8=", "ab", "****"])) : gen(r, "S", 1);
       return term("any", `StringUtil.convertEncodedString(${input.s}, {:fromRepresentation => StringUtil.REPRESENTATION_${from === "BASE64" ? "STRING_BASE64" : from}, :toRepresentation => StringUtil.REPRESENTATION_${to === "BASE64" ? "STRING_BASE64" : to}})`, [input]);
     }
     default: {
@@ -498,7 +498,7 @@ async function runGarminOnce(prg: string, device: string, secs: number): Promise
     p.kill();
     killMonkeydo();
     dbg(`garmin: ${out.length} bytes after ${Date.now() - t0} ms`);
-    const lines = out.split("\n").map((l) => l.replace(/\r$/, ""));
+    const lines = printedLines(out);
     const err = lines.find((l) => l.startsWith("Error: "));
     const run = parseRun(lines, err ? err.slice(7).trim() : null);
     if (run.lines.size || run.crash || run.ended) return run;

@@ -76,6 +76,9 @@ export async function withGarmin<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+// Garmin's console writes a printed " as \" (and a backslash as itself).
+export const printedLines = (out: string) => out.split("\n").map((l) => l.replace(/\r$/, "").replaceAll('\\"', '"'));
+
 const LONGEST_MONKEYDO_PUSH_MS = 12_000;
 
 export async function runInGarmin(prg: string, device: string, secs: number, until?: RegExp): Promise<string[]> {
@@ -96,8 +99,7 @@ async function runInGarminUnlocked(prg: string, device: string, secs: number, un
   }
   p.kill();
   killMonkeydo();
-  // Garmin's console writes a printed " as \" (and a backslash as itself).
-  return out.split("\n").map((l) => l.replace(/\r$/, "").replaceAll('\\"', '"')).filter((l) => l.trim() !== "");
+  return printedLines(out).filter((l) => l.trim() !== "");
 }
 
 // monkeydo is a shell script around a JVM; killing the script leaves the JVM.
@@ -134,7 +136,7 @@ export function knownDifferences(sim: Simulator): Map<number, string[]> {
 }
 
 // Garmin's simulator on an Intel or AMD computer prints some NaNs as -nan, where the watch and mj print nan.
-const NAN_AND_ITS_PADDING = /\s*-?nan/gi;
+const NAN_AND_ITS_PADDING = /\s*[-+]?nan/gi;
 export function differsOnlyInNanSign(garmin: string, mj: string): boolean {
   const plain = (s: string) => s.replace(NAN_AND_ITS_PADDING, " nan");
   return garmin !== mj && /-nan/i.test(garmin) && !/-nan/i.test(mj) && plain(garmin) === plain(mj);

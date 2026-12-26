@@ -822,16 +822,18 @@ export function installUi(vm: VM, sim: Simulator) {
     initBarrelResources: (vm, _self, a) => fillRez(vm, sim, A(a, 0), `${vm.symName((A(a, 1) as MSym).id)}/`),
   });
   const Storage = vm.nativeModule("Toybox.Application.Storage");
-  const key = (vm: VM, k: Value): string => storageKey(k) ?? vm.throwException("Toybox.Lang.UnexpectedTypeException", `Storage keys can't be ${k === null ? "null" : k instanceof MSym ? "Symbols" : typeof k}`);
+  const key = (vm: VM, k: Value): string => storageKey(k) ?? vm.typeMismatch("Number/Float/String/Boolean/Long/Double/Char", k);
   vm.defFns(Storage, {
     getValue: (vm, _self, a) => {
       sim.charge("Storage.getValue", sim.cost("Storage.getValue"));
       return storedCopy(sim.storage.get(key(vm, A(a, 0))) ?? null);
     },
     setValue: (vm, _self, a) => {
-      checkStorable(vm, A(a, 1));
+      const k = key(vm, A(a, 0)), v = A(a, 1);
+      if (v instanceof MSym) vm.typeMismatch("null/Number/Float/String/Array/Boolean/Dictionary/Long/Double/Char/ByteArray", v);
+      checkStorable(vm, v);
       sim.charge("Storage.setValue", sim.cost("Storage.setValue"));
-      sim.storage.set(key(vm, A(a, 0)), storedCopy(A(a, 1)));
+      sim.storage.set(k, storedCopy(v));
       sim.storageWrites++;
       sim.saveStorage();
       return null;
@@ -917,7 +919,7 @@ function checkStorable(vm: VM, v: Value, depth = 0) {
     return;
   }
   if (v instanceof MFloat || v instanceof MDouble || v instanceof MLong || v instanceof MChar) return;
-  vm.throwException("Toybox.Lang.UnexpectedTypeException", `cannot store ${v.constructor?.name}`);
+  vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Given value cannot be serialized");
 }
 
 function fillRez(vm: VM, sim: Simulator, rez: Value, prefix: string): null {

@@ -7,6 +7,7 @@
 import type { LongShiftRule } from "../sim/profile.ts";
 import { codePc, containerStrings, FIELD_CONST, FIELD_STATIC, FIELD_HIDDEN, lineFor, SPACE, space, VT, type ClassDef, type Prg } from "../prg/reader.ts";
 import {
+  charText,
   f32,
   fmtFloat,
   isFn,
@@ -1603,8 +1604,8 @@ export class VM {
     if (ca || cb) {
       const whole = (v: Value) => typeof v === "number" || v instanceof MLong;
       if (op === OP.ADD) {
-        if (ca && whole(b)) return new MChar((a as MChar).c + Number(BigInt.asIntN(32, toBig(b))));
-        if (cb && whole(a)) return new MChar((b as MChar).c + Number(BigInt.asIntN(32, toBig(a))));
+        if (ca && whole(b)) return new MChar(((a as MChar).c + Number(BigInt.asIntN(32, toBig(b)))) | 0);
+        if (cb && whole(a)) return new MChar(((b as MChar).c + Number(BigInt.asIntN(32, toBig(a)))) | 0);
         if (ca && cb) return newStr(this.str(a) + this.str(b));
       }
       this.typeError(op, a, b);
@@ -1769,7 +1770,7 @@ export class VM {
       return fmtFloat(v.v);
     }
     if (v instanceof MLong) return v.v.toString();
-    if (v instanceof MChar) return v.c === 0 ? "" : String.fromCodePoint(v.c);
+    if (v instanceof MChar) return charText(v.c);
     if (v instanceof MSym) return `symbol (${v.id})`;
     if (Array.isArray(v)) return "[" + v.map((x) => this.str(x)).join(", ") + "]";
     if (v instanceof Uint8Array) return "[" + [...v].join(", ") + "]";

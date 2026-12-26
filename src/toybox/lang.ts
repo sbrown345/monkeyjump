@@ -2,7 +2,7 @@
 
 import { sortStable } from "./sort.ts";
 import { describe, eq, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
-import { f32, fmtFloat, growBytes, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
+import { charText, f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
 
@@ -187,10 +187,10 @@ export function installLang(vm: VM) {
 
   const chr = vm.nativeClass(L + "Char");
   vm.defFns(chr, {
-    toString: (_vm: VM, self: Value) => String.fromCodePoint((self as MChar).c),
+    toString: (_vm: VM, self: Value) => charText((self as MChar).c),
     toNumber: (_vm, self) => (self as MChar).c,
-    toUpper: (_vm, self) => { const c = (self as MChar).c; if (c === 0xdf) return new MChar(0x1e9e); const u = String.fromCodePoint(c).toUpperCase(); return new MChar([...u].length === 1 ? u.codePointAt(0)! : c); },
-    toLower: (_vm, self) => new MChar(String.fromCodePoint((self as MChar).c).toLowerCase().codePointAt(0)!),
+    toUpper: (_vm, self) => { const c = (self as MChar).c; if (c === 0xdf) return new MChar(0x1e9e); if (!isCharacter(c)) return self; const u = String.fromCodePoint(c).toUpperCase(); return new MChar([...u].length === 1 ? u.codePointAt(0)! : c); },
+    toLower: (_vm, self) => (isCharacter((self as MChar).c) ? new MChar(String.fromCodePoint((self as MChar).c).toLowerCase().codePointAt(0)!) : self),
     equals: (_vm, self, a) => sameKindAndValue(self, arg(a, 0)),
     hashCode: (_vm, self) => (self as MChar).c,
     compareTo: common.compareTo!,
@@ -685,7 +685,11 @@ function installStringUtil(vm: VM) {
   };
   vm.defFns(su, {
     utf8ArrayToString: (_vm, _self, a) => textOf(Uint8Array.from(listOf(arg(a, 0), (x) => typeof x === "number" && x >= 0 && x <= 255) as number[])),
-    charArrayToString: (_vm, _self, a) => listOf(arg(a, 0), (x) => x instanceof MChar).map((c) => String.fromCodePoint((c as MChar).c)).join(""),
+    charArrayToString: (_vm, _self, a) => listOf(arg(a, 0), (x) => x instanceof MChar).map((c) => {
+      const code = (c as MChar).c;
+      if (!isCharacter(code)) throw new VmError("System Error", `charArrayToString: ${code} is no character`);
+      return charText(code);
+    }).join(""),
     encodeBase64: (vm, _self, a) => Buffer.from(vm.str(arg(a, 0)), "utf8").toString("base64"),
     convertEncodedString: (vm, _self, a) => {
       const input = arg(a, 0), o = arg(a, 1);

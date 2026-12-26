@@ -149,6 +149,15 @@ export class MMethod {
 export const isStr = (v: unknown): v is string | String => typeof v === "string" || v instanceof String;
 export const newStr = (s: string): String => new String(s);
 
+const LAST_PRINTABLE_CHAR = 0x10fffe;
+
+export const isCharacter = (code: number) => code >= 0 && code <= LAST_PRINTABLE_CHAR && !(code >= 0xd800 && code <= 0xdfff);
+
+export function charText(code: number): string {
+  if (code === 0) return "";
+  return isCharacter(code) ? String.fromCodePoint(code) : "\ufffd";
+}
+
 // Garmin's String.hashCode (SDK 9.3 simulator): h = h * 997 + byte in 32
 // bits over the UTF-8 bytes read as signed chars, then h + (h >>> 5).
 export function strHash(s: string): number {

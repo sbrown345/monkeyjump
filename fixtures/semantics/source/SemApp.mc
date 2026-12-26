@@ -331,6 +331,8 @@ class SemView extends WatchUi.View {
         try { t.setMatrix([1, 2, 3]); p("xf.setMatrix3", "ok"); } catch (e) { p("xf.setMatrix3", exName(e)); }
         // storage
         try { Application.Storage.setValue(:sym, 1); p("storage.symKey", "ok"); } catch (e) { p("storage.symKey", exName(e)); }
+        var bad = [:sym, [:sym]];
+        for (var i = 0; i < bad.size(); i++) { try { Application.Storage.setValue(i, bad[i]); p("storage.symValue" + i, "ok"); } catch (e) { p("storage.symValue" + i, e.getErrorMessage()); } }
         var big = new [4000];
         for (var i = 0; i < big.size(); i++) { big[i] = i; }
         try { Application.Storage.setValue("big", big); p("storage.big", "ok"); } catch (e) { p("storage.big", exName(e)); }
@@ -758,6 +760,7 @@ class SemView extends WatchUi.View {
             try { (lists[i] as Array<Object>).sort(null); p("sort.list" + i, lists[i]); } catch (e) { p("sort.list" + i, exName(e) + " " + e.getErrorMessage()); }
         }
         p("cmp.nan", nan.compareTo(1.0) + " " + (1.0).compareTo(nan) + " " + nan.compareTo(nan));
+        p("char.bad", (-1).toChar().toString().toUtf8Array() + " " + (55296).toChar().toUpper().toNumber() + " " + (u(2147483647) + u(' ')).toNumber());
         p("cmp.true", true.compareTo(u(false)));
         p("cmp.floatEqual", (16777217).compareTo(16777216.0) + " " + (16777217).compareTo(16777216.0d));
         try { p("cmp.null", (1).compareTo(u(null))); } catch (e) { p("cmp.null", exName(e) + " " + e.getErrorMessage()); }
@@ -771,7 +774,7 @@ class SemView extends WatchUi.View {
     function texts() as Void {
         var b64 = StringUtil.REPRESENTATION_STRING_BASE64, hex = StringUtil.REPRESENTATION_STRING_HEX, plain = StringUtil.REPRESENTATION_STRING_PLAIN_TEXT, bytes = StringUtil.REPRESENTATION_BYTE_ARRAY;
         converted("conv.b64.partial", "ab", b64, bytes);
-        converted("conv.b64.leftover", "a", b64, plain);
+        converted("conv.b64.unpadded", "SGVsbG8", b64, plain);
         converted("conv.b64.space", "SGVs bG8=", b64, plain);
         converted("conv.b64.url", "_-8=", b64, hex);
         converted("conv.b64.empty", "", b64, bytes);

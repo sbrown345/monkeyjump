@@ -11,6 +11,7 @@ test("only a NaN's sign, and the padding it takes, counts as Garmin's -nan", () 
   expect(differsOnlyInNanSign("Double -nan", "Double nan")).toBe(true);
   expect(differsOnlyInNanSign("[    -nan][1]", "[     nan][1]")).toBe(true);
   expect(differsOnlyInNanSign("    -NAN", "     NAN")).toBe(true);
+  expect(differsOnlyInNanSign("    -nan", "    +nan")).toBe(true);
   expect(differsOnlyInNanSign("[-nan, 1]", "[nan, 2]")).toBe(false);
   expect(differsOnlyInNanSign("nan", "0")).toBe(false);
   expect(differsOnlyInNanSign("nan", "nan")).toBe(false);
