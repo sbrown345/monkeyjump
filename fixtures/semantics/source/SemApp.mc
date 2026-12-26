@@ -145,6 +145,43 @@ function orRuns(name as String, v) as Void {
     if (v) { p(name + ".if", "true"); }
 }
 
+class Linked { var other; function initialize() {} function hi() { return 1; } }
+
+function newWeak() { return new Linked().weak(); }
+
+function expiring() as Void {
+    var a = new Linked(), w = a.weak(), again = w.weak();
+    p("weak.ofWeak", (again == w) + " " + w.get().equals(a));
+    a = null;
+    p("weak.dropped", w.stillAlive() + " " + again.stillAlive() + " " + w.get() + " " + newWeak().stillAlive());
+    var b = new Linked(), c = new Linked(), inCircle = b.weak();
+    b.other = c; c.other = b; b = null; c = null;
+    p("weak.circle", inCircle.stillAlive());
+    inCircle.get().other = null;
+    p("weak.circleBroken", inCircle.stillAlive());
+    var d = new Linked(), dw = d.weak(), held = d.method(:hi);
+    d = null;
+    p("weak.method", dw.stillAlive());
+    held = { "list" => [dw.get()] };
+    p("weak.container", dw.stillAlive());
+    held["list"][0] = null;
+    p("weak.containerEmptied", dw.stillAlive());
+    var bytes = [1, 2]b, bw = bytes.weak();
+    bytes = null;
+    p("weak.bytes", bw.stillAlive() + " " + new Lang.WeakReference().stillAlive());
+}
+
+function hashes() as Void {
+    var x = u(5l), y = u(5l), z = x;
+    p("hash.long", (x.hashCode() == z.hashCode()) + " " + (x.hashCode() == y.hashCode()));
+    var e = u(1.5d), f = u(1.5d);
+    p("hash.double", e.hashCode() == f.hashCode());
+    var one = [1], two = [1];
+    p("hash.array", (one.hashCode() == one.hashCode()) + " " + (one.hashCode() == two.hashCode()));
+    p("toFloat.text", ["0x1F".toFloat(), "0x1.8p3".toFloat(), "-0x10".toFloat(), "0x".toFloat(), "inf".toFloat(), "1e40".toFloat(), "1e".toFloat()]);
+    p("toDouble.text", ["0X1F".toDouble(), "infinity".toDouble(), "-inf".toDouble(), "nan(1)".toDouble(), "1e400".toDouble(), "0x1.g".toDouble()]);
+}
+
 function matching() as Void {
     orRuns("or.true", u(true)); orRuns("or.number", u(2)); orRuns("or.long", u(2l)); orRuns("or.zero", u(0));
     orRuns("or.float", u(2.0)); orRuns("or.char", u('x')); orRuns("or.symbol", u(:x)); orRuns("or.dict", u({ 1 => 1 }));
@@ -698,6 +735,8 @@ class SemView extends WatchUi.View {
         if (!mDone) {
             mDone = true;
             try { lang(); } catch (e) { p("lang.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { expiring(); } catch (e) { p("expiring.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { hashes(); } catch (e) { p("hashes.crash", exName(e) + " " + e.getErrorMessage()); }
             try { matching(); } catch (e) { p("matching.crash", exName(e) + " " + e.getErrorMessage()); }
             try { facts(); } catch (e) { p("facts.crash", exName(e) + " " + e.getErrorMessage()); }
             try { crypto(); } catch (e) { p("crypto.crash", exName(e) + " " + e.getErrorMessage()); }

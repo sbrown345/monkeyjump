@@ -28,23 +28,26 @@ function countedRefs(v: Node, visit: Visit) {
 function possibleRefs(v: Node, visit: Visit) {
   countedRefs(v, visit);
   if (!(v instanceof MObj) || !v.nat || typeof v.nat !== "object") return;
-  for (const x of Object.values(v.nat as Record<string, unknown>)) {
+  for (const [k, x] of Object.entries(v.nat as Record<string, unknown>)) {
+    if (k === "weakly") continue;
     if (x instanceof MObj || x instanceof MMethod || x instanceof MDict || Array.isArray(x)) visit(x);
   }
 }
 
-const isNode = (v: unknown): v is Node => Array.isArray(v) || v instanceof MObj || v instanceof MMethod || v instanceof MDict;
+const isNode = (v: unknown): v is Node => Array.isArray(v) || v instanceof Uint8Array || v instanceof MObj || v instanceof MMethod || v instanceof MDict;
 
-function reach(from: Iterable<unknown>, refs: typeof countedRefs, except?: Set<Node>): Set<Node> {
+function reach(from: Iterable<unknown>, refs: typeof countedRefs, except?: Set<Node>, holders?: Map<Node, Node>): Set<Node> {
   const seen = new Set<Node>();
   const stack: Node[] = [];
+  let holder: Node | undefined;
   const visit: Visit = (v) => {
     if (!isNode(v) || seen.has(v) || except?.has(v)) return;
+    if (holder) holders?.set(v, holder);
     seen.add(v);
     stack.push(v);
   };
   for (const v of from) visit(v);
-  while (stack.length) refs(stack.pop()!, visit);
+  while (stack.length) refs((holder = stack.pop()!), visit);
   return seen;
 }
 
@@ -64,8 +67,42 @@ export class LeakFinder {
   check(roots: Iterable<unknown>, born: MObj[]): Leak[] {
     const live = reach(roots, possibleRefs);
     for (const v of this.kept) if (live.has(v)) this.kept.delete(v);
-    const dropped = reach([...this.known, ...born, ...this.kept], countedRefs, live);
+    const dropped = this.neverFreed([...this.known, ...born, ...this.kept], live);
     this.known = [...live].filter((v) => v instanceof MObj);
+    const fresh = [...dropped].filter((v) => !this.kept.has(v));
+    for (const v of fresh) this.kept.add(v);
+    return fresh.length ? this.group(dropped, fresh) : [];
+  }
+
+  // Whether Garmin's simulator would still have it: something in use refers to it, or a circle keeps it.
+  alive(v: unknown, roots: () => Iterable<unknown>, born: MObj[]): boolean {
+    if (!isNode(v)) return true;
+    if (this.stillLinked(v, roots())) return true;
+    const holders = new Map<Node, Node>();
+    const live = reach(roots(), possibleRefs, undefined, holders);
+    if (!live.has(v)) return this.neverFreed([v, ...this.known, ...born, ...this.kept], live).has(v);
+    const path = [v];
+    for (let at = holders.get(v); at; at = holders.get(at)) path.unshift(at);
+    this.linkedBy.set(v, path);
+    return true;
+  }
+
+  // An app asks its weak references every frame, and what held an object last time nearly always still does.
+  private linkedBy = new WeakMap<Node, Node[]>();
+  private stillLinked(v: Node, roots: Iterable<unknown>): boolean {
+    const path = this.linkedBy.get(v);
+    if (!path) return false;
+    let holds = false;
+    for (const root of roots) if (root === path[0]) { holds = true; break; }
+    for (let i = 1; holds && i < path.length; i++) {
+      holds = false;
+      possibleRefs(path[i - 1]!, (to) => { if (to === path[i]) holds = true; });
+    }
+    return holds;
+  }
+
+  private neverFreed(from: Iterable<unknown>, live: Set<Node>): Set<Node> {
+    const dropped = reach(from, countedRefs, live);
     const counts = new Map<Node, number>();
     for (const v of dropped) countedRefs(v, (to) => isNode(to) && dropped.has(to) && counts.set(to, (counts.get(to) ?? 0) + 1));
     const freed = [...dropped].filter((v) => !counts.get(v));
@@ -79,9 +116,7 @@ export class LeakFinder {
         if (!left) freed.push(to);
       });
     }
-    const fresh = [...dropped].filter((v) => !this.kept.has(v));
-    for (const v of fresh) this.kept.add(v);
-    return fresh.length ? this.group(dropped, fresh) : [];
+    return dropped;
   }
 
   private group(leaked: Set<Node>, fresh: Node[]): Leak[] {

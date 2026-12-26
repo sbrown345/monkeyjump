@@ -1671,6 +1671,10 @@ export class Simulator implements SimHost {
     return objectWithId([...this.held(), ...this.leaks.kept], id);
   }
 
+  isAlive(v: Value): boolean {
+    return this.leaks.alive(v, () => this.held(), this.vm.born);
+  }
+
   checkLeaks() {
     this.leakCheckDue = false;
     const kept = this.leaks.kept.size;

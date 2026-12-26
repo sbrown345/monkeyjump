@@ -82,14 +82,25 @@ function toNumSafe(v: Value): number {
 
 function numFormat(vm: VM, self: Value, args: Value[]) {
   const fmt = vm.str(arg(args, 0));
-  // Long, Float and Double take a lone conversion: "x%dy" is a fatal
-  // Invalid Value for them on Garmin (a Number allows the text).
-  if (typeof self !== "number" && !/^%[-+ 0#]*\d*(?:\.\d+)?[diuxXoeEfgGsc]$/.test(fmt)) throw new VmError("Invalid Value", `format "${fmt}"`);
+  // Garmin takes a lone conversion: "x%dy" is a fatal Invalid Value.
+  if (!/^%[-+ 0#]*\d*(?:\.\d+)?[diuxXoeEfgGsc]$/.test(fmt)) throw new VmError("Invalid Value", `format "${fmt}"`);
   return sprintf(vm, fmt, [self]);
 }
 
 // String.toNumber / toNumberWithBase. Base 0 reads a 0x (hex) or 0 (octal)
 // prefix; out-of-range values give null, as on Garmin's VM.
+// The start of the text as C's strtod reads it: also hexadecimal, as in 0x1.8p3.
+function parseReal(s: string): number | null {
+  const hex = /^\s*([-+]?)0x([0-9a-f]*)(?:\.([0-9a-f]*))?(?:p([-+]?\d+))?/i.exec(s);
+  if (hex && (hex[2] || hex[3])) {
+    const digits = (hex[2] ?? "") + (hex[3] ?? "");
+    const v = Number(BigInt(`0x${digits}`)) * 2 ** (Number(hex[4] ?? 0) - 4 * (hex[3] ?? "").length);
+    return hex[1] === "-" ? -v : v;
+  }
+  const v = parseFloat(s);
+  return Number.isNaN(v) ? null : v;
+}
+
 function parseNumber(s: string, base = 10): number | null {
   const v = parseWhole(s, base);
   return v === null || BigInt.asIntN(32, v) !== v ? null : Number(v);
@@ -139,9 +150,10 @@ export function installLang(vm: VM) {
     },
     toString: (vm: VM, self: Value) => vm.str(self),
     equals: (_vm, self, a) => sameKindAndValue(self, arg(a, 0)),
-    hashCode: (_vm, self) => (self instanceof MObj ? self.id : hashOf(self)),
+    hashCode: (vm, self) => (self instanceof MObj ? self.id : hashOf(vm, self)),
     weak: (vm, self) => {
       if (typeof self === "number" || isStr(self) || typeof self === "boolean" || self instanceof MFloat || self instanceof MDouble || self instanceof MLong || self instanceof MChar || self instanceof MSym) return self;
+      if (self instanceof MObj && self.cls === Weak && self.nat) return self;
       const w = vm.newObject(vm.nativeClass(L + "WeakReference"));
       w.nat = { weakly: self };
       return w;
@@ -149,8 +161,8 @@ export function installLang(vm: VM) {
   });
   const Weak = vm.nativeClass(L + "WeakReference");
   vm.defFns(Weak, {
-    get: (_vm, self) => (self as MObj).nat?.weakly ?? null,
-    stillAlive: () => true,
+    get: (vm, self) => (weakAlive(vm, self as MObj) ? (self as MObj).nat?.weakly ?? self : null),
+    stillAlive: (vm, self) => weakAlive(vm, self as MObj),
     equals: (_vm, self, a) => eq(self, arg(a, 0)),
   });
 
@@ -166,7 +178,7 @@ export function installLang(vm: VM) {
     toDouble: (_vm: VM, self: Value) => new MDouble(toNum(self)),
     toLong: (vm: VM, self: Value) => (self instanceof MLong ? new MLong(self.v) : new MLong(to64(vm, toNum(self)))),
     equals: (_vm: VM, self: Value, a: Value[]) => sameKindAndValue(self, arg(a, 0)),
-    hashCode: (_vm: VM, self: Value) => hashOf(self),
+    hashCode: (vm: VM, self: Value) => hashOf(vm, self),
     compareTo: (_vm: VM, self: Value, a: Value[]) => Math.sign(toNum(self) - toNum(arg(a, 0))),
   };
   vm.defFns(num, {
@@ -255,18 +267,19 @@ export function installLang(vm: VM) {
     toLong: (_vm, self) => parseLong(self as string),
     toLongWithBase: (_vm, self, a) => parseLong(self as string, arg(a, 0) as number),
     toFloat: (_vm, self) => {
-      const v = parseFloat(self as string);
-      return Number.isNaN(v) ? null : new MFloat(f32(v));
+      const v = f32(parseReal(self as string) ?? NaN);
+      return Number.isFinite(v) ? new MFloat(v) : null;
     },
     toDouble: (_vm, self) => {
-      const v = parseFloat(self as string);
-      return Number.isNaN(v) ? null : new MDouble(v);
+      const named = /^\s*([-+]?)(inf|nan)/i.exec(self as string);
+      const v = named ? (named[2]!.toLowerCase() === "nan" ? NaN : named[1] === "-" ? -Infinity : Infinity) : parseReal(self as string);
+      return v === null || (!named && !Number.isFinite(v)) ? null : new MDouble(v);
     },
     toCharArray: (_vm, self) => [...(self as string)].map((c) => new MChar(c.codePointAt(0)!)),
     toUtf8Array: (_vm, self) => [...new TextEncoder().encode(self as string)],
     toString: (_vm: VM, self: Value) => self,
     equals: (_vm, self, a) => isStr(arg(a, 0)) && String(self) === String(arg(a, 0)),
-    hashCode: (_vm, self) => hashOf(self),
+    hashCode: (vm, self) => hashOf(vm, self),
     compareTo: (vm, self, a) => {
       const [x, y] = [self, arg(a, 0)].map((s) => new TextEncoder().encode(vm.str(s))) as [Uint8Array, Uint8Array];
       let i = 0;
@@ -315,7 +328,7 @@ export function installLang(vm: VM) {
     reverse: (_vm, self) => [...(self as Value[])].reverse(),
     toString: (vm: VM, self: Value) => vm.str(self),
     equals: (_vm, self, a) => self === arg(a, 0),
-    hashCode: (_vm, self) => hashOf(self),
+    hashCode: (vm, self) => hashOf(vm, self),
     sort: (vm, self, a) => {
       const cmp = arg(a, 0);
       const s = self as Value[];
@@ -619,11 +632,16 @@ function byteOf(vm: VM, v: Value, method: string): number {
   return n & 255;
 }
 
-function hashOf(v: Value): number {
+function weakAlive(vm: VM, weak: MObj): boolean {
+  if (weak.nat && !weak.nat.expired && vm.host && !vm.host.isAlive(weak.nat.weakly)) weak.nat.expired = true;
+  return !weak.nat?.expired;
+}
+
+// An Array, a Dictionary, a Long or a Double hashes by which object it is: two equal Longs have different hash codes.
+function hashOf(vm: VM, v: Value): number {
   if (typeof v === "number") return v;
   if (isStr(v)) return strHash(String(v));
-  if (v instanceof MFloat || v instanceof MDouble) return Math.trunc(v.v * 1000) | 0;
-  if (v instanceof MLong) return Number(BigInt.asIntN(32, v.v));
+  if (Array.isArray(v) || v instanceof MDict || v instanceof MLong || v instanceof MDouble) return vm.identityHash(v);
   if (v instanceof MSym) return v.id;
   if (v instanceof MChar) return v.c;
   if (v instanceof MObj) return v.id;

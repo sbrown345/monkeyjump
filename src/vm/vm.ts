@@ -112,6 +112,7 @@ export interface SimHost {
   onStringEq(where: string): void;
   onWideArith(): void;
   apiHas(scope: string, name: string): boolean;
+  isAlive(v: Value): boolean;
   apiAllowed(scope: string, name: string): boolean;
   differs(key: string, text: string): void;
   warn(kind: string, text: string): void;
@@ -188,6 +189,14 @@ export class VM {
     this.toybox = new MModule("Toybox", "Toybox", null);
     this.native.set("Toybox", this.toybox);
     this.toyboxSym = prg.symbolIds.get("Toybox") ?? -2;
+  }
+
+  private identities = new WeakMap<object, number>();
+  private lastIdentity = 0;
+  identityHash(v: object): number {
+    let id = this.identities.get(v);
+    if (id === undefined) this.identities.set(v, (id = ++this.lastIdentity));
+    return id;
   }
 
   sym(id: number): MSym {

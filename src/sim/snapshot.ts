@@ -87,7 +87,7 @@ const TYPED: Class[] = [Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Ar
 const LEFT_ALONE = new Map<Class, string[]>([
   [Object, []], [MObj, []], [MDict, []], [MClass, []], [MStaticSelf, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [AntAir, []],
   [Simulator, ["prg", "prgBytes", "profile", "api", "opts", "frameTrace", "perfTrace", "traceCalls", "overdraw", "queueOnGpu"]],
-  [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile"]],
+  [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile", "identities", "lastIdentity"]],
   [Canvas, ["owner", "paints", "overscan", "drawNo", "blended", "qCache"]],
   [Raster, ["far", "hits", "xs"]],
   [Resources, ["buf", "dv", "bySymbol", "byTable", "idsByTable"]],
