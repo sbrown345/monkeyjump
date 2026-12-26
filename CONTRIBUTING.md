@@ -15,6 +15,8 @@ monkeyjump is a personal project. Issues and pull requests are welcome, but don'
 
 Run `bunx tsc --noEmit -p .` and `bun run test` before you push. For a change to Markdown only, [AGENTS.md](AGENTS.md#checks) has a shorter check. The tests need the Connect IQ SDK, because they build apps with it. CI has no SDK, so it runs the type check and only the tests that need no SDK. A green CI run doesn't mean the full suite passed.
 
+A computer that has the SDK can run the full suite on every commit that lands on `main`: `bun tools/watch-main.ts install` sets up two systemd timers on Linux. One tests each new commit. The other verifies every demo and fuzzes against Garmin's simulator at 03:00, and reports only what is new. `status` shows the last results and `uninstall` removes the timers. They work in their own clone, `~/.monkeyjump/main`, and never run a pull request.
+
 ## Turn a clone into a fork
 
 If you cloned this repo directly, you can commit but not push. Fork it on GitHub, then point your clone at the fork:
