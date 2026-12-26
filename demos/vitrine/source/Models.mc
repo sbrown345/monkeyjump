@@ -156,6 +156,15 @@ class CrystalMesh extends ModelMesh {
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    }
+
+    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var bitmaps = e.mCells;
         var xf = e.mXf;
         var full = e.mFull;
@@ -372,6 +381,20 @@ class CrystalMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, -0.233525, 0.0510316, -0.23353, -0.000218332, -0.00693406, 0.00208786, 0.00715389, -0.000218052, 0.0000239169, 0xad00a53, 0x992058, tint, outlines);
             }
         }
+    }
+
+    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * -0.764009 + ey * -0.350336 + ez * 0.541807 > 0.300995) {
             s = lx * -0.764009 + lz * 0.541807 - 0.238803;
             tint = s > 0.451613 ? tints[(s * 31).toNumber()] : tints[14];
@@ -608,6 +631,20 @@ class CrystalMesh extends ModelMesh {
         if ((bin & 48) != 0 && ex * 0.207466 + ey * 0.915568 + ez * -0.34452 > 0.316791) {
             face43(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 1) != 0 && ex * -0.671039 + ey * -0.368494 + ez * 0.643365 > 0.205223) {
             face1(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -980,6 +1017,14 @@ class BarrelMesh extends ModelMesh {
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    }
+
+    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var bitmaps = e.mCells;
         var xf = e.mXf;
         var full = e.mFull;
@@ -1308,6 +1353,20 @@ class BarrelMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, -0.213886, 0.745964, 0.516367, 0.00875739, 0.0, 0.00362743, -0.00347119, -0.000385052, 0.00838019, 0xad00d36, 0x8d6e52, tint, outlines);
             }
         }
+    }
+
+    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * -0.0808747 + ey * 0.977413 + ez * -0.19525 > 0.704958) {
             s = lx * -0.0808747 + lz * -0.19525 + 0.666243;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -1711,6 +1770,16 @@ class HammerMesh extends ModelMesh {
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    }
+
+    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var bitmaps = e.mCells;
         var xf = e.mXf;
         var full = e.mFull;
@@ -2004,6 +2073,20 @@ class HammerMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, 0.13446, 0.289066, -0.128702, 0.00231658, -0.00263047, -0.00641382, -0.00645595, -0.000818631, -0.00199605, 0xb10062a, 0x6d6f68, tint, outlines);
             }
         }
+    }
+
+    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * -0.273729 + ez * 0.961807 > 0.0566539) {
             s = lx * -0.273729 + lz * 0.961807;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -2156,6 +2239,20 @@ class HammerMesh extends ModelMesh {
         if ((bin & 120) != 0 && ex * -0.979004 + ez * -0.203843 > 0.117384) {
             face9(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 32) != 0 && ex * -0.980329 + ez * -0.197372 > 0.107352) {
             face5(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -2364,6 +2461,20 @@ class HammerMesh extends ModelMesh {
         if ((bin & 16) != 0 && ex * -0.979004 + ez * 0.203843 > 0.117384) {
             face8(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 48) != 0 && ex * -0.94102 + ez * 0.33835 > 0.0629386) {
             face20(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -2899,6 +3010,17 @@ class PotionMesh extends ModelMesh {
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart4(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    }
+
+    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var bitmaps = e.mCells;
         var xf = e.mXf;
         var full = e.mFull;
@@ -3157,6 +3279,20 @@ class PotionMesh extends ModelMesh {
         if ((bin & 80) != 0 && ex * -0.912768 + ey * 0.408477 > 0.170762) {
             face80(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 224) != 0 && ex * 0.907947 + ey * 0.419086 > 0.160987) {
             face86(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -3309,6 +3445,20 @@ class PotionMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, 0.426659, -0.712359, -0.491071, -0.00365638, -0.00548361, 0.00329074, 0.00611777, -0.0028132, 0.00210967, 0x18d00f0e, 0xe68641, tint, outlines);
             }
         }
+    }
+
+    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * -0.0444538 + ey * -0.53568 + ez * 0.84325 > 0.814658) {
             s = lx * -0.0444538 + lz * 0.84325 - 0.36514;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -3545,6 +3695,20 @@ class PotionMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, -0.0506609, 0.198577, -0.120564, -0.00693234, 0.0, 0.00281917, -0.000569933, -0.0072271, -0.00140146, 0x7901d11, 0xfa6860, tint, outlines);
             }
         }
+    }
+
+    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * -0.936923 + ey * 0.166967 + ez * -0.307078 > 0.161979) {
             s = lx * -0.936923 + lz * -0.307078 + 0.113811;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -3858,6 +4022,20 @@ class PotionMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, 0.11819, 0.767783, 0.0240746, 0.005161, 0.000438775, 0.00507154, -0.00510404, -0.00023143, 0.0052141, 0x850121c, 0xd69c78, tint, outlines);
             }
         }
+    }
+
+    private function drawPart4(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * 0.939392 + ey * -0.187919 + ez * -0.286757 > 0.0312778) {
             s = lx * 0.939392 + lz * -0.286757 - 0.128093;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -4449,6 +4627,16 @@ class AxeMesh extends ModelMesh {
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    }
+
+    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var bitmaps = e.mCells;
         var xf = e.mXf;
         var full = e.mFull;
@@ -4721,6 +4909,20 @@ class AxeMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, 0.0181756, -0.221534, 0.414646, 0.0, -0.00555846, -0.00476959, -0.00139812, -0.00472043, 0.00550118, 0x1101a2f, 0xa5a6a8, tint, outlines);
             }
         }
+    }
+
+    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * 0.982578 + ey * -0.116101 + ez * 0.145127 > 0.104501) {
             s = lx * 0.982578 + lz * 0.145127 - 0.0791389;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -4964,6 +5166,20 @@ class AxeMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, -0.0854105, 0.365647, 0.0, 0.0, 0.0, 0.00726817, 0.0, -0.00723047, 0.0, 0xb502a0e, 0xa9adb1, tint, outlines);
             }
         }
+    }
+
+    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * 0.775805 + ez * 0.630973 > 0.098364) {
             s = lx * 0.775805 + lz * 0.630973;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -5235,6 +5451,20 @@ class AxeMesh extends ModelMesh {
         if ((bin & 129) != 0 && ex * 0.982211 + ey * 0.154986 + ez * 0.106026 > 0.176483) {
             face49(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * -0.986538 + ey * 0.122275 + ez * 0.10859 > 0.154782) {
             s = lx * -0.986538 + lz * 0.10859 + 0.0833471;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -5828,6 +6058,19 @@ class WellMesh extends ModelMesh {
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart4(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart5(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart6(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    }
+
+    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var bitmaps = e.mCells;
         var xf = e.mXf;
         var full = e.mFull;
@@ -6016,6 +6259,20 @@ class WellMesh extends ModelMesh {
         if ((bin & 9) != 0 && ex * 0.695395 + ey * -0.00156113 + ez * 0.718626 > -0.0297021) {
             face52(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 64) != 0 && ey > -0.154286) {
             face35(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -6154,6 +6411,20 @@ class WellMesh extends ModelMesh {
         if ((bin & 32) != 0 && ex * 0.757392 + ey * 0.0801154 + ez * -0.648027 > -0.388471) {
             face79(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 32) != 0 && ex * 0.719856 + ey * 0.0905885 + ez * -0.688187 > -0.367331) {
             face98(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -6376,6 +6647,20 @@ class WellMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, 0.513082, 0.172147, 0.0249086, -0.0102228, -0.0000335484, 0.00108058, 0.000822361, 0.00524928, 0.00794284, 0x1bd00511, 0xa8978e, tint, outlines);
             }
         }
+    }
+
+    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * -0.0138615 + ey * -0.722243 + ez * 0.6915 > -0.102233) {
             s = lx * -0.0138615 + lz * 0.6915 - 0.492309;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -6535,6 +6820,20 @@ class WellMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, -0.621221, 0.632834, 0.00686803, -0.00954386, 0.00110306, -0.00230117, -0.0023964, -0.00389506, 0.00807173, 0x1d100414, 0x583328, tint, outlines);
             }
         }
+    }
+
+    private function drawPart4(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * 0.669402 + ey * -0.0533932 + ez * 0.740979 > 0.316767) {
             s = lx * 0.669402 + lz * 0.740979 - 0.0363949;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -6764,6 +7063,20 @@ class WellMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, -0.601659, 0.0167586, 0.0309081, 0.000629017, -0.00996179, 0.0, -0.00670859, -0.0004236, -0.00772707, 0x13500822, 0xa98160, tint, outlines);
             }
         }
+    }
+
+    private function drawPart5(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 58) != 0 && ex * 0.670419 + ey * 0.0947794 + ez * -0.735904 > 0.342585) {
             face73(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -6937,6 +7250,20 @@ class WellMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, 0.538055, 0.481183, 0.266502, -0.000692076, -0.00421245, 0.0089773, 0.0020181, 0.00972221, 0.00471757, 0xf10053e, 0x6c6580, tint, outlines);
             }
         }
+    }
+
+    private function drawPart6(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 44) != 0 && ex * 0.759112 + ey * -0.0729261 + ez * -0.646862 > -0.417773) {
             face63(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -8004,6 +8331,21 @@ class HouseMesh extends ModelMesh {
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart4(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart5(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart6(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart7(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+        drawPart8(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    }
+
+    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var bitmaps = e.mCells;
         var xf = e.mXf;
         var full = e.mFull;
@@ -8171,6 +8513,20 @@ class HouseMesh extends ModelMesh {
         if ((bin & 148) != 0 && ex * 0.998565 + ey * 0.053557 + ez * -0.000265682 > -0.109529) {
             face59(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 112) != 0 && ex * -0.000800197 + ey * -0.00529056 + ez * -0.999986 > -0.243898) {
             face125(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -8302,6 +8658,20 @@ class HouseMesh extends ModelMesh {
         if ((bin & 8) != 0 && ex * -0.991087 + ey * 0.130333 + ez * 0.0275771 > -0.468747) {
             face99(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 8) != 0 && ex * 0.00756223 + ey * 0.0569025 + ez * -0.998351 > -0.259692) {
             face109(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -8454,6 +8824,20 @@ class HouseMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, 0.491128, -0.452547, 0.238117, -0.000269566, 0.00711929, -0.0056116, 0.000353161, -0.00556296, -0.00707454, 0xc90131b, 0x9d816d, tint, outlines);
             }
         }
+    }
+
+    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 4) != 0 && ex > 0.427146) {
             face39(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -8641,6 +9025,20 @@ class HouseMesh extends ModelMesh {
         if ((bin & 128) != 0 && ex * -0.998901 + ey * 0.0466802 + ez * 0.00429937 > -0.453564) {
             face88(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart4(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 128) != 0 && ex * -0.0327581 + ey * -0.199961 + ez * 0.979256 > 0.378781) {
             face70(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -8807,6 +9205,20 @@ class HouseMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, -0.512571, -0.184739, -0.362539, -0.00177783, 0.0087682, -0.000352781, -0.0000679591, 0.000335172, 0.00867303, 0xb501026, 0x806649, tint, outlines);
             }
         }
+    }
+
+    private function drawPart5(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 1) != 0 && ex * -0.0596712 + ey * -0.129096 + ez * 0.989835 > 0.426544) {
             face85(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -8924,6 +9336,20 @@ class HouseMesh extends ModelMesh {
         if ((bin & 96) != 0 && ey * 0.0607178 + ez * -0.998155 > -0.264051) {
             face112(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart6(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * 0.0644869 + ey * 0.715028 + ez * 0.696115 > 0.301976) {
             s = lx * 0.0644869 + lz * 0.696115 + 0.487391;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;
@@ -9104,6 +9530,20 @@ class HouseMesh extends ModelMesh {
                 e.otherModeAt(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, -0.68063, 0.30228, -0.237758, -0.00298271, -0.00591679, -0.00596636, 0.00829909, -0.00285284, -0.00131975, 0x2102f54, 0x9e6c44, tint, outlines);
             }
         }
+    }
+
+    private function drawPart7(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if ((bin & 64) != 0 && ex * 0.00119453 + ey * -0.00527466 + ez * -0.999985 > -0.244067) {
             face126(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
@@ -9207,6 +9647,20 @@ class HouseMesh extends ModelMesh {
         if ((bin & 8) != 0 && ex * -0.0312508 + ey * -0.214998 + ez * -0.976114 > 0.416244) {
             face83(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
+    }
+
+    private function drawPart8(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
         if (ex * 0.979912 + ey * -0.199381 + ez * -0.00440055 > 0.662276) {
             s = lx * 0.979912 + lz * -0.00440055 - 0.135906;
             tint = s > 0 ? tints[(s * 31).toNumber()] : TINT_AMBIENT;

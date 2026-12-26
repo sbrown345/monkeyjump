@@ -185,8 +185,8 @@ const snap = (v: V3): V3 => {
   return v.map((x) => (Math.abs(x) < big * 1e-5 ? 0 : x)) as V3;
 };
 
-function emitDraw(b: BakedModel, methods: string[]): string[] {
-  const lines: string[] = [];
+function emitFaces(b: BakedModel, methods: string[]): string[] {
+  const faces: string[] = [];
   const starts: number[] = [];
   let next = 0;
   for (const pc of b.patches) {
@@ -223,10 +223,11 @@ function emitDraw(b: BakedModel, methods: string[]): string[] {
     const e = b.order.entries[o.entry]!;
     const cull = cullCond(snap(e.normal), e.d, "ex", "ey", "ez");
     const guard = o.guarded ? `(bin & ${o.mask | 0}) != 0 && ` : "";
-    lines.push(`        if (${guard}${cull}) {`);
+    const lines = [`        if (${guard}${cull}) {`];
     if (uses.get(o.entry)! > 1) lines.push(`            face${o.entry}(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ${CAM_ARGS}, lx, lz, mode, outlines, clipW, clipH);`);
     else lines.push(...emitQuad(quadOf(o.entry), "            ", BODY, "clipW, clipH", "e.", true));
     lines.push("        }");
+    faces.push(lines.join("\n"));
   }
   methods.push(...[...uses].filter(([, n]) => n > 1).map(([entry]) => [
     `    private function face${entry}(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,`,
@@ -237,7 +238,38 @@ function emitDraw(b: BakedModel, methods: string[]): string[] {
     ...emitQuad(quadOf(entry), "        ", BODY, "clipW, clipH", "e.", true),
     "    }",
   ].join("\n")));
-  return lines;
+  return faces;
+}
+
+const DRAW_PARAMS = `e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
+                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
+                  outlines as Boolean, clipW as Float, clipH as Float`;
+const DRAW_ARGS = [...DRAW_PARAMS.matchAll(/(\w+) as /g)].map((m) => m[1]).join(", ");
+
+const drawFunction = (head: string, faces: string[]) => `    ${head}(${DRAW_PARAMS}) as Void {
+        var bitmaps = e.mCells;
+        var xf = e.mXf;
+        var full = e.mFull;
+        var uSlice = e.mUSlice;
+        var vSlice = e.mVSlice;
+        var tints = e.mTint;
+        var s;
+        var tint;
+${faces.join("\n")}
+    }`;
+
+// monkeyc's time grows with about the square of the branches in one function.
+const MAX_FACES_PER_FUNCTION = 32;
+
+function drawMethods(faces: string[]): string {
+  if (faces.length <= MAX_FACES_PER_FUNCTION) return drawFunction("function draw", faces);
+  const parts = Array.from({ length: Math.ceil(faces.length / MAX_FACES_PER_FUNCTION) }, (_, i) =>
+    faces.slice(i * MAX_FACES_PER_FUNCTION, (i + 1) * MAX_FACES_PER_FUNCTION));
+  return [
+    `    function draw(${DRAW_PARAMS}) as Void {\n${parts.map((_, i) => `        drawPart${i}(${DRAW_ARGS});`).join("\n")}\n    }`,
+    ...parts.map((part, i) => drawFunction(`private function drawPart${i}`, part)),
+  ].join("\n\n");
 }
 
 const RECT_FILL = 0.995;
@@ -261,7 +293,7 @@ function flatTriangles(b: BakedModel): string[] {
 export function modelSource(models: BakedModel[]): string {
   const classes = models.map((b) => {
     const methods: string[] = [];
-    const body = emitDraw(b, methods);
+    const faces = emitFaces(b, methods);
     const rows = b.patches.flatMap((pc) => pc.cells).map((c) => `            ${c.atlas}, ${c.x}, ${c.y}, ${c.w}, ${c.h}, ${c.alpha ? 1 : 0},`);
     const ids = b.atlases.map((_, i) => `Rez.Drawables.${b.def.name}Atlas${i}`).join(", ");
     const split = b.order.bins.pitchSplit;
@@ -286,20 +318,7 @@ ${flatTriangles(b).join("\n")}
         ] as Array<Array<Number>?>;
     }
 
-    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
-                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
-                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
-                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
-        var bitmaps = e.mCells;
-        var xf = e.mXf;
-        var full = e.mFull;
-        var uSlice = e.mUSlice;
-        var vSlice = e.mVSlice;
-        var tints = e.mTint;
-        var s;
-        var tint;
-${body.join("\n")}
-    }
+${drawMethods(faces)}
 ${methods.map((m) => `\n${m}`).join("\n")}
 }
 `;

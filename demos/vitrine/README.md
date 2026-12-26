@@ -65,7 +65,7 @@ The other modes show what the strips buy. Affine draws each cell with the Jacobi
 - **Texels.** The source texture is sampled through the triangles' UVs, bilinear and 2×2 supersampled, at the source's own density or the model's budget, whichever is lower. Texels outside the patch are transparent, except a one-texel rim that takes the colour across each border edge, so neighbouring patches meet without cracks. Beyond that, a two-texel ring at alpha 16 carries the edge colour: the resource compiler stores colour premultiplied (`x * alpha >> 7`), so a lower alpha decodes as black and bilinear filtering paints a dark line along every seam. The bake lowers the model's density until its cells fit in 600 KB, then cuts them into cells and packs 256-pixel atlases as for the chest.
 - **Two-sided parts.** A patch whose back side mostly sees out of the model (rays cast from it escape) is a thin single plane (two on the house, one on the well). It is drawn from both sides, each lit from its own side.
 - **Draw order.** Back-face culling isn't enough for a concave model, so the bake renders the model with a z-buffer from a grid of views and records which patch covers which wherever both are visible. Views are binned by yaw (8 bins, then 16, then a pitch split, until one works). One base order is emitted once, made by breaking cycles with a small feedback set of patches. Each feedback patch is drawn again at the slots that each bin needs, behind a bin-mask test. The bake then checks the painter's order against a z-buffer over 300 random views and prints how many pixels it gets wrong. Every model is 0, except the well at 14 pixels of 9.4 million, where parts of the mesh interpenetrate (5317 pixels of cyclic overlap that no painter's order can resolve).
-- **Code.** Each face is a culling test plus an inlined draw with its constants. A face that the order draws more than once becomes a method instead, which keeps app memory near 440 KB of 764 KB with all seven models compiled in.
+- **Code.** Each face is a culling test plus an inlined draw with its constants. A face that the order draws more than once becomes a method instead, which keeps app memory near 440 KB of 764 KB with all seven models compiled in. `draw` calls the faces 32 to a function. In one function each, Garmin's compiler took 58 s for the release build instead of 26 s (side by side on a busy computer), and the calls add 0.2 to 1.0 ms a frame.
 - **Lighting and ground.** The same tint table as the chest. The crystal never drops below glow level 14. The pedestal is scaled to the model's width and the shadow to its footprint (the bottom fifth of its height).
 
 ## Numbers
@@ -94,13 +94,13 @@ Release build, mj on the fenix 9 Pro's measured costs, firmware 8.26. The script
 | Model | Patches | Frame p50 / p95 (ms) | 30 fps | Faces / draws | Ops per frame | Load (ms) | Cells (KB) |
 |---|---|---|---|---|---|---|---|
 | Chest | 18 quads | 27.5 / 27.7 | yes | 7 / 24 | 7,539 | 174 | 375 |
-| Crystal | 50 | 33.6 / 37.1 | no | 26 / 39 | 13,512 | 275 | 580 |
-| Barrel | 56 | 36.1 / 38.4 | no | 29 / 37 | 15,357 | 285 | 574 |
-| Hammer | 68 | 31.5 / 32.6 | yes | 30 / 33 | 14,160 | 275 | 300 |
-| Potion | 112 | 55.7 / 59.1 | no | 69 / 75 | 29,416 | 473 | 586 |
-| Axe | 91 | 41.8 / 43.6 | no | 44 / 44 | 20,084 | 343 | 358 |
-| Well | 123 | 61.8 / 67.3 | no | 60 / 81 | 30,496 | 491 | 590 |
-| House | 139 | 63.5 / 66.2 | no | 67 / 79 | 33,186 | 536 | 586 |
+| Crystal | 50 | 33.9 / 37.4 | no | 26 / 39 | 13,695 | 275 | 580 |
+| Barrel | 56 | 36.2 / 38.6 | no | 29 / 37 | 15,428 | 285 | 574 |
+| Hammer | 68 | 31.9 / 33.0 | yes | 30 / 33 | 14,320 | 275 | 300 |
+| Potion | 112 | 56.2 / 60.2 | no | 69 / 75 | 29,560 | 473 | 586 |
+| Axe | 91 | 42.2 / 44.0 | no | 44 / 44 | 20,281 | 343 | 358 |
+| Well | 123 | 62.6 / 68.1 | no | 60 / 81 | 30,676 | 491 | 590 |
+| House | 139 | 64.5 / 66.9 | no | 67 / 79 | 33,538 | 536 | 586 |
 
 The slowest switch (the house) runs 49,194 bytecode ops in one frame, against the watchdog's 240,000. App memory stays near 440 KB of 764 KB, and the graphics pool peaks at 1.7 MB of 8 MB after all eight models. Only the shut chest and the hammer hold 30 fps. The slowest models draw 44 to 69 faces a frame, against the chest's 7 to 26. In the house's frame, `cells1` costs 32.3 ms (19.0 ms of it bytecode: about 0.28 ms for each face's error bound and transform) and the generated `HouseMesh.draw` 7.5 ms for its 288 culling tests. Each of those models' runs also shows an `inputLatency` finding: a swipe's drag events wait for the long frame to end.
 

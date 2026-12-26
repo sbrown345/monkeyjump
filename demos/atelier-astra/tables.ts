@@ -5,7 +5,7 @@ import { sprites } from "./sprites";
 import { court, cells, extent, grid, nearest, innerRadius, tapWidth, previewWidth } from "./court";
 import { waterBands, arc, cameras, path, read, view, cache } from "./render";
 import { indexXml, palettes, stamp } from "./palettes";
-import { branch, viewLookups } from "./lookups";
+import { branch, tableFunctions, viewLookups } from "./lookups";
 
 type Table = ReturnType<typeof view>;
 const root = import.meta.dir;
@@ -148,11 +148,7 @@ export function emit(count: number, steps: number, strip: number, tables: Table[
       pairs.push(row.map((v, k) => ((contrast[k - 112] ?? 0) << 17) + (v << 9) + (samples[j + 1]![k]! - v + 255)));
     });
   }
-  fn(
-    "curves",
-    "key as Number",
-    branch("key", 0, pairs.length, (i) => JSON.stringify(pairs[i])),
-  );
+  code.push(...tableFunctions("curves", pairs));
   writeFileSync(root + "/source/Palettes.mc", palettes());
   for (const file of readdirSync(art)) {
     if (/^(View|Detail|Scout|Light|Reflection).*\.png$/.test(file) && !used.has(file)) unlinkSync(art + file);

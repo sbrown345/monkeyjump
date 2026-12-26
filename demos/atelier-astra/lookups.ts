@@ -22,6 +22,18 @@ export function branch(key: string, from: number, to: number, leaf: (i: number) 
   );
 }
 
+// monkeyc's time grows with about the square of the branches in one function.
+const ROWS_PER_FUNCTION = 32;
+
+export function tableFunctions(name: string, rows: number[][]): string[] {
+  const parts = Array.from({ length: Math.ceil(rows.length / ROWS_PER_FUNCTION) }, (_, i) => i * ROWS_PER_FUNCTION);
+  const fn = (id: string, body: string) => `(:extendedCode)\nfunction ${id}(key as Number) as Array<Number> {\n${body}}`;
+  return [
+    fn(name, parts.slice(0, -1).map((_, i) => `    if (key < ${parts[i + 1]}) {\n        return ${name}${i}(key);\n    }\n`).join("") + `    return ${name}${parts.length - 1}(key);\n`),
+    ...parts.map((from, i) => fn(`${name}${i}`, branch("key", from, Math.min(from + ROWS_PER_FUNCTION, rows.length), (row) => JSON.stringify(rows[row])))),
+  ];
+}
+
 const SPOTS_PER_BLOCK = 24;
 
 // JSON resources rather than (:extendedCode) functions full of numbers, which Garmin's compiler is very
