@@ -42,6 +42,8 @@ This simulator follows the watch. Where Garmin's simulator does something else, 
 | `Long.abs()` of a value of 2^31 or more | works on the low 32 bits only: `2147483648l.abs()` is -2147483648, `Long.MIN.abs()` 0, `(-Long.MAX).abs()` 1 | right | fuzz stage |
 | A Double (or Float) to 64 bits: `toLong()`, `format("%d")`, `%x`, `%u` | an unsigned conversion of the size that saturates at 2^64 - 1, negated for a negative value: `1e19` is 1e19 - 2^64, `1e300` and `inf` are -1, `-inf` is 1 | saturates at the signed range | fuzz stage |
 | A Float or Double of 2^31 or more to a Number: `toNumber()`, a Float's `format("%d")` | saturates: `1e10` is 2147483647 | the same on an ARM Mac; -2147483648 on an Intel or AMD computer | `fixtures/semantics` |
+| NaN to a whole number: a Float's `toLong()` and `format` with `%d`, `%x` or `%u` | 0 | on an Intel or AMD computer the lowest value: -2147483648, or -9223372036854775808 for `toLong()` | fuzz stage. Not measured on the watch, where mj also gives 0: a Float NaN's `toNumber()`, and every conversion of a Double NaN |
+| NaN as text, from `inf - inf`, `inf * 0.0` or `inf / inf` | `nan` | `-nan` on an Intel or AMD computer | fuzz stage. Not measured on the watch, where mj also gives `nan`: `Math.sqrt(-2.5d)` and `Math.pow(-1.0, 3.14159)` |
 
 ### The view lifecycle
 
@@ -140,7 +142,7 @@ GameboyMC stops at its own check: its saved state is for a different ROM than th
 
 ### Fuzzing against Garmin's simulator: `mj fuzz`
 
-`mj fuzz [--seed N] [--rounds R] [--cases C]` writes programs of random, mostly well-typed Monkey C expressions: numbers, Longs, Floats, Doubles, Chars, strings, arrays, dictionaries, conversions, `format`, `Lang.format` and `Math`. Each case prints `#i <type> <value>` or the exception it threw. The same PRG runs in Garmin's simulator and here, and every case is compared. Garmin's simulator is the reference for language behaviour, not timing. Cases this simulator finds fatal run one per program, where both sides must crash the same way. A mismatch is shrunk to the smallest part of the expression that still differs, and saved to `out/fuzz/<seed>/findings.json`. A round of 250 cases takes about 30 s, almost all of it in Garmin's simulator. A lock (`~/.monkeyjump/garmin.lock`, shared by every checkout and worktree) keeps `mj fuzz`, `mj diff` and `mj lab` from using Garmin's simulator at the same time.
+`mj fuzz [--seed N] [--rounds R] [--cases C]` writes programs of random, mostly well-typed Monkey C expressions: numbers, Longs, Floats, Doubles, Chars, strings, arrays, dictionaries, conversions, random `format` specs over edge values, awkward text to numbers, `ByteArray`, `sort`, `StringUtil`, dates and times, `Lang.format` and `Math`. Each case prints `#i <type> <value>` or the exception it threw. The same PRG runs in Garmin's simulator and here, and every case is compared. Garmin's simulator is the reference for language behaviour, not timing. Cases this simulator finds fatal run one per program, where both sides must crash the same way. A mismatch is shrunk to the smallest part of the expression that still differs, and saved to `out/fuzz/<seed>/findings.json`. A round of 250 cases takes about 30 s, almost all of it in Garmin's simulator. A lock (`~/.monkeyjump/garmin.lock`, shared by every checkout and worktree) keeps `mj fuzz`, `mj diff` and `mj lab` from using Garmin's simulator at the same time.
 
 What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 
@@ -171,8 +173,15 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 - **`hashCode()`** of an Array, Dictionary, Long or Double belongs to that object, so two equal Longs have different ones. mj's numbers aren't Garmin's.
 - **Weak references** expire as soon as nothing holds the object. A circle of objects never lets go, so weak references into one stay alive. mj works this out from what it can reach whenever an app asks.
 - **`String.compareTo`** gives the difference between the first two bytes that differ, not just -1, 0 or 1.
+- **`sort(null)`** compares with `compareTo`: Numbers, Longs, Floats, Doubles, Chars and Booleans mix, a Number and a Float compare as Floats, and `nan` comes last. A String with anything else throws. A comparator sees the same pairs in the same order as in Garmin's simulator.
+- **`Math`** gives a Double when any argument is a Long or a Double, and a Float otherwise. `floor`, `ceil` and `round` give a Number for a Number and a Long for a Long. `atan` and `atan2` match to the last digit. `cos`, `tan`, `asin` and `acos` were one last digit off in 9 of 240 random cases.
+- **`encodeNumber` and `decodeNumber`** convert through 32 bits, or 64 for `NUMBER_FORMAT_UINT32`, and take Booleans but not Chars. A bad offset, endianness or format is an `InvalidValueException`.
+- **`StringUtil`** rejects text that isn't UTF-8 with an `InvalidValueException`, and text stops at a zero byte. Base64 skips characters it doesn't know.
+- **`Gregorian.moment`** takes a missing part from `Time.today()`, as the docs say, and a date that doesn't exist is a fatal Invalid Value. Times are 32-bit: `utcInfo` reads them as unsigned, so 1 second before 1970 is in 2106. `Gregorian.duration` keeps a Float's fraction.
 - **`null`:** `null has :x` is fatal, and a method call on `null` is a Null Reference Error.
 - **Small ones:** `Long.abs()` of the minimum stays negative, `Float.toNumber()` saturates, only a Number has `toChar()`, `Symbol.toString()` is the name, `'ß'.toUpper()` is `'ẞ'`, and `Char 0` prints as nothing.
+
+`mj fuzz app [--seed N] [--rounds R] [--episodes E]` does the same for what an app does over time: random runs of pushing, switching and popping views, starting and stopping timers, and reading and writing `Storage`, with everything the app saw compared line by line. It doesn't cover drawing calls, because Connect IQ can't read a pixel back. `fixtures/contracts` checks what the drawing calls accept.
 
 **`==` on Strings compares references**, on the watch and in Garmin's simulator, and this simulator does the same (Monkey C Strings are boxed JS Strings here, so each has an identity):
 
