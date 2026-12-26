@@ -183,7 +183,7 @@ export function lintReport(prg: Prg, opts: LintOptions): { findings: Finding[]; 
   const onDrag = functions.filter((f) => f.name === "onDrag").map((f) => where(f.pc));
   if (onDrag.length && profile.touch) out.push(dragFinding(profile, onDrag.join(", ")));
   const perf = lintPerformance(prg, functions, profile, where);
-  out.push(...lintStack(functions, profile, where, opts.stackReport ?? false), ...perf);
+  out.push(...lintStack(functions, profile, where, opts.stackReport ?? false), ...perf.map(({ source, ...finding }) => finding));
   const rank = { error: 0, warn: 1, info: 2 };
   const findings = groupInfoFindings(out).map((f) => ({ ...f, message: f.message.replace(PRIVATE_NAME, "$1") }));
   return { findings: findings.sort((a, b) => rank[a.severity] - rank[b.severity]), perf };

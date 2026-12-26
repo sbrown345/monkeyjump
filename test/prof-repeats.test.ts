@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
 import type { RepeatedRead } from "../src/lint/repeats.ts";
+import type { Saving } from "../src/lint/savings.ts";
 import { Session } from "../src/session.ts";
 import { captureProfile } from "../src/tools/prof.ts";
 
@@ -27,8 +28,15 @@ class RepeatView extends WatchUi.View {
     function bump() as Void { byCall += 1; }
     function harmless() as Number { return 5; }
     function onUpdate(dc) {
-        total = readsAgain(dc) + readsOnce(dc, method(:changed));
+        total = readsAgain(dc) + readsOnce(dc, method(:changed)) + loops();
         WatchUi.requestUpdate();
+    }
+    function tiny(n as Number) as Number { return n + 1; }
+    function loops() as Number {
+        var sum = 0;
+        for (var i = 0; i < 20; i++) { sum += tiny(cached); }
+        if (sum < 0) { for (var i = 0; i < 20; i++) { sum += merged; } }
+        return sum;
     }
     function changed() as Void { byCallback += 1; }
     function readsAgain(dc) as Number {
@@ -54,7 +62,7 @@ class RepeatView extends WatchUi.View {
     }
 }
 `;
-let repeats: RepeatedRead[];
+let repeats: RepeatedRead[], savings: Saving[];
 
 beforeAll(() => {
   const app = join(temp, "app"), prg = join(temp, "Repeats.prg");
@@ -62,7 +70,9 @@ beforeAll(() => {
   writeFileSync(join(app, "source/PerfLintApp.mc"), SOURCE);
   const built = buildCold(app, { out: prg });
   if (!built.ok) throw new Error(built.raw);
-  repeats = captureProfile(new Session(prg).start(), { script: "wait 1s", frames: 1 }).repeatedReads();
+  const report = captureProfile(new Session(prg).start(), { script: "wait 1s", frames: 1 });
+  repeats = report.repeatedReads();
+  savings = report.possibleSavings();
 }, 120_000);
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
@@ -78,4 +88,18 @@ test("a field read again with nothing written in between is reported with its li
 
 test("a read isn't reported after a store, a call that writes the field, a callback, or on one branch only", () => {
   expect(repeats.filter((r) => r.function === "RepeatView.readsOnce")).toEqual([]);
+});
+
+test("a field read in a loop and a small function's calls are priced by how often they ran, dearest first", () => {
+  const read = savings.find((s) => s.kind === "field-read" && s.name === "cached")!;
+  expect(read).toMatchObject({ function: "RepeatView.loops", file: "source/PerfLintApp.mc", lines: [lineOf("tiny(cached)")] });
+  const once = repeats.find((r) => r.name === "Shared.speed")!.msPerFrame;
+  expect(read.msPerFrame).toBeGreaterThan(5 * once);
+  const calls = savings.find((s) => s.kind === "small-function" && s.function === "RepeatView.tiny")!;
+  expect(calls.msPerFrame).toBeGreaterThan(read.msPerFrame);
+  expect(savings.map((s) => s.msPerFrame)).toEqual(savings.map((s) => s.msPerFrame).sort((a, b) => b - a));
+});
+
+test("a loop that didn't run isn't suggested", () => {
+  expect(savings.filter((s) => s.name === "merged")).toEqual([]);
 });

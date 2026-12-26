@@ -7,7 +7,7 @@ mj's frame times are predictions built from costs measured on the watch: the fen
 1. **Split debug and release builds first** ([release-build.md](release-build.md)). Time the release build, or say that you timed the debug one.
 2. **Write the target down as a budget.** 30 fps is `p95 ≤ 33.3` ms. `mj perf <app> "<steps>" --budget 33.3` exits 1 when p95 is over.
 3. **Measure before changing anything:** `mj perf <app> "<steps>"`. Keep p50, p95 and the findings block.
-4. **Find the single biggest cost:** `mj prof <app> "<warm-up steps>" --frames 30 --by fn`, then `--by line` for the slowest source lines. Save one with `--json > out/before.json` and compare later runs with `--compare out/before.json`.
+4. **Find the single biggest cost:** `mj prof <app> "<warm-up steps>" --frames 30 --by fn`, then `--by line` for the slowest source lines. Save one with `--json > out/before.json` and compare later runs with `--compare out/before.json`. Under the table, "Worth a try in the source" lists lines to change and the most each could save. [RayCrawl](https://github.com/sbrown345/monkeyjump/tree/main/demos/raycrawl#the-same-pictures-for-less-work) shows such a loop before and after, with the time each change saved.
 5. **Change one thing**, then run the same `mj perf` and `mj prof` again.
 6. **If neither the frame time nor the cost you aimed at moved, revert.** It fixed the wrong thing. Under the frame floor, only the cost can move. Profile again rather than stacking another guess on top.
 7. Report before and after as p50 and p95 with the `prof` rows that moved, and log the idea in the app's perf ledger (for example `PERF-LEDGER.md`), kept or not.

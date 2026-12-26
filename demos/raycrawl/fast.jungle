@@ -1,0 +1,3 @@
+project.manifest = manifest-fast.xml
+base.sourcePath = source;source-fast
+base.resourcePath = resources;resources-fast

@@ -281,6 +281,7 @@ class DuatView extends WatchUi.View {
         var fx = px - mx0;
         var fy = py - my0;
         var cols = mCols;
+        var whole = false;
 
         var first = -1;
         var last = 0;
@@ -424,8 +425,7 @@ class DuatView extends WatchUi.View {
                 var scale = h / TEX;
                 opt[:bitmapX] = 0;
                 opt[:bitmapWidth] = TEX;
-                opt[:bitmapY] = 0;
-                opt[:bitmapHeight] = TEX;
+                if (!whole) { opt[:bitmapY] = 0; opt[:bitmapHeight] = TEX; whole = true; }
                 var wide = halfW / (z * PLANE);
                 var left = halfW * (1.0 + ((from - pos) / z - dir) / pl);
                 var forward = door && rising;
@@ -460,9 +460,11 @@ class DuatView extends WatchUi.View {
                     if (rows > TEX) { rows = TEX; }
                     opt[:bitmapY] = (TEX - rows) / 2;
                     opt[:bitmapHeight] = rows;
-                } else {
+                    whole = false;
+                } else if (!whole) {
                     opt[:bitmapY] = 0;
                     opt[:bitmapHeight] = TEX;
+                    whole = true;
                 }
                 xf.setToScale(cw, scale);
                 dc.drawBitmap2(c * colW - cw * tx, half - tall / 2, tex[face + (z < 2.5 ? 0 : z < 5.0 ? 2 : z < 8.5 ? 4 : 6)], opt);

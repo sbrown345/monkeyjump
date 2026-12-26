@@ -91,8 +91,12 @@ class Trip {
     }
 
     private function exitAt(yaw as Number) as Number {
-        for (var i = 0; i < EDGES.size(); i++) {
-            if (EDGES[i][EDGE_FROM] == node() && EDGES[i][EDGE_LEAVE] == yaw) { return i; }
+        var edges = EDGES;
+        var count = edges.size();
+        var from = node();
+        for (var i = 0; i < count; i++) {
+            var e = edges[i];
+            if (e[EDGE_FROM] == from && e[EDGE_LEAVE] == yaw) { return i; }
         }
         return NOWHERE;
     }

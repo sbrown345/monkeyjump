@@ -359,11 +359,13 @@ class Stroll {
         var hereX = x;
         var hereY = y;
         var half = mWidth / 2;
-        var lanterns = LANTERNS.size();
+        var lights = LANTERNS;
+        var stars = STARS;
+        var lanterns = lights.size();
         var count = things.size();
         for (var k = 0; k < count; k++) {
             var i = things[k];
-            var at = i < lanterns ? LANTERNS[i] : STARS[i - lanterns];
+            var at = i < lanterns ? lights[i] : stars[i - lanterns];
             var dx = at[0] - hereX;
             var dy = at[1] - hereY;
             var ahead = dx * s + dy * c;

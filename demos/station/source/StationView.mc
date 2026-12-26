@@ -139,12 +139,17 @@ class StationView extends WatchUi.WatchFace {
         dc.drawCircle(mStarX, mStarY, mStarSize * 0.66);
 
         dc.setColor(IVORY, Graphics.COLOR_TRANSPARENT);
-        for (var i = 0; i < mTicks.size(); i++) {
-            dc.fillPolygon(mTicks[i]);
+        var ticks = mTicks;
+        var count = ticks.size();
+        for (var i = 0; i < count; i++) {
+            dc.fillPolygon(ticks[i]);
         }
-        for (var i = 0; i < mFacets.size(); i++) {
-            dc.setColor(mFacetColors[i], Graphics.COLOR_TRANSPARENT);
-            dc.fillPolygon(mFacets[i]);
+        var facets = mFacets;
+        var colors = mFacetColors;
+        count = facets.size();
+        for (var i = 0; i < count; i++) {
+            dc.setColor(colors[i], Graphics.COLOR_TRANSPARENT);
+            dc.fillPolygon(facets[i]);
         }
     }
 

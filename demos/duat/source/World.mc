@@ -430,7 +430,9 @@ class World {
 
     function visibleRooms() {
         var seen = mRoomSeen;
-        for (var r = 0; r < mNRooms; r++) { seen[r] = false; }
+        var rooms = mNRooms;
+        var doors = mNDoors;
+        for (var r = 0; r < rooms; r++) { seen[r] = false; }
         mNVis = 0;
         var ra = mDRoomA;
         var rb = mDRoomB;
@@ -440,14 +442,14 @@ class World {
             seeRoom(here);
         } else {
             var d = mGrid[cell] - DOOR0;
-            if (d >= 0 && d < mNDoors) {
+            if (d >= 0 && d < doors) {
                 seeRoom(ra[d]);
                 seeRoom(rb[d]);
             }
         }
         var op = mDOpen;
         for (var pass = 0; pass < 3; pass++) {
-            for (var d = 0; d < mNDoors; d++) {
+            for (var d = 0; d < doors; d++) {
                 var a = ra[d];
                 var b = rb[d];
                 if (seen[a] != seen[b] && op[d] > 0.0) { seeRoom(seen[a] ? b : a); }

@@ -28,6 +28,27 @@ The app starts in a demo walk that times each column width in turn, which takes 
 
 To see how it works, run `mj web demos/raycrawl out/raycrawl.html --build --debug` and open DevTools. The **Rays** tab ([`devtools.js`](devtools.js)) shows the maze from above with every ray of the frame and the wall it hits. One ray is yellow, with the column and the slice of wall picture it leads to.
 
+## The same pictures for less work
+
+[`source-fast/FastRayCrawl.mc`](source-fast/FastRayCrawl.mc) is an example of hand-tuning. It replaces only `onUpdate`, and every frame looks the same as the original's. Read the two side by side. `mj` predicts these times for release builds on the fēnix 9 Pro 51 mm, firmware 8.26, over the first 400 frames of the demo walk. **They haven't been checked on the watch.** Each row keeps the changes above it:
+
+| Change | ms per frame |
+| --- | --- |
+| `source/RayCrawl.mc` | 71.4 |
+| Read `mCols`, `mCam` and both texture lists into locals before the loop | 67.8 |
+| Write `:bitmapY` and `:bitmapHeight` only when they change | 66.8 |
+| Work out the eye's cell and its distance to the cell's sides once, not for every column | 65.3 |
+| Step one map index instead of `my * MW + mx`, and finish the wall in the branch that hit it, so nothing asks again which side it was | 56.8 |
+
+`mj prof demos/raycrawl "wait 1s" --frames 30` suggests the first two. The last one needs a person: it only works because the map has a wall all round, so every ray ends.
+
+```sh
+mj build demos/raycrawl --release --jungle demos/raycrawl/fast.jungle --out out/raycrawl-fast.prg
+mj perf out/raycrawl-fast.prg "wait 3s"
+```
+
+The original stays as it is because its watch timings are the reference for `mj`'s.
+
 ## How it compares with the watch
 
 MJ Probe runs the same benchmark on the watch (`raycrawl` in [`src/lab/benches.ts`](../../src/lab/benches.ts)). The watch's frame time at each column width, next to mj's prediction, is in [WATCH-PERF.md](../../WATCH-PERF.md) (search for "RayCrawl").
