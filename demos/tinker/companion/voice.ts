@@ -19,6 +19,9 @@ export type Said = string | number | { seconds: number } | { clock: number };
 
 export class Unsaid extends Error {}
 
+export const MOST_SENTENCES = 40, MOST_IN_SENTENCE = 100;
+export const isSentence = (text: string): boolean => !KNOWN.has(text) && /\s\S|[.!?]$/.test(text.trim());
+
 export const unknownWord = (word: string): string | null => (KNOWN.has(word) ? null : `speak() doesn't know "${word}". It knows numbers and ${Object.values(WORDS).slice(1).flat().map((w) => `"${w}"`).join(", ")}`);
 
 const below = (n: number): string[] => {
@@ -46,7 +49,9 @@ function clock(at: number): string[] {
   return [NUMBERS[h]!, ...(m === 0 ? ["o'clock"] : m < 10 ? ["oh", NUMBERS[m]!] : below(m))];
 }
 
-export function spoken(values: readonly Said[]): string[] {
+export function spoken(values: readonly Said[], sentencesInApp: readonly string[] = []): string[] {
+  const [only] = values;
+  if (typeof only === "string" && values.length === 1 && sentencesInApp.includes(only)) return [only];
   const out = values.flatMap((v) => {
     if (typeof v === "number") return number(v);
     if (typeof v === "string") {

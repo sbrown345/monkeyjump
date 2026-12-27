@@ -1,5 +1,5 @@
 import { CONSTANTS, EVENT_TYPES, EVENTS, type EventName, LANGUAGE, MANY, type Native, ONE, type Op, OPS, PRELUDE, T, TESTING } from "./api.ts";
-import { unknownWord } from "./voice.ts";
+import { isSentence, MOST_IN_SENTENCE, MOST_SENTENCES, unknownWord } from "./voice.ts";
 import { type Expr, type Fn, parse, type Pattern, ScriptError, type Stmt } from "./parse.ts";
 
 export type Constant = number | string | boolean | null | Constant[] | { f: number };
@@ -17,6 +17,7 @@ export interface Program {
   on: Partial<Record<EventName, number>>;
   // It calls speak(), so the watch offers a switch for the voice as it opens.
   speaks?: true;
+  sentences?: string[];
 }
 
 export interface Compiled { program: Program; lines: number[]; listing: string[]; about: string; globals: [from: number, to: number] }
@@ -577,6 +578,7 @@ class Compiler {
   }
 
   private speaks = false;
+  private sentences = new Set<string>();
   private literal(e: Expr): number | undefined {
     switch (e.kind) {
       case "number": return e.value;
@@ -1103,6 +1105,13 @@ class Compiler {
     if (native.name === "parseInt" && args[1] && this.literal(args[1]) !== 10) this.fail("parseInt() only reads base 10 here", e);
     if (["String", "Number", "parseInt"].includes(native.name)) args.splice(1);
     if (native.name === "speak" || native.name === "hear") for (const a of args) {
+      if (a.kind === "string" && isSentence(a.value)) {
+        if (args.length > 1) this.fail(`a sentence of your own has to be the only part of ${native.name}()`, a);
+        if (a.value.length > MOST_IN_SENTENCE) this.fail(`speak() takes a sentence of ${MOST_IN_SENTENCE} characters at most`, a);
+        if (native.name === "speak") this.sentences.add(a.value);
+        if (this.sentences.size > MOST_SENTENCES) this.fail(`an app has ${MOST_SENTENCES} sentences of its own at most`, a);
+        continue;
+      }
       const wrong = a.kind === "string" && unknownWord(a.value);
       if (wrong) this.fail(wrong, a);
     }
@@ -1402,7 +1411,7 @@ class Compiler {
     if (index > MAX_SECOND || code.length > MAX_SECOND) this.fail(`this program is too big: it needs ${code.length} instructions and ${index} values, and the most is ${MAX_SECOND} of each`);
     const name = this.about.name ?? fallbackName, icon = this.about.icon ?? DEFAULT_ICON;
     const width = Math.max(...icon.map((row) => row.length));
-    const program: Program = { v: LANGUAGE, id: idFor(name), name, color: this.about.color ?? DEFAULT_COLOR, icon: [width, ...icon.map((row) => [...row.padEnd(width, ".")].reduce((bits, c) => bits * 2 + (c === "." || c === " " ? 0 : 1), 0))], code, slots, size: index, fns, on, ...(this.speaks && { speaks: true as const }) };
+    const program: Program = { v: LANGUAGE, id: idFor(name), name, color: this.about.color ?? DEFAULT_COLOR, icon: [width, ...icon.map((row) => [...row.padEnd(width, ".")].reduce((bits, c) => bits * 2 + (c === "." || c === " " ? 0 : 1), 0))], code, slots, size: index, fns, on, ...(this.speaks && { speaks: true as const }), ...(this.sentences.size && { sentences: [...this.sentences] }) };
     return { program, lines: this.code.map((i) => i.line), listing, about: this.about.about ?? "", globals };
   }
 

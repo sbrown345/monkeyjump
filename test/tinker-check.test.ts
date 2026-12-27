@@ -248,6 +248,17 @@ test("It says another", () => { press("Next"); hear("round", 2); });`);
     expect(() => compile(`speak("abracadabra");`)).toThrow(`speak() doesn't know "abracadabra"`);
     expect(mistakes(check(`const words = ["go", "abracadabra"]; function draw() { buttons(["A"], () => speak(words[1])); } test("a", () => { press("A"); see("A"); });`))).toContain("abracadabra");
     expect(compile(`speak("go");`).program.speaks).toBe(true);
+    expect(compile(`speak("go");`).program).not.toHaveProperty("sentences");
+  });
+
+  test("speak() takes a sentence written out in it, which the program lists to be recorded", () => {
+    const app = `function draw() { buttons(["Tea", "Twice"], (i) => { if (i) speak("Bingo!"); else speak("The tea is ready."); }); }`;
+    const said = `${app} test("Tea", () => { press("Tea"); hear("The tea is ready."); });`;
+    expect(compile(app).program.sentences).toEqual(["Bingo!", "The tea is ready."]);
+    expect(mistakes(check(said))).toBe("");
+    expect(() => compile(`speak("The tea is ready", 3);`)).toThrow("has to be the only part of speak()");
+    expect(() => compile(`speak("${"tea ".repeat(30)}");`)).toThrow("100 characters");
+    expect(mistakes(check(`let a = "The tea"; function draw() { buttons(["A"], () => speak(a + " is ready.")); } test("a", () => { press("A"); see("A"); });`))).toContain("write the whole sentence out");
     expect(compile(`beep(1);`).program).not.toHaveProperty("speaks");
   });
 
