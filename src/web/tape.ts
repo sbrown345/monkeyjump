@@ -293,12 +293,14 @@ export class Deck {
 
   private connect(sim: Simulator, options: PhoneOptions | null) {
     const live = this.hooks.fetch ? !!options?.live : this.replaying && !!options?.live;
-    sim.phone = options && new Phone({ ...options, live, fetch: (req, reply) => {
-      const id = this.asks++;
-      this.asked.set(id, { req, reply });
-      if (!this.replaying) this.fetch(id, req);
-    } });
+    sim.phone = options && new Phone({ ...options, live, fetch: this.ask });
   }
+
+  private ask: NonNullable<PhoneOptions["fetch"]> = (req, reply) => {
+    const id = this.asks++;
+    this.asked.set(id, { req, reply });
+    if (!this.replaying) this.fetch(id, req);
+  };
 
   private together() { for (const { sim } of this.watches) sim.group = this.watches.length > 1 ? this.sims : null; }
 
@@ -382,6 +384,7 @@ export class Deck {
         if (!seat && sim.process === "app" && this.keep) {
           const anchors = new Anchors(), launches = this.tape.filter((e) => e[3] === "open");
           anchors.add(sim);
+          anchors.add(this.ask);
           this.opened = launches.length === 1 ? { sim, opening: this.tape.length, anchors } : null;
         }
         return started;
