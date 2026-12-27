@@ -145,6 +145,18 @@ describe("Tinker's own functions", () => {
     expect(sim.views.length).toBe(1);
   });
 
+  test("Back during a slow callback keeps what the callbacks before it changed, and nothing of its own", () => {
+    const source = `const my = keep({ n: 0, list: [] }), day = keepToday({ n: 0 }); console.log(my.n, my.list, day.n);
+      function onButton(name) {
+        if (name === "up") { my.n++; day.n++; my.list.push([my.n]); return; }
+        my.n = 100; my.list[0][0] = 100; my.list.push(100); day.n = 100;
+        for (let i = 0; i < 100000; i++) my.n = 100;
+      }`;
+    const watch = new Watch();
+    expect(watch.run(source, "press up; press up; press up; wait 500ms; press enter; wait 300ms; press back")).toEqual(["0  0"]);
+    expect(watch.run(source)).toEqual(["3 1,2,3 3"]);
+  });
+
   test("the first change after midnight counts for the new day", () => {
     const source = `const day = keepToday({ n: 0 }); console.log("start", day.n); function onButton() { day.n++; console.log("now", day.n); }`;
     const watch = new Watch();

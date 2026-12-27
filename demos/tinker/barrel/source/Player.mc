@@ -61,14 +61,16 @@ module Tinker {
 
         function stop() as Void {
             if (!mRunning) { return; }
-            if (error == null && !mVm.busy) {
+            if (error == null && mVm.busy) { saveKept(true); }
+            else if (error == null) {
                 var last = handlerOf(null, "onClose");
                 if (last != null) {
-                    begin(last, []);
+                    mNatives.keeper.turnDay();
+                    mVm.start(last, []);
                     mVm.run(SLICE);
                 }
                 if (mVm.error != null) { host.stopped(mVm.error as String, mVm.errorAt); }
-                else { saveKept(); }
+                else { saveKept(false); }
             }
             mRunning = false;
             mClock.stop();
@@ -115,8 +117,8 @@ module Tinker {
         function handler(name as String) as Func? { return handlerOf(mNatives.widgets.handlers(), name); }
         function alarmed(name as String) as Void { post(handlerOf(null, "onAlarm"), [name]); }
 
-        private function saveKept() as Boolean {
-            var wrong = mNatives.keeper.save();
+        private function saveKept(held as Boolean) as Boolean {
+            var wrong = mNatives.keeper.save(held);
             if (wrong != null) {
                 mVm.fail(wrong);
                 halt();
@@ -125,7 +127,7 @@ module Tinker {
         }
         function saveSoon() as Void {
             mSaving = false;
-            if (!mVm.busy && error == null) { saveKept(); }
+            if (!mVm.busy && error == null) { saveKept(false); }
         }
         function refresh(ms as Number) as Void {
             if (mRefreshing) { return; }
@@ -186,9 +188,12 @@ module Tinker {
             if (mNatives.widgets.closeScreen()) { WatchUi.requestUpdate(); } else { leave(); }
         }
 
-        private function begin(f as Func, args as Array) as Void {
-            mNatives.keeper.turnDay();
+        private function holdAndStart(f as Func, args as Array) as Number {
+            var keeper = mNatives.keeper, steps = 0;
+            keeper.turnDay();
+            if (mSaving) { steps = keeper.hold(); } else { keeper.letGo(); }
             mVm.start(f, args);
+            return steps;
         }
 
         function work() as Void {
@@ -198,7 +203,7 @@ module Tinker {
                     if (mWaiting.size() == 0) { break; }
                     var next = mWaiting[0] as Array;
                     mWaiting = mWaiting.slice(1, null);
-                    begin(next[0] as Func, next[1] as Array);
+                    steps -= holdAndStart(next[0] as Func, next[1] as Array);
                 }
                 if (!mVm.run(steps)) { break; }
                 if (mVm.error != null) { halt(); return; }
@@ -306,8 +311,9 @@ module Tinker {
             mRefreshing = false;
             var wide = dc.getWidth(), tall = dc.getHeight(), f = handler("draw");
             if (error == null && mRunning && !mVm.busy && f != null) {
+                mNatives.keeper.turnDay();
                 mNatives.startDrawing(dc);
-                begin(f, []);
+                mVm.start(f, []);
                 if (!mVm.run(mOld ? DRAW_STEPS / 2 : DRAW_STEPS)) { mVm.giveUp("draw() takes too long: work things out when something happens, and only draw them here"); }
                 mNatives.dc = null;
                 if (mVm.error != null) { halt(); }

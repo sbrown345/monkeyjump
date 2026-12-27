@@ -14,6 +14,7 @@ module Tinker {
         private var mToday as Dictionary?;
         private var mFresh as Dictionary?;
         private var mDay as Number = 0;
+        private var mHeld as Array?;
         // Name => the second it ends, since 1970.
         private var mAlarms as Dictionary = {};
         // Name => the number of the player's timer for it.
@@ -70,11 +71,19 @@ module Tinker {
 
         function busy() as Boolean { return mKept != null || mToday != null; }
 
+        function hold() as Number {
+            var now = [mKept, mDay, mToday], size = weigh(now, 2 * MOST_KEPT);
+            mHeld = size < 0 ? null : copyOf(now) as Array;
+            return size < 0 ? 0 : size * 3 / 4;
+        }
+        function letGo() as Void { mHeld = null; }
+
         // Returns what went wrong, or null.
-        function save() as String? {
-            var wrong = null as String?;
-            if (mKept != null) { wrong = write(KEEP, mKept); }
-            if (wrong == null && mToday != null) { wrong = write(TODAY, { "day" => mDay, "value" => mToday }); }
+        function save(held as Boolean) as String? {
+            var wrong = null as String?, all = held ? mHeld : [mKept, mDay, mToday];
+            if (all == null) { return null; }
+            if (all[0] != null) { wrong = write(KEEP, all[0]); }
+            if (wrong == null && all[2] != null) { wrong = write(TODAY, { "day" => all[1], "value" => all[2] }); }
             return wrong == null ? null : "keep(): " + wrong;
         }
         private function write(key as String, value as Object?) as String? { return alike(value, host().load(key), 8) ? null : host().save(key, value); }
