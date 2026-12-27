@@ -156,6 +156,17 @@ export function differsOnlyInNanSign(garmin: string, mj: string): boolean {
   return garmin !== mj && /-nan/i.test(garmin) && !/-nan/i.test(mj) && plain(garmin) === plain(mj);
 }
 
+// The simulator ends its output with Error:, Details:, Stack: and a line per call. An app can print lines like the first two by itself.
+export function withoutCrashReport(garmin: string[]): string[] {
+  let end = garmin.length;
+  const before = (line: RegExp) => line.test(garmin[end - 1] ?? "") && end-- > 0;
+  while (before(/^(\s*|Encountered an app crash.*)$/));
+  while (before(/^  - /));
+  if (!before(/^Stack:/)) return garmin;
+  before(/^Details:/);
+  return /^Error: /.test(garmin[end - 1] ?? "") ? garmin.slice(0, end) : garmin;
+}
+
 export async function diffWithGarmin(prg: string, o: { device: string; secs: number; garminFrom?: string; script?: string }) {
   let garmin: string[];
   if (o.garminFrom) {
@@ -174,8 +185,7 @@ export async function diffWithGarmin(prg: string, o: { device: string; secs: num
   else s.sim.runFor(o.secs * 1000);
   const { log, crash } = s.sim, oLines = log.map((l) => l.text);
   if (crash) oLines.splice(oLines.length - 1 - crash.stack.length, Infinity, `Error: ${crash.kind}`);
-  const garminCrashAt = garmin.findLastIndex((l) => l.startsWith("Error: "));
-  const gLines = garmin.filter((l, i) => !(l.startsWith("Encountered an app crash") || (garminCrashAt >= 0 && i > garminCrashAt && /^(Stack:|  - |Details:)/.test(l))));
+  const gLines = withoutCrashReport(garmin);
   const n = Math.min(gLines.length, oLines.length);
   const diffs: string[] = [];
   let knownN = 0;

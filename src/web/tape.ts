@@ -293,6 +293,7 @@ export class Deck {
 
   private connect(sim: Simulator, options: PhoneOptions | null) {
     const live = this.hooks.fetch ? !!options?.live : this.replaying && !!options?.live;
+    if (sim.phone && !options) sim.phoneDrops++;
     sim.phone = options && new Phone({ ...options, live, fetch: this.ask });
   }
 

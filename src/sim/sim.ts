@@ -244,6 +244,7 @@ export class Simulator implements SimHost {
   storageFile?: string;
   phone: Phone | null = null;
   private parkedPhone: Phone | null = null;
+  phoneDrops = 0;
   lte: { net: Phone; state: "standby" | "searching" | "connected"; lastUseUs: number; onUpdate: Value } | null = null;
   micFile?: string;
   private wallStartMs: number | null = null;
@@ -1382,6 +1383,10 @@ export class Simulator implements SimHost {
     this.saveStorage();
   }
 
+  finishExit() {
+    if (this.exiting && !this.crash) this.stopApp();
+  }
+
   // Opening another app on the fenix 9 Pro keeps this one suspended (MJ Hold,
   // probe build f51d88cf3d): its view gets onHide and no onStop, its timers
   // keep firing but onUpdate doesn't run, and coming back the same instance
@@ -1614,7 +1619,7 @@ export class Simulator implements SimHost {
     let guard = 0;
     while (!this.crash && !this.exited) {
       if (this.exiting) {
-        this.stopApp();
+        this.finishExit();
         break;
       }
       if (stop?.()) break;
@@ -1704,7 +1709,10 @@ export class Simulator implements SimHost {
 
   // The watch has no event for this: an app sees it only in phoneConnected.
   setPhone(on: boolean): boolean {
-    if (!on && this.phone) [this.parkedPhone, this.phone] = [this.phone, null];
+    if (!on && this.phone) {
+      [this.parkedPhone, this.phone] = [this.phone, null];
+      this.phoneDrops++;
+    }
     else if (on && !this.phone) {
       if (!this.parkedPhone) throw new Error("phone on: this run has no phone; start it with --phone or --web");
       [this.phone, this.parkedPhone] = [this.parkedPhone, null];

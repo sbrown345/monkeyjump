@@ -181,6 +181,7 @@ interface Pending {
   cancelled: boolean;
   // Gone before the reply: the request fails as if it never had a phone.
   via?: "phone" | "lte";
+  drops?: number;
 }
 
 type Decode = (body: Uint8Array, contentType: string, status: number) => Outcome;
@@ -256,8 +257,8 @@ export function installCommunications(vm: VM, sim: Simulator) {
   const lteSearch = sim.keep({ run: 0 });
   const companion = sim.keep({ cb: null as Value, waiting: [] as Value[] });
   sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauth.cb, companion.cb, sim.lte?.onUpdate ?? null]);
-  const lostWithPhone = (what: string) => {
-    if (sim.phone) return false;
+  const lostWithPhone = (what: string, drops: number) => {
+    if (sim.phoneDrops === drops) return false;
     sim.warn("web", `${what} was on its way when the phone disconnected, so it is lost`);
     return true;
   };
@@ -273,9 +274,9 @@ export function installCommunications(vm: VM, sim: Simulator) {
   sim.sendFromPhone = (json) => {
     if (!sim.phone) throw new Error("no phone is connected, so its app can't send a message: start with --phone or --web routes.json");
     if (!sim.hasPermission("Communications")) throw new Error("this app doesn't have the Communications permission, so a phone app can't send it messages");
-    const data = jsonToMonkey(parseJson(json), "classic");
+    const data = jsonToMonkey(parseJson(json), "classic"), drops = sim.phoneDrops;
     sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, json.length, 0) / 2, "phone message", () => {
-      if (lostWithPhone("a message from the phone app")) return;
+      if (lostWithPhone("a message from the phone app", drops)) return;
       if (companion.cb === null) companion.waiting.push(data);
       else deliverMessage(data);
     }, data);
@@ -295,7 +296,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
     if (!p.cancelled) pending.add(p);
     sim.schedule(sim.clock + delayUs, "web response", () => {
       if (p.cancelled) return;
-      deliver(p, p.via === "phone" && !sim.phone ? { code: ERR.NO_PHONE, data: null } : o());
+      deliver(p, p.via === "phone" && p.drops !== sim.phoneDrops ? { code: ERR.NO_PHONE, data: null } : o());
     }, null, p);
   };
   // Which link a request goes over: the phone when one is connected, else
@@ -352,7 +353,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
   };
 
   const send = (l: Link, op: string, req: HttpRequest, asked: Pick<Pending, "cb" | "ctx">, decode: Decode) => {
-    const p: Pending = { ...asked, cancelled: false, via: l.via };
+    const p: Pending = { ...asked, cancelled: false, via: l.via, drops: sim.phoneDrops };
     pending.add(p);
     l.net.send(req, (res) => {
       const bytes = (req.body?.length ?? 0) + (res.ok ? res.body.length : 0);
@@ -595,9 +596,9 @@ export function installCommunications(vm: VM, sim: Simulator) {
         sim.warn("web", `makeOAuthRequest ${url}: the phone would show a sign-in page. Nothing comes back unless the --web file has an "oauth" object (the values the result page carries).`);
         return null;
       }
-      const keys = a[4];
+      const keys = a[4], drops = sim.phoneDrops;
       sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "oauth", () => {
-        if (lostWithPhone("the answer to makeOAuthRequest") || oauth.cb === null) return;
+        if (lostWithPhone("the answer to makeOAuthRequest", drops) || oauth.cb === null) return;
         const data = new MDict();
         if (keys instanceof MDict) for (const [from, to] of keys.entries()) {
           const v = answer[paramText(from)];
@@ -636,10 +637,10 @@ export function installCommunications(vm: VM, sim: Simulator) {
       }
       if (!sim.onTransmit) warnOnce("transmit", "transmit: the message goes to the phone and onComplete runs; no companion app reads it in this run");
       record("transmit", "", 0, 0, "phone");
-      const text = messageJson(a[0] ?? null);
+      const text = messageJson(a[0] ?? null), drops = sim.phoneDrops;
       sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "transmit", () => {
-        const heard = sim.phone ? "onComplete" : "onError";
-        if (sim.phone) sim.onTransmit?.(text);
+        const arrived = sim.phoneDrops === drops, heard = arrived ? "onComplete" : "onError";
+        if (arrived) sim.onTransmit?.(text);
         if (listener instanceof MObj) sim.callback(heard, () => sim.invoke(listener, heard, []));
       }, listener);
       return null;

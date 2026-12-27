@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { buildCold } from "../src/build/build.ts";
+import { buildCold, findJungle } from "../src/build/build.ts";
 import { ensureDevKey, keySigner } from "../src/build/keys.ts";
 import { lint } from "../src/lint/lint.ts";
 import { parsePrg, signerOf } from "../src/prg/reader.ts";
@@ -125,3 +125,15 @@ test("a build for a watch the manifest lacks takes that watch's own resources, f
     rmSync(dir, { recursive: true, force: true });
   }
 }, 120_000);
+
+test("a build doesn't take the jungle of a --try build that is running in the same folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-jungle-"));
+  try {
+    for (const name of [".mj-try-a1d5f58b.jungle", "custom.jungle"]) writeFileSync(join(dir, name), "");
+    expect(findJungle(dir)).toBe(join(dir, "custom.jungle"));
+    rmSync(join(dir, "custom.jungle"));
+    expect(() => findJungle(dir)).toThrow("no .jungle file");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

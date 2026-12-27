@@ -67,6 +67,19 @@ test("a message is in the recording, so a page can go back past it", () => {
   expect(deck.sim(0)!.frameCount).toBe(frames);
 });
 
+test("a page whose phone goes away and comes back loses the message that was on its way", () => {
+  for (const drop of [false, true]) {
+    const session = new Session(sharedPrg("demos/tinker"), { logFile: false }), deck = new Deck(launcher(unpackApp(packed(session)), mkdtempSync(join(tmp, "fonts-")), writeFileSync));
+    deck.act(0, "open", { epochS: 1_790_000_000, timezone: "UTC", randomSeed: 7 });
+    deck.act(0, "phone", phone);
+    deck.act(0, "start");
+    deck.act(0, "message", JSON.stringify({ do: "list" }));
+    if (drop) for (const now of [null, phone]) deck.act(0, "phone", now);
+    deck.run(0, 3_000_000);
+    expect(deck.sim(0)!.warnings.some((w) => w.text.includes("so it is lost"))).toBe(drop);
+  }
+});
+
 test("the companion goes in the page, and only for an app that listens to its phone", async () => {
   const { companion, ...page } = readSettings(join(TINKER, "web.json"));
   const out = join(tmp, "tinker.html"), sim = new Session(sharedPrg("demos/tinker"), { logFile: false }).start().sim;

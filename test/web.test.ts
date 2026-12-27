@@ -155,6 +155,8 @@ class TalkView extends WatchUi.View {
         Communications.registerForPhoneAppMessages(null);
     }
     function send() as Void { Communications.transmit("hi", null, new Sent()); }
+    function ask() as Void { Communications.makeWebRequest("https://talk.test/ask", null, {}, method(:onCode)); }
+    function onCode(code as Number, data as Dictionary or String or Null) as Void { System.println("code " + code); }
     function hearAll() as Void { Communications.registerForPhoneAppMessages(method(:onMessage)); }
     function onMessage(msg as Communications.PhoneAppMessage) as Void { System.println("heard " + msg.data); }
     function signIn() as Void {
@@ -206,7 +208,13 @@ class TalkView extends WatchUi.View {
     const hearing = talk("call view.hearAll; message 1; phone off; wait 3s; phone on; message 2; wait 3s");
     expect(hearing.said).toEqual(["heard 2"]);
     expect(hearing.s.sim.warnings.some((w) => w.text.includes("lost"))).toBe(true);
+    const back = talk("call view.hearAll; message 1; call view.send; phone off; wait 1ms; phone on; wait 3s");
+    expect(back.said).toEqual(["failed"]);
+    expect(back.sent).toEqual([]);
     const phone = { routes: [], oauth: { code: "abc" } };
+    expect(talk("call view.signIn; phone off; phone on; wait 3s", { phone }).said).toEqual([]);
+    expect(talk("call view.ask; phone off; phone on; wait 3s", { phone: { routes: [{ url: "*", json: {} }] } }).said).toEqual(["code -104"]);
+    expect(talk("call view.ask; wait 3s", { phone: { routes: [{ url: "*", json: {} }] } }).said).toEqual(["code 200"]);
     expect(talk("call view.signIn; phone off; wait 3s", { phone }).said).toEqual([]);
     expect(talk("call view.signIn; wait 3s", { phone }).said).toEqual(["signed in"]);
   });

@@ -7,7 +7,7 @@ import { BENCHES } from "../src/lab/benches.ts";
 import { benchSources, ROOT } from "../src/probe/gen.ts";
 import { Session } from "../src/session.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
-import { differsOnlyInNanSign, diffWithGarmin } from "../src/tools/diff.ts";
+import { differsOnlyInNanSign, diffWithGarmin, withoutCrashReport } from "../src/tools/diff.ts";
 import { expectedLine } from "../src/tools/fuzzwatch.ts";
 import { mustFinish } from "../src/tools/probe.ts";
 import { sharedPrg } from "./fixtures.ts";
@@ -62,6 +62,14 @@ test("mj diff compares app lines that look like a crash report, and leaves a rea
     rmSync(dir, { recursive: true, force: true });
   }
 }, 60_000);
+
+test("mj diff takes only a crash report at the very end for one", () => {
+  const app = ["Error: retry", "Details: offline"], report = ["Details: Failed invoking <symbol>", "Stack: ", "  - onUpdate() at A.mc:22 0x1000007a ", "Encountered an app crash."];
+  for (const printed of [app, [...app, "done"], [...app, "Stack: 3", "done"], []]) {
+    expect(withoutCrashReport(printed)).toEqual(printed);
+    expect(withoutCrashReport([...printed, "Error: Unhandled Exception", ...report])).toEqual([...printed, "Error: Unhandled Exception"]);
+  }
+});
 
 test("the watch stage expects the watch's own line, then mj's where the watch is known to differ, then Garmin's", () => {
   const cal = { skip: [], garmin: { 1: "1 Float -nan", 2: "2 Number -2147483648", 3: "3 Number 7", 4: "4 Number 7" }, ours: { 1: "1 Float nan", 2: "2 Number 0", 3: "3 Number 8", 4: "4 Number 7" }, known: [2] };

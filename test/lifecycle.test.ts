@@ -72,3 +72,10 @@ test("System.exit() ends the app from any callback: only onStop runs after it, a
   for (const [i, from] of whole.entries()) expect(said(`exit in ${from}`, "wait 1s")).toEqual([...whole.slice(0, i + 1), "onStop"]);
   expect(said("exit after push", "wait 2s")).toEqual([...whole, "exit", "onStop"]);
 }, 60_000);
+
+test("System.exit() in a method the script calls closes the app before the next step", () => {
+  const s = new Session(sharedPrg("fixtures/cases")).start();
+  s.run("wait 100ms; call view.pushAndExit");
+  expect(s.sim.log.at(-1)!.text).toBe("onStop");
+  expect(s.step("open")).toMatchObject({ launch: 2, crashed: null });
+}, 60_000);

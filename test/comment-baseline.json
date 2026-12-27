@@ -270,7 +270,7 @@
     "src/sim/sound.ts": 3,
     "src/sim/watch.ts": 2,
     "src/tools/demo.ts": 1,
-    "src/tools/diff.ts": 8,
+    "src/tools/diff.ts": 9,
     "src/tools/fuzz.ts": 20,
     "src/tools/fuzzapp.ts": 6,
     "src/tools/fuzzgrids.ts": 3,

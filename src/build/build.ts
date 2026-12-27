@@ -40,10 +40,12 @@ export interface BuildOptions {
   tryDevice?: boolean;
 }
 
+const TRY_PREFIX = ".mj-try-";
+
 export function findJungle(dir: string): string {
   const j = join(dir, "monkey.jungle");
   if (existsSync(j)) return j;
-  const any = readdirSync(dir).find((f) => f.endsWith(".jungle"));
+  const any = readdirSync(dir).find((f) => f.endsWith(".jungle") && !f.startsWith(TRY_PREFIX));
   if (!any) throw new Error(`no .jungle file in ${dir}`);
   return join(dir, any);
 }
@@ -81,7 +83,7 @@ function tryOverlay(dir: string, jungle: string, device: string): { jungle: stri
   if (new RegExp(`<iq:product\\b[^>]*\\bid=["']${device}["']`).test(xml)) return null;
   const patchedXml = xml.replace(/<\/iq:products>/, `            <iq:product id="${device}"/>\n        </iq:products>`);
   // Beside the app's own jungle, because monkeyc looks for source, resources and resources-<device> from the jungle's folder and drops spaces from a path written in it.
-  const at = dirname(jungle), name = `.mj-try-${crypto.randomUUID().slice(0, 8)}`;
+  const at = dirname(jungle), name = `${TRY_PREFIX}${crypto.randomUUID().slice(0, 8)}`;
   const tryManifest = join(at, `${name}.xml`), tryJungle = join(at, `${name}.jungle`);
   const cleanup = () => { for (const f of [tryManifest, tryJungle]) rmSync(f, { force: true }); };
   const withoutManifest = readFileSync(jungle, "utf8").replace(/^\s*project\.manifest\s*=.*$/m, "");

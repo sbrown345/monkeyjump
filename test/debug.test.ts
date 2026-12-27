@@ -226,6 +226,12 @@ test("set changes what the app saved, under the key the app reads", () => {
   expect(s.step('inspect storage["k"]')).toBe("99");
   expect(() => s.step("set storage[:frames] 1")).toThrow("can't be a key");
   expect(() => s.step('set storage["k"] [:frames]')).toThrow("can't be saved");
+  const before = readFileSync(file, "utf8");
+  for (const index of ["1,2", "true", "9007199254740993l", '"k",1']) expect(() => s.step(`set storage[${index}] 7`)).toThrow("isn't one index");
+  expect(readFileSync(file, "utf8")).toBe(before);
+  expect(() => s.step("storage delete k extra")).toThrow('doesn\'t take "extra"');
+  expect(s.step("storage k")).toBe("99");
+  expect(s.step("storage delete k")).toEqual({ delete: "k" });
 }, 60_000);
 
 test("a Long typed in full keeps every digit", () => {

@@ -386,6 +386,7 @@ export class Session {
 
   start() {
     this.act("start");
+    this.sim.finishExit();
     for (const p of this.peers) p.start();
     return this;
   }
@@ -524,6 +525,7 @@ export class Session {
     const [cmd, duration] = step.split(/\s+/) as [string, string?];
     this.replayAs = JOURNALED.has(cmd) ? step : cmd === "overdraw" ? `wait ${duration ?? "1s"}` : null;
     const out = this.exec(step);
+    this.sim.finishExit();
     if (this.replayAs) this.journal.push(this.replayAs);
     this.replayAs = null;
     return out;
@@ -533,7 +535,8 @@ export class Session {
     const sim = this.sim;
     const [cmd, ...a] = step.split(/\s+/);
     const rest = step.slice(cmd!.length).trim();
-    const extra = a.slice((cmd === "storage" && !/^(set|delete)$/.test(a[0] ?? "") ? 1 : MOST_WORDS[cmd!]) ?? a.length);
+    const most = cmd === "storage" ? (a[0] === "set" ? undefined : a[0] === "delete" ? 2 : 1) : MOST_WORDS[cmd!];
+    const extra = a.slice(most ?? a.length);
     if (extra.length) throw new Error(`${cmd}: doesn't take "${extra.join(" ")}" (in the step "${step}")`);
     switch (cmd) {
       case "wait":

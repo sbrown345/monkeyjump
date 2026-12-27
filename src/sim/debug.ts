@@ -232,7 +232,7 @@ export function resolvePath(sim: Simulator, path: string, scope?: Map<string, Va
   let rest = path.trim().slice(root.length);
   let at = root;
   while (rest) {
-    const s = /^\.([A-Za-z_]\w*)|^\[\s*(-?\d+|"(?:[^"\\]|\\.)*"|:[A-Za-z_]\w*)\s*\]/.exec(rest);
+    const s = STEP.exec(rest);
     if (!s) throw new Error(`bad path "${path}" at "${rest}": use .field or [index]`);
     rest = rest.slice(s[0].length);
     if (v === null) throw new Error(`${at} is null`);
@@ -254,6 +254,8 @@ export function resolvePath(sim: Simulator, path: string, scope?: Map<string, Va
   return v;
 }
 
+const INDEX = String.raw`-?\d+|"(?:[^"\\]|\\.)*"|:[A-Za-z_]\w*`;
+const STEP = new RegExp(String.raw`^\.([A-Za-z_]\w*)|^\[\s*(${INDEX})\s*\]`), ONE_INDEX = new RegExp(`^(?:${INDEX})$`);
 const isSaved = (sim: Simulator, path: string) => /^storage\b/.test(path) && sim.vm.member(sim.vm.globals, sim.vm.idOf("storage")) === undefined;
 const isLiteral = (v: Value): boolean => (Array.isArray(v) ? v.every(isLiteral) : !(v instanceof MSym));
 
@@ -287,6 +289,7 @@ export function setPath(sim: Simulator, path: string, valueText: string): string
     if (saved) sim.saveStorage();
     return `${m[1]}[*] = ${render(vm, value, 0)} (${parent.length} elements)`;
   } else {
+    if (!ONE_INDEX.test(m[3]!)) throw new Error(`set: [${m[3]}] in "${path}" isn't one index: use a whole Number, a "text" or a :symbol`);
     const key = parseValues(vm, m[3]!)[0] ?? null;
     if (saved && m[1] === "storage") sim.storage.set(savedAs(sim, key), value);
     else if (parent instanceof MDict) parent.put(key, value);
