@@ -80,6 +80,23 @@ test("mj new --type datafield runs 1 Hz compute, timer steps, and --activity CSV
   expect(sGpx.sim.watch.heartRate).toBe(160);
 }, 60_000);
 
+test("a lap or a pause between two seconds keeps the activity's time and distance", () => {
+  const dir = join(tmp, "laps");
+  newApp(dir, { name: "LapTest", type: "datafield", devices: [DEFAULT_DEVICE] });
+  const { prg } = buildCold(dir);
+  const activityAfter = (script: string) => {
+    const s = new Session(prg!).start();
+    s.run(`timer start; state speed 3; ${script}`);
+    return s.sim.activity;
+  };
+  const lapped = activityAfter("wait 850ms; timer lap; wait 950ms; timer lap; wait 950ms; timer lap; wait 1250ms");
+  expect(lapped.timerMs).toBeGreaterThan(2900);
+  expect(lapped.distanceM).toBeCloseTo((3 * lapped.timerMs) / 1000, 3);
+  const paused = activityAfter("wait 850ms; timer pause; wait 5s; timer resume; wait 850ms; timer pause");
+  expect(Math.abs(paused.timerMs - 1700)).toBeLessThan(300);
+  expect(Math.abs(paused.elapsedMs - 6700)).toBeLessThan(300);
+}, 60_000);
+
 test("mj new --type glance builds and runs glance and background service", () => {
   const dir = join(tmp, "gl");
   newApp(dir, { name: "GlanceTest", type: "glance", devices: [DEFAULT_DEVICE] });

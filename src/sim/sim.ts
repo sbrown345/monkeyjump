@@ -1011,6 +1011,13 @@ export class Simulator implements SimHost {
   private dataFieldTick() {
     this.dfTickArmed = false;
     if (this.exited || this.crash || !this.shown || !this.isDataField(this.shown)) return;
+    this.advanceActivity();
+    this.runDataFieldCompute(this.shown);
+    this.requestUpdate("datafield tick");
+    this.armDataFieldTick();
+  }
+
+  private advanceActivity() {
     const dtUs = Math.max(0, this.clock - this.activity.lastTickUs);
     this.activity.lastTickUs = this.clock;
     const dtMs = dtUs / 1000;
@@ -1022,9 +1029,6 @@ export class Simulator implements SimHost {
     } else if (this.activity.state === "paused") {
       this.activity.elapsedMs += dtMs;
     }
-    this.runDataFieldCompute(this.shown);
-    this.requestUpdate("datafield tick");
-    this.armDataFieldTick();
   }
 
   playActivity(samples: ActivitySample[]) {
@@ -1034,7 +1038,7 @@ export class Simulator implements SimHost {
 
   activityTimer(action: "start" | "pause" | "resume" | "stop" | "lap" | "reset") {
     const top = this.shown ?? this.views[this.views.length - 1]?.view;
-    this.activity.lastTickUs = this.clock;
+    this.advanceActivity();
     const cbMap: Record<typeof action, string> = {
       start: "onTimerStart",
       pause: "onTimerPause",
