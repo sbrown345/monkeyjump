@@ -284,6 +284,7 @@ const entryIn = (dir: Listing, upperName: string) => dir.ok ? dir.entries?.find(
 const pushHistory = z.array(z.object({
   prg: z.string(), label: z.string().nullable(), bytes: z.number(), at: z.string(), logBytes: z.number().nullable(),
   appId: z.string().nullable().optional(), signer: z.string().nullable().optional(),
+  replaced: z.boolean().optional(),
 }));
 type Push = z.infer<typeof pushHistory>[number];
 
@@ -312,9 +313,19 @@ function readPushes(): Push[] {
   return existsSync(PUSHES) ? pushHistory.parse(JSON.parse(readFileSync(PUSHES, "utf8"))) : [];
 }
 
+export function withPush(pushes: Push[], p: Push): Push[] {
+  const kept = pushes.flatMap((q) => {
+    const sameApp = !!p.appId && q.appId === p.appId;
+    if (!sameApp && q.prg !== p.prg) return [q];
+    const onlyRecordOfItsSigner = q.appId && q.signer && !(sameApp && p.signer);
+    return onlyRecordOfItsSigner ? [{ ...q, replaced: true }] : [];
+  });
+  return [...kept, p];
+}
+
 function recordPush(p: Push) {
   mkdirSync(dirname(PUSHES), { recursive: true, mode: 0o700 });
-  const pushes = [...readPushes().filter((q) => q.prg !== p.prg && (!p.appId || q.appId !== p.appId)), p];
+  const pushes = withPush(readPushes(), p);
   const temporary = `${PUSHES}.${process.pid}.tmp`;
   try {
     writeFileSync(temporary, JSON.stringify(pushes, null, 2) + "\n");
@@ -368,7 +379,7 @@ function installedReport() {
   if (!apps.ok) return apps;
   const logs: Listing = mtp("ls", "GARMIN/Apps/LOGS");
   const size = (dir: Listing, n: string) => entryIn(dir, n)?.size;
-  const pushes = readPushes();
+  const pushes = readPushes().filter((p) => !p.replaced);
   const mb = (bytes: number) => +(bytes / 2 ** 20).toFixed(2);
   const onWatch = watchApps();
   const pushed = pushes.map((p) => {

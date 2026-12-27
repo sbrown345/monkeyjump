@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { gvfsRun, gvfsStorage } from "../src/device/gvfs.ts";
 import { connectedWatch, firmwareNotice, readGarminDevice, recordFirmware, seenFirmware } from "../src/device/firmware.ts";
 import { readInstalledApps } from "../src/device/installed.ts";
-import { installNotes, installState, runTool, signerClash } from "../src/device/mtp.ts";
+import { installNotes, installState, runTool, signerClash, withPush } from "../src/device/mtp.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 
 const made: string[] = [];
@@ -189,6 +189,16 @@ test("a push signed by another key than the app's last push is refused: the watc
   expect(signerClash([push("new", "2026-12-06"), push("old", "2026-12-07")], app)).toContain("--new-signer");
   expect(signerClash([push(null, "2026-12-06")], app)).toBeNull();
   expect(signerClash([push("old", "2026-12-06")], { ...app, appId: "other" })).toBeNull();
+});
+
+test("the signer guard remembers an app after another app took its file name", () => {
+  const push = (appId: string | null, signer: string | null) => ({ prg: "APP.PRG", label: appId, bytes: 1, at: "2026-12-06", logBytes: 0, appId, signer });
+  const app = { label: "A", appId: "a", signer: "new" };
+  const after = (...all: ReturnType<typeof push>[]) => all.reduce<Parameters<typeof withPush>[0]>(withPush, []);
+  expect(signerClash(after(push("a", "old"), push("b", "old")), app)).toContain("--new-signer");
+  expect(signerClash(after(push("a", "old"), push(null, null)), app)).toContain("--new-signer");
+  expect(signerClash(after(push("a", "old"), push("b", "old"), push("a", "new")), app)).toBeNull();
+  expect(after(push("a", "old"), push("b", "old"), push("a", "new"), push("b", "old")).filter((p) => !p.replaced).map((p) => p.appId)).toEqual(["b"]);
 });
 
 const GARMIN_DEVICE_XML = `<?xml version="1.0"?><Device xmlns="http://www.garmin.com/xmlschemas/GarminDevice/v2"><Model><PartNumber>006-B4954-00</PartNumber><SoftwareVersion>730</SoftwareVersion><Description>watch</Description></Model><Id>1</Id></Device>`;
