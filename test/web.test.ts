@@ -167,6 +167,7 @@ class TalkView extends WatchUi.View {
         var d = data as Dictionary;
         System.println(code + " " + d["rate"] + " " + d["name"] + " " + d["odd"]);
     }
+    function sendOdd() as Void { Communications.transmit(['"', Math.sqrt(-1.0), 2.5, {'"' => 'a'}], null, new Sent()); }
     function press() as Void {}
 }
 `);
@@ -210,6 +211,11 @@ class TalkView extends WatchUi.View {
   test("a % that starts no escape in a form reply stays as it is", () => {
     const routes = [{ url: "https://talk.test/form", contentType: "application/x-www-form-urlencoded", text: "rate=100%&name=caf%C3%A9%21&odd=%zz%2" }];
     expect(talk("call view.form; wait 3s", { phone: { routes } }).said).toEqual(["200 100% café! %zz%2"]);
+  });
+
+  test("what transmit sends is always JSON", () => {
+    const { sent } = talk("call view.sendOdd; wait 3s");
+    expect(sent.map((json) => JSON.parse(json))).toEqual([['"', null, 2.5, { '"': "a" }]]);
   });
 });
 

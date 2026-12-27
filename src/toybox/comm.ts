@@ -242,7 +242,8 @@ export function installCommunications(vm: VM, sim: Simulator) {
     if (isStr(v)) return JSON.stringify(String(v));
     if (Array.isArray(v)) return `[${v.map(messageJson).join(",")}]`;
     if (v instanceof MDict) return `{${v.entries().map(([k, x]) => `${JSON.stringify(paramText(k))}:${messageJson(x)}`).join(",")}}`;
-    return jsonText(v);
+    if ((v instanceof MFloat || v instanceof MDouble) && !Number.isFinite(v.v)) return "null";
+    return v === null || typeof v === "boolean" || numberText(v) !== null ? jsonText(v) : JSON.stringify(paramText(v));
   };
   const formText = (params: MDict) => params.entries().map(([k, v]) => encodeUrl(paramText(k)) + "=" + encodeUrl(paramText(v))).join("&");
   const withQuery = (url: string, params: MDict | null) => {
