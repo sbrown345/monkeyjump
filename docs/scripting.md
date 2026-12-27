@@ -211,7 +211,7 @@ One recording is measured (8 kHz mono LPCM, `:windowSize` 8000, on a fenix 9 Pro
 > [!WARNING]
 > Multiplayer has only ever run in the simulator. Nobody has tried it on two real watches, so expect surprises with pairing, range, dropped messages and timing.
 
-`--peer APP` runs another watch beside the first, and the two share an ANT radio, so apps that talk over `Ant.GenericChannel` can be tested against each other. Repeat it for more watches. A step goes to the first watch unless it starts with the watch's number: `2: press down` presses DOWN on the second. `shot` puts every watch side by side, watch 1 on the left; `2: shot b.png` takes one watch alone. Each watch prints its log lines with its number, and the run fails if any watch crashes.
+`--peer APP` runs another watch beside the first, and the two share an ANT radio, so apps that talk over `Ant.GenericChannel` can be tested against each other. Repeat it for more watches. A step goes to the first watch unless it starts with the watch's number: `2: press down` presses DOWN on the second. `shot` puts every watch side by side, watch 1 on the left; `2: shot b.png` takes one watch alone. Each watch prints its log lines with its number, and the run fails if any watch crashes. With `--storage`, every watch starts from the file and only the first saves to it.
 
 ```sh
 mj build demos/tictactoe

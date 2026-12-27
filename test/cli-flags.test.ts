@@ -59,6 +59,13 @@ test("prof runs the app with the same storage flags as run", () => {
   expect(JSON.parse(readFileSync(storage, "utf8"))).toEqual({ runs: 2 });
 }, 120_000);
 
+test("run --storage saves the first watch's storage, not a --peer's", () => {
+  const storage = join(tmp, "peer-storage.json");
+  const r = mj("run", "fixtures/processes", "wait 1s; 2: storage set runs 99", "--peer", "fixtures/processes", "--storage", storage);
+  expect(r.code).toBe(0);
+  expect(JSON.parse(readFileSync(storage, "utf8"))).toEqual({ runs: 1 });
+}, 120_000);
+
 test("--build --release builds the release before timing it", () => {
   const app = join(tmp, "basic");
   cpSync(join(ROOT, "fixtures", "basic"), app, { recursive: true, filter: (src) => !src.includes("/bin") });

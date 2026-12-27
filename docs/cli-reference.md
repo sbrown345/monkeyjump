@@ -365,7 +365,8 @@ Usage: mj verify <app.prg|dir> [--secs 30] [--depth N] [--walk 40] [--spec FILE]
   look for a way to crash the app or break rules in --spec FILE:
   every input order up to a depth, then random walks. Prints the
   shortest script for each finding; exit 1 on a crash or broken invariant.
-  --saves starts from saved games (Application.Storage as JSON).
+  --saves starts from saved games (Application.Storage as JSON), and
+  --storage FILE from that one too. Neither is ever written.
   --full-pool then plays again to each place that makes a
   BufferedBitmap, with no graphics memory left for that one
 

@@ -352,7 +352,7 @@ export class Session {
   // with it. Steps reach it as "2: press enter"; add peers before start().
   addPeer(prgPath: string): Session {
     const { system: _system, frameTrace: _trace, perfTrace: _perf, ...opts } = this.opts;
-    const peer = new Session(prgPath, opts);
+    const peer = new Session(prgPath, { ...opts, storageFile: undefined, ...(opts.storageFile && { storage: storageJson(this.sim.storage) }) });
     const group = this.sim.group ?? [this.sim];
     group.push(peer.sim);
     for (const sim of group) sim.group = group;

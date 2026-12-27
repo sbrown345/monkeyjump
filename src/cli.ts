@@ -1068,10 +1068,12 @@ async function main() {
       const at = pos[0] ?? ".";
       const prg = (await buildFlag(at, device, flags)) ?? Session.resolvePrg(at);
       const count = (name: string, min: number) => (flags[name] === undefined ? undefined : wholeFlag(name, flags[name], min));
+      if (flags.storage !== undefined && !(typeof flags.storage === "string" && existsSync(flags.storage))) throw new Error(`--storage: no file ${flags.storage} (mj verify only reads it, to start every run from that save)`);
+      const saves = [flags.storage, flags.saves].filter((at) => typeof at === "string").flatMap(saveFiles);
       const r = await verify({
         prg,
         device,
-        sim: { ...appFlags({ ...flags, seed: false }), deviceId: device },
+        sim: { ...appFlags({ ...flags, seed: false, storage: false }), deviceId: device },
         specFile: specFor(at, flags.spec === undefined ? undefined : String(flags.spec)),
         actions: typeof flags.actions === "string" ? splitSteps(flags.actions) : undefined,
         depth: count("depth", 0),
@@ -1079,7 +1081,7 @@ async function main() {
         secs: count("secs", 1),
         jobs: count("jobs", 1),
         seed: count("seed", 0),
-        saves: typeof flags.saves === "string" ? saveFiles(flags.saves) : undefined,
+        saves,
         fullPool: !!flags["full-pool"],
       });
       const out = saveVerify(r, prg, flags.out as string | undefined);

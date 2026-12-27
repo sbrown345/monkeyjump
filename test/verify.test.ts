@@ -1,5 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
@@ -130,6 +130,22 @@ test("--full-pool doesn't report a crash that also happens with room in the pool
   const r = await verify({ prg: sharedPrg("fixtures/fullpool"), sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: 4, actions: ["press up"], depth: 1, walkLength: 0, saves: [level3], fullPool: true });
   expect(r.fullPool?.tried).toBe(1);
   expect(r.findings.filter((f) => f.kind === "crash").map((f) => f.fullPoolAt)).toEqual([undefined]);
+});
+
+test("--storage starts every run from the file and never writes to it", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-storage-")), save = join(dir, "save.json"), out = join(dir, "report.json");
+  const play = (app: string, saved: object, actions: string) => {
+    const text = JSON.stringify(saved);
+    writeFileSync(save, text);
+    const { stdout } = Bun.spawnSync(["bun", CLI, "verify", app, "--storage", save, "--actions", actions, "--depth", "1", "--walk", "0", "--secs", String(HUNG_SECS), "--jobs", "1", "--out", out, "--json"]);
+    expect(readFileSync(save, "utf8")).toBe(text);
+    return JSON.parse(stdout.toString()) as VerifyReport;
+  };
+  play(sharedPrg("fixtures/processes"), { runs: 700 }, "background");
+  expect(play(sharedPrg("fixtures/fullpool"), { level: 3 }, "press up").findings.filter((f) => f.kind === "crash")).toMatchObject([{ steps: ["press up"], save: expect.stringContaining("save.json") }]);
+  const missing = Bun.spawnSync(["bun", CLI, "verify", prg, "--storage", join(dir, "none.json")]);
+  expect(missing.exitCode).toBe(1);
+  expect(missing.stderr.toString()).toContain("--storage: no file");
 });
 
 test("a rule reads what the app saved", async () => {

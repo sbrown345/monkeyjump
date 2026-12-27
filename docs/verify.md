@@ -34,7 +34,7 @@ export default {
 
 **A clean run is a proof only when it says "no new states are left"**, and then only for the inputs it tried, on `mj`'s model of the watch. For most apps it means that nothing turned up in the time given. The sections below say how the search works, what it can miss and how to run it with less memory.
 
-**From saved games.** `--saves a.json,b.json`, or a folder of them, plays from each one, and a finding's `mj run` command names the save it needs. A save is `Application.Storage` as JSON, which `mj run <app> --storage a.json` writes. For a longer hunt, raise `--secs` and the steps in each random walk: `--saves saves --secs 600 --walk 200`. A rule can read what the app saved, as in `read('storage["story"]') !== null`.
+**From saved games.** `--saves a.json,b.json`, or a folder of them, plays from each one, and a finding's `mj run` command names the save it needs. A save is `Application.Storage` as JSON, which `mj run <app> --storage a.json` writes. `mj verify --storage a.json` plays from that save as well, and never writes to it. For a longer hunt, raise `--secs` and the steps in each random walk: `--saves saves --secs 600 --walk 200`. A rule can read what the app saved, as in `read('storage["story"]') !== null`.
 
 `fixtures/contracts` calls the drawing API with values at the edge (-1, 0, 0.5, 5000, NaN) in Garmin's simulator, and `test/contracts.test.ts` holds `mj` to the same answers. `bun tools/contracts.ts` collects them again.
 
