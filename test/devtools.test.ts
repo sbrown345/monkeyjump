@@ -107,6 +107,15 @@ test("a value is read as Monkey C would work it out", () => {
   expect(evaluate(sim, "view.frames = 9007199254740993l", scope)).toEqual(new MLong(9007199254740993n));
 });
 
+test("the console gives a method every value, whatever they hold", () => {
+  const { sim } = new Session(sharedPrg("fixtures/semantics"), { logFile: false }).start(), scope = new Map<string, Value>([["list", ["x, y", 5]]]);
+  const says = (source: string) => { evaluate(sim, source, scope); return sim.log.at(-1)!.text; };
+  expect(says('globals.p("a", "b")')).toBe("a = b");
+  expect(says('globals.p("a, (", "\\"b\\", [c")')).toBe('a, ( = "b", [c');
+  expect(says('globals.p("sum", (list[1] + 2) * 3)')).toBe("sum = 21");
+  expect(says('globals.p(list[0], [1, "2, 3", [4]])')).toBe("x, y = [1, 2, 3, [4]]");
+});
+
 test("the page carries what mj lint finds, with places its own files can open", () => {
   const { sim } = new Session(prg, { logFile: false }), { files, lint: found = [] } = info.debug!, told = lint(sim.prg, { ciq: sim.profile.ciqVersion, profile: sim.profile });
   expect(found.length).toBeGreaterThan(5);

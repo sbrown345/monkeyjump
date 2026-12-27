@@ -253,6 +253,18 @@ export function putByHand(sim: Simulator, owner: number | string, path: string[]
   place?.set?.(readAs(sim, typed, at));
 }
 
+function split(values: string): string[] {
+  const out = [""];
+  let deep = 0;
+  for (const [part] of values.matchAll(/"(?:[^"\\]|\\.)*"|./gs)) {
+    if (part === "," && deep === 0) { out.push(""); continue; }
+    if ("([{".includes(part)) deep++;
+    else if (")]}".includes(part)) deep--;
+    out[out.length - 1] += part;
+  }
+  return out;
+}
+
 // What the console takes: anything reading() does, and a change to the app as well.
 export function evaluate(sim: Simulator, source: string, scope: Scope): Value {
   const plainValue = literal(sim, source);
@@ -271,7 +283,7 @@ export function evaluate(sim: Simulator, source: string, scope: Scope): Value {
     const fn = name ? methodsOf(sim, owner!).get(name) : undefined;
     const target = fn ? new MMethod(fn, owner!) : name ? null : placeAt(sim, call[1]!, scope)?.get();
     if (target instanceof MMethod) {
-      const args = call[2]!.trim() ? call[2]!.split(/,(?![^[("]*[\])"])/).map((a) => evaluate(sim, a.trim(), scope)) : [];
+      const args = call[2]!.trim() ? split(call[2]!).map((a) => evaluate(sim, a.trim(), scope)) : [];
       return sim.callback(`console ${target.fn.name}`, () => sim.vm.callValue(target, args)) as Value;
     }
   }
