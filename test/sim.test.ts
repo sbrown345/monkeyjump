@@ -1481,6 +1481,22 @@ describe("outlines thinner than twice the pen", () => {
   });
 });
 
+test("a one-pixel line shows on the screen however far away it starts", () => {
+  const { sim } = new Session(prgOf("aa"), { logFile: false });
+  const lit = (...line: number[]) => {
+    const canvas = new Canvas(60, 60, false);
+    sim.invoke(new DcState(sim, canvas, false).obj(), "drawLine", line);
+    return [...canvas.px.keys()].filter((i) => canvas.px[i] === 0xffffffff).map((i) => [i % 60, Math.floor(i / 60)]);
+  };
+  const across = Array.from({ length: 60 }, (_, x) => [x, 30]);
+  expect(lit(-6000, 30, 100, 30)).toEqual(across);
+  expect(lit(1_000_000, 30, -1_000_000, 30)).toEqual(across);
+  expect(lit(20, -5000, 20, 5000)).toEqual(Array.from({ length: 60 }, (_, y) => [20, y]));
+  expect(lit(-5000, -5000, 5000, 5000)).toEqual(Array.from({ length: 60 }, (_, n) => [n, n]));
+  expect(lit(-6000, -2990, 120, 70)).toEqual(Array.from({ length: 60 }, (_, x) => [x, Math.floor((x + 21) / 2)]));
+  expect(lit(-6000, 100, 100, 100)).toEqual([]);
+});
+
 describe("textures, palettes and the Dc's settings", () => {
   const { sim } = new Session(prgOf("aa"), { logFile: false });
   const [red, green, blue] = [0xff0000, 0x00ff00, 0x0000ff];

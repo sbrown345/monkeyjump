@@ -1213,7 +1213,18 @@ function bresenham(r: Raster, paint: Paint, x0: number, y0: number, x1: number, 
   const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx + dy;
   const c = r.clip;
-  for (let i = 0; i < 4096; i++) {
+  const offClip = dx >= -dy ? (sx > 0 ? c.x0 - x0 : x0 - c.xEnd + 1) : sy > 0 ? c.y0 - y0 : y0 - c.yEnd + 1;
+  if (offClip > 0) {
+    const long = Math.max(dx, -dy), other = Math.floor((2 * offClip * Math.min(dx, -dy) + long) / (2 * long || 1));
+    if (offClip > long) return;
+    const [wide, high] = dx >= -dy ? [offClip, other] : [other, offClip], x = x0 + sx * wide, y = y0 + sy * high;
+    x0 = x | 0;
+    y0 = y | 0;
+    if (x0 !== x || y0 !== y) return;
+    err += wide * dy + high * dx;
+  }
+  const longestSeen = Math.max(c.xEnd - c.x0, c.yEnd - c.y0);
+  for (let i = 0; i < longestSeen; i++) {
     if (x0 >= c.x0 && x0 < c.xEnd && y0 >= c.y0 && y0 < c.yEnd) {
       if (paint.tex) r.plotTexture(paint, x0, y0, left, top);
       else r.plot(x0, y0, paint.color);
