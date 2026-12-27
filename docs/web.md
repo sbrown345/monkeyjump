@@ -37,7 +37,7 @@ With `--controller`, a real watch that runs MJ Link presses the buttons and touc
 
 1. Put MJ Link on the watch: `mj build controller --device <your watch>`, then `mj device push controller/bin/Link.prg`. `controller/` is in this repository. It lists the fenix 7X and the fenix 9 Pro 51mm. For another watch, add its ID to `controller/manifest.xml`.
 2. Make the link fast, once: run `bun tools/controller.ts setup`, then the `sudo setcap` command it prints. Without this the watch settles on a slow link.
-3. Run `mj serve <app-dir> --controller`, open the page, and open MJ Link on the watch. If the watch asks about an unknown Bluetooth device, that is your computer, so accept it. MJ Link then shows the link's speed and the last thing it sent.
+3. Run `mj serve <app-dir> --controller`, open the page, and open MJ Link on the watch. The first time, press START on its opening message. If the watch then asks about an unknown Bluetooth device, that is your computer, so accept it. Once connected, MJ Link shows the link's speed and the last thing it sent.
 
 The page gets every press, release and finger position, scaled to the simulated screen, and mj then adds the delays that the simulated watch has for drags. The events go to the tab that came into view last. Hold BACK for 2 seconds to quit MJ Link.
 

@@ -20,6 +20,9 @@ interface Sent { atUs: number; bytes: Uint8Array }
 function link(play: (sim: Simulator) => void, device?: string) {
   const sent: Sent[] = [], { sim } = new Session(sharedPrg("controller"), { bleFile: computer, ...(device && { device }) }).start();
   sim.onBleWrite = (_, bytes) => sent.push({ atUs: sim.clock, bytes });
+  sim.runFor(200);
+  expect(sent).toEqual([]);
+  sim.pressKey("enter");
   sim.runFor(1000);
   play(sim);
   sim.runFor(1000);

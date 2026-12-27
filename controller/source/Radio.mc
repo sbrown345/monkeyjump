@@ -1,3 +1,4 @@
+import Toybox.Application;
 import Toybox.BluetoothLowEnergy;
 import Toybox.Lang;
 import Toybox.System;
@@ -20,6 +21,8 @@ class Radio extends BluetoothLowEnergy.BleDelegate {
     var status as String = "Starting";
     var detail as String = "";
     var connected as Boolean = false;
+    private const HAS_CONNECTED = "hasConnected";
+    private var mWarning as Boolean = false;
     private var mWroteAt as Number = 0;
     private var mWriteMs as Float = 0.0;
     private var mSent as Number = 0;
@@ -38,7 +41,15 @@ class Radio extends BluetoothLowEnergy.BleDelegate {
 
     function setScreen(w as Number, h as Number) as Void { mScreen = [w, h]; }
 
+    // The watch's own question covers this app, so the first time it's explained beforehand.
     function open() as Void {
+        if (Application.Storage.getValue(HAS_CONNECTED) == true) { begin(); return; }
+        mWarning = true;
+        say("Before you connect", "The watch will ask about an\nunknown BLE device. That's\nyour computer, so say yes.\nPress START to connect");
+    }
+
+    private function begin() as Void {
+        mWarning = false;
         BluetoothLowEnergy.setDelegate(self);
         BluetoothLowEnergy.registerProfile({ :uuid => mService, :characteristics => [{ :uuid => mInputId }] });
     }
@@ -50,6 +61,7 @@ class Radio extends BluetoothLowEnergy.BleDelegate {
     }
 
     function send(kind as Number, a as Number, b as Number) as Void {
+        if (mWarning && (kind == LIFT || (kind == RELEASE && a == WatchUi.KEY_ENTER))) { begin(); }
         if (mInput == null) { return; }
         mSent++;
         if (kind != SCREEN) { mLast = nameOf(kind, a, b); }
@@ -140,6 +152,7 @@ class Radio extends BluetoothLowEnergy.BleDelegate {
         }
         mRetry.stop();
         connected = true;
+        Application.Storage.setValue(HAS_CONNECTED, true);
         mInput = input;
         say("Connected", "");
         send(SCREEN, mScreen[0], mScreen[1]);
