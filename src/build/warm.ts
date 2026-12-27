@@ -131,10 +131,13 @@ function request(sock: string, args: string[], queueTimeoutMs: number): Promise<
   });
 }
 
-const DAEMON_ENV_KEYS = ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "JAVA_HOME", "JDK_JAVA_OPTIONS", "CIQ_SDK", "CIQ_KEY", "XDG_RUNTIME_DIR"];
+const DAEMON_ENV_KEYS = ["PATH", "HOME", "TMPDIR", "JAVA_HOME", "JDK_JAVA_OPTIONS", "CIQ_SDK", "CIQ_KEY", "XDG_RUNTIME_DIR"];
+
+// Java opens files by the locale's encoding: in the plain C locale it can't find a path with an é in it.
+export const COMPILER_LOCALE = { LC_ALL: process.platform === "darwin" ? "en_US.UTF-8" : "C.UTF-8" };
 
 function daemonEnv(): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = {};
+  const out: NodeJS.ProcessEnv = { ...COMPILER_LOCALE };
   for (const k of DAEMON_ENV_KEYS) if (process.env[k] !== undefined) out[k] = process.env[k];
   return out;
 }

@@ -71,6 +71,28 @@ test.skipIf(!sdk)("warm build matches cold build", async () => {
   }
 }, 180_000);
 
+test.skipIf(!sdk)("a folder with an accent in its name builds, warm or cold, whatever locale the compiler was started from", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "mjl-")), app = join(tmp, "café"), bin = join(tmp, "bin"), runtime = join(tmp, "run"), pids = join(tmp, "pids");
+  cpSync(join(root, "fixtures/basic"), app, { recursive: true, filter: (p) => !p.includes("/bin") });
+  mkdirSync(bin);
+  mkdirSync(runtime, { mode: 0o700 });
+  writeFileSync(join(bin, "java"), `#!/bin/sh\ncase "$*" in *MonkeycDaemon.java*) echo $$ >> "${pids}";; esac\nexec "${Bun.which("java")}" "$@"\n`, { mode: 0o755 });
+  const code = `import { buildAsync } from ${JSON.stringify(join(root, "src/build/build.ts"))};
+const out = ${JSON.stringify(join(tmp, "B.prg"))}, app = ${JSON.stringify(app)}, cold = await buildAsync(app, { out });
+let warm = cold;
+while (warm.ok && !warm.warm) { await Bun.sleep(200); warm = await buildAsync(app, { out }); }
+console.log(JSON.stringify([cold, warm].map((b) => ({ ok: b.ok, warm: b.warm, errors: b.errors }))));`;
+  try {
+    const locales = { LC_ALL: "C", LANG: "C", LC_CTYPE: "C" };
+    const r = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, ...locales, XDG_RUNTIME_DIR: runtime, PATH: `${bin}:${process.env.PATH}` } });
+    expect(JSON.parse(r.stdout.toString())).toEqual([{ ok: true, warm: false, errors: [] }, { ok: true, warm: true, errors: [] }]);
+  } finally {
+    const startedHere = (pid: string) => Bun.spawnSync(["ps", "-o", "args=", "-p", pid]).stdout.toString().includes(runtime);
+    for (const pid of existsSync(pids) ? readFileSync(pids, "utf8").trim().split("\n") : []) if (startedHere(pid)) process.kill(Number(pid));
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}, 60_000);
+
 test.skipIf(!sdk)("a build too big for the warm compiler's memory goes to a cold one, not back as a failure", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "mj-warm-oom-")), noSdk = join(tmp, "no-sdk"), sock = socketPath(noSdk);
   mkdirSync(dirname(sock), { recursive: true, mode: 0o700 });
