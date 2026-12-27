@@ -270,6 +270,7 @@
     "src/tools/fuzzapp.ts": 6,
     "src/tools/fuzzgrids.ts": 3,
     "src/tools/fuzzwatch.ts": 23,
+    "src/tools/garmin-sim.ts": 1,
     "src/tools/layers.ts": 1,
     "src/tools/perf-suite.ts": 1,
     "src/tools/probe.ts": 37,

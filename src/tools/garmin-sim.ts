@@ -29,6 +29,7 @@ function buildImage() {
 }
 
 const XVFB_RUN = ["xvfb-run", "-a", "-s", "-screen 0 900x1100x24"];
+const allowedProcessors = () => /^Cpus_allowed_list:\s*(\S+)$/m.exec(readFileSync("/proc/self/status", "utf8"))![1]!;
 const hasDisplay = () => Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
 const hasXvfbRun = () => spawnSync("sh", ["-c", "command -v xvfb-run"]).status === 0;
 
@@ -45,10 +46,12 @@ function startOnLinux(stderr: number): ChildProcess {
   buildImage();
   const ciq = join(homedir(), ".Garmin");
   const sdk = sdkPath();
+  // Podman starts a container on every processor, even when mj was started on only a few.
+  const onSameProcessors = ["taskset", "-c", allowedProcessors()];
   return spawn("podman", [
     "run", "--rm", "--init", "--net=host", "-e", `HOME=${homedir()}`, "-v", `${ciq}:${ciq}:O`,
     ...(sdk.startsWith(ciq) ? [] : ["-v", `${sdk}:${sdk}:ro`]),
-    IMAGE, ...XVFB_RUN, simulator,
+    IMAGE, ...onSameProcessors, ...XVFB_RUN, simulator,
   ], own);
 }
 
