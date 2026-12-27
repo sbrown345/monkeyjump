@@ -864,6 +864,7 @@ class SemView extends WatchUi.View {
     function onShow() as Void {
         try { slices(); } catch (e) { p("slices.crash", exName(e) + " " + e.getErrorMessage()); }
         try { keyBuffers(); } catch (e) { p("keyBuffers.crash", exName(e) + " " + e.getErrorMessage()); }
+        try { addingAll(); } catch (e) { p("addingAll.crash", exName(e) + " " + e.getErrorMessage()); }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -1112,4 +1113,12 @@ function keyBuffers() as Void {
     for (var i = 0; i < kinds.size(); i++) {
         try { new Cryptography.HashBasedMessageAuthenticationCode({ :algorithm => kinds[i], :key => key }); p("hmac.other" + i, "ok"); } catch (e) { p("hmac.other" + i, exName(e)); }
     }
+}
+
+function addingAll() as Void {
+    var given = [null, 5, {}, [1, 2]b, "a"], a = [1, 2];
+    for (var i = 0; i < given.size(); i++) {
+        try { p("addAll.wrong" + i, [1].addAll(given[i])); } catch (e) { p("addAll.wrong" + i, exName(e) + " " + e.getErrorMessage()); }
+    }
+    p("addAll.self", a.addAll(a));
 }
