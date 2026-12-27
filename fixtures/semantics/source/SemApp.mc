@@ -860,6 +860,11 @@ class SemView extends WatchUi.View {
         p("done", 1);
     }
 
+    // Not in onUpdate: Garmin's simulator stops with a System Error after too many throws in one callback.
+    function onShow() as Void {
+        try { slices(); } catch (e) { p("slices.crash", exName(e) + " " + e.getErrorMessage()); }
+    }
+
     function onUpdate(dc as Dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
@@ -1082,4 +1087,10 @@ function mixedMaths() as Void {
     n += 1.0;
     a.sort(null);
     p("mix.compound", ty(n) + " " + a);
+}
+
+function slices() as Void {
+    var a = [1, 2, 3, 4], b = [1, 2, 3, 4]b;
+    p("slice.farStart", [a.slice(-6, null), a.slice(-5, null), a.slice(-6, 2), b.slice(-6, null)]);
+    p("slice.farEnd", [a.slice(0, -6), a.slice(-9, -9), a.slice(3, 1), b.slice(0, -6)]);
 }

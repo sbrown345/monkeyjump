@@ -564,7 +564,7 @@ function itemEquals(vm: VM, item: Value, wanted: Value): boolean {
 function sliceRange(length: number, args: Value[]): [number, number] {
   const at = (v: Value, otherwise: number) => {
     const i = v === null ? otherwise : Math.trunc(toNum(v));
-    return i < 0 ? length + i : i;
+    return i < 0 ? Math.max(0, length + i) : i;
   };
   return [at(arg(args, 0), 0), at(arg(args, 1), length)];
 }
