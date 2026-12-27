@@ -3,9 +3,10 @@
 // Started by src/build/warm.ts with `java -cp monkeybrains.jar MonkeycDaemon.java`.
 //
 // Protocol on a Unix socket: the client sends each argument followed by \0,
-// then one more \0. The daemon sends \1 when it starts that build, which fails
-// and skips the build if the client has stopped waiting. It then sends everything
-// the compiler printed, \0, the exit status and \n, and closes the connection.
+// then one more \0. The daemon sends \1 when that build's turn comes, and builds
+// only if the client answers \2: one that stopped waiting is building cold already,
+// maybe to the same file. It then sends everything the compiler printed, \0, the
+// exit status and \n, and closes the connection.
 // If the compiler ran out of memory it closes without a status, so the client
 // builds cold with a bigger heap.
 //
@@ -30,6 +31,7 @@ public class MonkeycDaemon {
   static final int MAX_ARG_BYTES = 1 << 20;
   // A client that connects and sends nothing would otherwise hold the serial accept loop.
   static final long ARGS_TIMEOUT_MS = 10_000;
+  static final long ANSWER_TIMEOUT_MS = 10_000;
 
   static final class Exit extends SecurityException {
     final int status;
@@ -89,6 +91,7 @@ public class MonkeycDaemon {
           List<String> args = readArgs(c);
           if (args == null) continue;
           writeAll(c, new byte[] { 1 });
+          if (!stillWaiting(c)) continue;
           ByteArrayOutputStream buf = new ByteArrayOutputStream();
           PrintStream cap = new PrintStream(buf, true, StandardCharsets.UTF_8);
           int status = 0;
@@ -159,6 +162,17 @@ public class MonkeycDaemon {
           cur.reset();
         }
       }
+    } finally {
+      if (c.isOpen()) c.configureBlocking(true);
+    }
+  }
+
+  static boolean stillWaiting(SocketChannel c) throws IOException {
+    ByteBuffer answer = ByteBuffer.allocate(1);
+    c.configureBlocking(false);
+    try (Selector sel = Selector.open()) {
+      c.register(sel, SelectionKey.OP_READ);
+      return sel.select(ANSWER_TIMEOUT_MS) > 0 && c.read(answer) == 1 && answer.get(0) == 2;
     } finally {
       if (c.isOpen()) c.configureBlocking(true);
     }

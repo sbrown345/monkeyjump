@@ -54,6 +54,13 @@ test.skipIf(!sdk)("warm build matches cold build", async () => {
     await warmBuild(basic, outB);
     expect(existsSync(abandoned)).toBe(false);
 
+    const late = join(tmp, "late/B.prg"), args = ["-f", join(basic, "monkey.jungle"), "-d", DEFAULT_DEVICE, "-o", late, "-y", ensureDevKey()];
+    const gaveUp = Promise.withResolvers<void>();
+    await Bun.connect({ unix: socketPath(sdk!), socket: { open(s) { s.write(args.map((a) => `${a}\0`).join("") + "\0"); }, data(s) { s.end(); }, close() { gaveUp.resolve(); } } });
+    await gaveUp.promise;
+    await warmBuild(hazards, outH);
+    expect(existsSync(late)).toBe(false);
+
     const src = join(basic, "source/BasicApp.mc");
     const orig = readFileSync(src, "utf8");
     writeFileSync(src, orig + "\nfunction broken( {\n");
@@ -121,14 +128,15 @@ test("a build waits its turn for a limited time, then for as long as the compile
   mkdirSync(dirname(sock), { recursive: true, mode: 0o700 });
   rmSync(sock, { force: true });
   let reply = (_: { write(s: string): unknown; end(): unknown }) => {};
-  let hungUp = false;
-  const server = Bun.listen({ unix: sock, socket: { data(s) { reply(s); }, close() { hungUp = true; } } });
+  let hungUp = false, answered = false;
+  const server = Bun.listen({ unix: sock, socket: { data(s, d) { if (d.length === 1 && d[0] === 2) answered = true; else reply(s); }, close() { hungUp = true; } } });
   try {
     reply = (s) => {
       s.write("\x01");
       setTimeout(() => { s.write("WARNING: slow\0" + "0\n"); s.end(); }, 400);
     };
     expect(await monkeycWarm(noSdk, ["-v"], 100)).toEqual({ status: 0, out: "WARNING: slow" });
+    expect(answered).toBe(true);
 
     reply = () => {};
     hungUp = false;

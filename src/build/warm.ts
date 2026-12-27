@@ -32,7 +32,7 @@ const MAX_HEAP_MB = Math.max(MIN_HEAP_LIMIT_MB, Math.min(6 * 1024, JAVA_DEFAULT_
 export const JAVA_FLAGS = [JAVA_STACK, `-XX:ActiveProcessorCount=${Math.min(4, availableParallelism())}`, ...COLLECTOR];
 const JVM_FLAGS = [...JAVA_FLAGS, "-Xms64m", `-Xmx${MAX_HEAP_MB}m`];
 const QUEUE_TIMEOUT_MS = 10_000;
-const STARTED = 1;
+const YOUR_TURN = 1, STILL_WAITING = 2;
 // A socket path must fit sun_path: 104 bytes on macOS, 108 on Linux.
 const MAX_SOCKET_PATH = 100;
 
@@ -115,14 +115,18 @@ function request(sock: string, args: string[], queueTimeoutMs: number): Promise<
           if (gaveUp) close();
           else s.write(payload);
         },
-        data(_s, d) {
-          clearTimeout(queued);
+        data(s, d) {
+          if (gaveUp) return;
+          if (!chunks.length) {
+            clearTimeout(queued);
+            s.write(Uint8Array.of(STILL_WAITING));
+          }
           chunks.push(Buffer.from(d));
         },
         close() {
           const all = Buffer.concat(chunks);
           const m = /\0(-?\d+)\n$/.exec(all.toString("utf8", 1));
-          finish(all[0] === STARTED && m ? { status: Number(m[1]), out: all.toString("utf8", 1).slice(0, m.index) } : null);
+          finish(all[0] === YOUR_TURN && m ? { status: Number(m[1]), out: all.toString("utf8", 1).slice(0, m.index) } : null);
         },
         error() { finish(null); },
         connectError() { finish(null); },
