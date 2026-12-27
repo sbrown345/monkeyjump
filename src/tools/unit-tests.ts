@@ -9,7 +9,7 @@ export interface TestResult {
   detail?: string;
   where?: string;
   watchMs: number; // watch time the test took
-  ops: number; // bytecodes in its callback (watchdog: 240000)
+  ops: number; // bytecodes in its callback
   log: string[];
 }
 

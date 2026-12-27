@@ -1031,7 +1031,7 @@ async function main() {
       return;
     }
     case "test": {
-      const { printWatches, runOnWatches, runUnitTests, testWatches, WATCHDOG_WARN_OPS, watchdogShare } = await import("./tools/test.ts");
+      const { printWatches, runOnWatches, runUnitTests, testWatches, nearWatchdog } = await import("./tools/test.ts");
       const how = {
         filter: flags.filter as string | undefined,
         jobs: flags.jobs !== undefined ? wholeFlag("jobs", flags.jobs, 1) : undefined,
@@ -1054,7 +1054,8 @@ async function main() {
         if (r.setupError) console.log(r.setupError);
         const w = Math.max(4, ...r.results.map((t) => t.name.length));
         for (const t of r.results) {
-          console.log(`${t.status.padEnd(5)} ${t.name.padEnd(w)} ${t.watchMs.toFixed(1).padStart(8)} ms watch${t.ops > WATCHDOG_WARN_OPS ? `  (${watchdogShare(t.ops)})` : ""}`);
+          const near = nearWatchdog(device, t.ops);
+          console.log(`${t.status.padEnd(5)} ${t.name.padEnd(w)} ${t.watchMs.toFixed(1).padStart(8)} ms watch${near ? `  (${near})` : ""}`);
           if (t.status !== "PASS") {
             console.log(`      ${t.assertion ? "assert: " : ""}${t.detail ?? ""}${t.where ? ` at ${t.where}` : ""}`);
             for (const l of t.log.slice(-5)) console.log(`      | ${l}`);

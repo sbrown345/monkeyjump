@@ -10,7 +10,8 @@ import { basename, join, resolve } from "node:path";
 import { manifestPath, readManifest } from "../app/project.ts";
 import { buildAsync, type BuildResult, findJungle } from "../build/build.ts";
 import { Session } from "../session.ts";
-import { DEFAULT_DEVICE } from "../sim/profile.ts";
+import { WATCHDOG_WARN_SHARE } from "../sim/findings.ts";
+import { DEFAULT_DEVICE, loadProfile } from "../sim/profile.ts";
 import { runTest, type TestResult, testNames } from "./unit-tests.ts";
 
 export interface TestRun {
@@ -32,9 +33,10 @@ export const listTests = (prg: string, device: string) => testNames(freshSim(prg
 
 export const runOne = (prg: string, device: string, index: number, name: string, logFile = true) => runTest(freshSim(prg, device, logFile), index, name);
 
-const WATCHDOG_OPS = 240_000;
-export const WATCHDOG_WARN_OPS = WATCHDOG_OPS / 2;
-export const watchdogShare = (ops: number) => `${ops} bytecodes: ${Math.round((ops / WATCHDOG_OPS) * 100)}% of the watchdog`;
+export function nearWatchdog(device: string, ops: number): string | undefined {
+  const share = ops / loadProfile(device).watchdogCount;
+  return share > WATCHDOG_WARN_SHARE ? `${ops} bytecodes: ${Math.round(share * 100)}% of the watchdog` : undefined;
+}
 
 interface TestOptions {
   filter?: string;
@@ -192,7 +194,10 @@ export function printWatches({ ok, watches, ms }: Awaited<ReturnType<typeof runO
     console.log(`      ${t.assertion ? "assert: " : ""}${t.detail ?? ""}${t.where ? ` at ${t.where}` : ""}`);
     for (const l of t.log.slice(-5)) console.log(`      | ${l}`);
   }
-  for (const r of watches) for (const t of r.results) if (t.ops > WATCHDOG_WARN_OPS) console.log(`${t.name} on ${r.device}: ${watchdogShare(t.ops)}`);
+  for (const r of watches) for (const t of r.results) {
+    const near = nearWatchdog(r.device, t.ops);
+    if (near) console.log(`${t.name} on ${r.device}: ${near}`);
+  }
   const count = (f: (r: WatchRun) => boolean) => watches.filter(f).length;
   const bad = count((r) => !r.ok && !r.setupError), skipped = count((r) => !!r.setupError);
   console.log(`\n${ok ? "PASSED" : "FAILED"} on ${watches.length} watches (passed=${count((r) => r.ok)}, failed=${bad}, not run=${skipped}) in ${(ms / 1000).toFixed(1)} s`);

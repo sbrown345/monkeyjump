@@ -20,7 +20,7 @@ import { Recorder } from "../src/sim/record.ts";
 import { FrameTrace, type DrawDetails } from "../src/sim/frame-trace.ts";
 import { PerfTrace } from "../src/sim/perf-trace.ts";
 import { decodeWav, mixSoundtrack, type Pcm } from "../src/sim/sound.ts";
-import { ciqHome, DEFAULT_DEVICE, GET_FONTS, loadProfile, MEASURED_DEVICE, MISSING_FONT, timingsFrom, type Cost } from "../src/sim/profile.ts";
+import { ciqHome, DEFAULT_DEVICE, GET_FONTS, installedDevices, loadProfile, MEASURED_DEVICE, MISSING_FONT, timingsFrom, type Cost } from "../src/sim/profile.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { DcState } from "../src/toybox/graphics.ts";
 import { sprintf } from "../src/toybox/lang.ts";
@@ -322,12 +322,12 @@ describe("mj test (unit tests)", () => {
     expect(r.results.find((t) => t.name === "testPass")!.log).toContain("DEBUG (10:00): adding");
   }, 120_000);
 
-  const onWatches = (run: (list: (...ids: string[]) => void, mj: (...args: string[]) => { code: number; out: string; err: string }) => void) => () => {
+  const onWatches = (run: (list: (...ids: string[]) => void, mj: (...args: string[]) => { code: number; out: string; err: string }) => void, extra = "") => () => {
     const dir = mkdtempSync(join(tmpdir(), "mj-all-watches-")), app = join(dir, "app");
     try {
       cpSync(fx("unittests"), app, { recursive: true, filter: (p) => !/bin$/.test(p) });
-      writeFileSync(join(app, "source", "Wide.mc"), "import Toybox.Lang;\nimport Toybox.System;\nimport Toybox.Test;\n(:test) function testWide(logger as Logger) as Boolean { return System.getDeviceSettings().screenWidth > 300; }\n");
-      const xml = readFileSync(join(app, "manifest.xml"), "utf8");
+      writeFileSync(join(app, "source", "Wide.mc"), "import Toybox.Lang;\nimport Toybox.System;\nimport Toybox.Test;\n(:test) function testWide(logger as Logger) as Boolean { return System.getDeviceSettings().screenWidth > 300; }\n" + extra);
+      const xml = readFileSync(join(app, "manifest.xml"), "utf8").replace(/minApiLevel="[^"]*"/, 'minApiLevel="3.1.0"');
       run((...ids) => writeFileSync(join(app, "manifest.xml"), xml.replace(/<iq:product id=[^>]*>/, ids.map((id) => `<iq:product id="${id}"/>`).join(""))), (...args) => {
         const r = Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), "test", app, ...args]);
         return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
@@ -347,6 +347,13 @@ describe("mj test (unit tests)", () => {
       ["fenix7x", false, ["testPass PASS", "testWide FAIL"]],
     ]);
   }), 120_000);
+
+  test("a test's share of the watchdog is of its own watch's limit", onWatches((list, mj) => {
+    const small = installedDevices().find((id) => loadProfile(id).watchdogCount < loadProfile(DEFAULT_DEVICE).watchdogCount && Number.parseInt(loadProfile(id).ciqVersion) >= 3)!;
+    list(small, DEFAULT_DEVICE);
+    const out = mj("--device", "all", "--filter", "testEndless").out + mj("--device", small, "--filter", "testEndless").out;
+    expect([...out.matchAll(/\d+% of the watchdog/g)].map(String)).toEqual(Array(3).fill("100% of the watchdog"));
+  }, "(:test) function testEndless(logger as Logger) as Boolean { while (true) {} return true; }\n"), 120_000);
 
   test("--device takes a list of watches", onWatches((list, mj) => {
     list("venu3s", "fenix7x");

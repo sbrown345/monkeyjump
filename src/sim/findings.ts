@@ -21,7 +21,7 @@ interface Detector {
 }
 
 const REPEATED_TEXT_MIN_FRAMES = 10;
-const WATCHDOG_WARN_SHARE = 0.5;
+export const WATCHDOG_WARN_SHARE = 0.5;
 
 const ms = (us: number) => Math.round(us / 10) / 100;
 const frameUs = (f: FrameStat) => f.workUs + f.presentUs + f.floorWaitUs;
