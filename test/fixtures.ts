@@ -26,6 +26,7 @@ const SHARED = {
   "fixtures/initorder": "Outer.Init",
   "fixtures/leaks": "Leak",
   "fixtures/packing": "Packing",
+  "fixtures/pageinput": "PageInput",
   "fixtures/processes": "Proc",
   "fixtures/semantics": "Sem",
   "fixtures/sound": "Sound",

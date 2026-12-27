@@ -1,0 +1,68 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync, rmSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { BROWSER, openBrowser } from "./browser.ts";
+import { sharedPrg } from "./fixtures.ts";
+import { Session } from "../src/session.ts";
+import { bridge } from "../src/web/bridge.ts";
+import { exportWeb, type WebExportOptions } from "../src/web/export.ts";
+
+const UP = 13, DOWN = 8;
+const FLAT = "accel [0, 0, -1000]";
+const TOKEN = "a-token-for-mj-serve";
+const PAGES = {
+  plain: { page: { webmcp: true, tilt: true, watches: 1 } },
+  keys: { page: { webmcp: true, watches: 1, keys: { ".": { button: "up" }, shift: { button: "down" } } } },
+  two: { page: { webmcp: true, watches: 2 } },
+  debug: { debug: true, page: { webmcp: true, watches: 1 } },
+} satisfies Record<string, Omit<WebExportOptions, "title">>;
+
+const PADS = `
+  window.pads = []; navigator.getGamepads = () => window.pads;
+  window.pad = (...down) => ({ connected: true, axes: [0, 0], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: down.includes(i) })) });
+  window.plug = (...pads) => { window.pads = pads; dispatchEvent(new Event("gamepadconnected")); };`;
+const PAD_UP = 12, PAD_A = 0;
+
+describe.skipIf(!BROWSER)("a page in a real browser", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-page-"));
+  let browser: Awaited<ReturnType<typeof openBrowser>>, server: ReturnType<typeof Bun.serve>, serve: ReturnType<typeof bridge>;
+  const url = (page: keyof typeof PAGES) => `${server.url}${page}.html`;
+
+  beforeAll(async () => {
+    const prg = sharedPrg("fixtures/pageinput"), save = (name: string, options: Omit<WebExportOptions, "title">) => exportWeb(new Session(prg, { logFile: false }).sim, join(dir, `${name}.html`), { title: "Page input", ...options });
+    for (const [name, options] of Object.entries(PAGES)) await save(name, options);
+    const token = process.env.MJ_SERVE_TOKEN;
+    process.env.MJ_SERVE_TOKEN = TOKEN;
+    try { await save("serve", PAGES.debug); } finally { if (token === undefined) delete process.env.MJ_SERVE_TOKEN; else process.env.MJ_SERVE_TOKEN = token; }
+    server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => new Response(Bun.file(join(dir, new URL(request.url).pathname)), { headers: { "Content-Type": "text/html; charset=utf-8" } }) });
+    serve = bridge(0, () => readFileSync(join(dir, "serve.html"), "utf8").replaceAll(TOKEN, serve.browserToken).replace("connect-src 'none'", "connect-src 'self' ws:"), {}, undefined, join(dir, "recordings"));
+    browser = await openBrowser();
+  }, 120_000);
+  afterAll(async () => {
+    await browser?.close();
+    server?.stop(true);
+    serve?.server.stop(true);
+    serve?.cleanup();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const isClosed = `!document.querySelector(".message").hidden`;
+
+  test.concurrent("a button held at the moment DevTools goes back to is let go of when the app plays on", async () => {
+    const tab = await browser.tab(url("debug"));
+    await tab.key("keyDown", "ArrowUp");
+    await tab.hears(`pressed ${UP}`);
+    await Bun.sleep(300);
+    await tab.key("keyUp", "ArrowUp");
+    await tab.hears(`released ${UP}`);
+    await tab.click("#debug");
+    await tab.run(`[...document.querySelectorAll("#mj-devtools nav button")].find((b) => b.textContent === "Recorder").click()`);
+    await tab.run(`[...document.querySelectorAll(".inputs button")].find((b) => b.textContent.includes("let go of up")).click()`);
+    await tab.until("the replay", () => tab.run<boolean>(`document.querySelector(".recording .sum").textContent.includes("Click a picture")`));
+    tab.log.length = 0;
+    await tab.key("keyDown", "F8");
+    await tab.hears(`released ${UP}`);
+    expect(await tab.lit()).toEqual([[]]);
+  });
+});

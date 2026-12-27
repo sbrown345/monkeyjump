@@ -133,7 +133,16 @@ const sims = () => seats.map((s) => s.sim).filter(Boolean);
 const said: { atMs: number; text: string }[] = [];
 const travelled = new WeakMap<Simulator, number>();
 const deck = new Deck(player.launch, { opened, ...(info.debug && { back: { restored: sit, also: [said] } }) });
-const act = (seat: Seat, ...action: Action) => (deck.replaying ? undefined : deck.act(seats.indexOf(seat), ...action));
+let playedAgain = false;
+const act = (seat: Seat, ...action: Action) => {
+  if (deck.replaying) return undefined;
+  takeHold();
+  return deck.act(seats.indexOf(seat), ...action);
+};
+const run = (sim: Simulator, untilUs: number, stop: () => boolean) => {
+  takeHold();
+  deck.run(sims().indexOf(sim), untilUs, stop);
+};
 const actOnAll = (...action: Action) => { for (const seat of seats) if (seat.sim) act(seat, ...action); };
 const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, info.companion !== undefined, (phone) => actOnAll("phone", phone)) : null;
 const simulate = new SimulatePanel(info.debug ? info.knobs.filter((key) => key !== "heading") : info.knobs, info.face, kind === "field", sims, actOnAll, info.debug ? undefined : link?.body, info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
@@ -287,6 +296,13 @@ function launch(seat: Seat, storage = seat.stored(info.storage), notification?: 
   startedAt = performance.now() - seat.sim.clock / 1000;
 }
 
+// After a recording, nobody holds what was held in it.
+function takeHold() {
+  if (!playedAgain) return;
+  playedAgain = false;
+  deck.letGo();
+}
+
 function lie(seat: Seat) {
   if (!pose) return;
   act(seat, "tilt", ...pose.accel);
@@ -338,6 +354,7 @@ async function goTo(tape: Entry[], end: Moment, stopAtFrame = Infinity): Promise
 }
 
 function arrived(tellTools: () => void) {
+  playedAgain = true;
   deck.resume();
   for (const seat of seats) { seat.sim.sounds.length = 0; seat.save(); }
   startedAt = performance.now() - seats[0]!.sim.clock / 1000;
@@ -395,7 +412,6 @@ async function pickUp({ run, tape, end, selected: chosen, savedMs, behind }: Lef
   if (kept) keptRun!.goOn(run, deck.tape);
   while (seats.length > deck.sims.length) dropSecond();
   for (const seat of seats) seat.use(seat.sim);
-  deck.letGo();
   const awayS = (Date.now() - savedMs) / 1000;
   if (!info.watch?.some(([key]) => key === "time")) for (const seat of seats) act(seat, "epoch", seat.sim.epochS + awayS);
   arrived(() => debug?.restarted());
@@ -516,14 +532,14 @@ function nextTick() {
 
 function stepFrame(sim: Simulator, now: number) {
   const from = sim.frameCount;
-  deck.run(sims().indexOf(sim), sim.clock + STEP_AT_MOST_US, () => sim.frameCount > from || !!debug?.paused);
+  run(sim, sim.clock + STEP_AT_MOST_US, () => sim.frameCount > from || !!debug?.paused);
   startedAt = now - sim.clock / 1000;
 }
 
 function play(sim: Simulator, now: number) {
   if (now - startedAt - sim.clock / 1000 > MAX_LAG_MS) startedAt = now - sim.clock / 1000;
   const deadline = performance.now() + FRAME_BUDGET_MS;
-  deck.run(sims().indexOf(sim), (now - startedAt) * 1000, () => performance.now() > deadline || !!debug?.frozen);
+  run(sim, (now - startedAt) * 1000, () => performance.now() > deadline || !!debug?.frozen);
 }
 
 function moveOn(seat: Seat) {
@@ -601,7 +617,7 @@ async function advance(ms: number) {
   const untilUs = selected.sim.clock + ms * 1000;
   while (!selected.down && !debug?.paused && selected.sim.clock < untilUs) {
     const slice = performance.now() + (document.hidden ? HIDDEN_SLICE_MS : FRAME_BUDGET_MS);
-    deck.run(seats.indexOf(selected), untilUs, () => performance.now() > slice || !!debug?.paused);
+    run(selected.sim, untilUs, () => performance.now() > slice || !!debug?.paused);
     settle(false);
     await new Promise((done) => setTimeout(done));
     if (MJ_SERVE_TOKEN) liveTab?.check();
