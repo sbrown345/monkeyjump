@@ -421,6 +421,21 @@ function textWork(st: DcState, text: string, glyphPixels: number) {
   return { chars, gpu: st.isScreen ? { key: "Gpu.glyph", pixels: glyphPixels, count: chars } : undefined };
 }
 
+const numbers = (vm: VM, a: Value[], ...at: number[]) => at.map((i) => (A(a, i) === null ? vm.typeMismatch("Number/Float/Boolean/Long/Double", null) : N(a, i)));
+const textArgument = (vm: VM, v: Value) => (isStr(v) ? vm.str(v) : vm.typeMismatch("String", v));
+
+function justification(flags: number, call: string) {
+  if (flags < 0) throw new VmError("Invalid Value", `${call}: ${flags} is not a justification`);
+  return { before: flags & 2 ? 0 : flags & 1 ? 0.5 : 1, centred: (flags & 4) !== 0 };
+}
+
+function drawTurned(sim: Simulator, st: DcState, call: string, text: string, draw: (r: Raster, text: string, color: Argb) => void): null {
+  const px0 = st.r.pixels;
+  if (st.fg !== null) draw(st.r, text, st.fg);
+  charge(sim, st, call, px0, null, textWork(st, text, st.r.pixels - px0));
+  return null;
+}
+
 const onScreenPrice = (st: DcState, b: BitmapNat) => (st.isScreen && b.kind === "resource" && st.sim.profile.costs["Dc.drawBitmap.resource"] ? "Dc.drawBitmap.resource" : undefined);
 
 const seeThrough = (paint: Paint) => (paint.tex ? paint.tex.bmp.hasAlpha && !paint.tex.bmp.quantCache(null).allOpaque : paint.color >>> 24 < 255);
@@ -627,6 +642,7 @@ const boxArea = (b: Box) => (b.xEnd > b.x0 && b.yEnd > b.y0 ? Math.round((b.xEnd
 
 export function installGraphics(vm: VM, sim: Simulator) {
   const radialDirections = Object.entries(sim.api.scopes["Toybox.Graphics"] ?? {}).flatMap(([name, m]) => (name.startsWith("RADIAL_TEXT_DIRECTION_") ? [m.value] : []));
+  const clockwise = sim.api.scopes["Toybox.Graphics"]?.RADIAL_TEXT_DIRECTION_CLOCKWISE?.value;
   const G = vm.nativeModule("Toybox.Graphics");
   const Dc = vm.nativeClass("Toybox.Graphics.Dc");
 
@@ -895,26 +911,17 @@ export function installGraphics(vm: VM, sim: Simulator) {
     },
     drawAngledText: (vm, self, a) => {
       needVectorFont(vm, A(a, 2), "drawAngledText");
-      sim.warn("approx", "drawAngledText is drawn without rotation");
-      const st = dc(self);
-      const font = fontFor(sim, A(a, 2));
-      const text = sim.vm.str(A(a, 3));
-      const px0 = st.r.pixels;
-      if (st.fg !== null) font.draw(st.r, N(a, 0), N(a, 1), text, st.fg);
-      charge(sim, st, "Dc.drawAngledText", px0, null, textWork(st, text, st.r.pixels - px0));
-      return null;
+      const [x, y, flags, degrees] = numbers(vm, a, 0, 1, 4, 5), { before, centred } = justification(flags!, "drawAngledText");
+      return drawTurned(sim, dc(self), "Dc.drawAngledText", textArgument(vm, A(a, 3)), (r, text, color) => fontFor(sim, A(a, 2)).drawAngled(r, x!, y!, text, before, centred, degrees!, color));
     },
     drawRadialText: (vm, self, a) => {
       needVectorFont(vm, A(a, 2), "drawRadialText");
-      if (!radialDirections.includes(N(a, 7))) throw new VmError("Invalid Value", `drawRadialText: ${N(a, 7)} is not a direction`);
-      sim.warn("approx", "drawRadialText is drawn as straight text");
-      const st = dc(self);
-      const font = fontFor(sim, A(a, 2));
-      const text = sim.vm.str(A(a, 3));
-      const px0 = st.r.pixels;
-      if (st.fg !== null) font.draw(st.r, N(a, 0), N(a, 1), text, st.fg);
-      charge(sim, st, "Dc.drawRadialText", px0, null, textWork(st, text, st.r.pixels - px0));
-      return null;
+      const [x, y, flags, degrees, radius, direction] = numbers(vm, a, 0, 1, 4, 5, 6, 7), { before, centred } = justification(flags!, "drawRadialText");
+      if (!radialDirections.includes(direction!)) throw new VmError("Invalid Value", `drawRadialText: ${direction} is not a direction`);
+      if (radius! < 0) sim.warn("hazard", `drawRadialText with a radius of ${radius} (${vm.where()}) draws nothing in Garmin's simulator`);
+      return drawTurned(sim, dc(self), "Dc.drawRadialText", textArgument(vm, A(a, 3)), (r, text, color) => {
+        if (radius! >= 0) fontFor(sim, A(a, 2)).drawCurved(r, x!, y!, text, before, centred, degrees!, radius!, direction === clockwise, color);
+      });
     },
   });
 
@@ -989,6 +996,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     },
   });
 
+  vm.nativeClass("Toybox.Graphics.VectorFont");
   const BBRef = vm.nativeClass("Toybox.Graphics.BufferedBitmapReference", "Toybox.Graphics.ResourceReference");
   vm.defFns(BBRef, {
     get: (_vm, self) => (bitmapOf(self), (self as MObj).nat.ref),

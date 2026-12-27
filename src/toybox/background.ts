@@ -108,7 +108,11 @@ export function installBackground(vm: VM, sim: Simulator) {
   });
 
   const Service = vm.nativeClass("Toybox.System.ServiceDelegate");
-  vm.defFns(Service, { initialize: () => null, onTemporalEvent: () => null });
+  const endsTheService = (event: string) => () => {
+    sim.warn("background", `ServiceDelegate.${event}() isn't overridden: Garmin's own ends the app. Return your own ServiceDelegate from getServiceDelegate()`);
+    return sim.process === "background" ? sim.exitBackground(null) : sim.exitApp(`ServiceDelegate.${event}()`);
+  };
+  vm.defFns(Service, { initialize: () => null, ...Object.fromEntries(["onTemporalEvent", "onSleepTime", "onWakeTime", "onSteps"].map((event) => [event, endsTheService(event)])) });
 
   const textOf = (v: Value): string => (typeof v === "number" && sim.res.type(v) === RES_TYPE.STRING ? vm.str(sim.res.string(v)) : vm.str(v ?? ""));
   const opt = (o: Value, name: string): Value | undefined => {

@@ -46,7 +46,7 @@ AGENTS.md has the rules for every session. This skill has the rest. Read only th
 - Measured numbers belong in `profiles/<device>.json`, written by `mj lab read` or `mj probe read` from that watch ([what the fields mean](../../../profiles/README.md)). A device without one borrows `MEASURED_DEVICE`'s costs. The sim warns (`[device]`) and labels `perf` with `costsFrom`. Don't present those timings as predictions for that watch.
 - A behaviour measured on the fenix 9 Pro (input timings, lifecycle, hazards) stays in code, with a comment that names the watch and the profile key. Don't copy the number, because a refit changes it. Move it into the profile once another watch measures something different.
 - A change to screen, colour, fonts or input runs the "devices" tests in `test/sim.test.ts`. Check language behaviour on another device with `mj diff <prg> --device ID`.
-- To compare text drawing with Garmin's simulator, run `bun tools/fontdiff.ts --device ID`. It draws `fixtures/fontsheet` in both and writes to `out/fontdiff/<device>/`.
+- To compare text drawing with Garmin's simulator, run `bun tools/fontdiff.ts --device ID`. It draws `fixtures/fontsheet` in both and writes to `out/fontdiff/<device>/`. For turned and curved text, `bun tools/fontdiff.ts fixtures/turnedtext --pages 12 --ink fixtures/turnedtext/garmin-ink.json` also saves the numbers `test/turned-text.test.ts` checks against. macOS only: it saves the screen through the simulator's own menu, so the terminal needs Accessibility access.
 - MJ Probe scales its layout to the watch, but its test shapes and MJ FuzzWatch's text are placed for 466x466. Check them on the watch's own screen size before you measure one.
 
 ## Drawing performance

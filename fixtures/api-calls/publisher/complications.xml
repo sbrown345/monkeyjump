@@ -1,0 +1,5 @@
+<complications>
+    <complication id="0" access="private" longLabel="@Strings.AppName" icon="@Drawables.Ring"/>
+    <complication id="200" access="public" longLabel="@Strings.AppName" shortLabel="@Strings.AppName" icon="@Drawables.Ring"><faceIt defaultText="@Strings.AppName"/><range><value>0</value><value>24</value></range></complication>
+    <complication id="7" access="protected" longLabel="@Strings.AppName" icon="@Drawables.Ring"><faceIt defaultText="@Strings.AppName"/></complication>
+</complications>

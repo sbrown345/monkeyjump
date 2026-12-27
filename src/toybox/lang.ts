@@ -2,8 +2,8 @@
 
 import { arrayBytes, byteArrayBytes } from "../sim/heap.ts";
 import { sortStable } from "./sort.ts";
-import { byteOf, describe, dictKey, ENCODABLE, eq, isEncodable, low32, McThrow, to32, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
-import { charText, f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
+import { byteOf, describe, dictKey, ENCODABLE, eq, isEncodable, low32, McThrow, to32, toNum, truthy, VmError, type VM, printedChar } from "../vm/vm.ts";
+import { f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
 
@@ -197,7 +197,7 @@ export function installLang(vm: VM) {
 
   const chr = vm.nativeClass(L + "Char");
   vm.defFns(chr, {
-    toString: (_vm: VM, self: Value) => charText((self as MChar).c),
+    toString: (_vm: VM, self: Value) => printedChar((self as MChar).c),
     toNumber: (_vm, self) => (self as MChar).c,
     toUpper: (_vm, self) => (isCharacter((self as MChar).c) ? new MChar(upperCode((self as MChar).c)) : self),
     toLower: (_vm, self) => (isCharacter((self as MChar).c) ? new MChar(lowerCode((self as MChar).c)) : self),
@@ -707,7 +707,7 @@ function installStringUtil(vm: VM) {
     charArrayToString: (_vm, _self, a) => listOf(arg(a, 0), (x) => x instanceof MChar).map((c) => {
       const code = (c as MChar).c;
       if (!isCharacter(code)) throw new VmError("System Error", `charArrayToString: ${code} is no character`);
-      return charText(code);
+      return String.fromCodePoint(code);
     }).join(""),
     encodeBase64: (vm, _self, a) => Buffer.from(vm.str(arg(a, 0)), "utf8").toString("base64"),
     convertEncodedString: (vm, _self, a) => {

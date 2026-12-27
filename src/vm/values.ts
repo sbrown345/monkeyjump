@@ -171,9 +171,12 @@ const LAST_PRINTABLE_CHAR = 0x10fffe;
 
 export const isCharacter = (code: number) => code >= 0 && code <= LAST_PRINTABLE_CHAR && !(code >= 0xd800 && code <= 0xdfff);
 
+// A String can hold a character above this, but a Char can't print one.
+const LAST_PRINTED_CHAR = 0xffff;
+
 export function charText(code: number): string {
   if (code === 0) return "";
-  return isCharacter(code) ? String.fromCodePoint(code) : "\ufffd";
+  return isCharacter(code) && code <= LAST_PRINTED_CHAR ? String.fromCodePoint(code) : "\ufffd";
 }
 
 // Garmin's String.hashCode (SDK 9.3 simulator): h = h * 997 + byte in 32

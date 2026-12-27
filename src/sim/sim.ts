@@ -26,7 +26,7 @@ import { installGraphics, DcState, type BufferCopies } from "../toybox/graphics.
 import { installLang } from "../toybox/lang.ts";
 import { installSystem } from "../toybox/system.ts";
 import type { DynamicClip } from "../toybox/audio.ts";
-import { drawActionMenu, drawTextPicker, installUi } from "../toybox/ui.ts";
+import { drawActionMenu, drawTextPicker, installUi, layoutOf } from "../toybox/ui.ts";
 import { confirmationKey, confirmationTap, drawConfirmation } from "../toybox/confirmation.ts";
 import { installTest } from "../toybox/test.ts";
 import { installDevice } from "../toybox/device.ts";
@@ -2452,13 +2452,17 @@ export class Simulator implements SimHost {
   // the touch, and a Button's :behavior replaces the selected event (Garmin's
   // simulator only).
   private zoneUnder(x: number, y: number): MObj | null {
-    const layout = this.views[this.views.length - 1]?.view.nat?.layout;
-    if (!Array.isArray(layout)) return null;
+    const layout = this.shownLayout();
     const inside = (zone: MObj) => {
       const at = (name: string) => toNum(zone.f.get(this.vm.idOf(name)) ?? 0);
       return x > at("locX") && x < at("locX") + at("width") && y >= at("locY") && y < at("locY") + at("height");
     };
-    return (layout as Value[]).findLast((d): d is MObj => d instanceof MObj && d.nat?.states !== undefined && inside(d)) ?? null;
+    return layout.findLast((d): d is MObj => d instanceof MObj && d.nat?.states !== undefined && inside(d)) ?? null;
+  }
+
+  private shownLayout(): Value[] {
+    const top = this.views[this.views.length - 1]?.view;
+    return top ? layoutOf(this.vm, top) : [];
   }
 
   private land(x: number, y: number): MObj | null {
@@ -2467,8 +2471,7 @@ export class Simulator implements SimHost {
   }
 
   private chargeTouch() {
-    const layout = this.views[this.views.length - 1]?.view.nat?.layout;
-    const zones = Array.isArray(layout) ? (layout as Value[]).filter((d) => d instanceof MObj && d.nat?.states !== undefined).length : 0;
+    const zones = this.shownLayout().filter((d) => d instanceof MObj && d.nat?.states !== undefined).length;
     this.chargeFirmware("touch.tap", this.cost("touch.tap"));
     this.chargeFirmware("touch.zone", this.cost("touch.zone") * zones);
   }

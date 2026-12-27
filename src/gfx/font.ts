@@ -4,7 +4,7 @@
 import { parse as parseTtf } from "opentype.js";
 import { Canvas, type Argb } from "./canvas.ts";
 import { CftFont } from "./cft.ts";
-import { BLEND, EXPAND, IDENTITY, Raster, SCREEN_WHITE } from "./raster.ts";
+import { BLEND, type Contour, EXPAND, IDENTITY, Raster, SCREEN_WHITE } from "./raster.ts";
 
 export interface FontSpec {
   file: string;
@@ -23,6 +23,7 @@ interface Glyph {
   ox: number; // offset of mask from pen position (x) and baseline (y)
   oy: number;
   adv: number;
+  contours: Contour[]; // around the pen position on the baseline
 }
 
 const fontCache = new Map<string, any>();
@@ -66,6 +67,7 @@ export interface BitmapFontLike {
 
 export const RESOURCE_FONT = "prg-font:";
 const FONT_UNITS_PER_PX = 64;
+const RADIANS = Math.PI / 180;
 
 export function emOfLineHeight(file: string, height: number): number {
   const { unitsPerEm, tables: { hhea } } = loadTtf(file);
@@ -150,7 +152,7 @@ export class Font {
       const mpx = mask.px;
       for (let i = 0; i < mpx.length; i++) alpha[i] = mpx[i]! >>> 24;
     }
-    g = { mask, alpha, w, h, ox, oy, adv };
+    g = { mask, alpha, w, h, ox, oy, adv, contours };
     this.glyphs.set(cp, g);
     return g;
   }
@@ -233,6 +235,50 @@ export class Font {
         pen += g.adv;
       }
       ly += this.height;
+    }
+  }
+
+  // Garmin's simulator drops the line breaks of turned and curved text.
+  private turnedGlyphs(text: string): Glyph[] {
+    return Array.from(text.replaceAll("\n", ""), (c) => this.glyph(c.codePointAt(0)!));
+  }
+
+  private get middleAboveBaseline(): number {
+    return this.ascent - this.height / 2;
+  }
+
+  private fillTurned(r: Raster, g: Glyph, x: number, y: number, turn: number, color: Argb) {
+    if (!g.contours.length) return;
+    const cos = Math.cos(turn), sin = Math.sin(turn);
+    const turned = g.contours.map((c) => {
+      const out: number[] = [];
+      for (let i = 0; i < c.length; i += 2) out.push(x + cos * c[i]! + sin * c[i + 1]!, y - sin * c[i]! + cos * c[i + 1]!);
+      return out;
+    });
+    r.fill(turned, { color }, true, "non-zero");
+  }
+
+  // Unlike drawText, (x, y) is on the baseline. `before` is how much of the text comes before it, 0 to 1.
+  drawAngled(r: Raster, x: number, y: number, text: string, before: number, centred: boolean, degrees: number, color: Argb) {
+    const glyphs = this.turnedGlyphs(text), turn = Math.trunc(degrees) * RADIANS;
+    const cos = Math.cos(turn), sin = Math.sin(turn), down = centred ? this.middleAboveBaseline : 0;
+    let along = -before * glyphs.reduce((w, g) => w + g.adv, 0);
+    for (const g of glyphs) {
+      this.fillTurned(r, g, Math.trunc(x) + cos * along + sin * down, Math.trunc(y) - sin * along + cos * down, turn, color);
+      along += g.adv;
+    }
+  }
+
+  // Each letter starts on the circle and is turned as the circle is at the letter's middle.
+  drawCurved(r: Raster, x: number, y: number, text: string, before: number, centred: boolean, degrees: number, radius: number, clockwise: boolean, color: Argb) {
+    const glyphs = this.turnedGlyphs(text), way = clockwise ? -1 : 1;
+    const baseline = Math.trunc(radius) + (centred ? way * this.middleAboveBaseline : 0);
+    const span = (g: Glyph) => (baseline === 0 ? 0 : (way * g.adv) / baseline);
+    const cx = Math.trunc(x) + 0.5, cy = Math.trunc(y) + 0.5;
+    let at = Math.trunc(degrees) * RADIANS - before * glyphs.reduce((w, g) => w + span(g), 0);
+    for (const g of glyphs) {
+      this.fillTurned(r, g, cx + baseline * Math.cos(at), cy - baseline * Math.sin(at), at + span(g) / 2 + (way * Math.PI) / 2, color);
+      at += span(g);
     }
   }
 

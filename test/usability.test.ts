@@ -250,7 +250,7 @@ class StubTestView extends WatchUi.View {
   expect(stubWarns.some((t) => t.includes("System.isAppInstalled"))).toBe(true);
   expect(stubWarns.some((t) => t.includes("WatchUi.animate"))).toBe(true);
 
-  const hasApprox = mj("has", "Graphics.Dc.drawAngledText", "--json");
+  const hasApprox = mj("has", "Complications.updateComplication", "--json");
   expect(hasApprox.code).toBe(0);
   expect(JSON.parse(hasApprox.out)).toMatchObject({ verdict: "partial", runtime: { kind: "partial", mode: "approx" } });
 

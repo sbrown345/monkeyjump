@@ -58,6 +58,12 @@ export const MAX_BORN = 50_000;
 const isPrim = (v: unknown) => typeof v === "number" || typeof v === "boolean" || v instanceof MFloat || v instanceof MLong || v instanceof MDouble || v instanceof MChar;
 
 // A fatal Connect IQ error (crashes the app on the watch; not catchable).
+const NOT_PRINTABLE = [0xfffe, 0xffff];
+export function printedChar(code: number): string {
+  if (NOT_PRINTABLE.includes(code)) throw new VmError("System Error", `character ${code} can't be printed`);
+  return charText(code);
+}
+
 export class VmError extends Error {
   mcStack: string[] = [];
   constructor(
@@ -247,6 +253,7 @@ export class VM {
     const parent = parentPath && parentPath !== path ? this.nativeClass(parentPath, parentPath === "Toybox.Lang.Object" ? null : undefined) : null;
     c = new MClass(name, path, parent, mod);
     c.native = {};
+    if (parent) for (const [sym, decl] of parent.hidden) c.hidden.set(sym, decl);
     c.init = NOOP_INIT;
     this.native.set(path, c);
     switch (path) {
@@ -1363,6 +1370,7 @@ export class VM {
           case OP.INSTANCEOF: {
             const c = st.pop()!;
             const v = st.pop()!;
+            if (v instanceof MClass) throw new VmError("Unexpected Type Error", `instanceof needs an object on its left, not the class ${v.path}`);
             st.push(this.isA(v, c));
             break;
           }
@@ -1813,7 +1821,7 @@ export class VM {
       return fmtFloat(v.v);
     }
     if (v instanceof MLong) return v.v.toString();
-    if (v instanceof MChar) return charText(v.c);
+    if (v instanceof MChar) return printedChar(v.c);
     if (v instanceof MSym) return `symbol (${v.id})`;
     if (Array.isArray(v)) return "[" + v.map((x) => this.str(x)).join(", ") + "]";
     if (v instanceof Uint8Array) return "[" + [...v].join(", ") + "]";

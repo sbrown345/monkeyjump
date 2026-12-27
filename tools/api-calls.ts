@@ -28,6 +28,7 @@ const APPS = {
   app: { type: "watch-app", permissions: ALL_PERMISSIONS, helpers: true },
   noPermissions: { type: "watch-app", permissions: [] as string[], helpers: true },
   watchFace: { type: "watchface", permissions: ["SensorHistory", "UserProfile"], helpers: false },
+  publisher: { type: "watch-app", permissions: ["ComplicationPublisher"], helpers: true },
 };
 const WATCH_FACE_MODULES = ["Activity", "ActivityMonitor", "Application", "Application.Storage", "Graphics", "Lang", "Math", "SensorHistory", "StringUtil", "System", "Time", "UserProfile", "WatchUi", "Weather"];
 const APP_MODULES = [...WATCH_FACE_MODULES, "ActivityRecording", "Ant", "Application.Properties", "Attention", "Audio", "Background", "BluetoothLowEnergy", "Communications", "Complications", "Cryptography", "FitContributor", "Notifications", "PersistedContent", "Position", "ScanCode", "Sensor", "SensorLogging", "Test", "Time.Gregorian", "Timer"];
@@ -49,6 +50,8 @@ function writeApp(dir: string, name: AppName, calls: string[]) {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, "source"), { recursive: true });
   cpSync(join(FIXTURE, "resources"), join(dir, "resources"), { recursive: true });
+  const ownResources = join(FIXTURE, name);
+  if (existsSync(ownResources)) cpSync(ownResources, join(dir, "resources", name), { recursive: true });
   const imports = (isFace ? WATCH_FACE_MODULES : APP_MODULES).map((m) => `import Toybox.${m};\n`).join("");
   for (const file of ["Show.mc", ...(helpers ? ["Helpers.mc"] : [])]) writeFileSync(join(dir, "source", file), (file === "Show.mc" ? "" : imports) + readFileSync(join(FIXTURE, file), "utf8"));
   const background = permissions.includes("Background") ? "(:background) " : "";

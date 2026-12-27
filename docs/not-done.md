@@ -26,9 +26,7 @@ mj warns the first time an app calls one of these. `mj has --app <prg|dir>` list
 | `Communications.startSync2` | stub | no-op; Wi-Fi sync mode isn't simulated |
 | `Complications.Complication.getIcon` | stub | returns null; system complication icons aren't bundled |
 | `Complications.exitTo` | stub | no-op; native complication targets don't run in mj |
-| `Complications.updateComplication` | approximate | recorded for `expect complication`; the id isn't checked against the app's resources, and no watch face receives it |
-| `Graphics.Dc.drawAngledText` | approximate | drawn without rotation |
-| `Graphics.Dc.drawRadialText` | approximate | drawn as straight text |
+| `Complications.updateComplication` | approximate | recorded for `expect complication`; no watch face receives it |
 | `System.isAppInstalled` | stub | always returns false |
 | `UserProfile.getUserActivityHistory` | stub | returns null; user activity history isn't simulated |
 | `WatchUi.animate` | stub | no-op; WatchUi property animations don't run |

@@ -1,8 +1,8 @@
 import { stubWarning } from "../api/stubs.ts";
 import { readable } from "../sim/processes.ts";
-import { type Simulator, valueToJson } from "../sim/sim.ts";
-import { toNum, type VM } from "../vm/vm.ts";
-import { f32, MDict, MFloat, MObj, type Value } from "../vm/values.ts";
+import { jsonToValue, type Simulator, valueToJson } from "../sim/sim.ts";
+import { toNum, type VM, VmError } from "../vm/vm.ts";
+import { f32, isStr, MDict, MDouble, MFloat, MLong, MObj, type Value } from "../vm/values.ts";
 import { watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { sunEventUtc } from "./weather.ts";
 
@@ -87,6 +87,21 @@ function valueOf(sim: Simulator, e: Entry): Value {
 
 const shortLabel = (sim: Simulator, e: Entry) =>
   e.type === 6 ? MONTHS[nowDate(sim).getUTCMonth()]!.toUpperCase() : e.type === 7 ? DAYS[nowDate(sim).getUTCDay()]!.toUpperCase() : e.short;
+
+const numberType = (v: Value) => (typeof v === "number" ? "Number" : v instanceof MFloat ? "Float" : v instanceof MLong ? "Long" : v instanceof MDouble ? "Double" : null);
+
+function checkUpdate(vm: VM, given: Map<string, Value>, value: Value, rangesBefore: Value[]) {
+  const newValue = given.get("value") ?? null, shortLabel = given.get("shortLabel") ?? null, ranges = given.get("ranges") ?? null;
+  if (newValue !== null && !isStr(newValue) && !numberType(newValue)) vm.typeMismatch("null/Number/Float/String/Long/Double", newValue);
+  if (shortLabel !== null && !isStr(shortLabel)) vm.typeMismatch("null/String", shortLabel);
+  if (ranges !== null && !Array.isArray(ranges)) vm.typeMismatch("null/Array", ranges);
+  const type = numberType(value), fits = (list: Value[]) => list.every((r) => type !== null && numberType(r) === type);
+  if (Array.isArray(ranges)) {
+    if (!fits(ranges)) vm.typeMismatch(type ?? "null", ranges);
+  } else if (!given.has("ranges") && newValue !== null && !fits(rangesBefore)) {
+    vm.throwException("Toybox.Lang.InvalidValueException", "Existing range value types are not compatible with new value type.");
+  }
+}
 
 export function installComplications(vm: VM, sim: Simulator) {
   const C = "Toybox.Complications.";
@@ -197,12 +212,19 @@ export function installComplications(vm: VM, sim: Simulator) {
     },
     updateComplication: (_vm, _self, a) => {
       sim.requirePermission("ComplicationPublisher", "Complications.updateComplication");
-      const id = toNum(a[0] ?? null), data = a[1], { published } = sim.sys, before = published.get(id), now = { ...(before ?? { value: null }) };
-      if (!(data instanceof MDict)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "updateComplication takes a dictionary such as {:value => 1}");
+      const id = a[0] ?? null, data = a[1] ?? null, { published } = sim.sys;
+      if (typeof id !== "number" || !(data instanceof MDict)) throw new VmError("Invalid Value", "updateComplication takes a Number and a Dictionary such as {:value => 1}");
+      const declared = sim.prg.complications?.get(id);
+      if (!declared) return vm.throwException("Toybox.Lang.OperationNotAllowedException", "Complication record for given index doesn't exist.");
+      const before = published.get(id), now = { ...(before ?? { value: null }) };
+      const given = new Map<string, Value>();
       for (const key of ["value", "shortLabel", "unit", "ranges"] as const) {
         const k = vm.idOf(key);
-        if (k >= 0 && data.has(vm.sym(k))) now[key] = valueToJson(data.get(vm.sym(k))!);
+        if (k < 0 || !data.has(vm.sym(k))) continue;
+        given.set(key, data.get(vm.sym(k))!);
+        now[key] = valueToJson(given.get(key)!);
       }
+      checkUpdate(vm, given, given.has("value") ? given.get("value")! : jsonToValue(before?.value ?? null), before?.ranges === undefined ? declared.ranges : (jsonToValue(before.ranges) as Value[] | null) ?? []);
       published.set(id, now);
       if (JSON.stringify(now) !== JSON.stringify(before)) sim.systemEvent(`complication ${id}: ${JSON.stringify(readable(now.value))}`);
       return null;

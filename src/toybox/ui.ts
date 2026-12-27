@@ -19,6 +19,11 @@ export function installUi(vm: VM, sim: Simulator) {
   const UI = vm.nativeModule("Toybox.WatchUi");
 
   const View = vm.nativeClass(W + "View");
+  const mLayout = vm.idOf("mLayout");
+  if (mLayout >= 0) {
+    View.hidden.set(mLayout, View);
+    View.native!.alloc = (o) => void o.f.set(mLayout, null);
+  }
   vm.defFns(View, {
     initialize: () => null,
     onLayout: () => null,
@@ -44,11 +49,12 @@ export function installUi(vm: VM, sim: Simulator) {
     },
     setLayout: (_vm, self, a) => {
       const o = self as MObj;
-      o.nat = { ...(o.nat ?? {}), layout: A(a, 0) };
+      if (mLayout >= 0) o.f.set(mLayout, A(a, 0));
+      else o.nat = { ...(o.nat ?? {}), layout: A(a, 0) };
       return null;
     },
     findDrawableById: (vm, self, a) => {
-      const layout = ((self as MObj).nat?.layout as Value[]) ?? [];
+      const layout = layoutOf(vm, self as MObj);
       const want = A(a, 0);
       for (const d of layout) if (d instanceof MObj && vm.str(vm.member(d, vm.idOf("identifier")) ?? null) === vm.str(want)) return d;
       return null;
@@ -844,7 +850,8 @@ export function installUi(vm: VM, sim: Simulator) {
     onSettingsChanged: () => null,
     getSettingsView: () => null,
     getGlanceView: () => null,
-    getServiceDelegate: () => null,
+    getServiceDelegate: (vm) => [vm.newObject(vm.nativeClass("Toybox.System.ServiceDelegate"))],
+    getGoalView: () => null,
     onBackgroundData: () => null,
     onStorageChanged: () => null,
   });
@@ -1054,9 +1061,14 @@ export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
   return null;
 }
 
+// The drawables setLayout gave. A View keeps them in a field its subclasses can use, unless this app has no such name.
+export function layoutOf(vm: VM, view: MObj): Value[] {
+  const mLayout = vm.idOf("mLayout"), layout = mLayout >= 0 ? view.f.get(mLayout) : view.nat?.layout;
+  return Array.isArray(layout) ? layout : [];
+}
+
 function drawViewLayout(sim: Simulator, view: MObj, d: Value) {
-  const layout = view.nat?.layout as Value[] | undefined;
-  if (layout) for (const x of layout) sim.invoke(x, "draw", [d]);
+  for (const x of layoutOf(sim.vm, view)) sim.invoke(x, "draw", [d]);
   const ind = view.nat?.actionMenuIndicator;
   if (ind !== null && ind !== undefined && d instanceof MObj && d.nat instanceof DcState) {
     const st = d.nat;

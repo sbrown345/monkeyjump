@@ -1,6 +1,7 @@
 // Reader for Connect IQ .prg files. The format is in docs/prg-format.md.
 
 import { signerId } from "../build/keys.ts";
+import { type DeclaredComplication, readComplications } from "./complications.ts";
 import { readWatchFaceConfig, type WatchFaceConfigTable } from "./watchface-config.ts";
 
 export interface FieldDef {
@@ -78,6 +79,7 @@ export interface Prg {
   symbolIds: Map<string, number>;
   resources?: Uint8Array;
   watchFaceConfig?: WatchFaceConfigTable;
+  complications?: Map<number, DeclaredComplication>;
   sections: { sentinel: number; offset: number; length: number }[];
 }
 
@@ -103,6 +105,7 @@ export const SECTION = {
   APP_STORE_SIGNATURE: 0x00005161,
   DEBUG: 0xd0000d1e,
   WATCH_FACE_CONFIG: 0xface00ff,
+  COMPLICATIONS: 0xfaceda7a,
 } as const;
 
 export const SPACE = { DATA: 0x0, CODE: 0x1, API_DATA: 0x2, API_CODE: 0x3, NATIVE: 0x4, EXT_CODE: 0x5, SYMBOL: 0x8 } as const;
@@ -371,6 +374,7 @@ export function parsePrg(bytes: Uint8Array): Prg {
       case SECTION.SYMBOLS: readSymbols(body, prg); break;
       case SECTION.DEBUG: debug = readDebugStrings(body); break;
       case SECTION.WATCH_FACE_CONFIG: prg.watchFaceConfig = readWatchFaceConfig(body); break;
+      case SECTION.COMPLICATIONS: prg.complications = readComplications(body); break;
     }
     p += 8 + length;
   }
