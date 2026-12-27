@@ -198,6 +198,7 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 - **`encodeNumber` and `decodeNumber`** convert through 32 bits, or 64 for `NUMBER_FORMAT_UINT32`, and take Booleans but not Chars. A bad offset, endianness or format is an `InvalidValueException`.
 - **`StringUtil`** rejects text that isn't UTF-8 with an `InvalidValueException`, and text stops at a zero byte. Garmin's simulator skips Base64 characters it doesn't know; the watch throws (see the table above).
 - **`Gregorian.moment`** takes a missing part from `Time.today()`, as the docs say, and a date or time that doesn't exist, such as hour 24 or minute 60, is a fatal Invalid Value. Times are 32-bit: `utcInfo` reads them as unsigned, so 1 second before 1970 is in 2106. `Gregorian.duration` keeps a Float's fraction.
+- **`object[:name]`** reads and writes a variable of an object or of one of the app's modules. Reading a function that way is a fatal Unexpected Type Error, and a class or a Toybox module throws an `UnexpectedTypeException`.
 - **`null`:** `null has :x` is fatal, and a method call on `null` is a Null Reference Error.
 - **Small ones:** `Long.abs()` of the minimum stays negative, `Float.toNumber()` saturates, only a Number has `toChar()`, `Symbol.toString()` is the name, `toUpper()` and `toLower()` turn one character into one, so `"straße"` becomes `"STRAẞE"`, and `Char 0` prints as nothing. A Char that isn't a Unicode character prints as `\ufffd`, and `StringUtil.charArrayToString` fails on one.
 

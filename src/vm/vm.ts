@@ -1226,7 +1226,7 @@ export class VM {
               ops = 0;
               st.push(a.get(i, this));
               limit = this.remainingWatchdogOps();
-            } else st.push(this.aget(a, i));
+            } else st.push(this.aget(a, i, fr.fn, loc[0]!));
             break;
           }
           case OP.SETINDEX:
@@ -1241,7 +1241,7 @@ export class VM {
               ops = 0;
               this.putInDict(a, i, v);
               limit = this.remainingWatchdogOps();
-            } else this.aput(a, i, v);
+            } else this.aput(a, i, v, fr.fn, loc[0]!);
             break;
           }
           case OP.GETLOCAL:
@@ -1729,21 +1729,22 @@ export class VM {
     if (i < 0 || i >= a.length) throw new VmError("Array Out Of Bounds Error", `index ${i}, size ${a.length}`);
   }
 
-  private aget(a: Value, i: Value): Value {
+  private aget(a: Value, i: Value, fn: Fn, self: Value): Value {
     if (Array.isArray(a) || a instanceof Uint8Array) {
       this.checkIndex(a, i);
       return a[i]!;
     }
     if (a instanceof MDict) return a.get(dictKey(i));
-    if ((a instanceof MModule || a instanceof MClass) && i instanceof MSym) {
-      const v = this.member(a, i.id);
-      if (v === undefined) throw this.missingMemberError(a, i.name);
+    if (hasMembersByIndex(a)) {
+      if (!(i instanceof MSym)) this.typeMismatch("Symbol", i);
+      const v = this.isHiddenFrom(a, i.id, self) ? this.getMemberFrom(a, i.id, fn, self) : this.getMember(a, i.id);
+      if (v instanceof MMethod && !v.made) throw new VmError("Unexpected Type Error", `[:${i.name}] reads a function`);
       return v;
     }
     this.typeMismatch("Object/Array/Dictionary/ByteArray", a);
   }
 
-  private aput(a: Value, i: Value, v: Value) {
+  private aput(a: Value, i: Value, v: Value, fn: Fn, self: Value) {
     if (Array.isArray(a)) {
       this.checkIndex(a, i);
       a[i] = v;
@@ -1753,7 +1754,10 @@ export class VM {
       this.checkIndex(a, i);
       a[i] = byte;
     } else if (a instanceof MDict) this.putInDict(a, i, v);
-    else this.typeMismatch("Float/Object/Array/Dictionary", a);
+    else if (hasMembersByIndex(a)) {
+      if (!(i instanceof MSym)) this.typeMismatch("Symbol", i);
+      this.setMemberFrom(a, i.id, v, fn, self);
+    } else this.typeMismatch("Float/Object/Array/Dictionary", a);
   }
 
   isA(v: Value, c: Value): boolean {
@@ -1897,6 +1901,8 @@ function longShr(x: bigint, n: number): bigint {
 }
 
 const isToybox = (m: MModule) => m.path === "Toybox" || m.path.startsWith("Toybox.");
+
+const hasMembersByIndex = (v: Value) => v instanceof MObj || (v instanceof MModule && !isToybox(v)) || v instanceof MMethod;
 
 // Connect IQ's type numbers and names, as Garmin's error messages use them.
 function typeTag(v: Value): [number, string] {

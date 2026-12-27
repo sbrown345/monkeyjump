@@ -178,3 +178,5 @@ function nullKeyPut() { var d = {}; d.put(same(null), 5); return d; }
 function nullKeySet() { var d = {}; d[same(null)] = 5; return d; }
 function nullKeyRemove() { var d = { 1 => 1 }; d.remove(same(null)); return d; }
 function arrayBelow0() { return new [same(-1)]; }
+function functionByIndex() { var thing = same(new HazardHidden()); return thing[:own]; }
+function hiddenByIndex() { var thing = same(new HazardHidden()); return thing[:mSecret]; }

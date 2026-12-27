@@ -871,6 +871,7 @@ class SemView extends WatchUi.View {
         try { booleansAsNumbers(); } catch (e) { p("booleansAsNumbers.crash", exName(e) + " " + e.getErrorMessage()); }
         try { byteElements(); } catch (e) { p("byteElements.crash", exName(e) + " " + e.getErrorMessage()); }
         try { wrongTypes(); } catch (e) { p("wrongTypes.crash", exName(e) + " " + e.getErrorMessage()); }
+        try { membersByIndex(); } catch (e) { p("membersByIndex.crash", exName(e) + " " + e.getErrorMessage()); }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -1187,4 +1188,28 @@ function wrongTypes() as Void {
         try { p("wrong" + i, wrongType(tries[i][0], tries[i][1])); } catch (e) { p("wrong" + i, exName(e) + " " + e.getErrorMessage()); }
     }
     p("size.cut", new [u(-0.5)].size() + " " + new [u(4294967298l)].size() + " " + new [u(2.5)]b.size());
+}
+
+class IndexedObject {
+    var a = 1;
+    var bound;
+    hidden var secret = 2;
+    static var shared = 3;
+    function initialize() { bound = method(:five); }
+    function five() { return 5; }
+    function ownSecret() { return self[:secret]; }
+}
+
+module IndexedModule {
+    var z = 4;
+}
+
+function membersByIndex() as Void {
+    var o = u(new IndexedObject()), m = u(IndexedModule);
+    p("index.object", o[:a] + " " + o[:shared] + " " + o[:bound].invoke() + " " + o.ownSecret());
+    p("index.module", m[:z]);
+    var wrong = [[o, 0], [o, "a"], [o, null], [m, 0], [IndexedObject, :shared], [o.method(:five), 0]];
+    for (var i = 0; i < wrong.size(); i++) {
+        try { p("index.wrong" + i, wrong[i][0][wrong[i][1]]); } catch (e) { p("index.wrong" + i, exName(e) + " " + e.getErrorMessage()); }
+    }
 }

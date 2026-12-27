@@ -1795,6 +1795,11 @@ describe("hazards fixture", () => {
     expect(stopOf("arrayBelow0")).toBe("Invalid Value");
   });
 
+  test("object[:name] can't read a function or, from outside, a hidden member", () => {
+    expect(stopOf("functionByIndex")).toBe("Unexpected Type Error");
+    expect(stopOf("hiddenByIndex")).toBe("Symbol Not Found Error");
+  });
+
   test("warns when a buffer is copied out, cleared and copied back in one callback, and only then", () => {
     const warned = (steps: string) => {
       const s = new Session(prgOf("hazards")).start();
