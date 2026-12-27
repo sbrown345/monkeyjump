@@ -13,6 +13,7 @@ const SHARED = {
   "demos/steps": "Steps",
   "demos/tinker": "Tinker",
   "demos/tictactoe": "TicTacToe",
+  "demos/undercroft": "Undercroft",
   "fixtures/aa": "Aa",
   "fixtures/barrel": "Barrel",
   "fixtures/basic": "Basic",

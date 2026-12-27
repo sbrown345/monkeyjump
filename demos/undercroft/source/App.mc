@@ -161,7 +161,7 @@ class UndercroftView extends WatchUi.View {
             if (w == null || walls == null) { return; }
             if (w.reading != null) {
                 w.reading = null;
-                notes++;
+                w.notesRead++;
             } else {
                 w.toggleLamp();
             }
@@ -358,6 +358,7 @@ class UndercroftView extends WatchUi.View {
             return;
         }
         pastMs += w.ms;
+        notes += w.notesRead;
         mOil = w.oil < LEAST_OIL ? LEAST_OIL : w.oil;
         at = AT_CLIMB;
         mFrom = number;

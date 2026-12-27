@@ -109,6 +109,7 @@ class World {
     var bump as Number = 0;
     // The lines of the note in the player's hand.
     var reading as Array<String>?;
+    var notesRead as Number = 0;
     var says as String = "";
     // What to do about it, under it.
     var hint as String = "";
