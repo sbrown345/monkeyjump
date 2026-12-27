@@ -162,6 +162,7 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 
 - **Operators on the wrong types throw a catchable `UnexpectedTypeException`**, with a message such as "Expected Number/Float/Long/Double, given null/String". The two types are listed by Connect IQ's type number, not operand order. `+` and comparisons take Number/Float/Long/Double/Char, `-` `*` `/` take Number/Float/Long/Double, `%` `<<` `>>` `^` take Number/Long (so `Float % Float` and `true ^ true` throw), and `&` `|` take Number/Boolean/Long.
 - **A Char mixes only in `+`, with a Number or Long**: `'a' + 1` is a Char and `'a' + 'a'` is the String `"aa"`. A Char compares only with a Number or Char.
+- **A negative Long as a variable's starting value reads back 2^32 too high.** `var x = -5l;` is 4294967291, in a module or a class. A `const` is right, and so is a value below -2^31. mj does the same as Garmin's simulator; no watch has been checked.
 - **A Long with a Float gives a Double.** Dividing anything by any zero, `0.0` included, is a fatal Invalid Value.
 - **NaN:** `NaN == NaN` is false, but `NaN <= x` and `NaN >= x` are true, and `NaN.equals(NaN)` is true.
 - **Dictionary order** is Garmin's hash table:

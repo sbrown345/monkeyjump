@@ -874,7 +874,34 @@ class SemView extends WatchUi.View {
             try { texts(); } catch (e) { p("texts.crash", exName(e) + " " + e.getErrorMessage()); }
             try { maths(); } catch (e) { p("maths.crash", exName(e) + " " + e.getErrorMessage()); }
             try { calendars(); } catch (e) { p("calendars.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { longFields(); } catch (e) { p("longFields.crash", exName(e) + " " + e.getErrorMessage()); }
             try { draw(dc); } catch (e) { p("draw.crash", exName(e) + " " + e.getErrorMessage()); }
         }
     }
+}
+
+var longFive = 5l;
+var longMinus = -5l;
+var longOver32 = 4294967301l;
+const LONG_MINUS = -5l;
+
+module LongFields {
+    var zero = 0l;
+    var top = -2147483648l;
+}
+
+class LongHolder {
+    var seven = 7l;
+    var minus = -7l;
+    var over32 = -4294967301l;
+    static var shared = 11l;
+    static const SHARED_MINUS = -12l;
+    function initialize() {}
+    function count() as String { seven += 1; return ty(seven) + " " + ty(minus) + " " + ty(over32) + " " + ty(shared) + " " + ty(SHARED_MINUS); }
+}
+
+function longFields() as Void {
+    p("long.fields", ty(longFive) + " " + ty(longMinus) + " " + ty(longOver32) + " " + ty(LONG_MINUS));
+    p("long.module", ty(LongFields.zero) + " " + ty(LongFields.top));
+    p("long.class", new LongHolder().count());
 }

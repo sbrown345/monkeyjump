@@ -88,7 +88,7 @@ Fixed form, after the tag: `u32` superclass reference (0 for none), `u32` static
 
 Variable form, after the tag: `u8` presence bits, then the superclass reference if bit 0 is set, the statics symbol if bit 1, the parent module symbol if bit 2, the module symbol if bit 3 (each absent one is 0), then `u16` app types (low 15 bits), `u16` field count. Each field is `u32 key`, `u8 type`, `u32 value`.
 
-A field key holds the field's symbol in its top 24 bits and its flags in bits 4–7. In the fixed form the type is the key's low 4 bits. Flag 4 marks a static field, flag 2 a hidden one (a hidden method has flags 3). The value is a raw 32-bit payload whose meaning depends on the type.
+A field key holds the field's symbol in its top 24 bits and its flags in bits 4–7. In the fixed form the type is the key's low 4 bits. Flag 4 marks a static field, flag 2 a hidden one (a hidden method has flags 3). The value is a raw 32-bit payload whose meaning depends on the type. A Long is unsigned, and a Double's value is always 0: the initialiser sets a Double, and a Long that doesn't fit. An unknown type stops the app with `System Error`, message `field type <type>, value <value>`.
 
 ### Value types
 

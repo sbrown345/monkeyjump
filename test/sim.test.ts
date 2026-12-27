@@ -379,6 +379,14 @@ describe("semantics fixture", () => {
     expect(s.sim.crash).toBeNull();
   }, 60_000);
 
+  test("a field whose stored type mj doesn't know stops the app instead of reading as null", () => {
+    const s = new Session(prgOf("semantics"));
+    const long = [...s.sim.prg.classdefs.values()].flatMap((c) => c.fields).find((f) => s.sim.prg.symbols.get(f.sym) === "longFive")!;
+    long.type = 13 as typeof long.type;
+    s.start();
+    expect(s.sim.crash?.detail).toContain("field type 13");
+  }, 60_000);
+
   test("a throw from a call that ends its try range is still caught", () => {
     const s = new Session(prgOf("semantics"));
     const { code, exceptions } = s.sim.prg;

@@ -493,9 +493,12 @@ export class VM {
         }
         return this.moduleByPath.get(`globals/${name}`) ?? this.moduleByPath.get(name) ?? null;
       }
-      default:
-        return null;
+      case VT.LONG:
+        return new MLong(BigInt.asUintN(32, BigInt(value)));
+      case VT.DOUBLE:
+        if (value === 0) return new MDouble(0);
     }
+    throw new VmError("System Error", `field type ${type}, value ${value}`);
   }
 
   container(off: number): Value {
