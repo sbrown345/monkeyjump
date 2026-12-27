@@ -1251,16 +1251,14 @@ export class VM {
             loc[code[pc++]!] = st.pop()!;
             break;
           case OP.NEWARRAY: {
-            const n = st.pop();
-            if (typeof n !== "number" || n < 0) throw new VmError("Unexpected Type Error", `array size ${describe(n ?? null)}`);
+            const n = this.sizeOf(st.pop()!);
             this.host?.onAlloc?.(arrayBytes(n));
             this.host?.onArrayAlloc(pc - 1);
             st.push(new Array(n).fill(null));
             break;
           }
           case OP.NEWBYTES: {
-            const n = st.pop();
-            if (typeof n !== "number" || n < 0) throw new VmError("Unexpected Type Error", `byte array size ${describe(n ?? null)}`);
+            const n = this.sizeOf(st.pop()!);
             this.host?.onAlloc?.(byteArrayBytes(n));
             st.push(newBytes(n));
             break;
@@ -1273,8 +1271,8 @@ export class VM {
             break;
           }
           case OP.NEWOBJECT: {
-            const c = st.pop();
-            if (!(c instanceof MClass)) throw new VmError("Unexpected Type Error", `new on ${describe(c ?? null)}`);
+            const c = st.pop()!;
+            if (!(c instanceof MClass)) this.typeMismatch("Class definition", c);
             fr.pc = pc;
             this.ops += ops;
             limit -= ops;
@@ -1401,7 +1399,7 @@ export class VM {
             if (typeof v === "number") st.push(~v);
             else if (typeof v === "boolean") st.push(!v);
             else if (v instanceof MLong) st.push(new MLong(BigInt.asIntN(64, ~v.v)));
-            else throw new VmError("Unexpected Type Error", `~ on ${describe(v)}`);
+            else this.typeMismatch("Number/Boolean/Long", v);
             break;
           }
           case OP.DUP:
@@ -1719,46 +1717,42 @@ export class VM {
     return compareNumbers(op, a, b);
   }
 
-  aget(a: Value, i: Value): Value {
+  private sizeOf(v: Value): number {
+    const n = low32(this, v);
+    if (n < 0) throw new VmError("Invalid Value", `new array of size ${n}`);
+    return n;
+  }
+
+  private checkIndex(a: Value[] | Uint8Array, i: Value): asserts i is number {
+    if (typeof i !== "number") this.typeMismatch("Number", i);
+    if (i < 0 || i >= a.length) throw new VmError("Array Out Of Bounds Error", `index ${i}, size ${a.length}`);
+  }
+
+  private aget(a: Value, i: Value): Value {
+    if (Array.isArray(a) || a instanceof Uint8Array) {
+      this.checkIndex(a, i);
+      return a[i]!;
+    }
+    if (a instanceof MDict) return a.get(i);
     if ((a instanceof MModule || a instanceof MClass) && i instanceof MSym) {
       const v = this.member(a, i.id);
       if (v === undefined) throw this.missingMemberError(a, i.name);
       return v;
     }
-    if (Array.isArray(a)) {
-      if (typeof i !== "number") throw new VmError("Unexpected Type Error", `array index ${describe(i)}`);
-      if (i < 0 || i >= a.length) throw new VmError("Array Out Of Bounds Error", `index ${i}, size ${a.length}`);
-      return a[i]!;
-    }
-    if (a instanceof Uint8Array) {
-      if (typeof i !== "number") throw new VmError("Unexpected Type Error", `byte array index ${describe(i)}`);
-      if (i < 0 || i >= a.length) throw new VmError("Array Out Of Bounds Error", `index ${i}, size ${a.length}`);
-      return a[i]!;
-    }
-    if (a instanceof MDict) return a.get(i);
-    if (a === null) throw new VmError("Unexpected Type Error", "indexing null");
-    throw new VmError("Unexpected Type Error", `indexing ${describe(a)}`);
+    this.typeMismatch("Object/Array/Dictionary/ByteArray", a);
   }
 
-  aput(a: Value, i: Value, v: Value) {
+  private aput(a: Value, i: Value, v: Value) {
     if (Array.isArray(a)) {
-      if (typeof i !== "number") throw new VmError("Unexpected Type Error", `array index ${describe(i)}`);
-      if (i < 0 || i >= a.length) throw new VmError("Array Out Of Bounds Error", `index ${i}, size ${a.length}`);
+      this.checkIndex(a, i);
       a[i] = v;
-      return;
-    }
-    if (a instanceof Uint8Array) {
-      if (typeof i !== "number") throw new VmError("Unexpected Type Error", `byte array index ${describe(i)}`);
+    } else if (a instanceof Uint8Array) {
+      if (typeof i !== "number") this.typeMismatch("Number", i);
       const byte = byteOf(this, v);
-      if (i < 0 || i >= a.length) throw new VmError("Array Out Of Bounds Error", `index ${i}, size ${a.length}`);
+      this.checkIndex(a, i);
       a[i] = byte;
-      return;
-    }
-    if (a instanceof MDict) {
-      this.putInDict(a, i, v);
-      return;
-    }
-    throw new VmError("Unexpected Type Error", `indexing ${describe(a)}`);
+    } else if (a instanceof MDict) this.putInDict(a, i, v);
+    else this.typeMismatch("Float/Object/Array/Dictionary", a);
   }
 
   isA(v: Value, c: Value): boolean {
@@ -1901,6 +1895,8 @@ function longShr(x: bigint, n: number): bigint {
   return join(armAsr(hi, n), armAsr(hi, n - 32));
 }
 
+const isToybox = (m: MModule) => m.path === "Toybox" || m.path.startsWith("Toybox.");
+
 // Connect IQ's type numbers and names, as Garmin's error messages use them.
 function typeTag(v: Value): [number, string] {
   if (v === null || v === undefined) return [0, "null"];
@@ -1909,10 +1905,10 @@ function typeTag(v: Value): [number, string] {
   if (isStr(v)) return [3, "String"];
   if (Array.isArray(v)) return [5, "Array"];
   if (v instanceof MMethod) return [6, "Method"];
-  if (v instanceof MClass) return [7, "Class"];
+  if (v instanceof MClass) return [7, "Class definition"];
   if (v instanceof MSym) return [8, "Symbol"];
   if (typeof v === "boolean") return [9, "Boolean"];
-  if (v instanceof MModule) return [10, "Module"];
+  if (v instanceof MModule) return [10, isToybox(v) ? "Primitive Module" : "Module"];
   if (v instanceof MDict) return [11, "Dictionary"];
   if (v instanceof MLong) return [14, "Long"];
   if (v instanceof MDouble) return [15, "Double"];

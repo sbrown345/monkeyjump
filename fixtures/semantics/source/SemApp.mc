@@ -870,6 +870,7 @@ class SemView extends WatchUi.View {
         try { constantsLookedUp(); } catch (e) { p("constantsLookedUp.crash", exName(e) + " " + e.getErrorMessage()); }
         try { booleansAsNumbers(); } catch (e) { p("booleansAsNumbers.crash", exName(e) + " " + e.getErrorMessage()); }
         try { byteElements(); } catch (e) { p("byteElements.crash", exName(e) + " " + e.getErrorMessage()); }
+        try { wrongTypes(); } catch (e) { p("wrongTypes.crash", exName(e) + " " + e.getErrorMessage()); }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -1163,4 +1164,27 @@ function byteElements() as Void {
     b[0] = 250;
     try { b[0] += 10; p("byte.plus", b); } catch (e) { p("byte.plus", exName(e)); }
     try { b[u(9)] = u("a"); p("byte.valueFirst", b); } catch (e) { p("byte.valueFirst", exName(e)); }
+}
+
+function wrongType(n, x) {
+    switch (n) {
+        case 0: return [1, 2, 3][x];
+        case 1: return [1, 2]b[x];
+        case 2: return x[0];
+        case 3: x[0] = 1; return x;
+        case 4: { var a = [1]; a[x] = 5; return a; }
+        case 5: { var b = [1]b; b[x] = 5; return b; }
+        case 6: return !x;
+        case 7: return new x();
+        case 8: return new [x];
+        default: return new [x]b;
+    }
+}
+
+function wrongTypes() as Void {
+    var tries = [[0, null], [0, 1.0], [1, 1l], [2, null], [2, "a"], [3, null], [4, 1.0], [5, 'a'], [6, null], [6, "a"], [6, 5l], [7, null], [7, Math], [8, null], [8, 2.9d], [8, true], [9, "2"], [9, 2l]];
+    for (var i = 0; i < tries.size(); i++) {
+        try { p("wrong" + i, wrongType(tries[i][0], tries[i][1])); } catch (e) { p("wrong" + i, exName(e) + " " + e.getErrorMessage()); }
+    }
+    p("size.cut", new [u(-0.5)].size() + " " + new [u(4294967298l)].size() + " " + new [u(2.5)]b.size());
 }

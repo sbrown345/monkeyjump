@@ -1787,6 +1787,10 @@ describe("hazards fixture", () => {
     expect(stopOf(fn)).toBe("Invalid Value");
   });
 
+  test("an array of a size below 0 stops the app with Invalid Value, as in Garmin's simulator", () => {
+    expect(stopOf("arrayBelow0")).toBe("Invalid Value");
+  });
+
   test("warns when a buffer is copied out, cleared and copied back in one callback, and only then", () => {
     const warned = (steps: string) => {
       const s = new Session(prgOf("hazards")).start();

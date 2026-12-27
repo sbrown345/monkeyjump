@@ -160,6 +160,7 @@ class HazardKey {
 }
 
 // Each stops an app in Garmin's simulator.
+function same(x) { return x; }
 function hourOf24() { return momentAt(24, 0, 0); }
 function minuteOf60() { return momentAt(0, 60, 0); }
 function secondOf60() { return momentAt(0, 0, 60); }
@@ -170,3 +171,4 @@ function momentAt(hour, minute, second) {
 function formatLoneDollar() { return Lang.format("$1$ costs US$", ["a"]); }
 function formatNamed() { return Lang.format("$x$", ["a"]); }
 function formatThreeDollars() { return Lang.format("$$$", ["a"]); }
+function arrayBelow0() { return new [same(-1)]; }
