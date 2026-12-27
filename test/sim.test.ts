@@ -1783,6 +1783,10 @@ describe("hazards fixture", () => {
     expect(stopOf(fn)).toBe("Invalid Value");
   });
 
+  test.each(["formatLoneDollar", "formatNamed", "formatThreeDollars"])("Lang.format refuses a $ that is no placeholder, as Garmin's simulator does: %s", (fn) => {
+    expect(stopOf(fn)).toBe("Invalid Value");
+  });
+
   test("warns when a buffer is copied out, cleared and copied back in one callback, and only then", () => {
     const warned = (steps: string) => {
       const s = new Session(prgOf("hazards")).start();

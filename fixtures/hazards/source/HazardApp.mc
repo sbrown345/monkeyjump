@@ -167,3 +167,6 @@ function minuteBelow0() { return momentAt(1, -5, 0); }
 function momentAt(hour, minute, second) {
     return Toybox.Time.Gregorian.moment({ :year => 2026, :month => 3, :day => 2, :hour => hour, :minute => minute, :second => second }).value();
 }
+function formatLoneDollar() { return Lang.format("$1$ costs US$", ["a"]); }
+function formatNamed() { return Lang.format("$x$", ["a"]); }
+function formatThreeDollars() { return Lang.format("$$$", ["a"]); }

@@ -477,15 +477,15 @@ export function installLang(vm: VM) {
   };
   for (const t of [chr, bool, sym, str, arr, dict]) vm.defFns(t, { format: objFormat });
   function langFormat(vm: VM, a: Value[]) {
-    {
-      const fmt = vm.str(arg(a, 0));
-      const vals = (arg(a, 1) as Value[]) ?? [];
-      return fmt.replace(/\$(\d+)\$/g, (_m: string, n: string) => {
-        // A placeholder past the end of the array is fatal on Garmin.
-        if (Number(n) < 1 || Number(n) > vals.length) throw new VmError("Array Out Of Bounds Error", `${_m} with ${vals.length} values`);
-        return vm.str(vals[Number(n) - 1] ?? null);
-      });
-    }
+    const fmt = arg(a, 0), vals = arg(a, 1) ?? [];
+    if (!isStr(fmt)) return vm.typeMismatch("String", fmt);
+    if (!Array.isArray(vals)) return vm.typeMismatch("Array", vals);
+    return fmt.replace(/\$([^$]*)(\$?)/g, (placeholder: string, n: string, end: string) => {
+      if (!end || !/^\d*$/.test(n)) throw new VmError("Invalid Value", `"${placeholder}" in the format "${fmt}" is no placeholder: write $1$, or $$ for a $`);
+      if (n === "") return "$";
+      if (Number(n) > vals.length) throw new VmError("Array Out Of Bounds Error", `${placeholder} with ${vals.length} values`);
+      return vm.str(vals[Number(n) - 1] ?? null);
+    });
   }
 }
 

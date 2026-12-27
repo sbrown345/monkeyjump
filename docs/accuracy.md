@@ -184,7 +184,7 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
   - `Number.format` rejects the `-`, space and `#` flags, `%s`, `%c`, `%%` and a bare `%`, all as a fatal Invalid Value
   - Numbers, Longs, Floats and Doubles take a lone conversion only (`"x%dy"` and `"%d "` are fatal)
   - every other value has a two-argument `format(fmt, params)`, so `'a'.format("%d")` is a Not Enough Arguments Error
-  - `Lang.format` with a missing `$n$` is Array Out Of Bounds
+  - `Lang.format` with a missing `$n$` is Array Out Of Bounds, `$$` prints a `$`, and any other `$` outside a `$n$` is a fatal Invalid Value
 - **`||` on objects:** `a || b` skips `b` only when `a` is a true Boolean, Number or Long. For anything else, a Float, String or object included, `b` still runs, though `if (a)` counts as true.
 - **Equality:** `method(:f) == method(:f)` is false, because each call makes a new Method. An Array's `indexOf`, `remove` and `removeAll` compare as `equals()` does, so `[65l].indexOf(65)` is -1, and they call the `equals()` of the object you look for. `'A' == 65` is true, `'A'.equals(65)` false.
 - **Text to a Float or Double** reads hexadecimal too (`"0x1F".toFloat()` is 31), and a value too big for the type gives null. Only `toDouble()` accepts `inf` and `nan`.
