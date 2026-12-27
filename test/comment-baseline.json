@@ -209,7 +209,7 @@
     "src/device/controller.ts": 3,
     "src/device/gvfs.ts": 3,
     "src/device/installed.ts": 1,
-    "src/device/mtp.ts": 13,
+    "src/device/mtp.ts": 14,
     "src/gfx/canvas.ts": 4,
     "src/gfx/cft.ts": 1,
     "src/gfx/font.ts": 4,

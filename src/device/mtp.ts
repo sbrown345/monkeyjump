@@ -9,8 +9,8 @@
 // - println output only reaches GARMIN/Apps/LOGS/<APP>.TXT if that file
 //   already exists on the watch.
 
-import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { z } from "zod";
@@ -53,17 +53,30 @@ function mtpFor(timeoutMs: number, ...args: string[]) {
   return r;
 }
 
-function runTool(timeoutMs: number, via: string, cmd: string[]) {
-  const r = spawnSync(cmd[0]!, cmd.slice(1), { encoding: "utf8", env: toolEnv(), timeout: Math.ceil(timeoutMs) });
+export function runTool(timeoutMs: number, via: string, cmd: string[]) {
+  const dir = mkdtempSync(join(tmpdir(), "mj-tool-")), said = join(dir, "stdout");
+  let r: SpawnSyncReturns<string>, stdout: string;
+  try {
+    // A pipe closes when the time limit stops the tool, and what it says after that, such as where the old file is, would be lost.
+    const fd = openSync(said, "w");
+    try {
+      r = spawnSync(cmd[0]!, cmd.slice(1), { encoding: "utf8", env: toolEnv(), timeout: Math.ceil(timeoutMs), stdio: ["ignore", fd, "pipe"] });
+    } finally {
+      closeSync(fd);
+    }
+    stdout = readFileSync(said, "utf8");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
   // libmtp prints its own lines too ("Device 0 (...) is a Garmin Euduro 2."
   // after the result on a fenix 7X), so take the last line that is JSON.
-  for (const line of (r.stdout ?? "").trim().split("\n").reverse()) {
+  for (const line of stdout.trim().split("\n").reverse()) {
     try {
       return JSON.parse(line);
     } catch {}
   }
   if (r.error) return { ok: false, error: `${via} command timed out or failed: ${r.error.message}` };
-  return { ok: false, error: (r.stderr || r.stdout || "mtp.py failed").trim() };
+  return { ok: false, error: (r.stderr || stdout || "mtp.py failed").trim() };
 }
 
 function usbHasGarmin(): boolean {

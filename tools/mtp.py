@@ -17,6 +17,8 @@ import glob
 import hashlib
 import json
 import os
+import shutil
+import signal
 import sys
 import tempfile
 
@@ -129,6 +131,18 @@ def temp_path(made):
     return path
 
 
+def fetch(dev, item, local):
+    if m.LIBMTP_Get_File_To_File(dev, item, local.encode(), None, None) == 0:
+        return True
+    m.LIBMTP_Clear_Errorstack(dev)
+    return False
+
+
+def same_on_watch(dev, made, item, local):
+    back = temp_path(made)
+    return fetch(dev, item, back) and sha(back) == sha(local)
+
+
 def send(dev, local, did, name):
     f = m.LIBMTP_new_file_t()
     f.contents.filename = C.cast(libc.strdup(name.encode()), C.c_char_p)
@@ -141,6 +155,90 @@ def send(dev, local, did, name):
         m.LIBMTP_Clear_Errorstack(dev)
         return None
     return f.contents.item_id
+
+
+class PutFailed(Exception):
+    pass
+
+
+stop_signals = []
+
+
+def finish_the_call_then_stop():
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, lambda number, _frame: stop_signals.append(number))
+
+
+def check_stopped():
+    if stop_signals:
+        raise PutFailed("stopped before the copy was finished")
+
+
+def named(dev, did, name):
+    return [e for e in ls(dev, did) if e["name"].lower() == name.lower()]
+
+
+def clear(dev, did, name, keep):
+    return all(m.LIBMTP_Delete_Object(dev, e["id"]) == 0 for e in named(dev, did, name) if e["id"] not in keep)
+
+
+def put_back(dev, made, did, name, backups, deleted):
+    """Removes what the failed put left and sends back the old files that are gone. Returns the local copies it couldn't."""
+    keep = {e["id"] for e in named(dev, did, name)} & {e["id"] for e, _ in backups} - deleted
+    gone = [(e, b) for e, b in backups if e["id"] not in keep]
+    if not clear(dev, did, name, keep):
+        return [b for _, b in gone]
+    lost = []
+    for e, b in gone:
+        item = send(dev, b, did, e["name"])
+        if item is not None and same_on_watch(dev, made, item, b):
+            keep.add(item)
+        else:
+            clear(dev, did, name, keep)
+            lost.append(b)
+    return lost
+
+
+def replace(dev, made, local, did, dirpath, name, old):
+    # The watch can't rename or overwrite in place, so the old copy is
+    # deleted first; keep it locally to put back if the send fails.
+    finish_the_call_then_stop()
+    backups = []
+    for e in old:
+        folder = tempfile.mkdtemp(prefix="mj-mtp-")
+        backups.append((e, os.path.join(folder, os.path.basename(e["name"]))))
+    folders = [os.path.dirname(b) for _, b in backups]
+    for e, b in backups:
+        if not fetch(dev, e["id"], b) or os.path.getsize(b) != e["size"] or stop_signals:
+            made.extend(folders)
+            why = "stopped" if stop_signals else f"could not back up the existing {dirpath}/{e['name']}"
+            return {"ok": False, "error": why + ", left it in place"}
+    deleted = set()
+    try:
+        for e, _ in backups:
+            if m.LIBMTP_Delete_Object(dev, e["id"]) != 0:
+                raise PutFailed(f"could not delete the existing {dirpath}/{e['name']}")
+            deleted.add(e["id"])
+            check_stopped()
+        item = send(dev, local, did, name)
+        check_stopped()
+        if item is None:
+            raise PutFailed("send failed")
+        if not same_on_watch(dev, made, item, local):
+            raise PutFailed("read-back differs")
+    except Exception as why:
+        try:
+            lost = put_back(dev, made, did, name, backups, deleted)
+        except Exception:
+            lost = [b for _, b in backups]
+        made.extend(f for f in folders if f not in map(os.path.dirname, lost))
+        if lost:
+            after = f". The old {name} could not be put back on the watch. The only copy is on this computer. Move it somewhere safe, then put it on the watch again: {' and '.join(lost)}"
+        else:
+            after = f": the old {name} is back on the watch" if backups else ""
+        return {"ok": False, "error": f"{why}{after}", "verified": False}
+    made.extend(folders)
+    return {"ok": True, "id": item, "name": name, "folder": dirpath, "verified": True}
 
 
 def open_watch():
@@ -189,33 +287,15 @@ def main(made):
             did, dentry = resolve(dev, dirpath)
             if did is None or (dentry is not None and not dentry["folder"]):
                 return {"ok": False, "error": "missing folder " + dirpath}
-            old = [e for e in ls(dev, did) if e["name"].lower() == name.lower()]
+            old = named(dev, did, name)
             if any(e["folder"] for e in old):
                 return {"ok": False, "error": f"{dirpath}/{name} is a folder"}
             if cmd == "touch" and old:
                 return {"ok": True, "id": old[0]["id"], "name": old[0]["name"], "folder": dirpath, "existed": True}
-            # The watch can't rename or overwrite in place, so the old copy is
-            # deleted first; keep it locally to put back if the send fails.
-            backups = []
-            for e in old:
-                b = temp_path(made)
-                if m.LIBMTP_Get_File_To_File(dev, e["id"], b.encode(), None, None) != 0:
-                    m.LIBMTP_Clear_Errorstack(dev)
-                    return {"ok": False, "error": f"could not back up the existing {dirpath}/{e['name']}, left it in place"}
-                backups.append((e, b))
-            for e, _ in backups:
-                m.LIBMTP_Delete_Object(dev, e["id"])
-            item = send(dev, local, did, name)
-            if item is None:
-                restored = [send(dev, b, did, e["name"]) is not None for e, b in backups]
-                return {"ok": False, "error": "send failed" + (", old copy put back" if backups and all(restored) else ", OLD COPY LOST" if backups else "")}
-            out = {"ok": True, "id": item, "name": name, "folder": dirpath}
             if cmd == "put":
-                back = temp_path(made)
-                rc = m.LIBMTP_Get_File_To_File(dev, item, back.encode(), None, None)
-                out["verified"] = rc == 0 and sha(back) == sha(local)
-                out["ok"] = out["verified"]
-            return out
+                return replace(dev, made, local, did, dirpath, name, old)
+            item = send(dev, local, did, name)
+            return {"ok": True, "id": item, "name": name, "folder": dirpath} if item is not None else {"ok": False, "error": "send failed"}
         if cmd == "del":
             path = a[1] if len(a) > 1 else ""
             fid, e = resolve(dev, path)
@@ -234,7 +314,7 @@ try:
     print(json.dumps(main(made)))
 finally:
     for p in made:
-        try:
+        if os.path.isdir(p):
+            shutil.rmtree(p, ignore_errors=True)
+        elif os.path.exists(p):
             os.remove(p)
-        except OSError:
-            pass

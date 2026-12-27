@@ -1,11 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { gvfsRun, gvfsStorage } from "../src/device/gvfs.ts";
 import { connectedWatch, firmwareNotice, readGarminDevice, recordFirmware, seenFirmware } from "../src/device/firmware.ts";
 import { readInstalledApps } from "../src/device/installed.ts";
-import { installNotes, installState, signerClash } from "../src/device/mtp.ts";
+import { installNotes, installState, runTool, signerClash } from "../src/device/mtp.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 
 const made: string[] = [];
@@ -72,6 +72,95 @@ test("a put that can't complete leaves the old file, and names can't leave the f
   }
   expect(readdirSync(apps).sort()).toEqual(["APP.PRG", "LOGS"]);
   expect(readdirSync(join(storage, "GARMIN")).sort()).toEqual(["Apps"]);
+});
+
+const GVFS = join(import.meta.dir, "..", "src", "device", "gvfs.ts");
+
+function putWithRenames(okFailOrStopEach: string, local: string, name = "APP.PRG") {
+  const code = `
+    import { mock } from "bun:test";
+    import * as fs from "node:fs";
+    const { renameSync } = { ...fs }, turns = ${JSON.stringify(okFailOrStopEach.split(" "))};
+    mock.module("node:fs", () => ({ ...fs, renameSync(a, b) {
+      const how = turns.shift() ?? "ok";
+      if (how === "fail") throw new Error("EIO: i/o error, rename");
+      renameSync(a, b);
+      if (how === "stop") process.kill(process.pid, "SIGTERM");
+    } }));
+    const { gvfsRun, gvfsStorage } = await import(${JSON.stringify(GVFS)});
+    console.log(JSON.stringify(gvfsRun(gvfsStorage(), ["put", ${JSON.stringify(local)}, "GARMIN/Apps", ${JSON.stringify(name)}], () => "")));`;
+  const r = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env } });
+  return { result: JSON.parse(r.stdout.toString().trim() || "null") as { ok: boolean; error?: string } | null, signal: r.signalCode };
+}
+
+const filesIn = (dir: string) => Object.fromEntries(readdirSync(dir).filter((f) => f !== "LOGS").map((f) => [f, readFileSync(join(dir, f), "utf8")]));
+
+test("a GVFS put that fails or is stopped while it swaps the files never loses the old app", () => {
+  const { storage, root } = fakeMount();
+  const apps = join(storage, "GARMIN", "Apps"), local = join(root, "new.prg");
+  writeFileSync(local, "new");
+  const put = (renames: string) => {
+    for (const f of Object.keys(filesIn(apps))) rmSync(join(apps, f));
+    writeFileSync(join(apps, "APP.PRG"), "old");
+    return putWithRenames(renames, local).result;
+  };
+  expect(put("fail")).toMatchObject({ ok: false, error: expect.stringContaining("EIO") });
+  expect(filesIn(apps)).toEqual({ "APP.PRG": "old" });
+  expect(put("ok fail")).toMatchObject({ ok: false, error: expect.stringContaining("the old APP.PRG is back") });
+  expect(filesIn(apps)).toEqual({ "APP.PRG": "old" });
+  expect(put("ok fail fail")).toMatchObject({ ok: false, error: expect.stringContaining("The only copy is GARMIN/Apps/mj-old-APP.PRG on the watch") });
+  expect(filesIn(apps)).toEqual({ "mj-old-APP.PRG": "old" });
+  expect(putWithRenames("fail", local).result).toMatchObject({ ok: false, error: expect.stringContaining("The only copy is GARMIN/Apps/mj-old-APP.PRG on the watch") });
+  expect(filesIn(apps)).toEqual({ "mj-old-APP.PRG": "old" });
+  expect(putWithRenames("ok", local).result).toMatchObject({ ok: true });
+  expect(filesIn(apps)).toEqual({ "APP.PRG": "new" });
+  expect(put("stop")).toMatchObject({ ok: true });
+  expect(filesIn(apps)).toEqual({ "APP.PRG": "new" });
+});
+
+test("a GVFS put onto a folder's name leaves nothing behind", () => {
+  const { storage, root } = fakeMount();
+  const local = join(root, "new.prg");
+  writeFileSync(local, "new");
+  expect(gvfsRun(storage, ["put", local, "GARMIN/Apps", "LOGS"], () => "")).toMatchObject({ ok: false, error: "GARMIN/Apps/LOGS is a folder" });
+  expect(readdirSync(join(storage, "GARMIN", "Apps"))).toEqual(["LOGS"]);
+});
+
+const PYTHON = "/usr/bin/python3";
+
+test.skipIf(!existsSync(PYTHON))("a libmtp put that fails or is stopped never loses the old app", () => {
+  const root = mkdtempSync(join(tmpdir(), "mj-libmtp-"));
+  made.push(root);
+  const apps = join(root, "watch", "GARMIN", "Apps"), local = join(root, "new.prg"), temp = join(root, "tmp");
+  mkdirSync(join(apps, "LOGS"), { recursive: true });
+  mkdirSync(temp);
+  writeFileSync(local, "the new app");
+  const put = (sends: string, old = "good old app") => {
+    writeFileSync(join(apps, "APP.PRG"), old);
+    const r = Bun.spawnSync([PYTHON, "-I", join(import.meta.dir, "fake-libmtp.py"), join(import.meta.dir, "..", "tools", "mtp.py"), "put", local, "GARMIN/Apps", "APP.PRG"], { env: { ...process.env, TMPDIR: temp, FAKE_WATCH: join(root, "watch"), FAKE_SENDS: sends } });
+    return JSON.parse(r.stdout.toString().trim() || `{"died": ${JSON.stringify(r.signalCode ?? r.stderr.toString())}}`) as { ok?: boolean; error?: string };
+  };
+  expect(put("ok")).toMatchObject({ ok: true, verified: true });
+  expect(filesIn(apps)).toEqual({ "APP.PRG": "the new app" });
+  for (const [how, why] of [["fail", "send failed"], ["truncate", "read-back differs"], ["stop", "stopped"]] as const) {
+    expect(put(how)).toMatchObject({ ok: false, error: expect.stringMatching(new RegExp(`${why}.*the old APP.PRG is back`)) });
+    expect(filesIn(apps)).toEqual({ "APP.PRG": "good old app" });
+    expect(readdirSync(temp)).toEqual([]);
+  }
+  for (const how of ["fail fail", "truncate truncate", "stop fail", "fail truncate"]) {
+    const error = put(how).error;
+    const copy = /The only copy is on this computer.*: (\S+)$/.exec(error ?? "")?.[1];
+    expect([how, error, copy && readFileSync(copy, "utf8")]).toEqual([how, error, "good old app"]);
+    expect(filesIn(apps)).toEqual({});
+    rmSync(dirname(copy!), { recursive: true });
+  }
+  expect(readdirSync(temp)).toEqual([]);
+});
+
+test("a transfer tool that runs past mj's time limit still says what it left on the watch", () => {
+  const script = `process.on("SIGTERM", () => { console.log(JSON.stringify({ ok: false, error: "the old app is back" })); process.exit(); }); setInterval(() => {}, 1000);`;
+  expect(runTool(700, "MTP", [process.execPath, "-e", script])).toEqual({ ok: false, error: "the old app is back" });
+  expect(runTool(700, "MTP", [process.execPath, "-e", "setInterval(() => {}, 1000)"])).toMatchObject({ ok: false, error: expect.stringContaining("timed out") });
 });
 
 test("touch keeps a log that is already there, and del removes files only", () => {

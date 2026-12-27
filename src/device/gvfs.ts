@@ -79,8 +79,8 @@ function writeFile(storage: string, local: string, dirpath: string, name: string
   if (!statSync(local).isFile()) return { ok: false, error: "not a file: " + local };
   const dir = resolvePath(storage, dirpath);
   if (dir === null) return { ok: false, error: "missing folder " + dirpath };
+  if (named(dir, name).some((n) => statSync(join(dir, n)).isDirectory())) return { ok: false, error: `${dirpath}/${name} is a folder` };
   const tmp = join(dir, `mj-tmp-${name}`);
-  const drop = (p: string) => { try { unlinkSync(p); } catch {} };
   drop(tmp);
   if (!copyIn(local, tmp)) {
     drop(tmp);
@@ -94,9 +94,52 @@ function writeFile(storage: string, local: string, dirpath: string, name: string
       return { ...out, ok: false, error: "read-back differs" };
     }
   }
-  for (const e of readdirSync(dir)) if (e.toLowerCase() === name.toLowerCase()) unlinkSync(join(dir, e));
-  renameSync(tmp, join(dir, name));
-  return out;
+  const error = swapIn(dir, dirpath, tmp, name);
+  return error === undefined ? out : { ...out, ok: false, error };
+}
+
+const drop = (p: string) => { try { unlinkSync(p); } catch {} };
+const PARKED = "mj-old-";
+const STOP_SIGNALS = ["SIGTERM", "SIGINT", "SIGHUP"] as const;
+const named = (dir: string, name: string) => readdirSync(dir).filter((n) => n.toLowerCase() === name.toLowerCase());
+
+function swapIn(dir: string, dirpath: string, tmp: string, name: string): string | undefined {
+  const finishFirst = () => {};
+  for (const s of STOP_SIGNALS) process.on(s, finishFirst);
+  const moved: string[] = [];
+  try {
+    for (const old of named(dir, name)) {
+      renameSync(join(dir, old), join(dir, PARKED + old));
+      moved.push(old);
+    }
+    renameSync(tmp, join(dir, name));
+  } catch (e) {
+    drop(tmp);
+    const why = e instanceof Error ? e.message : String(e);
+    const stuck = moved.filter((old) => {
+      try {
+        renameSync(join(dir, PARKED + old), join(dir, old));
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    let there: string[] = [], parkedBefore: string[] = [];
+    try { [there, parkedBefore] = [named(dir, name), named(dir, PARKED + name)]; } catch {}
+    const only = stuck.length ? stuck.map((old) => PARKED + old) : there.length ? [] : parkedBefore;
+    if (only.length) return `${why}. The old ${name} could not be put back. The only copy is ${only.map((n) => `${dirpath}/${n}`).join(" and ")} on the watch: fetch it with mj device pull before you unplug`;
+    return there.length ? `${why}: the old ${name} is back on the watch` : why;
+  } finally {
+    for (const s of STOP_SIGNALS) process.off(s, finishFirst);
+  }
+  for (const parked of named(dir, PARKED + name)) {
+    try {
+      unlinkSync(join(dir, parked));
+    } catch {
+      return `the new ${name} is on the watch, but the old one is still there as ${dirpath}/${parked}: remove it with mj device del before you unplug, or the watch may install both`;
+    }
+  }
+  return undefined;
 }
 
 export function gvfsRun(storage: string, args: string[], tmpEmpty: () => string): MtpResult {
