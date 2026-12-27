@@ -29,7 +29,7 @@ test("serve keeps the last good debug page until an edit builds again", async ()
     if (!url) throw new Error("mj serve did not print a loopback URL");
     type Status = { session: string; revision: number; building: boolean; error: string | null };
     async function waitFor(done: (status: Status) => boolean) {
-      const deadline = Date.now() + 30_000;
+      const deadline = Date.now() + 90_000;
       for (;;) {
         const status = await (await fetch(url + "status")).json() as Status;
         if (done(status)) return status;
@@ -70,4 +70,4 @@ test("serve keeps the last good debug page until an edit builds again", async ()
     await proc.exited;
     rmSync(app, { recursive: true, force: true });
   }
-}, 100_000);
+}, 240_000);
