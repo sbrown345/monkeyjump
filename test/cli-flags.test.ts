@@ -14,6 +14,7 @@ function mj(...args: string[]) {
 }
 
 beforeAll(() => {
+  sharedPrg("fixtures/basic");
   sharedPrg("fixtures/processes");
 }, 120_000);
 
@@ -34,6 +35,22 @@ test("record requires an integer MP4 frame rate of 1 to 240", () => {
     const r = mj("record", "fixtures/processes", join(tmp, "bad.mp4"), "--fps", ...value);
     expect(r.code).toBe(1);
     expect(r.text).toContain("--fps takes");
+  }
+});
+
+test("record writes no file when --from leaves nothing to show, or when the script opens the app again", () => {
+  const out = join(tmp, "nothing.png");
+  for (const [args, why] of [
+    [["wait 1s", "--from", "9s"], "--from 9s"],
+    [["wait 5s", "--frames", "1", "--from", "4s"], "raise --frames"],
+    [["wait 1s; relaunch 1s; wait 1s"], "one launch"],
+    [["wait 1s; close; open 1s"], "one launch"],
+    [["checkpoint a; wait 1s; restore a"], "one launch"],
+  ] as const) {
+    const r = mj("record", "fixtures/basic", out, ...args);
+    expect(r.code).toBe(1);
+    expect(r.text).toContain(why);
+    expect(existsSync(out)).toBe(false);
   }
 });
 

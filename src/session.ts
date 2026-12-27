@@ -188,6 +188,7 @@ export class Session {
   private priorWatchMs = 0;
   clockSetTo?: string;
   launches = 1;
+  whyNoRelaunch?: string;
   debug: Debugger | null = null;
   onEntry?: (e: TimelineEntry) => void; // passed to the debugger when it is made
   journal: string[] = []; // state-changing steps since launch or relaunch
@@ -239,6 +240,7 @@ export class Session {
   // Quit (or after a crash) and open the app again, keeping
   // Application.Storage, like reopening it on the watch.
   relaunch(fromNotification?: { data: unknown }) {
+    if (this.whyNoRelaunch) throw new Error(this.whyNoRelaunch);
     const old = this.sim;
     if (!old.crash && !old.exited) old.stopApp();
     this.priorWatchMs += old.clock / 1000;
@@ -279,6 +281,7 @@ export class Session {
   }
 
   restore(cp: Checkpoint) {
+    if (this.whyNoRelaunch) throw new Error(this.whyNoRelaunch);
     if (basename(cp.app) !== basename(this.prgPath)) throw new Error(`restore: the checkpoint is for ${basename(cp.app)}, this session runs ${basename(this.prgPath)}`);
     const bad = cp.steps.find((st) => {
       if (typeof st !== "string") return true;

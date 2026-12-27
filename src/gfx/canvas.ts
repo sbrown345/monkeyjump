@@ -4,6 +4,7 @@ export type Argb = number;
 
 const APNG_DISPOSE_NONE = 0;
 const APNG_BLEND_SOURCE = 0;
+const APNG_LONGEST_FRAME_MS = 0xffff;
 
 export interface QuantCache {
   key: number;
@@ -434,6 +435,10 @@ export function streamAPNG(w: number, h: number, frames: Iterable<ApngFrame>, wr
   let count = 0, seq = 0;
   const raw = new Uint8Array((w * 3 + 1) * h);
   const frame = (px: Uint32Array, ms: number) => {
+    for (; ms > APNG_LONGEST_FRAME_MS; ms -= APNG_LONGEST_FRAME_MS) oneFrame(px, APNG_LONGEST_FRAME_MS);
+    oneFrame(px, ms);
+  };
+  const oneFrame = (px: Uint32Array, ms: number) => {
     let o = 0;
     for (let y = 0; y < h; y++) {
       raw[o++] = 0;
@@ -451,7 +456,7 @@ export function streamAPNG(w: number, h: number, frames: Iterable<ApngFrame>, wr
     fdv.setUint32(8, h);
     fdv.setUint32(12, 0);
     fdv.setUint32(16, 0);
-    fdv.setUint16(20, Math.max(1, Math.min(65535, Math.round(ms))));
+    fdv.setUint16(20, Math.max(1, Math.round(ms)));
     fdv.setUint16(22, 1000);
     fctl[24] = APNG_DISPOSE_NONE;
     fctl[25] = APNG_BLEND_SOURCE;

@@ -1309,6 +1309,20 @@ describe("recording with sound", () => {
     }
   });
 
+  test("a picture that stays still for over a minute keeps its whole length in an animated PNG", async () => {
+    const profile = { ...loadProfile(), width: 16, height: 16 }, { sim } = new Session(prgOf("basic"), { profile }), dir = mkdtempSync(join(tmpdir(), "mj-still-")), rec = new Recorder(sim, 600, dir);
+    rec.frames.push({ px: new Uint32Array(16 * 16).fill(0xff000000), atUs: 0 }, { px: new Uint32Array(16 * 16).fill(0xffffffff), atUs: 150_000_000 });
+    sim.clock = 151_000_000;
+    try {
+      const { watchMs } = await rec.write(join(dir, "run.png")), png = readFileSync(join(dir, "run.png"));
+      let shownMs = 0;
+      for (let at = png.indexOf("fcTL"); at > 0; at = png.indexOf("fcTL", at + 4)) shownMs += (png.readUInt16BE(at + 24) * 1000) / png.readUInt16BE(at + 26);
+      expect([watchMs, shownMs]).toEqual([151_000, 151_000]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("a new clip cuts off the one playing, and a tone sounds when tones are on", () => {
     const hum: Pcm = { rate: 1000, samples: new Float32Array(1000).fill(0.5) };
     const pcm: Pcm = {

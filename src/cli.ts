@@ -831,6 +831,7 @@ async function main() {
       if (timelinePath) s.debugger().recording = true;
       const maxFrames = flags.frames ? Number(flags.frames) : 600;
       const recorder = recordPath ? new Recorder(s.sim, maxFrames, dirname(recordPath)).attach() : null;
+      if (recorder) s.whyNoRelaunch = "mj record films one launch, so its script can't open the app again. Record each launch on its own: --storage FILE keeps what the app saved for the next one";
       const fromUs = recorder && flags.from !== undefined ? parseDuration(String(flags.from)) * 1000 : undefined;
       if (flags.layers === true) throw new Error("--layers takes a folder");
       if (flags.layers !== undefined && !recordPath?.toLowerCase().endsWith(".mp4")) throw new Error("--layers requires mj record with .mp4 output");
@@ -875,8 +876,8 @@ async function main() {
       if (shotPath) s.shot(shotPath);
       if (recorder && recordPath) {
         recorder.detach();
-        const split = layers?.finish(s.sim, recorder.endUs);
         if (fromUs !== undefined) recorder.startAt(fromUs);
+        const split = layers?.finish(s.sim, recorder.endUs);
         const r = await recorder.write(recordPath, { audio: !!flags.audio, fps });
         const sheetInfo = typeof flags.sheet === "string" ? recorder.writeSheet(resolve(flags.sheet)) : null;
         if (!json) {

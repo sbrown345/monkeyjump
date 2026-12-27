@@ -15,6 +15,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 - **Update:** after `System.exit()` an app gets only `onStop`, as in Garmin's simulator, and no longer `onHide`. If it saves in `onHide`, save in `onStop` too. [The view lifecycle](docs/accuracy.md#the-view-lifecycle)
 - **Update:** a quote that never closes in a script is now an error, since it used to hide the steps after it. Write a lone quote as `\"`. [Scripting](docs/scripting.md)
 - **Update:** `mj run --demo` now refuses a script with a `glance` step, since the saved run didn't match what played. Run `glance` without `--demo`. [Watch a recording](docs/web.md#watch-a-recording-mj-play)
+- **Update:** `mj record` now stops with an error when the script opens the app again, or when `--from` is past the end. It used to write a file that was cut short or empty. [Commands](docs/commands.md)
 
 ## 2026-12-26
 

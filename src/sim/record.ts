@@ -128,6 +128,7 @@ export class Recorder {
   }
 
   startAt(us: number) {
+    if (us >= this.endUs) throw new Error(`--from ${us / 1e6}s leaves nothing to record: ${this.capped ? `the recording stopped at ${(this.endUs / 1e6).toFixed(1)} s, after ${this.maxFrames} frames. Use an earlier --from, or raise --frames` : `the run ends at ${(this.endUs / 1e6).toFixed(1)} s. Use an earlier --from or a longer script`}`);
     const first = this.frames.findLastIndex((f) => f.atUs <= us);
     if (first < 0) return;
     this.frames = [{ px: this.frames[first]!.px, atUs: us }, ...this.frames.slice(first + 1)];
