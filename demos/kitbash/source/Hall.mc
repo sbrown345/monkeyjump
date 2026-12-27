@@ -125,10 +125,12 @@ class Hall {
     }
 
     private function ground(dc as Graphics.Dc, made as Walls) as Void {
-        if ((book[0] & BOOK_SKY) != 0) {
-            dc.setColor(GROUND_FOG, GROUND_FOG);
-            dc.fillRectangle(0, 0, dc.getWidth(), dc.getHeight() / 2 - ((HALL_HIGH - made.eye) * made.focal / HALL_EDGES[0]).toNumber());
-        }
+        var half = dc.getHeight() / 2;
+        dc.setColor(SEAM, SEAM);
+        dc.fillRectangle(0, half - SEAM_PIXELS_UP, dc.getWidth(), SEAM_PIXELS_UP + (book[5] >> 12 > 0 ? half : SEAM_PIXELS_DOWN));
+        dc.setColor(GROUND_FOG, GROUND_FOG);
+        // The roof: the baked lists miss it from close to a wall.
+        dc.fillRectangle(0, 0, dc.getWidth(), half - ((HALL_HIGH - made.eye) * made.focal / HALL_EDGES[0]).toNumber());
         var strips = book[1];
         if (strips > 0) {
             mPlans[0].turn(made, strips & 63, strips >> 6, false);

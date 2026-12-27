@@ -6,12 +6,15 @@ import Toybox.WatchUi;
 const SLANTS = 2 * MOST + 1;
 const SHEETS = 3;
 const SHEET_SLANTS = SLANTS / SHEETS;
+// The steepest slant kept of the smallest pictures: a wall far enough off to be one picture is never drawn with a steeper one.
+const SMALL_MOST = 4;
+const SMALLEST = 2;
 const LIT_SLANTS = MOST / LIT_EVERY * 2 + 1;
 
 // The pictures one level needs, in buffers, which the watch draws several times faster than resources.
 class Kit {
     // By size, then part, then slant. The largest are whole sheets of seven slants, as rows are padded to 64 bytes and a sheet wastes less.
-    var pictures as Array<Array<Array<Graphics.BufferedBitmap> > > = [] as Array<Array<Array<Graphics.BufferedBitmap> > >;
+    var pictures as Array<Array<Array<Graphics.BufferedBitmap?> > > = [] as Array<Array<Array<Graphics.BufferedBitmap?> > >;
     // For each slant, how many times farther its right edge is than its left one.
     var slants as Array<Float> = [] as Array<Float>;
     // By part, then slant: what light from the left catches, then from the right.
@@ -35,8 +38,8 @@ class Kit {
     function initialize() {
         for (var k = -MOST; k <= MOST; k++) { slants.add(Math.pow(Math.E, k * STEP).toFloat()); }
         for (var size = 0; size < SHEET_WIDE.size(); size++) {
-            var parts = [] as Array<Array<Graphics.BufferedBitmap> >;
-            for (var p = 0; p < TALLNESS.size(); p++) { parts.add([] as Array<Graphics.BufferedBitmap>); }
+            var parts = [] as Array<Array<Graphics.BufferedBitmap?> >;
+            for (var p = 0; p < TALLNESS.size(); p++) { parts.add([] as Array<Graphics.BufferedBitmap?>); }
             pictures.add(parts);
         }
         for (var p = 0; p < TALLNESS.size(); p++) { lit.add([] as Array<Graphics.BufferedBitmap>); }
@@ -58,7 +61,7 @@ class Kit {
         for (var size = 0; size < pictures.size(); size++) {
             for (var p = 0; p < TALLNESS.size(); p++) {
                 if ((size == 0 ? level.close : level.parts).indexOf(p) < 0) {
-                    pictures[size][p] = [] as Array<Graphics.BufferedBitmap>;
+                    pictures[size][p] = [] as Array<Graphics.BufferedBitmap?>;
                 } else {
                     for (var sheet = pictures[size][p].size() / SHEET_SLANTS; sheet < SHEETS; sheet++) {
                         var i = (size * TALLNESS.size() + p) * SHEETS + sheet;
@@ -100,7 +103,14 @@ class Kit {
                 var sheet = whole(mSheets[i] as ResourceId);
                 for (var k = 0; k < SHEET_SLANTS; k++) { pictures[0][part].add(sheet); }
             } else {
-                pictures[size][part].addAll(cut(WatchUi.loadResource(mSheets[i] as ResourceId) as WatchUi.BitmapResource, SHEET_SLANTS, SHEET_WIDE[size], SHEET_TALL[size][part], 0));
+                var sheet = WatchUi.loadResource(mSheets[i] as ResourceId) as WatchUi.BitmapResource;
+                var wide = SHEET_WIDE[size];
+                var tall = SHEET_TALL[size][part];
+                var from = i % SHEETS * SHEET_SLANTS - MOST;
+                for (var k = from; k < from + SHEET_SLANTS; k++) {
+                    var steeper = size == SMALLEST && (k < -SMALL_MOST || k > SMALL_MOST);
+                    pictures[size][part].add(steeper ? null : copied(sheet, (k - from) * wide, 0, wide, tall));
+                }
             }
         } else {
             var ids = $.sprites();
@@ -121,17 +131,19 @@ class Kit {
     private function cut(sheet as WatchUi.BitmapResource, many as Number, wide as Number, tall as Number, top as Number) as Array<Graphics.BufferedBitmap> {
         var made = [] as Array<Graphics.BufferedBitmap>;
         for (var k = 0; k < many; k++) {
-            var picture = Graphics.createBufferedBitmap({:width => wide, :height => tall, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
-            picture.getDc().drawBitmap(-k * wide, -top, sheet);
-            made.add(picture);
+            made.add(copied(sheet, k * wide, top, wide, tall));
         }
         return made;
     }
 
+    private function copied(sheet as WatchUi.BitmapResource, left as Number, top as Number, wide as Number, tall as Number) as Graphics.BufferedBitmap {
+        var picture = Graphics.createBufferedBitmap({:width => wide, :height => tall, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
+        picture.getDc().drawBitmap(-left, -top, sheet);
+        return picture;
+    }
+
     private function whole(id as ResourceId) as Graphics.BufferedBitmap {
         var picture = WatchUi.loadResource(id) as WatchUi.BitmapResource;
-        var out = Graphics.createBufferedBitmap({:width => picture.getWidth(), :height => picture.getHeight(), :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
-        out.getDc().drawBitmap(0, 0, picture);
-        return out;
+        return copied(picture, 0, 0, picture.getWidth(), picture.getHeight());
     }
 }

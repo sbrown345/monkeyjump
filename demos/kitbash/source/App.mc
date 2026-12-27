@@ -670,7 +670,12 @@ class KitbashView extends WatchUi.View {
         var over = (roof == 3 ? RAISED + WALL : mRoof) - eye;
         var strips = over > 0 ? book[3 + open] : 0;
         var ground = (flags & BOOK_LOW) != 0 ? 0 : 2;
-        var foot = floors[ground].gap(eye - (ground == 2 ? RAISED : 0.0)) + 2;
+        var foot = floors[ground].gap(eye - (ground == 2 ? RAISED : 0.0)) + 14;
+        if (!made.level.flat) {
+            var up = (flags & BOOK_SKY) != 0 ? 0 : SEAM_PIXELS_UP;
+            dc.setColor(SEAM, SEAM);
+            dc.fillRectangle(0, half - up, dc.getWidth(), up + (book[5] >> 12 > 0 ? half : SEAM_PIXELS_DOWN));
+        }
         dc.setColor(GROUND_FOG, GROUND_FOG);
         if ((flags & BOOK_SKY) != 0) {
             (mSky as Sky).draw(dc, made.heading);

@@ -55,7 +55,7 @@ class Walls {
     var flip as Float = 1.0;
     private var mHigh as Number;
     // By size, then part, in one row.
-    private var mPictures as Array<Array<Graphics.BufferedBitmap> > = [] as Array<Array<Graphics.BufferedBitmap> >;
+    private var mPictures as Array<Array<Graphics.BufferedBitmap?> > = [] as Array<Array<Graphics.BufferedBitmap?> >;
     private var mEyeRow as Array<Float> = [] as Array<Float>;
     // The height on the screen of one row of the picture, one square away and halved.
     private var mUnit as Array<Float> = [] as Array<Float>;
@@ -273,7 +273,7 @@ class Walls {
             plainLook[:tintColor] = tint;
             // A wall at another height is the same picture leaned, as 1 / depth is even along the screen.
             matrix.setMatrix([(scale + scale * x1 / z1 - sx + SLIVER) / wide, 0.0, sx, lift * (1 / z0 - 1 / z1) / wide, down, eyeLevel - down * eyeRows[which] - lift / z0]);
-            dc.drawBitmap2(0, 0, pictures[which][k + MOST], plainLook);
+            dc.drawBitmap2(0, 0, pictures[which][k + MOST] as Graphics.BufferedBitmap, plainLook);
             plains++;
         }
         while (next > last) {
@@ -335,7 +335,7 @@ class Walls {
         // The light pictures have only every other slant.
         if (lit && k % 2 != 0) { k += slope > k * STEP && k < MOST ? 1 : -1; }
         var nearest = za < zb ? za : zb;
-        var sheet = mSheets[(nearest > FAR_FROM ? 2 : nearest > MIDDLE_FROM ? 1 : 0) * mParts + part];
+        var sheet = mSheets[(nearest > FAR_FROM && k <= SMALL_MOST && k >= -SMALL_MOST ? SMALLEST : nearest > MIDDLE_FROM ? 1 : 0) * mParts + part];
         var slant = mSlants[k + MOST];
         var bend = 1 - 1 / slant;
         // Where the ends of the part lie in the picture.

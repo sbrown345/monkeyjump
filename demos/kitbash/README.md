@@ -63,7 +63,7 @@ A rocket is the brightest light in the game. It is violet, so it can't be taken 
 
 **Why not swap palettes?** Sorry We Missed You lights its walls by giving one bitmap another palette. Here the same part shows several times in a frame with different light on each, and nobody has checked that the watch can draw one buffer twice in a frame with two palettes. `drawBitmap2` refuses palette buffers too, and `drawScaledBitmap` has no tint for the lamps and the distance. The light pictures need nothing new from the watch: each pixel is either solid or see-through, which every 16-bit buffer can hold.
 
-They take 0.9 MB of graphics memory for a level. The largest wall pictures now share a buffer for every seven slants, which gave back 0.6 MB, because the watch pads each row of a buffer to 64 bytes.
+They take 0.9 MB of graphics memory for a level. The largest wall pictures now share a buffer for every seven slants, which gave back 0.6 MB, because the watch pads each row of a buffer to 64 bytes. The middle ones don't: a buffer of more than about 4,096 pixels takes the watch some 130 µs longer to draw from, which came to 1 ms a frame. The smallest keep only the 9 slants of 21 that far walls use, which gave back 0.2 MB. The Yard, the fullest level, now peaks at 6.5 MB of 8.
 
 ## The Cellar
 
@@ -85,7 +85,7 @@ This level tries out new kinds of graphics. It's a hall four squares high, with 
 - **On the steps.** A monster there can reach through the gallery's height. Then it's drawn twice, each time cut off at that height.
 - **A quiet start.** Nothing there wakes for the first ten seconds, unless it's hit, hears a shot or you walk up to it.
 
-Held still, it takes 43.9 ms at p50 and 59.7 ms at p95, less than The Yard. The slowest views are from the steps and the corners, looking across the hall.
+Held still, it takes 45.1 ms at p50 and 61.4 ms at p95, less than The Yard. The slowest views are from the steps and the corners, looking across the hall.
 
 ## See it work
 
@@ -101,11 +101,11 @@ bun src/cli.ts web demos/kitbash out/kitbash.html --build --debug
 
 | Level | Views | p50 | p95 | Slowest |
 | --- | --- | --- | --- | --- |
-| Intake | 1,464 | 41.3 ms | 51.1 ms | 59.6 ms |
-| The Yard | 1,860 | 46.1 ms | 63.0 ms | 82.0 ms |
-| Goo Works | 1,620 | 42.2 ms | 51.6 ms | 62.4 ms |
-| The Cellar | 804 | 41.1 ms | 57.5 ms | 73.0 ms |
-| The Core | 1,572 | 42.0 ms | 55.3 ms | 63.6 ms |
+| Intake | 1,464 | 41.4 ms | 51.2 ms | 59.7 ms |
+| The Yard | 1,860 | 47.0 ms | 63.8 ms | 82.9 ms |
+| Goo Works | 1,620 | 42.3 ms | 51.7 ms | 62.5 ms |
+| The Cellar | 804 | 42.7 ms | 59.2 ms | 74.9 ms |
+| The Core | 1,572 | 42.1 ms | 55.4 ms | 63.8 ms |
 
 The Yard is the slowest because it shows the most: two heights of ground, a sky and more walls. Its worst views are from the walkway and the door at its end. The Cellar's are on the steps and at the top of them, where three floors and ceilings, the steps and most of its walls all show at once.
 
@@ -113,11 +113,11 @@ The same views while something lights them, p95:
 
 | Light | Intake | The Yard | Goo Works | The Cellar | The Core |
 | --- | --- | --- | --- | --- | --- |
-| A shot just fired | 68.3 ms | 80.2 ms | 67.5 ms | 57.6 ms | 72.7 ms |
-| One fireball | 66.5 ms | 77.5 ms | 66.2 ms | 67.9 ms | 72.3 ms |
-| A shot, a fireball and one of the Warden's | 85.3 ms | 97.0 ms | 83.5 ms | 73.3 ms | 90.9 ms |
-| A rocket in flight | 79.7 ms | 92.0 ms | 77.8 ms | 77.4 ms | 84.1 ms |
-| A rocket's explosion | 81.3 ms | 93.9 ms | 79.1 ms | 78.2 ms | 85.9 ms |
+| A shot just fired | 68.5 ms | 81.1 ms | 67.7 ms | 58.9 ms | 72.9 ms |
+| One fireball | 66.7 ms | 78.4 ms | 66.4 ms | 69.5 ms | 72.5 ms |
+| A shot, a fireball and one of the Warden's | 85.5 ms | 98.0 ms | 83.7 ms | 75.4 ms | 91.1 ms |
+| A rocket in flight | 79.9 ms | 93.0 ms | 78.0 ms | 79.2 ms | 84.3 ms |
+| A rocket's explosion | 81.5 ms | 94.8 ms | 79.3 ms | 80.0 ms | 86.1 ms |
 
 In a room of Intake, the floor and ceiling take about 17 ms of each frame. In the yard, the ground and sky take about 13 ms.
 
