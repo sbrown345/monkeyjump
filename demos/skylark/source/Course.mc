@@ -36,7 +36,6 @@ class Course {
     var askew as Number = 0;
     var aside as Number = 0;
     var onRunway as Boolean = false;
-    var landed as Boolean = false;
     private var mBefore as Float = 0.0;
     private var mX as Float = 0.0;
     private var mY as Float = 0.0;
@@ -44,7 +43,6 @@ class Course {
     function restart() as Void {
         next = 0;
         taken = 0;
-        landed = false;
         marks = 0;
         ms = 0;
         mBefore = 0.0;
@@ -108,6 +106,5 @@ class Course {
         aside = across.toNumber();
         var got = 100 - (sink > 0.8 ? (sink - 0.8) * 20 : 0.0) - askew * 2 - aside * 2;
         marks = !onRunway || got < 0 ? 0 : got.toNumber();
-        landed = true;
     }
 }

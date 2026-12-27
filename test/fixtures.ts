@@ -10,6 +10,7 @@ const SHARED = {
   "demos/duat": "Duat",
   "demos/raycrawl": "Ray",
   "demos/station": "Station",
+  "demos/skylark": "Skylark",
   "demos/steps": "Steps",
   "demos/tinker": "Tinker",
   "demos/tictactoe": "TicTacToe",

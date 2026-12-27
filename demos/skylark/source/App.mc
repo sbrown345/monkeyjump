@@ -184,7 +184,7 @@ class SkylarkView extends WatchUi.View {
         var f = flight as Flight;
         f.setUp();
         if (f.state == ON_GROUND) {
-            if (course.landed) { course.restart(); }
+            if (course.done() && course.onRunway) { course.restart(); }
         } else if (f.flaps) {
             say("LANDING", "FLAPS DOWN, LOW POWER", GOLD, WORDS_MS);
         } else {
