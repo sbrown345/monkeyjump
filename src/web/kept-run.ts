@@ -1,3 +1,4 @@
+import { remember } from "./remember.ts";
 import { type Entry, type Moment, validateTape } from "./tape.ts";
 
 const PART_CHARS = 64_000;
@@ -19,29 +20,41 @@ export class KeptRun {
   private refused: Entry[] | null = null;
   // The launch being kept, or null when it can't be.
   run: string | null = null;
-  // The run a page picked up, whose saved state is still right for the tape that goes on from it.
-  goesOn: string | null = null;
+  private goesOn: { run: string; tape: Entry[] } | null = null;
 
   constructor(private store: Store, private key: string, private build: string) {}
 
-  // Null when another tab has this app open, or when the browser lets the page keep nothing.
+  // Null when another tab has this app open, or when the browser lets the page keep nothing. A page on plain HTTP has no
+  // locks to tell.
   static async open(key: string, build: string): Promise<KeptRun | null> {
     let store: Storage;
     try { store = localStorage; } catch { return null; }
     const mine = await new Promise<boolean>((done) => {
-      if (!navigator.locks) return done(true);
+      if (!navigator.locks) return done(false);
       navigator.locks.request(`${key}:run`, { ifAvailable: true }, (lock) => {
         done(lock !== null);
         return lock ? new Promise(() => {}) : undefined;
-      }).catch(() => done(true));
+      }).catch(() => done(false));
     });
     return mine ? new KeptRun(store, key, build) : null;
   }
 
-  read(): Left | "another build" | null {
+  // For a page that shares the app's saved data with the tab that keeps the run.
+  static savedElsewhere(key: string) { remember(`${key}:run:elsewhere`, () => "1"); }
+
+  // What this page saved replaced what another tab had.
+  savedHere() { this.store.removeItem(`${this.key}:run:elsewhere`); }
+
+  read(): Left | "another build" | "another tab" | null {
     try {
       const head = JSON.parse(this.store.getItem(`${this.key}:run`) ?? "null") as Head | null;
+      const elsewhere = this.store.getItem(`${this.key}:run:elsewhere`) !== null;
+      this.savedHere();
       if (!head) return null;
+      if (elsewhere) {
+        this.forget();
+        return "another tab";
+      }
       if (head.build !== this.build) return "another build";
       const tries = Number(this.store.getItem(`${this.key}:run:tries`));
       if (tries >= MOST_TRIES) return null;
@@ -60,12 +73,18 @@ export class KeptRun {
     try { this.store.setItem(`${this.key}:run:tries`, String(Number(this.store.getItem(`${this.key}:run:tries`)) + 1)); } catch { /* read() is where a page without storage finds out */ }
   }
 
+  // The page is closing while it picks up, so it didn't hang.
+  notStuck() { this.store.removeItem(`${this.key}:run:tries`); }
+
+  // The saved state of a run that was picked up stays right for as long as this tape goes on.
+  goOn(run: string, tape: Entry[]) { this.goesOn = { run, tape }; }
+
   keep(tape: Entry[], end: Moment, savedMs = Date.now()) {
     if (tape === this.refused) return;
     if (tape !== this.tape || tape.length < this.from) {
       this.forget();
       this.tape = tape;
-      this.run = this.goesOn ?? crypto.randomUUID();
+      this.run = this.goesOn?.tape === tape ? this.goesOn.run : crypto.randomUUID();
       this.goesOn = null;
     }
     const added = tape.slice(this.from), text = JSON.stringify(added);

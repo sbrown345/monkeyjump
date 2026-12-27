@@ -26,6 +26,7 @@ export interface SeatOptions {
   keys: KeyMap;
   menuKey: string | undefined;
   storageKey: string;
+  saved(): void;
   kind: AppKind;
   act(seat: Seat, ...action: Action): void;
   touched(seat: Seat): void;
@@ -117,7 +118,10 @@ export class Seat {
     return recall(this.options.storageKey, (saved) => JSON.parse(saved) as Record<string, unknown>, otherwise);
   }
 
-  save(): boolean { return remember(this.options.storageKey, () => JSON.stringify(this.storageNow())); }
+  save(): boolean {
+    this.options.saved();
+    return remember(this.options.storageKey, () => JSON.stringify(this.storageNow()));
+  }
 
   saveIfWritten(): boolean {
     const writes = this.sim.storageWrites + this.sim.propertyWrites;

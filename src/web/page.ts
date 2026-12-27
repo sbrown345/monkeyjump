@@ -221,6 +221,7 @@ function addSeat(root: HTMLElement): Seat {
     touched: select,
     restart,
     openFromGlance: (s) => restart(s),
+    saved: () => { if (keptRun) keptRun.savedHere(); else KeptRun.savedElsewhere(info.storageKey); },
   });
   seats.push(seat);
   return seat;
@@ -339,10 +340,10 @@ function arrived(tellTools: () => void) {
 
 // Plays what was kept before the page was reloaded, to where it was then.
 async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
+  pickingUp = "now";
   keptRun!.trying();
   let kept = await states?.read(run).catch((e: unknown) => void console.warn(e)) ?? null;
   if (kept && kept.saved.entries > tape.length) kept = null;
-  pickingUp = "now";
   let wrong: unknown;
   const showFar = (far: number) => seats[0]!.show(`Picking up where you left off… ${Math.round(far * 100)}%\n\nTap to start again`);
   showFar(0);
@@ -379,7 +380,8 @@ async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
     if (wrong) tell("The page couldn't pick up where you left off, so the app opened again with what it had saved.");
     return false;
   }
-  keptRun!.goesOn = run;
+  if (kept) keptRun!.goOn(run, deck.tape);
+  while (seats.length > deck.sims.length) dropSecond();
   for (const seat of seats) seat.use(seat.sim);
   deck.letGo();
   const awayS = (Date.now() - savedMs) / 1000;
@@ -833,7 +835,7 @@ document.addEventListener("visibilitychange", () => {
   keepRun();
   speaker.halt();
 });
-addEventListener("pagehide", keepRun);
+addEventListener("pagehide", () => { if (pickingUp) keptRun!.notStuck(); else keepRun(); });
 
 let expanded = false;
 
@@ -973,8 +975,9 @@ const liveTab = MJ_SERVE_TOKEN ? connectTab(MJ_SERVE_TOKEN, {
   },
 }) : undefined;
 
-const pickedUp = left !== null && left !== "another build" && await pickUp(left);
+const pickedUp = left !== null && typeof left !== "string" && await pickUp(left);
 if (left === "another build") tell("The app has changed, so it opened again with what it had saved.");
+if (left === "another tab") tell("Another tab saved something newer, so the app opened again with that.");
 if (info.watches === 2 && !pickedUp) toggleSecond();
 else showSeats();
 fitBar();

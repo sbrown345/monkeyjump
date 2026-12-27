@@ -173,3 +173,25 @@ test("a damaged saved state leaves the whole run still playable", () => {
   expect(again.marks.filter((m) => !m.same)).toEqual([]);
   expect(stateOf(again)).toEqual(stateOf(deck));
 }, 30_000);
+
+test("a picked-up run keeps its saved state only until the app opens again", () => {
+  const kept = new KeptRun(browser(), "app", "b1"), tape: Entry[] = [OPEN];
+  kept.goOn("earlier", tape);
+  kept.keep(tape, END);
+  expect(kept.run).toBe("earlier");
+  const quick = new KeptRun(browser(), "app", "b1");
+  quick.goOn("earlier", tape);
+  quick.keep([OPEN], END);
+  expect(quick.run).not.toBe("earlier");
+});
+
+test("a run isn't picked up over something another tab saved later", () => {
+  const store = browser(), page = () => new KeptRun(store, "app", "b1");
+  page().keep([OPEN], END);
+  store.setItem("app:run:elsewhere", "1");
+  page().savedHere();
+  expect(page().read()).toMatchObject({ tape: [OPEN] });
+  store.setItem("app:run:elsewhere", "1");
+  expect(page().read()).toBe("another tab");
+  expect(store.items.size).toBe(0);
+});
