@@ -4,6 +4,8 @@
 import { beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { Session, splitSteps, StepError } from "../src/session.ts";
+import { pathCondition } from "../src/sim/debug.ts";
+import { MDouble, MFloat, MLong, type MObj, type Value } from "../src/vm/values.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 let prg = "";
@@ -180,6 +182,29 @@ test("set writes a field, an element and a whole array, and goes in a checkpoint
   expect(() => s.step("set view.nope 1")).toThrow(/has no nope/);
   s.run("checkpoint c; restore c");
   expect(s.step("inspect view.lastKey")).toBe("[0, 0, 0]");
+}, 60_000);
+
+test("conditions on nan and on a Number beside a Float agree with the app's own operators", () => {
+  const s = basic(), view = s.sim.views[0]!.view as MObj, held = (x: Value) => view.f.set(s.sim.vm.idOf("frames"), x);
+  const holding = (value: string) => ["==", "!=", "<", "<=", ">", ">="].filter((op) => pathCondition(s.sim, `view.frames ${op} ${value}`)!());
+  for (const nan of [new MFloat(NaN), new MDouble(NaN)]) {
+    held(nan);
+    expect(holding("5")).toEqual(["!=", "<=", ">="]);
+    expect(holding("5.0")).toEqual(["!=", "<=", ">="]);
+    expect(() => s.step("expect view.frames > 5")).toThrow();
+    s.step("expect view.frames >= 5");
+    expect(s.step("until view.frames < 5 1ms")).toMatchObject({ matched: false });
+  }
+  held(16777217);
+  expect(holding("16777216.0")).toEqual(["==", "<=", ">="]);
+  held(new MLong(9007199254740993n));
+  expect(holding("4l")).toEqual(["!=", ">", ">="]);
+  held(4);
+  expect(holding("5")).toEqual(["!=", "<", "<="]);
+  held("b");
+  expect(holding('"a"')).toEqual(["!=", ">", ">="]);
+  held(null);
+  expect(holding("null")).toEqual(["=="]);
 }, 60_000);
 
 test("until PATH OP VALUE stops when the value compares true and reports the watch time", () => {

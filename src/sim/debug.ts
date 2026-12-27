@@ -1,6 +1,6 @@
 import type { WebRecord } from "./phone.ts";
 import { lineFor, type LineEntry } from "../prg/reader.ts";
-import { OP, shortPath, type VM } from "../vm/vm.ts";
+import { compareNumbers, eq, inOrder, OP, shortPath, type VM } from "../vm/vm.ts";
 import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MSym, newStr, type Fn, type Value } from "../vm/values.ts";
 import type { CrashInfo, FrameRec, Simulator } from "./sim.ts";
 
@@ -439,15 +439,12 @@ export function parseValues(vm: VM, text: string): Value[] {
   return out;
 }
 
-const num = (v: Value): number | null =>
-  typeof v === "number" ? v : v instanceof MFloat || v instanceof MDouble ? v.v : v instanceof MLong ? Number(v.v) : v instanceof MChar ? v.c : null;
+const ORDER = { "<": OP.LT, "<=": OP.LTE, ">": OP.GT, ">=": OP.GTE };
+const isNumeric = (v: Value) => typeof v === "number" || v instanceof MFloat || v instanceof MDouble || v instanceof MLong || v instanceof MChar;
 
 export function compare(a: Value, op: Op, b: Value): boolean {
-  const x = num(a), y = num(b);
-  let c: number;
-  if (x !== null && y !== null) c = x === y ? 0 : x < y ? -1 : 1;
-  else if (isStr(a) && isStr(b)) c = String(a) === String(b) ? 0 : String(a) < String(b) ? -1 : 1;
-  else if (op === "==" || op === "!=") c = a === b || (a instanceof MSym && b instanceof MSym && a.id === b.id) ? 0 : 1;
-  else return false;
-  return op === "==" ? c === 0 : op === "!=" ? c !== 0 : op === "<" ? c < 0 : op === "<=" ? c <= 0 : op === ">" ? c > 0 : c >= 0;
+  if (op === "==") return eq(a, b);
+  if (op === "!=") return !eq(a, b);
+  if (isNumeric(a) && isNumeric(b)) return compareNumbers(ORDER[op], a, b);
+  return isStr(a) && isStr(b) && inOrder(ORDER[op], String(a), String(b));
 }
