@@ -2,10 +2,9 @@
 // and return compact, parseable diagnostics.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { builtForFile, manifestPath } from "../app/project.ts";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
 import { ensureDevKey } from "./keys.ts";
 import { misnumberedEnumsIn } from "./enums.ts";
@@ -80,24 +79,20 @@ function tryOverlay(dir: string, jungle: string, device: string): { jungle: stri
   if (!existsSync(mf)) return null;
   const xml = readFileSync(mf, "utf8");
   if (new RegExp(`<iq:product\\b[^>]*\\bid=["']${device}["']`).test(xml)) return null;
-  const tmp = mkdtempSync(join(tmpdir(), "mj-try-"));
   const patchedXml = xml.replace(/<\/iq:products>/, `            <iq:product id="${device}"/>\n        </iq:products>`);
-  const tmpMf = join(tmp, "manifest.xml");
-  writeFileSync(tmpMf, patchedXml);
-  const baseJungle = existsSync(jungle) ? readFileSync(jungle, "utf8") : "";
-  const tmpJungle = join(tmp, "try.jungle");
-  const replaced = /^\s*project\.manifest\s*=/m.test(baseJungle)
-    ? baseJungle.replace(/^\s*project\.manifest\s*=\s*\S+/m, `project.manifest = ${tmpMf}`)
-    : `project.manifest = ${tmpMf}\n${baseJungle}`;
-  const withAbsPaths = replaced.replace(/^(\s*[\w.]+\.(?:sourcePath|resourcePath|barrelPath)\s*=\s*)(.+)$/gm, (_, pre: string, rhs: string) =>
-    pre + rhs.split(";").map((p) => {
-      const t = p.trim();
-      return !t || t.startsWith("$(") || t.startsWith("/") ? t : resolve(dir, t);
-    }).join(";"),
-  );
-  const defaults = !/^\s*base\.sourcePath\s*=/m.test(withAbsPaths) ? `\nbase.sourcePath = ${join(dir, "source")}\nbase.resourcePath = ${join(dir, "resources")}\n` : "";
-  writeFileSync(tmpJungle, `${withAbsPaths}${defaults}`);
-  return { jungle: tmpJungle, cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
+  // Beside the app's own jungle, because monkeyc looks for source, resources and resources-<device> from the jungle's folder and drops spaces from a path written in it.
+  const at = dirname(jungle), name = `.mj-try-${crypto.randomUUID().slice(0, 8)}`;
+  const tryManifest = join(at, `${name}.xml`), tryJungle = join(at, `${name}.jungle`);
+  const cleanup = () => { for (const f of [tryManifest, tryJungle]) rmSync(f, { force: true }); };
+  const withoutManifest = readFileSync(jungle, "utf8").replace(/^\s*project\.manifest\s*=.*$/m, "");
+  try {
+    writeFileSync(tryManifest, patchedXml);
+    writeFileSync(tryJungle, `project.manifest = ${name}.xml\n${withoutManifest}`);
+  } catch (e) {
+    cleanup();
+    throw e;
+  }
+  return { jungle: tryJungle, cleanup };
 }
 
 function prepare(dir: string, o: BuildOptions): Prepared {
@@ -107,10 +102,11 @@ function prepare(dir: string, o: BuildOptions): Prepared {
   let jungle = resolve(o.jungle ?? (splitRelease ? releaseJungle : findJungle(dir)));
   const device = o.device ?? DEFAULT_DEVICE;
   requireDevice(device);
+  const out = resolve(o.out ?? join(dir, "bin", ...(splitRelease ? ["release"] : []), `${appName(dir)}.prg`));
+  const key = resolve(ensureDevKey());
   const overlay = o.tryDevice ? tryOverlay(dir, jungle, device) : null;
   if (overlay) jungle = overlay.jungle;
-  const out = resolve(o.out ?? join(dir, "bin", ...(splitRelease ? ["release"] : []), `${appName(dir)}.prg`));
-  const args = ["-f", jungle, "-d", device, "-o", out, "-y", resolve(ensureDevKey()), "-w"];
+  const args = ["-f", jungle, "-d", device, "-o", out, "-y", key, "-w"];
   if (o.release) args.push("-r");
   if (o.optimize) args.push("-O", o.optimize);
   if (o.typecheck !== undefined) args.push("-l", String(o.typecheck));

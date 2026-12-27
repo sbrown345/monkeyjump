@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -7,6 +7,7 @@ import { buildCold } from "../src/build/build.ts";
 import { ensureDevKey, keySigner } from "../src/build/keys.ts";
 import { lint } from "../src/lint/lint.ts";
 import { parsePrg, signerOf } from "../src/prg/reader.ts";
+import { DEFAULT_DEVICE, installedDevices, loadProfile } from "../src/sim/profile.ts";
 
 test("when monkeyc crashes on `new X({ :k => v }) has :m`, the build names the line", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-newhas-"));
@@ -89,6 +90,24 @@ test("an expression three thousand terms long compiles", () => {
     const built = buildCold(dir, { out: join(dir, "bin", "A.prg") });
     expect(built.raw).not.toContain("StackOverflowError");
     expect(built.ok).toBe(true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 120_000);
+
+test("a build for a watch the manifest lacks takes that watch's own resources, from a folder with a space in its name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-try-")), app = join(dir, "my app");
+  const device = installedDevices().find((id) => id !== DEFAULT_DEVICE && Number.parseInt(loadProfile(id).ciqVersion) >= 5)!, strings = join(app, `resources-${device}`, "strings");
+  try {
+    cpSync(join(import.meta.dir, "..", "fixtures", "arity"), app, { recursive: true, filter: (p) => !p.includes("/bin") });
+    mkdirSync(strings, { recursive: true });
+    writeFileSync(join(strings, "strings.xml"), '<strings><string id="AppName">OnlyThisWatch</string></strings>\n');
+    const files = readdirSync(app).sort(), out = join(dir, "A.prg");
+    const r = buildCold(app, { out, device, tryDevice: true });
+    expect(r.errors).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect(readFileSync(out).includes("OnlyThisWatch")).toBe(true);
+    expect(readdirSync(app).sort()).toEqual(files);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
