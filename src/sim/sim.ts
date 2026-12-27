@@ -1997,6 +1997,7 @@ export class Simulator implements SimHost {
         // Resource bitmaps' pixels live in the graphics pool, not the heap.
         if (n?.layout) push(n.layout, holder);
         if (Array.isArray(n?.items)) for (const it of n.items) push(it, holder);
+        if (Array.isArray(n?.layers)) for (const layer of n.layers) push(layer, holder);
         return objectBytes(v);
       }
       if (v instanceof MMethod) {

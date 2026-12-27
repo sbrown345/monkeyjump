@@ -94,6 +94,14 @@ test("a bitmap decoded while locked buffers fill most of the pool warns that it 
   expect(said(s, "hazard").join("\n")).toMatch(/a 64x48 bitmap drawn at .* decodes into a graphics pool where locked BufferedBitmaps hold \d+ of \d+ bytes: .* restarted/);
 });
 
+test("layers that only their view holds fill the pool until the view lets them go", () => {
+  const s = new Session(sharedPrg("fixtures/cases"), { storage: { case: "layers" } }).start();
+  s.run("wait 500ms");
+  expect(s.sim.log.map((l) => l.text)).toContain("no room for another layer");
+  expect(s.sim.graphicsPoolPeak).toBeGreaterThan(s.sim.profile.graphicsPool * 0.9);
+  expect(s.sim.graphicsPoolLive()).toBe(0);
+});
+
 test("bitmaps only a reference reaches never fill the pool", () => {
   const s = packing();
   s.run("call app.references 24; call app.draw 0");

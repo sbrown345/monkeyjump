@@ -32,6 +32,7 @@ class Named extends WatchUi.View {
     function onShow() {
         say(mName + " onShow");
         if (!mName.equals("A")) { return; }
+        if (isCase("layers")) { addLayers(); }
         if (isCase("switch when covered")) { mFirst.start(method(:next), 1000, false); }
         if (isCase("exit after push")) {
             mFirst.start(method(:pushAndExit), 500, false);
@@ -45,6 +46,19 @@ class Named extends WatchUi.View {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         say(mName + " onUpdate");
+    }
+
+    function addLayers() as Void {
+        for (var i = 0; i < 30; i++) {
+            try {
+                addLayer(new WatchUi.Layer({:locX => 0, :locY => 0, :width => 400, :height => 400}));
+            } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+                say("no room for another layer");
+                clearLayers();
+                return;
+            }
+        }
+        say("30 layers");
     }
 
     function next() as Void {
