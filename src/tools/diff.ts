@@ -172,17 +172,16 @@ export async function diffWithGarmin(prg: string, o: { device: string; secs: num
   s.start();
   if (o.script) s.run(o.script);
   else s.sim.runFor(o.secs * 1000);
-  const ours = s.sim.log.map((l) => l.text);
-  if (s.sim.crash) ours.push(`Error: ${s.sim.crash.kind}`);
-  const gLines = garmin.filter((l) => !/^(Stack:|  - |Details:|Encountered an app crash)/.test(l));
-  const kept = ours.map((text, at) => ({ text, at })).filter(({ text }) => !/^  at /.test(text) && !/^[A-Z][\w ]+(Error|Exception): /.test(text));
-  const oLines = kept.map((l) => l.text);
+  const { log, crash } = s.sim, oLines = log.map((l) => l.text);
+  if (crash) oLines.splice(oLines.length - 1 - crash.stack.length, Infinity, `Error: ${crash.kind}`);
+  const garminCrashAt = garmin.findLastIndex((l) => l.startsWith("Error: "));
+  const gLines = garmin.filter((l, i) => !(l.startsWith("Encountered an app crash") || (garminCrashAt >= 0 && i > garminCrashAt && /^(Stack:|  - |Details:)/.test(l))));
   const n = Math.min(gLines.length, oLines.length);
   const diffs: string[] = [];
   let knownN = 0;
   for (let i = 0; i < n; i++) {
     if (gLines[i] === oLines[i]) continue;
-    const k = known.get(kept[i]!.at) ?? (differsOnlyInNanSign(gLines[i]!, oLines[i]!) ? ["nanSign"] : undefined);
+    const k = known.get(i) ?? (differsOnlyInNanSign(gLines[i]!, oLines[i]!) ? ["nanSign"] : undefined);
     if (k) { knownN++; diffs.push(`line ${i + 1} (known: the watch differs from Garmin's simulator here: ${k.join(", ")})\n  garmin: ${gLines[i]}\n  mj:     ${oLines[i]}`); continue; }
     diffs.push(`line ${i + 1}\n  garmin: ${gLines[i]}\n  mj:     ${oLines[i]}`);
   }

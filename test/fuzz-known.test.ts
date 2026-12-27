@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildCold } from "../src/build/build.ts";
 import { BENCHES } from "../src/lab/benches.ts";
 import { benchSources, ROOT } from "../src/probe/gen.ts";
+import { Session } from "../src/session.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { differsOnlyInNanSign, diffWithGarmin } from "../src/tools/diff.ts";
 import { expectedLine } from "../src/tools/fuzzwatch.ts";
@@ -38,6 +40,28 @@ test("mj diff counts -nan as known, and still reports a line that differs in mor
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30_000);
+
+test("mj diff compares app lines that look like a crash report, and leaves a real one out", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-diff-")), app = join(dir, "app"), garminFrom = join(dir, "garmin.txt"), prg = join(dir, "A.prg");
+  try {
+    cpSync(join(ROOT, "fixtures", "arity"), app, { recursive: true, filter: (p) => !p.includes("/bin") });
+    const source = join(app, "source", "ArityApp.mc"), printed = ["Parse Error: bad input", "  at the start", "Details: none", "Stack: empty", "  - item"];
+    writeFileSync(source, readFileSync(source, "utf8").replace("System.println(Math.sqrt(4.0));", printed.map((l) => `System.println(${JSON.stringify(l)});`).join("\n")));
+    expect(buildCold(app, { out: prg }).ok).toBe(true);
+    const s = new Session(prg).start();
+    s.sim.runFor(1000);
+    const crash = s.sim.crash!;
+    expect(crash).not.toBeNull();
+    const before = s.sim.log.slice(0, -1 - crash.stack.length).map((l) => l.text);
+    expect(before).toEqual(expect.arrayContaining(printed));
+    writeFileSync(garminFrom, [...before, `Error: ${crash.kind}`, `Details: ${crash.detail}`, "Stack: ", "  - pc: 0x10000000", "Encountered an app crash."].join("\n"));
+    const r = await diffWithGarmin(prg, { device: DEFAULT_DEVICE, secs: 1, garminFrom });
+    expect(r).toMatchObject({ outcome: "identical", diffs: [] });
+    expect(r.garmin.at(-1)).toBe(`Error: ${crash.kind}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 60_000);
 
 test("the watch stage expects the watch's own line, then mj's where the watch is known to differ, then Garmin's", () => {
   const cal = { skip: [], garmin: { 1: "1 Float -nan", 2: "2 Number -2147483648", 3: "3 Number 7", 4: "4 Number 7" }, ours: { 1: "1 Float nan", 2: "2 Number 0", 3: "3 Number 8", 4: "4 Number 7" }, known: [2] };
