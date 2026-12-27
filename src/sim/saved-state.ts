@@ -1,4 +1,4 @@
-import { BYTES_MAX, EMPTY, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MSym } from "../vm/values.ts";
+import { BYTES_MAX, ConstantString, EMPTY, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MSym } from "../vm/values.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { CftFont } from "../gfx/cft.ts";
 import { Font } from "../gfx/font.ts";
@@ -10,7 +10,7 @@ import type { Simulator } from "./sim.ts";
 type Class = abstract new (...args: never[]) => object;
 
 // The position in this list is written to disk. A page reads only what the same build wrote.
-const CLASSES: Class[] = [Object, Array, Map, Set, MFloat, MDouble, MLong, MChar, MSym, MObj, MDict, MClass, MStaticSelf, MModule, MMethod, Canvas, Raster, DcState, Font, CftFont, String, Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer, DataView];
+const CLASSES: Class[] = [Object, Array, Map, Set, MFloat, MDouble, MLong, MChar, MSym, MObj, MDict, MClass, MStaticSelf, MModule, MMethod, Canvas, Raster, DcState, Font, CftFont, String, ConstantString, Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer, DataView];
 const CLASS_IDS = new Map(CLASSES.map((cls, i) => [cls.prototype as object, i]));
 const ANCHOR = 255;
 const [NUMBER, OTHER, REF, UNDEFINED, NULL, TRUE, FALSE, NO_KEY] = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -205,7 +205,7 @@ export function restoreState(sim: Simulator, anchors: Anchors, state: SavedState
   for (const kind of kinds) {
     starts.push([kind, head]);
     if (kind === ANCHOR) head += heads[head + 1] ? 3 : 2;
-    else if (kind === CLASSES.indexOf(ArrayBuffer) || kind === CLASSES.indexOf(String)) head += 1;
+    else if (kind === CLASSES.indexOf(ArrayBuffer) || kind === CLASSES.indexOf(String) || kind === CLASSES.indexOf(ConstantString)) head += 1;
     else if (isView(kind)) head += 3;
     else head += 2;
   }
@@ -223,7 +223,7 @@ export function restoreState(sim: Simulator, anchors: Anchors, state: SavedState
       const buffer = make(heads[at]!) as ArrayBuffer, offset = heads[at + 1]!, length = heads[at + 2]!;
       return (made[i] = buffer.resizable && !offset ? new cls(buffer) : new cls(buffer, offset, length));
     }
-    if (cls === (String as unknown)) return (made[i] = new String(texts[heads[at]!]));
+    if (cls === (String as unknown) || cls === (ConstantString as unknown)) return (made[i] = new (cls as unknown as typeof ConstantString)(texts[heads[at]!]));
     if (cls === (Array as unknown) || cls === (Map as unknown) || cls === (Set as unknown)) return (made[i] = new cls());
     return (made[i] = Object.create(cls.prototype) as object);
   };

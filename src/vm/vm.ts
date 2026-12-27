@@ -23,6 +23,7 @@ import {
   MStaticSelf,
   MSym,
   newBytes,
+  ConstantString,
   newStr,
   isStr,
   typeName,
@@ -30,6 +31,7 @@ import {
   type NativeImpl,
   type Value,
 } from "./values.ts";
+import { arrayBytes, byteArrayBytes, dictBytes, ownBytes } from "../sim/heap.ts";
 
 export const OP = {
   NOP: 0, RESERVE: 1, POP: 2, ADD: 3, SUB: 4, MUL: 5, DIV: 6, AND: 7, OR: 8, MOD: 9, SHL: 10, SHR: 11, XOR: 12,
@@ -103,8 +105,8 @@ export interface VmHooks {
 export interface SimHost {
   chargeNative(fn: Fn): void;
   afterNative(fn: Fn): void;
-  alloc(bytes: number): void;
-  onAlloc(bytes: number): void;
+  onAlloc(bytes: number, replaces?: number): void;
+  onNewObject(cls: MClass): void;
   onArrayAlloc(pc: number): void;
   onCallArgs(n: number): void;
   onScopeWalk(): void;
@@ -412,7 +414,7 @@ export class VM {
         c.members.set(f.sym, this.fieldValue(f.type, f.flags, f.value, mod?.path ?? "globals"));
       } else {
         const { type, flags, value } = f;
-        c.ownInstanceFields.push({ sym: f.sym, make: () => { const v = this.fieldValue(type, flags, value, ""); return typeof v === "string" ? newStr(v) : v; } });
+        c.ownInstanceFields.push({ sym: f.sym, make: () => this.fieldValue(type, flags, value, "") });
       }
     }
     // Static functions (`static function f()`, called as Class.f()) live in
@@ -464,7 +466,7 @@ export class VM {
       case VT.SYMBOL:
         return this.sym(value);
       case VT.STRING:
-        return this.prg.strings.get(value & 0xffffff) ?? "";
+        return newStr(this.prg.strings.get(value & 0xffffff) ?? "");
       case VT.ARRAY:
       case VT.HASH:
       case VT.BYTEARRAY:
@@ -512,7 +514,7 @@ export class VM {
   }
 
   // A constant container (docs/prg-format.md). Returns a function that makes a fresh copy (cloneConst) per use.
-  parseContainerBytes(buf: Uint8Array): (vm: VM) => Value {
+  parseContainerBytes(buf: Uint8Array, sharesAll = false): (vm: VM) => Value {
     const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const { strings, end } = containerStrings(buf);
     let p = end + 8;
@@ -559,7 +561,7 @@ export class VM {
         for (let j = 0; j < count; j++) out[j] = value();
       }
     }
-    return () => cloneConst(root);
+    return () => cloneConst(root, sharesAll ? new Map() : undefined);
   }
 
   resourceId: (table: string, symbol: number) => number = (_table, symbol) => symbol;
@@ -567,12 +569,14 @@ export class VM {
   // Garmin sets a module's variables when anything first uses the module, and a class's static variables when a
   // name is first looked for among them. Making an object isn't enough. fixtures/initorder has the cases.
   private initModule(m: MModule) {
+    m.used = true;
     if (m.initialized) return;
     m.initialized = true;
     if (m.init && m.init.pc >= 0) this.runInitializer(m.init, m);
   }
 
   private initStatics(c: MClass) {
+    c.staticsUsed = true;
     const init = c.staticInit;
     if (!init) return;
     c.staticInit = null;
@@ -606,7 +610,7 @@ export class VM {
   }
 
   newObject(cls: MClass): MObj {
-    this.host?.onAlloc?.(64);
+    this.host?.onNewObject?.(cls);
     const o = new MObj(cls, ++this.lastObjectId);
     if (this.born.length < MAX_BORN) this.born.push(o);
     const chain: MClass[] = [];
@@ -911,7 +915,7 @@ export class VM {
       this.chargeNative(fn);
       const r = fn.native(this, self, args);
       this.host?.afterNative?.(fn);
-      return typeof r === "string" ? newStr(r) : r;
+      return typeof r === "string" ? this.newString(r) : r;
     }
     const base = this.frames.length;
     if (base >= this.maxDepth) throw new VmError("Stack Overflow Error", `call depth ${base}`);
@@ -1156,7 +1160,7 @@ export class VM {
               this.host?.afterNative?.(fn);
               limit = this.remainingWatchdogOps();
               // a string a native makes is a new String
-              st.push(r === undefined ? null : typeof r === "string" ? newStr(r) : r);
+              st.push(r === undefined ? null : typeof r === "string" ? this.newString(r) : r);
               break;
             }
             if (frames.length >= this.maxDepth) throw new VmError("Stack Overflow Error", `call depth ${frames.length}`);
@@ -1215,7 +1219,7 @@ export class VM {
           case OP.NEWARRAY: {
             const n = st.pop();
             if (typeof n !== "number" || n < 0) throw new VmError("Unexpected Type Error", `array size ${describe(n ?? null)}`);
-            this.host?.onAlloc?.(n * 8 + 16);
+            this.host?.onAlloc?.(arrayBytes(n));
             this.host?.onArrayAlloc(pc - 1);
             st.push(new Array(n).fill(null));
             break;
@@ -1223,13 +1227,15 @@ export class VM {
           case OP.NEWBYTES: {
             const n = st.pop();
             if (typeof n !== "number" || n < 0) throw new VmError("Unexpected Type Error", `byte array size ${describe(n ?? null)}`);
-            this.host?.onAlloc?.(n + 16);
+            this.host?.onAlloc?.(byteArrayBytes(n));
             st.push(newBytes(n));
             break;
           }
           case OP.NEWDICT: {
             const hint = st.pop();
-            st.push(new MDict(typeof hint === "number" ? hint : 0));
+            const d = new MDict(typeof hint === "number" ? hint : 0);
+            this.host?.onAlloc?.(dictBytes(d.capacity));
+            st.push(d);
             break;
           }
           case OP.NEWOBJECT: {
@@ -1444,7 +1450,9 @@ export class VM {
           case OP.PUSHARRAY:
           case OP.PUSHBYTES:
           case OP.PUSHDICT:
-            st.push(this.container(dv.getUint32(pc) & 0xffffff));
+            const made = this.container(dv.getUint32(pc) & 0xffffff);
+            this.host?.onAlloc?.(ownBytes(made));
+            st.push(made);
             if (op === OP.PUSHARRAY) this.host?.onArrayAlloc(pc - 1);
             pc += 4;
             break;
@@ -1513,9 +1521,21 @@ export class VM {
   add(a: Value, b: Value): Value {
     if (isStr(a) || isStr(b)) {
       this.host?.onStrConcat?.();
-      return newStr(this.str(a) + this.str(b));
+      return this.newString(this.str(a) + this.str(b));
     }
     return this.arith(OP.ADD, a, b);
+  }
+
+  private newString(s: string): Value {
+    const made = newStr(s);
+    this.host?.onAlloc?.(ownBytes(made));
+    return made;
+  }
+
+  putInDict(d: MDict, k: Value, v: Value) {
+    const larger = d.growsTo();
+    if (larger !== null) this.host?.onAlloc?.(dictBytes(larger), dictBytes(d.capacity));
+    d.put(k, v);
   }
 
   // Operators on the wrong types throw a catchable UnexpectedTypeException
@@ -1722,7 +1742,7 @@ export class VM {
       return;
     }
     if (a instanceof MDict) {
-      a.put(i, v);
+      this.putInDict(a, i, v);
       return;
     }
     throw new VmError("Unexpected Type Error", `indexing ${describe(a)}`);
@@ -1795,14 +1815,23 @@ export function shortPath(p: string) {
   return p.split("/").slice(-2).join("/");
 }
 
-function cloneConst(v: Value): Value {
-  if (Array.isArray(v)) return v.map(cloneConst);
+// Equal strings in one constant array or dictionary are one String. A nested one has its own, except in a jsonData
+// resource (fixtures/semantics).
+function cloneConst(v: Value, shared?: Map<string, String>): Value {
+  if (v instanceof Uint8Array) return newBytes(v);
+  const strings = shared ?? new Map<string, String>();
+  const held = (x: Value): Value => {
+    if (typeof x !== "string") return cloneConst(x, shared);
+    let made = strings.get(x);
+    if (!made) strings.set(x, (made = new ConstantString(x)));
+    return made;
+  };
+  if (Array.isArray(v)) return v.map(held);
   if (v instanceof MDict) {
     const d = new MDict(v.size);
-    for (const [k, val] of v.entries()) d.put(k, cloneConst(val));
+    for (const [k, val] of v.entries()) d.put(held(k), held(val));
     return d;
   }
-  if (v instanceof Uint8Array) return newBytes(v);
   return v;
 }
 

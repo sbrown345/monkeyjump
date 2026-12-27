@@ -37,7 +37,6 @@ The simulator reads only the current profiles. The older ones are the same watch
   - Some costs are negative: they are added to another cost, such as `Dc.fillPolygon.aa` to `Dc.fillPolygon`.
   - `op.*` are bytecode classes. `bytecode` is one average for opcodes without a class: a rough fallback, not the speed of Monkey C.
 - `fontPx`: the pixel size of each system font, by its `Graphics.FONT_*` number.
-- `memSizes`: bytes each kind of object takes on the app's heap.
 - `limits`: bytecodes per callback before the watchdog stops the app, timers, stack slots, heap and graphics pool bytes.
 - `facts`: other behaviour, such as whether the screen keeps its last frame. Three are written by hand from screenshots: `brokenColorDepths` (buffer depths that draw wrongly), `fourBitBuffers: "misread"` (mj draws them as wrongly as the watch does) and `missingLetter: "space"` (the width of a letter a font lacks). `limits.logFileKb` is the size at which the watch starts a new log file.
 - `risky`: the last run of MJ Risk, which finds limits by crossing them.

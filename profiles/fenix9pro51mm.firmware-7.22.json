@@ -7083,17 +7083,6 @@
     "7": 135.33,
     "8": 164.88
   },
-  "memSizes": {
-    "slot": 5,
-    "object": 99,
-    "string": 21,
-    "dictEntry": 24,
-    "boxed": 24,
-    "array": 24,
-    "bufferedBitmap": 49,
-    "bufferedBitmapRef": 345,
-    "method": 120
-  },
   "limits": {
     "watchdogCount": 240000,
     "maxTimers": 3,
@@ -7199,26 +7188,6 @@
     "audioReplayStopsFrom": "MJ Audio audioReplay: f=wav play=13 pos1500=0 state=1 replay=10 state200=0 pos200=0 state1000=0 pos1000=0 states=26:1,1541:0; f=opus play=85 pos1500=0 state=1 replay=6 state200=0 pos200=0 state1000=0 pos1000=0 states=124:1,1561:0",
     "audioSoonUpToMs": 224,
     "audioSoonUpToMsFrom": "MJ Audio audioOpus WAV warm plays (silence:play ms, silence from the state changes) 224:5,205:5, cut-ins 1/4 ms: fast after up to 224 ms of silence (nothing longer measured)",
-    "heapLeast": {
-      "array200": 1024,
-      "obj200": 20800,
-      "str200": 5824,
-      "dict100": 2392,
-      "floatSlots200": 0,
-      "longSlots200": 4800,
-      "bytes1000": 1024,
-      "bufbmp64": 592,
-      "nested5x2": 248,
-      "arr1": 3752,
-      "arr10": 8536,
-      "strShort": 2936,
-      "strLong": 6944,
-      "long": 2944,
-      "double": 2936,
-      "dict8x20": 4776,
-      "method50": 6296,
-      "bytes100x20": 2704
-    },
     "graphicsPool": "at least 8340344, less than 8397312 bytes (MJ Pool)",
     "decodeFirmware": "7.22",
     "speedFirmware": "7.22"

@@ -29,7 +29,8 @@ import { installTest } from "../toybox/test.ts";
 import { installDevice } from "../toybox/device.ts";
 import { installBackground } from "../toybox/background.ts";
 import { MAX_BORN, McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
-import { isFn, isStr, MClass, MMethod, MObj, MSym, newBytes, newStr, type Fn, type Value } from "../vm/values.ts";
+import { handleTableBytes, METHOD_BYTES, newObjectBytes, objectBytes, ownBytes, systemBytes, variablesBytes } from "./heap.ts";
+import { isFn, isStr, MClass, MMethod, MModule, MObj, MSym, newBytes, newStr, type Fn, type Value } from "../vm/values.ts";
 import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
@@ -52,6 +53,11 @@ import { fireTemporal, newAppSystem, SERVICE_LIMIT_US, type AppSystem, type Noti
 // Advisory threshold for spotting allocation loops, independent of the device profile.
 const RENDER_ARRAY_WARNING_COUNT = 24;
 const ALLOC_CHECK_BYTES = 32 * 1024;
+// mj counted up to 2.6 KB less than Garmin's simulator in whole apps, and 8.7 KB less in a heap full of holes.
+const LOW_MEMORY = 0.02;
+const BIG_COPY_BYTES = 4096;
+// The part of the device's limit that totalMemory leaves out, on every watch tried in Garmin's simulator.
+const APP_LIMIT_NOT_GIVEN = 4552;
 const HOLDER_DEPTH = 4;
 export const LEAKED = "leaked";
 export type HeapVisitor = (holder: string, kind: string, bytes: number, value: unknown) => void;
@@ -63,7 +69,6 @@ const SCRIPT_SWIPE_PX = 120;
 const TOUCH_HOLD_US = 500_000;
 const SWIPE_WINDOW_US = 150_000;
 const SWIPE_PX = 40;
-const BUFFERED_REF = "Toybox.Graphics.BufferedBitmapReference";
 
 export type Key = "enter" | "start" | "up" | "down" | "back" | "esc" | "light" | "menu";
 
@@ -321,7 +326,6 @@ export class Simulator implements SimHost {
     this.prg = parsePrg(prgBytes);
     this.profile = opts.profile ?? loadProfile(opts.deviceId);
     enrichPrg(this.prg, opts.prgPath ?? null, this.profile.id, opts.apiSymbols);
-    if (this.profile.memSizes) Object.assign(this.mem, this.profile.memSizes);
     this.api = opts.api ?? loadApi();
     this.ciq = opts.ciq ?? this.profile.ciqVersion;
     this.vm = new VM(this.prg);
@@ -693,7 +697,6 @@ export class Simulator implements SimHost {
       }
     }
   }
-  mem: typeof MEM_SIZES = { ...MEM_SIZES };
   // Worst callback so far, in bytecodes (watchdog headroom).
   maxCb = { ops: 0, label: "", atMs: 0 };
   lastCb: { label: string; us: number; bytecodeUs: number; native: Record<string, number>; ops: number } | null = null;
@@ -797,14 +800,9 @@ export class Simulator implements SimHost {
     return apiMember(this.api, scope, name) ? apiHas(this.api, scope, name, this.ciq) : true;
   }
 
-  // Heap accounting (approximate bytes, for the memory limit).
-  alloc(bytes: number) {
-    this.onAlloc(bytes);
-  }
-
   memoryLimit(): number {
     if (this.process !== "app") return this.profile.memory[this.process] ?? 32768;
-    return this.profile.memoryTotal ?? this.profile.memory.watchApp ?? 786432;
+    return this.profile.memoryTotal ?? (this.profile.memory.watchApp ?? 786432) - APP_LIMIT_NOT_GIVEN;
   }
 
   // Toybox enum constants with their values (Gregorian.FORMAT_SHORT,
@@ -1703,13 +1701,30 @@ export class Simulator implements SimHost {
     if (count >= RENDER_ARRAY_WARNING_COUNT) this.cbRepeatedArraySite = true;
   }
 
+  // Free app memory as of the last heap walk, less all that was allocated since: never more than there really is.
+  private heapRoom = 0;
   private allocSince = 0;
-  onAlloc(bytes: number) {
+  private warnedLowMemory = false;
+  // `replaces` is what goes back to the heap once the new block is filled: both are held at once.
+  onAlloc(bytes: number, replaces = 0) {
     this.allocSince += bytes;
-    if (this.allocSince < ALLOC_CHECK_BYTES) return;
-    this.allocSince = 0;
-    const used = this.memoryUsed() + bytes;
-    if (used > this.memoryLimit()) throw new VmError("Out Of Memory Error", `~${used} bytes of ${this.memoryLimit()} (estimated)`);
+    this.heapRoom -= bytes;
+    if (this.heapRoom < 0 || this.allocSince >= ALLOC_CHECK_BYTES) {
+      this.allocSince = 0;
+      const held = this.memoryUsed(), used = held + bytes, limit = this.memoryLimit();
+      if (used > limit) throw new VmError("Out Of Memory Error", `${held} of ${limit} bytes used, and this needs ${bytes} more${replaces ? ` while the ${replaces}-byte value it replaces is still held` : ""} (estimated)`);
+      this.peakHeap = Math.max(this.peakHeap, used);
+      const low = limit * (1 - LOW_MEMORY);
+      if (used > low && !this.warnedLowMemory) {
+        this.warnedLowMemory = true;
+        this.warn("memory", `app memory reached ${Math.ceil(used / 1024)} of ${Math.floor(limit / 1024)} KB at ${this.vm.where()}${replaces >= BIG_COPY_BYTES ? `, where a growing value needs room for its old and new copy (${Math.ceil(bytes / 1024)} KB) at once` : ""}. mj can count a few KB too few, so the watch may stop here with Out Of Memory. Free something first, or keep big tables in smaller pieces.`);
+      }
+      this.heapRoom = (this.warnedLowMemory ? limit : low) - used;
+    }
+    this.heapRoom += replaces;
+  }
+  onNewObject(cls: MClass) {
+    this.onAlloc(newObjectBytes(cls));
   }
   private warnRenderAllocations(label: string) {
     if (!this.cbRepeatedArraySite || !Object.keys(this.cbNativeBy).some((name) => /^Dc\.(fill|draw|clear)/.test(name))) return;
@@ -1785,16 +1800,20 @@ export class Simulator implements SimHost {
   }
 
   // App memory: code + data + everything reachable from the roots of the
-  // app, with per-kind sizes from MEM_SIZES.
+  // app, with the sizes in heap.ts.
   memoryUsed(each?: HeapVisitor): number {
     const { code, data } = this.loadedBytes();
-    const used = code + data + this.mem.base + this.heapWalk(each);
+    const used = code + data + this.systemHeap() + this.heapWalk(each);
     if (used > this.peakHeap) this.peakHeap = used;
     return used;
   }
 
   loadedBytes(): { code: number; data: number } {
     return this.vm.scope ?? { code: this.prg.extCodeBase ?? this.prg.code.length, data: this.prg.data.length };
+  }
+
+  systemHeap(): number {
+    return systemBytes(this.prg.exceptions.length);
   }
 
   heapWalk(each?: HeapVisitor): number {
@@ -1875,6 +1894,13 @@ export class Simulator implements SimHost {
     if (this.profile.graphicsPool && live > this.profile.graphicsPool) this.warn("memory", `graphics pool use ~${live} bytes of live bitmaps exceeds ${this.profile.graphicsPool}`);
   }
 
+  // The first use of any of the app's resource ids sets up every Rez module.
+  private *modulesInUse(): Generator<MModule> {
+    const modules = [...this.vm.moduleByOffset.values()], isRez = (m: MModule) => /(^|\/)Rez(\/|$)/.test(m.path);
+    const rez = modules.some((m) => m.used && isRez(m));
+    for (const m of modules) if (m.used || (rez && isRez(m))) yield m;
+  }
+
   private *roots(): Generator<[Value, string]> {
     const vm = this.vm;
     yield [this.app, "app"];
@@ -1882,7 +1908,7 @@ export class Simulator implements SimHost {
       yield [v.view, "view"];
       yield [v.delegate, "delegate"];
     }
-    for (const m of vm.moduleByOffset.values()) for (const [k, v] of m.members) if (!isFn(v)) yield [v, `${m.path}.${vm.symName(k)}`];
+    for (const m of this.modulesInUse()) for (const [k, v] of m.members) if (!isFn(v)) yield [v, `${m.path}.${vm.symName(k)}`];
     for (const c of vm.classByOffset.values()) for (const [k, v] of c.variables()) yield [v, `${c.name}.${vm.symName(k)}`];
     yield [this.service, "service"];
     yield [this.notificationCallback, "notifications"];
@@ -1894,13 +1920,13 @@ export class Simulator implements SimHost {
     yield [this.audio.handler, "audio"];
     for (const fr of vm.frames) {
       for (const v of fr.locals) yield [v, "stack"];
-      for (const v of fr.st) yield [v, "stack"];
+      for (const v of fr.st) if (!(v instanceof MMethod) || v.made) yield [v, "stack"];
     }
   }
 
   // Breadth first, so a visitor hears of each value under its shortest path.
   private walk(each: HeapVisitor | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number; held: Map<object, number> } {
-    const { vm, mem } = this;
+    const { vm } = this;
     const seen = new Set<object>();
     const held = new Map<object, number>(), referenced = new Map<object, number>();
     const charge = (n: { canvas?: object; poolBytes?: number } | undefined, by: Map<object, number>) => {
@@ -1913,45 +1939,40 @@ export class Simulator implements SimHost {
       if (each) holders.push(holder);
     };
     const visit = (v: unknown, holder: string): number => {
-      if (isStr(v)) return mem.string + v.length;
+      if (typeof v === "string") return ownBytes(v);
       if (typeof v !== "object" || v === null || seen.has(v)) return 0;
       seen.add(v);
-      if (Array.isArray(v)) {
-        for (const x of v) push(x, holder);
-        return heapBlock(mem.array + mem.slot * v.length);
-      }
-      if (v instanceof Uint8Array) return mem.array + v.length;
+      if (Array.isArray(v)) for (const x of v) push(x, holder);
       if (v instanceof MDict) {
         for (const [k, x] of v.entries()) {
           push(k, holder);
           push(x, holder);
         }
-        return mem.dict + mem.dictEntry * v.size;
       }
       if (v instanceof MObj) {
         const named = each && holder.split(".").length < HOLDER_DEPTH;
         for (const [k, x] of v.f) push(x, named ? `${holder}.${vm.symName(k)}` : holder);
         const n = v.nat;
         charge(n, held);
-        // A BufferedBitmapReference's bitmap: its pixels, not its heap (bufferedBitmapRef covers that).
+        // A BufferedBitmapReference's bitmap: its pixels, not its heap (the reference's own size covers that).
         if (n?.ref instanceof MObj) charge(n.ref.nat, referenced);
         // Resource bitmaps' pixels live in the graphics pool, not the heap.
         if (n?.layout) push(n.layout, holder);
         if (Array.isArray(n?.items)) for (const it of n.items) push(it, holder);
-        // Garmin's simulator charges a BufferedBitmapReference and its .get() bitmap separately.
-        return mem.object + mem.slot * v.f.size + (n?.canvas && n.kind === "buffered" ? mem.bufferedBitmap : 0) + (v.cls.path === BUFFERED_REF ? mem.bufferedBitmapRef : 0);
+        return objectBytes(v);
       }
       if (v instanceof MMethod) {
         push(v.self, holder);
-        return mem.method;
+        return METHOD_BYTES;
       }
-      return v instanceof MLong || v instanceof MDouble ? mem.boxed : 0;
+      return ownBytes(v as Value);
     };
-    let heap = 0, next = 0;
+    let heap = 0, values = 0, next = 0;
     const visitQueue = () => {
       for (; next < queue.length; next++) {
         const v = queue[next], holder = holders[next] ?? "", bytes = visit(v, holder);
         heap += bytes;
+        if (bytes) values++;
         if (each && bytes) each(holder, kindOf(v), bytes, v);
       }
     };
@@ -1960,6 +1981,17 @@ export class Simulator implements SimHost {
     visitQueue();
     for (const v of leaked) push(v, LEAKED);
     visitQueue();
+    const variables = (holder: string, members: MModule["members"]) => {
+      const bytes = variablesBytes(members);
+      heap += bytes;
+      values++;
+      if (each) each(holder, "Variables", bytes, null);
+    };
+    for (const m of this.modulesInUse()) variables(m.path, m.members);
+    for (const c of vm.classByOffset.values()) if (c.staticsUsed && [...c.statics.values()].some((v) => !isFn(v))) variables(c.name, c.statics);
+    const table = handleTableBytes(values);
+    heap += table;
+    if (each && table) each("object table", "Object table", table, null);
     const total = (by: Map<object, number>) => [...by.values()].reduce((sum, b) => sum + b, 0);
     for (const canvas of held.keys()) referenced.delete(canvas);
     const referenceOnly = total(referenced);
@@ -2605,24 +2637,3 @@ export function jsonToValue(j: unknown): Value {
 
 const kindOf = (v: unknown) => isStr(v) ? "String" : Array.isArray(v) ? "Array" : v instanceof Uint8Array ? "ByteArray" : v instanceof MDict ? "Dictionary" : v instanceof MObj ? v.cls.name : v instanceof MMethod ? "Method" : v instanceof MLong ? "Long" : "Double";
 
-// Approximate object sizes in bytes. Taken from Garmin's simulator running
-// the probe's memory test (200 objects = 22928 B, 200 array slots = 1024 B,
-// 200 short strings = 5824 B, 100 dict entries = 2392 B, 200 Longs =
-// 4800 B); the probe on the watch replaces them (profiles/<device>.json).
-// The fenix 9 Pro's heap hands out 8-byte blocks: arrays measured 24 + 5 B
-// per slot, rounded up to 8 (memArrays).
-const heapBlock = (bytes: number) => Math.ceil(bytes / 8) * 8;
-
-export const MEM_SIZES = {
-  base: 8000, // app object, view stack, runtime bookkeeping
-  object: 110,
-  slot: 5,
-  array: 16,
-  string: 24,
-  dict: 32,
-  dictEntry: 24,
-  method: 24,
-  boxed: 24,
-  bufferedBitmap: 40, // app-heap bytes a BufferedBitmap keeps besides its object (pixels live in the graphics pool)
-  bufferedBitmapRef: 340,
-};

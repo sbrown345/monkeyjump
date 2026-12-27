@@ -39,7 +39,7 @@ export function heapUse(sim: Simulator): HeapUse {
     things.push({ path, kind, bytes, value: value as Value });
   });
   const { code, data } = sim.loadedBytes();
-  const fixed = [{ name: "code", bytes: code }, { name: "constants and class tables", bytes: data }, { name: "the system's own", bytes: sim.mem.base }];
+  const fixed = [{ name: "code", bytes: code }, { name: "constants and class tables", bytes: data }, { name: "the system's own", bytes: sim.systemHeap() }];
   return { used, peak: sim.peakHeap, limit: sim.memoryLimit(), holders: largest([...fixed, ...foldSmall(holders, used * WORTH_A_ROW)]), kinds: largest(kinds.values()), things };
 }
 

@@ -23,6 +23,7 @@ import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
 import { fitJsonLoads } from "./loads.ts";
 import { fitFinger } from "./finger.ts";
+import { MEMORY_LOG, memoryReport, mjMemoryRun, savedGarminMemory, writeMemoryApp } from "./memory.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
 import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
 
@@ -580,6 +581,22 @@ export const EXPERIMENTS: Experiment[] = [
       const run = parseGlowLog(readFileSync(log, "utf8"));
       if (!run) return "MJ Glow has no finished film run in its log";
       return `MJ Glow finished a film run of ${run.steps.length} steps. The result is in the film: bun tools/glow.ts FILM --log ${log} --device ${device}`;
+    },
+  },
+  {
+    id: "memory",
+    title: "MJ Memory: the app memory each kind of value takes, and what a growing array needs",
+    minutes: 1,
+    watchInstructions: "Open MJ Memory and wait for 'done' (about 10 seconds). Then press START for the last test, which should crash the app (an IQ! screen, not a restart). Skip it if you don't want that.",
+    build: (device) => buildDemo(device, writeMemoryApp(device), "MJMemory"),
+    async read(device, offline) {
+      await pullLog(MEMORY_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${MEMORY_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Memory log yet";
+      const watch = readFileSync(log, "utf8");
+      if (!watch.includes("#M done")) return "MJ Memory has no finished run in its log";
+      const { prg } = await buildDemo(device, writeMemoryApp(device), "MJMemory");
+      return `MJ Memory on ${device}: ${memoryReport(watch, savedGarminMemory(), mjMemoryRun(prg, device))}`;
     },
   },
   {

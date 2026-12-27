@@ -1423,7 +1423,7 @@ describe("hazards fixture", () => {
     expect(s.sim.log.map((l) => l.text)).toEqual(expected);
     const prg = s.sim.prg;
     expect(prg.code.length - prg.extCodeBase!).toBeGreaterThan(8000);
-    expect(s.sim.memoryUsed()).toBe(prg.extCodeBase! + prg.data.length + s.sim.mem.base + s.sim.heapWalk());
+    expect(s.sim.memoryUsed()).toBe(prg.extCodeBase! + prg.data.length + s.sim.systemHeap() + s.sim.heapWalk());
     try { s.run("call app.crash"); } catch {}
     const src = readFileSync(join(fx("extcode"), "source", "ExtApp.mc"), "utf8").split("\n");
     const top = s.sim.crash?.stack[0] ?? "";

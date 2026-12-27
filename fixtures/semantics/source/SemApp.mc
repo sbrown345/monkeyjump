@@ -366,6 +366,9 @@ class SemView extends WatchUi.View {
         p("str.hashCode", u("hello").hashCode());
         p("str.eqLiteral", "ab" == "ab");
         p("str.eqRef", u("a") + u("b") == "ab");
+        var words = ["ab", "ab", ["ab", "ab"], ["ab"]];
+        p("str.sameArray", words[0] == words[1]); p("str.nestedArray", words[2][0] == words[2][1]);
+        p("str.outerAndNested", words[0] == words[2][0]); p("str.twoNested", words[2][0] == words[3][0]);
         var d2 = {};
         for (var i = 0; i < 6; i++) { d2.put(i * 5, i); }
         p("dict.growOrder", d2.keys());

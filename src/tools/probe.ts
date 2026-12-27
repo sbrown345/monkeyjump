@@ -197,7 +197,7 @@ function reportFirmwareChange(device: string, prev: { measuredOn: WatchFirmware;
   console.log("");
 }
 
-const FITTED_SECTIONS = ["fontPx", "memSizes", "limits"] as const;
+const FITTED_SECTIONS = ["fontPx", "limits"] as const;
 type Fitted = Record<(typeof FITTED_SECTIONS)[number], Record<string, unknown>>;
 type Carried = Record<string, Partial<Record<keyof Fitted, string[]>>>;
 
@@ -212,17 +212,6 @@ export function carriedOver(prev: { measuredOn?: WatchFirmware; olderFirmware?: 
   for (const [firmware, secs] of Object.entries(prev.olderFirmware ?? {})) for (const sec of FITTED_SECTIONS) keep(firmware, sec, secs[sec] ?? []);
   if (firmwareChanged && prev.measuredOn) for (const sec of FITTED_SECTIONS) keep(prev.measuredOn.firmware, sec, Object.keys(prev[sec] ?? {}));
   return Object.keys(out).length ? out : undefined;
-}
-
-type Once = Record<string, string[]>;
-
-// Bytes each heap test used. The allocator sometimes takes a whole block inside one, on a different test each run, and
-// never gives a test less than it needs: the least over the runs on one firmware is the test's own.
-export function leastHeap(once: Once, before?: Once): Record<string, number> {
-  const tests = (o: Once) => Object.entries({ ...(o.memory ?? []).map(kv).find((x) => x.obj200), ...(o.memSizes ?? []).map(kv)[0] }).map(([k, v]) => [k, Number(v)] as const).filter(([, v]) => Number.isFinite(v));
-  const out: Record<string, number> = Object.fromEntries(tests(once));
-  for (const [k, v] of before ? tests(before) : []) if (k in out) out[k] = Math.min(out[k]!, v);
-  return out;
 }
 
 // MJ Film measures decoding by packing, size and content; the probe has a few images of each. On the film's firmware its numbers stay.
@@ -365,31 +354,6 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       const outFile = join(ROOT, "profiles", `${device}.json`);
       const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, "utf8")) : {};
       const firmwareChanged = !!(prev.measuredOn && log.firmware && !sameFirmware(prev.measuredOn, log.firmware));
-      const memSizes: Record<string, number> = {};
-      const mem = leastHeap(log.once, firmwareChanged ? undefined : prev.facts?.heapLeast ?? prev.raw?.once);
-      if (mem.obj200) {
-        const per = (k: string, n: number) => Math.max(0, Math.round(Number(mem[k]) / n));
-        memSizes.slot = per("array200", 200);
-        // array200 is one new [200]: the header is what the slots don't cover
-        memSizes.array = Math.max(0, Number(mem.array200) - 200 * memSizes.slot);
-        // ProbeThing has one field
-        memSizes.object = Math.max(0, per("obj200", 200) - memSizes.slot);
-        memSizes.string = Math.max(0, per("str200", 200) - 6);
-        memSizes.dictEntry = per("dict100", 100);
-        memSizes.boxed = per("longSlots200", 200);
-        // a 64x64 createBufferedBitmap and its .get(): two objects plus what
-        // each keeps on the app heap. The probe can't split the two; Garmin's
-        // simulator charges a kept bitmap alone 148 bytes.
-        memSizes.bufferedBitmap = Math.max(0, 148 - memSizes.object);
-        if (mem.bufbmp64) memSizes.bufferedBitmapRef = Math.max(0, Number(mem.bufbmp64) - 2 * memSizes.object - memSizes.bufferedBitmap);
-      }
-      const outer = (n: number) => (memSizes.array ?? 24) + n * (memSizes.slot ?? 5);
-      // "a" + i for i < 100: 2.9 characters on average; 40 + 1.9 for the long ones
-      if (mem.strShort && mem.strLong) {
-        const perChar = (mem.strLong - mem.strShort) / (100 * 39);
-        memSizes.string = Math.max(0, Math.round((mem.strShort - outer(100)) / 100 - 2.9 * perChar));
-      }
-      if (mem.method50) memSizes.method = Math.max(0, Math.round((mem.method50 - outer(50)) / 50));
       const t10 = log.async.timer10?.[0] ? kv(log.async.timer10[0]) : null;
       const limits: Record<string, number> = {};
       if (t10?.mean) limits.minTimerMs = Math.round(Number(t10.mean));
@@ -404,7 +368,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       if (Object.keys(fromSpeed).length) console.log(`# kept MJ Speed's ${Object.keys(fromSpeed).length} costs: same firmware, and it times whole frames`);
       Object.assign(fit.costs, fromFilm, fromSpeed);
       const costs = { ...(firmwareChanged ? keptFromFirmware(prev.costs ?? {}, prev.measuredOn.firmware) : prev.costs ?? {}), ...fit.costs };
-      const carried = carriedOver(prev, { fontPx, memSizes, limits }, firmwareChanged);
+      const carried = carriedOver(prev, { fontPx, limits }, firmwareChanged);
       const older = [...olderTimings(costs), ...Object.entries(carried ?? {}).flatMap(([fw, secs]) => Object.entries(secs).map(([sec, ks]) => `${sec} ${ks.join(", ")} (firmware ${fw})`))];
       if (older.length) console.log(`# not measured on this firmware, kept from an older one: ${older.join(", ")}`);
       const merged = {
@@ -416,9 +380,8 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         info: log.info,
         costs,
         fontPx: { ...(prev.fontPx ?? {}), ...fontPx },
-        memSizes: { ...(prev.memSizes ?? {}), ...memSizes },
         limits: { ...(prev.limits ?? {}), ...limits },
-        facts: { ...(prev.facts ?? {}), ...fit.facts, ...(mem.obj200 ? { heapLeast: mem } : {}) },
+        facts: { ...(prev.facts ?? {}), ...fit.facts },
         raw: { loops: log.loops, once: log.once, async: log.async },
       };
       // Device settings the app sees on this watch (user settings included).
@@ -466,7 +429,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       for (const r of fit.report) console.log(`  ${r}`);
       console.log("\ncosts (µs):");
       for (const [k, c] of Object.entries(fit.costs)) console.log(`  ${k.padEnd(30)} ${String(c.us).padStart(9)} ${c.perVertex ? `+${c.perVertex}/vertex ` : ""}${c.perPixel ? `+${c.perPixel}/px ` : ""}${c.perChar ? `+${c.perChar}/char` : ""}`);
-      console.log(`\nfonts px: ${JSON.stringify(fontPx)}\nmemory sizes: ${JSON.stringify(memSizes)}\nlimits: ${JSON.stringify(limits)}`);
+      console.log(`\nfonts px: ${JSON.stringify(fontPx)}\nlimits: ${JSON.stringify(limits)}`);
       console.log(`\nwrote ${outFile}`);
       return;
     }

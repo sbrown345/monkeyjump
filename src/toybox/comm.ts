@@ -540,7 +540,6 @@ export function installCommunications(vm: VM, sim: Simulator) {
       c = palette?.length ? toPalette(c, palette, opt(options, "dithering") !== IMAGE_DITHERING_NONE) : c.quantised(sim.profile.channelBits);
       const o = vm.newObject(vm.nativeClass("Toybox.WatchUi.BitmapResource"));
       o.nat = { canvas: c, kind: "resource", paletted: !!palette?.length, bpp: undefined };
-      sim.alloc(64);
       sim.chargeGraphicsPool(o, c.w * c.h * 2);
       return { code: 200, data: o };
     });

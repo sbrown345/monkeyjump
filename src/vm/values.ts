@@ -35,6 +35,7 @@ export class MClass {
   members = new Map<number, Value | Fn>();
   statics = new Map<number, Value | Fn>();
   staticInit: Fn | null = null;
+  staticsUsed = false;
   readonly staticSelf = new MStaticSelf(this);
   ownInstanceFields: { sym: number; make: () => Value }[] = [];
   init: Fn | null = null; // <init> (field initialisers)
@@ -87,6 +88,7 @@ export class MModule {
   consts = new Set<number>();
   init: Fn | null = null;
   initialized = false;
+  used = false;
   notLoadedIn?: string;
   unavailable?: string;
   constructor(
@@ -133,6 +135,8 @@ export function growBytes(b: Uint8Array, extra: ArrayLike<number>): boolean {
 }
 
 export class MMethod {
+  // By method(). A function only looked up to be called takes no heap.
+  made = false;
   constructor(
     public fn: Fn,
     public self: Value,
@@ -144,10 +148,12 @@ export class MMethod {
 // Monkey C Strings are heap objects: == compares references. A string the
 // app makes (a literal run, a concatenation, a native's result) is a boxed
 // JS String, so two of them with the same text are still different objects.
-// Plain JS strings still appear (constants inside constant arrays, nested
-// values from natives) and compare by text.
+// Plain JS strings still appear (nested values from natives) and compare by
+// text.
 export const isStr = (v: unknown): v is string | String => typeof v === "string" || v instanceof String;
 export const newStr = (s: string): String => new String(s);
+// A string from a constant block keeps the NUL it is stored with, so it takes one byte more.
+export class ConstantString extends String {}
 
 const LAST_PRINTABLE_CHAR = 0x10fffe;
 
@@ -185,9 +191,9 @@ export function keyHash(k: Value): number {
   return 0;
 }
 
-// Table sizes Garmin's Dictionary grows through (measured to 521; the rest
-// are a guess at the same pattern).
-const DICT_SIZES = [5, 11, 19, 37, 67, 131, 283, 521, 1031, 2053, 4099, 8209, 16411, 32771, 65537];
+// Table sizes Garmin's Dictionary grows through (measured to 16427; the last
+// two are a guess at the same pattern).
+const DICT_SIZES = [5, 11, 19, 37, 67, 131, 283, 521, 1033, 2053, 4099, 8219, 16427, 32771, 65581];
 export const EMPTY = Symbol("empty");
 
 // Iteration order is Garmin's: a main table indexed by (hash >>> 0) % size,
@@ -210,6 +216,12 @@ export class MDict {
   }
   get size() {
     return this.m.size;
+  }
+  get capacity() {
+    return this.cap;
+  }
+  growsTo(): number | null {
+    return this.m.size + 1 > Math.ceil(0.9 * this.cap) ? DICT_SIZES.find((s) => s > this.cap) ?? this.cap * 2 + 1 : null;
   }
   entries(): [Value, Value][] {
     const out: [Value, Value][] = [];
@@ -256,7 +268,8 @@ export class MDict {
   }
   put(k: Value, v: Value) {
     const id = MDict.keyOf(k);
-    if (this.m.size + 1 > Math.ceil(0.9 * this.cap)) this.rehash(DICT_SIZES.find((s) => s > this.cap) ?? this.cap * 2 + 1);
+    const larger = this.growsTo();
+    if (larger !== null) this.rehash(larger);
     if (this.m.has(id)) { this.m.set(id, [this.m.get(id)![0], v]); return; }
     this.m.set(id, [k, v]);
     this.place(id, k);

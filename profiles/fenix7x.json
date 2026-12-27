@@ -897,17 +897,6 @@
     "7": 0,
     "8": 0
   },
-  "memSizes": {
-    "slot": 5,
-    "array": 24,
-    "object": 99,
-    "string": 21,
-    "dictEntry": 24,
-    "boxed": 24,
-    "bufferedBitmap": 49,
-    "bufferedBitmapRef": 345,
-    "method": 120
-  },
   "limits": {
     "minTimerMs": 50,
     "memoryTotal": 782008,
@@ -987,26 +976,6 @@
     ],
     "vibrate": "one=2 three=2",
     "crashed": [],
-    "heapLeast": {
-      "array200": 1024,
-      "obj200": 20800,
-      "str200": 5824,
-      "dict100": 2392,
-      "floatSlots200": 0,
-      "longSlots200": 4800,
-      "bytes1000": 1024,
-      "bufbmp64": 592,
-      "nested5x2": 248,
-      "arr1": 3752,
-      "arr10": 8536,
-      "strShort": 2936,
-      "strLong": 6944,
-      "long": 5072,
-      "double": 2936,
-      "dict8x20": 4776,
-      "method50": 6296,
-      "bytes100x20": 2704
-    },
     "deviceSettings": {
       "touch": true,
       "fontScale": 1,

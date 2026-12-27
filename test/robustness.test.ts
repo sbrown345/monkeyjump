@@ -3,7 +3,7 @@ import { parseErrLog } from "../src/device/mtp.ts";
 import { Canvas } from "../src/gfx/canvas.ts";
 import { blit, Raster } from "../src/gfx/raster.ts";
 import { parseDuration, Session } from "../src/session.ts";
-import { carriedOver, filmCosts, leastHeap } from "../src/tools/probe.ts";
+import { carriedOver, filmCosts } from "../src/tools/probe.ts";
 import { storageKey } from "../src/toybox/ui.ts";
 import { MLong, newStr } from "../src/vm/values.ts";
 import { sharedPrg } from "./fixtures.ts";
@@ -22,21 +22,14 @@ test("a malformed duration is refused, not turned into NaN", () => {
 });
 
 test("a firmware refit lists the numbers it didn't re-measure under the firmware they came from, and a later run clears them", () => {
-  const prev = { measuredOn: { firmware: "6.74", ciq: "5.2.0" }, fontPx: { 0: 10 }, memSizes: { slot: 5 }, limits: { minTimerMs: 50 } };
-  const fresh = { fontPx: {}, memSizes: { slot: 5 }, limits: { minTimerMs: 50 } };
+  const prev = { measuredOn: { firmware: "6.74", ciq: "5.2.0" }, fontPx: { 0: 10 }, limits: { minTimerMs: 50 } };
+  const fresh = { fontPx: {}, limits: { minTimerMs: 50 } };
   const olderFirmware = carriedOver(prev, fresh, true);
   expect(olderFirmware).toEqual({ "6.74": { fontPx: ["0"] } });
   const next = { ...prev, measuredOn: { firmware: "7.22", ciq: "6.0.3" }, olderFirmware };
   expect(carriedOver(next, { ...fresh, limits: {} }, true)).toEqual({ "6.74": { fontPx: ["0"] }, "7.22": { limits: ["minTimerMs"] } });
   expect(carriedOver(next, { ...fresh, fontPx: { 0: 11 } }, false)).toBeUndefined();
   expect(carriedOver(prev, fresh, false)).toBeUndefined();
-});
-
-test("a heap test's size is the least any run on this firmware used", () => {
-  const run = (obj200: number, strShort: number) => ({ memory: ["start total=9 used=1", `array200=1024 obj200=${obj200}`], memSizes: [`strShort=${strShort} strLong=6944`] });
-  expect(leastHeap(run(22928, 2936), run(20800, 5064))).toEqual({ array200: 1024, obj200: 20800, strShort: 2936, strLong: 6944 });
-  expect(leastHeap(run(22928, 2936))).toMatchObject({ obj200: 22928 });
-  expect(leastHeap({ memory: [], memSizes: [] }, run(1, 1))).toEqual({});
 });
 
 test("a probe refit keeps MJ Film's decode costs on the firmware they were measured on", () => {

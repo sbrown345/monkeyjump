@@ -251,7 +251,6 @@ export interface Profile {
   memoryTotal?: number; // totalMemory the app sees on the watch
   sensor: { minListenerPeriodS: number; maxListeners: number; maxAccelRate: number };
   audio: { sources: number; queuesTones: boolean };
-  memSizes?: Record<string, number>; // per-kind object sizes measured by the probe
   facts?: Record<string, unknown>; // raw probe findings (timers, sensors, fonts...)
   screenKept?: boolean; // does the screen keep the last frame between onUpdates? undefined: not measured
   longShift: LongShiftRule;
@@ -632,7 +631,6 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     stackSlots: cal.limits?.stackSlots,
     frameSlots: cal.limits?.frameSlots,
     memoryTotal: cal.limits?.memoryTotal,
-    memSizes: cal.memSizes,
     facts: cal.facts,
     screenKept: typeof cal.facts?.screenKeptBetweenUpdates === "boolean" ? cal.facts.screenKeptBetweenUpdates : undefined,
     longShift: cal.facts?.longShift === "signedCount" ? "signedCount" : "halves",

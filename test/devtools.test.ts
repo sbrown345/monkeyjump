@@ -117,7 +117,7 @@ test("app memory adds up by holder and leaves the app as it was, and what leaked
   expect(use.used).toBe(sim.memoryUsed());
   expect(sum(use.holders)).toBe(use.used);
   const { code, data } = sim.loadedBytes();
-  expect(sum(use.kinds)).toBe(use.used - code - data - sim.mem.base);
+  expect(sum(use.kinds)).toBe(use.used - code - data - sim.systemHeap());
   expect(use.holders.map((p) => p.name)).toContain("view");
   expect(pickedThings(use, { by: "holder", name: "view" }).map((t) => t.value)).toEqual([sim.views[0]!.view]);
   expect(pickedThings(use, { by: "holder", name: "code" })).toEqual([]);

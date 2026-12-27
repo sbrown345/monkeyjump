@@ -948,7 +948,6 @@ export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
     // The pixels go to the graphics pool, not the app heap: on the fenix 9
     // Pro, two 256x104 atlases and a 156x48 strip added ~18 KB of app memory
     // (mostly their code), not the ~125 KB their pixels would take.
-    sim.alloc(64);
     return o;
   }
   if (t === RES_TYPE.JSON) {

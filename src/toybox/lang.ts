@@ -1,5 +1,6 @@
 // Toybox.Lang: methods on the built-in value types, Lang.format, exceptions.
 
+import { arrayBytes, byteArrayBytes } from "../sim/heap.ts";
 import { sortStable } from "./sort.ts";
 import { describe, eq, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
 import { charText, f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
@@ -128,6 +129,7 @@ export function installLang(vm: VM) {
       if (!(s instanceof MSym)) throw new VmError("Unexpected Type Error", "method() needs a Symbol");
       const m = vm.getMember(self, s.id);
       if (!(m instanceof MMethod)) throw new VmError("Symbol Not Found Error", `method :${s.name}`);
+      m.made = true;
       return m;
     },
     toString: (vm: VM, self: Value) => vm.str(self),
@@ -269,20 +271,24 @@ export function installLang(vm: VM) {
   vm.defFns(arr, {
     size: (_vm, self) => (self as Value[]).length,
     add: (vm, self, a) => {
-      (self as Value[]).push(arg(a, 0));
-      vm.host?.alloc?.(8);
+      const s = self as Value[];
+      vm.host?.onAlloc?.(arrayBytes(s.length + 1), arrayBytes(s.length));
+      s.push(arg(a, 0));
       return self;
     },
     addAll: (vm, self, a) => {
-      const o = arg(a, 0);
-      if (Array.isArray(o)) (self as Value[]).push(...o);
-      vm.host?.alloc?.(8 * (Array.isArray(o) ? o.length : 0));
+      const o = arg(a, 0), s = self as Value[];
+      if (Array.isArray(o)) {
+        vm.host?.onAlloc?.(arrayBytes(s.length + o.length), arrayBytes(s.length));
+        s.push(...o);
+      }
       return self;
     },
     remove: (vm, self, a) => {
       const s = self as Value[];
       const i = s.findIndex((x) => itemEquals(vm, x, arg(a, 0)));
       if (i < 0) return false;
+      vm.host?.onAlloc?.(arrayBytes(s.length - 1), arrayBytes(s.length));
       s.splice(i, 1);
       return true;
     },
@@ -296,11 +302,17 @@ export function installLang(vm: VM) {
       return found;
     },
     indexOf: (vm, self, a) => (self as Value[]).findIndex((x) => itemEquals(vm, x, arg(a, 0))),
-    slice: (_vm, self, a) => {
+    slice: (vm, self, a) => {
       const s = self as Value[];
-      return s.slice(...sliceRange(s.length, a));
+      const part = s.slice(...sliceRange(s.length, a));
+      vm.host?.onAlloc?.(arrayBytes(part.length));
+      return part;
     },
-    reverse: (_vm, self) => [...(self as Value[])].reverse(),
+    reverse: (vm, self) => {
+      const s = self as Value[];
+      vm.host?.onAlloc?.(arrayBytes(s.length));
+      return [...s].reverse();
+    },
     toString: (vm: VM, self: Value) => vm.str(self),
     equals: (_vm, self, a) => self === arg(a, 0),
     hashCode: (vm, self) => hashOf(vm, self),
@@ -334,14 +346,16 @@ export function installLang(vm: VM) {
     },
     add: (vm, self, a) => {
       const n = byteOf(vm, arg(a, 0));
-      vm.host?.alloc?.(1);
+      const { length } = self as Uint8Array;
+      vm.host?.onAlloc?.(byteArrayBytes(length + 1), byteArrayBytes(length));
       if (!growBytes(self as Uint8Array, [n])) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
       return self;
     },
     addAll: (vm, self, a) => {
       const o = arg(a, 0);
       const bytes: ArrayLike<number> = o instanceof Uint8Array ? o : Array.isArray(o) ? o.map((x) => byteOf(vm, x)) : vm.typeMismatch("Array/ByteArray", o);
-      vm.host?.alloc?.(bytes.length);
+      const { length } = self as Uint8Array;
+      vm.host?.onAlloc?.(byteArrayBytes(length + bytes.length), byteArrayBytes(length));
       if (!growBytes(self as Uint8Array, bytes)) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
       return self;
     },
@@ -375,8 +389,7 @@ export function installLang(vm: VM) {
   vm.defFns(dict, {
     size: (_vm, self) => (self as MDict).size,
     put: (vm, self, a) => {
-      (self as MDict).put(arg(a, 0), arg(a, 1));
-      vm.host?.alloc?.(16);
+      vm.putInDict(self as MDict, arg(a, 0), arg(a, 1));
       return null;
     },
     get: (_vm, self, a) => (self as MDict).get(arg(a, 0)),

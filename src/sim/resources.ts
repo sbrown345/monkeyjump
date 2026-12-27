@@ -225,7 +225,7 @@ export class Resources {
     if (peak + JSON_LOAD_SLACK > limit) this.sim.warn("memory", `loading a ${fileBytes}-byte JSON resource left ~${limit - peak} bytes spare at its peak; Garmin's simulator runs out with up to ${JSON_LOAD_SLACK} spare. Load big tables in smaller resources`);
     let make = this.jsonCache.get(sym);
     if (!make) {
-      make = vm.parseContainerBytes(payload);
+      make = vm.parseContainerBytes(payload, true);
       this.jsonCache.set(sym, make);
     }
     return make(vm);

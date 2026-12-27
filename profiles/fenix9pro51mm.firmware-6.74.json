@@ -6671,17 +6671,6 @@
     "7": 135.33,
     "8": 164.88
   },
-  "memSizes": {
-    "slot": 5,
-    "object": 99,
-    "string": 44,
-    "dictEntry": 24,
-    "boxed": 24,
-    "array": 24,
-    "bufferedBitmap": 49,
-    "bufferedBitmapRef": 345,
-    "method": 120
-  },
   "limits": {
     "watchdogCount": 240000,
     "maxTimers": 3,
