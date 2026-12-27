@@ -29,6 +29,21 @@ const HELPERS: Partial<Record<NodeJS.Platform, string[]>> = {
   darwin: ["/usr/bin/swift", join(TOOLS, "controller.swift")],
 };
 
+export function helperFailure(stderr: string, signal: string | number | null, platform = process.platform): string {
+  const text = stderr.trim();
+  if (platform === "darwin") {
+    if (/xcode-select:.*No developer tools/i.test(text)) return "Apple's command line tools aren't installed. Run: xcode-select --install";
+    if (!text && (signal === "SIGABRT" || signal === 6)) return "macOS stopped the Bluetooth helper (SIGABRT). Allow Bluetooth for the app you started mj from in System Settings > Privacy & Security > Bluetooth, or run mj from a terminal app that has Bluetooth permission";
+    if (text) {
+      const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+      return lines.find((line) => /\berror:/i.test(line)) ?? lines[0]!;
+    }
+  } else if (text) {
+    return text.split("\n").at(-1)!;
+  }
+  return signal ? `The Bluetooth helper stopped (${signal})` : "The Bluetooth helper stopped";
+}
+
 /** Lets one MJ Link connect over this computer's Bluetooth. Call the result to stop. */
 export function listenForWatch(hooks: { heard(packet: Packet): void; news(news: LinkNews): void }): () => void {
   const command = HELPERS[process.platform];
@@ -45,7 +60,10 @@ export function listenForWatch(hooks: { heard(packet: Packet): void; news(news: 
       const lines = (rest + chunk).split("\n");
       rest = lines.pop()!;
       for (const line of lines) {
-        const said = JSON.parse(line) as LinkNews | { packet: string };
+        if (!line) continue;
+        let said: LinkNews | { packet: string };
+        try { said = JSON.parse(line) as LinkNews | { packet: string }; }
+        catch { failed = true; hooks.news({ news: "failed", why: `Unexpected output from the Bluetooth helper: ${line}` }); continue; }
         if ("packet" in said) {
           let packet;
           try { packet = readPacket(Uint8Array.fromHex(said.packet)); }
@@ -54,7 +72,8 @@ export function listenForWatch(hooks: { heard(packet: Packet): void; news(news: 
         } else { failed ||= said.news === "failed"; hooks.news(said); }
       }
     }
-    if (!stopped && !failed) hooks.news({ news: "failed", why: (await wrong).trim().split("\n").at(-1) || "The Bluetooth helper stopped" });
+    await helper.exited;
+    if (!stopped && !failed) hooks.news({ news: "failed", why: helperFailure(await wrong, helper.signalCode) });
   })();
   return () => { stopped = true; helper.kill(); };
 }

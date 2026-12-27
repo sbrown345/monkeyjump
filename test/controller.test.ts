@@ -2,6 +2,7 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { helperFailure } from "../src/device/controller.ts";
 import { Controller, type ControllerEvent, type Hand, readPacket } from "../src/web/controller.ts";
 import { readManifest } from "../src/app/project.ts";
 import type { Watches } from "../tools/watches.ts";
@@ -158,4 +159,11 @@ test("MJ Link is offered to exactly the watches it was checked on", () => {
 test("a packet from another version is refused", () => {
   expect(() => readPacket(new Uint8Array(4))).toThrow("isn't a whole packet");
   expect(() => readPacket(new Uint8Array([0, 9, 0, 0, 0, 0, 0]))).toThrow("event 9");
+});
+
+test("macOS helper failures report missing CLT, TCC aborts and Swift errors", () => {
+  expect(helperFailure("xcode-select: note: No developer tools were found, requesting install.\nSee `man xcode-select` for more details.\n", null, "darwin")).toContain("xcode-select --install");
+  expect(helperFailure("", "SIGABRT", "darwin")).toContain("Privacy & Security > Bluetooth");
+  expect(helperFailure("tools/controller.swift:10:5: error: cannot find 'foo'\n    foo\n    ^~~\n", null, "darwin")).toBe("tools/controller.swift:10:5: error: cannot find 'foo'");
+  expect(helperFailure("Traceback:\nImportError: No module named dbus\n", null, "linux")).toBe("ImportError: No module named dbus");
 });
