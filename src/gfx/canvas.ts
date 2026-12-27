@@ -242,12 +242,86 @@ export function encodePNG(w: number, h: number, px: Uint32Array, alpha: boolean)
   return out;
 }
 
-// Minimal PNG decoder (8-bit truecolour/greyscale/palette, alpha, no interlace)
-// for bitmaps packed with packingFormat="png".
+const PNG_DEPTHS: Record<number, number[]> = { 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] };
+const WHOLE_PICTURE = [{ x0: 0, y0: 0, dx: 1, dy: 1 }];
+// The order an interlaced PNG stores its pixels in, set by the format.
+const ADAM7 = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]]
+  .map(([x0, y0, dx, dy]) => ({ x0: x0!, y0: y0!, dx: dx!, dy: dy! }));
+
+function unfilter(f: number, cur: Uint8Array, prev: Uint8Array, bpp: number) {
+  const stride = cur.length;
+  if (f === 1) {
+    for (let i = bpp; i < stride; i++) cur[i] = (cur[i]! + cur[i - bpp]!) & 255;
+  } else if (f === 2) {
+    for (let i = 0; i < stride; i++) cur[i] = (cur[i]! + prev[i]!) & 255;
+  } else if (f === 3) {
+    for (let i = 0; i < bpp && i < stride; i++) cur[i] = (cur[i]! + (prev[i]! >> 1)) & 255;
+    for (let i = bpp; i < stride; i++) cur[i] = (cur[i]! + ((cur[i - bpp]! + prev[i]!) >> 1)) & 255;
+  } else if (f === 4) {
+    for (let i = 0; i < stride; i++) {
+      const a = i >= bpp ? cur[i - bpp]! : 0;
+      const b = prev[i]!;
+      const c = i >= bpp ? prev[i - bpp]! : 0;
+      const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
+      cur[i] = (cur[i]! + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+    }
+  }
+}
+
+function expandRow(row: Uint8Array, outPx: Uint32Array, start: number, dx: number, columns: number, depth: number, ctype: number, palette: Uint8Array | null, trns: Uint8Array | null): boolean {
+  let anyAlpha = false;
+  if (depth >= 8) {
+    if (ctype === 6) {
+      for (let x = 0, o = 0, to = start; x < columns; x++, o += 4, to += dx) {
+        const al = row[o + 3]!;
+        if (al !== 255) anyAlpha = true;
+        outPx[to] = ((al << 24) | (row[o]! << 16) | (row[o + 1]! << 8) | row[o + 2]!) >>> 0;
+      }
+    } else if (ctype === 2) {
+      for (let x = 0, o = 0, to = start; x < columns; x++, o += 3, to += dx) {
+        outPx[to] = (0xff000000 | (row[o]! << 16) | (row[o + 1]! << 8) | row[o + 2]!) >>> 0;
+      }
+    } else if (ctype === 3) {
+      const pal = palette!;
+      for (let x = 0, to = start; x < columns; x++, to += dx) {
+        const i = row[x]!;
+        const al = trns && i < trns.length ? trns[i]! : 255;
+        if (al !== 255) anyAlpha = true;
+        outPx[to] = ((al << 24) | (pal[i * 3]! << 16) | (pal[i * 3 + 1]! << 8) | pal[i * 3 + 2]!) >>> 0;
+      }
+    } else if (ctype === 4) {
+      for (let x = 0, o = 0, to = start; x < columns; x++, o += 2, to += dx) {
+        const g = row[o]!, al = row[o + 1]!;
+        if (al !== 255) anyAlpha = true;
+        outPx[to] = ((al << 24) | (g << 16) | (g << 8) | g) >>> 0;
+      }
+    } else {
+      for (let x = 0, to = start; x < columns; x++, to += dx) {
+        const g = row[x]!;
+        outPx[to] = (0xff000000 | (g << 16) | (g << 8) | g) >>> 0;
+      }
+    }
+  } else {
+    const mask = (1 << depth) - 1;
+    for (let x = 0, to = start; x < columns; x++, to += dx) {
+      const bitpos = x * depth;
+      const i = (row[bitpos >> 3]! >> (8 - depth - (bitpos & 7))) & mask;
+      let r = 0, g = 0, bl = 0, al = 255;
+      if (ctype === 3) {
+        r = palette![i * 3]!; g = palette![i * 3 + 1]!; bl = palette![i * 3 + 2]!;
+        al = trns && i < trns.length ? trns[i]! : 255;
+        if (al !== 255) anyAlpha = true;
+      } else r = g = bl = Math.round((i * 255) / mask);
+      outPx[to] = ((al << 24) | (r << 16) | (g << 8) | bl) >>> 0;
+    }
+  }
+  return anyAlpha;
+}
+
 export function decodePNG(buf: Uint8Array): Canvas {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let p = 8;
-  let w = 0, h = 0, depth = 8, ctype = 6;
+  let w = 0, h = 0, depth = 8, ctype = 6, interlaced = false;
   let palette: Uint8Array | null = null;
   let trns: Uint8Array | null = null;
   const idat: Uint8Array[] = [];
@@ -260,6 +334,8 @@ export function decodePNG(buf: Uint8Array): Canvas {
       h = dv.getUint32(p + 12);
       depth = data[8]!;
       ctype = data[9]!;
+      interlaced = data[12] === 1;
+      if (!PNG_DEPTHS[ctype]?.includes(depth) || data[12]! > 1) throw new Error(`a PNG can't have colour type ${ctype} with ${depth} bits and interlace method ${data[12]}`);
     } else if (type === "PLTE") palette = data;
     else if (type === "tRNS") trns = data;
     else if (type === "IDAT") idat.push(data);
@@ -268,82 +344,40 @@ export function decodePNG(buf: Uint8Array): Canvas {
   }
   const z = inflateSync(Buffer.concat(idat));
   const chans = ctype === 6 ? 4 : ctype === 2 ? 3 : ctype === 4 ? 2 : 1;
-  const bitsPP = chans * depth;
-  const stride = Math.ceil((w * bitsPP) / 8);
-  const bpp = Math.max(1, bitsPP >> 3);
+  const bitsPP = chans * depth, bpp = Math.max(1, bitsPP >> 3);
+  const clear = trns && (ctype === 0 || ctype === 2) ? Array.from({ length: chans }, (_, c) => (trns![c * 2]! << 8) | trns![c * 2 + 1]!) : null;
   const out = new Canvas(w, h, true);
   const outPx = out.px;
-  let prev = new Uint8Array(stride);
-  let cur = new Uint8Array(stride);
   let q = 0;
   let anyAlpha = false;
-  for (let y = 0; y < h; y++) {
-    const f = z[q++]!;
-    cur.set(z.subarray(q, q + stride));
-    q += stride;
-    if (f === 1) {
-      for (let i = bpp; i < stride; i++) cur[i] = (cur[i]! + cur[i - bpp]!) & 255;
-    } else if (f === 2) {
-      for (let i = 0; i < stride; i++) cur[i] = (cur[i]! + prev[i]!) & 255;
-    } else if (f === 3) {
-      for (let i = 0; i < bpp && i < stride; i++) cur[i] = (cur[i]! + (prev[i]! >> 1)) & 255;
-      for (let i = bpp; i < stride; i++) cur[i] = (cur[i]! + ((cur[i - bpp]! + prev[i]!) >> 1)) & 255;
-    } else if (f === 4) {
-      for (let i = 0; i < stride; i++) {
-        const a = i >= bpp ? cur[i - bpp]! : 0;
-        const b = prev[i]!;
-        const c = i >= bpp ? prev[i - bpp]! : 0;
-        const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c);
-        cur[i] = (cur[i]! + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c)) & 255;
+  for (const { x0, y0, dx, dy } of interlaced ? ADAM7 : WHOLE_PICTURE) {
+    const columns = Math.ceil((w - x0) / dx);
+    if (columns <= 0) continue;
+    const stride = Math.ceil((columns * bitsPP) / 8);
+    let prev = new Uint8Array(stride), cur = new Uint8Array(stride);
+    const highBytes = depth === 16 ? new Uint8Array(stride / 2) : null;
+    for (let y = y0; y < h; y += dy) {
+      const f = z[q++]!;
+      cur.set(z.subarray(q, q + stride));
+      q += stride;
+      unfilter(f, cur, prev, bpp);
+      let row = cur;
+      if (highBytes) {
+        for (let i = 0; i < highBytes.length; i++) highBytes[i] = cur[i * 2]!;
+        row = highBytes;
       }
+      const start = y * w + x0;
+      if (expandRow(row, outPx, start, dx, columns, depth, ctype, palette, trns)) anyAlpha = true;
+      if (clear) {
+        const sample = (i: number) => (depth === 16 ? (cur[i * 2]! << 8) | cur[i * 2 + 1]! : depth === 8 ? cur[i]! : (cur[(i * depth) >> 3]! >> (8 - depth - ((i * depth) & 7))) & ((1 << depth) - 1));
+        for (let x = 0; x < columns; x++) {
+          if (!clear.every((v, c) => v === sample(x * chans + c))) continue;
+          outPx[start + x * dx] = 0;
+          anyAlpha = true;
+        }
+      }
+      const tmp = prev; prev = cur; cur = tmp;
     }
-    const rowOff = y * w;
-    if (depth === 8) {
-      if (ctype === 6) {
-        for (let x = 0, o = 0; x < w; x++, o += 4) {
-          const al = cur[o + 3]!;
-          if (al !== 255) anyAlpha = true;
-          outPx[rowOff + x] = ((al << 24) | (cur[o]! << 16) | (cur[o + 1]! << 8) | cur[o + 2]!) >>> 0;
-        }
-      } else if (ctype === 2) {
-        for (let x = 0, o = 0; x < w; x++, o += 3) {
-          outPx[rowOff + x] = (0xff000000 | (cur[o]! << 16) | (cur[o + 1]! << 8) | cur[o + 2]!) >>> 0;
-        }
-      } else if (ctype === 3) {
-        const pal = palette!;
-        for (let x = 0; x < w; x++) {
-          const i = cur[x]!;
-          const al = trns && i < trns.length ? trns[i]! : 255;
-          if (al !== 255) anyAlpha = true;
-          outPx[rowOff + x] = ((al << 24) | (pal[i * 3]! << 16) | (pal[i * 3 + 1]! << 8) | pal[i * 3 + 2]!) >>> 0;
-        }
-      } else if (ctype === 4) {
-        for (let x = 0, o = 0; x < w; x++, o += 2) {
-          const g = cur[o]!, al = cur[o + 1]!;
-          if (al !== 255) anyAlpha = true;
-          outPx[rowOff + x] = ((al << 24) | (g << 16) | (g << 8) | g) >>> 0;
-        }
-      } else {
-        for (let x = 0; x < w; x++) {
-          const g = cur[x]!;
-          outPx[rowOff + x] = (0xff000000 | (g << 16) | (g << 8) | g) >>> 0;
-        }
-      }
-    } else if (ctype === 3 || ctype === 0) {
-      const mask = (1 << depth) - 1;
-      for (let x = 0; x < w; x++) {
-        const bitpos = x * depth;
-        const i = (cur[bitpos >> 3]! >> (8 - depth - (bitpos & 7))) & mask;
-        let r = 0, g = 0, bl = 0, al = 255;
-        if (ctype === 3) {
-          r = palette![i * 3]!; g = palette![i * 3 + 1]!; bl = palette![i * 3 + 2]!;
-          al = trns && i < trns.length ? trns[i]! : 255;
-          if (al !== 255) anyAlpha = true;
-        } else r = g = bl = Math.round((i * 255) / mask);
-        outPx[rowOff + x] = ((al << 24) | (r << 16) | (g << 8) | bl) >>> 0;
-      }
-    }
-    const tmp = prev; prev = cur; cur = tmp;
   }
   out.hasAlpha = anyAlpha;
   return out;

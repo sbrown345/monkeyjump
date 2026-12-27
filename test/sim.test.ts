@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { deflateSync } from "node:zlib";
 import { newApp } from "../src/app/new.ts";
 import { buildAsync, buildCold } from "../src/build/build.ts";
 import { decodePNG, Canvas } from "../src/gfx/canvas.ts";
@@ -1827,6 +1828,54 @@ describe("units", () => {
     const d = decodePNG(c.toPNG());
     expect(d.px[7]).toBe(0x80ff8000);
     expect(d.w).toBe(5);
+  });
+  describe("PNGs as other programs write them", () => {
+    const [wide, high] = [5, 9], [GREY, RGB, INDEXED, GREY_ALPHA, RGB_ALPHA] = [0, 2, 3, 4, 6];
+    const spots = (x0 = 0, y0 = 0, dx = 1, dy = 1) => Array.from({ length: Math.ceil((high - y0) / dy) }, (_, j) => Array.from({ length: Math.ceil((wide - x0) / dx) }, (_, i) => [x0 + i * dx, y0 + j * dy] as const));
+    const INTERLACED = [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]].map((pass) => spots(...pass));
+    const png = (type: number, depth: number, interlaced: boolean, samples: (x: number, y: number) => number[], extra: [string, number[]][] = []) => {
+      const chunk = (name: string, data: Uint8Array | number[]) => {
+        const length = Buffer.alloc(4);
+        length.writeUInt32BE(data.length);
+        return Buffer.concat([length, Buffer.from(name), Buffer.from(data), Buffer.alloc(4)]);
+      };
+      const rows = (interlaced ? INTERLACED : [spots()]).flat().filter((row) => row.length).map((row) => {
+        const bits = row.flatMap(([x, y]) => samples(x, y)).map((v) => v.toString(2).padStart(depth, "0")).join("");
+        return [0, ...(bits.match(/.{1,8}/g) ?? []).map((byte) => parseInt(byte.padEnd(8, "0"), 2))];
+      });
+      const header = [0, 0, 0, wide, 0, 0, 0, high, depth, type, 0, 0, interlaced ? 1 : 0];
+      return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), ...extra.map(([name, data]) => chunk(name, data)), chunk("IDAT", deflateSync(Buffer.from(rows.flat()))), chunk("IEND", [])]);
+    };
+    const picture = (at: (x: number, y: number) => number) => spots().flat().map(([x, y]) => at(x, y) >>> 0);
+    const [r, g, b, a] = [(x: number) => x * 60, (_: number, y: number) => y * 30, 200, 128];
+
+    test("16 bits a channel, and interlaced", () => {
+      const colour = (x: number, y: number) => 0xff000000 + r(x) * 65536 + g(x, y) * 256 + b;
+      for (const interlaced of [false, true]) {
+        expect([...decodePNG(png(RGB, 8, interlaced, (x, y) => [r(x), g(x, y), b])).px], `8-bit, ${interlaced}`).toEqual(picture(colour));
+        expect([...decodePNG(png(RGB, 16, interlaced, (x, y) => [r(x), g(x, y), b].map((v) => v * 257))).px], `16-bit, ${interlaced}`).toEqual(picture(colour));
+        expect([...decodePNG(png(RGB_ALPHA, 16, interlaced, (x, y) => [r(x), g(x, y), b, a].map((v) => v * 257))).px]).toEqual(picture((x, y) => colour(x, y) - 0x7f000000));
+        expect([...decodePNG(png(GREY_ALPHA, 16, interlaced, (x) => [r(x), a].map((v) => v * 257))).px]).toEqual(picture((x) => 0x80000000 + r(x) * 0x010101));
+        expect([...decodePNG(png(GREY, 16, interlaced, (x) => [r(x) * 257])).px]).toEqual(picture((x) => 0xff000000 + r(x) * 0x010101));
+        expect([...decodePNG(png(GREY, 2, interlaced, (x) => [x % 4])).px]).toEqual(picture((x) => 0xff000000 + (x % 4) * 0x555555));
+        expect([...decodePNG(png(INDEXED, 4, interlaced, (x) => [x % 2], [["PLTE", [255, 0, 0, 0, 0, 255]]])).px]).toEqual(picture((x) => (x % 2 ? 0xff0000ff : 0xffff0000)));
+      }
+    });
+
+    test("one colour named as see-through", () => {
+      const clearAt = (image: Canvas) => spots().flat().filter(([x, y]) => image.get(x, y) >>> 24 === 0).map(([x]) => x);
+      const column = (x: number) => spots().map(() => x);
+      for (const depth of [8, 16]) {
+        const image = decodePNG(png(RGB, depth, false, (x) => [r(x), 10, b], [["tRNS", [0, r(2), 0, 10, 0, b]]]));
+        expect(clearAt(image), `${depth}-bit`).toEqual(column(2));
+        expect(image.hasAlpha).toBe(true);
+      }
+      expect(clearAt(decodePNG(png(GREY, 2, true, (x) => [Math.min(x, 3)], [["tRNS", [0, 1]]])))).toEqual(column(1));
+    });
+
+    test("one of no known kind is refused, not drawn wrong", () => {
+      expect(() => decodePNG(png(RGB, 4, false, () => [0, 0, 0]))).toThrow("colour type 2 with 4 bits");
+    });
   });
 });
 
