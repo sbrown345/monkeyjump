@@ -256,7 +256,10 @@ export function installCommunications(vm: VM, sim: Simulator) {
   const deliverMessage = (data: Value) => {
     const msg = vm.newObject(vm.nativeClass("Toybox.Communications.PhoneAppMessage"));
     if (vm.idOf("data") >= 0) msg.f.set(vm.idOf("data"), data);
-    sim.schedule(sim.clock, "phone message", () => sim.callback("phone message", () => vm.callValue(companion.cb, [msg])), msg);
+    sim.schedule(sim.clock, "phone message", () => {
+      if (companion.cb === null) companion.waiting.push(data);
+      else sim.callback("phone message", () => vm.callValue(companion.cb, [msg]));
+    }, msg);
   };
   sim.sendFromPhone = (json) => {
     if (!sim.phone) throw new Error("no phone is connected, so its app can't send a message: start with --phone or --web routes.json");

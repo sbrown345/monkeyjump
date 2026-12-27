@@ -144,6 +144,11 @@ class TalkView extends WatchUi.View {
         System.println(d["tenth"] == 0.1f);
         System.println((d["big"] as Float).toNumber());
     }
+    function hearOne() as Void { Communications.registerForPhoneAppMessages(method(:onOne)); }
+    function onOne(msg as Communications.PhoneAppMessage) as Void {
+        System.println("heard " + msg.data);
+        Communications.registerForPhoneAppMessages(null);
+    }
     function press() as Void {}
 }
 `);
@@ -164,6 +169,11 @@ class TalkView extends WatchUi.View {
   test("a fraction in a JSON reply has a Float's 32 bits", () => {
     const routes = [{ url: "https://talk.test/fractions", contentType: "application/json", text: '{"tenth": 0.1, "big": 16777217.0}' }];
     expect(talk("call view.fractions; wait 3s", { phone: { routes } }).said).toEqual(["true", "16777216"]);
+  });
+
+  test("a message waits when the one before it made the app stop listening", () => {
+    expect(talk("message 1; message 2; wait 2s; call view.hearOne; wait 1s").said).toEqual(["heard 1"]);
+    expect(talk("message 1; message 2; wait 2s; call view.hearOne; wait 1s; message 3; wait 2s; call view.hearOne; wait 1s; call view.hearOne; wait 1s").said).toEqual(["heard 1", "heard 2", "heard 3"]);
   });
 });
 
