@@ -473,6 +473,38 @@ async function main() {
       }
       process.exit(r.ok ? 0 : 1);
     }
+    case "export": {
+      const { exportForStore, ExportBuildError, setUpStore, STORE_ENVS, uploadSteps } = await import("./app/store.ts");
+      const target = pos[0] ?? ".";
+      if (flags.setup) {
+        if (flags.env !== undefined) throw new CliError("USAGE", "--setup and --env are separate runs", "Try mj help export");
+        const s = setUpStore(target, flags.name as string | undefined);
+        if (json) console.log(JSON.stringify(s, null, 2));
+        else {
+          console.log(`${s.created ? "wrote" : "already set up in"} ${s.file}\n  prod  ${s.config.prod.id}  from ${relative(process.cwd(), s.manifest)}\n  beta  ${s.config.beta.id}  "${s.config.beta.name}"\n  key   ${s.key}`);
+          if (/debug/i.test(basename(s.manifest))) console.log(`warn  that is a debug manifest. If the public app should have another ID, delete ${s.file}, add a release.jungle that names its manifest, and run --setup again before the first upload`);
+          console.log("Commit store.json: it holds no secret. Back up the key somewhere else, and never commit it: without it, Garmin takes no more updates to this app.");
+        }
+        return;
+      }
+      const env = STORE_ENVS.find((e) => e === flags.env);
+      if (!env) throw new CliError("USAGE", `--env takes beta or prod${typeof flags.env === "string" ? ` (got ${flags.env})` : ""}`, "Try mj help export");
+      try {
+        const e = await exportForStore(target, env);
+        if (json) console.log(JSON.stringify(e, null, 2));
+        else {
+          for (const w of e.warnings) console.log(`warn  ${w}`);
+          console.log(`exported ${e.iq} (${(e.bytes / 2 ** 20).toFixed(1)} MB) in ${(e.ms / 1000).toFixed(0)} s`);
+          console.log(`  ${env}  "${e.name}"  app ID ${e.id}`);
+          console.log(`  watches: ${e.watches.map((w) => `${w.device}${w.parts > 1 ? ` (${w.parts} hardware versions)` : ""}`).join(", ")}\n`);
+          console.log(uploadSteps(e));
+        }
+      } catch (e) {
+        if (e instanceof ExportBuildError) throw new CliError("BUILD_FAILED", e.message, `Try mj build ${target} --release`);
+        throw e;
+      }
+      return;
+    }
     case "perf-suite": {
       if (!pos[0]) throw usage();
       const { runSuite } = await import("./tools/perf-suite.ts");

@@ -4,6 +4,9 @@ import { DEFAULT_DEVICE } from "../sim/profile.ts";
 
 export interface AppManifest {
   path: string;
+  id: string;
+  name: string;
+  version: string;
   type: string;
   entry: string;
   minApiLevel: string;
@@ -56,8 +59,8 @@ export function staleSource(target: string, prgPath: string): string | null {
 }
 
 export function manifestPath(dir: string, jungle = join(dir, "monkey.jungle")): string {
-  const named = existsSync(jungle) ? /^\s*project\.manifest\s*=\s*(\S+)/m.exec(readFileSync(jungle, "utf8"))?.[1] : undefined;
-  return resolve(dirname(jungle), named ?? "manifest.xml");
+  const named = existsSync(jungle) ? /^\s*project\.manifest\s*=\s*(?:"([^"\n]+)"|([^\s#]+))/m.exec(readFileSync(jungle, "utf8")) : undefined;
+  return resolve(dirname(jungle), named?.[1] ?? named?.[2] ?? "manifest.xml");
 }
 
 export function releaseJungle(target: string): string | undefined {
@@ -66,7 +69,7 @@ export function releaseJungle(target: string): string | undefined {
   return jungle && existsSync(jungle) ? jungle : undefined;
 }
 
-const attrIn = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag)?.slice(1).find((v) => v !== undefined) ?? "";
+export const attrIn = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag)?.slice(1).find((v) => v !== undefined) ?? "";
 
 export function readManifest(path: string): AppManifest | null {
   if (!existsSync(path)) return null;
@@ -75,10 +78,13 @@ export function readManifest(path: string): AppManifest | null {
   const attr = (name: string) => attrIn(app, name);
   return {
     path,
+    id: attr("id"),
+    name: attr("name"),
+    version: attr("version"),
     type: attr("type"),
     entry: attr("entry"),
     minApiLevel: attr("minApiLevel"),
-    products: [...xml.matchAll(/<iq:product\b([^>]*)>/g)].map((m) => attrIn(m[1]!, "id")).filter(Boolean),
+    products: [...new Set([...xml.matchAll(/<iq:product\b([^>]*)>/g)].map((m) => attrIn(m[1]!, "id")).filter(Boolean))],
   };
 }
 

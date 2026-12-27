@@ -10,13 +10,21 @@ import { join } from "node:path";
 
 export const USER_KEY = join(homedir(), ".monkeyjump", "developer_key.der");
 
-export function ensureDevKey(): string {
+function devKey(): string | null {
   const chosen = process.env.CIQ_KEY;
-  if (chosen) {
-    if (!existsSync(chosen)) throw new Error(`CIQ_KEY names ${chosen}, which doesn't exist`);
-    return chosen;
-  }
-  if (existsSync(USER_KEY)) return USER_KEY;
+  if (chosen && !existsSync(chosen)) throw new Error(`CIQ_KEY names ${chosen}, which doesn't exist`);
+  return chosen || (existsSync(USER_KEY) ? USER_KEY : null);
+}
+
+export function existingDevKey(): string {
+  const key = devKey();
+  if (!key) throw new Error(`no signing key at ${USER_KEY}, and CIQ_KEY isn't set. Garmin takes updates to an app only from the key that signed its first upload, so mj won't make a new one here: copy yours there, or point CIQ_KEY at it`);
+  return key;
+}
+
+export function ensureDevKey(): string {
+  const existing = devKey();
+  if (existing) return existing;
   const dir = join(homedir(), ".monkeyjump");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   chmodSync(dir, 0o700);

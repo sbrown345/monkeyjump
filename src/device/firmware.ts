@@ -18,6 +18,11 @@ export function readGarminDevice(xml: string): { partNumber: string; firmware: s
 
 const compilerParts = z.object({ partNumbers: z.array(z.object({ number: z.string().optional() })).optional() });
 
+export function partNumbersOf(device: string): string[] {
+  const parsed = compilerParts.parse(JSON.parse(readFileSync(join(ciqHome(), "Devices", device, "compiler.json"), "utf8")));
+  return (parsed.partNumbers ?? []).flatMap((p) => p.number ?? []);
+}
+
 export function deviceOfPart(partNumber: string): string | null {
   const dir = join(ciqHome(), "Devices");
   if (!existsSync(dir)) return null;

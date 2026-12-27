@@ -26,6 +26,9 @@ test("a 16 GiB host admits two compilers and a synchronous request cannot block 
       const pending = acquireSlot().then(release => { acquired = true; return release; });
       await Bun.sleep(150);
       assert.equal(acquired, false);
+      const stop = new AbortController(), stopped = assert.rejects(acquireSlot(stop.signal), /stopped/);
+      stop.abort();
+      await stopped;
       first();
       const third = await pending;
       first();

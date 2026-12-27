@@ -246,6 +246,7 @@
     "src/api/apimir.ts": 8,
     "src/api/deviceapi.ts": 1,
     "src/app/source-state.ts": 4,
+    "src/app/store.ts": 3,
     "src/app/update.ts": 1,
     "src/build/build.ts": 8,
     "src/build/enums.ts": 1,

@@ -66,6 +66,7 @@ test("outbound fetch, sockets, dynamic imports, and subprocesses stay within the
   expect(matching(/node:child_process|Bun\.spawn(?:Sync)?\s*\(/)).toEqual([
     "src/app/doctor.ts",
     "src/app/source-state.ts",
+    "src/app/store.ts",
     "src/app/update.ts",
     "src/build/build.ts",
     "src/build/warm.ts",
