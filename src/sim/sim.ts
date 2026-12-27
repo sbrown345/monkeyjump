@@ -823,7 +823,7 @@ export class Simulator implements SimHost {
       const owner = existing ?? (kind === "class" ? vm.nativeClass(scope) : vm.nativeModule(scope));
       for (const [name, m] of consts) {
         const id = vm.idOf(name);
-        if (id >= 0 && !owner.members.has(id)) owner.members.set(id, m.value!);
+        if (id >= 0 && !owner.members.has(id)) owner.members.set(id, m.float ? new MFloat(f32(m.value!)) : m.value!);
       }
     }
   }
@@ -2674,7 +2674,7 @@ function sumDelta(a: Float64Array, b: Float64Array) {
 }
 
 // Storage values <-> JSON (keeps type tags so Floats stay Floats).
-import { MDict, MDouble, MFloat, MLong, MChar } from "../vm/values.ts";
+import { f32, MDict, MDouble, MFloat, MLong, MChar } from "../vm/values.ts";
 export function valueToJson(v: Value): unknown {
   if (v === null || typeof v === "number" || typeof v === "boolean" || typeof v === "string") return v;
   if (v instanceof String) return v.valueOf();

@@ -13,6 +13,7 @@ export interface ApiMember {
   noBackground?: true;
   signature?: string;
   value?: number; // enum/const members with a literal value
+  float?: true;
 }
 
 export interface ApiIndex {
@@ -24,7 +25,7 @@ export interface ApiIndex {
 }
 
 // Bump when the index format changes, so old caches are rebuilt.
-const INDEX_VERSION = 3;
+const INDEX_VERSION = 4;
 
 let cached: ApiIndex | null = null;
 
@@ -102,8 +103,8 @@ export function parseApiMir(text: string): ApiIndex {
       ann = {};
       continue;
     }
-    if ((m = /^(?:(?:public|protected|private|static|hidden)\s+)*(var|const) (\w+)/.exec(line))) {
-      add(cur, m[2]!, { kind: m[1] as "var" | "const", ...ann });
+    if ((m = /^(?:(?:public|protected|private|static|hidden)\s+)*(var|const) (\w+)(?: as [$.\w]+ = (-?[\d.]+)(f?);)?/.exec(line))) {
+      add(cur, m[2]!, { kind: m[1] as "var" | "const", ...ann, ...(m[1] === "const" && m[3] && { value: Number(m[3]), ...(m[4] && { float: true as const }) }) });
       ann = {};
       continue;
     }

@@ -867,6 +867,7 @@ class SemView extends WatchUi.View {
         try { addingAll(); } catch (e) { p("addingAll.crash", exName(e) + " " + e.getErrorMessage()); }
         try { letterCases(); } catch (e) { p("letterCases.crash", exName(e) + " " + e.getErrorMessage()); }
         try { rounding(); } catch (e) { p("rounding.crash", exName(e) + " " + e.getErrorMessage()); }
+        try { constantsLookedUp(); } catch (e) { p("constantsLookedUp.crash", exName(e) + " " + e.getErrorMessage()); }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -1136,4 +1137,10 @@ function rounding() as Void {
     for (var i = 0; i < x.size(); i++) { out += " " + Math.round(x[i]); }
     p("round.float", out);
     p("round.double", Math.round(u(4503599627370497.0d)) + " " + Math.round(u(0.49999999999999994d)) + " " + Math.round(u(-2.5d)) + " " + Math.round(u(-0.2d)));
+}
+
+function constantsLookedUp() as Void {
+    var m = u(Math), g = u(Gregorian);
+    p("const.math", ty(m.PI) + " " + ty(m.E));
+    p("const.gregorian", ty(g.SECONDS_PER_DAY) + " " + g.SECONDS_PER_HOUR + " " + g.SECONDS_PER_MINUTE + " " + g.SECONDS_PER_YEAR);
 }
