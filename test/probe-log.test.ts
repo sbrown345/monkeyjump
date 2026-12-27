@@ -195,4 +195,15 @@ describe("reading a watch's logs into its profile", () => {
     expect(mj("lab", "read", "risky", "--offline").text).not.toContain("ASKED THE WATCH");
     expect(JSON.parse(readFileSync(profile, "utf8")).limits.maxTimers).toBe(5);
   }, 60_000);
+
+  test("MJ Audio's and MJ Risk's logs from other firmware than the profile's change nothing", () => {
+    writeFileSync(join(logs, "MJAUDIO.TXT"), "#I device 006-B0000-00 fw [7, 22] ciq [6, 0, 3]\n#I start audio 1 tests\n#A audioCold idle=0 play=9\n#A audioCold idle=5000 play=90\n#I done\n");
+    writeFileSync(join(logs, "MJRISK.TXT"), riskyLog("7.22"));
+    const audio = mj("lab", "read", "audio", "--offline"), risky = mj("lab", "read", "risky", "--offline");
+    expect(readFileSync(profile, "utf8")).toBe(committed);
+    for (const [app, { text }] of [["MJ Audio", audio], ["MJ Risk", risky]] as const) expect(text).toContain(`${app} ran on firmware 7.22, the profile is from ${JSON.parse(committed).measuredOn.firmware}: profile not changed`);
+    writeFileSync(join(logs, "MJRISK.TXT"), riskyLog("7.22") + "#R stack depth 99\n" + riskyLog(JSON.parse(committed).measuredOn.firmware));
+    mj("lab", "read", "risky", "--offline");
+    expect(JSON.parse(readFileSync(profile, "utf8"))).toMatchObject({ limits: { maxTimers: 5 }, risky: { stack: "not run" } });
+  }, 60_000);
 });

@@ -18,7 +18,7 @@ import { LOOPS } from "../probe/suites.ts";
 import { Session } from "../session.ts";
 import { apiHas, loadApi } from "../api/apimir.ts";
 import { DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, type Cost } from "../sim/profile.ts";
-import { printProbeCompare, probeBuild, probeCli, pullLog } from "../tools/probe.ts";
+import { printProbeCompare, otherFirmware, probeBuild, probeCli, pullLog } from "../tools/probe.ts";
 import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
 import { fitJsonLoads } from "./loads.ts";
@@ -369,6 +369,8 @@ export const EXPERIMENTS: Experiment[] = [
       if (!log.complete) return ["MJ Audio didn't finish (no '#I done'): profile not changed", ...out].join("\n");
       const path = join(ROOT, "profiles", `${device}.json`);
       const profile = JSON.parse(readFileSync(path, "utf8"));
+      const moved = otherFirmware("MJ Audio", log.firmware?.firmware, profile);
+      if (moved) return [moved, ...out].join("\n");
       const report: string[] = [];
       fitAudioWarmth(log.async, profile.costs, (profile.facts ??= {}), report);
       writeFileSync(path, JSON.stringify(profile, null, 2));
@@ -420,9 +422,9 @@ export const EXPERIMENTS: Experiment[] = [
       const path = join(ROOT, "profiles", `${device}.json`);
       const profile = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
       const firmware: string | undefined = watch.firmware ?? profile?.measuredOn?.firmware;
-      const moved = firmware !== profile?.measuredOn?.firmware;
+      const moved = profile && otherFirmware("MJ Film", firmware, profile);
       const fit = profile && firmware && !moved ? fitDecode(device, watch, stored, firmware) : null;
-      const head = [profile && moved ? `MJ Film ran on firmware ${firmware}, the profile is from ${profile.measuredOn?.firmware}: profile not changed. Run and read MJ Probe first, then read this again` : "MJ Film has no complete silent pass, or this watch has no profile yet: profile not changed"];
+      const head = [moved || "MJ Film has no complete silent pass, or this watch has no profile yet: profile not changed"];
       if (fit) {
         Object.assign(profile.costs, fit.costs);
         (profile.facts ??= {}).decodeFirmware = firmware;

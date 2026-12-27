@@ -254,6 +254,19 @@ export async function pullLog(app: string, dir: string, offline: boolean, instea
   const got = r?.[`GARMIN/Apps/LOGS/${app}.TXT`];
   if (!got || typeof got !== "object") throw new Error(`could not pull ${app}.TXT from the watch (${typeof got === "string" ? got : r?.error ?? "no result"}); ${instead}`);
 }
+
+export function otherFirmware(app: string, ran: string | undefined, profile: { measuredOn?: WatchFirmware }): string | null {
+  const have = profile.measuredOn?.firmware;
+  return ran && ran !== have ? `${app} ran on firmware ${ran}, the profile is from ${have ?? "no watch"}: profile not changed. Run and read MJ Probe first, then read this again` : null;
+}
+
+function lastFirmwareRows(log: string): { firmware?: string; rows: string[] } {
+  const rows = log.split("\n"), on = rows.map((l) => /^#I risky device \S+ fw \[(\d+), (\d+)\]/.exec(l)).map((m) => m && `${m[1]}.${m[2]!.padStart(2, "0")}`);
+  const firmware = on.findLast(Boolean) ?? undefined;
+  const otherAt = on.findLastIndex((f) => f && f !== firmware);
+  return { firmware, rows: otherAt < 0 ? rows : rows.slice(on.findIndex((f, i) => f && i > otherAt)) };
+}
+
 const PASS_A_PATH = "pass a log path to use a copy pulled earlier";
 
 export async function probeCli(pos: string[], flags: Record<string, string | boolean>) {
@@ -472,7 +485,12 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         logPath = resolve("out/device-logs/MJRISK.TXT");
       }
       if (!existsSync(logPath)) throw new Error(`no risky log at ${logPath}`);
-      const lines = readFileSync(logPath, "utf8").split("\n").map((l) => l.trim()).filter((l) => l.startsWith("#R"));
+      const outFile = join(ROOT, "profiles", `${device}.json`);
+      const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, "utf8")) : {};
+      const { firmware, rows } = lastFirmwareRows(readFileSync(logPath, "utf8"));
+      const moved = existsSync(outFile) && otherFirmware("MJ Risk", firmware, prev);
+      if (moved) throw new Error(moved);
+      const lines = rows.map((l) => l.trim()).filter((l) => l.startsWith("#R"));
       const lastOk = (re: RegExp) => {
         let v: number | null = null;
         for (const l of lines) {
@@ -540,8 +558,6 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         lines: lines.length,
       };
       console.log(JSON.stringify(res, null, 2));
-      const outFile = join(ROOT, "profiles", `${device}.json`);
-      const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, "utf8")) : {};
       const limits = { ...(prev.limits ?? {}) };
       const w = res.watchdog as any;
       // The watch brackets the limit between the last loop that survived and
