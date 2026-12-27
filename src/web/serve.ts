@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, watch } from "node:fs"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findJungle } from "../build/build.ts";
+import { listenForWatch, newsText } from "../device/controller.ts";
 import { bridge } from "./bridge.ts";
 
 function livePage(html: string, revision: number, session: string, port: number) {
@@ -32,10 +33,10 @@ poll();
   return html.replace("connect-src 'none'", `connect-src 'self' ws://127.0.0.1:${port} ws://localhost:${port}`).replace(/<\/body>\s*<\/html>\s*$/, () => client + "</body></html>");
 }
 
-export function serveApp(app: string, port: number, device: string) {
+export function serveApp(app: string, port: number, device: string, withController = false) {
   findJungle(app);
   const status = { session: crypto.randomUUID(), revision: 0, building: false, error: null as string | null };
-  const { server, browserToken, isShot, cleanup } = bridge(port, () => page, status);
+  const { server, browserToken, controller, isShot, cleanup } = bridge(port, () => page, status);
   let page = livePage('<!doctype html><meta charset="utf-8"><title>mj serve</title><body></body></html>', 0, status.session, server.port!);
   process.on("exit", cleanup);
   const root = realpathSync(app);
@@ -92,4 +93,17 @@ export function serveApp(app: string, port: number, device: string) {
   process.on("SIGTERM", stop);
   console.log(`mj serve ${server.url} (${device}, debug page includes source)`);
   void rebuild();
+  if (!withController) return;
+  let offered = false;
+  const stopListening = listenForWatch({
+    heard: ({ events }) => controller.hear(events),
+    news(news) {
+      offered ||= news.news === "ready";
+      if (news.news === "lost" || news.news === "failed") controller.lost();
+      if (!("why" in news)) return console.log(newsText(news));
+      console.error(newsText(news));
+      if (news.news === "failed" && !offered) process.exit(1);
+    },
+  });
+  process.on("exit", stopListening);
 }

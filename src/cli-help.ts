@@ -124,13 +124,16 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
   },
   "serve": {
     group: "Simulate", summary: "Rebuild and reload a local watch as you edit",
-    usage: "mj serve <app-dir> [--port N] [--device ID]",
+    usage: "mj serve <app-dir> [--port N] [--device ID] [--controller]",
     details: `  Open the printed loopback URL. Each successful build reloads
   the same tab with DevTools and the app's source. A failed
   build shows the error over the last working app.
   The microphone button records your voice as you play and saves
   it with every input in ~/.monkeyjump/recordings, where mj play
   shows it again.
+  --controller lets a real watch that runs MJ Link press the
+  buttons and touch the screen, over this computer's Bluetooth
+  (Linux only).
   The default port is 3000. Use 0 for a free port. Ctrl+C stops it.`,
     examples: ["mj serve demos/firebridge"],
     related: ["live", "web", "replay"],

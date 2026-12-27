@@ -3,6 +3,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import { changeComments, playPage } from "../tools/play.ts";
+import { ControllerFeed } from "./controller-feed.ts";
 import { RECORDINGS, saveRecording } from "./save-recording.ts";
 import { LIVE_TIMEOUT_MS, type LiveRequest, liveStep, shotKey, tokenPath } from "./live.ts";
 
@@ -28,6 +29,8 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
   const played = (name: string) => (name === "" ? playing : /^[\w-]+$/.test(name) ? join(recordings, name) : undefined);
   const tabs = new Map<string, ServerWebSocket<Tab>>();
   const screenshots = new Set<string>();
+  const controller = new ControllerFeed<ServerWebSocket<Tab>>();
+  const inView = () => [...tabs.values()].filter((tab) => tab.data.visible);
   const server = Bun.serve({
     hostname: "127.0.0.1", port, development: false, maxRequestBodySize: 256 * 1024 * 1024, idleTimeout: 30,
     websocket: {
@@ -41,6 +44,7 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
       },
       close(ws) {
         tabs.delete(shortId(ws.data.session));
+        controller.leave(ws, inView());
         ws.data.pending?.finish(fail(503, "Watch tab disconnected. Check mj live sessions"));
       },
       message(ws, message) {
@@ -49,6 +53,8 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
           const reply = JSON.parse(String(message));
           if (typeof reply.visible === "boolean") {
             ws.data.visible = reply.visible;
+            if (reply.visible) controller.follow(ws);
+            else controller.leave(ws, inView());
             if (reply.title !== undefined) ws.data.title = label(reply.title);
             if (reply.watch !== undefined) ws.data.watch = label(reply.watch);
             return;
@@ -163,5 +169,5 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(temporary, token, { mode: 0o600, flag: "wx" });
   renameSync(temporary, path);
-  return { server, browserToken, isShot: (path: string) => screenshots.size && screenshots.has(shotKey(path)), cleanup: () => rmSync(path, { force: true }) };
+  return { server, browserToken, controller, isShot: (path: string) => screenshots.size && screenshots.has(shotKey(path)), cleanup: () => rmSync(path, { force: true }) };
 }

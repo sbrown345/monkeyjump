@@ -178,7 +178,7 @@ See also: mj help run, mj help script, mj help shot
 ```text
 mj serve - Rebuild and reload a local watch as you edit
 
-Usage: mj serve <app-dir> [--port N] [--device ID]
+Usage: mj serve <app-dir> [--port N] [--device ID] [--controller]
 
   Open the printed loopback URL. Each successful build reloads
   the same tab with DevTools and the app's source. A failed
@@ -186,6 +186,9 @@ Usage: mj serve <app-dir> [--port N] [--device ID]
   The microphone button records your voice as you play and saves
   it with every input in ~/.monkeyjump/recordings, where mj play
   shows it again.
+  --controller lets a real watch that runs MJ Link press the
+  buttons and touch the screen, over this computer's Bluetooth
+  (Linux only).
   The default port is 3000. Use 0 for a free port. Ctrl+C stops it.
 
 Examples

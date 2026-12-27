@@ -81,7 +81,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
   return prgs;
 }
 
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool"]);
+const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool", "controller"]);
 const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "demo", "depth", "device", "episodes", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "port", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "session", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "voice", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
@@ -605,12 +605,12 @@ async function main() {
       return live(pos.join(" "), port, flags.session);
     }
     case "serve": {
-      if (!pos[0] || pos.length !== 1 || Object.keys(flags).some((f) => f !== "device" && f !== "port")) throw usage();
+      if (!pos[0] || pos.length !== 1 || Object.keys(flags).some((f) => !["device", "port", "controller"].includes(f))) throw usage();
       if (flags.device === true || !device || device.includes(",")) throw new Error("--device takes one watch ID");
       const port = flags.port === undefined ? 3000 : wholeFlag("port", flags.port, 0);
       if (port > 65535) throw new Error("--port must be between 0 and 65535");
       const { serveApp } = await import("./web/serve.ts");
-      serveApp(resolve(pos[0]), port, device);
+      serveApp(resolve(pos[0]), port, device, !!flags.controller);
       return;
     }
     case "web": {

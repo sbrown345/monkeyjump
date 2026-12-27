@@ -9,6 +9,7 @@ import { recall, remember } from "./remember.ts";
 import type { Action } from "./tape.ts";
 
 const NO_POINTER = -1;
+const CONTROLLER = -2;
 const DOWN_SHORTCUT_MS = 600;
 const JOGGING_M_PER_S = 2.8;
 const ENTER_MEANT_FOR_THE_APP_MS = 600;
@@ -324,6 +325,24 @@ export class Seat {
     for (const type of ["pointerup", "pointercancel"]) button.addEventListener(type, () => this.release(under));
   }
 
+  private putDown(finger: number, x: number, y: number): boolean {
+    if (this.showsGlance) {
+      this.options.openFromGlance(this);
+      return false;
+    }
+    if (this.sim.sleeping) this.act("wake");
+    if (this.finger !== null || !this.options.profile.touch) return false;
+    this.liftKeys();
+    this.finger = finger;
+    this.root.classList.add("touched");
+    this.act("touch", x, y);
+    return true;
+  }
+
+  land(x: number, y: number) { this.putDown(CONTROLLER, x, y); }
+  move(x: number, y: number) { if (this.finger === CONTROLLER) this.act("move", x, y); }
+  lift() { if (this.finger === CONTROLLER) this.liftFinger(); }
+
   private liftFinger() {
     if (this.finger !== null) this.act("lift");
     this.finger = null;
@@ -384,15 +403,7 @@ export class Seat {
   private listen() {
     const { screen } = this;
     screen.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
-      if (this.showsGlance) return this.options.openFromGlance(this);
-      if (this.sim.sleeping) this.act("wake");
-      if (this.finger !== null || !this.options.profile.touch) return;
-      this.liftKeys();
-      screen.setPointerCapture(e.pointerId);
-      this.finger = e.pointerId;
-      this.root.classList.add("touched");
-      this.act("touch", ...this.pointAt(e));
+      if (e.button === 0 && this.putDown(e.pointerId, ...this.pointAt(e))) screen.setPointerCapture(e.pointerId);
     });
     screen.addEventListener("pointermove", (e) => {
       if (this.finger === e.pointerId) this.act("move", ...this.pointAt(e));

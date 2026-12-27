@@ -4,7 +4,7 @@ import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// src/device/controller.ts reads these numbers.
+// src/web/controller.ts reads these numbers.
 enum { SCREEN = 0, PRESS = 1, RELEASE = 2, LAND = 3, MOVE = 4, LIFT = 5 }
 
 // Sends input to the computer. A packet is a counter byte, then up to three events of six bytes:

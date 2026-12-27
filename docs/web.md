@@ -31,6 +31,18 @@ The local server authenticates the CLI with a private token for its port. Standa
 
 The debug page includes source and runs the app's companion and DevTools scripts. Inspect those scripts before serving a third-party app.
 
+### Play it with a real watch
+
+With `--controller`, a real watch that runs MJ Link presses the buttons and touches the screen of the simulated one. This works on Linux with a Bluetooth adapter, and needs no phone.
+
+1. Put MJ Link on the watch: `mj build controller --device <your watch>`, then `mj device push controller/bin/Link.prg`. `controller/` is in this repository. It lists the fenix 7X and the fenix 9 Pro 51mm. For another watch, add its ID to `controller/manifest.xml`.
+2. Make the link fast, once: run `bun tools/controller.ts setup`, then the `sudo setcap` command it prints. Without this the watch settles on a slow link.
+3. Run `mj serve <app-dir> --controller`, open the page, and open MJ Link on the watch.
+
+The page gets every press, release and finger position, scaled to the simulated screen, and mj then adds the delays that the simulated watch has for drags. The events go to the tab that came into view last. Hold BACK for 2 seconds to quit MJ Link.
+
+On a fenix 9 Pro 51mm (firmware 8.26) with a test app, a button's round trip over Bluetooth took a median of 28 ms (95% within 45 ms) on the fast link, and about 400 ms on the slow one. `bun tools/controller.ts` shows what the watch sends without a simulator. The link has no pairing, so anything in Bluetooth range can send input while it runs.
+
 ### Talk while you play
 
 Press the microphone button in the bar of an `mj serve` page, allow the microphone, then play and say what you like and don't. Press it again to save. It stops by itself after 30 minutes. The page then says where the recording is, with a **Watch it** button, and the same address and folder stay in the DevTools console. Ask your agent to go through your last recording.

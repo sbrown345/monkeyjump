@@ -2,13 +2,15 @@ import { expect, setDefaultTimeout, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Controller, type ControllerEvent, type Hand, readPacket } from "../src/device/controller.ts";
+import { Controller, type ControllerEvent, type Hand, readPacket } from "../src/web/controller.ts";
+import { bridge } from "../src/web/bridge.ts";
 import { Session } from "../src/session.ts";
 import type { Finger, Simulator } from "../src/sim/sim.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 setDefaultTimeout(60_000);
 
+const Client = WebSocket as typeof WebSocket & (new (url: string, options: Bun.WebSocketOptions) => WebSocket);
 const INPUT = "6d6a0002-6c69-4e6b-8000-00805f9b34fb";
 const computer = join(mkdtempSync(join(tmpdir(), "mj-controller-")), "computer.json");
 writeFileSync(computer, JSON.stringify({ devices: [{ name: "mj", services: [{ uuid: "6d6a0001-6c69-4e6b-8000-00805f9b34fb", characteristics: [{ uuid: INPUT }] }] }] }));
@@ -45,7 +47,7 @@ function replay(sent: Sent[]) {
     const { width, height } = sim.profile, controller = new Controller(handOn(sim), { width, height }), start = sim.clock - sent[0]!.atUs;
     for (const { atUs, bytes } of sent) {
       sim.runUntil(start + atUs);
-      controller.hear(bytes);
+      controller.hear(readPacket(bytes).events);
     }
   };
 }
@@ -83,8 +85,8 @@ test("places are scaled to a simulated watch with another screen", () => {
   const seen: string[] = [], note = (name: string) => (...at: unknown[]) => void seen.push([name, ...at].join(" "));
   const hand: Hand = { press: note("press"), release: note("release"), land: note("land"), move: note("move"), lift: note("lift") };
   const controller = new Controller(hand, { width: 280, height: 280 });
-  controller.hear(new Uint8Array([0, 0, 0, 0, 210, 33, 29]));
-  controller.hear(new Uint8Array([1, 3, 0, 0, 233, 64, 7, 4, 0, 0, 209, 17, 29]));
+  controller.hear(readPacket(new Uint8Array([0, 0, 0, 0, 210, 33, 29])).events);
+  controller.hear(readPacket(new Uint8Array([1, 3, 0, 0, 233, 64, 7, 4, 0, 0, 209, 17, 29])).events);
   expect(seen).toEqual(["land 140 69", "move 279 279"]);
 });
 
@@ -92,7 +94,7 @@ test("a dropped link lets go of what was held", () => {
   const { sent } = link((sim) => { sim.keyDown("up"); sim.runFor(200); sim.touchDown(100, 100); sim.runFor(200); });
   const seen: string[] = [], note = (name: string) => (...at: unknown[]) => void seen.push(name + (name === "press" || name === "release" ? ` ${at[0]}` : ""));
   const controller = new Controller({ press: note("press"), release: note("release"), land: note("land"), move: note("move"), lift: note("lift") }, { width: 100, height: 100 });
-  for (const s of sent) controller.hear(s.bytes);
+  for (const s of sent) controller.hear(readPacket(s.bytes).events);
   controller.lost();
   controller.lost();
   expect(seen).toEqual(["press up", "land", "release up", "lift"]);
@@ -101,6 +103,40 @@ test("a dropped link lets go of what was held", () => {
 test("holding BACK quits MJ Link, and a back swipe doesn't", () => {
   expect(link((sim) => { sim.swipe("right"); sim.runFor(1000); }).sim.exited).toBe(false);
   expect(link((sim) => { sim.pressKey("back", 2500); sim.runFor(3000); }).sim.exited).toBe(true);
+});
+
+test("mj serve gives the controller to the tab that came into view last", async () => {
+  const { server, browserToken, controller, cleanup } = bridge(0, () => "", {});
+  const open = async (name: string) => {
+    const socket = new Client(`ws://127.0.0.1:${server.port}/watch?token=${browserToken}`, { headers: { Origin: `http://127.0.0.1:${server.port}` } });
+    await new Promise((done) => { socket.onmessage = done; });
+    socket.onmessage = ({ data }) => void got.push([name, JSON.parse(String(data)).controller]);
+    return { close: () => socket.close(), show: (visible: boolean) => socket.send(JSON.stringify({ visible })) };
+  };
+  const got: [string, ControllerEvent[] | null][] = [], screen: ControllerEvent = { kind: "screen", width: 454, height: 454 }, press: ControllerEvent = { kind: "press", button: "up" };
+  const heard = async (...wanted: typeof got) => {
+    for (const end = Date.now() + 5000; got.length < wanted.length && Date.now() < end;) await Bun.sleep(5);
+    // Two tabs' messages can arrive in either order.
+    expect(got.splice(0).sort()).toEqual(wanted.sort());
+  };
+  try {
+    const first = await open("first"), second = await open("second");
+    controller.hear([screen]);
+    first.show(true);
+    await heard(["first", [screen]]);
+    controller.hear([press]);
+    await heard(["first", [press]]);
+    second.show(true);
+    await heard(["first", null], ["second", [screen]]);
+    second.show(false);
+    await heard(["second", null], ["first", [screen]]);
+    second.show(true);
+    await heard(["first", null], ["second", [screen]]);
+    second.close();
+    await heard(["first", [screen]]);
+    controller.lost();
+    await heard(["first", null]);
+  } finally { cleanup(); server.stop(true); }
 });
 
 test("a packet from another version is refused", () => {

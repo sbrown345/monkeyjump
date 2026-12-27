@@ -977,6 +977,21 @@ const liveTab = MJ_SERVE_TOKEN ? connectTab(MJ_SERVE_TOKEN, {
   screen: () => selected.screen,
   playing: () => agentPlays,
   playerInput: () => selected.hasInput,
+  hand: {
+    press(button) {
+      takeOver();
+      if (!selected.down) selected.press(button);
+      else if (button === "enter") restart(selected);
+    },
+    release: (button) => { for (const seat of seats) seat.release(button); },
+    land(x, y) {
+      takeOver();
+      if (selected.down) restart(selected);
+      else selected.land(x, y);
+    },
+    move: (x, y) => { for (const seat of seats) seat.move(x, y); },
+    lift: () => { for (const seat of seats) seat.lift(); },
+  },
   pause: () => playByAgent(true),
   release: () => { selected.releaseAll(); playByAgent(false); },
   inspect: (source) => debug!.evaluate(source),

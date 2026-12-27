@@ -1,3 +1,4 @@
+import { Controller, type ControllerEvent, type Hand } from "./controller.ts";
 import type { LiveRequest, LiveStep } from "./live.ts";
 
 interface Controls {
@@ -11,9 +12,11 @@ interface Controls {
   release(): void;
   playing(): boolean;
   playerInput(): boolean;
+  hand: Hand;
 }
 
 export function connectTab(token: string, controls: Controls) {
+  const { width, height } = controls.screen(), controller = new Controller(controls.hand, { width, height });
   let session = "", current: LiveRequest | undefined, interrupted = "";
   const key = `mj-live-session-${token}`;
   try { session = sessionStorage.getItem(key) ?? ""; } catch {}
@@ -54,7 +57,8 @@ export function connectTab(token: string, controls: Controls) {
     };
     document.addEventListener("visibilitychange", visibility);
     socket.onmessage = async ({ data }) => {
-      const message: LiveRequest | { session: string; shortId: string } = JSON.parse(data);
+      const message: LiveRequest | { session: string; shortId: string } | { controller: ControllerEvent[] | null } = JSON.parse(data);
+      if ("controller" in message) return message.controller ? controller.hear(message.controller) : controller.lost();
       if ("session" in message) {
         session = message.session;
         controls.showSession(message.shortId);
@@ -82,6 +86,7 @@ export function connectTab(token: string, controls: Controls) {
     socket.onclose = () => {
       document.removeEventListener("visibilitychange", visibility);
       controls.showSession();
+      controller.lost();
       cancel("Disconnected");
       setTimeout(connect, 1000);
     };
