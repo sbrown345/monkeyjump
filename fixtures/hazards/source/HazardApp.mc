@@ -148,3 +148,13 @@ function shiftGround(clearBetween, copyBack) {
     if (copyBack) { groundDc.drawBitmap(4, 0, spare); }
     return true;
 }
+
+// Shares a name with a hidden member: storing or passing the Symbol is fine, only the last function reaches the member.
+class HazardKey {
+    var key;
+    function initialize() {}
+    function same(x) { return x; }
+    function choose() { self.key = same(:mSecret); return key; }
+    function chooseThenRead(o) { var chosen = :mSecret; o.mOpen = 3; return chosen; }
+    function writeHidden(o) { o.mSecret = same(:mOpen); }
+}

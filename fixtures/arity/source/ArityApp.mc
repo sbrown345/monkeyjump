@@ -22,5 +22,8 @@ class ArityView extends WatchUi.View {
         System.println("never", 1);
         System.println("abc".find());
         dc.drawBitmap2(0, 0, null, null);
+        System.println('c'.format("[$1$]", [7]));
+        System.println(true.format("[$1$]", [7]));
+        System.println((dc == null).format("[$1$]", [7]));
     }
 }

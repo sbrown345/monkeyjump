@@ -1,13 +1,14 @@
 import { instructionSize } from "../prg/disasm.ts";
 import { codePc, FIELD_HIDDEN, space, SPACE, VT, type Prg } from "../prg/reader.ts";
 import { OP } from "../vm/vm.ts";
+import type { BytecodeFunction } from "./bytecode.ts";
 import type { Finding } from "./lint.ts";
 
 // A `hidden` member read, written or called through another object from outside its class and subclasses: the
 // watch stops the app with Symbol Not Found (WD Bench on the fenix 9 Pro, 2026-11-28); the compiler lets it through
 // when it can't tell the object's class. An error when no class declares the name publicly; when one does, lint
 // can't tell which object it is, so one info line per name (mj's VM stops the app at the read, as the watch does).
-export function lintHidden(prg: Prg, where: (pc: number) => string): Finding[] {
+export function lintHidden(prg: Prg, functions: BytecodeFunction[], where: (pc: number) => string): Finding[] {
   const sym = (id: number) => prg.symbols.get(id) ?? `sym${id}`;
   const parentOf = new Map<number, number>();
   const hidden = new Map<number, Set<number>>();
@@ -45,14 +46,13 @@ export function lintHidden(prg: Prg, where: (pc: number) => string): Finding[] {
   const out: Finding[] = [];
   const seen = new Set<string>();
   const maybe = new Map<number, { decls: Set<number>; sites: string[] }>();
-  let lastPush = -1;
+  const members = new Map(functions.flatMap((fn) => [...fn.members]));
   for (let pc = 0; pc < code.length; pc += instructionSize(code[pc]!)) {
     const op = code[pc]!;
     let member = -1;
     if (op === OP.GETFIELDK) member = dv.getUint32(pc + 1);
     else if (op === OP.GETLOCALFIELD && code[pc + 1] !== 0) member = dv.getUint32(pc + 2);
-    else if ((op === OP.GETFIELD || op === OP.SETFIELD) && lastPush >= 0) member = lastPush;
-    lastPush = op === OP.PUSHSYM ? dv.getUint32(pc + 1) : op === OP.GETFIELD || op === OP.SETFIELD ? -1 : lastPush;
+    else if (op === OP.GETFIELD || op === OP.SETFIELD) member = members.get(pc) ?? -1;
     const decls = member >= 0 ? hidden.get(member) : undefined;
     if (!decls) continue;
     const cls = classAt(pc);

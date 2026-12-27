@@ -1839,6 +1839,15 @@ describe("hazards fixture", () => {
     expect(rules).toContain("texture-fill");
     expect(rules).toContain("timer-period");
   });
+
+  test("lint reports a hidden member where code reaches it, not where code only names its Symbol", () => {
+    const path = prgOf("hazards");
+    const prg = parsePrg(new Uint8Array(readFileSync(path)));
+    enrichPrg(prg, path, DEFAULT_DEVICE);
+    const source = readFileSync(join(fx("hazards"), "source/HazardApp.mc"), "utf8").split("\n");
+    const reached = lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule === "hidden-member").map((f) => source[Number(f.at!.split(":")[1]) - 1]!.trim().split("(")[0]);
+    expect(reached).toEqual(["function readHiddenOn", "function callHiddenOn", "function writeHidden"]);
+  });
 });
 
 describe("a finger on the screen", () => {

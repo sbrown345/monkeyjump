@@ -19,7 +19,7 @@ interface Scope {
   module?: Scope;
 }
 
-type Shape = "unknown" | "null" | "number" | "char" | "string" | "array" | "dict" | "bytes"
+type Shape = "unknown" | "null" | "number" | "boolean" | "char" | "string" | "array" | "dict" | "bytes"
   | { kind: "scope"; scope: Scope; instance: boolean }
   | { kind: "native"; name: string; instance: boolean }
   | { kind: "symbol"; id: number }
@@ -47,6 +47,7 @@ export interface BytecodeFunction {
   calls: Map<number, { sym: number | undefined; target?: number; lookup?: number; primitive: boolean; conversion?: boolean; native?: string; argc?: number }>;
   callbacks: Set<number>;
   reads: Map<number, { sym: number; path: number[] }>;
+  members: Map<number, number | undefined>;
   writes: Map<number, { sym: number | undefined; field?: FieldDef; shape: Shape }>;
   dictWrites: Set<number>;
   concats: Set<number>;
@@ -139,7 +140,8 @@ function symbolOf(shape: Shape): number | undefined {
 
 function declaredShape(type: VT): Shape {
   switch (type) {
-    case VT.INT: case VT.FLOAT: case VT.LONG: case VT.DOUBLE: case VT.BOOLEAN: return "number";
+    case VT.INT: case VT.FLOAT: case VT.LONG: case VT.DOUBLE: return "number";
+    case VT.BOOLEAN: return "boolean";
     case VT.CHAR: return "char";
     case VT.STRING: return "string";
     case VT.ARRAY: return "array";
@@ -150,7 +152,8 @@ function declaredShape(type: VT): Shape {
 }
 
 const CONVERSIONS = new Set(["toNumber", "toFloat"]);
-const SCALAR = new Set<Shape>(["number", "char"]);
+const SCALAR = new Map<Shape, string>([["number", "Number"], ["boolean", "Boolean"], ["char", "Char"]]);
+const COMPARISONS = new Set<number>([OP.EQ, OP.NE, OP.LT, OP.LTE, OP.GT, OP.GTE, OP.INSTANCEOF, OP.HAS]);
 const BUILTIN = new Map<Shape, string>([["array", "Array"], ["dict", "Dictionary"], ["bytes", "ByteArray"], ["string", "String"]]);
 
 export function analyzeBytecode(prg: Prg): BytecodeFunction[] {
@@ -196,7 +199,7 @@ export function analyzeBytecode(prg: Prg): BytecodeFunction[] {
       const owner = staticOwners.get(scope) ?? scope;
       functions.set(pc, {
         pc, name: shortName, qualified: `${owner.name}.${shortName}`, owner, argc: 1, locals: 0, instructions: [],
-        edges: new Map(), calls: new Map(), callbacks: new Set(), reads: new Map(), writes: new Map(),
+        edges: new Map(), calls: new Map(), callbacks: new Set(), reads: new Map(), members: new Map(), writes: new Map(),
         dictWrites: new Set(), concats: new Set(), conditions: new Map(),
       });
     }
@@ -328,6 +331,7 @@ export function analyzeBytecode(prg: Prg): BytecodeFunction[] {
         case OP.GETFIELD: {
           const sym = symbolOf(pop().shape);
           const receiver = pop();
+          fn.members.set(pc, sym);
           stack.push(sym === undefined ? UNKNOWN : read(fn, receiver, sym, pc));
           break;
         }
@@ -341,6 +345,7 @@ export function analyzeBytecode(prg: Prg): BytecodeFunction[] {
           const sym = symbolOf(pop().shape);
           const receiver = pop();
           const field = sym === undefined ? undefined : binding(fn, receiver.shape, sym, sameList(receiver.path, [0])).field;
+          fn.members.set(pc, sym);
           fn.writes.set(pc, { sym, field, shape });
           break;
         }
@@ -381,7 +386,7 @@ export function analyzeBytecode(prg: Prg): BytecodeFunction[] {
           if (!field && label !== "invoke") {
             if (typeof receiver === "object" && receiver.kind === "native") native = `${receiver.name}.${label}`;
             else if (BUILTIN.has(receiver)) native = `${BUILTIN.get(receiver)}.${label}`;
-            else if (SCALAR.has(receiver)) native = `Number.${label}`;
+            else if (SCALAR.has(receiver)) native = `${SCALAR.get(receiver)}.${label}`;
             else if (scope && label === "method") native = "Object.method";
           }
           if (capture) {
@@ -421,11 +426,17 @@ export function analyzeBytecode(prg: Prg): BytecodeFunction[] {
           else fn.concats.delete(pc);
           const chars = op === OP.ADD && leftShape === "char" && rightShape === "char";
           const shape = concat || chars ? "string"
+            : COMPARISONS.has(op) || ((op === OP.AND || op === OP.OR) && leftShape === "boolean" && rightShape === "boolean") ? "boolean"
             : op === OP.GETINDEX || (op === OP.ADD && (leftShape === "unknown" || rightShape === "unknown")) ? "unknown" : "number";
           push(shape, mergeCalls(left.calls, right.calls));
           break;
         }
-        case OP.ISNULL: case OP.ISNOTNULL: case OP.NOT: push("number", pop().calls); break;
+        case OP.ISNULL: case OP.ISNOTNULL: push("boolean", pop().calls); break;
+        case OP.NOT: {
+          const { shape, calls } = pop();
+          push(shape === "boolean" ? "boolean" : "number", calls);
+          break;
+        }
         case OP.PUSHSYM: push({ kind: "symbol", id: a }); break;
         case OP.PUSHNULL: push("null"); break;
         case OP.NEWSTRING: push("string"); break;
@@ -445,8 +456,8 @@ export function analyzeBytecode(prg: Prg): BytecodeFunction[] {
           break;
         case OP.RETSUB: case OP.RETURN: case OP.THROW: break;
         case OP.PUSHINT: case OP.PUSHINT0: case OP.PUSHINT8: case OP.PUSHINT16: case OP.PUSHINT24:
-        case OP.PUSHLONG: case OP.PUSHLONG0: case OP.PUSHFLOAT: case OP.PUSHFLOAT0: case OP.PUSHDOUBLE: case OP.PUSHDOUBLE0:
-        case OP.PUSHBOOL: case OP.PUSHTRUE: case OP.PUSHFALSE: push("number"); break;
+        case OP.PUSHLONG: case OP.PUSHLONG0: case OP.PUSHFLOAT: case OP.PUSHFLOAT0: case OP.PUSHDOUBLE: case OP.PUSHDOUBLE0: push("number"); break;
+        case OP.PUSHBOOL: case OP.PUSHTRUE: case OP.PUSHFALSE: push("boolean"); break;
       }
 
       for (const ex of handlers) {
