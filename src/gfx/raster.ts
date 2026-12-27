@@ -422,7 +422,7 @@ export class Raster {
       } else if (c !== 0) {
         this.pixels += drawn;
         drawn = 0;
-        this.copying = true;
+        this.copying = this.argb2222;
         this.plot(x, y, spx[sRow + ui]!);
         this.copying = false;
       }

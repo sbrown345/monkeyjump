@@ -45,3 +45,17 @@ test("the overdraw step runs for its duration and replays as a wait", () => {
   expect((s.sim.clock - before) / 1000).toBeLessThan(700);
   expect(s.journal).toEqual(["wait 500ms"]);
 }, 120_000);
+
+test("measuring overdraw changes no pixel of a see-through texture", () => {
+  const texture = new Canvas(1, 1, true);
+  texture.px[0] = 0x80ffffff;
+  const square = [[0, 0, 4, 0, 4, 4, 0, 4]];
+  const drawn = (measured: boolean) => {
+    const canvas = new Canvas(4, 4), raster = new Raster(canvas), overdraw = new Overdraw(canvas, false);
+    raster.quant = [5, 6, 5];
+    if (measured) overdraw.begin(canvas);
+    raster.fill(square, { color: 0, tex: { bmp: texture, ox: 0, oy: 0 } }, false);
+    return canvas.px[5]!.toString(16);
+  };
+  expect(drawn(true)).toBe(drawn(false));
+});
