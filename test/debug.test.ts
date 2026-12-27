@@ -2,6 +2,8 @@
 // breakpoints. All on the basic fixture.
 
 import { beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Session, splitSteps, StepError } from "../src/session.ts";
 import { pathCondition } from "../src/sim/debug.ts";
@@ -182,6 +184,20 @@ test("set writes a field, an element and a whole array, and goes in a checkpoint
   expect(() => s.step("set view.nope 1")).toThrow(/has no nope/);
   s.run("checkpoint c; restore c");
   expect(s.step("inspect view.lastKey")).toBe("[0, 0, 0]");
+}, 60_000);
+
+test("set changes what the app saved, under the key the app reads", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "mj-set-storage-")), "saved.json"), s = new Session(prg, { storageFile: file }).start();
+  expect(s.step('set storage["k"] 99')).toEqual({ set: 'storage["k"] = 99' });
+  s.run('set storage["list"] [1, 2]; set storage["list"][0] 5; set storage[3] true; set storage["3"] "text"');
+  expect(s.step("storage k")).toBe("99");
+  expect(s.step("inspect storage")).toBe('{"k"=>99, "list"=>[5, 2], "3"=>"text", 3=>true}');
+  expect([...s.sim.storage.keys()]).toEqual(["k", "list", "#3", "3"]);
+  expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ k: 99, list: [5, 2] });
+  s.run("checkpoint c; restore c");
+  expect(s.step('inspect storage["k"]')).toBe("99");
+  expect(() => s.step("set storage[:frames] 1")).toThrow("can't be a key");
+  expect(() => s.step('set storage["k"] [:frames]')).toThrow("can't be saved");
 }, 60_000);
 
 test("conditions on nan and on a Number beside a Float agree with the app's own operators", () => {

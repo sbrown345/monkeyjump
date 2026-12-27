@@ -2,6 +2,7 @@ import type { WebRecord } from "./phone.ts";
 import { lineFor, type LineEntry } from "../prg/reader.ts";
 import { compareNumbers, eq, inOrder, OP, shortPath, type VM } from "../vm/vm.ts";
 import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MSym, newStr, type Fn, type Value } from "../vm/values.ts";
+import { storageKey, storedKey } from "../toybox/ui.ts";
 import type { CrashInfo, FrameRec, Simulator } from "./sim.ts";
 
 export type TimelineEntry =
@@ -224,7 +225,7 @@ export function resolvePath(sim: Simulator, path: string, scope?: Map<string, Va
     if (g !== undefined) v = g;
     else if (root === "storage") {
       const saved = new MDict();
-      for (const [k, x] of sim.storage) saved.put(newStr(k), x);
+      for (const [k, x] of sim.storage) saved.put(storedKey(k), x);
       v = saved;
     } else throw new Error(`unknown root "${root}": use app, view, delegate, storage, $ or a global name`);
   }
@@ -253,6 +254,15 @@ export function resolvePath(sim: Simulator, path: string, scope?: Map<string, Va
   return v;
 }
 
+const isSaved = (sim: Simulator, path: string) => /^storage\b/.test(path) && sim.vm.member(sim.vm.globals, sim.vm.idOf("storage")) === undefined;
+const isLiteral = (v: Value): boolean => (Array.isArray(v) ? v.every(isLiteral) : !(v instanceof MSym));
+
+function savedAs(sim: Simulator, key: Value): string {
+  const setting = isStr(key) && String(key).startsWith("prop:"), name = setting ? String(key) : storageKey(key);
+  if (name === undefined) throw new Error(`set: ${render(sim.vm, key, 0)} can't be a key in storage`);
+  return name;
+}
+
 export function setPath(sim: Simulator, path: string, valueText: string): string {
   const vm = sim.vm;
   const values = parseValues(vm, valueText);
@@ -260,7 +270,8 @@ export function setPath(sim: Simulator, path: string, valueText: string): string
   const value = values[0]!;
   const m = /^(.+?)(?:\.([A-Za-z_]\w*)|\[\s*([^\]]+?)\s*\])$/.exec(path.trim());
   if (!m) throw new Error(`set: expected <path>.field, <path>[index] or <path>[*], got "${path}"`);
-  const parent = resolvePath(sim, m[1]!);
+  const parent = resolvePath(sim, m[1]!), saved = isSaved(sim, path.trim());
+  if (saved && !isLiteral(value)) throw new Error(`set: ${render(vm, value, 0)} can't be saved: storage holds no symbols`);
   const byte = (v: Value) => {
     if (typeof v !== "number" || v < 0 || v > 255) throw new Error(`set: a ByteArray element takes a Number from 0 to 255, got ${render(vm, v, 0)}`);
     return v;
@@ -273,16 +284,19 @@ export function setPath(sim: Simulator, path: string, valueText: string): string
     if (parent instanceof Uint8Array) parent.fill(byte(value));
     else if (Array.isArray(parent)) parent.fill(value);
     else throw new Error(`set: ${m[1]} is ${typeLabel(parent)}, not an array`);
+    if (saved) sim.saveStorage();
     return `${m[1]}[*] = ${render(vm, value, 0)} (${parent.length} elements)`;
   } else {
     const key = parseValues(vm, m[3]!)[0] ?? null;
-    if (parent instanceof MDict) parent.put(key, value);
+    if (saved && m[1] === "storage") sim.storage.set(savedAs(sim, key), value);
+    else if (parent instanceof MDict) parent.put(key, value);
     else if ((Array.isArray(parent) || parent instanceof Uint8Array) && typeof key === "number") {
       if (key < 0 || key >= parent.length) throw new Error(`${path} is out of range (size ${parent.length})`);
       if (parent instanceof Uint8Array) parent[key] = byte(value);
       else parent[key] = value;
     } else throw new Error(`${m[1]}: ${typeLabel(parent)} can't be indexed by ${render(vm, key, 0)}`);
   }
+  if (saved) sim.saveStorage();
   return `${path} = ${render(vm, resolvePath(sim, path), 1)}`;
 }
 
