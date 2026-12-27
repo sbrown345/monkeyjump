@@ -25,6 +25,7 @@ import { boostText, parseBoost } from "./sim/boost.ts";
 import { FullPool } from "./sim/pool.ts";
 import { ASSUMED_PREFIX, assumedText, type AssumedFn } from "./sim/assume.ts";
 import { chooseDevice, deviceNote, releaseJungle } from "./app/project.ts";
+import { oldNotice, update } from "./app/update.ts";
 import { LayerExport, parseMargin, parseSplit } from "./tools/layers.ts";
 import { checkArgs, CliError, type FailureCode, parseArgs, suggest } from "./cli-args.ts";
 import { topics, renderHelp, children } from "./cli-help.ts";
@@ -374,6 +375,8 @@ async function main() {
   }
   checkArgs(cmd, pos, flags);
   const json = !!flags.json;
+  const old = process.env.NODE_ENV === "test" || process.env.MJ_NO_UPDATE_CHECK || cmd === "update" ? null : oldNotice();
+  if (old) console.error(old);
   const target = APP_COMMANDS.has(cmd) ? pos[0] ?? "." : undefined;
   const devices = cmd === "web" && typeof flags.device === "string" ? [...new Set(flags.device.split(",").map((d) => d.trim()).filter(Boolean))] : [];
   const choice = chooseDevice(target, devices[0] ?? (flags.device as string | undefined), {
@@ -390,6 +393,9 @@ async function main() {
   switch (cmd) {
     case "version":
       console.log(versionLine());
+      return;
+    case "update":
+      console.log(update());
       return;
     case "doctor": {
       const { doctor } = await import("./app/doctor.ts");

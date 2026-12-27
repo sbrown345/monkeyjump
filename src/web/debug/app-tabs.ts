@@ -8,7 +8,11 @@ export interface AppTab {
   name: string;
   size(app: LiveApp): [width: number, height: number] | null;
   draw(ctx: CanvasRenderingContext2D, app: LiveApp, px: number): void;
+  buttons?(app: LiveApp): TabButton[];
 }
+
+// `run` is a line for the console, so what it does is recorded and replayed like one typed there.
+export interface TabButton { name: string; run: string; on?: boolean }
 
 const MARGIN_PX = 12;
 const ROOMY_STAGE_PX = [780, 700] as const;
@@ -25,8 +29,9 @@ export async function readAppTabs(source: string): Promise<AppTab[]> {
   const tabs = await defaultExport(source, "devtools.js") as Partial<AppTab>[] | undefined;
   if (!Array.isArray(tabs)) throw new Error(`it has to export a list of tabs: export default ${EXAMPLE}`);
   const names = new Set<string>();
-  for (const { name, size, draw } of tabs) {
+  for (const { name, size, draw, buttons } of tabs) {
     if (typeof name !== "string" || !name.trim() || typeof size !== "function" || typeof draw !== "function") throw new Error(`each tab needs a name, a size() and a draw(), as in ${EXAMPLE}`);
+    if (buttons !== undefined && typeof buttons !== "function") throw new Error(`${name}: buttons has to be a function that returns [{ name, run }]`);
     if (names.has(name)) throw new Error(`two tabs are called ${name}`);
     names.add(name);
   }
@@ -63,14 +68,16 @@ export class AppTabView {
   private canvas = h("canvas");
   private wrong = h("p", { className: "hint" });
   private at = h("small");
+  private row = h("div", { className: "run", hidden: true });
+  private made = "";
   private stage = h("div", { className: "stage" }, this.canvas, this.wrong);
   private camera: Camera | null = null;
   private shown: Camera = { zoom: 1, x: 0, y: 0 };
   private drawn: { sim: Simulator; frame: number } | null = null;
 
-  constructor(private tab: AppTab, private sim: () => Simulator, private constants?: BuildConstants) {
+  constructor(private tab: AppTab, private sim: () => Simulator, private constants?: BuildConstants, private evaluate?: (source: string) => unknown) {
     const { stage } = this;
-    this.body = h("div", { className: "app-tab" }, stage, h("div", { className: "foot" }, button("Fit", () => { this.camera = null; this.draw(); }, "Show all of it again"), this.at));
+    this.body = h("div", { className: "app-tab" }, this.row, stage, h("div", { className: "foot" }, button("Fit", () => { this.camera = null; this.draw(); }, "Show all of it again"), this.at));
     onPanAndPinch(stage, (at, zoom, slide) => this.move(at, 1 / zoom, slide), () => {});
     stage.addEventListener("wheel", (e) => { e.preventDefault(); this.move({ x: e.offsetX, y: e.offsetY }, Math.exp(-e.deltaY * 0.0015), { x: 0, y: 0 }); }, { passive: false });
     stage.addEventListener("pointermove", (e) => {
@@ -94,6 +101,7 @@ export class AppTabView {
     this.wrong.textContent = "";
     try {
       const app = liveApp(sim, pictureOf, this.constants), size = tab.size(app);
+      this.offer(tab.buttons?.(app) ?? []);
       if (!size) { this.wrong.textContent = "The app has nothing to show here yet."; return; }
       const [w, h] = size;
       if (!(w > 0 && h > 0)) throw new Error(`size() has to return [width, height], both above 0 (got ${JSON.stringify(size)})`);
@@ -109,6 +117,25 @@ export class AppTabView {
     } catch (e) {
       this.wrong.textContent = `${tab.name}: ${message(e)}`;
     }
+  }
+
+  private offer(all: TabButton[]) {
+    const now = JSON.stringify(all);
+    if (now === this.made) return;
+    this.made = now;
+    this.row.hidden = all.length === 0;
+    this.row.replaceChildren(...all.map(({ name, run, on }) => {
+      const b = button(name, () => this.press(run), run);
+      if (on !== undefined) b.ariaPressed = String(on);
+      return b;
+    }));
+  }
+
+  private press(run: string) {
+    let wrong = "";
+    try { this.evaluate?.(run); } catch (e) { wrong = `${run}: ${message(e)}`; }
+    this.draw();
+    if (wrong) this.wrong.textContent = wrong;
   }
 
   private move(at: Spot, by: number, slide: Spot) {

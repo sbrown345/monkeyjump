@@ -13,6 +13,7 @@ mj perf Trail "wait 2s"
 - `mj help new`  Create an app or copy a demo
 - `mj help build`  Compile a project with monkeyc
 - `mj help version`  Print the version, commit and source folder
+- `mj help update`  Bring this mj up to date with main
 - `mj help run`  Run a script in watch time
 - `mj help shot`  Save the final screen as a PNG
 - `mj help record`  Capture an animated PNG or MP4

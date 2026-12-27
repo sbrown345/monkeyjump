@@ -366,7 +366,7 @@ export class DebugPanel {
       const firstNav = this.nav.firstChild, firstMain = this.main.firstChild;
       for (const tab of loaded) {
         const key: TabName = `app:${tab.name}`;
-        const view = new AppTabView(tab, () => this.sim(), this.page.constants);
+        const view = new AppTabView(tab, () => this.sim(), this.page.constants, (source) => this.console.evaluate(source));
         const btn = button(tab.name, () => this.go(key));
         view.body.hidden = true;
         this.appTabs.set(key, view);

@@ -72,6 +72,7 @@ const USES: Record<string, Use> = {
   "new": { flags: ["name", "type", "device", "from"], words: 1 },
   "build": { flags: ["release", "device", "try", "cold", "typecheck", "jungle", "out"], words: 1 },
   "version": { flags: [], words: 0 },
+  "update": { flags: [], only: true, words: 0 },
   "run": { flags: [...RUN, "demo", "name", "garmin-fonts"] },
   "shot": { flags: RUN },
   "record": { flags: [...RUN, "fps", "frames", "audio", "from", "sheet", "layers", "by", "margin", "values"] },

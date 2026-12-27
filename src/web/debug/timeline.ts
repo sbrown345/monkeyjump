@@ -97,6 +97,22 @@ export function usual(all: Turn[]): Usual {
   return { us: middle(drawn.map((t) => t.us).sort((a, b) => a - b)), costs };
 }
 
+// The frames each side of one, as a menu or another level says little about whether it was slow for where it was.
+export function around(all: Turn[], turn: Turn, each = 30): Usual {
+  const drawn = all.filter((t) => t.frame), at = drawn.findIndex((t) => t.toUs >= turn.toUs);
+  return usual(drawn.slice(Math.max(0, (at < 0 ? drawn.length : at) - each), (at < 0 ? drawn.length : at) + each + 1));
+}
+
+// What frames took in each one's own stretch of the run.
+export function levels(all: Turn[], stretch = 60): Map<Turn, number> {
+  const drawn = all.filter((t) => t.frame), out = new Map<Turn, number>();
+  for (let i = 0; i < drawn.length; i += stretch) {
+    const some = drawn.slice(i, i + stretch), us = middle(some.map((t) => t.us).sort((a, b) => a - b));
+    for (const turn of some) out.set(turn, us);
+  }
+  return out;
+}
+
 export function costsAgainst(turn: Turn, { costs }: Usual): Cost[] {
   return [...costsOf(turn)].map(([what, us]) => ({ what, us, usualUs: costs.get(what) ?? 0 })).sort((a, b) => b.us - b.usualUs - (a.us - a.usualUs));
 }

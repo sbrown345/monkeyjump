@@ -33,18 +33,15 @@ function compose(canvas: HTMLCanvasElement, screens: HTMLCanvasElement[], { back
   }
 }
 
-// A phone's share sheet reaches the X app. A computer gets the file.
-async function hand(file: File): Promise<"shared" | "saved"> {
-  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return "shared";
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "shared";
-    }
+// A phone's share sheet reaches the X app. Null where there is none.
+async function share(file: File): Promise<"shared" | null> {
+  if (!matchMedia("(pointer: coarse)").matches || !navigator.canShare?.({ files: [file] })) return null;
+  try {
+    await navigator.share({ files: [file] });
+    return "shared";
+  } catch (e) {
+    return e instanceof DOMException && e.name === "AbortError" ? "shared" : null;
   }
-  download(file);
-  return "saved";
 }
 
 export function download(file: File) {
@@ -67,13 +64,25 @@ export async function homeScreenIcon(icon: HTMLImageElement, background: string)
   document.head.append(Object.assign(document.createElement("link"), { rel: "apple-touch-icon", href: canvas.toDataURL() }));
 }
 
-export async function takePicture(screens: HTMLCanvasElement[], look: Look): Promise<string> {
+export interface Told { text: string; offer?: { label: string; run(): void } }
+
+export async function takePicture(screens: HTMLCanvasElement[], look: Look): Promise<Told> {
   const canvas = document.createElement("canvas");
   compose(canvas, screens, look);
-  const png = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-  if (!png) return "The browser couldn't make the picture.";
-  const file = new File([png], fileName(look.title, "png"), { type: "image/png" });
-  return (await hand(file)) === "saved" ? `Saved ${file.name}` : "";
+  const file = new Promise<File>((done, fail) => canvas.toBlob((png) => png ? done(new File([png], fileName(look.title, "png"), { type: "image/png" })) : fail(new Error("no picture")), "image/png"));
+  const save = async () => { download(await file); return { text: `Saved ${(await file).name}` }; };
+  try {
+    if (matchMedia("(pointer: coarse)").matches) return await share(await file) ? { text: "" } : await save();
+    try {
+      // Safari only lets a click copy, and forgets the click while a picture is awaited, so it gets the promise.
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": file })]);
+      return { text: "Copied the picture.", offer: { label: "Save it", run: () => void save() } };
+    } catch {
+      return { text: `This browser wouldn't copy the picture. ${(await save()).text}` };
+    }
+  } catch {
+    return { text: "The browser couldn't make the picture." };
+  }
 }
 
 export class Clip {
@@ -100,7 +109,8 @@ export class Clip {
     for (const track of this.recorder.stream.getVideoTracks()) track.stop();
     const type = this.recorder.mimeType.split(";")[0]!, webm = type.includes("webm");
     const file = new File(this.parts, fileName(this.look.title, webm ? "webm" : "mp4"), { type });
-    if ((await hand(file)) === "shared") return "";
+    if (await share(file)) return "";
+    download(file);
     const problem = webm ? " X takes MP4, and this browser records WebM." : /opus/.test(this.recorder.mimeType) ? " X asks for AAC sound, and this browser records Opus, so check the sound after you post it." : "";
     return `Saved ${file.name}.${problem}`;
   }

@@ -89,7 +89,15 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
     group: "Start", summary: "Print the version, commit and source folder",
     usage: "mj version",
     examples: ["mj version"],
-    related: ["doctor"],
+    related: ["update", "doctor"],
+  },
+  "update": {
+    group: "Start", summary: "Bring this mj up to date with main",
+    usage: "mj update",
+    details: `Every command looks for new commits once an hour, and prints OLD MJ while this mj is behind.
+MJ_NO_UPDATE_CHECK=1 turns that off. A copy of mj inside another repository needs an mj-copy.json.`,
+    examples: ["mj update"],
+    related: ["version", "doctor"],
   },
   "run": {
     group: "Simulate", summary: "Run a script in watch time",

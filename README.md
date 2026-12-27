@@ -109,7 +109,7 @@ ln -sfn "$PWD/skills/monkeyjump" ~/.agents/skills/monkeyjump
 mj doctor
 ```
 
-`mj doctor` checks the setup and says how to fix anything missing. To update `mj` later, run `git pull && bun install` in this folder. Run your agent in your app's own folder, not in this clone.
+`mj doctor` checks the setup and says how to fix anything missing. `mj` says `OLD MJ` when it is behind `main`: run `mj update`. Run your agent in your app's own folder, not in this clone.
 
 ## Quick start
 

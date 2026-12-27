@@ -766,7 +766,7 @@ function tell(text: string, ...offers: { label: string; run(): void }[]) {
 
 const look: Look = { title: info.title, background: getComputedStyle(document.documentElement).getPropertyValue("--bg"), round: profile.round };
 const screens = () => seats.map((s) => s.screen);
-const picture = () => void takePicture(screens(), look).then(tell);
+const picture = () => void takePicture(screens(), look).then(({ text, offer }) => tell(text, ...(offer ? [offer] : [])));
 let clip: Clip | null = null;
 let clipEnds: ReturnType<typeof setTimeout> | undefined;
 

@@ -84,3 +84,15 @@ docker run --rm --network=none -v "$PWD":/app -w /app mj-ciq sh -c 'mj build . &
 - **amd64 only.** On Apple Silicon, run it under Rosetta (with Colima: `colima start --vm-type vz --vz-rosetta`). A build takes 6–9 s there, against under 1 s on the Mac with the compiler warm. Garmin's Linux simulator also prints three lines of `fixtures/semantics` differently from the one on macOS (`fmt.dBigFloat`, `dbl.toNumberSat` and `loc.lon200`); mj prints the same lines on both.
 
 **Keep the image to yourself.** It holds Garmin's SDK, device files and fonts, and Garmin's licence doesn't let you pass them on, so don't push it to a public registry. monkeyjump itself ships none of them.
+
+## Keep mj up to date
+
+An old `mj` can pass an app that the watch refuses. So `mj` fetches `main` from its own repository once an hour, in the background, and every command prints `OLD MJ` with the number of commits while it is behind. `mj update` brings it up to `main` and installs its packages. It stops if you have uncommitted changes or commits of your own. Set `MJ_NO_UPDATE_CHECK=1` to turn the check and the fetch off.
+
+If a repository holds a copy of mj instead of a clone, put an `mj-copy.json` beside its `package.json`:
+
+```json
+{ "commit": "the full hash of the mj commit it was copied from", "own": ["demos", "README.md"] }
+```
+
+`own` lists what `mj update` leaves alone. In the copy, `bun src/cli.ts update` merges what changed in mj since that commit with the copy's own edits, and names the files where both changed the same lines. Test the result, then commit it.

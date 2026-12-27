@@ -67,7 +67,23 @@ Usage: mj version
 Examples
   mj version
 
-See also: mj help doctor
+See also: mj help update, mj help doctor
+```
+
+## update
+
+```text
+mj update - Bring this mj up to date with main
+
+Usage: mj update
+
+Every command looks for new commits once an hour, and prints OLD MJ while this mj is behind.
+MJ_NO_UPDATE_CHECK=1 turns that off. A copy of mj inside another repository needs an mj-copy.json.
+
+Examples
+  mj update
+
+See also: mj help version, mj help doctor
 ```
 
 ## run

@@ -13,7 +13,7 @@ import { buildConstants } from "../src/web/constants.ts";
 import { liveApp } from "../src/web/debug/live-app.ts";
 import { Recorder, type Span } from "../src/web/debug/recorder.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
-import { CODE, costsAgainst, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
+import { around, CODE, costsAgainst, levels, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
 import type { Said } from "../src/web/debug/report.ts";
 import { evaluate, pathTo, reading, text } from "../src/web/debug/values.ts";
 import { packWebApp } from "../src/web/export.ts";
@@ -165,6 +165,14 @@ test("a slow frame names what it spent over the usual", () => {
   expect(costsAgainst(worst!, normal)).toEqual([{ what: "Dc.drawText", us: 52_000, usualUs: 2000 }, { what: "Dc.clear", us: 1000, usualUs: 0 }, { what: "waiting for the GPU", us: 5000, usualUs: 5000 }, { what: CODE, us: 12_000, usualUs: 13_000 }]);
 });
 
+test("a frame is compared with those around it, so a slow level after a quick menu isn't all stutters", () => {
+  const all = turns({ frames: Array.from({ length: 180 }, (_, i) => frame(i + 1, i * 100_000, i < 120 ? 10_000 : i === 150 ? 90_000 : 40_000)), runs: [] });
+  expect(usual(all).us).toBe(10_000);
+  expect(around(all, all[150]!).us).toBe(40_000);
+  const own = levels(all);
+  expect([own.get(all[5]!), own.get(all[150]!), own.get(all[179]!)]).toEqual([10_000, 40_000, 40_000]);
+});
+
 test("going back keeps the frames that came later in the timeline until the app plays on", () => {
   const { deck, sim, track, run } = open();
   run(1500);
@@ -215,6 +223,7 @@ test("devtools.js says what is wrong with it", async () => {
   expect(readAppTabs("export const Map = 1")).rejects.toThrow("has to export a list of tabs");
   expect(readAppTabs('export default [{ name: "Map" }]')).rejects.toThrow("needs a name, a size() and a draw()");
   const tab = '{ name: "Map", size() {}, draw() {} }';
+  expect(readAppTabs('export default [{ name: "Map", size: () => null, draw() {}, buttons: 3 }]')).rejects.toThrow("Map: buttons has to be a function");
   expect(readAppTabs(`export default [${tab}, ${tab}]`)).rejects.toThrow("two tabs are called Map");
 });
 
