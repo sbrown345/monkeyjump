@@ -1178,6 +1178,7 @@ export class Simulator implements SimHost {
 
   armTemporal() {
     const at = this.sys.nextTemporalS;
+    this.events = this.events.filter((e) => e.kind !== "temporal event");
     if (at === null || this.process !== "app" || this.exited) return;
     const registration = this.sys.registration;
     this.scheduleKind("temporal event", Math.max(this.clock, (at - this.epochS) * 1e6), "temporal event", { registration, at });

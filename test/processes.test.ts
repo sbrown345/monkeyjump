@@ -48,6 +48,15 @@ test("the event repeats at its interval, with the app open and with it closed", 
   expect(readable(s.sim.sys.pendingData?.data)).toEqual({ runs: 3 });
 });
 
+test("the event comes at its time on the watch's clock after the clock is changed, with the app open or closed", () => {
+  const runs = (...steps: string[]) => run(["wait 2s", ...steps]).lines.filter((l) => l.startsWith("[background] service run")).length;
+  for (const closed of [[], ["close"]]) {
+    expect(runs(...closed, "state time 2026-11-17T10:09:55Z", "wait 10s")).toBe(2);
+    expect(runs(...closed, "state time 2026-11-17T09:50:00Z", "wait 15m")).toBe(1);
+    expect(runs(...closed, "state time 2026-11-17T09:50:00Z", "wait 21m")).toBe(2);
+  }
+});
+
 test("data a service left while the app was closed arrives after onStart, and the watch's clock has gone on", () => {
   const { lines } = run(["close", "wait 10m", "open 1s"]);
   expect(lines.slice(0, 3)).toEqual(["start", "data {runs=>2}", "now 1794910200"]);

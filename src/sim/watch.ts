@@ -105,6 +105,7 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
     const timeS = parseTime(sim, raw);
     if (!isWatchDate(timeS)) throw new Error(`state time: expected a date from 1970 to 5000, got ${JSON.stringify(raw)}`);
     sim.epochS = timeS - sim.nowMs() / 1000;
+    sim.armTemporal();
     return { time: new Date(watchNowS(sim) * 1000).toISOString() };
   } else if (key === "timezone") {
     try {
