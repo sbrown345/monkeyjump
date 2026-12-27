@@ -712,16 +712,18 @@ const look: Look = { title: info.title, background: getComputedStyle(document.do
 const screens = () => seats.map((s) => s.screen);
 const picture = () => void takePicture(screens(), look).then(tell);
 let clip: Clip | null = null;
+let clipEnds: ReturnType<typeof setTimeout> | undefined;
 
 function filming(now: Clip) {
   now.frame();
   record.querySelector("span")!.textContent = `${Math.floor(now.seconds / 60)}:${String(Math.floor(now.seconds % 60)).padStart(2, "0")}`;
-  if (now.seconds >= LONGEST_CLIP_S) void film();
 }
 
 async function film() {
   const done = clip;
+  clearTimeout(clipEnds);
   clip = done || !Clip.supported ? null : new Clip(screens, look, speaker.stream());
+  if (clip) clipEnds = setTimeout(() => void film(), LONGEST_CLIP_S * 1000);
   record.ariaPressed = String(!!clip);
   if (done) tell(await done.finish());
 }

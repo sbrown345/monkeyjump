@@ -101,6 +101,20 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.until("the app to open", () => tab.run<boolean>(`!(${isClosed})`));
   });
 
+  test.concurrent("a clip stops at its longest though the app has closed", async () => {
+    const tab = await browser.tab(url("plain"), `
+      const now = performance.now.bind(performance), wait = setTimeout, repeat = setInterval; window.skippedMs = 0;
+      performance.now = () => now() + skippedMs;
+      window.setTimeout = (work, ms = 0, ...given) => { if (ms < 60_000) return wait(work, ms, ...given); const due = performance.now() + ms, id = repeat(() => { if (performance.now() >= due) { clearInterval(id); work(...given); } }, 20); return id; };`);
+    await tab.click("#record");
+    await tab.until("the clip to start", () => tab.run<boolean>(`document.querySelector("#record").ariaPressed === "true"`));
+    await tab.key("keyDown", "Escape");
+    await tab.key("keyUp", "Escape");
+    await tab.until("the app to close", () => tab.run<boolean>(isClosed));
+    await tab.run(`skippedMs = 200_000`);
+    await tab.until("the clip to stop", () => tab.run<boolean>(`document.querySelector("#record").ariaPressed === "false"`));
+  });
+
   test.concurrent("a watch reloaded while tilted lies flat again, as the page shows it", async () => {
     const tab = await browser.tab(url("plain")), lies = () => tab.log.findLast((line) => line.startsWith("accel"));
     await tab.key("keyDown", "d", "KeyD");
