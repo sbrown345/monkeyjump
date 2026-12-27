@@ -162,6 +162,11 @@ class TalkView extends WatchUi.View {
         Communications.makeOAuthRequest("https://talk.test/in", {}, "https://talk.test/done", Communications.OAUTH_RESULT_TYPE_URL, {"code" => "code"});
     }
     function onSignIn(msg as Communications.OAuthMessage) as Void { System.println("signed in"); }
+    function form() as Void { Communications.makeWebRequest("https://talk.test/form", null, {:responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_URL_ENCODED}, method(:onForm)); }
+    function onForm(code as Number, data as Dictionary or String or Null) as Void {
+        var d = data as Dictionary;
+        System.println(code + " " + d["rate"] + " " + d["name"] + " " + d["odd"]);
+    }
     function press() as Void {}
 }
 `);
@@ -200,6 +205,11 @@ class TalkView extends WatchUi.View {
     const phone = { routes: [], oauth: { code: "abc" } };
     expect(talk("call view.signIn; phone off; wait 3s", { phone }).said).toEqual([]);
     expect(talk("call view.signIn; wait 3s", { phone }).said).toEqual(["signed in"]);
+  });
+
+  test("a % that starts no escape in a form reply stays as it is", () => {
+    const routes = [{ url: "https://talk.test/form", contentType: "application/x-www-form-urlencoded", text: "rate=100%&name=caf%C3%A9%21&odd=%zz%2" }];
+    expect(talk("call view.form; wait 3s", { phone: { routes } }).said).toEqual(["200 100% café! %zz%2"]);
   });
 });
 

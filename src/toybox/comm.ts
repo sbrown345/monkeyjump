@@ -159,6 +159,8 @@ function kindOf(contentType: string): Kind {
   return "other";
 }
 
+const unescapeForm = (s: string) => s.replace(/(?:%[0-9a-f]{2})+/gi, (run) => new TextDecoder("utf-8", { ignoreBOM: true }).decode(Uint8Array.from(run.slice(1).split("%"), (hex) => parseInt(hex, 16))));
+
 function parseForm(s: string): MDict {
   const d = new MDict();
   for (const pair of s.split("&")) {
@@ -166,7 +168,7 @@ function parseForm(s: string): MDict {
     const eq = pair.indexOf("=");
     const k = eq < 0 ? pair : pair.slice(0, eq);
     const v = eq < 0 ? "" : pair.slice(eq + 1);
-    d.put(newStr(decodeURIComponent(k)), newStr(decodeURIComponent(v)));
+    d.put(newStr(unescapeForm(k)), newStr(unescapeForm(v)));
   }
   return d;
 }
