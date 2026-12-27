@@ -10,6 +10,8 @@ const WARM_MS = 1700;
 const SOUND_KEY = "sound";
 // Another step may cut the last one short by this much.
 const OVERLAP_MS = 90;
+// The watch stops a clip that is started again while it plays, so the same one waits this long after its end.
+const REPEAT_REST_MS = 50;
 
 // One sound at a time, so the most important one keeps the speaker until it is over.
 class Sound {
@@ -46,11 +48,12 @@ class Sound {
     function play(cue as Number) as Void {
         var clips = mClips;
         var now = System.getTimer();
-        if (!on || clips == null || (cue < mLast && now - mAt < CUE_MS[mLast] - OVERLAP_MS)) { return; }
+        if (!on || clips == null || (cue <= mLast && now - mAt < CUE_MS[mLast] + (cue == mLast ? REPEAT_REST_MS : -OVERLAP_MS))) { return; }
         mLast = cue == CUE_SILENCE ? CUE_NONE : cue;
-        mAt = now;
         try {
             Audio.Output.play(clips[cue], 0);
+            // A cold speaker holds up the start of the clip, so its time counts from here.
+            mAt = System.getTimer();
         } catch (e) {
             mClips = null;
         }

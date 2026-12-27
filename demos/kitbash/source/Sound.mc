@@ -7,7 +7,12 @@ import Toybox.WatchUi;
 // Quieter news first: of two in one frame the later one is heard.
 enum { CUE_NONE = -1, CUE_EMPTY, CUE_DOOR, CUE_SPIT, CUE_SHOT, CUE_PAIN, CUE_LOCKED, CUE_SWAP, CUE_PICKUP, CUE_KILL, CUE_HURT, CUE_ROCKETS, CUE_KEY, CUE_POWER, CUE_LAUNCH, CUE_BOOM, CUE_CLEAR, CUE_DEAD }
 
+// How long each lasts, as in art/sounds.ts.
+const CUE_MS = [90, 600, 280, 260, 200, 300, 240, 240, 500, 240, 420, 550, 1000, 750, 1000, 1100, 1100] as Array<Number>;
+
 const CUE_HOLD_MS = 140;
+// The watch stops a clip that is started again while it plays, so the same one waits this long after its end.
+const REPEAT_REST_MS = 50;
 // The watch's speaker goes cold after about 2.3 s, and the next sound then holds up a frame.
 const WARM_MS = 1700;
 const SOUND_KEY = "sound";
@@ -51,16 +56,17 @@ class Sound {
 
     function play(cue as Number) as Void {
         var clips = mClips;
-        if (clips == null || (cue < mLast && System.getTimer() - mAt < CUE_HOLD_MS)) { return; }
+        if (clips == null || (cue <= mLast && System.getTimer() - mAt < (cue == mLast ? CUE_MS[cue] + REPEAT_REST_MS : CUE_HOLD_MS))) { return; }
         mLast = cue;
         start(clips[cue]);
     }
 
     private function start(clip as Audio.AudioResource) as Void {
         if (!on) { return; }
-        mAt = System.getTimer();
         try {
             Audio.Output.play(clip, 0);
+            // A cold speaker holds up the start of the clip, so its time counts from here.
+            mAt = System.getTimer();
         } catch (e) {
             mClips = null;
             mSilence = null;

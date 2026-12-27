@@ -848,6 +848,15 @@ class SemView extends WatchUi.View {
         var few = Graphics.createBufferedBitmap({ :width => 16, :height => 16, :palette => [0x000000, 0xFFFFFF] }).get().getDc();
         try { few.drawText(0, 0, shades, "A", Graphics.TEXT_JUSTIFY_LEFT); p("font.aaPaletted", "ok"); } catch (e) { p("font.aaPaletted", exName(e) + " " + e.getErrorMessage()); }
         p("font.lines", dc.getTextDimensions("A\nA", shades)[1]);
+        p("enum.hex", HEX_FIRST + " " + HEX_NEXT);
+        p("enum.octal", OCTAL_FIRST + " " + OCTAL_NEXT);
+        p("enum.minus", MINUS_FIRST + " " + MINUS_NEXT);
+        p("enum.sum", SUM_FIRST + " " + SUM_NEXT + " " + SUM_THIRD);
+        p("enum.folded", FOLDED_FIRST + " " + FOLDED_NEXT);
+        p("enum.named", NAMED_FIRST + " " + NAMED_NEXT);
+        p("enum.bracketed", BRACKETED_FIRST + " " + BRACKETED_NEXT);
+        p("enum.cast", CAST_FIRST + " " + CAST_NEXT);
+        p("enum.late", LATE_FIRST + " " + LATE_SUM + " " + LATE_NEXT);
         p("done", 1);
     }
 
@@ -887,6 +896,16 @@ var longFive = 5l;
 var longMinus = -5l;
 var longOver32 = 4294967301l;
 const LONG_MINUS = -5l;
+const SIX = 6;
+enum { HEX_FIRST = 0x10, HEX_NEXT }
+enum { OCTAL_FIRST = 010, OCTAL_NEXT }
+enum { MINUS_FIRST = -5, MINUS_NEXT }
+enum { SUM_FIRST = SIX * 4, SUM_NEXT, SUM_THIRD }
+enum { FOLDED_FIRST = 6 * 4, FOLDED_NEXT }
+enum { NAMED_FIRST = SIX, NAMED_NEXT }
+enum { BRACKETED_FIRST = (4), BRACKETED_NEXT }
+enum { CAST_FIRST = 7 as Number, CAST_NEXT }
+enum { LATE_FIRST = 5, LATE_SUM = LATE_FIRST + 3, LATE_NEXT }
 
 module LongFields {
     var zero = 0l;

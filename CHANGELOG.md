@@ -9,6 +9,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 - **Talk while you play.** An `mj serve` page can record your voice with every input. [Recordings](docs/web.md#talk-while-you-play)
 - **Watch a run back.** `mj play` opens a recording, a report or a run saved with `mj run --demo`, and takes comments. [Watch a recording](docs/web.md#watch-a-recording-mj-play)
 - **See which watches work.** A table says what runs on each one and whether its speeds are measured. [Which watches work](docs/watches.md)
+- **Catch enum values that aren't what they look like.** In `enum { A = SIX * 4, B }`, Garmin's compiler makes `B` 0. `mj build` now warns about it. [Commands](docs/commands.md)
 - **Pages keep their place.** Reload a web page and the app carries on from where it was.
 - **Answer an app's yes/no questions.** `select yes` or `select no` in a script answers a `WatchUi.Confirmation`, and so do the buttons and a tap. [Scripting](docs/scripting.md)
 - **Update:** a quote that never closes in a script is now an error, since it used to hide the steps after it. Write a lone quote as `\"`. [Scripting](docs/scripting.md)

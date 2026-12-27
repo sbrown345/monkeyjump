@@ -8,6 +8,7 @@ import { builtForFile, manifestPath } from "../app/project.ts";
 import { basename, join, resolve } from "node:path";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
 import { ensureDevKey } from "./keys.ts";
+import { misnumberedEnumsIn } from "./enums.ts";
 import { findBigFunctions, slowBuildWarning } from "./slow.ts";
 import { JAVA_FLAGS, monkeycWarm } from "./warm.ts";
 
@@ -130,6 +131,7 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
   const out = p.out;
   const ok = status === 0 && existsSync(out) && statSync(out).mtimeMs >= Date.now() - (performance.now() - t0) - 5000;
   const rest = { ms: Math.round(performance.now() - t0), errors, warnings, raw, warm };
+  if (ok) warnings.unshift(...misnumberedEnumsIn(p.dir, p.jungle));
   if (ok) writeFileSync(builtForFile(out), `${JSON.stringify({ device: p.device })}\n`);
   return ok ? { ok, prg: out, ...rest } : { ok, ...rest };
 }

@@ -12,7 +12,7 @@ export interface BigFunction {
 const MIN_BRANCHES_TIMES_TOKENS = 3_000_000;
 const MIN_ARRAY_ITEMS = 10_000;
 
-function compiledFiles(dir: string, jungle: string): string[] {
+export function compiledFiles(dir: string, jungle: string): string[] {
   const listed = existsSync(jungle) ? [...readFileSync(jungle, "utf8").matchAll(/^\s*[\w.-]+\.sourcePath\s*=\s*(.+)$/gm)].flatMap((m) => m[1]!.split(";")) : [];
   const paths = listed.map((p) => p.trim()).filter((p) => p && !p.startsWith("$(")).map((p) => resolve(dirname(jungle), p.replace(/[^/\\]*\*.*$/, "")));
   const roots = (paths.length ? paths : [dir]).filter(existsSync);
@@ -28,8 +28,11 @@ function longestArray(body: string): number {
   return longest;
 }
 
+export const withoutCommentsAndStrings = (source: string) =>
+  source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, blank);
+
 export function bigFunctions(source: string, file: string): BigFunction[] {
-  const code = source.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'/g, blank);
+  const code = withoutCommentsAndStrings(source);
   const found: BigFunction[] = [];
   for (const start of code.matchAll(/\bfunction\s+(\w+)\s*\(/g)) {
     const open = code.indexOf("{", start.index);
