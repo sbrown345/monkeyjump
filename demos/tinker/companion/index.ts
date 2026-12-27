@@ -133,7 +133,8 @@ function open(root: HTMLElement, watch: Watch) {
   }
 
   function add(source = NEW_APP) {
-    const { name: own } = entryOf(source);
+    let own: string;
+    try { own = entryOf(source).name; } catch { own = APP_NAME.exec(source)?.[3]!.trim().slice(0, MOST_IN_NAME) || "App"; }
     let name = own;
     for (let i = 2; sourceOf(idFor(name)) !== undefined; i++) name = `${own.slice(0, MOST_IN_NAME - ` ${i}`.length)} ${i}`;
     const id = idFor(name);
@@ -262,7 +263,7 @@ function open(root: HTMLElement, watch: Watch) {
     const block = CODE_BLOCK.exec(e.clipboardData?.getData("text") ?? "")?.[1];
     if (block === undefined) return;
     e.preventDefault();
-    try { add(block); } catch { input.setRangeText(block, 0, input.value.length, "start"); edited(); show(); }
+    add(block);
   });
   root.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); try { run(); } catch { /* show() already says why */ } }

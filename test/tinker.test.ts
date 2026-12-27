@@ -343,11 +343,24 @@ describe("Tinker's page and its watch together", () => {
 
   const answer = (source: string) => `Here it is:\n\`\`\`js\n${source}\n\`\`\`\nEnjoy!`;
 
+  test("an answer with a mistake opens as an app of its own, and leaves yours as it was", async () => {
+    const page = await Page.open(), diary = 'app({ name: "My diary" });\nconsole.log("an hour of work");', wrong = 'app({ name: "My diary" });\nclass X {}';
+    page.press("New");
+    page.edit(() => diary);
+    page.paste(answer(wrong));
+    expect(page.mine.map(({ id, name }) => ({ id, name }))).toEqual([{ id: "my-diary-2", name: "My diary 2" }, { id: "my-diary", name: "My diary" }]);
+    expect(page.mine[1]!.source).toBe(diary);
+    expect(page.code.value).toBe('app({ name: "My diary 2" });\nclass X {}\n');
+    expect(page.root.all.find((p) => p.className === "status wrong")!.textContent).toStartWith("Line 2: ");
+  });
+
   test("pasted apps without a name get one each, so each can be deleted by itself", async () => {
     const page = await Page.open();
     for (const n of [1, 2, 3]) page.paste(answer(`const other = { name: "Bo" };\nconsole.log("app ${n}", other.name);`));
     page.paste(answer('app({ color: "#ff0000" });\nconsole.log("red");'));
-    expect(page.mine.map((e) => e.id)).toEqual(["app-4", "app-3", "app-2", "app"]);
+    page.paste(answer("class X {}"));
+    expect(page.mine.map((e) => e.id)).toEqual(["app-5", "app-4", "app-3", "app-2", "app"]);
+    page.press("Delete");
     page.press("Run on the watch");
     page.press("Delete");
     page.press("Run on the watch");
