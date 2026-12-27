@@ -741,6 +741,16 @@ describe("devices", () => {
     expect(s.sim.warnings.some((w) => w.kind === "device" && w.text.includes("no measured profile"))).toBe(true);
   });
 
+  test("a watch whose graphics pool size the SDK leaves out says so", () => {
+    const saysSo = (id: string) => loadProfile(id).gaps.some((g) => g.includes("graphics pool"));
+    for (const id of readdirSync(join(ciqHome(), "Devices"))) {
+      const p = loadProfile(id);
+      const hasPool = Number(p.ciqVersion.split(".")[0]) >= 4;
+      expect([id, saysSo(id)]).toEqual([id, hasPool && !p.graphicsPool]);
+    }
+    if (existsSync(join(ciqHome(), "Devices", "fenix7pronowifi"))) expect(saysSo("fenix7pronowifi")).toBe(true);
+  });
+
   test("a 64-colour MIP watch (fenix 7X) draws 2-bit colours and .cft bitmap system fonts", () => {
     const s = new Session(prgOf("basic"), { deviceId: "fenix7x" }).start();
     s.sim.runFor(1000);

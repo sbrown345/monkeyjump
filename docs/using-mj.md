@@ -51,7 +51,7 @@ When a `compress="true"` bitmap takes at least as many bytes as its raw pixels, 
 
 **Another watch.** `mj build` reads the app's manifest: it builds for the fenix 9 Pro when the manifest lists it, otherwise the first watch listed, and says so (`[device] venu3, the first watch in manifest.xml`). Each build writes the watch it was for beside the PRG (`<App>.prg.mj.json`), and `run`, `shot`, `record`, `perf`, `prof`, `lint` and `diff` simulate that watch, so a PRG never runs on a screen it wasn't built for. `--device ID` picks any watch whose device files are installed (Garmin's SDK Manager downloads them; `mj doctor` lists them). [Which watches work](watches.md) lists them. What carries over to another watch:
 
-- **Works:** its screen size, shape and colours, fonts, memory limits, touch, API level and firmware gaps, so the app looks and fails as it would there.
+- **Works:** its screen size, shape and colours, fonts, memory limits, touch, API level and firmware gaps, so the app looks and fails as it would there. The SDK gives no graphics pool size for a few watches (the fenix 7 Pro models without Wi-Fi): mj says so, and never refuses them a BufferedBitmap.
 - **Measured or a guess:** timings. The [measured watches](../profiles/README.md) have their own. Any other watch borrows the fenix 9 Pro's costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), and every timing says so (`costsFrom`). Read its fps and frame ms as relative: faster or slower than before, not what that watch will show. To measure a watch, [run MJ Probe on it](accuracy.md#watch-experiments-in-one-place-mj-lab).
 
 ## In Docker or CI

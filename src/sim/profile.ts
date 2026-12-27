@@ -534,6 +534,8 @@ export function loadProfile(deviceId = DEFAULT_DEVICE, overrides: Partial<Profil
   return boost ? applyBoost(p, boost) : p;
 }
 
+const GRAPHICS_POOL_SINCE = "4.0.0";
+
 function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Profile {
   requireDevice(deviceId);
   const dir = join(ciqHome(), "Devices", deviceId);
@@ -598,6 +600,8 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   for (const [i, px] of Object.entries(cal.fontPx ?? {})) if (fonts[Number(i)]) fonts[Number(i)]!.emPx = px as number;
   const buttons = parseButtons(sim.keys, sim.display.location);
   const ciqVersion: string = part?.connectIQVersion ?? "6.0.0";
+  const graphicsPool: number = cal.limits?.graphicsPool ?? sim.graphicsResourcePoolSize ?? 0;
+  if (!graphicsPool && cmpVersion(ciqVersion, GRAPHICS_POOL_SINCE) >= 0) gaps.push("the SDK gives no size for its graphics pool, so mj never runs out of it: an app that makes too many BufferedBitmaps runs here and can stop on the watch");
   const hasTtf = fonts.some((f) => f.file.endsWith(".ttf"));
   const timingTier: TimingTier = costsFrom === deviceId ? "measured" : cmpVersion(ciqVersion, "6.0.0") >= 0 || hasTtf ? "same-generation" : "older-generation";
   return {
@@ -617,7 +621,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     memory,
     watchdogCount: cal.limits?.watchdogCount ?? sim.watchdogCount ?? 120000,
     sdkWatchdogCount: sim.watchdogCount ?? 120000,
-    graphicsPool: cal.limits?.graphicsPool ?? sim.graphicsResourcePoolSize ?? 0,
+    graphicsPool,
     sdkGraphicsPool: sim.graphicsResourcePoolSize ?? 0,
     storageCapacity: sim.appStorageCapacity ?? 0,
     ciqVersion,
