@@ -26,6 +26,7 @@ export interface ProbeLog {
   complete: boolean; // the last run reached "#I done"
   lostStart: boolean;
   firmware?: WatchFirmware;
+  partNumber?: string;
   launch?: LaunchRoom;
   rejected: string[]; // #P rows too short to time (or empty)
   order: string[]; // loop names in the order the last run printed them
@@ -80,6 +81,7 @@ export function parseProbeLog(log: string, gridCaseNames: Record<string, string[
   const runs = text.split(/^#I start /m);
   const runFirmware = [undefined, ...[...text.matchAll(/^#I start /gm)].map((m) => firmwareBefore(text, m.index!))];
   out.firmware = runFirmware[runs.length - 1] ?? firmwareBefore(text, text.length);
+  out.partNumber = [...text.matchAll(/^#I device (\S+)/gm)].pop()?.[1];
   out.launch = launchBefore(text, runs.length > 1 ? text.lastIndexOf("\n#I start ") + 1 : text.length);
   const last = runs.length > 1 ? "#I start " + runs[runs.length - 1] : text;
   for (const l of text.split("\n")) {

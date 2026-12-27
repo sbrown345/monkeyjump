@@ -14,6 +14,7 @@ import { Session } from "../session.ts";
 import { OP_COUNT } from "../vm/vm.ts";
 import { BENCHES } from "../lab/benches.ts";
 import { SPEED_COSTS } from "../lab/speedfit.ts";
+import { deviceOfPart } from "../device/firmware.ts";
 import { DECODE_COST, DEFAULT_DEVICE, WATCH_LOG_KB, keptFromFirmware, loadProfile, olderTimings, type Cost } from "../sim/profile.ts";
 import { isPrimNative, type Simulator } from "../sim/sim.ts";
 
@@ -31,6 +32,7 @@ export function probeBuild(build: string): { prg: string; loops: string[] } | nu
   const loops = prg && loopNamesOf(prg);
   return loops ? { prg, loops } : null;
 }
+const builtFor = (prg: string) => (existsSync(prg + ".device") ? readFileSync(prg + ".device", "utf8").trim() : DEFAULT_DEVICE);
 const buildIdOf = (prg: string) => (existsSync(prg + ".build") ? readFileSync(prg + ".build", "utf8").trim() : undefined);
 const ranBuild = (log: { info: string[] }) => log.info.map((l) => /build ([0-9a-f]+)/.exec(l)?.[1]).find(Boolean);
 const RISKY_PRG = join(RISKY_DIR, "bin", "MJRisk.prg");
@@ -230,6 +232,13 @@ export function speedCosts(prev: { costs?: Record<string, Cost>; facts?: { speed
   return Object.fromEntries(Object.entries(prev.costs ?? {}).filter(([k]) => k in SPEED_COSTS));
 }
 
+function refuseOtherWatch(logPath: string, log: ProbeLog, device: string) {
+  const build = ranBuild(log), pushed = build && [PRG, PUSHED].find((p) => existsSync(p) && buildIdOf(p) === build);
+  const ranOn = (log.partNumber && deviceOfPart(log.partNumber)) || device, madeFor = pushed ? builtFor(pushed) : device;
+  const other = ranOn !== device ? ranOn : madeFor;
+  if (other !== device) throw new Error(`${logPath} is from ${other === ranOn ? `a ${other}` : `MJ Probe built for the ${other}`}, not the ${device}: nothing was written. Read it with --device ${other}`);
+}
+
 function assertLogMatchesPrg(log: { info: string[] }, prg: string) {
   const ran = ranBuild(log);
   const have = buildIdOf(prg);
@@ -244,7 +253,6 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
   setProbeDevice(device);
   const sub = pos[0] ?? "help";
   // Rebuild when asked, when missing, or when built for another watch.
-  const builtFor = (prg: string) => (existsSync(prg + ".device") ? readFileSync(prg + ".device", "utf8").trim() : DEFAULT_DEVICE);
   const ensure = async () => {
     if (!existsSync(PRG) || flags.rebuild || builtFor(PRG) !== device) await buildProbe(device);
   };
@@ -263,7 +271,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         mkdirSync(join(ROOT, "out", "probe-pushed"), { recursive: true });
         for (const ext of ["", ".debug.xml", ".build", ".loops.json", ".device"]) if (existsSync(PRG + ext)) copyFileSync(PRG + ext, PUSHED + ext);
       }
-      console.log(r.ok ? "Unplug, lay the watch face up, open MJ Probe (starts by itself after 5 s, plays a few beeps, vibrates twice, shows test cards), wait for 'done'" + (BENCHES.length ? ` and then for the benches (${BENCHES.map((b) => b.id).join(", ")}) to finish: it says 'ALL DONE' in green` : "") + ", plug in, then: mj lab read" : "push failed");
+      console.log(r.ok ? `Unplug, lay the watch face up, open MJ Probe (starts by itself after 5 s, plays a few beeps, vibrates twice, shows test cards), wait for 'done'${BENCHES.length ? ` and then for the benches (${BENCHES.map((b) => b.id).join(", ")}) to finish: it says 'ALL DONE' in green` : ""}, plug in, then: mj lab read probe --device ${device}` : "push failed");
       return;
     }
     case "sim": {
@@ -307,6 +315,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       // match it); defaults to probe/bin/MJProbe.prg.
       const suite = probeSuite(device);
       const log = parseProbeLog(readFileSync(logPath, "utf8"), suite.gridCaseNames);
+      refuseOtherWatch(logPath, log, device);
       let prg = flags.prg ? resolve(String(flags.prg)) : PRG;
       if (flags.prg) {
         if (!existsSync(prg)) throw new Error(`no PRG at ${prg}`);
@@ -445,7 +454,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       if (what === "push") {
         const r = await deviceRun(["push", RISKY_PRG]);
         console.log(JSON.stringify(r, null, 2));
-        console.log(`On the watch, when you can afford a crash: open MJ Risk, press START for each test (${RISKY.length} of them). Each is meant to crash; reopen MJ Risk after each one. If the watch freezes, restart it from the controls menu's power button (never hold LIGHT: it starts an SOS). Then plug in: mj probe read-risky`);
+        console.log(`On the watch, when you can afford a crash: open MJ Risk, press START for each test (${RISKY.length} of them). Each is meant to crash; reopen MJ Risk after each one. If the watch freezes, restart it from the controls menu's power button (never hold LIGHT: it starts an SOS). Then plug in: mj probe read-risky --device ${device}`);
       }
       return;
     }
