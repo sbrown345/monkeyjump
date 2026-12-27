@@ -295,12 +295,27 @@ module Tinker {
                 var at = wholeIndex(k);
                 return at != null && at >= 0 && at < o.size() ? o[at] : null;
             }
-            if (o instanceof Lang.Dictionary) { return k == null ? null : o[k]; }
+            if (o instanceof Lang.Dictionary) {
+                var v = k == null ? null : o[k];
+                return v != null || k == null ? v : o[keyIn(o, k)];
+            }
             if (o instanceof Lang.String) {
                 var at = wholeIndex(k);
                 return at != null && at >= 0 && at < o.length() ? o.substring(at, at + 1) : null;
             }
             return fail("can't read " + show(k) + " of " + show(o));
+        }
+
+        // JavaScript has one key for 1 and "1", where a Dictionary has two.
+        private function keyIn(o as Dictionary, k as Object) as Object {
+            if (o.hasKey(k)) { return k; }
+            var other = null;
+            if (k instanceof Lang.Number) { other = k.toString(); }
+            else if (k instanceof Lang.String) {
+                var n = k.toNumber();
+                if (n != null && n.toString().equals(k)) { other = n; }
+            }
+            return other != null && o.hasKey(other) ? other : k;
         }
 
         private function wholeIndex(k as Object?) as Number? {
@@ -323,7 +338,7 @@ module Tinker {
                     }
                     o.add(v);
                 }
-            } else if (o instanceof Lang.Dictionary && k != null) { o[k] = v; }
+            } else if (o instanceof Lang.Dictionary && k != null) { o[keyIn(o, k)] = v; }
             else { fail("can't set " + show(k) + " of " + show(o)); }
         }
 

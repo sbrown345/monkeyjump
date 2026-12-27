@@ -92,6 +92,11 @@ function written(v: Value, deep: number, quoted: boolean): string {
 export const text = (v: Value) => written(v, 3, false);
 export const show = (v: Value) => written(v, 1, true);
 
+function keyIn(o: Obj, k: Value): Key {
+  const key = keyOf(k), other = typeof key === "number" ? String(key) : typeof key === "string" && String(toInt(Number(key))) === key ? Number(key) : key;
+  return !o.has(key) && o.has(other) ? other : key;
+}
+
 function wholeIndex(k: Value): number | null {
   if (typeof k === "number") return k;
   if (k instanceof Float) return k.v === Math.trunc(k.v) ? k.v : null;
@@ -105,7 +110,7 @@ export function get(o: Value, k: Value): Value {
     const at = wholeIndex(k);
     return at !== null && at >= 0 && at < o.length ? o[at]! : null;
   }
-  if (isObj(o)) return k === null ? null : (o.get(keyOf(k)) ?? null);
+  if (isObj(o)) return k === null ? null : (o.get(keyIn(o, k)) ?? null);
   throw new Stop(`can't read ${show(k)} of ${show(o)}`);
 }
 
@@ -116,7 +121,7 @@ function put(o: Value, k: Value, v: Value) {
     if (at >= MOST_ITEMS) throw new Stop(`a list holds ${MOST_ITEMS} items at most`);
     while (o.length < at) o.push(null);
     o[at] = v;
-  } else if (isObj(o) && k !== null) o.set(keyOf(k), v);
+  } else if (isObj(o) && k !== null) o.set(keyIn(o, k), v);
   else throw new Stop(`can't set ${show(k)} of ${show(o)}`);
 }
 
