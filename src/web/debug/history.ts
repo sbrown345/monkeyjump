@@ -43,6 +43,7 @@ export class HistoryTab {
   private listed: Entry[] | null = null;
   private listedLength = 0;
   private cut = 0;
+  private stoppedUs = 0;
   private told: Told[] = [];
   private toldOf: Entry[] | null = null;
   private toldLength = 0;
@@ -83,7 +84,7 @@ export class HistoryTab {
 
   // A launch, or playing on from an earlier moment, leaves the pictures after it out of date.
   private trim() {
-    if (this.whole && this.hooks.tape().length === this.cut) return;
+    if (this.whole && !this.playedOn) return;
     this.whole = null;
     this.hooks.forgetLater();
     const { clockUs } = this.hooks.now(), late = this.thumbs.filter((thumb) => thumb.at.clockUs > clockUs);
@@ -127,7 +128,9 @@ export class HistoryTab {
     return row;
   }
 
-  private get recording(): Recording { return this.whole ?? { tape: this.hooks.tape(), end: this.hooks.now() }; }
+  private get playedOn() { return !this.going && (this.hooks.tape().length !== this.cut || this.hooks.now().clockUs > this.stoppedUs); }
+
+  private get recording(): Recording { return this.whole && !this.playedOn ? this.whole : { tape: this.hooks.tape(), end: this.hooks.now() }; }
 
   inputs(): Told[] {
     const { tape } = this.recording;
@@ -154,18 +157,18 @@ export class HistoryTab {
 
   private async open(recording: Recording) {
     this.hooks.forgetLater();
-    this.whole = recording;
     await this.go(recording, undefined, true);
   }
 
   private async go({ tape, end }: Recording, stopAtFrame?: number, another = false) {
     if (this.going) return;
+    const from = another ? { tape, end } : this.recording, whole = { ...from, tape: from.tape.slice() };
     this.going = true;
-    const { recording } = this, whole = { ...recording, tape: recording.tape.slice() };
     if (!another) this.hooks.keepLater();
     try { await this.hooks.goTo(tape, end, stopAtFrame); } finally { this.going = false; }
     this.whole = whole;
     this.cut = this.hooks.tape().length;
+    this.stoppedUs = this.hooks.now().clockUs;
     this.show();
   }
 

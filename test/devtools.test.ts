@@ -18,7 +18,7 @@ import { evaluate, pathTo, reading, text } from "../src/web/debug/values.ts";
 import { packWebApp } from "../src/web/export.ts";
 import { readSettings } from "../src/web/settings.ts";
 import { launcher } from "../src/web/launch.ts";
-import { Deck, screenHash } from "../src/web/tape.ts";
+import { type Action, Deck, screenHash } from "../src/web/tape.ts";
 import { MDict, MFloat, MLong, type Value } from "../src/vm/values.ts";
 import type { DebugPanel, PageHooks } from "../src/web/debug/debugger.ts";
 import type { Seat } from "../src/web/seat.ts";
@@ -277,7 +277,7 @@ test("the constants are there for an app opened through a linked folder", async 
   expect(buildConstants(built.prg, () => true)).toEqual({ found: [["globals/Util", "SCALE", "3"]] });
 }, 120_000);
 
-async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string): void; click(text: string): void; playFrame(): void; covered(): boolean; stoppedAt(): string | undefined; watching(): string }) => Promise<void>) {
+async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string): void; click(text: string): void; playFrame(): void; covered(): boolean; stoppedAt(): string | undefined; watching(): string; act(...action: Action): void }) => Promise<void>) {
   await withFakePage(async ({ body, document, passTime }) => {
     const { DebugPanel } = await import("../src/web/debug/debugger.ts");
     const { profile } = info, screen = Object.assign(new FakeElement("canvas"), { width: profile.width, height: profile.height }), said: Said[] = [];
@@ -306,6 +306,7 @@ async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string
     const find = (ok: (e: FakeElement) => boolean) => body.all.find(ok);
     await work({
       debug,
+      act: (...action) => { deck.act(0, ...action); },
       press: (key) => document.fire("keydown", { key }),
       click: (text) => find((e) => e.tagName === "button" && e.textContent === text)!.fire("click"),
       playFrame: () => {
@@ -352,4 +353,21 @@ test("going back a frame from a line shows where it stopped then, or that it isn
   await debug.back(1);
   expect(debug.stopped).toBeNull();
   expect([covered(), stoppedAt()]).toEqual([false, undefined]);
+}));
+
+test("going back, playing on without an input and going back a frame keeps to what was played", () => withDevTools(async ({ debug, act, playFrame }) => {
+  const keys = () => debug.evaluate("view.keys");
+  for (let i = 0; i < 6; i++) playFrame();
+  act("press", "enter");
+  act("release", "enter");
+  playFrame();
+  playFrame();
+  expect(keys()).toBe("1");
+  await debug.back(5);
+  expect(keys()).toBe("0");
+  debug.resume();
+  for (let i = 0; i < 6; i++) playFrame();
+  expect(keys()).toBe("0");
+  await debug.back(1);
+  expect(keys()).toBe("0");
 }));
