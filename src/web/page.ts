@@ -866,6 +866,7 @@ const releaseAll = () => {
   for (const seat of seats) seat.releaseAll();
 };
 addEventListener("blur", releaseAll);
+addEventListener("focus", () => { if (!pickingUp) nextTick(); });
 byId("page", HTMLDivElement).addEventListener("contextmenu", (e) => { if ((e as PointerEvent).pointerType !== "mouse") e.preventDefault(); });
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;

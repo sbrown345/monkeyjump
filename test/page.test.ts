@@ -89,6 +89,18 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     expect(await tab.lit()).toEqual([[]]);
   });
 
+  test.concurrent("a gamepad opens a closed app again after the player looked at another window", async () => {
+    const tab = await browser.tab(url("plain"), `${PADS} window.focused = true; document.hasFocus = () => window.focused;`);
+    await tab.run(`plug(pad())`);
+    await tab.key("keyDown", "Escape");
+    await tab.key("keyUp", "Escape");
+    await tab.until("the app to close", () => tab.run<boolean>(isClosed));
+    await tab.run(`focused = false; dispatchEvent(new Event("blur"))`);
+    await Bun.sleep(200);
+    await tab.run(`focused = true; dispatchEvent(new Event("focus")); pads = [pad(${PAD_A})]`);
+    await tab.until("the app to open", () => tab.run<boolean>(`!(${isClosed})`));
+  });
+
   test.concurrent("a watch reloaded while tilted lies flat again, as the page shows it", async () => {
     const tab = await browser.tab(url("plain")), lies = () => tab.log.findLast((line) => line.startsWith("accel"));
     await tab.key("keyDown", "d", "KeyD");
