@@ -8,7 +8,7 @@ import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
 import { Font, RESOURCE_FONT } from "../gfx/font.ts";
-import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint } from "../gfx/raster.ts";
+import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { MDict, MDouble, MFloat, MObj, MSym, type Value } from "../vm/values.ts";
@@ -363,6 +363,13 @@ export function snapPalette(b: BitmapNat) {
   if (b.kind === "buffered" && b.palette && b.snappedVersion !== b.canvas.version) repalette(b, b.palette);
 }
 
+interface BitmapTexture extends Texture { source?: BitmapNat }
+
+function snapTexture({ tex }: Paint) {
+  const source = (tex as BitmapTexture | null | undefined)?.source;
+  if (source) snapPalette(source);
+}
+
 export function bitmapOf(v: Value): BitmapNat {
   if (v instanceof MObj && v.nat?.canvas) return v.nat as BitmapNat;
   if (v instanceof MObj && v.nat?.ref) return bitmapOf(v.nat.ref);
@@ -611,6 +618,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const { contours, paint, vertices, outline } = f(st, a);
+      snapTexture(paint);
       if (!st.unseenShape(paint)) {
         st.r.fill(contours, paint);
         if (outline) st.r.outline2222(outline, paint);
@@ -685,6 +693,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
         sim.warn("hazard", palettedTransparentHazard(sim.vm.where(), "fillRectangle"));
         paint = { color: 0xffffffff };
       }
+      snapTexture(paint);
       if (paint.tex) st.r.fill([[N(a, 0), N(a, 1), N(a, 0) + N(a, 2), N(a, 1), N(a, 0) + N(a, 2), N(a, 1) + N(a, 3), N(a, 0), N(a, 1) + N(a, 3)]], paint, false);
       else if (!st.unseenShape(paint)) st.r.fillRect(N(a, 0), N(a, 1), N(a, 2), N(a, 3), paint);
       const box = { x0: N(a, 0), y0: N(a, 1), xEnd: N(a, 0) + N(a, 2), yEnd: N(a, 1) + N(a, 3) };
@@ -694,6 +703,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     drawPoint: (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
+      snapTexture(st.stroke);
       st.r.fillRect(N(a, 0), N(a, 1), 1, 1, st.stroke);
       charge(sim, st, "Dc.drawPoint", px0, st.stroke, { gpu: shapeWork(st, "Dc.drawPoint", { x0: N(a, 0), y0: N(a, 1), xEnd: N(a, 0) + 1, yEnd: N(a, 1) + 1 }) });
       return null;
@@ -719,6 +729,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const x0 = N(a, 0) + 0.5, y0 = N(a, 1) + 0.5, x1 = N(a, 2) + 0.5, y1 = N(a, 3) + 0.5;
+      snapTexture(st.stroke);
       if (!st.unseenShape(st.stroke)) {
         if (st.pen <= 1 && !st.r.aa) bresenham(st.r, st.stroke, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
         else st.r.fill([thickLine(x0, y0, x1, y1, st.pen)], st.stroke);
@@ -1004,7 +1015,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
         if (!(by < size)) vm.throwException("Toybox.Lang.InvalidValueException", `The ${axis} offset should not exceed bitmap ${side}`);
         return by;
       };
-      (self as MObj).nat = { tex: { bmp: b.canvas, buffered: b.kind === "buffered", ox: offset("offsetX", "x", "width", b.canvas.w), oy: offset("offsetY", "y", "height", b.canvas.h) } };
+      const tex: BitmapTexture = { bmp: b.canvas, source: b, buffered: b.kind === "buffered", ox: offset("offsetX", "x", "width", b.canvas.w), oy: offset("offsetY", "y", "height", b.canvas.h) };
+      (self as MObj).nat = { tex };
       return null;
     },
     setOffset: (_vm, self, a) => {

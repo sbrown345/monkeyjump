@@ -1580,6 +1580,22 @@ describe("textures, palettes and the Dc's settings", () => {
     expect(Array.from({ length: 10 }, (_, y) => at(2, y))).toEqual(Array(10).fill(red));
   });
 
+  test("a texture made from a paletted buffer shows only the palette's colours", () => {
+    const bitmap = buffer(8, 8, [0x000000, red]), { dc, at } = screenDc();
+    const texture = make("BitmapTexture", { bitmap });
+    sim.invoke(dc, "setFill", [texture]);
+    sim.invoke(dc, "setStroke", [texture]);
+    const shown = (y: number, call: string, ...args: Value[]) => {
+      paint(dcOf(bitmap), 0x808000, 0, 0, 8, 8);
+      sim.invoke(dc, call, args);
+      return [call, at(4, y)];
+    };
+    expect(shown(4, "fillRectangle", 0, 0, 8, 8)).toEqual(["fillRectangle", red]);
+    expect(shown(14, "fillPolygon", [[0, 10], [8, 10], [8, 18], [0, 18]])).toEqual(["fillPolygon", red]);
+    expect(shown(20, "drawLine", 0, 20, 8, 20)).toEqual(["drawLine", red]);
+    expect(shown(24, "drawPoint", 4, 24)).toEqual(["drawPoint", red]);
+  });
+
   test("a line one pixel wide shows the texture it is drawn with, as a wider one does", () => {
     const { dc, at } = screenDc();
     sim.invoke(dc, "setStroke", [make("BitmapTexture", { bitmap: stripes() })]);
