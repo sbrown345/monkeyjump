@@ -1,0 +1,1217 @@
+{
+ "sdk": "9.3.0",
+ "checked": "2026-12-27",
+ "minLinkApi": "3.3.0",
+ "watches": [
+  {
+   "id": "epix",
+   "name": "epix™",
+   "width": 205,
+   "height": 148,
+   "round": false,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 1024,
+   "ciq": "1.2.1",
+   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "selfTest": "no build: JSON resources are not supported by device it.",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "epix2",
+   "name": "epix™ (Gen 2) / quatix® 7 Sapphire",
+   "width": 416,
+   "height": 416,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "epix2pro42mm",
+   "name": "epix™ Pro (Gen 2) 42mm",
+   "width": 390,
+   "height": 390,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "epix2pro47mm",
+   "name": "epix™ Pro (Gen 2) 47mm / quatix® 7 Pro",
+   "width": 416,
+   "height": 416,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "epix2pro51mm",
+   "name": "epix™ Pro (Gen 2) 51mm / D2™ Mach 1 Pro / tactix® 7 – AMOLED Edition",
+   "width": 454,
+   "height": 454,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "etrextouch",
+   "name": "eTrex® Touch",
+   "width": 240,
+   "height": 400,
+   "round": false,
+   "display": "lcd",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 2304,
+   "ciq": "5.1.1",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix3",
+   "name": "fēnix® 3 / tactix® Bravo / quatix® 3",
+   "width": 218,
+   "height": 218,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 64,
+   "ciq": "1.4.4",
+   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "selfTest": "no build: JSON resources are not supported by device it.",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "fenix3_hr",
+   "name": "fēnix® 3 HR",
+   "width": 218,
+   "height": 218,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 64,
+   "ciq": "1.4.4",
+   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "selfTest": "no build: JSON resources are not supported by device it.",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "fenix5",
+   "name": "fēnix® 5 / quatix® 5",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 128,
+   "ciq": "3.1.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "fenix5plus",
+   "name": "fēnix® 5 Plus",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 1280,
+   "ciq": "3.3.3",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix5s",
+   "name": "fēnix® 5S",
+   "width": 218,
+   "height": 218,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 128,
+   "ciq": "3.1.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "fenix5splus",
+   "name": "fēnix® 5S Plus",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 1280,
+   "ciq": "3.3.3",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix5x",
+   "name": "fēnix® 5X / tactix® Charlie",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 1280,
+   "ciq": "3.1.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "fenix6",
+   "name": "fēnix® 6 / 6 Solar / 6 Dual Power",
+   "width": 260,
+   "height": 260,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 128,
+   "ciq": "3.4.5",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix6pro",
+   "name": "fēnix® 6 Pro / 6 Sapphire / 6 Pro Solar / 6 Pro Dual Power / quatix® 6",
+   "width": 260,
+   "height": 260,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 1280,
+   "ciq": "3.4.5",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix6s",
+   "name": "fēnix® 6S / 6S Solar / 6S Dual Power",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 128,
+   "ciq": "3.4.5",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix6spro",
+   "name": "fēnix® 6S Pro / 6S Sapphire / 6S Pro Solar / 6S Pro Dual Power",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 1280,
+   "ciq": "3.4.5",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix6xpro",
+   "name": "fēnix® 6X Pro / 6X Sapphire / 6X Pro Solar / tactix® Delta Sapphire / Delta Solar / Delta Solar - Ballistics Edition / quatix® 6X / 6X Solar / 6X Dual Power",
+   "width": 280,
+   "height": 280,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 1280,
+   "ciq": "3.4.5",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix7",
+   "name": "fēnix® 7 / quatix® 7",
+   "width": 260,
+   "height": 260,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix7pro",
+   "name": "fēnix® 7 Pro",
+   "width": 260,
+   "height": 260,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix7pronowifi",
+   "name": "fēnix® 7 Pro - Solar Edition (no Wi-Fi)",
+   "width": 260,
+   "height": 260,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix7s",
+   "name": "fēnix® 7S",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix7spro",
+   "name": "fēnix® 7S Pro",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "fenix7x",
+   "name": "fēnix® 7X / tactix® 7 / quatix® 7X Solar / Enduro™ 2",
+   "width": 280,
+   "height": 280,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix7xpro",
+   "name": "fēnix® 7X Pro",
+   "width": 280,
+   "height": 280,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix7xpronowifi",
+   "name": "fēnix® 7X Pro - Solar Edition (no Wi-Fi)",
+   "width": 280,
+   "height": 280,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix843mm",
+   "name": "fēnix® 8 43mm",
+   "width": 416,
+   "height": 416,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix847mm",
+   "name": "fēnix® 8 47mm / 51mm / tactix® 8 47mm / 51mm / quatix® 8 47mm / 51mm",
+   "width": 454,
+   "height": 454,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix8pro47mm",
+   "name": "fēnix® 8 Pro 47mm / 51mm / MicroLED / quatix® 8 Pro 47mm / 51mm",
+   "width": 454,
+   "height": 454,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix8solar47mm",
+   "name": "fēnix® 8 Solar 47mm",
+   "width": 260,
+   "height": 260,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix8solar51mm",
+   "name": "fēnix® 8 Solar 51mm / tactix® 8 Solar 51mm",
+   "width": 280,
+   "height": 280,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix943mm",
+   "name": "fēnix® 9 43mm",
+   "width": 416,
+   "height": 416,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix947mm",
+   "name": "fēnix® 9 47mm / 51mm",
+   "width": 454,
+   "height": 454,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix9pro43mm",
+   "name": "fēnix® 9 Pro 43mm",
+   "width": 416,
+   "height": 416,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix9pro47mm",
+   "name": "fēnix® 9 Pro 47mm",
+   "width": 454,
+   "height": 454,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix9pro51mm",
+   "name": "fēnix® 9 Pro 51mm",
+   "width": 466,
+   "height": 466,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix9prosolar47mm",
+   "name": "fēnix® 9 Pro Solar 47mm",
+   "width": 260,
+   "height": 260,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenix9prosolar51mm",
+   "name": "fēnix® 9 Pro Solar 51mm",
+   "width": 280,
+   "height": 280,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "fenixchronos",
+   "name": "fēnix® Chronos",
+   "width": 218,
+   "height": 218,
+   "round": true,
+   "display": "mip",
+   "touch": false,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 128,
+   "ciq": "3.1.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "fenixe",
+   "name": "fēnix® E",
+   "width": 416,
+   "height": 416,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "up",
+    "down",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "venu2",
+   "name": "Venu® 2",
+   "width": 416,
+   "height": 416,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.0.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "venu2plus",
+   "name": "Venu® 2 Plus",
+   "width": 416,
+   "height": 416,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.0.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "venu2s",
+   "name": "Venu® 2S",
+   "width": 360,
+   "height": 360,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.0.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "venu3",
+   "name": "Venu® 3",
+   "width": 454,
+   "height": 454,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "venu3s",
+   "name": "Venu® 3S",
+   "width": 390,
+   "height": 390,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "venu441mm",
+   "name": "Venu® 4 41mm",
+   "width": 390,
+   "height": 390,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "venu445mm",
+   "name": "Venu® 4 45mm / D2™ Air X15",
+   "width": 454,
+   "height": 454,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "venud",
+   "name": "Venu® Mercedes-Benz® Collection",
+   "width": 390,
+   "height": 390,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 1024,
+   "ciq": "3.2.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "venusq",
+   "name": "Venu® Sq",
+   "width": 240,
+   "height": 240,
+   "round": false,
+   "display": "lcd",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 128,
+   "ciq": "3.3.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "venusq2",
+   "name": "Venu® Sq 2",
+   "width": 320,
+   "height": 360,
+   "round": false,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.0.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "venusq2m",
+   "name": "Venu® Sq 2 Music",
+   "width": 320,
+   "height": 360,
+   "round": false,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.0.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "venusqm",
+   "name": "Venu® Sq. Music Edition",
+   "width": 240,
+   "height": 240,
+   "round": false,
+   "display": "lcd",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 1024,
+   "ciq": "3.3.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "venux1",
+   "name": "Venu® X1",
+   "width": 448,
+   "height": 486,
+   "round": false,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "vivoactive",
+   "name": "vívoactive®",
+   "width": 205,
+   "height": 148,
+   "round": false,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 64,
+   "ciq": "1.4.2",
+   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "selfTest": "no build: JSON resources are not supported by device it.",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "vivoactive3",
+   "name": "vívoactive® 3",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter"
+   ],
+   "appKb": 128,
+   "ciq": "3.1.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "vivoactive3d",
+   "name": "vívoactive® 3 Mercedes-Benz® Collection",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter"
+   ],
+   "appKb": 128,
+   "ciq": "3.0.0",
+   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "selfTest": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "vivoactive3m",
+   "name": "vívoactive® 3 Music",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter"
+   ],
+   "appKb": 1024,
+   "ciq": "3.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "vivoactive3mlte",
+   "name": "vívoactive® 3 Music LTE",
+   "width": 240,
+   "height": 240,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter"
+   ],
+   "appKb": 1024,
+   "ciq": "3.1.6",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  },
+  {
+   "id": "vivoactive4",
+   "name": "vívoactive® 4",
+   "width": 260,
+   "height": 260,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 1024,
+   "ciq": "3.3.1",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "vivoactive4s",
+   "name": "vívoactive® 4S",
+   "width": 218,
+   "height": 218,
+   "round": true,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 1024,
+   "ciq": "3.3.1",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "vivoactive5",
+   "name": "vívoactive® 5",
+   "width": 390,
+   "height": 390,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "5.2.0",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
+   "link": "fonts missing on the computer that checked"
+  },
+  {
+   "id": "vivoactive6",
+   "name": "vívoactive® 6",
+   "width": 390,
+   "height": 390,
+   "round": true,
+   "display": "amoled",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 768,
+   "ciq": "6.0.3",
+   "newApp": "ok",
+   "selfTest": "ok",
+   "link": "ok"
+  },
+  {
+   "id": "vivoactive_hr",
+   "name": "vívoactive® HR",
+   "width": 148,
+   "height": 205,
+   "round": false,
+   "display": "mip",
+   "touch": true,
+   "buttons": [
+    "enter",
+    "back"
+   ],
+   "appKb": 128,
+   "ciq": "2.4.1",
+   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "selfTest": "no build: Byte arrays are not supported by device it.",
+   "link": "no build: Device it does not support API Level '3.3.0'"
+  }
+ ]
+}

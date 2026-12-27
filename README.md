@@ -50,7 +50,7 @@ Garmin's compiler builds your app. Monkeyjump (`mj`) runs the `.prg` file it pro
 - **Play with a real watch.** Your watch can be the [controller](docs/web.md#play-it-with-a-real-watch): its buttons and touchscreen drive the simulated one over Bluetooth (Linux only).
 - **Easy to share.** [`mj web`](#share-it-with-someone-who-has-no-watch) turns an app into one web page that anyone can play on a computer or phone.
 
-The fēnix 9 Pro and the fēnix 7X have measured timings. `mj` can simulate [other watches](docs/using-mj.md) too, but their speeds are estimates, good for comparing one change with another.
+The fēnix 9 Pro and the fēnix 7X have measured timings. `mj` can simulate [many other watches](docs/watches.md) too, but their speeds are estimates, good for comparing one change with another.
 
 ## Make a game with one prompt
 
@@ -167,6 +167,7 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 | --- | --- |
 | [Using mj with your app](docs/using-mj.md) | New apps, copies of demos, apps you already have, other watches, Docker and CI |
 | [Commands](docs/commands.md) · [CLI reference](docs/cli-reference.md) | Usage, flags and examples for each command. Run `mj help <command>` for one command. |
+| [Which watches work](docs/watches.md) | What runs on each watch, and whether its speeds are measured |
 | [Scripting a run](docs/scripting.md) | Script steps, watch state, background services, web requests, audio, two watches |
 | [Debugging](docs/debugging.md) | Timelines, watches, breakpoints and checkpoints |
 | [Web pages and reports](docs/web.md) | `mj web`, its DevTools and `mj replay` |

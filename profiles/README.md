@@ -15,6 +15,8 @@ The simulator reads only the current profiles. The older ones are the same watch
 
 | Other files | What they are |
 |---|---|
+| `watches.json` | What `bun tools/watches.ts` found when it tried every installed watch, for [Which watches work](../docs/watches.md). |
+| `link-tried.json` | Real watches that MJ Link has worked on. |
 | `scaling.json` | How much faster or slower other watches are in WristBench, for scaling borrowed costs. |
 | `samples/` | Logs that single costs are fitted from. Each file names its device and firmware. |
 

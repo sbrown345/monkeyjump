@@ -46,7 +46,7 @@ You need Linux, a Bluetooth adapter, a C compiler, and Python's D-Bus and GObjec
    mj device push controller/bin/Link.prg
    ```
 
-   MJ Link lists the fenix 7X and the fenix 9 Pro 51mm. For another watch, add its ID to `controller/manifest.xml` first.
+   [Which watches work](watches.md) says whether yours is ready for it. If it says "Not checked", add `--try` to the build.
 2. Unplug the watch and let it install the app.
 3. Allow the fast link. This builds a small program and prints a `sudo setcap` command for you to run:
 

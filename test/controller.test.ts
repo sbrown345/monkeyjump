@@ -1,8 +1,10 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Controller, type ControllerEvent, type Hand, readPacket } from "../src/web/controller.ts";
+import { readManifest } from "../src/app/project.ts";
+import type { Watches } from "../tools/watches.ts";
 import { bridge } from "../src/web/bridge.ts";
 import { Session } from "../src/session.ts";
 import type { Finger, Simulator } from "../src/sim/sim.ts";
@@ -17,8 +19,8 @@ writeFileSync(computer, JSON.stringify({ devices: [{ name: "mj", services: [{ uu
 
 interface Sent { atUs: number; bytes: Uint8Array }
 
-function link(play: (sim: Simulator) => void, device?: string) {
-  const sent: Sent[] = [], { sim } = new Session(sharedPrg("controller"), { bleFile: computer, ...(device && { device }) }).start();
+function link(play: (sim: Simulator) => void) {
+  const sent: Sent[] = [], { sim } = new Session(sharedPrg("controller"), { bleFile: computer }).start();
   sim.onBleWrite = (_, bytes) => sent.push({ atUs: sim.clock, bytes });
   sim.runFor(200);
   expect(sent).toEqual([]);
@@ -140,6 +142,11 @@ test("mj serve gives the controller to the tab that came into view last", async 
     controller.lost();
     await heard(["first", null]);
   } finally { cleanup(); server.stop(true); }
+});
+
+test("MJ Link is offered to exactly the watches it was checked on", () => {
+  const { watches } = JSON.parse(readFileSync(join(import.meta.dir, "../profiles/watches.json"), "utf8")) as Watches;
+  expect(readManifest(join(import.meta.dir, "../controller/manifest.xml"))!.products).toEqual(watches.filter((w) => w.link === "ok").map((w) => w.id));
 });
 
 test("a packet from another version is refused", () => {
