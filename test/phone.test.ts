@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { signatureArity } from "../src/api/apimir.ts";
 import { Session } from "../src/session.ts";
 import { loadRoutesFile, Phone, routeFilePath, type HttpRequest, type HttpResult } from "../src/sim/phone.ts";
+import { sdkPath } from "../src/sim/profile.ts";
 import { sharedPrg } from "./fixtures.ts";
+
+let sdk: string | undefined;
+try { sdk = sdkPath(); } catch {}
 
 const req: HttpRequest = { method: "POST", url: "https://example.test/up?seq=0", headers: {}, body: null };
 
@@ -62,7 +66,7 @@ test("a native's arity comes from its SDK signature", () => {
   expect(signatureArity("function requestUpdate() as Void")).toBe(0);
 });
 
-test("a phone taken away stays away when the app is opened again, until it is brought back", () => {
+test.skipIf(!sdk)("a phone taken away stays away when the app is opened again, until it is brought back", () => {
   const s = new Session(sharedPrg("fixtures/cases"), { phone: {} }).start();
   const connected = () => s.sim.phone !== null;
   s.run("phone off; relaunch");
