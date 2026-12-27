@@ -31,6 +31,37 @@ const run = (o: { lte?: boolean; mic?: boolean }) => {
   return { s, lines: s.sim.log.map((l) => l.text) };
 };
 
+async function voiceApp(name: string, source: string) {
+  const dir = join(tmp, name);
+  cpSync(join(import.meta.dir, "..", "fixtures", "voice"), dir, { recursive: true, filter: (from) => !/bin$/.test(from) });
+  for (const file of readdirSync(join(dir, "source"))) rmSync(join(dir, "source", file));
+  writeFileSync(join(dir, "source", "VoiceApp.mc"), source);
+  const built = await buildAsync(dir, {});
+  if (!built.ok) throw new Error(built.raw);
+  return built.prg;
+}
+
+function playInPage(s: Session, forMs: number, before: (ms: number) => boolean | void) {
+  const played: { atS: number; lengthS: number }[] = [], page = { nowS: 0 };
+  class Node { gain = {}; buffer: { duration: number } | null = null; connect() {} stop() {} start(atS: number) { played.push({ atS, lengthS: this.buffer!.duration }); } }
+  class Context { state = "running"; destination = {}; get currentTime() { return page.nowS; } createBufferSource() { return new Node(); } createBuffer(_: number, n: number, rate: number) { return { duration: n / rate, copyToChannel() {} }; } }
+  const real = { AudioContext: globalThis.AudioContext, GainNode: globalThis.GainNode };
+  Object.assign(globalThis, { AudioContext: Context, GainNode: Node });
+  try {
+    const speaker = new Speaker();
+    speaker.wake();
+    s.start();
+    for (let ms = 0; ms < forMs && !before(ms); ms += 40) {
+      s.sim.runFor(40);
+      page.nowS = ms / 1000;
+      speaker.play(s.sim);
+    }
+  } finally {
+    Object.assign(globalThis, real);
+  }
+  return played;
+}
+
 describe("voice fixture: LTE, microphone, streamed audio", () => {
   test("records, uploads over LTE, streams the reply and plays it", () => {
     const { s, lines } = run({ lte: true, mic: true });
@@ -57,23 +88,8 @@ describe("voice fixture: LTE, microphone, streamed audio", () => {
   });
 
   test("a web page plays the whole stream, each piece from where the last one ends", () => {
-    const played: { atS: number; lengthS: number }[] = [], page = { nowS: 0 };
-    class Node { gain = {}; buffer: { duration: number } | null = null; connect() {} stop() {} start(atS: number) { played.push({ atS, lengthS: this.buffer!.duration }); } }
-    class Context { state = "running"; destination = {}; get currentTime() { return page.nowS; } createBufferSource() { return new Node(); } createBuffer(_: number, n: number, rate: number) { return { duration: n / rate, copyToChannel() {} }; } }
-    const real = { AudioContext: globalThis.AudioContext, GainNode: globalThis.GainNode };
-    Object.assign(globalThis, { AudioContext: Context, GainNode: Node });
-    try {
-      const s = new Session(PRG, { ...linkOptions({ web: join(tmp, "routes.json"), lte: true }), mic: join(tmp, "mic.wav") }), speaker = new Speaker();
-      speaker.wake();
-      s.start();
-      for (let ms = 0; ms < 14_000 && !s.sim.log.some((l) => l.text === "state 0"); ms += 40) {
-        s.sim.runFor(40);
-        page.nowS = ms / 1000;
-        speaker.play(s.sim);
-      }
-    } finally {
-      Object.assign(globalThis, real);
-    }
+    const s = new Session(PRG, { ...linkOptions({ web: join(tmp, "routes.json"), lte: true }), mic: join(tmp, "mic.wav") });
+    const played = playInPage(s, 14_000, () => s.sim.log.some((l) => l.text === "state 0"));
     expect(played.length).toBeGreaterThan(1);
     expect(played.reduce((n, p) => n + p.lengthS, 0)).toBeCloseTo(1, 3);
     for (const [i, p] of played.slice(1).entries()) expect(p.atS).toBeCloseTo(played[i]!.atS + played[i]!.lengthS, 6);
@@ -88,10 +104,7 @@ describe("voice fixture: LTE, microphone, streamed audio", () => {
   });
 
   test("a window that filled while the app was busy is still delivered when stop() comes next", async () => {
-    const dir = join(tmp, "late");
-    cpSync(join(import.meta.dir, "..", "fixtures", "voice"), dir, { recursive: true, filter: (from) => !/bin$/.test(from) });
-    for (const name of readdirSync(join(dir, "source"))) rmSync(join(dir, "source", name));
-    writeFileSync(join(dir, "source", "VoiceApp.mc"), `import Toybox.Application;
+    const prg = await voiceApp("late", `import Toybox.Application;
 import Toybox.Audio;
 import Toybox.Lang;
 import Toybox.System;
@@ -116,9 +129,7 @@ class VoiceApp extends Application.AppBase {
     function onComplete() as Void { System.println("complete"); }
 }
 `);
-    const built = await buildAsync(dir, {});
-    if (!built.ok) throw new Error(built.raw);
-    const { sim } = new Session(built.prg, { mic: join(tmp, "mic.wav") }).start();
+    const { sim } = new Session(prg, { mic: join(tmp, "mic.wav") }).start();
     sim.runFor(2000);
     expect(sim.crash).toBeNull();
     const said = sim.log.map((l) => l.text);
@@ -126,6 +137,58 @@ class VoiceApp extends Application.AppBase {
     expect(Number(said[1])).toBeGreaterThan(44);
     expect(Number(said[1])).toBeLessThan(2000);
   });
+
+  test("a paused DynamicAudioSource or stream resumes where it stopped", async () => {
+    const prg = await voiceApp("resume", `import Toybox.Application;
+import Toybox.Audio;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.WatchUi;
+const FORMAT = {:containerFormat => Audio.CONTAINER_WAV, :codec => Audio.CODEC_LPCM, :frequency => Audio.FREQ_8_KHZ, :channels => Audio.CHANNEL_MONO};
+class VoiceApp extends Application.AppBase {
+    function initialize() { AppBase.initialize(); }
+    function getInitialView() { return [new PlayView()]; }
+}
+class Tone extends Audio.Output.StreamingAudioSource {
+    var mLeft as Number = 40000;
+    function initialize() { StreamingAudioSource.initialize({:bufferSize => 8000, :format => FORMAT}); }
+    function onReadyForData(free as Number) as Void {
+        mLeft -= append(new [free < mLeft ? free : mLeft]b);
+        if (mLeft == 0) { end(); }
+    }
+}
+class PlayView extends WatchUi.View {
+    function initialize() { View.initialize(); Audio.Output.registerStateChangeHandler(method(:onState)); }
+    function onState(state as Audio.Output.PlaybackState) as Void { System.println(state); }
+    function dynamic() as Void {
+        var builder = new Audio.Output.DynamicAudioSourceBuilder({:format => FORMAT});
+        builder.append(new [40000]b);
+        Audio.Output.play(builder.complete(), null);
+    }
+    function stream() as Void { Audio.Output.play(new Tone(), null); }
+    function pause() as Void { Audio.Output.pause(); }
+    function resume() as Void { Audio.Output.resume(); }
+    function position() as Void { System.println(Audio.Output.getPosition()); }
+}
+`);
+    const SOUND_MS = 2500;
+    for (const source of ["dynamic", "stream"]) for (const pauses of [1, 20]) {
+      const s = new Session(prg, {}).start();
+      s.run(`call view.${source}; ${`wait ${pauses === 1 ? 1000 : 30}ms; call view.pause; wait 1s; call view.resume; `.repeat(pauses)}wait 4s`);
+      expect(s.sim.crash).toBeNull();
+      const states = s.sim.log.map((l) => ({ state: Number(l.text), ms: l.ms }));
+      expect(states.map((l) => l.state), source).toEqual([1, ...Array.from({ length: pauses }, () => [2, 1]).flat(), 0]);
+      const playingMs = states.reduce((sum, l, i) => sum + (l.state === 1 ? states[i + 1]!.ms - l.ms : 0), 0);
+      expect(Math.abs(playingMs - SOUND_MS), `${source}, ${pauses} pauses: ${playingMs} ms`).toBeLessThan(200);
+    }
+    const asked = new Session(prg, {}).start();
+    delete asked.sim.profile.facts?.audioPositionReadsZero;
+    asked.run("call view.stream; wait 1010ms; call view.pause; wait 1s; call view.resume; call view.position");
+    expect(asked.sim.log.at(-1)!.text).toMatch(/^10\d\d$/);
+    const s = new Session(prg, {});
+    const played = playInPage(s, 6000, (ms) => { if (ms === 0) s.run("call view.stream"); if (ms === 1000) s.run("call view.pause"); if (ms === 2000) s.run("call view.resume"); });
+    expect(played.filter((p) => p.atS >= 2).reduce((n, p) => n + p.lengthS, 0)).toBeCloseTo(1.5, 1);
+  }, 60_000);
 
   test("without --mic the microphone hears silence", () => {
     const { lines, s } = run({ lte: true });

@@ -99,7 +99,8 @@ export class Speaker {
     if (!ctx) return;
     const dynamic = sim.dynamicClips.get(sym);
     if (dynamic?.streamed) {
-      this.streamed = { clip: dynamic, parts: 0, samples: 0, untilS: 0 };
+      const pcm = fromS > 0 ? dynamicClipPcm(dynamic) : null;
+      this.streamed = { clip: dynamic, parts: 0, samples: pcm ? Math.min(pcm.samples.length, Math.round(fromS * pcm.rate)) : 0, untilS: 0 };
       return;
     }
     const turn = this.latest;

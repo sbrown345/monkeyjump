@@ -677,7 +677,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     pause: () => {
       const was = sim.audio.playing;
       if (!was) return null;
-      sim.audio.paused = { id: was.id, atMs: was.fromMs + (sim.now() - was.startedAt) / 1000 };
+      sim.audio.paused = { id: was.id, atMs: io.pausedAtMs(was.clip) ?? was.fromMs + (sim.now() - was.startedAt) / 1000, clip: was.clip };
       sim.setPlaying(null);
       sim.sounds.push({ atUs: sim.now(), kind: "halt" });
       sim.schedule(sim.now(), "audio paused", () => notifyAudio(PLAYBACK_PAUSED));
@@ -686,9 +686,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     resume: (vm) => {
       const p = sim.audio.paused;
       if (!p) return null;
-      const res = vm.newObject(vm.nativeClass("Toybox.Media.AudioResource"));
-      res.nat = { audio: p.id, bytes: sim.res.audioBytes(p.id), durUs: sim.res.audioDurationUs(p.id) };
-      return startSound(vm, res, Math.round(p.atMs));
+      return io.resume(p) ? null : startSound(vm, p.clip as MObj, Math.round(p.atMs));
     },
     getState: () => (sim.soundIsOn() ? 1 : 0),
     getPosition: () => {

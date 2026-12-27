@@ -275,7 +275,7 @@ export class Simulator implements SimHost {
     listener: null as null | { cb: Value; period: number; rate: number; next: number; heartBeatIntervals?: boolean },
     enabled: [] as number[],
   };
-  audio = { playing: null as null | { id: number; startedAt: number; lenUs: number; fromMs: number; clip?: object; opus?: boolean }, paused: null as null | { id: number; atMs: number }, handler: null as Value, quietSinceUs: null as number | null };
+  audio = { playing: null as null | { id: number; startedAt: number; lenUs: number; fromMs: number; clip?: object; opus?: boolean }, paused: null as null | { id: number; atMs: number; clip?: object }, handler: null as Value, quietSinceUs: null as number | null };
   sounds: SoundEvent[] = [];
   // Sources an app built at run time, by negative clip id (resources are positive).
   dynamicClips = new Map<number, DynamicClip>();
