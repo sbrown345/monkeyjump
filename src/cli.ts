@@ -894,7 +894,7 @@ async function main() {
       const hostMs = performance.now() - t0;
       const budget = budgetMs === undefined ? undefined : { ms: budgetMs, p95: perf.frameMs.p95, ok: perf.frames > 0 && perf.frameMs.p95 <= budgetMs };
       if (timelinePath) writeTimeline(timelinePath, s.debug!.entries);
-      const crashes = [s.sim.crash, ...s.sim.sys.crashes.map((c) => c.crash), ...peers.map((p) => p.sim.crash)].filter((c): c is NonNullable<typeof c> => !!c);
+      const crashes = [s, ...peers].flatMap(({ sim }) => [sim.crash, ...sim.sys.crashes.map((c) => c.crash)]).filter((c): c is NonNullable<typeof c> => !!c);
       const primaryCrash = crashes.find((c) => c.kind === "Not Implemented in mj") ?? crashes[0];
       const exitCode = primaryCrash?.kind === "Not Implemented in mj" ? 4 : primaryCrash ? 2 : budget && !budget.ok ? 1 : 0;
       if (json) {
@@ -908,7 +908,7 @@ async function main() {
               warnings: s.sim.warnings,
               steps: results.filter((r) => r.output !== null),
               shots: s.shots,
-              ...(peers.length ? { peers: peers.map((p, i) => ({ watch: i + 2, status: p.status(), crash: p.sim.crash, log: p.sim.log, warnings: p.sim.warnings, shots: p.shots })) } : {}),
+              ...(peers.length ? { peers: peers.map((p, i) => ({ watch: i + 2, status: p.status(), crash: p.sim.crash, log: p.sim.log, warnings: p.sim.warnings, shots: p.shots, ...(p.sim.sys.crashes.length ? { processCrashes: p.sim.sys.crashes } : {}) })) } : {}),
               ...(s.sim.webLog.length ? { web: s.sim.webLog } : {}),
               ...(s.sim.notes.length ? { notes: s.sim.notes } : {}),
               ...(processReport(s.sim) ? { process: processReport(s.sim) } : {}),
@@ -940,6 +940,7 @@ async function main() {
         for (const w of s.sim.warnings) console.log(`warning [${w.kind}] ${w.text}`);
         peers.forEach((p, i) => {
           if (p.sim.crash) console.log(`\nWatch ${i + 2}:\n` + formatCrash(p.sim.crash));
+          for (const c of p.sim.sys.crashes) console.log(`\nIn the ${c.process} process on watch ${i + 2}:\n` + formatCrash(c.crash));
           for (const w of p.sim.warnings) console.log(`warning [${w.kind}] watch ${i + 2}: ${w.text}`);
           for (const shot of p.shots) console.log(`screenshot ${shot}`);
         });

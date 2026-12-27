@@ -83,6 +83,13 @@ test("run --storage saves the first watch's storage, not a --peer's", () => {
   expect(JSON.parse(readFileSync(storage, "utf8"))).toEqual({ runs: 1 });
 }, 120_000);
 
+test("a crash in a --peer watch's glance fails the run, as it does on its own", () => {
+  const steps = (watch: string) => `wait 100ms; ${watch}storage set mode "unmarked"; ${watch}glance ${join(tmp, "glance.png")}`;
+  const alone = mj("run", "fixtures/processes", steps("")), peer = mj("run", "fixtures/processes", steps("2: "), "--peer", "fixtures/processes");
+  expect([alone.code, peer.code]).toEqual([2, 2]);
+  expect(peer.text).toContain("In the glance process on watch 2:");
+}, 120_000);
+
 test("--build --release builds the release before timing it", () => {
   const app = join(tmp, "basic");
   cpSync(join(ROOT, "fixtures", "basic"), app, { recursive: true, filter: (src) => !src.includes("/bin") });
