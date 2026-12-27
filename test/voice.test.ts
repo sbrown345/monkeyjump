@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildAsync } from "../src/build/build.ts";
 import { lint } from "../src/lint/lint.ts";
 import { enrichPrg } from "../src/prg/debugxml.ts";
 import { parsePrg } from "../src/prg/reader.ts";
@@ -84,6 +85,46 @@ describe("voice fixture: LTE, microphone, streamed audio", () => {
     expect(at("state 0") - at("state 1")).toBeGreaterThan(950);
     expect(at("state 0") - at("state 1")).toBeLessThan(1150);
     expect(at("state 0", 1) - at("state 1", 1)).toBeCloseTo(1000, -1);
+  });
+
+  test("a window that filled while the app was busy is still delivered when stop() comes next", async () => {
+    const dir = join(tmp, "late");
+    cpSync(join(import.meta.dir, "..", "fixtures", "voice"), dir, { recursive: true, filter: (from) => !/bin$/.test(from) });
+    for (const name of readdirSync(join(dir, "source"))) rmSync(join(dir, "source", name));
+    writeFileSync(join(dir, "source", "VoiceApp.mc"), `import Toybox.Application;
+import Toybox.Audio;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Timer;
+import Toybox.WatchUi;
+class VoiceApp extends Application.AppBase {
+    var mBusy as Timer.Timer = new Timer.Timer();
+    var mStop as Timer.Timer = new Timer.Timer();
+    function initialize() { AppBase.initialize(); }
+    function getInitialView() { return [new WatchUi.View()]; }
+    function onStart(state) {
+        var fmt = {:containerFormat => Audio.CONTAINER_WAV, :codec => Audio.CODEC_LPCM, :frequency => Audio.FREQ_8_KHZ, :channels => Audio.CHANNEL_MONO};
+        Audio.Capture.initializeAudioCapture(self, {:format => fmt, :windowSize => 8044, :windowFilledBehavior => Audio.Capture.WINDOW_FILLED_CONTINUE});
+        Audio.Capture.start();
+        mBusy.start(method(:work), 480, false);
+        mStop.start(method(:stopCapture), 520, false);
+    }
+    function work() as Void { for (var t = System.getTimer(); System.getTimer() - t < 60;) {} }
+    function stopCapture() as Void { Audio.Capture.stop(); }
+    function onData(bytes as ByteArray) as Void { System.println(bytes.size()); }
+    function onError(err) as Void { System.println("error " + err); }
+    function onComplete() as Void { System.println("complete"); }
+}
+`);
+    const built = await buildAsync(dir, {});
+    if (!built.ok) throw new Error(built.raw);
+    const { sim } = new Session(built.prg, { mic: join(tmp, "mic.wav") }).start();
+    sim.runFor(2000);
+    expect(sim.crash).toBeNull();
+    const said = sim.log.map((l) => l.text);
+    expect(said).toEqual(["8044", expect.any(String), "complete"]);
+    expect(Number(said[1])).toBeGreaterThan(44);
+    expect(Number(said[1])).toBeLessThan(2000);
   });
 
   test("without --mic the microphone hears silence", () => {

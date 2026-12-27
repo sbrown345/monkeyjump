@@ -165,14 +165,13 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
 
   sim.nativeHolders.push(() => [cap.callbacks]);
 
-  const deliver = (session: number, samples: number, last: boolean) => {
+  const deliver = (samples: number, last: boolean) => {
     const f = cap.format!;
     const src = micPcm() ?? { rate: f.hz, samples: new Float32Array(0) };
     const bytes = samples > 0 ? wavWindow(pcm16(src, f.hz, f.channels, cap.sentSamples, samples), f) : newBytes(0);
     cap.sentSamples += samples;
     const cb = cap.callbacks;
     sim.schedule(sim.now(), "audio capture", () => {
-      if (session !== cap.session && !last) return;
       if (bytes.length) sim.callback("onData", () => sim.invoke(cb, "onData", [bytes]));
       if (last) sim.callback("onComplete", () => sim.invoke(cb, "onComplete", []));
     });
@@ -185,12 +184,12 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     sim.schedule(atUs, "audio capture window", () => {
       if (session !== cap.session || cap.state !== CAPTURE.CAPTURING) return;
       if (cap.continue) {
-        deliver(session, samples, false);
+        deliver(samples, false);
         scheduleWindow(session);
       } else {
         cap.state = CAPTURE.STOPPED;
         cap.session++;
-        deliver(session, samples, true);
+        deliver(samples, true);
       }
     });
   };
@@ -232,10 +231,9 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
       if (cap.state !== CAPTURE.CAPTURING) return null;
       const f = cap.format!;
       const heard = Math.floor(((sim.now() - cap.startedUs) / 1e6) * f.hz);
-      const session = cap.session;
       cap.state = CAPTURE.STOPPED;
       cap.session++;
-      deliver(session, Math.max(0, heard - cap.sentSamples), true);
+      deliver(Math.max(0, heard - cap.sentSamples), true);
       return null;
     },
     getState: () => cap.state,
