@@ -135,4 +135,19 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.until("the watch to lie flat", () => !!lies()?.startsWith(FLAT));
     expect(await tab.note()).toContain("Picked up");
   });
+
+  test.concurrent("a key ends an agent's wait, and the watch plays on in real time", async () => {
+    const tab = await browser.tab(url("plain")), atMs = async () => (await tab.run<{ atMs: number }>(`mj.watch_status()`)).atMs;
+    await tab.run(`void mj.press_button({ button: "up", holdMs: 600_000 }).then((result) => { window.ended = result; })`);
+    await tab.hears(`pressed ${UP}`);
+    await tab.key("keyDown", "x", "KeyX");
+    await tab.until("the agent's turn to end", () => tab.run<boolean>(`!!window.ended`));
+    expect(await tab.run<{ error: string }>(`window.ended`)).toEqual({ error: expect.stringContaining("player") });
+    await tab.until("the button to be let go of", () => tab.log.some((line) => line.startsWith("released")));
+    expect(await tab.lit()).toEqual([[]]);
+    const from = await atMs(), started = performance.now();
+    await Bun.sleep(1000);
+    const playedMs = await atMs() - from;
+    expect(playedMs).toBeLessThan((performance.now() - started) * 1.5);
+  });
 });

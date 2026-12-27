@@ -625,12 +625,14 @@ async function advance(ms: number) {
     settle(false);
     await new Promise((done) => setTimeout(done));
     if (MJ_SERVE_TOKEN) liveTab?.check();
+    if (!agentPlays) throw new Error("the player took over");
   }
 }
 
 function playByAgent(on: boolean) {
   if (agentPlays === on) return;
   agentPlays = on;
+  if (!on) for (const seat of seats) seat.releaseAll();
   startedAt = performance.now() - selected.sim.clock / 1000;
   speaker.halt();
   tell(on ? "An agent is playing. The watch waits between its moves. Press a key or click to take over." : "");
