@@ -65,6 +65,9 @@ export function standardOffsetS(zone: string, secs: number): number {
   return Math.min(zoneOffsetS(zone, Date.UTC(year, 0, 1) / 1000), zoneOffsetS(zone, Date.UTC(year, 6, 1) / 1000));
 }
 
+const YEAR_5000_S = 95_617_584_000;
+export const isWatchDate = (s: unknown): s is number => typeof s === "number" && s >= 0 && s <= YEAR_5000_S;
+
 export const watchNowS = (sim: Simulator) => sim.epochS + sim.nowMs() / 1000;
 
 function number(key: string, raw: string): number {
@@ -99,7 +102,9 @@ function parseTime(sim: Simulator, raw: string): number {
 export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = true): Record<string, unknown> {
   const w = sim.watch;
   if (key === "time") {
-    sim.epochS = parseTime(sim, raw) - sim.nowMs() / 1000;
+    const timeS = parseTime(sim, raw);
+    if (!isWatchDate(timeS)) throw new Error(`state time: expected a date from 1970 to 5000, got ${JSON.stringify(raw)}`);
+    sim.epochS = timeS - sim.nowMs() / 1000;
     return { time: new Date(watchNowS(sim) * 1000).toISOString() };
   } else if (key === "timezone") {
     try {

@@ -25,6 +25,8 @@
 #mj-devtools nav { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 #mj-devtools nav button { padding: 4px 11px; }
 #mj-devtools nav button[aria-pressed="true"] { background: var(--slime); color: var(--night); font-weight: 600; }
+#mj-devtools button.live-session { flex: none; gap: 6px; padding: 4px 7px; background: var(--well); font-family: ui-monospace, monospace; user-select: text; }
+#mj-devtools .live-session span { color: var(--slime); font: 11px system-ui, sans-serif; }
 #mj-devtools .gap { flex: 1; }
 #mj-devtools .docks { display: flex; }
 #mj-devtools .speeds, #mj-devtools .rendering { display: flex; margin-left: 14px; }

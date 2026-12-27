@@ -1,16 +1,17 @@
 import type { ActivitySample } from "../sim/activity.ts";
 import type { MotionSample } from "../sim/motion-file.ts";
 import { type HttpRequest, type HttpResult, Phone, type PhoneOptions } from "../sim/phone.ts";
-import { runBackground } from "../sim/processes.ts";
-import { type Finger, jsonToValue, type Simulator, type SwipeDirection } from "../sim/sim.ts";
+import { actOn, type SimAction } from "../sim/act.ts";
+import { type Finger, jsonToValue, type Simulator } from "../sim/sim.ts";
 import { answerNotification } from "../toybox/background.ts";
 import { type Checkpoint, Checkpoints } from "./checkpoints.ts";
 import { evaluate, putByHand } from "./debug/values.ts";
 import { travel, turnKnob } from "./knobs.ts";
+import { isWatchDate } from "../sim/watch.ts";
 import type { Launch, Visitor } from "./launch.ts";
 
 const SLICE_MS = 40;
-const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification"]);
+const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "state"]);
 const MAX_TAPE_ENTRIES = 2_000_000;
 const MAX_REPLAY_US = 24 * 3600 * 1e6;
 
@@ -29,7 +30,9 @@ export function validateTape(tape: unknown, end: unknown, where = "report"): voi
       throw new Error(`${where} can't be trusted: its recording contains an invalid entry`);
     }
     if (entry[0] === 0 && entry[3] === "open") hasPrimaryOpen = true;
-    if (entry[3] === "ran" && !validTime(entry[4])) throw new Error(`${where} can't be trusted: its recording contains an invalid time`);
+    if ((entry[3] === "ran" || entry[3] === "elapse closed") && !validTime(entry[4])) throw new Error(`${where} can't be trusted: its recording contains an invalid time`);
+    if ((entry[3] === "hold" || entry[3] === "drag") && !validTime(Number(entry[5] ?? NaN) * 1000)) throw new Error(`${where} can't be trusted: its recording contains an invalid time`);
+    if ((entry[3] === "epoch" && !isWatchDate(entry[4])) || (entry[3] === "open" && !isWatchDate((entry[4] as Visitor | undefined)?.epochS))) throw new Error(`${where} can't be trusted: its recording contains an invalid date`);
     if (entry[3] === "phone") {
       const phone = entry[4] as PhoneOptions | null | undefined;
       if (phone?.routesDir !== undefined || phone?.routes?.some((r) => r.file !== undefined)) {
@@ -53,15 +56,14 @@ function saved(res: HttpResult): SavedReply {
 }
 
 export type Action =
-  | ["open", Visitor] | ["glance"] | ["start"] | ["leave"] | ["close"]
+  | SimAction
+  | ["open", Visitor] | ["glance"] | ["leave"] | ["close"]
   | ["press", key: string] | ["release", key: string, atUs?: number]
-  | ["touch", x: number, y: number] | ["move", x: number, y: number] | ["lift"] | ["swipe", SwipeDirection]
-  | ["type", text: string] | ["sleep"] | ["wake"] | ["timer", Parameters<Simulator["activityTimer"]>[0]]
-  | ["tilt", x: number, y: number, z: number] | ["heading", radians: number] | ["travel", seconds: number]
-  | ["motion", MotionSample[]] | ["activity", ActivitySample[]] | ["cover"] | ["uncover"] | ["service"]
+  | ["touch", x: number, y: number] | ["move", x: number, y: number] | ["lift"]
+  | ["travel", seconds: number] | ["motion", MotionSample[]] | ["activity", ActivitySample[]]
   | ["notification", index: number, choice: "dismiss" | "open" | number] | ["setting", name: string, value?: unknown]
   | ["set", key: string, value: string] | ["epoch", seconds: number]
-  | ["phone", PhoneOptions | null] | ["message", json: string] | ["reply", id: number, SavedReply]
+  | ["phone", PhoneOptions | null] | ["reply", id: number, SavedReply]
   | ["storage", Record<string, unknown>] | ["eval", source: string] | ["put", owner: number | string, path: string[], typed: string] | ["redraw"]
   | ["ran", untilUs: number] | ["mark", frame: number, screen: number] | ["by hand", what: string];
 
@@ -153,7 +155,7 @@ export class Deck {
 
   // Yields now and then with how far it is, from 0 to 1. It starts at the nearest checkpoint that `early` accepts, or
   // at the first launch without one.
-  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false, early: (at: Moment) => boolean = () => false): Generator<number, void> {
+  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false, early: (at: Moment) => boolean = () => false, playedToUs: () => number = () => Infinity): Generator<number, void> {
     const last = end.clockUs, from = this.checkpoints?.nearest(tape, early);
     this.marks = [];
     if (from) this.restore(tape, from);
@@ -170,6 +172,7 @@ export class Deck {
         const [seat, ticks, clockUs, ...action] = entry;
         if (action[0] === "ran") {
           const { sim } = this.watches[seat]!;
+          while (playedToUs() < clockUs) yield clockUs / last;
           sim.runUntil(action[1], () => sim.ticks >= ticks && sim.clock >= clockUs);
           this.tape.push(entry);
           if (stop()) return;
@@ -178,16 +181,20 @@ export class Deck {
           slice = performance.now() + SLICE_MS;
           continue;
         }
-        if (this.watches.length < 2) yield* this.reach(ticks, clockUs, last, stop);
+        if (this.watches.length < 2) yield* this.reach(ticks, clockUs, last, stop, playedToUs);
         if (stop()) return;
         this.note(seat, action);
         const sim = this.watches[seat]?.sim;
+        if (action[0] === "elapse closed") {
+          if (sim) yield* this.elapseClosed(sim, Math.min(action[1], last), last, stop, playedToUs);
+          continue;
+        }
         // Another build can crash or close before the recorded one did.
         if ((sim?.crash || sim?.exited) && !AFTER_THE_END.has(action[0])) continue;
         this.perform(seat, action);
         if (action[0] === "mark" && seat === this.watches.length - 1) this.checkpoint(tape);
       }
-      if (this.watches.length < 2) yield* this.reach(end.ticks, end.clockUs, last, stop);
+      if (this.watches.length < 2) yield* this.reach(end.ticks, end.clockUs, last, stop, playedToUs);
     } finally {
       this.replaying = false;
       if (!this.hooks.fetch) {
@@ -199,17 +206,30 @@ export class Deck {
   // Requests that were still out when the tape stopped go out again.
   resume() { for (const [id, { req }] of this.asked) this.fetch(id, req); }
 
-  private *reach(ticks: number, clockUs: number, last: number, stop: () => boolean) {
+  private *elapseClosed(sim: Simulator, untilUs: number, last: number, stop: () => boolean, playedToUs: () => number) {
+    while (sim.exited && !sim.crash && sim.clock < untilUs && !stop()) {
+      const beforeUs = sim.clock, nextUs = Math.min(untilUs, playedToUs());
+      if (nextUs > beforeUs) {
+        sim.runUntil(nextUs);
+        if (sim.clock === beforeUs) return;
+      }
+      yield sim.clock / last;
+    }
+  }
+
+  private *reach(ticks: number, clockUs: number, last: number, stop: () => boolean, playedToUs: () => number) {
     const sim = this.watches[0]?.sim;
     if (!sim) return;
     const there = () => (sim.ticks >= ticks && sim.clock >= clockUs) || stop();
     while (!there() && !sim.crash && !sim.exited) {
-      const beforeTicks = sim.ticks, beforeClock = sim.clock;
+      const beforeTicks = sim.ticks, beforeClock = sim.clock, untilUs = Math.min(clockUs, playedToUs());
+      if (untilUs < clockUs && sim.clock >= untilUs) { yield sim.clock / last; continue; }
       const slice = performance.now() + SLICE_MS;
-      sim.runUntil(clockUs, () => there() || performance.now() > slice);
+      sim.runUntil(untilUs, () => there() || performance.now() > slice);
       yield Math.min(1, sim.clock / (last || 1));
-      if (sim.ticks === beforeTicks && sim.clock === beforeClock) break;
+      if (untilUs === clockUs && sim.ticks === beforeTicks && sim.clock === beforeClock) break;
     }
+    while (playedToUs() < clockUs) yield clockUs / last;
   }
 
   private rewound() {
@@ -258,7 +278,6 @@ export class Deck {
         this.watches[seat] = { sim: sim.spawn("glance"), held: new Map(), finger: null };
         this.together();
         return this.hooks.opened?.(this.watches[seat]!.sim, seat);
-      case "start": return void sim.start();
       case "leave": return sim.air.leave(sim);
       case "close":
         sim.air.leave(sim);
@@ -274,24 +293,12 @@ export class Deck {
         watch.finger?.lift();
         watch.finger = null;
         return;
-      case "swipe": return sim.swipe(action[1]);
-      case "type": return sim.typeText(action[1]);
-      case "sleep": return sim.enterSleep();
-      case "wake": return sim.exitSleep();
-      case "timer": return sim.activityTimer(action[1]);
-      case "tilt": return sim.tiltTo([action[1], action[2], action[3]]);
-      case "heading": sim.sensor.heading = action[1]; return;
       case "motion": {
         const startMs = sim.nowMs();
         sim.sensor.replay = action[1].map((s) => ({ ...s, t: s.t + startMs }));
         return;
       }
       case "activity": return sim.playActivity(action[1]);
-      case "cover": return sim.suspendApp();
-      case "uncover": return sim.resumeApp();
-      case "service":
-        sim.sys.lastTemporalS = sim.timeS();
-        return runBackground(sim);
       case "notification": {
         const [, index, choice] = action, notification = sim.sys.notifications[index]!;
         return answerNotification(sim, notification, typeof choice === "number" ? notification.actions[choice]! : choice);
@@ -314,7 +321,7 @@ export class Deck {
       case "eval":
       case "put":
         try {
-          if (action[0] === "message") return sim.sendFromPhone(action[1]);
+          if (action[0] === "message") return actOn(sim, action);
           if (action[0] === "put") return putByHand(sim, action[1], action[2], action[3]);
           return action[0] === "set" ? turnKnob(sim, action[1], action[2]) : evaluate(sim, action[1], new Map());
         } catch (e) {
@@ -325,7 +332,9 @@ export class Deck {
       case "mark":
         if (this.replaying) this.marks.push({ clockUs: sim.clock, same: action[1] === sim.frameCount && action[2] === screenHash(sim) });
         return;
-      default: return;
+      case "by hand":
+      case "ran": return;
+      default: return actOn(sim, action);
     }
   }
 }
@@ -338,6 +347,15 @@ const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
   release: (key: string) => `let go of ${key}`,
   touch: (x: number, y: number) => `touch ${x}, ${y}`,
   lift: () => "lift the finger",
+  hold: (key: string, ms: number) => `press ${key}${ms > 100 ? ` for ${ms / 1000} s` : ""}`,
+  tap: (x: number, y: number) => `tap ${x}, ${y}`,
+  drag: (points: [number, number][]) => `drag from ${points[0]!.join(", ")} to ${points.at(-1)!.join(", ")}`,
+  swipe: (direction: string) => `swipe ${direction}`,
+  choose: (item: number) => `choose menu item ${item + 1}`,
+  quit: () => "the app closes",
+  state: (key: string, value: string) => `${key} = ${value}`,
+  assign: (path: string, value: string) => `${path} = ${value}`,
+  call: (path: string, args: string) => `call ${path}(${args})`,
   type: (text: string) => `type "${text}"`,
   sleep: () => "go to sleep",
   wake: () => "wake up",

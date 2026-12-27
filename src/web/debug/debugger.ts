@@ -207,6 +207,22 @@ export class DebugPanel {
     this.go(this.dock.tab);
   }
 
+  showSession(id?: string) {
+    this.root.querySelector(".live-session")?.remove();
+    if (!id) return;
+    const status = h("span", { ariaLive: "polite" }, "Copy");
+    const copy = h("button", { className: "live-session", title: "Copy session ID", ariaLabel: `Copy session ID ${id}` }, id, status);
+    copy.onkeydown = (event) => { if (event.key === "Enter" || event.key === " ") event.stopPropagation(); };
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(id);
+        status.textContent = "Copied";
+      } catch { status.textContent = "Failed"; }
+      setTimeout(() => { status.textContent = "Copy"; }, 1800);
+    };
+    this.nav.after(copy);
+  }
+
   get paused() { return this.tools.stepper.paused; }
   get on() { return !this.root.hidden; }
   get hasEdits() { return this.tools.edits.size > 0; }
@@ -215,6 +231,8 @@ export class DebugPanel {
 
   print(sim: Simulator, from: string, line: LogLine) { this.console.print(sim, from, line); }
   opened(sim: Simulator) { this.track.hear(sim, (label) => this.tools.stepper.ended(sim, label)); }
+  note(text: string) { this.console.note(text); }
+
   startedAgain(from: string) { this.console.startedAgain(from); if (!from) this.track.forget(); }
   private past() { const sim = this.sim(); return this.track.of(sim, sim === this.page.deck.sim(0)); }
   marked() { this.history.marked(); }

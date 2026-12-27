@@ -10,7 +10,10 @@ import { Recorder } from "../web/debug/recorder.ts";
 import { frameText, type SavedTape } from "../web/debug/report.ts";
 import { OPEN_FONT, packWebApp } from "../web/export.ts";
 import { bundledApi, launcher } from "../web/launch.ts";
+import { RECORDING_FILE, type Recording, REPORT_NAME, watchTimeAt } from "../web/recording.ts";
 import { Deck, type Moment, validateTape } from "../web/tape.ts";
+
+const openingStampedByTheLaunchBefore = 0;
 
 export interface ReplayOptions {
   app?: string; // a newer build to give the same inputs
@@ -30,19 +33,31 @@ export interface Replayed {
   dispose(): void;
 }
 
-function readReport(path: string): { app: WebApp; saved: SavedTape } {
-  let files: ReturnType<typeof unzipWithin>;
+export function voiceMoment(folder: string, voiceMs: number): { path: string; atMs: number } {
+  let recording: Recording;
+  try { recording = JSON.parse(readFileSync(join(folder, RECORDING_FILE), "utf8")) as Recording; }
+  catch { throw new Error(`${folder} isn't a recording from mj serve: it has no ${RECORDING_FILE}`); }
+  if (recording.mj !== 1) throw new Error(`${folder} was written by a newer mj`);
+  const { report, watchMs } = watchTimeAt(recording, voiceMs);
+  if (!REPORT_NAME.test(report)) throw new Error(`${folder} can't be trusted: it names the file ${JSON.stringify(report)}`);
+  return { path: join(folder, report), atMs: watchMs };
+}
+
+export function readZip(path: string): Record<string, Uint8Array> {
   try {
     if (statSync(path).size > UNPACKED_AT_MOST) throw new Error(`it is larger than ${UNPACKED_AT_MOST >> 20} MB`);
-    files = unzipWithin(new Uint8Array(readFileSync(path)));
+    return unzipWithin(new Uint8Array(readFileSync(path)));
   } catch (e) {
     throw new Error(`${path} isn't a report from an mj web page: ${e instanceof Error ? e.message : String(e)}`);
   }
+}
+
+export function readReport(path: string, files = readZip(path)): { app: WebApp; packed: Uint8Array; saved: SavedTape } {
   const tape = files["tape.json"], app = files["app.zip"];
   if (!tape || !app) throw new Error(`${path} isn't a report from an mj web page: it has no ${tape ? "app.zip" : "tape.json"}`);
   const saved = JSON.parse(strFromU8(tape)) as SavedTape;
   if (saved.mj !== 1) throw new Error(`${path} was written by a newer mj`);
-  const report = { app: unpackAppBytes(app), saved };
+  const report = { app: unpackAppBytes(app), packed: app, saved };
   checkNames(path, report);
   return report;
 }
@@ -79,7 +94,7 @@ export function replayReport(path: string, { app: newer, atMs, draws, onPrint }:
     const launch = launcher(app, fontDir, writeFileSync);
     useFontDir(fontDir);
     const end: Moment = atMs === undefined ? saved.end : { entries: 0, ticks: 0, clockUs: atMs * 1000, frame: 0 };
-    const tape = atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs]) => clockUs <= atMs * 1000);
+    const tape = atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs], i) => i === openingStampedByTheLaunchBefore || clockUs <= atMs * 1000);
     const play = (print: ReplayOptions["onPrint"], turn: (deck: Deck) => void = () => {}) => {
       const deck = new Deck(launch, { opened: (sim, seat) => { sim.onPrint = (l) => print?.(seat, l.ms, l.text); } }, false);
       for (const _ of deck.replay(tape, end, () => { turn(deck); return false; }));

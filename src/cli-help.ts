@@ -41,6 +41,8 @@ Run options
   --timeline t.jsonl  record the run's timeline (as timeline on) and write it as JSON lines
   --trace t.json      export a Chrome trace: every frame, callback and input, plus calls,
                       draws and screenshots for the slowest 24 frames, and the findings
+  --demo FILE.zip     (mj run) save the run for mj play, so someone can watch it in a
+                      browser. It draws Garmin's own fonts as Roboto, as mj web does
   --trace-frames N    set how many frames --trace keeps
   --trace-from 3s     ignore frames that started before this watch time
   --assume 'Fn=1ms,Other=0'
@@ -94,7 +96,7 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
     usage: "mj run <app.prg|dir> [script] [options]",
     details: runOptions,
     examples: ["mj run Trail \"wait 1s; press enter; wait 1s\""],
-    related: ["script", "shot", "perf"],
+    related: ["script", "shot", "play"],
   },
   "shot": {
     group: "Simulate", summary: "Save the final screen as a PNG",
@@ -119,6 +121,34 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
   --values view.mX,view.mY notes those for every picture`,
     examples: ["mj record Trail trail.png \"wait 2s\" --sheet frames.png"],
     related: ["run", "script", "shot"],
+  },
+  "serve": {
+    group: "Simulate", summary: "Rebuild and reload a local watch as you edit",
+    usage: "mj serve <app-dir> [--port N] [--device ID]",
+    details: `  Open the printed loopback URL. Each successful build reloads
+  the same tab with DevTools and the app's source. A failed
+  build shows the error over the last working app.
+  The microphone button records your voice as you play and saves
+  it with every input in ~/.monkeyjump/recordings, where mj play
+  shows it again.
+  The default port is 3000. Use 0 for a free port. Ctrl+C stops it.`,
+    examples: ["mj serve demos/firebridge"],
+    related: ["live", "web", "replay"],
+  },
+  "live": {
+    group: "Simulate", summary: "Observe or drive a browser tab opened from mj serve",
+    usage: "mj live <sessions|script> [--session ID] [--port N]",
+    details: `  Use sessions to list tabs by app, watch, visibility and busy state.
+  With several tabs, use --session ID with the short ID from mj DevTools
+  or the full UUID. Use --session visible only when exactly one tab is
+  visible and all tabs have reported visibility.
+  Match the port printed by mj serve (default 3000).
+  Observe with status, shot file.png or inspect [expression].
+  Take control with pause, step (one frame), restart, press BUTTON,
+  hold BUTTON 2s, tap X Y or wait [duration]. Use resume to hand back.
+  A click, tap or keypress cancels the rest of the script.`,
+    examples: ["mj live sessions", "mj live 'press up; wait 300ms; shot jump.png'", "mj live resume"],
+    related: ["serve", "run"],
   },
   "web": {
     group: "Simulate", summary: "Export a playable web page",
@@ -148,15 +178,32 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
   --webmcp offers the page's controls to an AI agent as
   WebMCP tools (on with --debug; --no-webmcp leaves them out)`,
     examples: ["mj web Trail trail.html --build --release"],
-    related: ["replay", "run"],
+    related: ["serve", "replay", "run"],
+  },
+  "play": {
+    group: "Simulate", summary: "Watch a recording in a browser, and comment on it",
+    usage: "mj play [recording|report.zip] [out.html] [--port N]",
+    details: `  Takes a voice recording's folder, a report from a page or a
+  file from mj run --demo. Without one it plays the newest
+  recording in ~/.monkeyjump/recordings.
+  Open the printed link, which works while mj play runs. Add
+  #t=0:42 to it to start at that time. Comments go in
+  comments.json in the folder, or beside the zip, and are printed
+  here. Each has the mj replay command for its moment.
+  With out.html it writes one page that needs no server.
+  Comments made there stay in that browser until copied.`,
+    examples: ["mj play", "mj play level2.zip", "mj play level2.zip level2.html"],
+    related: ["run", "replay", "serve"],
   },
   "replay": {
-    group: "Simulate", summary: "Replay a saved web report and run steps at the recorded frame",
-    usage: "mj replay <report.zip> [script] [--json] [--quiet] [--full]",
+    group: "Simulate", summary: "Replay a web report or voice recording and run steps there",
+    usage: "mj replay <report.zip|recording> [script] [--json] [--quiet] [--full]",
     details: `  --app <dir|prg> [--build]                    give the same inputs to this build, to check a fix
   --at 3s                                      stop there instead of at the end
+  --voice 3:42                                 stop where the game was at that time in the voice.
+                                               Takes a folder from ~/.monkeyjump/recordings
   --draws                                      list every draw call of the last frame`,
-    examples: ["mj replay report.zip --app Trail --build"],
+    examples: ["mj replay report.zip --app Trail --build", "mj replay <recording> --voice 3:42 'shot out/moment.png'"],
     related: ["web", "script"],
   },
   "test": {

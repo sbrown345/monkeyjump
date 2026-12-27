@@ -108,6 +108,8 @@ Run options
   --timeline t.jsonl  record the run's timeline (as timeline on) and write it as JSON lines
   --trace t.json      export a Chrome trace: every frame, callback and input, plus calls,
                       draws and screenshots for the slowest 24 frames, and the findings
+  --demo FILE.zip     (mj run) save the run for mj play, so someone can watch it in a
+                      browser. It draws Garmin's own fonts as Roboto, as mj web does
   --trace-frames N    set how many frames --trace keeps
   --trace-from 3s     ignore frames that started before this watch time
   --assume 'Fn=1ms,Other=0'
@@ -128,7 +130,7 @@ Exit 1 for a failed step or budget, 2 for an app crash and 4 for an API missing 
 Examples
   mj run Trail "wait 1s; press enter; wait 1s"
 
-See also: mj help script, mj help shot, mj help perf
+See also: mj help script, mj help shot, mj help play
 ```
 
 ## shot
@@ -171,6 +173,52 @@ Examples
 See also: mj help run, mj help script, mj help shot
 ```
 
+## serve
+
+```text
+mj serve - Rebuild and reload a local watch as you edit
+
+Usage: mj serve <app-dir> [--port N] [--device ID]
+
+  Open the printed loopback URL. Each successful build reloads
+  the same tab with DevTools and the app's source. A failed
+  build shows the error over the last working app.
+  The microphone button records your voice as you play and saves
+  it with every input in ~/.monkeyjump/recordings, where mj play
+  shows it again.
+  The default port is 3000. Use 0 for a free port. Ctrl+C stops it.
+
+Examples
+  mj serve demos/firebridge
+
+See also: mj help live, mj help web, mj help replay
+```
+
+## live
+
+```text
+mj live - Observe or drive a browser tab opened from mj serve
+
+Usage: mj live <sessions|script> [--session ID] [--port N]
+
+  Use sessions to list tabs by app, watch, visibility and busy state.
+  With several tabs, use --session ID with the short ID from mj DevTools
+  or the full UUID. Use --session visible only when exactly one tab is
+  visible and all tabs have reported visibility.
+  Match the port printed by mj serve (default 3000).
+  Observe with status, shot file.png or inspect [expression].
+  Take control with pause, step (one frame), restart, press BUTTON,
+  hold BUTTON 2s, tap X Y or wait [duration]. Use resume to hand back.
+  A click, tap or keypress cancels the rest of the script.
+
+Examples
+  mj live sessions
+  mj live 'press up; wait 300ms; shot jump.png'
+  mj live resume
+
+See also: mj help serve, mj help run
+```
+
 ## web
 
 ```text
@@ -206,22 +254,50 @@ Usage: mj web <app.prg|dir> <out.html> [script] [--build --release]
 Examples
   mj web Trail trail.html --build --release
 
-See also: mj help replay, mj help run
+See also: mj help serve, mj help replay, mj help run
+```
+
+## play
+
+```text
+mj play - Watch a recording in a browser, and comment on it
+
+Usage: mj play [recording|report.zip] [out.html] [--port N]
+
+  Takes a voice recording's folder, a report from a page or a
+  file from mj run --demo. Without one it plays the newest
+  recording in ~/.monkeyjump/recordings.
+  Open the printed link, which works while mj play runs. Add
+  #t=0:42 to it to start at that time. Comments go in
+  comments.json in the folder, or beside the zip, and are printed
+  here. Each has the mj replay command for its moment.
+  With out.html it writes one page that needs no server.
+  Comments made there stay in that browser until copied.
+
+Examples
+  mj play
+  mj play level2.zip
+  mj play level2.zip level2.html
+
+See also: mj help run, mj help replay, mj help serve
 ```
 
 ## replay
 
 ```text
-mj replay - Replay a saved web report and run steps at the recorded frame
+mj replay - Replay a web report or voice recording and run steps there
 
-Usage: mj replay <report.zip> [script] [--json] [--quiet] [--full]
+Usage: mj replay <report.zip|recording> [script] [--json] [--quiet] [--full]
 
   --app <dir|prg> [--build]                    give the same inputs to this build, to check a fix
   --at 3s                                      stop there instead of at the end
+  --voice 3:42                                 stop where the game was at that time in the voice.
+                                               Takes a folder from ~/.monkeyjump/recordings
   --draws                                      list every draw call of the last frame
 
 Examples
   mj replay report.zip --app Trail --build
+  mj replay <recording> --voice 3:42 'shot out/moment.png'
 
 See also: mj help web, mj help script
 ```

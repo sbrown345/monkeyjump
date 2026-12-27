@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { linkOptions } from "./sim/phone.ts";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { buildAsync } from "./build/build.ts";
@@ -15,7 +15,7 @@ import { PerfTrace } from "./sim/perf-trace.ts";
 import { processReport, readable } from "./sim/processes.ts";
 import { detectFindings, findingCounts, type Finding } from "./sim/findings.ts";
 import { Recorder, videoFps } from "./sim/record.ts";
-import { formatCrash, parseAssumptions, parseDuration, Session, splitSteps, StepError, type StepResult, writeTimeline } from "./session.ts";
+import { formatCrash, parseAssumptions, parseClock, parseDuration, Session, splitSteps, StepError, type StepResult, writeTimeline } from "./session.ts";
 import { costBehind, COSTS, formatButtons, formatTier, loadProfile, olderTimings, similarDevices, timingsFrom, type Cost } from "./sim/profile.ts";
 import { firmwareNotice, type Timings } from "./device/firmware.ts";
 import type { RepeatedRead } from "./lint/repeats.ts";
@@ -82,7 +82,7 @@ async function buildEach(target: string, devices: string[], how: { release: bool
 }
 
 const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool"]);
-const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "depth", "device", "episodes", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "walk", "web"]);
+const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "demo", "depth", "device", "episodes", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "port", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "session", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "voice", "walk", "web"]);
 
 function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -345,10 +345,11 @@ async function testBuild(target: string, device: string, wanted: boolean, tryDev
   return undefined;
 }
 
-const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web"]);
+const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web", "serve"]);
 const RUNS_A_PRG = new Set(["verify", "run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
-const REPLAY_FLAGS = new Set(["app", "build", "release", "at", "draws", "json", "quiet", "full", "device"]);
+const DEMO_FLAGS = new Set(["demo", "build", "release", "device", "for", "seed", "state", "ciq", "web", "mic", "name", "garmin-fonts", "json", "quiet", "full", "budget", "timeline"]);
+const REPLAY_FLAGS = new Set(["voice", "app", "build", "release", "at", "draws", "json", "quiet", "full", "device"]);
 const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "mic", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
@@ -417,6 +418,8 @@ async function main() {
   const { pos, flags } = parseArgs(rest);
   const usage = () => new CliError("USAGE", `usage: ${topics[cmd]!.usage}`);
   if (pos[0] && children(cmd).length) helpPath([cmd, ...pos], false);
+  if (flags.port !== undefined && !["serve", "live", "play"].includes(cmd)) throw new Error("--port requires mj serve, mj live or mj play");
+  if (flags.session !== undefined && cmd !== "live") throw new Error("--session requires mj live");
   let fps: number | undefined;
   if (flags.fps !== undefined) {
     if (cmd !== "record" || !pos[1]?.toLowerCase().endsWith(".mp4")) throw new Error("--fps requires mj record with .mp4 output");
@@ -593,6 +596,23 @@ async function main() {
       }
       return;
     }
+    case "live": {
+      if (!pos.length || Object.keys(flags).some((f) => !["port", "session", "json"].includes(f))) throw usage();
+      const port = flags.port === undefined ? 3000 : wholeFlag("port", flags.port, 1);
+      if (port > 65535) throw new Error("--port must be between 1 and 65535");
+      if (flags.session !== undefined && (typeof flags.session !== "string" || !flags.session)) throw new Error("--session requires an ID");
+      const { live } = await import("./web/live.ts");
+      return live(pos.join(" "), port, flags.session);
+    }
+    case "serve": {
+      if (!pos[0] || pos.length !== 1 || Object.keys(flags).some((f) => f !== "device" && f !== "port")) throw usage();
+      if (flags.device === true || !device || device.includes(",")) throw new Error("--device takes one watch ID");
+      const port = flags.port === undefined ? 3000 : wholeFlag("port", flags.port, 0);
+      if (port > 65535) throw new Error("--port must be between 0 and 65535");
+      const { serveApp } = await import("./web/serve.ts");
+      serveApp(resolve(pos[0]), port, device);
+      return;
+    }
     case "web": {
       if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw usage();
       const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
@@ -674,10 +694,32 @@ async function main() {
       }
       return;
     }
+    case "play": {
+      const [asked, out] = pos;
+      if (pos.length > 2 || (out !== undefined && (!/\.html?$/i.test(out) || flags.port !== undefined)) || Object.keys(flags).some((f) => f !== "port")) throw usage();
+      const { newestRecording, playPage } = await import("./tools/play.ts");
+      const { RECORDINGS } = await import("./web/save-recording.ts");
+      const path = resolve(asked ?? newestRecording(RECORDINGS));
+      const html = await playPage(path);
+      if (out !== undefined) {
+        mkdirSync(dirname(resolve(out)), { recursive: true });
+        writeFileSync(out, html);
+        console.log(`wrote ${resolve(out)} (${(html.length / 1e6).toFixed(1)} MB): open it in a browser. It holds the app and everything in the recording`);
+        return;
+      }
+      const port = flags.port === undefined ? 0 : wholeFlag("port", flags.port, 0);
+      if (port > 65535) throw new Error("--port must be between 0 and 65535");
+      const { bridge } = await import("./web/bridge.ts");
+      const { server, browserToken, cleanup } = bridge(port, () => playPage(path, { token: browserToken, name: "" }), {}, undefined, undefined, path);
+      process.on("exit", cleanup);
+      for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => process.exit());
+      console.log(`Playing ${path}\nWatch it at ${server.url} (add #t=0:42 to start there). The link works while this runs. Ctrl+C stops it`);
+      return;
+    }
     case "replay": {
       const unsupported = Object.keys(flags).filter((f) => !REPLAY_FLAGS.has(f));
       if (!pos[0] || unsupported.length) throw usage();
-      const { replayReport } = await import("./tools/replay.ts");
+      const { replayReport, voiceMoment } = await import("./tools/replay.ts");
       const newer = typeof flags.app === "string" ? flags.app : undefined;
       if (flags.app !== undefined && !newer) throw new Error("--app takes the app's folder or .prg");
       const built = newer && await buildFlag(newer, device, flags), prgPath = newer && (built || Session.resolvePrg(newer));
@@ -685,8 +727,12 @@ async function main() {
       if (stale) console.error(`warning [stale] ${stale} is newer than ${prgPath}: this replays on the old build (mj build ${newer}, or pass --build)`);
       const quiet = json || !!flags.quiet;
       const log = simulationLog(!!flags.full);
-      const r = replayReport(pos[0], {
-        app: prgPath, atMs: flags.at === undefined ? undefined : parseDuration(String(flags.at)), draws: !!flags.draws,
+      if (flags.voice !== undefined && flags.at !== undefined) throw new Error("--voice and --at both choose the moment. Pass one");
+      const folder = !!statSync(pos[0], { throwIfNoEntry: false })?.isDirectory();
+      if (folder !== (flags.voice !== undefined)) throw new Error(folder ? `${pos[0]} is a folder. For a voice recording add --voice 3:42, or name one of its launch-N.zip files` : "--voice takes the folder of a recording from mj serve");
+      const spoken = folder ? voiceMoment(pos[0], parseClock(String(flags.voice))) : undefined;
+      const r = replayReport(spoken?.path ?? pos[0], {
+        app: prgPath, atMs: spoken?.atMs ?? (flags.at === undefined ? undefined : parseDuration(String(flags.at))), draws: !!flags.draws,
         ...(!quiet && { onPrint: (watch, ms, text) => log.print(`[${ms.toFixed(1).padStart(8)} ms] ${watch ? `${watch + 1}: ` : ""}${text}`) }),
       });
       process.on("exit", () => r.dispose());
@@ -740,7 +786,22 @@ async function main() {
       const frameTrace = tracePath ? new FrameTrace(wholeFlag("trace-frames", flags["trace-frames"] ?? "24", 1), traceFrom * 1000) : undefined;
       const fullPool = flags["full-pool-at"] === undefined ? undefined : new FullPool(wholeFlag("full-pool-at", flags["full-pool-at"], 1));
       const wantsPerf = cmd === "perf" || splitSteps(script).some((step) => /^perf(?:\s|$)/.test(step));
-      const s = new Session(prgPath, {
+      if (flags.demo !== undefined) {
+        const extra = Object.keys(flags).filter((f) => !DEMO_FLAGS.has(f));
+        if (cmd !== "run" || typeof flags.demo !== "string" || !/\.zip$/i.test(flags.demo)) throw new Error("--demo takes a .zip file to write, and goes with mj run");
+        if (extra.length) throw new Error(`a --demo recording can't hold --${extra.join(", --")}${flags.phone || flags.lte ? ". Give the app its web replies with --web routes.json" : ""}`);
+        if (wantsPerf) throw new Error("--demo doesn't time code: run perf without it");
+      }
+      const startOnTape = async () => {
+        const { checkDemoScript, startDemo } = await import("./tools/demo.ts");
+        const { readSettings, SETTINGS_FILE } = await import("./web/settings.ts");
+        checkDemoScript(script);
+        const { ciq, storage, watch, phone, mic } = appFlags(flags), own = join(resolve(pos[0]!), SETTINGS_FILE), saved = existsSync(own) ? readSettings(own) : {};
+        const title = typeof flags.name === "string" ? flags.name : saved.title ?? basename(prgPath).replace(/\.prg$/i, "");
+        return startDemo(prgPath, { title, controls: saved.controls, deviceId: device, ciq, storage, watch, phone, mic, garminFonts: !!flags["garmin-fonts"] });
+      };
+      const demo = flags.demo === undefined ? undefined : await startOnTape();
+      const s = demo?.session ?? new Session(prgPath, {
         frameTrace,
         perfTrace: frameTrace?.perf ?? (wantsPerf ? new PerfTrace() : undefined),
         deviceId: device,
@@ -796,6 +857,12 @@ async function main() {
         failed = e;
       } finally {
         log.flush();
+      }
+      if (demo) {
+        const file = demo.save(String(flags.demo)), say = json ? console.error : console.log;
+        say(`saved ${file}: mj play ${file} opens it in a browser`);
+        if (demo.standIns.length) say(`${demo.standIns.join(", ")} ${demo.standIns.length === 1 ? "is" : "are"} drawn with Roboto in this run and its recording. --garmin-fonts keeps Garmin's, for a file you don't publish`);
+        if (demo.garminFonts.length) say(`it contains Garmin's ${demo.garminFonts.join(", ")}: keep it to yourself`);
       }
       if (failed) {
         if (tracePath) frameTrace?.write(tracePath, s.sim.profile, s.sim.assumptions());

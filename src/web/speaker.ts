@@ -44,6 +44,8 @@ export class Speaker {
     this.continueStream();
   }
 
+  pause(on: boolean) { void (on ? this.ctx?.suspend() : this.ctx?.resume()); }
+
   halt() {
     this.latest++;
     for (const source of this.sources.splice(0)) source.stop();

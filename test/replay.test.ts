@@ -74,6 +74,18 @@ test("a saved recording replays in mj to the same frame, screen and log", () => 
   } finally { r.dispose(); }
 });
 
+test("a replay after a restart can stop earlier than the launch before it did", () => {
+  const it = page("basic"), { deck } = it;
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  runFor(deck, 2000);
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  runFor(deck, 1500);
+  const r = replayReport(save("restarted", it), { atMs: 1000 });
+  try { expect(Math.round(r.reachedMs / 100)).toBe(10); } finally { r.dispose(); }
+});
+
 test("a report from a page without DevTools replays too, and says where its draw calls are", () => {
   const it = page("basic", {}, false), { deck } = it;
   deck.act(0, "open", VISITOR);

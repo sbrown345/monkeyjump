@@ -54,6 +54,7 @@ async function exported(name: string, options: Partial<WebExportOptions> = {}) {
   const out = join(tmp, `${name}.html`);
   const result = await exportWeb(session.sim, out, { title: name, ...options });
   const html = readFileSync(out, "utf8");
+  expect(html).not.toContain("getUserMedia");
   const packed = /<script id="mj-app"[^>]*>([^<]+)</.exec(html)![1]!;
   return { html, packed, result };
 }
@@ -688,6 +689,7 @@ test("exported pages carry a tailored CSP, no-referrer, split zip SHA-256, and c
   const plainHtml = readFileSync(plainPath, "utf8");
   expect(plainHtml).toContain('<meta name="referrer" content="no-referrer">');
   expect(plainHtml).toContain("script-src 'unsafe-inline';");
+  expect(plainHtml.includes("/watch?token=")).toBe(false);
   expect(plainHtml).toContain("connect-src 'none';");
   expect(plainHtml).toContain("object-src 'none'; base-uri 'none'; form-action 'none'");
 

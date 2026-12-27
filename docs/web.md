@@ -2,6 +2,81 @@
 
 `mj web Game.prg game.html` writes one self-contained HTML file with the PRG and mj's simulator in it. Open it from disk, or put it on any web host (GitHub Pages, itch.io, Netlify). It runs the PRG's real bytecode at the speed `mj` estimates for the watch, on any computer fast enough to simulate it. Given an app's folder, it takes the newest build, or with `--release` the newest release build. A plain page is about 1.6 MB plus the PRG.
 
+## Live preview
+
+Use `mj serve` when you want to see edits live, watch your agent reproduce a bug or take turns on the same simulated watch. For routine tests use `mj run` or `mj verify`. For a standalone page use `mj web`.
+
+Run `mj serve demos/firebridge` and open the printed URL in a browser. The server listens on `127.0.0.1` only. Use `--port N` to change port 3000, or `--port 0` for a free port. Use `--device ID` to choose one watch. Press Ctrl+C to stop.
+
+Save a source file, a resource or `web.json` in the app folder. mj runs `web --build --debug` and reloads the same tab after a successful build. Each reload restarts the app. If a build fails, the page shows the error and keeps the last working app running. Fix the error and save again.
+
+Open the URL once in any local browser, including the T3 Code Browser panel. From a second terminal on the same machine, use `mj live` to share that tab. Each tab runs a separate watch.
+
+```sh
+mj live sessions
+mj live status
+mj live 'press up; wait 300ms; shot jump.png'
+mj live resume
+```
+
+If you changed the port, add `--port N` to each command. With several tabs open, click the eight-character ID in **mj DevTools** to copy it. Pass it to `--session ID`. You can also use the full UUID. The list and the multiple-tab error show each tab's short ID, app title, watch model, visibility and busy state.
+
+Use `mj live --session visible status` when exactly one watch tab is visible. If any tab has yet to report visibility, choose an ID instead. A reload normally keeps the ID. If the tab disconnects, check the list again.
+
+While the player drives, use `status`, `inspect` or `shot file.png`. These leave the clock alone. `inspect` reads the open view by default. Pass a value such as `inspect view.mLevel` to read a field. The CLI saves the watch canvas in the current directory or at the path you give it.
+
+To demonstrate a move, use `press up`, `hold enter 2s`, `tap 100 120` or `wait 1s`. The watch waits between moves. Use `pause` to hold the current frame, `step` to draw one frame or `restart` to reopen the app with its saved data. Run `mj live resume` to return to real time. A click, tap or keypress takes control immediately and cancels the remaining steps. Each tab accepts one script at a time. Keep scripts short. After 15 seconds without a reply, check the tab before retrying.
+
+The local server authenticates the CLI with a private token for its port. Standalone `mj web` pages don't connect to the server.
+
+The debug page includes source and runs the app's companion and DevTools scripts. Inspect those scripts before serving a third-party app.
+
+### Talk while you play
+
+Press the microphone button in the bar of an `mj serve` page, allow the microphone, then play and say what you like and don't. Press it again to save. It stops by itself after 30 minutes. The page then says where the recording is, with a **Watch it** button, and the same address and folder stay in the DevTools console. Ask your agent to go through your last recording.
+
+Each recording is a folder in `~/.monkeyjump/recordings`, named by its time (UTC) and app:
+
+- `voice.wav` is your microphone, 16 kHz mono. The app's own sound isn't mixed in, though the microphone may hear your speakers.
+- `launch-1.zip` is a [report](#send-an-agent-what-you-saw-mj-replay) with every input since the app opened. A restart, or going back in DevTools, starts another one.
+- `recording.json` pairs voice time with watch time, so a pause or a restart doesn't put them out of step.
+- `RECORDING.md` tells an agent how to use the folder.
+
+mj doesn't transcribe anything. The agent transcribes the voice or listens to it, then goes to a moment by its time in the voice:
+
+```sh
+mj replay <recording> --voice 3:42 "shot out/moment.png; inspect view 2"
+mj replay <recording> --voice 3:42 "shot out/after.png" --app . --build   # the same inputs on the fixed build
+```
+
+A new build waits until the recording is saved. A recording follows one watch, so close the second one first. If `mj serve` has stopped, the browser downloads the recording as a zip instead. Pages from `mj web` have no microphone button.
+
+**A recording holds your voice, the app and its source.** It stays on your computer until you give it to an agent, which may send it to its provider. Delete the folder when you're done.
+
+### Watch a recording: `mj play`
+
+A video shows only pixels. `mj play` runs the app again from its recorded inputs, like a Quake demo file, so the file is small and every frame is the real one.
+
+```sh
+mj play                                                        # your newest voice recording
+mj play report.zip                                             # what a player sent you
+mj run demos/firebridge "wait 2s; press enter; wait 5s" --demo run.zip
+mj play run.zip                                                # what a script did
+mj play run.zip run.html                                       # the same as one page, with no server
+```
+
+Open the link it prints. Play, pause, change the speed or drag to any moment (`Space` and the arrow keys work too). The buttons light up and a circle shows the finger. A voice recording plays its voice in step with the watch. Add `#t=0:42` to the link to start there. The link opens only on this computer, and works while `mj play` runs.
+
+**Say what you think.** Type a comment at the moment you're looking at, or press **Talk over it** and speak as you watch, pause and jump about. Comments go in `comments.json` in the recording's folder, or in `run.zip.comments.json` beside a zip, each with the `mj replay` command that takes an agent to that moment. What you say becomes a new voice recording.
+
+A page written to a file needs no server and reaches no network. Its comments stay in that browser until you press **Copy the comments**, and a voice-over is downloaded as a zip.
+
+`--demo` works with `mj run`. It can't record `relaunch`, `restore`, a second watch, an answered notification or live network replies (`--phone`) yet, and says so before it runs. Give the app its web replies with `--web`. It draws Garmin's own fonts as Roboto, as `mj web` does. `--garmin-fonts` keeps them, for a file you don't publish. If a page's screen differs from the recording, it says from when. After you jump, a sound that had already started stays silent until the app's next one.
+
+**A recording holds the app and everything that was typed or saved in it.** Send it only to someone you'd give those to.
+
+## Browser controls and settings
+
 - **Input.** Tap, hold, drag and swipe the screen, press the on-screen buttons, or use the keyboard: the up and down arrows for UP and DOWN, `Enter`, `Space` or `Ctrl` for START, `Esc` or `Backspace` for BACK, `L` for LIGHT, and a held UP for the menu. How far and how long separates a tap from a hold, a drag or a swipe is a guess; the watch's limits aren't measured. A held DOWN stays in the app, where the watch would open its own shortcut.
 - **Typing.** When the app opens a `TextPicker`, the watch's keyboard, the page puts a text box on the watch with the cursor in it. The visitor types on their own keyboard, or their phone's. `Enter` or Done accepts the text, and `Esc` or Cancel cancels as BACK does.
 - **State.** `Application.Storage` is kept in the visitor's browser (`localStorage`). A page saves only when its own app writes something, so an idle tab doesn't put old progress over a newer tab's. If the browser won't let the page save, as in a sandboxed frame, the page says so. The clock and time zone are the visitor's, unless `--state` sets them. `--seed` gives a first visit its storage, and `--ciq` works as for `run`.

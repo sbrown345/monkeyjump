@@ -30,6 +30,8 @@ export class ConsoleTab {
 
   private clear() { this.list.replaceChildren(); this.last = null; }
 
+  note(text: string) { this.add("answer", text); }
+
   startedAgain(from: string) { this.add("answer", `${from}The app started again.`); }
 
   print(sim: Simulator, from: string, line: LogLine) {

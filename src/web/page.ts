@@ -12,18 +12,23 @@ import { readKnob } from "./knobs.ts";
 import type { Visitor } from "./launch.ts";
 import { capOf, isSwipe, type KeyTarget, pageKeys, SIDES } from "./keys.ts";
 import { Keyboard, keyLabels } from "./keyboard.ts";
+import { connectTab } from "./live-tab.ts";
 import { WebLink } from "./link.ts";
 import { type Pose, Tilt } from "./motion.ts";
 import { fromBase64 } from "./bundle.ts";
 import { openAside } from "./player.ts";
 import { recall, remember } from "./remember.ts";
+import { reportZip } from "./debug/report.ts";
 import { ReportDialog, saveReport } from "./report-dialog.ts";
 import { ScreenLight } from "./screen-light.ts";
 import { Seat } from "./seat.ts";
 import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
-import { type Action, Deck, type Entry, type Moment } from "./tape.ts";
+import { type Action, Deck, type Entry, type Moment, tooLong } from "./tape.ts";
 import { TiltView } from "./tilt-view.ts";
+import { VoiceRecording } from "./voice.ts";
+
+declare const MJ_SERVE_TOKEN: string;
 
 const FRAME_BUDGET_MS = 24;
 const MAX_LAG_MS = 250;
@@ -142,7 +147,10 @@ const debug = info.debug && new DebugPanel({
   act: (...action) => act(selected, ...action),
   restart: (notification) => restart(selected, notification),
   halt: () => { speaker.halt(); releaseAll(); },
-  goTo,
+  goTo(...where) {
+    if (MJ_SERVE_TOKEN && !deck.replaying) voice?.startAnotherPart();
+    return goTo(...where);
+  },
   network: link?.body,
   sensors: { profile, tilt, reads: info.tilt, readsHeading: info.heading, turn: (deg) => simulate.turn("heading", String(deg)), play: (samples) => act(selected, "motion", samples), screen: () => selected.screen, values: simulate.root },
   freshTest: player.forTests,
@@ -162,6 +170,8 @@ let startedAt = 0;
 let tickedAt = performance.now();
 let ticking = 0;
 let agentPlays = false;
+let voice: VoiceRecording | null = null;
+const voiceButton = MJ_SERVE_TOKEN ? makeVoiceButton() : null;
 const companion = info.companion === undefined ? null : await openCompanion(info.companion);
 launch(selected);
 byId("debug", HTMLButtonElement).hidden = !debug;
@@ -243,6 +253,7 @@ function sleepingFace(): Simulator {
 
 function launch(seat: Seat, storage = seat.stored(info.storage), notification?: NotificationLaunch) {
   const again = !!seat.sim;
+  if (MJ_SERVE_TOKEN && again) voice?.startAnotherPart();
   act(seat, "open", { ...visitor(), ...(storage && { storage }), ...(notification && { notification }) });
   if (again) debug?.startedAgain(seats.indexOf(seat) ? "2: " : "");
   simulate.apply(seat.sim, (...action) => act(seat, ...action));
@@ -361,6 +372,7 @@ function showSeats() {
 
 function toggleSecond() {
   if (deck.replaying) return;
+  if (voice) return tell("Stop recording your voice first.");
   const [first, other] = seats;
   if (clip) void film();
   if (other) {
@@ -419,6 +431,10 @@ function mark() {
 function tick(now: number) {
   keepExact();
   if (deck.replaying) return;
+  if (MJ_SERVE_TOKEN && voice) {
+    voice.tick();
+    voiceButton!.querySelector("span")!.textContent = voice.time;
+  }
   if (report.isOpen) {
     startedAt += now - tickedAt;
     tickedAt = now;
@@ -470,6 +486,7 @@ async function advance(ms: number) {
     deck.run(seats.indexOf(selected), untilUs, () => performance.now() > slice || !!debug?.paused);
     settle(false);
     await new Promise((done) => setTimeout(done));
+    if (MJ_SERVE_TOKEN) liveTab?.check();
   }
 }
 
@@ -542,10 +559,10 @@ byId("simulated", HTMLButtonElement).addEventListener("click", () => { if (debug
 
 let noted = 0;
 
-function tell(text: string, offer?: { label: string; run(): void }) {
+function tell(text: string, ...offers: { label: string; run(): void }[]) {
   clearTimeout(noted);
   note.textContent = text;
-  if (offer) {
+  for (const offer of offers) {
     const button = document.createElement("button");
     button.textContent = offer.label;
     button.addEventListener("click", offer.run);
@@ -571,6 +588,57 @@ async function film() {
   clip = done || !Clip.supported ? null : new Clip(screens, look, speaker.stream());
   record.ariaPressed = String(!!clip);
   if (done) tell(await done.finish());
+}
+
+function makeVoiceButton() {
+  const button = record.cloneNode(true) as HTMLButtonElement;
+  Object.assign(button, { id: "voice", ariaLabel: "Record with your voice", title: "Record what you play and say, for your agent" });
+  button.querySelector("svg")!.innerHTML = '<path class="off" d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="on" d="M7 7h10v10H7z"/>';
+  button.addEventListener("click", () => void talk());
+  record.after(button);
+  return button;
+}
+
+async function talk() {
+  if (voice) return voice.stop();
+  if (seats.length > 1) return tell("Close the second watch first. A voice recording follows one watch.");
+  if (tooLong(deck.tape, deck.now)) return tell("The app has been open too long to play again. Restart it, then record.");
+  voiceButton!.disabled = true;
+  try {
+    voice = await VoiceRecording.start({
+      app: info.title, device: profile.id,
+      watchMs: () => seats[0]!.sim.nowMs(),
+      inputs: (file) => ({ name: file, bytes: reportZip({ info, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot: null, wrong: "Recorded with the player's voice. RECORDING.md beside this file has the times." }, file, packed, []) }),
+      ended: () => void keepVoice(),
+    });
+    voiceButton!.ariaPressed = "true";
+    nextTick();
+  } catch (e) {
+    tell(`Your voice can't be recorded. ${e instanceof Error ? e.message : String(e)}`);
+  } finally { voiceButton!.disabled = false; }
+}
+
+async function keepVoice() {
+  const done = voice!;
+  voice = null;
+  voiceButton!.ariaPressed = "false";
+  voiceButton!.disabled = true;
+  tell("Saving the recording…");
+  try {
+    const saved = await done.save(MJ_SERVE_TOKEN);
+    if ("path" in saved) {
+      const play = `/play/${saved.path.split(/[\\/]/).at(-1)}`;
+      debug?.note(`Recording saved to ${saved.path}\nWatch it at ${location.origin}${play}`);
+      tell(`Saved to ${saved.path}${saved.missing && `. ${saved.missing}`}`, { label: "Watch it", run: () => void open(play) }, { label: "Copy the path", run: () => void navigator.clipboard.writeText(saved.path) }, { label: "Close", run: () => tell("") });
+      clearTimeout(noted);
+    } else tell(`mj serve didn't take the recording, so the browser downloaded ${saved.downloaded}. Unzip it for your agent. ${saved.missing}`);
+  } catch (e) {
+    console.error(e);
+    tell(`The recording couldn't be saved. ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    voiceButton!.disabled = false;
+    setTimeout(() => { if (!voice) VoiceRecording.release(); }, NOTE_MS);
+  }
 }
 
 record.hidden = !Clip.supported;
@@ -639,6 +707,7 @@ const seatOf = (number: number) => (number < seats.length && navigator.getGamepa
 const padTarget = (key: string): KeyTarget => SIDES[key] ?? { button: key === "menu" ? menuPress : key };
 const pads = new Gamepads({
   press(number, key) {
+    if (MJ_SERVE_TOKEN) takeOver();
     const seat = seatOf(number);
     if (seat.down) return key === "enter" ? restart(seat) : undefined;
     seat.keyDown(key, padTarget(key));
@@ -763,7 +832,11 @@ mute.addEventListener("click", toggleMute);
 // A finger allows sound when it lifts, and a mouse when it presses.
 for (const type of ["pointerdown", "pointerup", "touchend"]) addEventListener(type, () => { speaker.wake(); screenLight.extend(); }, true);
 
-for (const type of ["pointerdown", "keydown"]) addEventListener(type, (e) => { if (e.isTrusted) playByAgent(false); }, true);
+function takeOver() {
+  if (MJ_SERVE_TOKEN) liveTab?.takeover();
+  playByAgent(false);
+}
+for (const type of ["pointerdown", "keydown"]) addEventListener(type, (e) => { if (e.isTrusted) takeOver(); }, true);
 if (info.webmcp) offerTools([...agentTools({
   info, said, debug,
   others: builds.filter((b) => b !== build).map((b) => ({ name: b.dataset.name!, open: `#watch=${b.dataset.device}` })),
@@ -775,6 +848,27 @@ if (info.webmcp) offerTools([...agentTools({
   turn: (key, value) => simulate.turn(key, value),
   read: () => Object.fromEntries(info.knobs.map((key) => [key, readKnob(selected.sim, key)])),
 }), ...(companion?.tools ?? []).map((tool) => ({ ...tool, execute(input: Record<string, unknown>) { playByAgent(true); return tool.execute(input); } }))]);
+
+const liveTab = MJ_SERVE_TOKEN ? connectTab(MJ_SERVE_TOKEN, {
+  title: info.title, watch: profile.name,
+  showSession: (id) => debug?.showSession(id),
+  screen: () => selected.screen,
+  playing: () => agentPlays,
+  playerInput: () => selected.hasInput,
+  pause: () => playByAgent(true),
+  release: () => { selected.releaseAll(); playByAgent(false); },
+  inspect: (source) => debug!.evaluate(source),
+  step() {
+    if (selected.down) throw new Error("The app isn't running. Use restart");
+    playByAgent(true);
+    debug?.resume();
+    const { sim } = selected, before = sim.frameCount;
+    act(selected, "redraw");
+    stepFrame(sim, performance.now());
+    settle(true);
+    if (sim.frameCount === before) throw new Error("No frame drawn");
+  },
+}) : undefined;
 
 if (info.watches === 2) toggleSecond();
 else showSeats();

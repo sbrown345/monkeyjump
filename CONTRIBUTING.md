@@ -69,7 +69,9 @@ src/build      runs monkeyc and keeps it warm, signing key
 src/toybox     Lang, System/Math/Timer/Time/Sensor/Audio, Graphics, WatchUi/Application
 src/gfx        canvas, PNG, rasteriser, TTF text
 src/sim        simulator (clock, events, input, frames), device profile, resources
-src/web        the page mj web exports, its DevTools (debug/), and stand-ins for Node's modules in it
+src/web        serve.ts and bridge.ts serve local tabs, live.ts and live-tab.ts drive them
+               play-page.ts plays a recording (src/tools/play.ts prepares it, demo.ts records a script)
+               the page mj web exports, its DevTools (debug/), and stand-ins for Node's modules in it
 src/lint       static checks          src/device   MTP          src/tools   diff, probe CLI
 src/probe      probe suites, app generator, fit
 src/lab        mj lab: experiments on a real watch

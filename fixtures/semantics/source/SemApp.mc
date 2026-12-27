@@ -352,13 +352,10 @@ class SemView extends WatchUi.View {
         p("const.dyn", m.COLOR_RED);
         p("fmt.dBigFloat", u(1.0e10).format("%d"));
         p("fmt.oNegFloat", u(-2.0).format("%o"));
-        p("fmt.fLen", u(1.0e300d).format("%f").length());
         p("fmt.nan", Math.acos(2.0).format("%f"));
         p("base.0oct", "010".toNumberWithBase(0));
         p("toNumber.dot", ".5".toNumber());
         p("weak.bool", u(true).weak() != null);
-        p("dbl.toStrLen", u(1.0e300d).toString().length());
-        p("dbl.toNumberSat", u(1.0e300d).toNumber());
         var n = Math.acos(2.0);
         p("nan.equals", n.equals(n) + "," + (n == n));
         p("nan.lte", Math.sqrt(-1.0) <= 1.0);

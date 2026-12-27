@@ -16,8 +16,11 @@ mj perf Trail "wait 2s"
 - `mj help run`  Run a script in watch time
 - `mj help shot`  Save the final screen as a PNG
 - `mj help record`  Capture an animated PNG or MP4
+- `mj help serve`  Rebuild and reload a local watch as you edit
+- `mj help live`  Observe or drive a browser tab opened from mj serve
 - `mj help web`  Export a playable web page
-- `mj help replay`  Replay a saved web report and run steps at the recorded frame
+- `mj help play`  Watch a recording in a browser, and comment on it
+- `mj help replay`  Replay a web report or voice recording and run steps there
 - `mj help test`  Build and run each (:test) function in a fresh simulator
 - `mj help lint`  Check for watch-only problems
 - `mj help has`  Check an API against the SDK, watch and mj

@@ -169,7 +169,7 @@ export async function browserScript(entry: string): Promise<string> {
     format: "esm",
     minify: true,
     throw: false,
-    define: { "process.platform": '"linux"', "process.env.MJ_BOOST": "undefined", "process.env.CIQ_SDK": "undefined" },
+    define: { MJ_SERVE_TOKEN: JSON.stringify(process.env.MJ_SERVE_TOKEN ?? ""), "process.platform": '"linux"', "process.env.MJ_BOOST": "undefined", "process.env.CIQ_SDK": "undefined" },
     plugins: [{
       name: "node modules for a page",
       setup(build) {
@@ -185,7 +185,7 @@ export const inlineScript = (code: string) => code.replace(/<\/script/gi, "<\\/s
 
 const LEAVES = '<svg viewBox="0 0 12 12" role="img" aria-label="(opens in a new tab)"><path d="M4 2h6v6M10 2 2.5 9.5"/></svg>';
 const sameSite = (url: string, page?: string) => page !== undefined && new URL(url).origin === new URL(page).origin;
-const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+export const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 function cardImage(sim: Simulator, hex: string): Canvas {
   const { width, height, bezel, bezelPx } = CARD, background = 0xff000000 + parseInt(hex.slice(1), 16);

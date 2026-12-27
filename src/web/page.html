@@ -54,9 +54,9 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #bar :is(#debug, #second, #simulated, #code) { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
 #bar :is(#debug, #second, #simulated, #code):hover { background: var(--hover); }
-#bar #record[aria-pressed="true"] { grid-auto-flow: column; gap: 6px; width: auto; padding: 0 10px; background: #c62828; color: #fff; font-variant-numeric: tabular-nums; }
-#record[aria-pressed="false"] span { display: none; }
-#record circle { fill: currentColor; stroke: none; }
+#bar :is(#record, #voice)[aria-pressed="true"] { grid-auto-flow: column; gap: 6px; width: auto; padding: 0 10px; background: #c62828; color: #fff; font-variant-numeric: tabular-nums; }
+#bar :is(#record, #voice)[aria-pressed="false"] span { display: none; }
+#bar :is(#record, #voice) circle { fill: currentColor; stroke: none; }
 #links { flex: 1 99 auto; display: flex; gap: 8px; margin: 0 10px 0 14px; overflow-x: auto; scrollbar-width: none; }
 #links a { flex: none; padding: 7px 13px; border-radius: 99px; background: var(--raised); color: inherit; font-size: 14px; text-decoration: none; }
 #links a:hover { background: var(--hover); }
@@ -172,7 +172,7 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #tilt { border-radius: 16px; }
 #tilt::after { content: "Tilt"; position: absolute; translate: 0 54px; color: var(--muted); font-size: 12px; pointer-events: none; }
 .play .right:has(#tilt) { gap: max(10px, (var(--screen) * .3 - 104px) / 2); }
-#note { position: absolute; z-index: 3; left: 50%; bottom: 24px; width: max-content; max-width: min(92%, 520px); margin: 0; padding: 10px 16px; translate: -50% 0; border-radius: 12px; background: var(--fg); color: var(--bg); box-shadow: 0 6px 24px #0008; }
+#note { overflow-wrap: anywhere; position: absolute; z-index: 3; left: 50%; bottom: 24px; width: max-content; max-width: min(92%, 520px); margin: 0; padding: 10px 16px; translate: -50% 0; border-radius: 12px; background: var(--fg); color: var(--bg); box-shadow: 0 6px 24px #0008; }
 #note button { min-height: 36px; margin-left: 12px; padding: 0 12px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 #report { width: min(440px, 100% - 24px); padding: 20px; border: 1px solid color-mix(in srgb, var(--fg), transparent 80%); border-radius: 16px; background: var(--raised); color: var(--fg); }

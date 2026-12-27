@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<!--
+Made with mj play (monkeyjump, MIT, Copyright (c) 2026 sbrown345). Not affiliated with or endorsed by Garmin.
+The licences of the software and the font in this page are at its end.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: data:; worker-src blob:; connect-src {{connect}}; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} recording</title>
+<style>
+:root { color-scheme: dark; --bg: #14161a; --panel: #1c1f25; --line: #31363f; --fg: #eceef1; --muted: #a3aab5; --accent: #a6e22e; --wide: {{width}}; --tall: {{height}}; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template: "head side" auto "stage side" minmax(0, 1fr) "bar side" auto / minmax(0, 1fr) 320px; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, sans-serif; }
+button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: #2a2f38; color: inherit; font: inherit; cursor: pointer; }
+button:hover { background: #363c47; }
+button:disabled { opacity: .5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+header { grid-area: head; padding: 14px 20px 0; }
+h1, h2 { margin: 0; font-size: 16px; }
+header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+#stage { grid-area: stage; container: stage / size; position: relative; display: grid; grid-auto-flow: column; place-content: center; gap: 24px; }
+.watch { position: relative; width: min(700px, 88cqw / var(--watches, 1), 88cqh * var(--wide) / var(--tall)); }
+.watch canvas { display: block; width: 100%; border-radius: 6%; background: #000; box-shadow: 0 0 0 10px #08090b, 0 0 0 12px #3a3f48; }
+.watch canvas.round { border-radius: 50%; }
+.finger { position: absolute; width: 44px; height: 44px; border: 3px solid #fff; border-radius: 50%; background: #ffffff40; box-shadow: 0 0 0 2px #0008; translate: -50% -50%; pointer-events: none; }
+#cover { position: absolute; inset: 0; margin: auto; width: 84px; height: 84px; padding: 0; border-radius: 50%; background: var(--accent); color: #14161a; }
+#cover svg { width: 40px; height: 40px; fill: currentColor; }
+#state { position: absolute; left: 50%; bottom: 10px; max-width: 92%; margin: 0; padding: 7px 14px; translate: -50% 0; border-radius: 8px; background: #000c; font-size: 14px; }
+#buttons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 32px; }
+#buttons span { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: 13px; }
+#buttons span.down { border-color: var(--accent); background: var(--accent); color: #14161a; }
+footer { grid-area: bar; display: grid; gap: 10px; padding: 10px 20px 18px; }
+#track { position: relative; height: 28px; }
+#seek { position: absolute; inset: 0; width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+#dots button { position: absolute; top: -8px; width: 12px; height: 12px; min-height: 0; padding: 0; translate: -50% 0; border-radius: 50%; background: #ffb454; }
+#controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#controls button { display: flex; gap: 6px; align-items: center; }
+#clock { min-width: 96px; font-variant-numeric: tabular-nums; }
+#controls .gap { flex: 1; }
+[aria-pressed="true"] { background: var(--accent); color: #14161a; }
+#talk[aria-pressed="true"] { background: #e5484d; color: #fff; }
+aside { grid-area: side; display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 16px; border-left: 1px solid var(--line); background: var(--panel); }
+aside textarea { width: 100%; min-height: 76px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; font-size: 16px; resize: vertical; }
+aside form { display: grid; gap: 8px; }
+#comments { flex: 1; margin: 0; padding: 0; overflow: auto; list-style: none; }
+#comments li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+#comments p { margin: 4px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+#comments button { min-height: 32px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.small { margin: 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+details { color: var(--muted); font-size: 12px; }
+details pre { max-height: 40vh; overflow: auto; white-space: pre-wrap; }
+@media (max-width: 800px) {
+  html, body { height: auto; min-height: 100%; }
+  body { grid-template: "head" auto "stage" min(100vw, 62dvh) "bar" auto "side" auto / minmax(0, 1fr); }
+  aside { border: 0; border-top: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<header><h1>{{title}}</h1><p id="about"></p></header>
+<main id="stage"><button id="cover" aria-label="Play" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button><p id="state" role="status">Loading…</p></main>
+<footer>
+<div id="buttons" aria-label="Watch buttons"></div>
+<div id="track"><input id="seek" type="range" min="0" step="1" value="0" aria-label="Time in the recording"><div id="dots"></div></div>
+<div id="controls">
+<button id="play" aria-label="Play" title="Play or pause (Space)"><svg viewBox="0 0 24 24"><path/></svg></button>
+<button id="back" title="Back 5 seconds (←)">−5 s</button>
+<button id="on" title="On 5 seconds (→)">+5 s</button>
+<span id="clock"></span>
+<button id="speed" title="Playback speed">1×</button>
+<button id="mute" aria-pressed="false" title="Turn the app's sound off or on">App sound on</button>
+<span class="gap"></span>
+<button id="talk" aria-pressed="false" title="Record your voice as you watch"><svg viewBox="0 0 24 24"><path d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span>Talk over it</span></button>
+</div>
+</footer>
+<aside>
+<h2>Comments</h2>
+<form id="say"><textarea id="text" maxlength="4000" aria-label="Your comment" placeholder="What do you like or not like here?"></textarea><button id="add">Comment at 0:00</button></form>
+<ol id="comments"></ol>
+<p id="kept" class="small"></p>
+<button id="copy" hidden>Copy the comments</button>
+<details><summary>Licences</summary><pre>{{licences}}</pre></details>
+</aside>
+<script id="mj-recording" type="application/json">{{data}}</script>
+<script id="mj-voice" type="audio/wav;base64">{{voice}}</script>
+<script id="mj-app" type="application/zip;base64">{{app}}</script>
+<script type="module">{{script}}</script>
+</body>
+</html>

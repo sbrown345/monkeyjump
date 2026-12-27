@@ -1,16 +1,17 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { callPath, Debugger, pathCondition, render, resolvePath, setPath, type TimelineEntry } from "./sim/debug.ts";
+import { Debugger, pathCondition, render, resolvePath, type TimelineEntry } from "./sim/debug.ts";
 import { Canvas } from "./gfx/canvas.ts";
 import { blit, Raster, sideBySide } from "./gfx/raster.ts";
 import { fontFor } from "./toybox/graphics.ts";
 import { answerNotification, launchFromNotification } from "./toybox/background.ts";
-import { readable, runBackground, runGlance, type BackgroundRun } from "./sim/processes.ts";
+import { actOn, type SimAction } from "./sim/act.ts";
+import { readable, runGlance, type BackgroundRun } from "./sim/processes.ts";
 import { jsonToValue, Simulator, valueToJson, type SimOptions } from "./sim/sim.ts";
 import { parseMotion } from "./sim/motion-file.ts";
 import type { FrameTrace } from "./sim/frame-trace.ts";
-import { setWatch, watchJson } from "./sim/watch.ts";
+import { watchJson } from "./sim/watch.ts";
 import { detectFindings, type Finding } from "./sim/findings.ts";
 import { burnIn } from "./sim/burnin.ts";
 import { Overdraw } from "./sim/overdraw.ts";
@@ -139,6 +140,11 @@ export function parseDuration(s: string): number {
   return m[2] === "h" ? v * 3_600_000 : m[2] === "m" ? v * 60_000 : m[2] === "s" ? v * 1000 : v;
 }
 
+export function parseClock(s: string): number {
+  const m = /^(\d+):([0-5]\d(?:\.\d+)?)$/.exec(s.trim());
+  return m ? (Number(m[1]) * 60 + Number(m[2])) * 1000 : stepDuration(s);
+}
+
 function stepDuration(s: string): number {
   const ms = parseDuration(s);
   if (ms < 0) throw new Error(`bad duration "${s}": watch time only runs forward`);
@@ -251,6 +257,11 @@ export class Session {
   }
 
   private restoring = false;
+  record?: (action: SimAction) => unknown;
+
+  private act(...action: SimAction): unknown {
+    return this.record ? this.record(action) : actOn(this.sim, action, !this.restoring);
+  }
 
   checkpoint(): Checkpoint {
     const bad = this.journal.find((st) => {
@@ -332,7 +343,7 @@ export class Session {
   }
 
   start() {
-    this.sim.start();
+    this.act("start");
     for (const p of this.peers) p.start();
     return this;
   }
@@ -486,9 +497,9 @@ export class Session {
         return null;
       case "suspend": {
         const ms = stepDuration(a[0] ?? "5s");
-        sim.suspendApp();
+        this.act("cover");
         sim.runFor(ms);
-        sim.resumeApp();
+        this.act("uncover");
         sim.runFor(100);
         return { hiddenMs: ms };
       }
@@ -499,30 +510,30 @@ export class Session {
       case "message": {
         if (!rest) throw new Error("message: expected a .json file, or JSON such as message {\"do\":\"list\"}");
         const text = isJsonFile(rest) ? readFileSync(rest, "utf8") : rest;
-        sim.sendFromPhone(text);
+        this.act("message", text);
         return { bytes: text.length };
       }
       case "type":
-        sim.typeText(a.join(" ").replace(/^"(.*)"$/, "$1"));
+        this.act("type", a.join(" ").replace(/^"(.*)"$/, "$1"));
         sim.runFor(150);
         return null;
       case "press": {
-        sim.pressKey(a[0]!, a[1] ? stepDuration(a[1]) : 100);
+        this.act("hold", a[0]!, a[1] ? stepDuration(a[1]) : 100);
         sim.runFor((a[1] ? stepDuration(a[1]) : 100) + 50);
         return null;
       }
       case "hold": {
         const ms = stepDuration(a[1] ?? "1s");
-        sim.pressKey(a[0]!, ms);
+        this.act("hold", a[0]!, ms);
         sim.runFor(ms + 50);
         return null;
       }
       case "tap":
-        sim.tap(stepNumber(a[0], "tap x"), stepNumber(a[1], "tap y"));
+        this.act("tap", stepNumber(a[0], "tap x"), stepNumber(a[1], "tap y"));
         sim.runFor(50);
         return null;
       case "swipe":
-        sim.swipe(a[0] as "up");
+        this.act("swipe", a[0] as "up");
         sim.runFor(100);
         return null;
       case "drag": {
@@ -530,21 +541,21 @@ export class Session {
         const points: [number, number][] = [];
         for (let i = 0; i + 1 < a.length; i += 2) points.push([stepNumber(a[i], "drag x"), stepNumber(a[i + 1], "drag y")]);
         if (points.length < 2) throw new Error(`drag needs at least two x y points: drag ${a.join(" ")}`);
-        sim.dragPath(points, ms);
+        this.act("drag", points, ms);
         sim.runFor(ms + 50);
         return null;
       }
       case "tilt":
-        sim.tiltTo([stepNumber(a[0], "tilt x"), stepNumber(a[1], "tilt y"), stepNumber(a[2] ?? "-1000", "tilt z")]);
+        this.act("tilt", stepNumber(a[0], "tilt x"), stepNumber(a[1], "tilt y"), stepNumber(a[2] ?? "-1000", "tilt z"));
         return null;
       case "heading":
-        sim.sensor.heading = stepNumber(a[0], "heading");
+        this.act("heading", stepNumber(a[0], "heading"));
         return null;
       case "state": {
         if (!a[0]) return watchJson(sim);
         const value = rest.slice(a[0].length).trim();
         if (!value) throw new Error(`state ${a[0]}: expected a value (docs/scripting.md "Watch state" lists the keys)`);
-        return setWatch(sim, a[0], value, !this.restoring);
+        return this.act("state", a[0], value);
       }
       case "replay":
         if (!rest) throw new Error("replay: expected <file.csv|file.json>");
@@ -603,11 +614,11 @@ export class Session {
         return { targets: report, ...(a[1] && heat ? { heat: this.shot(a[1], heat) } : {}) };
       }
       case "sleep":
-        sim.enterSleep();
+        this.act("sleep");
         sim.runFor(50);
         return { sleeping: true };
       case "wake":
-        sim.exitSleep();
+        this.act("wake");
         sim.runFor(50);
         return { sleeping: false };
       case "timer": {
@@ -615,7 +626,7 @@ export class Session {
         if (!act || !["start", "pause", "resume", "stop", "lap", "reset"].includes(act)) {
           throw new Error(`timer: expected start, pause, resume, stop, lap or reset (got ${a[0] ?? "nothing"})`);
         }
-        sim.activityTimer(act);
+        this.act("timer", act);
         sim.runFor(50);
         return { state: sim.activity.state, timerMs: Math.round(sim.activity.timerMs), distanceM: Math.round(sim.activity.distanceM * 10) / 10 };
       }
@@ -626,8 +637,7 @@ export class Session {
       case "background": {
         if (sim.process !== "app") throw new Error("background: this run is the app's background or glance process already");
         const before = sim.sys.notifications.length;
-        sim.sys.lastTemporalS = sim.timeS();
-        const run = runBackground(sim);
+        const run = this.act("service") as BackgroundRun;
         sim.runFor(0);
         return backgroundReport(run, sim.sys.notifications.length - before);
       }
@@ -640,7 +650,7 @@ export class Session {
       }
       case "close":
         if (sim.exited) throw new Error("close: the app is closed already");
-        sim.stopApp();
+        this.act("quit");
         return { closed: true };
       case "open": {
         if (!sim.exited && !sim.crash) throw new Error("open: the app is open (close it first, or use relaunch)");
@@ -676,9 +686,7 @@ export class Session {
         if (!m) throw new Error("select: no menu is open");
         const i = m.items.findIndex((it) => it.label.toLowerCase().includes(want));
         if (i < 0) throw new Error(`select: no item matching "${want}" in [${m.items.map((it) => it.label).join(", ")}]`);
-        const top = sim.views[sim.views.length - 1]!;
-        top.view.nat.focus = i;
-        sim.pressKey("enter");
+        this.act("choose", i);
         sim.runFor(150);
         return { selected: m.items[i] };
       }
@@ -743,12 +751,12 @@ export class Session {
       case "set": {
         const m = /^(\S+)\s+(.+)$/.exec(rest);
         if (!m) throw new Error("set: expected <path> <value>");
-        return { set: setPath(sim, m[1]!, m[2]!) };
+        return { set: this.act("assign", m[1]!, m[2]!) };
       }
       case "call": {
         const m = /^(\S+)\s*(.*)$/.exec(rest);
         if (!m) throw new Error("call: expected <path> [args...]");
-        return callPath(sim, m[1]!, m[2]!);
+        return this.act("call", m[1]!, m[2]!);
       }
       case "checkpoint": {
         if (this.peers.length) throw new Error("checkpoint: doesn't work in a run with --peer watches");

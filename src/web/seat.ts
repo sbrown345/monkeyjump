@@ -1,14 +1,13 @@
-import { roundSpans } from "../gfx/canvas.ts";
 import { hasButton, type Profile } from "../sim/profile.ts";
 import { type Simulator, type SwipeDirection, valueToJson } from "../sim/sim.ts";
 import type { MObj } from "../vm/values.ts";
 import type { AppKind } from "./app-facts.ts";
 import { capOf, capsFor, fingerAt, isButton, isSwipe, type KeyMap, type KeyTarget, menuButton, placeOf, SIDES, type Spot, SWIPE_EDGES } from "./keys.ts";
+import { paintScreen } from "./paint.ts";
 import { pusherFor } from "./pushers.ts";
 import { recall, remember } from "./remember.ts";
 import type { Action } from "./tape.ts";
 
-const RIM_PX = 3;
 const NO_POINTER = -1;
 const DOWN_SHORTCUT_MS = 600;
 const JOGGING_M_PER_S = 2.8;
@@ -33,29 +32,6 @@ export interface SeatOptions {
   restart(seat: Seat): void;
   openFromGlance(seat: Seat): void;
 }
-
-// The simulator blacks out the pixels outside a round screen. Enlarged, that staircase shows inside the page's smooth
-// edge, so each pixel just outside takes the colour of the nearest one inside.
-function rimPixels(w: number, h: number): { at: number; from: number }[] {
-  const spans = roundSpans(w, h), rim: { at: number; from: number }[] = [];
-  const inside = (x: number, y: number) => x >= spans[y * 2]! && x < spans[y * 2 + 1]!;
-  const cx = (w - 1) / 2, cy = (h - 1) / 2;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const away = Math.hypot(x - cx, y - cy);
-      if (inside(x, y) || away > w / 2 + RIM_PX) continue;
-      for (let r = away; r > 0; r -= 0.5) {
-        const nx = Math.round(cx + ((x - cx) * r) / away), ny = Math.round(cy + ((y - cy) * r) / away);
-        if (!inside(nx, ny)) continue;
-        rim.push({ at: y * w + x, from: ny * w + nx });
-        break;
-      }
-    }
-  }
-  return rim;
-}
-
-let rim: { at: number; from: number }[] | null = null;
 
 function line(tag: string, text: string, className = "") {
   const element = document.createElement(tag);
@@ -106,6 +82,7 @@ export class Seat {
     this.listenForText();
   }
 
+  get hasInput() { return this.held.size > 0 || this.finger !== null || this.keyFinger; }
   get down() { return !this.message.hidden; }
 
   private act(...action: Action) {
@@ -154,22 +131,8 @@ export class Seat {
     if (!always && this.sim.frameCount === this.drawn) return false;
     this.drawn = this.sim.frameCount;
     if (this.drawn > 0) this.loaded();
-    this.paint();
+    paintScreen(this.context, this.sim);
     return true;
-  }
-
-  private paint() {
-    const { profile } = this.options, { px, w, h } = this.sim.screenshot(), whole = w === profile.width && h === profile.height;
-    const image = this.context.createImageData(w, h);
-    const out = new Uint32Array(image.data.buffer);
-    for (let i = 0; i < px.length; i++) {
-      const c = px[i]!;
-      out[i] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | ((c >>> 16) & 255);
-    }
-    rim ??= profile.round ? rimPixels(profile.width, profile.height) : [];
-    if (whole) for (const { at, from } of rim) out[at] = out[from]!;
-    else this.context.clearRect(0, 0, profile.width, profile.height);
-    this.context.putImageData(image, (profile.width - w) >> 1, (profile.height - h) >> 1);
   }
 
   private light(key: string, down: boolean) {
