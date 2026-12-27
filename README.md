@@ -74,7 +74,7 @@ Or start from something that already works: `mj new ice-bridge --from firebridge
 
 ## Push the watch to its limits
 
-Connect IQ has no 3D drawing calls and a frame is over in milliseconds, so the 20 [demos](demos) show ways round that. Copy one, or have your agent borrow its tricks.
+Connect IQ has no 3D drawing calls and a frame is over in milliseconds, so the [demos](demos) show ways round that. Copy one, or have your agent borrow its tricks.
 
 <p align="center">
   <a href="docs/graphics.md#move-a-light"><img src="assets/graphics/thumb-light.webp" width="24%" alt="Light circling a painted sunflower."></a>

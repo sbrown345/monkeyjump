@@ -39,18 +39,18 @@ AGENTS.md has the rules for every session. This skill has the rest. Read only th
 
 ## Other devices
 
-Only the watch named by `MEASURED_DEVICE` in `src/sim/profile.ts` has been measured, but any SDK device id loads with `--device ID` and has to keep working.
+[profiles/README.md](../../../profiles/README.md) lists the measured watches, but any SDK device id loads with `--device ID` and has to keep working.
 
 - Name the default device only through `DEFAULT_DEVICE`, and the watch whose costs others borrow through `MEASURED_DEVICE`. A test fails if a device id appears as a string in `src/`, `tools/` or `test/` outside `profile.ts`.
-- Measured numbers belong in `profiles/<device>.json`, written by `mj lab read` or `mj probe read` from that watch ([what the fields mean](../../../profiles/README.md)). A device without one borrows the measured watch's costs. The sim warns (`[device]`) and labels `perf` with `costsFrom`. Don't present those timings as predictions for that watch.
-- A behaviour measured on the fenix 9 Pro (input timings, lifecycle, hazards) stays in code, with a comment that names the watch and the profile key. Don't copy the number, because a refit changes it. Move it into the profile once a second watch measures something different.
+- Measured numbers belong in `profiles/<device>.json`, written by `mj lab read` or `mj probe read` from that watch ([what the fields mean](../../../profiles/README.md)). A device without one borrows `MEASURED_DEVICE`'s costs. The sim warns (`[device]`) and labels `perf` with `costsFrom`. Don't present those timings as predictions for that watch.
+- A behaviour measured on the fenix 9 Pro (input timings, lifecycle, hazards) stays in code, with a comment that names the watch and the profile key. Don't copy the number, because a refit changes it. Move it into the profile once another watch measures something different.
 - A change to screen, colour, fonts or input runs the "devices" tests in `test/sim.test.ts`. Check language behaviour on another device with `mj diff <prg> --device ID`.
 - To compare text drawing with Garmin's simulator, run `bun tools/fontdiff.ts --device ID`. It draws `fixtures/fontsheet` in both and writes to `out/fontdiff/<device>/`.
-- The generated watch apps (MJ Probe, MJ FuzzWatch, the benches) lay out for 466x466. Port them when a second watch gets measured.
+- MJ Probe scales its layout to the watch, but its test shapes and MJ FuzzWatch's text are placed for 466x466. Check them on the watch's own screen size before you measure one.
 
 ## Drawing performance
 
 - [WATCH-PERF.md](../../../WATCH-PERF.md) is what the fenix 9 Pro measured, and the techniques under test. Read it before suggesting a drawing technique, and update it when a probe run settles one.
 - Every figure there, in README.md and in `docs/` names its firmware. A newer result replaces the old figure.
-- After a refit, `test/timing-docs.test.ts` fails until both name the new firmware and build. Check their figures against the profile before you change those lines.
+- After a refit, run `bun tools/docs.ts` to rewrite the measured tables. `test/timing-docs.test.ts` then fails until the hand-written pages name the new firmware and build. Check their figures against the profile before you change those lines.
 - [perf.md](../../../skills/monkeyjump/perf.md) has the loop for speeding up an app. If a finding is wrong for this watch, fix the detector in `src/sim/findings.ts` with a test.

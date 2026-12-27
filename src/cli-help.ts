@@ -197,7 +197,7 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
   },
   "replay": {
     group: "Simulate", summary: "Replay a web report or voice recording and run steps there",
-    usage: "mj replay <report.zip|recording> [script] [--json] [--quiet] [--full]",
+    usage: "mj replay <report.zip|recording> [script] [--app dir] [--at 3s] [--voice 3:42] [--draws] [--json] [--quiet] [--full]",
     details: `  --app <dir|prg> [--build]                    give the same inputs to this build, to check a fix
   --at 3s                                      stop there instead of at the end
   --voice 3:42                                 stop where the game was at that time in the voice.
@@ -480,8 +480,10 @@ For speed, --from PART skips earlier parts.`,
     group: "Reference", summary: "Drive inputs, inspect state and check results",
     usage: "mj run <app.prg|dir> \"step; step\"",
     details: `Separate steps with a semicolon or newline.
-  wait 2s | press enter|up|down|back|light [ms] | hold up 1s | tap X Y | swipe left
-  drag X0 Y0 X1 Y1 [ms] | tilt AX AY AZ | heading RAD | replay file.csv
+  wait 2s | press enter|up|down|back|light [ms] | tap X Y | swipe left|right|up|down
+  hold up 1s                      hold a button down; holding UP opens the menu
+  drag X0 Y0 X1 Y1 [X2 Y2 …] [ms] | tilt AX AY AZ | heading RAD
+  replay accel.csv                rows of t_ms,ax,ay,az[,heading]
   menu | select LABEL | type TEXT | state KEY VALUE | phone on|off
   frames N | until /regex/ [10s] | shot out.png | perf | log | storage | relaunch [1s] | suspend [5s]
   storage KEY | storage set KEY JSON | storage delete KEY
@@ -504,6 +506,7 @@ the app's other processes (each loads only the code marked for it, in its own me
   close | open [1s]               leave the app (onHide, onStop) and stay out; launch it again
   notifications                   what the app showed with Notifications, and its wake requests
   notification select LABEL | notification dismiss
+  notification open               its default action: a closed app starts with the notification's data
 
 debugging steps (paths: app, view, delegate, $ for globals, or a module name,
 then .field and [index], e.g. view.mScore, $.gTrace, Util.bump):

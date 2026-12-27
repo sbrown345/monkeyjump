@@ -12,7 +12,7 @@ import { applyBoost, parseBoost, type Boost } from "./boost.ts";
 import type { FontSpec } from "../gfx/font.ts";
 import type { Packing } from "./resources.ts";
 
-// The only watch measured so far. A fork may change DEFAULT_DEVICE, but not whose costs others borrow.
+// A fork may change DEFAULT_DEVICE, but not whose costs others borrow.
 export const MEASURED_DEVICE = "fenix9pro51mm";
 export const DEFAULT_DEVICE: string = MEASURED_DEVICE;
 

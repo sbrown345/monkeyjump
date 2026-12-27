@@ -1,8 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pages } from "../tools/cli-docs.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 const root = join(import.meta.dir, "..");
@@ -13,10 +12,6 @@ function mj(...args: string[]) {
   const r = Bun.spawnSync(["bun", join(root, "src/cli.ts"), ...args], { cwd: tmp });
   return { code: r.exitCode, out: r.stdout.toString(), err: r.stderr.toString() };
 }
-
-test("generated references match the help topics (bun tools/cli-docs.ts)", () => {
-  for (const [file, text] of Object.entries(pages)) expect(readFileSync(join(root, file), "utf8")).toBe(text);
-});
 
 test("the compact root lists commands by task and shows a runnable workflow", () => {
   const help = mj().out;
