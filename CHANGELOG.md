@@ -12,6 +12,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 - **Catch enum values that aren't what they look like.** In `enum { A = SIX * 4, B }`, Garmin's compiler makes `B` 0. `mj build` now warns about it. [Commands](docs/commands.md)
 - **Pages keep their place.** Reload a web page and the app carries on from where it was.
 - **Answer an app's yes/no questions.** `select yes` or `select no` in a script answers a `WatchUi.Confirmation`, and so do the buttons and a tap. [Scripting](docs/scripting.md)
+- **Update:** after `System.exit()` an app gets only `onStop`, as in Garmin's simulator, and no longer `onHide`. If it saves in `onHide`, save in `onStop` too. [The view lifecycle](docs/accuracy.md#the-view-lifecycle)
 - **Update:** a quote that never closes in a script is now an error, since it used to hide the steps after it. Write a lone quote as `\"`. [Scripting](docs/scripting.md)
 
 ## 2026-12-26

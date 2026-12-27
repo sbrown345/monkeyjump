@@ -159,10 +159,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       set("solarIntensity", null);
       return o;
     },
-    exit: () => {
-      sim.schedule(sim.now(), "exit", () => sim.stopApp());
-      throw new VmError("Exit", "System.exit()");
-    },
+    exit: () => sim.exitApp("System.exit()"),
     exitTo: () => {
       sim.schedule(sim.now(), "exit", () => sim.stopApp());
       return null;

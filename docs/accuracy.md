@@ -67,6 +67,7 @@ As MJ Life measured it on the watch (`src/sim/sim.ts`, `runTransitions`):
 - **Covered before it was shown:** such a view gets its `onLayout` when the view above it is popped.
 - **Asked for while showing:** `requestUpdate` in the `onHide`, `onLayout`, `onShow` or first `onUpdate` of a transition adds a third `onUpdate`. The first `onUpdate` case is from Garmin's simulator only. So is `requestUpdate` in the same callback as the `pushView`: it gave a third in 11 of 30 runs there, a race, and mj always gives two.
 - **A transition inside a transition:** the watch and Garmin's simulator differ, see the table above.
+- **After `System.exit()`** the app gets `onStop` and nothing else: no timer that was due, no view change it had asked for, and no `onHide` for the view on screen. That is Garmin's simulator (SDK 9.3); the watch isn't measured.
 - **An app's first view** gets one `onUpdate` on the watch. Garmin's simulator gives it two.
 
 ### Other people's apps

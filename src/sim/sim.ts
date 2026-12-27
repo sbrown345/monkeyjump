@@ -223,6 +223,7 @@ export class Simulator implements SimHost {
   frameCount = 0;
   app: MObj | null = null;
   views: { view: MObj; delegate: MObj | null; loop?: MObj; loopDelegate?: MObj | null; laidOut?: boolean }[] = [];
+  private exiting = false;
   exited = false;
   crash: CrashInfo | null = null;
   log: LogLine[] = [];
@@ -664,7 +665,7 @@ export class Simulator implements SimHost {
 
   // Run app code as one device callback: account its time and catch crashes.
   callback(label: string, f: () => Value): Value {
-    if (this.crash || this.exited) return null;
+    if (this.crash || this.exited || this.exiting) return null;
     const nested = this.cbActive;
     if (!nested) {
       this.cbActive = true;
@@ -887,6 +888,7 @@ export class Simulator implements SimHost {
     if (!this.app) return;
     if (this.process === "app") this.sys.momentFreeSinceStart = true;
     this.callback("onStart", () => this.invoke(this.app!, "onStart", [this.launchState]));
+    if (this.exiting) return;
     if (this.process === "background") {
       this.serviceStartUs = this.clock;
       // Under an app, runBackground holds the service to its 30 s; alone, this does.
@@ -900,6 +902,7 @@ export class Simulator implements SimHost {
         });
       }
       const sd = this.callback("getServiceDelegate", () => this.invoke(this.app!, "getServiceDelegate", []));
+      if (this.exiting) return;
       const delegate = Array.isArray(sd) ? sd[0] : null;
       if (!(delegate instanceof MObj)) return this.badReturn("getServiceDelegate() must return [delegate]", "getServiceDelegate");
       this.service = delegate;
@@ -910,7 +913,7 @@ export class Simulator implements SimHost {
     if (this.process === "app") this.deliverBackgroundData();
     const entry = this.process === "glance" ? "getGlanceView" : "getInitialView";
     const iv = this.callback(entry, () => this.invoke(this.app!, entry, []));
-    if (this.crash) return;
+    if (this.crash || this.exiting) return;
     // getGlanceView's docs: null gives the default glance, the app's name. mj draws none.
     if (this.process === "glance" && iv === null) {
       this.warn("api", "getGlanceView() returned null: the watch shows its default glance (the app's name), which mj doesn't draw");
@@ -1152,8 +1155,12 @@ export class Simulator implements SimHost {
   exitBackground(data: unknown): never {
     this.backgroundExit = { data };
     this.serviceEndedUs = this.clock - this.serviceStartUs;
-    this.schedule(this.now(), "exit", () => this.stopApp());
-    throw new VmError("Exit", "Background.exit()");
+    return this.exitApp("Background.exit()");
+  }
+
+  exitApp(by: string): never {
+    this.exiting = true;
+    throw new VmError("Exit", by);
   }
 
   private deliverBackgroundData() {
@@ -1364,7 +1371,10 @@ export class Simulator implements SimHost {
   // Leaving with BACK on the fenix 9 Pro: onHide, then onStop (MJ Hold, probe build f51d88cf3d).
   stopApp() {
     if (this.exited) return;
-    this.hideShown();
+    // Garmin's simulator gives the view no onHide after System.exit().
+    if (this.exiting) this.shown = null;
+    else this.hideShown();
+    this.exiting = false;
     if (this.app) this.callback("onStop", () => this.invoke(this.app!, "onStop", [null]));
     this.exited = true;
     this.saveStorage();
@@ -1601,6 +1611,10 @@ export class Simulator implements SimHost {
     if (this.exited && !this.crash && this.process === "app" && !stop?.()) this.runClosed(untilUs);
     let guard = 0;
     while (!this.crash && !this.exited) {
+      if (this.exiting) {
+        this.stopApp();
+        break;
+      }
       if (stop?.()) break;
       if (++guard > 5_000_000) throw new Error("event loop guard");
       let next: { at: number; kind: "timer" | "event"; i: number } | null = null;

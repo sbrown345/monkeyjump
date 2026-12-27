@@ -57,3 +57,9 @@ test("a view that a timer switches to while another app covers this one is shown
   covered.sim.runFor(3000);
   expect(covered.sim.log.at(-1)!.text).toBe("switch");
 }, 60_000);
+
+test("System.exit() ends the app from any callback: only onStop runs after it, as in Garmin's simulator", () => {
+  const whole = ["initialize", "onStart", "getInitialView", "A onLayout", "A onShow", "A onUpdate"];
+  for (const [i, from] of whole.entries()) expect(said(`exit in ${from}`, "wait 1s")).toEqual([...whole.slice(0, i + 1), "onStop"]);
+  expect(said("exit after push", "wait 2s")).toEqual([...whole, "exit", "onStop"]);
+}, 60_000);

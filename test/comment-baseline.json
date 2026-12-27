@@ -264,7 +264,7 @@
     "src/sim/resources.ts": 12,
     "src/sim/saved-state.ts": 8,
     "src/sim/settings.ts": 1,
-    "src/sim/sim.ts": 99,
+    "src/sim/sim.ts": 100,
     "src/sim/snapshot.ts": 4,
     "src/sim/sound.ts": 3,
     "src/sim/watch.ts": 2,
