@@ -434,8 +434,8 @@ export class Raster {
     if (!p.tex) return p.color;
     const t = p.tex;
     const w = t.bmp.w, h = t.bmp.h;
-    let u = (x - bx - t.ox) % w;
-    let v = (y - by - t.oy) % h;
+    let u = (x - bx + t.ox) % w;
+    let v = (y - by + t.oy) % h;
     if (u < 0) u += w;
     if (v < 0) v += h;
     return t.bmp.px[(v | 0) * w + (u | 0)]!;

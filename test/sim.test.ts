@@ -31,7 +31,7 @@ import { probeSuite } from "../src/probe/suites.ts";
 import { codeRows } from "../src/sim/prof.ts";
 import { captureProfile, readProfile } from "../src/tools/prof.ts";
 import { OP, OP_GETFIELDK_PRIM, VM } from "../src/vm/vm.ts";
-import { type Fn, MMethod, MObj } from "../src/vm/values.ts";
+import { type Fn, MDict, MMethod, MObj, type Value } from "../src/vm/values.ts";
 import { sharedPrg, type SharedApp } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -1477,6 +1477,45 @@ describe("outlines thinner than twice the pen", () => {
       expect(pixels(pen, "drawEllipse", [30, 30, rx, ry]), `pen ${pen}, ${rx}x${ry}`).toEqual(whole);
       if (rx === ry) expect(pixels(pen, "drawCircle", [30, 30, rx])).toEqual(whole);
     }
+  });
+});
+
+describe("textures, palettes and the Dc's settings", () => {
+  const { sim } = new Session(prgOf("aa"), { logFile: false });
+  const [red, green, blue] = [0xff0000, 0x00ff00, 0x0000ff];
+  const make = (cls: string, options: Record<string, Value>) => {
+    const object = sim.vm.newObject(sim.vm.nativeClass(`Toybox.Graphics.${cls}`)), dict = new MDict();
+    for (const [key, value] of Object.entries(options)) dict.put(sim.vm.sym(sim.vm.idOf(key)), value);
+    sim.invoke(object, "initialize", [dict]);
+    return object;
+  };
+  const buffer = (width: number, height: number, palette: number[] | null = null) => make("BufferedBitmap", { width, height, palette });
+  const dcOf = (bitmap: Value) => sim.invoke(bitmap, "getDc", []);
+  const screenDc = () => {
+    const canvas = new Canvas(60, 60, false);
+    return { dc: new DcState(sim, canvas, true).obj(), at: (x: number, y: number) => canvas.get(x, y) & 0xffffff };
+  };
+  const paint = (dc: Value, color: number, ...rect: number[]) => {
+    sim.invoke(dc, "setColor", [color, color]);
+    sim.invoke(dc, "fillRectangle", rect);
+  };
+  const stripes = () => {
+    const bitmap = buffer(8, 8);
+    paint(dcOf(bitmap), blue, 0, 0, 8, 8);
+    paint(dcOf(bitmap), red, 2, 0, 1, 8);
+    return bitmap;
+  };
+
+  test("a texture's offset moves it the same way with and without anti-aliasing", () => {
+    const { dc, at } = screenDc();
+    sim.invoke(dc, "setFill", [make("BitmapTexture", { bitmap: stripes(), offsetX: 2 })]);
+    const redColumns = (antiAlias: boolean, y: number) => {
+      sim.invoke(dc, "setAntiAlias", [antiAlias]);
+      sim.invoke(dc, "fillPolygon", [[[10, y], [26, y], [26, y + 16], [10, y + 16]]]);
+      return Array.from({ length: 16 }, (_, x) => x).filter((x) => at(10 + x, y + 5) === red);
+    };
+    expect(redColumns(false, 10)).toEqual([0, 8]);
+    expect(redColumns(true, 30)).toEqual([0, 8]);
   });
 });
 
