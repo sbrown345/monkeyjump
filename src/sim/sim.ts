@@ -2047,11 +2047,10 @@ export class Simulator implements SimHost {
   }
 
   private deliverSensorBatch() {
-    const l = this.sensor.listener!;
+    const l = this.sensor.listener!, t0 = l.next - l.period;
     l.next += l.period;
     const n = Math.max(1, Math.round((l.rate * l.period) / 1e6));
     const xs: Value[] = [], ys: Value[] = [], zs: Value[] = [];
-    const t0 = this.clock - l.period;
     for (let i = 0; i < n; i++) {
       const a = this.accelAt(t0 + (i * l.period) / n);
       xs.push(a[0]);
@@ -2091,7 +2090,7 @@ export class Simulator implements SimHost {
   }
 
   tiltTo(accel: [number, number, number]) {
-    const { moves, listener } = this.sensor, batchFrom = this.clock - (listener?.period ?? 0);
+    const { moves, listener } = this.sensor, batchFrom = Math.min(this.clock, listener?.next ?? this.clock) - (listener?.period ?? 0);
     this.sensor.moves = [...moves.slice(Math.max(0, moves.findLastIndex((m) => m.atUs <= batchFrom))), { atUs: this.clock, accel }];
     this.sensor.replay = null;
   }

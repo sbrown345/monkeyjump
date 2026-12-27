@@ -44,6 +44,13 @@ class ReadingsView extends WatchUi.View {
         for (var s = it.next(); s != null; s = it.next()) { line += s.data + " "; }
         System.println(line);
     }
+    function listen() as Void { Sensor.registerSensorDataListener(method(:onBatch), {:period => 1, :accelerometer => {:enabled => true, :sampleRate => 25}}); }
+    function onBatch(data as Sensor.SensorData) as Void {
+        var x = (data.accelerometerData as Sensor.AccelerometerData).x as Array<Number>;
+        System.println(x[0] + " " + x[x.size() - 1]);
+        if (x[0] < 100) { busy(); }
+    }
+    function busy() as Void { for (var i = 0; i < 16; i++) { Sensor.getInfo(); } }
     function press() as Void {}
 }
 `);
@@ -75,6 +82,29 @@ test("a Duration as SensorHistory's :period gives the samples no older than it",
   const s = new Session(sensorPrg, { logFile: false }).start();
   s.run("state history.heartRate 150,140,130,120,110; call view.history 240 0; call view.history 239 0; call view.history 240 1; call view.history 0 0; call view.history 86400 0");
   expect(s.sim.log.map((l) => l.text.trim())).toEqual(["150 140 130", "150 140", "130 140 150", "150", "150 140 130 120 110"]);
+});
+
+test("accelerometer batches carry on from each other after a callback longer than one of them", () => {
+  const ramp = join(tmp, "ramp.csv");
+  writeFileSync(ramp, Array.from({ length: 400 }, (_, i) => `${i * 20},${i * 20},0,0`).join("\n"));
+  const s = new Session(sensorPrg, { logFile: false }).start();
+  s.run(`replay ${ramp}; call view.listen; wait 5s`);
+  const batches = s.sim.log.map((l) => l.text.split(" ").map(Number)), first = batches[0]![0]!;
+  expect(s.sim.log[1]!.ms - s.sim.log[0]!.ms).toBeGreaterThan(1200);
+  expect(batches.length).toBeGreaterThan(3);
+  expect(batches).toEqual(batches.map((_, i) => [first + i * 1000, first + i * 1000 + 960]));
+});
+
+test("a tilt after a long callback leaves the batch still due as it was", () => {
+  const s = new Session(sensorPrg, { logFile: false }).start();
+  s.sim.tiltTo([150, 0, 0]);
+  s.run("call view.listen; wait 1100ms");
+  s.sim.tiltTo([250, 0, 0]);
+  s.run("wait 800ms; call view.busy");
+  expect(s.sim.clock).toBeGreaterThan(s.sim.sensor.listener!.next);
+  s.sim.tiltTo([500, 0, 0]);
+  s.run("wait 1s");
+  expect(s.sim.log[1]!.text).toBe("150 250");
 });
 
 test("a SimpleDataField draws its label and what compute() returned", async () => {
