@@ -252,6 +252,11 @@ export function installCommunications(vm: VM, sim: Simulator) {
   const oauth = sim.keep({ cb: null as Value });
   const companion = sim.keep({ cb: null as Value, waiting: [] as Value[] });
   sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauth.cb, companion.cb, sim.lte?.onUpdate ?? null]);
+  const lostWithPhone = (what: string) => {
+    if (sim.phone) return false;
+    sim.warn("web", `${what} was on its way when the phone disconnected, so it is lost`);
+    return true;
+  };
   // The watch keeps messages that no callback has asked for yet.
   const deliverMessage = (data: Value) => {
     const msg = vm.newObject(vm.nativeClass("Toybox.Communications.PhoneAppMessage"));
@@ -266,6 +271,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
     if (!sim.hasPermission("Communications")) throw new Error("this app doesn't have the Communications permission, so a phone app can't send it messages");
     const data = jsonToMonkey(parseJson(json), "classic");
     sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, json.length, 0) / 2, "phone message", () => {
+      if (lostWithPhone("a message from the phone app")) return;
       if (companion.cb === null) companion.waiting.push(data);
       else deliverMessage(data);
     }, data);
@@ -587,7 +593,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
       }
       const keys = a[4];
       sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "oauth", () => {
-        if (oauth.cb === null) return;
+        if (lostWithPhone("the answer to makeOAuthRequest") || oauth.cb === null) return;
         const data = new MDict();
         if (keys instanceof MDict) for (const [from, to] of keys.entries()) {
           const v = answer[paramText(from)];
@@ -628,8 +634,9 @@ export function installCommunications(vm: VM, sim: Simulator) {
       record("transmit", "", 0, 0, "phone");
       const text = messageJson(a[0] ?? null);
       sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "transmit", () => {
-        sim.onTransmit?.(text);
-        if (listener instanceof MObj) sim.callback("onComplete", () => sim.invoke(listener, "onComplete", []));
+        const heard = sim.phone ? "onComplete" : "onError";
+        if (sim.phone) sim.onTransmit?.(text);
+        if (listener instanceof MObj) sim.callback(heard, () => sim.invoke(listener, heard, []));
       }, listener);
       return null;
     },

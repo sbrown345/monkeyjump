@@ -136,6 +136,11 @@ import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
 import Toybox.WatchUi;
+class Sent extends Communications.ConnectionListener {
+    function initialize() { ConnectionListener.initialize(); }
+    function onComplete() as Void { System.println("sent"); }
+    function onError() as Void { System.println("failed"); }
+}
 class TalkView extends WatchUi.View {
     function initialize() { View.initialize(); }
     function fractions() as Void { Communications.makeWebRequest("https://talk.test/fractions", null, {}, method(:onFractions)); }
@@ -149,6 +154,14 @@ class TalkView extends WatchUi.View {
         System.println("heard " + msg.data);
         Communications.registerForPhoneAppMessages(null);
     }
+    function send() as Void { Communications.transmit("hi", null, new Sent()); }
+    function hearAll() as Void { Communications.registerForPhoneAppMessages(method(:onMessage)); }
+    function onMessage(msg as Communications.PhoneAppMessage) as Void { System.println("heard " + msg.data); }
+    function signIn() as Void {
+        Communications.registerForOAuthMessages(method(:onSignIn));
+        Communications.makeOAuthRequest("https://talk.test/in", {}, "https://talk.test/done", Communications.OAUTH_RESULT_TYPE_URL, {"code" => "code"});
+    }
+    function onSignIn(msg as Communications.OAuthMessage) as Void { System.println("signed in"); }
     function press() as Void {}
 }
 `);
@@ -174,6 +187,19 @@ class TalkView extends WatchUi.View {
   test("a message waits when the one before it made the app stop listening", () => {
     expect(talk("message 1; message 2; wait 2s; call view.hearOne; wait 1s").said).toEqual(["heard 1"]);
     expect(talk("message 1; message 2; wait 2s; call view.hearOne; wait 1s; message 3; wait 2s; call view.hearOne; wait 1s; call view.hearOne; wait 1s").said).toEqual(["heard 1", "heard 2", "heard 3"]);
+  });
+
+  test("phone off loses what is on its way to the phone or from it", () => {
+    const sending = talk("call view.send; phone off; wait 3s");
+    expect(sending.said).toEqual(["failed"]);
+    expect(sending.sent).toEqual([]);
+    expect(talk("call view.send; wait 3s; phone off; wait 3s").said).toEqual(["sent"]);
+    const hearing = talk("call view.hearAll; message 1; phone off; wait 3s; phone on; message 2; wait 3s");
+    expect(hearing.said).toEqual(["heard 2"]);
+    expect(hearing.s.sim.warnings.some((w) => w.text.includes("lost"))).toBe(true);
+    const phone = { routes: [], oauth: { code: "abc" } };
+    expect(talk("call view.signIn; phone off; wait 3s", { phone }).said).toEqual([]);
+    expect(talk("call view.signIn; wait 3s", { phone }).said).toEqual(["signed in"]);
   });
 });
 

@@ -142,7 +142,7 @@ mj run app --lte                      # no phone: the watch's own LTE modem, rea
 mj run app --lte --web routes.json    # over LTE, the file first, the network for the rest
 ```
 
-In a script, `phone off` takes the phone away mid-run and `phone on` brings it back, as when its Bluetooth drops: `System.getDeviceSettings().phoneConnected` follows, nothing tells the app, and a request still on its way fails with -104. Each request prints a `web` line (method, URL, code, bytes, where the answer came from), goes on the timeline as a `web` entry and into `--json`'s `web` list.
+In a script, `phone off` takes the phone away mid-run and `phone on` brings it back, as when its Bluetooth drops: `System.getDeviceSettings().phoneConnected` follows, nothing tells the app, a request still on its way fails with -104, a `transmit` on its way calls `onError`, and a message on its way from the phone app is lost. Each request prints a `web` line (method, URL, code, bytes, where the answer came from), goes on the timeline as a `web` entry and into `--json`'s `web` list.
 
 A routes file is a list of routes, or an object with `routes` and `oauth` (`live` and `allowHttp` are CLI flags only: `--phone`, `--lte`, `--allow-http`):
 
