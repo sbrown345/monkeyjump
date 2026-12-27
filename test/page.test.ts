@@ -115,6 +115,17 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.until("the clip to stop", () => tab.run<boolean>(`document.querySelector("#record").ariaPressed === "false"`));
   });
 
+  test.concurrent("a second watch can't open while the browser asks for the microphone", async () => {
+    const tab = await browser.tab(serve.server.url.href, `const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices); navigator.mediaDevices.getUserMedia = async (what) => { await new Promise((done) => { window.allow = done; }); return ask(what); };`);
+    await tab.click("#voice");
+    await tab.until("the question", () => tab.run<boolean>(`!!window.allow`));
+    await tab.click("#second");
+    expect(await tab.note()).toContain("microphone");
+    await tab.run(`allow()`);
+    await tab.until("the recording", () => tab.run<boolean>(`document.querySelector("#voice").ariaPressed === "true"`));
+    expect(await tab.lit()).toHaveLength(1);
+  });
+
   test.concurrent("a watch reloaded while tilted lies flat again, as the page shows it", async () => {
     const tab = await browser.tab(url("plain")), lies = () => tab.log.findLast((line) => line.startsWith("accel"));
     await tab.key("keyDown", "d", "KeyD");

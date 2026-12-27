@@ -186,6 +186,7 @@ let tickedAt = performance.now();
 let ticking = 0;
 let agentPlays = false;
 let voice: VoiceRecording | null = null;
+let asksForMicrophone = false;
 const voiceButton = MJ_SERVE_TOKEN ? makeVoiceButton() : null;
 const companion = info.companion === undefined ? null : await openCompanion(info.companion);
 const place = info.debug?.tests?.run ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
@@ -505,6 +506,7 @@ function showSeats() {
 function toggleSecond() {
   if (deck.replaying) return;
   if (voice) return tell("Stop recording your voice first.");
+  if (asksForMicrophone) return tell("Answer the browser's question about the microphone first.");
   const [first, other] = seats;
   if (clip) void film();
   if (other) {
@@ -741,7 +743,7 @@ async function talk() {
   if (voice) return voice.stop();
   if (seats.length > 1) return tell("Close the second watch first. A voice recording follows one watch.");
   if (tooLong(deck.tape, deck.now)) return tell("The app has been open too long to play again. Restart it, then record.");
-  voiceButton!.disabled = true;
+  voiceButton!.disabled = asksForMicrophone = true;
   try {
     voice = await VoiceRecording.start({
       app: info.title, device: profile.id,
@@ -753,7 +755,7 @@ async function talk() {
     nextTick();
   } catch (e) {
     tell(`Your voice can't be recorded. ${e instanceof Error ? e.message : String(e)}`);
-  } finally { voiceButton!.disabled = false; }
+  } finally { voiceButton!.disabled = asksForMicrophone = false; }
 }
 
 async function keepVoice() {
