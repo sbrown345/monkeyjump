@@ -61,7 +61,7 @@ test("playing at any pace shows the same frames, and never runs ahead of the clo
 });
 
 test("--demo refuses what it can't record, before it runs", () => {
-  for (const step of ["relaunch", "restore start", "2: press enter", "storage set level 3", "phone off", "replay move.csv"]) expect(() => checkDemoScript(`wait 1s; ${step}`)).toThrow("--demo");
+  for (const step of ["relaunch", "glance out/g.png", "restore start", "2: press enter", "storage set level 3", "phone off", "replay move.csv"]) expect(() => checkDemoScript(`wait 1s; ${step}`)).toThrow("--demo");
   checkDemoScript("wait 1s; storage level; inspect view; until /ready/ 3s");
   const out = join(tmp, "no.zip");
   for (const [args, message] of [[["--demo", out, "--boost", "2"], "--boost"], [["--demo", "out.mp4"], ".zip"], [["--demo", out, "--peer", prg], "--peer"], [["--demo", out, "--phone"], "--web routes.json"]] as const) {

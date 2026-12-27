@@ -14,7 +14,7 @@ import { Deck, tooLong } from "../web/tape.ts";
 
 const MARK_EVERY_US = 500_000;
 const RANDOM_SEED = 12345;
-const NOT_ON_THE_TAPE = new Set(["relaunch", "open", "restore", "notification", "phone", "replay", "storage"]);
+const NOT_ON_THE_TAPE = new Set(["relaunch", "open", "glance", "restore", "notification", "phone", "replay", "storage"]);
 
 export interface DemoOptions extends Pick<SimOptions, "deviceId" | "ciq" | "storage" | "watch" | "mic"> {
   title: string;

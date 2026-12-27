@@ -14,6 +14,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 - **Answer an app's yes/no questions.** `select yes` or `select no` in a script answers a `WatchUi.Confirmation`, and so do the buttons and a tap. [Scripting](docs/scripting.md)
 - **Update:** after `System.exit()` an app gets only `onStop`, as in Garmin's simulator, and no longer `onHide`. If it saves in `onHide`, save in `onStop` too. [The view lifecycle](docs/accuracy.md#the-view-lifecycle)
 - **Update:** a quote that never closes in a script is now an error, since it used to hide the steps after it. Write a lone quote as `\"`. [Scripting](docs/scripting.md)
+- **Update:** `mj run --demo` now refuses a script with a `glance` step, since the saved run didn't match what played. Run `glance` without `--demo`. [Watch a recording](docs/web.md#watch-a-recording-mj-play)
 
 ## 2026-12-26
 

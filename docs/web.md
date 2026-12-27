@@ -112,7 +112,7 @@ Open the link it prints. Play, pause, change the speed or drag to any moment (`S
 
 A page written to a file needs no server and reaches no network. Its comments stay in that browser until you press **Copy the comments**, and a voice-over is downloaded as a zip.
 
-`--demo` works with `mj run`. It can't record `relaunch`, `restore`, a second watch, an answered notification or live network replies (`--phone`) yet, and says so before it runs. Give the app its web replies with `--web`. It draws Garmin's own fonts as Roboto, as `mj web` does. `--garmin-fonts` keeps them, for a file you don't publish. If a page's screen differs from the recording, it says from when. After you jump, a sound that had already started stays silent until the app's next one.
+`--demo` works with `mj run`. It can't record `relaunch`, `restore`, `glance`, a second watch, an answered notification or live network replies (`--phone`) yet, and says so before it runs. Give the app its web replies with `--web`. It draws Garmin's own fonts as Roboto, as `mj web` does. `--garmin-fonts` keeps them, for a file you don't publish. If a page's screen differs from the recording, it says from when. After you jump, a sound that had already started stays silent until the app's next one.
 
 **A recording holds the app and everything that was typed or saved in it.** Send it only to someone you'd give those to.
 
