@@ -439,7 +439,11 @@ export function parseValues(vm: VM, text: string): Value[] {
     if ((m = /^(-?\d+(\.\d+)?(e[+-]?\d+)?)([ld])?(?![\w.])/i.exec(rest))) {
       p += m[0].length;
       const suffix = m[4]?.toLowerCase();
-      if (suffix === "l") return new MLong(BigInt(Math.trunc(Number(m[1]))));
+      if (suffix === "l") {
+        const n = BigInt(m[2] || m[3] ? Math.trunc(Number(m[1])) : m[1]!);
+        if (BigInt.asIntN(64, n) !== n) throw new Error(`${m[1]} doesn't fit a Long`);
+        return new MLong(n);
+      }
       if (suffix === "d") return new MDouble(Number(m[1]));
       if (m[2] || m[3]) return new MFloat(Math.fround(Number(m[1])));
       const n = Number(m[1]);

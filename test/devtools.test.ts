@@ -104,6 +104,7 @@ test("a value is read as Monkey C would work it out", () => {
   expect(evaluate(sim, "view.frames = n * 6", scope)).toBe(42);
   expect(evaluate(sim, "view.frames", scope)).toBe(42);
   expect(pathTo(sim, "nowhere")).toBeUndefined();
+  expect(evaluate(sim, "view.frames = 9007199254740993l", scope)).toEqual(new MLong(9007199254740993n));
 });
 
 test("the page carries what mj lint finds, with places its own files can open", () => {

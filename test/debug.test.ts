@@ -200,6 +200,12 @@ test("set changes what the app saved, under the key the app reads", () => {
   expect(() => s.step('set storage["k"] [:frames]')).toThrow("can't be saved");
 }, 60_000);
 
+test("a Long typed in full keeps every digit", () => {
+  const s = basic();
+  expect(s.step("set view.lastKey [9007199254740993l, -9223372036854775808l, 7l]")).toEqual({ set: "view.lastKey = [9007199254740993l, -9223372036854775808l, 7l]" });
+  expect(() => s.step("set view.lastKey 9223372036854775808l")).toThrow("doesn't fit a Long");
+}, 60_000);
+
 test("conditions on nan and on a Number beside a Float agree with the app's own operators", () => {
   const s = basic(), view = s.sim.views[0]!.view as MObj, held = (x: Value) => view.f.set(s.sim.vm.idOf("frames"), x);
   const holding = (value: string) => ["==", "!=", "<", "<=", ">", ">="].filter((op) => pathCondition(s.sim, `view.frames ${op} ${value}`)!());
