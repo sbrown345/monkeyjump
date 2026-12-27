@@ -73,6 +73,18 @@ test("a page's recording replays exactly, with its frame times on the tape", () 
   expect([again.now, values(deck, again)]).toEqual([deck.now, []]);
 });
 
+test("a computer that pauses the page in the middle of a replay doesn't change where it ends", () => {
+  const deck = open(livePage("quick")), { now } = performance;
+  playWithKeys(deck);
+  let pausedMs = 0;
+  performance.now = () => now.call(performance) + (pausedMs += 100);
+  try {
+    const again = replayed("quick", deck.tape, deck.now);
+    expect(again.marks.every((m) => m.same)).toBe(true);
+    expect(again.now).toEqual(deck.now);
+  } finally { performance.now = now; }
+});
+
 test("a new build carries on from the same place, and its own recording replays exactly, twice over", () => {
   const deck = open(livePage("quick"));
   playWithKeys(deck);

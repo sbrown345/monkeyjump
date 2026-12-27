@@ -312,7 +312,8 @@ export class Deck {
       const beforeTicks = sim.ticks, beforeClock = sim.clock, untilUs = Math.min(clockUs, playedToUs());
       if (untilUs < clockUs && sim.clock >= untilUs) { yield sim.clock / last; continue; }
       const slice = performance.now() + SLICE_MS;
-      sim.runUntil(untilUs, () => there() || performance.now() > slice);
+      let moved = false;
+      sim.runUntil(untilUs, () => there() || (moved && performance.now() > slice) || !(moved = true));
       yield Math.min(1, sim.clock / (last || 1));
       if (untilUs === clockUs && sim.ticks === beforeTicks && sim.clock === beforeClock) break;
     }
