@@ -2,10 +2,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expandGridLines, fitAudioWarmth, fitCosts, parseProbeLog } from "../src/probe/fit.ts";
+import { expandGridLines, fitAudioWarmth, fitCosts, type LoopResult, parseProbeLog } from "../src/probe/fit.ts";
 import { GRID_CASE_NAMES } from "../src/probe/suites.ts";
 import { holdTimeline } from "../src/lab/lab.ts";
 import { fitPool, readPool } from "../src/lab/pool.ts";
+import { savedRun } from "../src/tools/probe.ts";
 import { ciqHome, DEFAULT_DEVICE, installedDevices, loadProfile } from "../src/sim/profile.ts";
 
 const run = (fw: string, build: string, ms: number) =>
@@ -145,6 +146,18 @@ test("the price of custom-font text agrees with the watch's own loops", () => {
     const watch = raw.loops.find((l) => l.name === `Dc.font.${name}`)!.usPerUnit;
     expect(Math.abs((us + perChar! * glyphs + line * (lines - 1)) / watch - 1)).toBeLessThan(0.12);
   }
+});
+
+test("a run that stopped early replaces only what it measured", () => {
+  const prof = loadProfile(DEFAULT_DEVICE);
+  const saved = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.json`), "utf8"));
+  const [first, ...others] = saved.raw.loops as LoopResult[];
+  const log = parseProbeLog(`#I start 700 steps, DUR 60, build abc\n#P ${first!.name} 1000 60\n#Q lang en\n`);
+  const { facts, raw } = savedRun(saved, log, fitCosts(log, new Map(), { screenPx: prof.width * prof.height }).facts);
+  expect(raw.loops).toEqual([log.loops[0]!, ...others]);
+  expect(raw.once).toEqual({ ...saved.raw.once, lang: ["en"] });
+  expect(raw.async).toEqual(saved.raw.async);
+  expect(facts).toEqual({ ...saved.facts, lang: "en", crashed: [] });
 });
 
 describe("reading a watch's logs into its profile", () => {

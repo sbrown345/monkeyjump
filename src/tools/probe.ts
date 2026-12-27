@@ -239,6 +239,14 @@ function refuseOtherWatch(logPath: string, log: ProbeLog, device: string) {
   if (other !== device) throw new Error(`${logPath} is from ${other === ranOn ? `a ${other}` : `MJ Probe built for the ${other}`}, not the ${device}: nothing was written. Read it with --device ${other}`);
 }
 
+type Saved = { facts?: Record<string, unknown>; raw?: Partial<Pick<ProbeLog, "loops" | "once" | "async">> };
+export function savedRun(prev: Saved, log: Pick<ProbeLog, "loops" | "once" | "async" | "complete">, fitted: Record<string, unknown>) {
+  if (log.complete) return { facts: { ...prev.facts, ...fitted }, raw: { loops: log.loops, once: log.once, async: log.async } };
+  const facts = { ...prev.facts, ...Object.fromEntries(Object.entries(fitted).filter(([, v]) => v !== undefined)) };
+  const loops = new Map([...(prev.raw?.loops ?? []), ...log.loops].map((l) => [l.name, l]));
+  return { facts, raw: { loops: [...loops.values()], once: { ...prev.raw?.once, ...log.once }, async: { ...prev.raw?.async, ...log.async } } };
+}
+
 function assertLogMatchesPrg(log: { info: string[] }, prg: string) {
   const ran = ranBuild(log);
   const have = buildIdOf(prg);
@@ -416,8 +424,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         costs,
         fontPx: { ...(prev.fontPx ?? {}), ...fontPx },
         limits: { ...(prev.limits ?? {}), ...limits },
-        facts: { ...(prev.facts ?? {}), ...fit.facts },
-        raw: { loops: log.loops, once: log.once, async: log.async },
+        ...savedRun(prev, log, fit.facts),
       };
       // Device settings the app sees on this watch (user settings included).
       const dev = log.once.device?.[0] ? kv(log.once.device[0]) : null;
