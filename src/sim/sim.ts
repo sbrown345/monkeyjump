@@ -2406,6 +2406,12 @@ export class Simulator implements SimHost {
     this.swiped(dir, t0 + (moves + 1) * 12_000 + 1000);
   }
 
+  // Whether a finger landing now is heard, asked again as it moves and lifts: one that touch went off under, or was off for, stays unheard.
+  private hearsFinger(): () => boolean {
+    const landedAfterOffs = this.touchEnabled ? this.timesTouchWentOff : -1;
+    return () => landedAfterOffs === this.timesTouchWentOff;
+  }
+
   private swiped(dir: SwipeDirection, atUs: number) {
     const code = { up: 0, right: 1, down: 2, left: 3 }[dir];
     const vertical = dir === "up" || dir === "down";
@@ -2433,10 +2439,10 @@ export class Simulator implements SimHost {
     if (top && isDrawnByFirmware(top.view)) return this.firmwareTouch(top, x, y);
     const landed = { x, y, us: this.clock };
     const path = [landed];
-    const offs = this.timesTouchWentOff;
+    const heard = this.hearsFinger();
     const finger = { phase: "still" as "still" | "held" | "dragging" | "lifted", at: landed, sent: landed, path, nextMoveUs: 0, zone: null as MObj | null, moveDue: false };
     const touch = (label: string, atUs: number, run: () => void) => this.scheduleTouch(atUs, label, () => {
-      if (offs === this.timesTouchWentOff) run();
+      if (heard()) run();
     }, finger);
     const click = (handler: string, type: number) => this.dispatch([[handler, [this.event("Toybox.WatchUi.ClickEvent", { coords: [finger.at.x, finger.at.y], type })]]]);
     touch(`land ${x},${y}`, this.clock, () => {
@@ -2479,7 +2485,7 @@ export class Simulator implements SimHost {
           else if (was === "held") click("onRelease", 2);
           else if (was === "still" && !this.dispatch([["onSelect", []]])) click("onTap", 0);
         });
-        if (was !== "dragging") return;
+        if (was !== "dragging" || !heard()) return;
         const from = path.find((p) => p.us >= this.clock - SWIPE_WINDOW_US) ?? finger.at;
         const dx = finger.at.x - from.x, dy = finger.at.y - from.y;
         if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
@@ -2492,7 +2498,7 @@ export class Simulator implements SimHost {
   private firmwareTouch(top: { view: MObj; delegate: MObj | null }, x: number, y: number): Finger {
     const { menu, confirmation, picker, items, focus, itemHeight } = top.view.nat as { menu?: boolean; confirmation?: boolean; picker?: unknown; items: MObj[]; focus: number; itemHeight?: number };
     const key = (code: number) => (menu ? this.menuKey(top.view, top.delegate, code) : pickerKey(this, top, code));
-    const finger = { toY: y };
+    const finger = { toY: y }, heard = this.hearsFinger();
     return {
       state: finger,
       move: (_x, movedY) => {
@@ -2500,7 +2506,7 @@ export class Simulator implements SimHost {
       },
       lift: () => {
         this.scheduleTouch(this.clock, `touch ${picker ? "picker" : "menu"}`, () => {
-          if (top !== this.views[this.views.length - 1]) return;
+          if (!heard() || top !== this.views[this.views.length - 1]) return;
           const height = this.profile.height, rowHeight = itemHeight ?? height / 5;
           const swiped = Math.abs(finger.toY - y) >= DRAG_SLOP_PX;
           if (confirmation) return swiped ? undefined : confirmationTap(this, top.delegate, x, y);

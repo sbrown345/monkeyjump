@@ -79,6 +79,8 @@ class Named extends WatchUi.View {
 class Asked extends WatchUi.BehaviorDelegate {
     function initialize() { BehaviorDelegate.initialize(); }
 
+    function onNextPage() as Boolean { say("next page"); return true; }
+
     function onSelect() as Boolean {
         say("select");
         if (isCase("bad getSize") || isCase("bad getValue")) {

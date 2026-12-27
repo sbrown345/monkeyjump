@@ -1673,6 +1673,31 @@ describe("a finger on the screen", () => {
     expect(s.sim.warnings.some((w) => w.kind === "touch")).toBe(true);
     expect(s.sim.crash).toBeNull();
   }, 60_000);
+
+  test("a finger that landed while touch was off is not heard when touch comes back on before it lifts", () => {
+    const { sim } = new Session(prgOf("cases"), { storage: { case: "old menu" } }).start();
+    const x = sim.profile.width / 2, y = sim.profile.height / 2;
+    const touch = (isOnAtLanding: boolean, movedY: number) => {
+      const from = sim.log.length;
+      sim.switchTouch(isOnAtLanding);
+      const finger = sim.touchDown(x, y);
+      sim.runFor(50);
+      sim.switchTouch(true);
+      if (movedY) finger.move(x, y + movedY);
+      sim.runFor(50);
+      finger.lift();
+      sim.runFor(300);
+      return sim.log.slice(from).map((l) => l.text).filter((l) => /select|page|chosen/.test(l));
+    };
+    sim.runFor(500);
+    expect(touch(false, 0)).toEqual([]);
+    expect(touch(false, -150)).toEqual([]);
+    expect(touch(true, -150)).toEqual(["next page"]);
+    expect(touch(true, 0)).toEqual(["select"]);
+    expect(sim.menuState()).not.toBeNull();
+    expect(touch(false, 0)).toEqual([]);
+    expect(touch(true, 0)).toEqual(["runs chosen"]);
+  });
 });
 
 describe("units", () => {
