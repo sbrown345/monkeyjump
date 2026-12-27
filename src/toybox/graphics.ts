@@ -859,15 +859,13 @@ export function installGraphics(vm: VM, sim: Simulator) {
     const x = N(a, 0) + 0.5, y = N(a, 1) + 0.5, rx = N(a, 2), ry = N(a, 3), w = st.pen / 2;
     return { contours: [ellipse(x, y, rx + w, ry + w), ellipse(x, y, Math.max(0, rx - w), Math.max(0, ry - w))], paint: st.stroke };
   });
-  shape("drawRectangle", (st, a) => {
-    const x = N(a, 0), y = N(a, 1), w = N(a, 2), h = N(a, 3), p = st.pen;
-    return { contours: [[x, y, x + w, y, x + w, y + h, x, y + h], [x + p, y + p, x + w - p, y + p, x + w - p, y + h - p, x + p, y + h - p]], paint: st.stroke };
-  });
+  const rectOutline = (x: number, y: number, w: number, h: number, r: number, pen: number) => {
+    const outer = roundRect(x, y, w, h, r), innerW = w - 2 * pen, innerH = h - 2 * pen;
+    return innerW > 0 && innerH > 0 ? [outer, roundRect(x + pen, y + pen, innerW, innerH, Math.max(0, r - pen))] : [outer];
+  };
+  shape("drawRectangle", (st, a) => ({ contours: rectOutline(N(a, 0), N(a, 1), N(a, 2), N(a, 3), 0, st.pen), paint: st.stroke }));
   shape("fillRoundedRectangle", (st, a) => ({ contours: [roundRect(N(a, 0), N(a, 1), N(a, 2), N(a, 3), N(a, 4))], paint: st.fill }));
-  shape("drawRoundedRectangle", (st, a) => {
-    const x = N(a, 0), y = N(a, 1), w = N(a, 2), h = N(a, 3), r = N(a, 4), p = st.pen;
-    return { contours: [roundRect(x, y, w, h, r), roundRect(x + p, y + p, w - 2 * p, h - 2 * p, Math.max(0, r - p))], paint: st.stroke };
-  });
+  shape("drawRoundedRectangle", (st, a) => ({ contours: rectOutline(N(a, 0), N(a, 1), N(a, 2), N(a, 3), N(a, 4), st.pen), paint: st.stroke }));
   shape("drawArc", (st, a) => ({
     contours: [arcBand(N(a, 0) + 0.5, N(a, 1) + 0.5, N(a, 2), st.pen, N(a, 4), N(a, 5), N(a, 3) === 1)],
     paint: st.stroke,

@@ -20,6 +20,7 @@ import { PerfTrace } from "../src/sim/perf-trace.ts";
 import { decodeWav, mixSoundtrack, type Pcm } from "../src/sim/sound.ts";
 import { ciqHome, DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, timingsFrom, type Cost } from "../src/sim/profile.ts";
 import { unpackApp } from "../src/web/bundle.ts";
+import { DcState } from "../src/toybox/graphics.ts";
 import { sprintf } from "../src/toybox/lang.ts";
 import { opClass } from "../src/sim/op-class.ts";
 import { genProbeSource, probeBuildId } from "../src/probe/gen.ts";
@@ -1340,6 +1341,35 @@ describe("anti-aliased polygons", () => {
     expect(shot.get(170, 390)).toBe(0xff800000);
     expect(shot.get(220, 390)).toBe(0xff800000);
     expect(shot.get(270, 390)).toBe(0xffffffff);
+  });
+});
+
+describe("outlines thinner than twice the pen", () => {
+  const { sim } = new Session(prgOf("aa"), { logFile: false });
+  const pixels = (pen: number, name: string, args: number[]) => {
+    const canvas = new Canvas(60, 60, false), dc = new DcState(sim, canvas, false).obj();
+    canvas.px.fill(0xff000000);
+    sim.invoke(dc, "setColor", [0xffffff, 0x000000]);
+    sim.invoke(dc, "setPenWidth", [pen]);
+    sim.invoke(dc, name, args);
+    return Array.from(canvas.px.keys()).filter((i) => canvas.px[i] === 0xffffffff);
+  };
+
+  test("a rectangle's outline fills it, plain or rounded", () => {
+    for (const [pen, w, h] of [[1, 1, 30], [1, 30, 1], [1, 2, 30], [4, 6, 20], [4, 20, 6], [4, 8, 20]] as const) {
+      const at = [10, 10, w, h];
+      expect(pixels(pen, "drawRectangle", at), `pen ${pen}, ${w}x${h}`).toEqual(pixels(pen, "fillRectangle", at));
+      expect(pixels(pen, "drawRoundedRectangle", [...at, 2]), `rounded, pen ${pen}, ${w}x${h}`).toEqual(pixels(pen, "fillRoundedRectangle", [...at, 2]));
+    }
+    expect(pixels(4, "drawRectangle", [10, 10, 10, 20]).length).toBe(10 * 20 - 2 * 12);
+  });
+
+  test("a circle's and an ellipse's outline fills it", () => {
+    for (const [pen, rx, ry] of [[4, 1, 1], [6, 2, 2], [4, 1, 15], [4, 15, 1], [6, 2, 12]] as const) {
+      const whole = pixels(pen, "fillEllipse", [30, 30, rx + pen / 2, ry + pen / 2]);
+      expect(pixels(pen, "drawEllipse", [30, 30, rx, ry]), `pen ${pen}, ${rx}x${ry}`).toEqual(whole);
+      if (rx === ry) expect(pixels(pen, "drawCircle", [30, 30, rx])).toEqual(whole);
+    }
   });
 });
 
