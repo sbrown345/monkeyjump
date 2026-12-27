@@ -1,10 +1,11 @@
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.System;
 import Toybox.WatchUi;
 
 // A safe with bugs for mj verify to find: UP, UP, DOWN reads a missing prize, a swipe left loses
-// count of the turns, and a swipe right stops listening.
+// count of the turns, a swipe right stops listening, and another on a low battery reads the missing prize.
 class VaultApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
@@ -54,6 +55,7 @@ class VaultInput extends WatchUi.BehaviorDelegate {
     function onSwipe(event as WatchUi.SwipeEvent) as Boolean {
         if (event.getDirection() == WatchUi.SWIPE_LEFT) { mView.mDial += 4; }
         if (event.getDirection() == WatchUi.SWIPE_RIGHT) { mView.mDeaf = true; }
+        if (event.getDirection() == WatchUi.SWIPE_RIGHT && System.getSystemStats().battery < 10) { (mView.mPrize as String).length(); }
         return true;
     }
 }

@@ -5,7 +5,7 @@ import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MMo
 // Two runs with the same key are explored once. Watch time, timer phase, the random seed and pixels
 // stay out of it: with them in, an app with a clock would never reach the same state twice.
 export function stateKey(session: Session): string {
-  return new Bun.CryptoHasher("sha1").update([session, ...session.peers].map((s) => describe(s.sim)).join("\n")).digest("hex");
+  return new Bun.CryptoHasher("sha1").update([session, ...session.peers].map((s) => `${describe(s.sim)} ${watchState(s)}`).join("\n")).digest("hex");
 }
 
 function describe(sim: Simulator): string {
@@ -49,6 +49,20 @@ function describe(sim: Simulator): string {
   visit(sim.timers.map((t) => [t.cb, t.periodUs, t.repeat]));
   visit(sim.events.map((e) => e.label));
   return out.join(" ");
+}
+
+// What a script step or the app sets on the watch outside the app's own data. What moves without either stays out:
+// the date (only the last one a step set counts), the activity's totals, and the readings a recorded activity plays.
+function watchState({ sim, clockSetTo }: Session): string {
+  const { watch, sensor, activity, sys } = sim;
+  const played = activity.samples?.length ? { speed: 0, heartRate: 0, altitude: 0, location: 0, gps: 0 } : {};
+  const notification = sys.notifications.findLast((n) => n.open);
+  return JSON.stringify([
+    { ...watch, ...played }, [...watch.complications], clockSetTo,
+    sensor.moves.at(-1)?.accel, sensor.heading, sensor.replay, sensor.enabled,
+    activity.state, activity.state !== "running" && activity.timerMs > 0, sim.audio.paused?.id, sim.phone !== null, sim.lte?.state,
+    notification && [notification.actions, notification.data], sys.messages, sys.pendingData, sys.temporal && "everyS" in sys.temporal ? sys.temporal : !!sys.temporal,
+  ], (_, v: unknown) => (typeof v === "bigint" ? String(v) : v));
 }
 
 const NAN_SEARCH_OBJECTS = 20_000;

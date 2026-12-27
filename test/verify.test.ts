@@ -33,6 +33,22 @@ test("finds the crash and its shortest script", async () => {
   expect(r.ok).toBe(false);
 });
 
+test("finds a crash that needs a script step to change the watch first", async () => {
+  const r = await run({ actions: ["state battery 5", "swipe right"], walkLength: 0 });
+  expect(r.findings).toMatchObject([{ kind: "crash", steps: ["state battery 5", "swipe right"], reproduced: true }]);
+  expect(r.search.complete).toBe(true);
+});
+
+test("what a step changes on the watch is a new state, and time passing isn't", async () => {
+  const replay = join(mkdtempSync(join(tmpdir(), "mj-verify-")), "tilt.csv"), sim = { deviceId: DEFAULT_DEVICE, phone: {} };
+  writeFileSync(replay, "0,0,0,-1000\n500,300,0,-900\n");
+  const search = async (...actions: string[]) => (await verify({ prg, sim, device: DEFAULT_DEVICE, jobs: 1, secs: HUNG_SECS, actions: [...actions, "wait 1s", "suspend 1s"], walkLength: 0 })).search;
+  const changes = ["state heartRate 180", "state weather.temperature -30", "state history.stress none", "state complication.steps 9", "state time 2030-01-01T00:00", "tilt 300 0 -900", "heading 1", `replay ${replay}`, "phone off", "timer start"];
+  const [still, ...changed] = await Promise.all([search(), ...changes.map((step) => search(step))]);
+  expect(still).toMatchObject({ states: 1, complete: true });
+  expect(changed.map(({ states, complete }, i) => [changes[i], states, complete])).toEqual(changes.map((step) => [step, 2, true]));
+});
+
 test("a walk's broken rule shrinks to the step that breaks it", async () => {
   const r = await run({ actions: ["press up", "swipe left", "wait 100ms"], specFile: specFor(APP, join(APP, "invariants.ts")), depth: 0, walkLength: 20, maxWalks: 4 });
   expect(r.findings.find((f) => f.kind === "invariant")).toMatchObject({ title: "the dial shows 0 to 3", steps: ["swipe left"] });

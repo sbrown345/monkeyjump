@@ -183,6 +183,7 @@ export class Session {
   private shotImages: { name: string; image: Canvas }[] = [];
   private launchEpochS?: number;
   private priorWatchMs = 0;
+  clockSetTo?: string;
   launches = 1;
   debug: Debugger | null = null;
   onEntry?: (e: TimelineEntry) => void; // passed to the debugger when it is made
@@ -555,7 +556,9 @@ export class Session {
         if (!a[0]) return watchJson(sim);
         const value = rest.slice(a[0].length).trim();
         if (!value) throw new Error(`state ${a[0]}: expected a value (docs/scripting.md "Watch state" lists the keys)`);
-        return this.act("state", a[0], value);
+        const changed = this.act("state", a[0], value);
+        if (a[0] === "time") this.clockSetTo = value;
+        return changed;
       }
       case "replay":
         if (!rest) throw new Error("replay: expected <file.csv|file.json>");

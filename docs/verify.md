@@ -53,7 +53,7 @@ It is the kind called explicit-state model checking: run the real program from e
 1. **The app runs unchanged.** `mj` executes the compiled PRG, so there is no separate model to write or keep up to date.
 2. **A state is the list of steps that led to it.** The simulator is deterministic, so running the steps again gives the same state, and every finding comes with its script.
 3. **Going back to a state is a copy, not a replay.** `mj` saves the whole simulator, linked watches included, at a state it goes on from. It puts that copy back before each input it tries there. Copies take up to 64 MB in each of the `--jobs` workers, and the least recently used go first. A state whose copy is gone is played again from the nearest one left, or from launch. That changes how fast the search is, not what a state is.
-4. **The search** tries every input order, one step deeper at a time. It stops at a state whose app data it has seen before: globals, objects, views, storage and running timers.
+4. **The search** tries every input order, one step deeper at a time. It stops at a state it has seen before: the app's globals, objects, views, storage and running timers, and what a step or the app set on the watch, such as its battery, sensors, phone link, activity timer and notifications.
 5. **The random walks** use the other half of the time. They press, tap, drag, tilt, cover and reopen the app, starting from wherever new code was reached.
 6. **Shrinking** first plays a finding's steps from a new launch, without copies, then drops steps for as long as it still happens.
 
@@ -66,7 +66,7 @@ The code is in `src/tools/verify*.ts`.
 
 ## What it can miss
 
-- **The clock, the random seed and a timer's phase** aren't part of a state. With them in, no app would reach the same state twice, so the search would never run out of new ones. A bug that depends on one of them can hide. An app that keeps the time in a field, such as `mNow = System.getTimer()`, brings the clock back into its state, so there the search stops when its time is up, not when it has seen every state.
+- **The clock, the random seed and a timer's phase** aren't part of a state, nor are an activity's totals and the readings of a recorded one. The last date that a `state time` step set is. With the rest in, no app would reach the same state twice, so the search would never run out of new ones. A bug that depends on one of them can hide. An app that keeps the time in a field, such as `mNow = System.getTimer()`, brings the clock back into its state, so there the search stops when its time is up, not when it has seen every state.
 - **The watch, where `mj` is wrong about it.** A verifier is only as strict as its model. The first version passed Tilewind 3D while the watch crashed on it, because `mj` accepted a texture offset that the watch refuses. `fixtures/contracts` and `fixtures/leaks` now hold `mj` to Garmin's simulator on 548 drawing calls and 15 ways to drop an object.
 - **Whatever comes from outside.** By default the whole graphics pool is free, the phone answers and storage has room.
 
