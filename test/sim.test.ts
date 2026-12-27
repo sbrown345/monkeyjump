@@ -1517,6 +1517,25 @@ describe("textures, palettes and the Dc's settings", () => {
     expect(redColumns(false, 10)).toEqual([0, 8]);
     expect(redColumns(true, 30)).toEqual([0, 8]);
   });
+
+  test("a paletted buffer keeps the picture under a palette of one colour, except where it is drawn on", () => {
+    const greys = [0x000000, 0x555555, 0xaaaaaa, 0xffffff], colours = [0x000000, red, green, blue];
+    const faded = (drawOver: (into: Value) => void) => {
+      const bitmap = buffer(40, 10, greys), { dc, at } = screenDc();
+      for (const [i, grey] of greys.entries()) paint(dcOf(bitmap), grey, i * 10, 0, 10, 10);
+      sim.invoke(bitmap, "setPalette", [[0, 0, 0, 0]]);
+      drawOver(dcOf(bitmap));
+      sim.invoke(dc, "drawBitmap", [0, 0, bitmap]);
+      expect([5, 15, 25, 35].map((x) => at(x, 5))).toEqual([0, 0, 0, 0]);
+      sim.invoke(bitmap, "setPalette", [colours]);
+      sim.invoke(dc, "drawBitmap", [0, 0, bitmap]);
+      return [5, 15, 25, 35].map((x) => at(x, 5));
+    };
+    expect(faded(() => {})).toEqual(colours);
+    expect(faded((into) => paint(into, 0, 0, 0, 1, 1))).toEqual(colours);
+    expect(faded((into) => paint(into, 0, 10, 0, 10, 10))).toEqual([0, 0, green, blue]);
+    expect(faded((into) => sim.invoke(into, "clear", []))).toEqual([0, 0, 0, 0]);
+  });
 });
 
 describe("hazards fixture", () => {

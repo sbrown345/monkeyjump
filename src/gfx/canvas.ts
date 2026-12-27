@@ -15,6 +15,8 @@ export interface QuantCache {
   screenPx?: Uint32Array;
 }
 
+export const UNMARKED: Argb = 1;
+
 export class Canvas {
   px: Uint32Array;
   owner?: Uint32Array;
@@ -24,6 +26,7 @@ export class Canvas {
   version = 0;
   fullyDrawn = false;
   overscan?: { canvas: Canvas; margin: number };
+  marks?: Canvas; // every draw is repeated here, so a pixel that isn't UNMARKED was drawn on, even in the colour it had
   evictedFromPool = false;
   private qCache: QuantCache | null = null;
   constructor(
@@ -34,6 +37,8 @@ export class Canvas {
     this.px = new Uint32Array(w * h);
     if (!hasAlpha) this.px.fill(0xff000000);
   }
+
+  get repeatsDraws() { return this.overscan !== undefined || this.marks !== undefined; }
 
   forgetCopies() { this.qCache = null; }
 

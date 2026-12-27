@@ -6,7 +6,7 @@ import { POOL_FULL, surfaceBytes } from "../sim/pool.ts";
 import { ciqHome, costOf, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT } from "../sim/profile.ts";
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
-import { Canvas, type Argb } from "../gfx/canvas.ts";
+import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
 import { Font, RESOURCE_FONT } from "../gfx/font.ts";
 import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
@@ -290,12 +290,25 @@ function nearestIndex(pal: number[], c: number): number {
   return best;
 }
 
+// Colours can't tell entries of one colour apart. While pixels hold such an entry, the canvas marks what is drawn on.
+function markDraws({ canvas, indices, indicesVersion }: BitmapNat, palette: number[]) {
+  const seen = new Set<number>(), shared = palette.map((c) => seen.size === seen.add(c).size);
+  if (!indices || indicesVersion !== canvas.version || !shared.includes(true) || !indices.some((i) => shared[i])) {
+    canvas.marks = undefined;
+    return;
+  }
+  if (canvas.marks?.version === 0) return;
+  canvas.marks ??= new Canvas(canvas.w, canvas.h, true);
+  canvas.marks.px.fill(UNMARKED);
+  canvas.marks.version = 0;
+}
+
 // Map every pixel to its palette entry's colour in `to` (the same palette to
 // snap, a new one to recolour).
 function repalette(nat: BitmapNat, to: number[]) {
   const from = nat.palette;
   if (!from) return;
-  const px = nat.canvas.px, toLen = to.length;
+  const px = nat.canvas.px, toLen = to.length, marked = nat.canvas.marks?.px;
   if (nat.indices && nat.indicesVersion === nat.canvas.version && toLen > 0) {
     const idx = nat.indices;
     if (toLen >= from.length) {
@@ -310,6 +323,7 @@ function repalette(nat: BitmapNat, to: number[]) {
     nat.canvas.version++;
     nat.snappedVersion = nat.canvas.version;
     nat.indicesVersion = nat.canvas.version;
+    markDraws(nat, to);
     return;
   }
   const memo = new Map<number, number>();
@@ -317,6 +331,11 @@ function repalette(nat: BitmapNat, to: number[]) {
   const idx = trackIdx ? (nat.indices && nat.indices.length === px.length ? nat.indices : (nat.indices = new Uint8Array(px.length))) : null;
   let lastIn = -1, lastIdx = 0, lastOut = 0;
   for (let i = 0; i < px.length; i++) {
+    if (marked && idx && marked[i] === UNMARKED) {
+      idx[i] = idx[i]! % toLen;
+      px[i] = to[idx[i]!]!;
+      continue;
+    }
     const c = px[i]!;
     if (c === lastIn) {
       px[i] = lastOut;
@@ -338,6 +357,7 @@ function repalette(nat: BitmapNat, to: number[]) {
   nat.canvas.version++;
   nat.snappedVersion = nat.canvas.version;
   nat.indicesVersion = idx ? nat.canvas.version : -1;
+  markDraws(nat, to);
 }
 export function snapPalette(b: BitmapNat) {
   if (b.kind === "buffered" && b.palette && b.snappedVersion !== b.canvas.version) repalette(b, b.palette);
@@ -1187,7 +1207,7 @@ export function newPlainBuffered(vm: VM, sim: Simulator, w: number, h: number): 
 }
 
 function bresenham(r: Raster, col: Argb, x0: number, y0: number, x1: number, y1: number) {
-  if (r.cv.overscan) r.repeat((far, by) => bresenham(far, col, x0 + by, y0 + by, x1 + by, y1 + by));
+  if (r.cv.repeatsDraws) r.repeat((far, by) => bresenham(far, col, x0 + by, y0 + by, x1 + by, y1 + by));
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
   const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx + dy;

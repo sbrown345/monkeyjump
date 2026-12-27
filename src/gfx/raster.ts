@@ -170,19 +170,21 @@ export class Raster {
 
   // A clip that reaches the screen's edge is taken to go on past it: an app that never set one gets the whole overscan.
   repeat(draw: (far: Raster, margin: number) => void) {
-    const { canvas, margin } = this.cv.overscan!, { x0, y0, xEnd, yEnd } = this.clip;
+    const { overscan, marks } = this.cv, { x0, y0, xEnd, yEnd } = this.clip;
+    const { canvas, margin } = overscan ?? { canvas: marks!, margin: 0 };
     const far = this.far?.cv === canvas ? this.far : (this.far = new Raster(canvas));
     far.clip = {
       x0: x0 > 0 ? x0 + margin : 0, y0: y0 > 0 ? y0 + margin : 0,
       xEnd: xEnd < this.cv.w ? xEnd + margin : canvas.w, yEnd: yEnd < this.cv.h ? yEnd + margin : canvas.h,
     };
-    const { aa, blend, bitmapBlend, quant, argb2222 } = this;
+    const { aa, blend, quant, argb2222 } = this;
+    const bitmapBlend = marks && this.bitmapBlend !== BLEND.SOURCE ? BLEND.SOURCE_OVER : this.bitmapBlend;
     Object.assign(far, { aa, blend, bitmapBlend, quant, argb2222 });
     draw(far, margin);
   }
 
   clear(color: Argb) {
-    if (this.cv.overscan) this.repeat((far) => far.clear(color));
+    if (this.cv.repeatsDraws) this.repeat((far) => far.clear(color));
     const { blend } = this;
     this.blend = BLEND.SOURCE;
     this.fillRect(0, 0, this.cv.w, this.cv.h, { color });
@@ -442,7 +444,7 @@ export class Raster {
   }
 
   fillRect(x: number, y: number, w: number, h: number, p: Paint) {
-    if (this.cv.overscan) this.repeat((far, by) => far.fillRect(x + by, y + by, w, h, p));
+    if (this.cv.repeatsDraws) this.repeat((far, by) => far.fillRect(x + by, y + by, w, h, p));
     const c = this.clip;
     const x0 = Math.max(c.x0, Math.round(x)), y0 = Math.max(c.y0, Math.round(y));
     const x1 = Math.min(c.xEnd, Math.round(x + w)), y1 = Math.min(c.yEnd, Math.round(y + h));
@@ -485,7 +487,7 @@ export class Raster {
   // The fenix 7X also blends a see-through polygon's outline, so its top and left edges, inside the fill, are blended twice
   // (look pages 15 and 18, on rectangles only; a slanted edge is assumed to do the same).
   outline2222(polygon: Contour, p: Paint) {
-    if (this.cv.overscan) this.repeat((far, by) => far.outline2222(polygon.map((v) => v + by), p));
+    if (this.cv.repeatsDraws) this.repeat((far, by) => far.outline2222(polygon.map((v) => v + by), p));
     const { pixels } = this, { x0, y0, xEnd, yEnd } = this.clip;
     const bx = Math.min(...polygon.filter((_, i) => i % 2 === 0)), by = Math.min(...polygon.filter((_, i) => i % 2 === 1));
     const outline = new Map<number, [number, number]>();
@@ -504,7 +506,7 @@ export class Raster {
   }
 
   fill(contours: Contour[], p: Paint, aa = this.aa, rule: FillRule = "even-odd") {
-    if (this.cv.overscan) this.repeat((far, by) => far.fill(contours.map((c) => c.map((v) => v + by)), p, aa, rule));
+    if (this.cv.repeatsDraws) this.repeat((far, by) => far.fill(contours.map((c) => c.map((v) => v + by)), p, aa, rule));
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     let edgeCount = 0;
     for (let ci = 0; ci < contours.length; ci++) {
@@ -910,7 +912,7 @@ export interface BlitOpts {
 }
 
 export function blit(r: Raster, src: Canvas, dx: number, dy: number, o: BlitOpts = {}) {
-  if (r.cv.overscan) r.repeat((far, by) => blit(far, src, dx + by, dy + by, o));
+  if (r.cv.repeatsDraws) r.repeat((far, by) => blit(far, src, dx + by, dy + by, o));
   const fill = r.blend;
   r.blend = o.ignoreBlend ? 0 : r.bitmapBlend;
   r.copying = true;
