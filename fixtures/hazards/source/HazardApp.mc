@@ -113,6 +113,7 @@ class HazardHidden {
     var mOpen = 1;
     function initialize() {}
     hidden function secretFn() { return 3; }
+    hidden function put(key, value) { return key; }
     function own() { return mSecret + self.mSecret + secretFn(); }
     function peek(other) { return other.mSecret; }
 }
@@ -132,6 +133,7 @@ function hiddenAllowed() {
 function readHiddenOn(o) { return o.mSecret; }
 function writeHiddenOn(o) { o.mSecret = 2; }
 function callHiddenOn(o) { return o.secretFn(); }
+function fillDictionary(o) { o.put(1, 2); }
 function readHiddenField() { return readHiddenOn(new HazardHidden()); }
 function writeHiddenField() { writeHiddenOn(new HazardHidden()); }
 function callHiddenMethod() { return callHiddenOn(new HazardHidden()); }

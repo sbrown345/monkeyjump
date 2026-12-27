@@ -177,7 +177,7 @@ export function lintReport(prg: Prg, opts: LintOptions): { findings: Finding[]; 
     out.push({ severity: "info", rule: "simulator", message: "The app uses Toybox.BluetoothLowEnergy: pass --ble <spec.json> to simulate a peripheral in mj, or test radio behaviour on the watch." });
   }
   const functions = analyzeBytecode(prg);
-  out.push(...lintHidden(prg, functions, where));
+  out.push(...lintHidden(prg, api, functions, where));
   out.push(...lintArity(functions, api, where), ...lintUpdateCalls(functions, profile, where));
   if (isReleaseBuild(prg)) out.push(...lintReleasePrintln(functions, where));
   const onDrag = functions.filter((f) => f.name === "onDrag").map((f) => where(f.pc));

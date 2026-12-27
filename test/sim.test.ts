@@ -1877,8 +1877,10 @@ describe("hazards fixture", () => {
     const prg = parsePrg(new Uint8Array(readFileSync(path)));
     enrichPrg(prg, path, DEFAULT_DEVICE);
     const source = readFileSync(join(fx("hazards"), "source/HazardApp.mc"), "utf8").split("\n");
-    const reached = lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule === "hidden-member").map((f) => source[Number(f.at!.split(":")[1]) - 1]!.trim().split("(")[0]);
+    const reached = lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule === "hidden-member" && f.severity === "error").map((f) => source[Number(f.at!.split(":")[1]) - 1]!.trim().split("(")[0]);
     expect(reached).toContain("function writeHidden");
+    expect(reached).toContain("function callHiddenOn");
+    expect(reached).not.toContain("function fillDictionary");
     expect(reached).not.toContain("function choose");
     expect(reached).not.toContain("function chooseThenRead");
   });
