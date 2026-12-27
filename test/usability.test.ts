@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { encodePNG } from "../src/gfx/canvas.ts";
-import { buildCold } from "../src/build/build.ts";
+import { buildAsync, buildCold } from "../src/build/build.ts";
 import { newApp } from "../src/app/new.ts";
 import { Session } from "../src/session.ts";
 import { watchBurnIn } from "../src/sim/burnin.ts";
@@ -95,6 +95,21 @@ test("a lap or a pause between two seconds keeps the activity's time and distanc
   const paused = activityAfter("wait 850ms; timer pause; wait 5s; timer resume; wait 850ms; timer pause");
   expect(Math.abs(paused.timerMs - 1700)).toBeLessThan(300);
   expect(Math.abs(paused.elapsedMs - 6700)).toBeLessThan(300);
+}, 60_000);
+
+test("a watch face and a data field keep updating after another app covered them", async () => {
+  const updatesAfter = async (type: "watchface" | "datafield", script: string) => {
+    const dir = join(tmp, `covered-${type}`);
+    newApp(dir, { name: "CoveredTest", type, devices: [DEFAULT_DEVICE] });
+    const { prg } = await buildAsync(dir, {});
+    const s = new Session(prg!).start();
+    s.run(script);
+    const before = s.sim.frameCount;
+    s.run("wait 5s");
+    return s.sim.frameCount - before;
+  };
+  const covered = "wait 5s; suspend 3s; wait 1s";
+  expect(await Promise.all([updatesAfter("watchface", covered), updatesAfter("datafield", covered)])).toEqual([5, 5]);
 }, 60_000);
 
 test("mj new --type glance builds and runs glance and background service", () => {

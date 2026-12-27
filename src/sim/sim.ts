@@ -920,14 +920,12 @@ export class Simulator implements SimHost {
     if (this.process === "app") {
       this.armTemporal();
       const top = this.views[this.views.length - 1]?.view;
-      if (top && this.isWatchFace(top)) this.armWatchFaceTick();
       if (top && this.isDataField(top)) {
         if (this.activity.samples?.length) {
           this.applyActivityAt(0);
           this.callback("onTimerStart", () => this.invoke(top, "onTimerStart", []));
         }
         this.runDataFieldCompute(top);
-        this.armDataFieldTick();
       }
     }
   }
@@ -1344,6 +1342,8 @@ export class Simulator implements SimHost {
     this.askedAgain = this.pendingUpdate || afterAnother || this.queuedDuring === "layout";
     this.shown = p.view;
     this.debug?.view("show", p.view);
+    if (this.isWatchFace(p.view)) this.armWatchFaceTick();
+    else if (this.isDataField(p.view)) this.armDataFieldTick();
     this.requestUpdate("view shown");
     this.extraFrames = 1; // the watch draws a newly shown view twice
   }
