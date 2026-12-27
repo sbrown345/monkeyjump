@@ -102,6 +102,7 @@ export function installComplications(vm: VM, sim: Simulator) {
     o.nat = { type };
     return o;
   };
+  const entryOf = (id: Value) => ENTRIES.find((e) => e.type === typeOf(id)) ?? vm.throwException(C + "ComplicationNotFoundException", "Complication not found");
   const newComplication = (e: Entry) => {
     const o = vm.newObject(Complication);
     o.nat = { type: e.type };
@@ -169,8 +170,7 @@ export function installComplications(vm: VM, sim: Simulator) {
     },
     getComplication: (_vm, _self, a) => {
       need("getComplication");
-      const e = ENTRIES.find((x) => x.type === typeOf(a[0] ?? null));
-      return e ? newComplication(e) : vm.throwException(C + "ComplicationNotFoundException", "Complication not found");
+      return newComplication(entryOf(a[0] ?? null));
     },
     registerComplicationChangeCallback: (_vm, _self, a) => {
       need("registerComplicationChangeCallback");
@@ -180,6 +180,7 @@ export function installComplications(vm: VM, sim: Simulator) {
     subscribeToUpdates: (_vm, _self, a) => {
       need("subscribeToUpdates");
       const id = a[0] as MObj;
+      entryOf(id);
       heard.subscribed.push(id);
       shown.set(typeOf(id), valueText(typeOf(id)));
       deliver(id);

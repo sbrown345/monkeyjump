@@ -485,6 +485,14 @@ describe("complications fixture", () => {
     expect(() => s.step("state watchFace.complicationColor 0x123456")).toThrow(/colou?r/);
   }, 60_000);
 
+  test("subscribing to a complication the watch doesn't have throws, as asking for it does", () => {
+    const s = new Session(prgOf("complications")).start();
+    s.run("wait 1s");
+    const from = s.sim.log.length, WHEELCHAIR_PUSHES = 40, STRESS = 22;
+    s.run(`call view.subscribe ${WHEELCHAIR_PUSHES}; call view.subscribe ${STRESS}`);
+    expect(s.sim.log.slice(from).map((l) => l.text)).toEqual(["sub.notFound = true", "sub = true"]);
+  }, 60_000);
+
   test("a layer draws over the view where the layer has paint, and nowhere else", () => {
     const s = new Session(prgOf("complications"));
     s.start();

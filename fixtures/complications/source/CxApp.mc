@@ -59,6 +59,10 @@ class CxFace extends WatchUi.WatchFace {
         try { s.styleId = 2; WatchFaceConfig.setSettings(null, s); } catch (e) { p("config.bad", e.getErrorMessage()); }
     }
 
+    function subscribe(type as Number) as Void {
+        try { p("sub", Complications.subscribeToUpdates(new Complications.Id(type as Complications.Type))); } catch (e) { p("sub.notFound", e instanceof Complications.ComplicationNotFoundException); }
+    }
+
     // Not called at launch: tests call it after changing the watch's state.
     function report() as Void {
         var clock = System.getClockTime();
