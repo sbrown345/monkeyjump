@@ -265,16 +265,17 @@ function split(values: string): string[] {
   return out;
 }
 
-// What the console takes: anything reading() does, and a change to the app as well.
-export function evaluate(sim: Simulator, source: string, scope: Scope): Value {
-  const plainValue = literal(sim, source);
-  if (plainValue !== undefined) return plainValue;
+export function changeIn(sim: Simulator, source: string, scope: Scope): (() => Value) | null {
+  if (literal(sim, source) !== undefined) return null;
   const assign = /^([^=!<>]+)=(?!=)\s*(.+)$/s.exec(source), place = assign && placeAt(sim, assign[1]!, scope);
   if (place) {
-    if (!place.set) throw new Error(`${place.name} can't be changed`);
-    const was = place.get(), now = evaluate(sim, assign[2]!, scope);
-    place.set(was instanceof MFloat && typeof now === "number" ? new MFloat(now) : now);
-    return place.get();
+    const { name, get, set } = place;
+    if (!set) throw new Error(`${name} can't be changed`);
+    return () => {
+      const was = get(), now = evaluate(sim, assign[2]!, scope);
+      set(was instanceof MFloat && typeof now === "number" ? new MFloat(now) : now);
+      return get();
+    };
   }
   const call = /^([^(]+)\((.*)\)$/s.exec(source.trim()), counts = /^(.+)(\.(?:size|length)\(\s*\))$/s.exec(source.trim());
   const owner = counts && placeAt(sim, counts[1]!, scope)?.get();
@@ -282,12 +283,18 @@ export function evaluate(sim: Simulator, source: string, scope: Scope): Value {
     const name = counts && owner instanceof MObj ? /size|length/.exec(counts[2]!)![0] : "";
     const fn = name ? methodsOf(sim, owner!).get(name) : undefined;
     const target = fn ? new MMethod(fn, owner!) : name ? null : placeAt(sim, call[1]!, scope)?.get();
-    if (target instanceof MMethod) {
+    if (target instanceof MMethod) return () => {
       const args = call[2]!.trim() ? split(call[2]!).map((a) => evaluate(sim, a.trim(), scope)) : [];
       return sim.callback(`console ${target.fn.name}`, () => sim.vm.callValue(target, args)) as Value;
-    }
+    };
   }
-  return reading(source)(sim, scope);
+  return null;
+}
+
+// What the console takes: anything reading() does, and a change to the app as well.
+export function evaluate(sim: Simulator, source: string, scope: Scope): Value {
+  const change = changeIn(sim, source, scope);
+  return change ? change() : literal(sim, source) ?? reading(source)(sim, scope);
 }
 
 export function complete(sim: Simulator, source: string, scope: Scope): { from: number; names: string[] } {

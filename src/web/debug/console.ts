@@ -4,7 +4,7 @@ import type { Value } from "../../vm/values.ts";
 import { h, iconButton } from "./dom.ts";
 import { ObjectTree } from "./objects.ts";
 import type { Tools } from "./tools.ts";
-import { complete, evaluate } from "./values.ts";
+import { changeIn, complete, evaluate } from "./values.ts";
 
 type Kind = "log" | "warning" | "error" | "asked" | "answer";
 const KEEP = 1000;
@@ -77,8 +77,8 @@ export class ConsoleTab {
 
   // Only what changes the app goes on the tape. A replay can't stop at the same step, or select the same draw.
   evaluate(source: string): Value {
-    const { tools } = this, changes = /(?<![=!<>])=(?!=)|\w\(.*\)$/s.test(source);
-    if (!changes) return evaluate(tools.sim(), source, this.scope());
+    const { tools } = this;
+    if (!changeIn(tools.sim(), source, this.scope())) return evaluate(tools.sim(), source, this.scope());
     const repeats = !tools.stepper.paused && !source.includes("$0");
     const value = repeats ? tools.act("eval", source) as Value : evaluate(tools.sim(), source, this.scope());
     if (!repeats) tools.act("by hand", `console: ${source}`);

@@ -380,3 +380,16 @@ test("going back, playing on without an input and going back a frame keeps to wh
   await debug.back(1);
   expect(keys()).toBe("0");
 }));
+
+test("counting a text's or a list's items in the console leaves the app stopped on its line", () => withDevTools(async ({ debug, playFrame }) => {
+  playFrame();
+  debug.stopAt(...lineOf("frames++;"), "");
+  playFrame();
+  const at = debug.stopped!;
+  expect(debug.evaluate("view.lastKey.length()")).toBe("4");
+  expect(debug.stopped).toEqual(at);
+  expect(debug.evaluate("3 < view.lastKey.length()")).toBe("true");
+  expect(debug.stopped).toEqual(at);
+  debug.evaluate("Util.bump(2)");
+  expect(debug.stopped).toBeNull();
+}));
