@@ -133,6 +133,18 @@ describe("Tinker's own functions", () => {
     expect(watch.run(source)).toEqual(["a,b,b 7 0 null"]);
   });
 
+  test("exit() just as what is kept is saved by itself, or as two alarms end, closes the app", () => {
+    const watch = new Watch(), { sim } = watch.session;
+    for (const ms of [4950, 5000, 5005]) {
+      const source = `const my = keep({ n: 0 }); console.log("n", my.n); my.n = 0; setTimeout(() => { my.n = ${ms}; exit(); }, ${ms});`;
+      watch.run(source, "wait 6s");
+      expect([sim.views.length, watch.run(source)]).toEqual([1, [`n ${ms}`]]);
+      watch.session.run("press back; wait 1s");
+    }
+    watch.run(`alarm("a", 3); alarm("b", 3); function onAlarm() { exit(); }`, "wait 4s");
+    expect(sim.views.length).toBe(1);
+  });
+
   test("rows, buttons, choices and a grid work with keys alone, and a second screen closes with Back", () => {
     const source = `let page = 0; const cells = [0, 0, 0, 0];
       function draw() {

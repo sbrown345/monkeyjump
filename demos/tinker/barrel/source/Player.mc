@@ -274,7 +274,7 @@ module Tinker {
                 if (!on || ms > 0) { kept.add(t); }
             }
             mTimers = kept;
-            for (var i = 0; i < calls.size(); i++) {
+            for (var i = 0; i < calls.size() && mRunning; i++) {
                 var f = (calls[i] as Array)[0], values = (calls[i] as Array)[1] as Array;
                 if (f == null) { WatchUi.requestUpdate(); }
                 else if (f instanceof Lang.Method) { if (values.size() > 0) { f.invoke(values[0]); } else { f.invoke(); } }
