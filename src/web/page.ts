@@ -370,7 +370,7 @@ async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
   try {
     if (!kept) await playAgain();
   } catch (e) { wrong = e; }
-  const skipped = pickingUp !== "now", newer = !skipped && !wrong && deck.sims.some((_, i) => seats[i]!.savedIsOther());
+  const skipped = pickingUp !== "now", newer = !skipped && !wrong && deck.sims.some((_, i) => seats[i]!.savedIsOther(info.storage));
   pickingUp = null;
   if (skipped || wrong || newer) {
     if (wrong) console.error(wrong);

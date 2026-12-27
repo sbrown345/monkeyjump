@@ -1,5 +1,5 @@
 import { hasButton, type Profile } from "../sim/profile.ts";
-import { type Simulator, type SwipeDirection, valueToJson } from "../sim/sim.ts";
+import { jsonToValue, type Simulator, type SwipeDirection, valueToJson } from "../sim/sim.ts";
 import type { MObj } from "../vm/values.ts";
 import type { AppKind } from "./app-facts.ts";
 import { capOf, capsFor, fingerAt, isButton, isSwipe, type KeyMap, type KeyTarget, menuButton, placeOf, SIDES, type Spot, SWIPE_EDGES } from "./keys.ts";
@@ -125,8 +125,11 @@ export class Seat {
     return remember(this.options.storageKey, () => JSON.stringify(this.storageNow()));
   }
 
-  // Whether the browser has other data than this watch, so saving would undo it.
-  savedIsOther(): boolean { return recall(this.options.storageKey, (saved) => saved !== JSON.stringify(this.storageNow()), false); }
+  // Whether a launch would open with other data than this watch has, so saving would undo that.
+  savedIsOther(otherwise: Record<string, unknown> = {}): boolean {
+    const opensWith = Object.entries(this.stored(otherwise)!).map(([k, v]) => [k, valueToJson(jsonToValue(v))]);
+    return JSON.stringify(Object.fromEntries(opensWith)) !== JSON.stringify(this.storageNow());
+  }
 
   saveIfWritten(): boolean {
     const writes = this.sim.storageWrites + this.sim.propertyWrites;
