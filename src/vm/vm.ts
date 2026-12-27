@@ -1986,6 +1986,14 @@ export function inOrder<T extends number | bigint | string>(op: number, x: T, y:
   }
 }
 
+// Garmin compares a Boolean with another value by the 32 bits the value is stored in, so `true == 1` but not 1.0.
+function rawBits(v: Value): number | null {
+  if (typeof v === "number") return v;
+  if (v instanceof MChar) return v.c;
+  if (v instanceof MFloat) return new Int32Array(Float32Array.of(v.v).buffer)[0]!;
+  return null;
+}
+
 export function eq(a: Value, b: Value): boolean {
   if (a instanceof MFloat && isNumberOrFloat(b)) return a.v === asFloat(b);
   if (typeof a === "number" && b instanceof MFloat) return f32(a) === b.v;
@@ -2000,6 +2008,8 @@ export function eq(a: Value, b: Value): boolean {
     }
     return toNum(a) === toNum(b);
   }
+  if (typeof a === "boolean") return Number(a) === rawBits(b);
+  if (typeof b === "boolean") return Number(b) === rawBits(a);
   if (isStr(a) && isStr(b)) return String(a) === String(b); // by text (equals, indexOf, keys)
   if (a instanceof MSym && b instanceof MSym) return a.id === b.id;
   if (a instanceof MObj && b instanceof MObj) return a.nat?.weakly !== undefined && a.nat.weakly === b.nat?.weakly;

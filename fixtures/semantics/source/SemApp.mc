@@ -868,6 +868,7 @@ class SemView extends WatchUi.View {
         try { letterCases(); } catch (e) { p("letterCases.crash", exName(e) + " " + e.getErrorMessage()); }
         try { rounding(); } catch (e) { p("rounding.crash", exName(e) + " " + e.getErrorMessage()); }
         try { constantsLookedUp(); } catch (e) { p("constantsLookedUp.crash", exName(e) + " " + e.getErrorMessage()); }
+        try { booleansAsNumbers(); } catch (e) { p("booleansAsNumbers.crash", exName(e) + " " + e.getErrorMessage()); }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -1143,4 +1144,12 @@ function constantsLookedUp() as Void {
     var m = u(Math), g = u(Gregorian);
     p("const.math", ty(m.PI) + " " + ty(m.E));
     p("const.gregorian", ty(g.SECONDS_PER_DAY) + " " + g.SECONDS_PER_HOUR + " " + g.SECONDS_PER_MINUTE + " " + g.SECONDS_PER_YEAR);
+}
+
+function booleansAsNumbers() as Void {
+    var given = [1, 0, 2, 1l, 0l, 1.0, 0.0, 1.0d, 0.0d, '\u0001', null, "true"], out = "";
+    for (var i = 0; i < given.size(); i++) { out += " " + (u(true) == given[i]) + "," + (given[i] == u(false)); }
+    p("bool.eq", out);
+    p("bool.notEqual", u(true) != u(1));
+    p("bool.equals", u(true).equals(1) + " " + u(1).equals(true) + " " + [true].indexOf(1) + " " + [1].indexOf(true));
 }
