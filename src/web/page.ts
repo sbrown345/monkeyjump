@@ -16,7 +16,7 @@ import { KeptRun, type Left } from "./kept-run.ts";
 import { Keyboard, keyLabels } from "./keyboard.ts";
 import { connectTab } from "./live-tab.ts";
 import { WebLink } from "./link.ts";
-import { type Pose, Tilt } from "./motion.ts";
+import { FLAT_MG, type Pose, Tilt } from "./motion.ts";
 import { fromBase64 } from "./bundle.ts";
 import { openAside } from "./player.ts";
 import { recall, remember } from "./remember.ts";
@@ -296,11 +296,13 @@ function launch(seat: Seat, storage = seat.stored(info.storage), notification?: 
   startedAt = performance.now() - seat.sim.clock / 1000;
 }
 
-// After a recording, nobody holds what was held in it.
+// After a recording, nobody holds what was held in it, and each watch lies as the page shows it.
 function takeHold() {
   if (!playedAgain) return;
   playedAgain = false;
   deck.letGo();
+  const accel = pose?.accel ?? FLAT_MG;
+  for (const [seat, sim] of deck.sims.entries()) if (sim.sensor.moves.at(-1)!.accel.some((mg, axis) => mg !== accel[axis])) deck.act(seat, "tilt", ...accel);
 }
 
 function lie(seat: Seat) {

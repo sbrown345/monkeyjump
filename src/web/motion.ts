@@ -25,6 +25,7 @@ export function poseOfPhone(alpha: number, beta: number, gamma: number, turned: 
 }
 
 const FLAT: Lean = { pitch: 0, roll: 0 };
+export const FLAT_MG: Pose["accel"] = [0, 0, -GRAVITY_MG];
 const within = (deg: number, most: number) => Math.max(-most, Math.min(most, deg));
 
 // How the watch lies: where DevTools rests it, plus what the page's control, keys and stick lean it by until let go, or

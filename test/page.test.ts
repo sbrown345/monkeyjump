@@ -65,4 +65,14 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.hears(`released ${UP}`);
     expect(await tab.lit()).toEqual([[]]);
   });
+
+  test.concurrent("a watch reloaded while tilted lies flat again, as the page shows it", async () => {
+    const tab = await browser.tab(url("plain")), lies = () => tab.log.findLast((line) => line.startsWith("accel"));
+    await tab.key("keyDown", "d", "KeyD");
+    await tab.until("the tilt", () => !lies()?.startsWith(FLAT));
+    await Bun.sleep(1200);
+    await tab.reload();
+    await tab.until("the watch to lie flat", () => !!lies()?.startsWith(FLAT));
+    expect(await tab.note()).toContain("Picked up");
+  });
 });
