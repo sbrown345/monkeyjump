@@ -1222,7 +1222,7 @@ class Compiler {
     if (next.length !== 1 || step?.kind !== "step" || step.by !== 1 || step.target.kind !== "name" || test?.kind !== "binary" || (test.op !== "<" && test.op !== "<=") || test.left.kind !== "name") return null;
     const v = this.bound.get(step.target)!, limit = this.literal(test.right);
     if (this.bound.get(test.left) !== v || v.boxed || !isNum(v.type)) return null;
-    if (test.op === "<=") return this.isInt(limit) ? { variable: v.slot, limit: this.constant(limit + 1) } : null;
+    if (test.op === "<=") return v.type === T.INT && this.isInt(limit) ? { variable: v.slot, limit: this.constant(limit + 1) } : null;
     const slot = isNum(this.typeOf(test.right)) ? this.plain(test.right) : null;
     return slot && { variable: v.slot, limit: slot };
   }
