@@ -8,6 +8,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 - **See your app live as you edit.** `mj serve` rebuilds and reloads it in a browser tab, and `mj live` lets an agent watch or drive that same tab. [Live preview](docs/web.md#live-preview)
 - **Play with a real watch.** With `mj serve <app> --controller`, the buttons and touchscreen of a watch running the new MJ Link app drive the simulated one, over Bluetooth on Linux, or with more delay on a Mac. [Set it up](docs/web.md#play-it-with-a-real-watch)
 - **Talk while you play.** An `mj serve` page can record your voice with every input. [Recordings](docs/web.md#talk-while-you-play)
+- **Compare two builds at the same moment.** `mj replay <recording> --app <dir> --compare out.png` plays both at the recorded frame times, draws them side by side and lists the values and frame costs that differ. `--from` compares two versions of an idea. [Compare two builds](docs/web.md#compare-two-builds-mj-replay---compare)
 - **Watch a run back.** `mj play` opens a recording, a report or a run saved with `mj run --demo`, and takes comments. [Watch a recording](docs/web.md#watch-a-recording-mj-play)
 - **See which watches work.** A table says what runs on each one and whether its speeds are measured. [Which watches work](docs/watches.md)
 - **Catch enum values that aren't what they look like.** In `enum { A = SIX * 4, B }`, Garmin's compiler makes `B` 0. `mj build` now warns about it. [Commands](docs/commands.md)

@@ -11,7 +11,7 @@ import { frameText, type SavedTape } from "../web/debug/report.ts";
 import { OPEN_FONT, packWebApp } from "../web/export.ts";
 import { bundledApi, launcher } from "../web/launch.ts";
 import { RECORDING_FILE, type Recording, REPORT_NAME, watchTimeAt } from "../web/recording.ts";
-import { Deck, type Moment, validateTape } from "../web/tape.ts";
+import { Deck, type DeckHooks, type Moment, validateTape } from "../web/tape.ts";
 
 const openingStampedByTheLaunchBefore = 0;
 
@@ -74,7 +74,7 @@ function checkNames(path: string, { app: { info, fonts }, saved }: { app: WebApp
 }
 
 // The new build is packed as mj web would pack it, so it gets the same stand-in fonts as the page.
-function otherBuild(old: WebApp, prgPath: string): WebApp {
+export function otherBuild(old: WebApp, prgPath: string): WebApp {
   const { info } = old, { sim } = new Session(prgPath, { deviceId: info.profile.id, ciq: info.ciq, logFile: false });
   const was = parsePrg(old.prg).entryPoints[0]?.uuid, is = sim.prg.entryPoints[0]?.uuid;
   if (was !== is) throw new Error(`${prgPath} is another app: its id is ${is}, and the report's is ${was}`);
@@ -83,24 +83,30 @@ function otherBuild(old: WebApp, prgPath: string): WebApp {
   return { ...fresh, micWav: old.micWav, info: { ...fresh.info, profile: { ...info.profile, fonts: fresh.info.profile.fonts } } };
 }
 
+export function player(app: WebApp, saved: SavedTape, dir: string, atMs?: number) {
+  const fontDir = join(dir, "fonts");
+  mkdirSync(fontDir, { recursive: true });
+  const launch = launcher(app, fontDir, writeFileSync);
+  const end: Moment = atMs === undefined ? saved.end : { entries: 0, ticks: 0, clockUs: atMs * 1000, frame: 0 };
+  const tape = atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs], i) => i === openingStampedByTheLaunchBefore || clockUs <= atMs * 1000);
+  const play = (opened: DeckHooks["opened"], turn: (deck: Deck) => void = () => {}) => {
+    useFontDir(fontDir);
+    const deck = new Deck(launch, { opened }, false);
+    for (const _ of deck.replay(tape, end, () => { turn(deck); return false; }));
+    return deck;
+  };
+  return { play, end };
+}
+
 export function replayReport(path: string, { app: newer, atMs, draws, onPrint }: ReplayOptions = {}): Replayed {
   const { app: recorded, saved } = readReport(path);
   const prgPath = newer && Session.resolvePrg(newer), app = prgPath ? otherBuild(recorded, prgPath) : recorded;
-  const dir = mkdtempSync(join(tmpdir(), "mj-replay-")), fontDir = join(dir, "fonts"), ownPrg = join(dir, "app.prg");
+  const dir = mkdtempSync(join(tmpdir(), "mj-replay-")), ownPrg = join(dir, "app.prg");
   const dispose = () => rmSync(dir, { recursive: true, force: true });
   try {
-    mkdirSync(fontDir);
     writeFileSync(ownPrg, app.prg);
-    const launch = launcher(app, fontDir, writeFileSync);
-    useFontDir(fontDir);
-    const end: Moment = atMs === undefined ? saved.end : { entries: 0, ticks: 0, clockUs: atMs * 1000, frame: 0 };
-    const tape = atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs], i) => i === openingStampedByTheLaunchBefore || clockUs <= atMs * 1000);
-    const play = (print: ReplayOptions["onPrint"], turn: (deck: Deck) => void = () => {}) => {
-      const deck = new Deck(launch, { opened: (sim, seat) => { sim.onPrint = (l) => print?.(seat, l.ms, l.text); } }, false);
-      for (const _ of deck.replay(tape, end, () => { turn(deck); return false; }));
-      return deck;
-    };
-    let deck = play(onPrint), recorder: Recorder | undefined;
+    const { play, end } = player(app, saved, dir, atMs);
+    let deck = play((sim, seat) => { sim.onPrint = (l) => onPrint?.(seat, l.ms, l.text); }), recorder: Recorder | undefined;
     const last = deck.sim(0)?.frameCount ?? 0;
     if (draws && last > 0) deck = play(undefined, (now) => {
       const sim = now.sim(0);

@@ -664,20 +664,43 @@ async function main() {
     }
     case "replay": {
       if (!pos[0]) throw usage();
-      const { replayReport, voiceMoment } = await import("./tools/replay.ts");
+      const { readReport, replayReport, voiceMoment } = await import("./tools/replay.ts");
       const newer = typeof flags.app === "string" ? flags.app : undefined;
       if (flags.app !== undefined && !newer) throw new Error("--app takes the app's folder or .prg");
-      const built = newer && await buildFlag(newer, device, flags), prgPath = newer && (built || Session.resolvePrg(newer));
-      const stale = newer && prgPath && !built ? staleSource(newer, prgPath) : null;
-      if (stale) console.error(`warning [stale] ${stale} is newer than ${prgPath}: this replays on the old build (mj build ${newer}, or pass --build)`);
       const quiet = json || !!flags.quiet;
       const log = simulationLog(!!flags.full);
       if (flags.voice !== undefined && flags.at !== undefined) throw new Error("--voice and --at both choose the moment. Pass one");
       const folder = !!statSync(pos[0], { throwIfNoEntry: false })?.isDirectory();
       if (folder !== (flags.voice !== undefined)) throw new Error(folder ? `${pos[0]} is a folder. For a voice recording add --voice 3:42, or name one of its launch-N.zip files` : "--voice takes the folder of a recording from mj serve");
       const spoken = folder ? voiceMoment(pos[0], parseClock(String(flags.voice))) : undefined;
-      const r = replayReport(spoken?.path ?? pos[0], {
-        app: prgPath, atMs: spoken?.atMs ?? (flags.at === undefined ? undefined : parseDuration(String(flags.at))), draws: !!flags.draws,
+      const recording = spoken?.path ?? pos[0], atMs = spoken?.atMs ?? (flags.at === undefined ? undefined : parseDuration(String(flags.at)));
+      const targetDevice = flags.build && flags.device === undefined ? readReport(recording).saved.device : device;
+      const buildOf = async (dir: string) => {
+        const built = await buildFlag(dir, targetDevice, flags), prg = built || Session.resolvePrg(dir), stale = built ? null : staleSource(dir, prg);
+        if (stale) console.error(`warning [stale] ${stale} is newer than ${prg}: this replays on the old build (mj build ${dir}, or pass --build)`);
+        return prg;
+      };
+      const from = typeof flags.from === "string" ? flags.from : undefined;
+      if (flags.from !== undefined && !from) throw new Error("--from takes the folder or .prg of the build to compare with");
+      if (flags.compare === undefined && from) throw new Error("--from needs --compare out.png, the picture of both builds");
+      if (flags.compare !== undefined) {
+        if (typeof flags.compare !== "string" || !flags.compare.endsWith(".png")) throw new Error("--compare takes the picture to write, such as --compare out.png");
+        if (!newer) throw new Error("--compare needs --app, the build to put on the right");
+        if (pos.length > 1 || flags.draws) throw new Error("--compare can't run script steps or list draws. Leave out --compare for those");
+        const { compareReplay, comparisonText } = await import("./tools/replay-compare.ts");
+        const c = compareReplay(recording, { app: await buildOf(newer), ...(from && { from: await buildOf(from) }), atMs, image: flags.compare });
+        const crash = c.right.crash ?? c.freely.crash;
+        if (json) console.log(JSON.stringify({ ...c, ...(crash && failure("APP_CRASH", formatCrash(crash))) }, null, 1));
+        else {
+          console.log(comparisonText(c));
+          if (c.left.crash) console.log(`\nleft: ${formatCrash(c.left.crash)}`);
+          if (crash) console.log(`\nright: ${formatCrash(crash)}`);
+        }
+        process.exit(crash ? crash.kind === "Not Implemented in mj" ? 4 : 2 : 0);
+      }
+      const prgPath = newer && await buildOf(newer);
+      const r = replayReport(recording, {
+        app: prgPath, atMs, draws: !!flags.draws,
         ...(!quiet && { onPrint: (watch, ms, text) => log.print(`[${ms.toFixed(1).padStart(8)} ms] ${watch ? `${watch + 1}: ` : ""}${text}`) }),
       });
       process.on("exit", () => r.dispose());
@@ -698,6 +721,7 @@ async function main() {
       else {
         console.log(`replayed ${r.saved.app} on ${newer ? r.build : "the report's own build"}: ${seconds(r.reachedMs)}, frame ${ended.frames}, on ${ended.views.join(" > ") || "no view"}`);
         if (checks?.of) console.log(checks.firstOtherMs === undefined ? `the screen matched the page at all ${checks.of} checks` : `warning: the screen first differs from the page's at ${seconds(checks.firstOtherMs)} (${checks.same} of ${checks.of} checks match), so this may not be the player's frame`);
+        if (newer) console.log("the same inputs can lead another build somewhere else. Add --compare out.png to see what differs");
         if (r.reachedMs < r.stoppedAtMs) console.log(`the app stopped before the recording's end at ${seconds(r.stoppedAtMs)}`);
         for (const { step, output } of steps) if (!step.startsWith("log")) console.log(`> ${step}: ${typeof output === "string" ? output : JSON.stringify(output)}`);
         for (const w of s.sim.warnings) console.log(`warning [${w.kind}] ${w.text}`);

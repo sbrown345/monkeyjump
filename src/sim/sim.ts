@@ -39,6 +39,7 @@ import { DecodedImages, type FullPool } from "./pool.ts";
 import { Resources } from "./resources.ts";
 import { propertyDefaults } from "./settings.ts";
 import type { Debugger } from "./debug.ts";
+import type { FramePacer } from "./frame-pacer.ts";
 import { LeakFinder, objectWithId } from "./leaks.ts";
 import { codeRows } from "./prof.ts";
 import type { SoundEvent } from "./sound.ts";
@@ -298,6 +299,7 @@ export class Simulator implements SimHost {
   frameTrace?: FrameTrace;
   perfTrace?: PerfTrace;
   overdraw?: Overdraw;
+  pacer: FramePacer | null = null;
   traceRun = 0;
   private traceCalls?: VM["callTrace"];
   // Timeline, watches and breakpoints, when a session turned them on.
@@ -500,8 +502,10 @@ export class Simulator implements SimHost {
   // Current watch time in µs, including work done so far in the running
   // callback.
   now(): number {
-    if (!this.cbActive) return this.clock;
-    return this.clock + this.cbBytecodeUs() + this.cbNative;
+    return this.pacer && this.cbActive ? this.pacer.seenByApp(this.clock, this.unheldNow()) : this.unheldNow();
+  }
+  private unheldNow(): number {
+    return this.cbActive ? this.clock + this.cbBytecodeUs() + this.cbNative : this.clock;
   }
   nowMs(): number {
     return this.now() / 1000;
@@ -566,7 +570,7 @@ export class Simulator implements SimHost {
 
   queueOnGpu(draw: GpuDraw) {
     if (this.inAssumed) return;
-    const waitUs = this.gpu.record(this.now(), this.gpuWork(draw));
+    const waitUs = this.gpu.record(this.unheldNow(), this.gpuWork(draw));
     if (waitUs > 0) this.charge("Gpu.wait", waitUs, true);
   }
 
@@ -665,7 +669,7 @@ export class Simulator implements SimHost {
   }
 
   // Run app code as one device callback: account its time and catch crashes.
-  callback(label: string, f: () => Value): Value {
+  callback(label: string, f: () => Value, name = label): Value {
     if (this.crash || this.exited || this.exiting) return null;
     const nested = this.cbActive;
     if (!nested) {
@@ -695,7 +699,8 @@ export class Simulator implements SimHost {
         this.lastCb = { label, us: dt, bytecodeUs: this.cbBytecodeUs(), native: this.cbNativeBy, ops: sumDelta(this.vm.opHist, this.cbHist) };
         if (this.lastCb.ops > this.maxCb.ops) this.maxCb = { ops: this.lastCb.ops, label, atMs: Math.round(this.clock / 1000) };
         const t0 = this.clock;
-        this.clock += dt;
+        this.clock = this.pacer ? this.pacer.afterWork(t0, t0 + dt) : t0 + dt;
+        this.pacer?.ran(name);
         this.cbActive = false;
         this.perfTrace?.callback(this.traceRun, label, t0, dt, this.lastCb.ops);
         this.debug?.callback(label, t0, dt, this.lastCb.ops);
@@ -1501,6 +1506,7 @@ export class Simulator implements SimHost {
       if (this.hiddenByPushPop) this.differs("pushPop", "requestUpdate while the view stays hidden after pushView + popView: no onUpdate on the watch, one in Garmin's simulator");
       return;
     }
+    this.pacer?.begin(this.clock);
     this.step = this.extraFrames > 0 ? "firstUpdate" : null;
     if (this.step) {
       this.extraFrames--;
@@ -1510,6 +1516,7 @@ export class Simulator implements SimHost {
       this.askedAgain = false;
       this.requestUpdate("requestUpdate");
     } else this.runQueuedTransition();
+    if (this.pacer) this.clock = this.pacer.start(this.clock);
     const t0 = this.clock;
     const h0 = this.vm.opHist.slice();
     this.screenDc.reset();
@@ -1564,6 +1571,7 @@ export class Simulator implements SimHost {
     if (this.frames.length > 5000) this.frames.splice(0, 1000);
     this.debug?.frame(rec);
     this.onFrame?.(t0, this.clock);
+    if (this.pacer && !this.crash) this.clock = this.pacer.drew(t0, this.clock);
   }
 
   // What natives keep in closures, where a snapshot can't look.
@@ -1624,7 +1632,7 @@ export class Simulator implements SimHost {
       }
       if (stop?.()) break;
       if (++guard > 5_000_000) throw new Error("event loop guard");
-      let next: { at: number; kind: "timer" | "event"; i: number } | null = null;
+      let next: { at: number; kind: "timer" | "event"; i: number } | null = null, frameWaits = false;
       for (let i = 0; i < this.timers.length; i++) {
         const t = this.timers[i]!;
         if (!next || t.due < next.at || (t.due === next.at && t.seq < this.timers[next.i]!.seq)) next = { at: t.due, kind: "timer", i };
@@ -1636,13 +1644,18 @@ export class Simulator implements SimHost {
       if (this.sensor.listener && (!next || this.sensor.listener.next < next.at)) {
         next = { at: this.sensor.listener.next, kind: "event", i: -1 };
       }
+      if (this.pacer && this.pendingUpdate && this.shown && this.views.at(-1)?.view === this.shown) {
+        const beginUs = this.pacer.nextBeginUs(this.clock);
+        if (beginUs !== undefined && next && next.at <= beginUs) frameWaits = true;
+        else if (beginUs !== undefined) this.clock = Math.min(beginUs, untilUs);
+      }
       if (this.clock >= untilUs && (!next || next.at > untilUs)) {
         this.pace(this.clock);
         break;
       }
       // Work that is already due (input, timers) runs before a pending
       // screen update, as on the watch; otherwise draw the frame.
-      if (this.pendingUpdate && (!next || next.at > this.clock)) {
+      if (this.pendingUpdate && !frameWaits && (!next || next.at > this.clock)) {
         this.pace(this.clock);
         this.ticks++;
         this.renderFrame();
@@ -1667,7 +1680,7 @@ export class Simulator implements SimHost {
           if (t.due <= this.clock) t.due = this.clock + t.periodUs;
           t.seq = this.seq++;
         } else this.timers.splice(next.i, 1);
-        this.callback("timer", () => this.vm.callValue(t.cb, []));
+        this.callback("timer", () => this.vm.callValue(t.cb, []), this.methodName(t.cb));
       } else if (next.i === -1) {
         this.deliverSensorBatch();
       } else {
@@ -1679,9 +1692,18 @@ export class Simulator implements SimHost {
   }
 
   private callbackName(cb: Value): string {
+    const fn = this.methodOf(cb)?.fn;
+    return fn ? (fn.pc >= 0 ? this.lineKey(fn.pc) : null) ?? fn.name : "timer";
+  }
+
+  private methodName(cb: Value): string | undefined {
+    const m = this.methodOf(cb), owner = m?.self instanceof MObj ? m.self.cls.name : m?.self instanceof MClass || m?.self instanceof MModule ? m.self.name : null;
+    return m && (owner ? `${owner}.${m.fn.name}` : m.fn.name);
+  }
+
+  private methodOf(cb: Value): MMethod | undefined {
     const m = cb instanceof MObj && cb.nat?.bound instanceof MMethod ? cb.nat.bound : cb;
-    if (!(m instanceof MMethod)) return "timer";
-    return (m.fn.pc >= 0 ? this.lineKey(m.fn.pc) : null) ?? m.fn.name;
+    return m instanceof MMethod ? m : undefined;
   }
 
   touchEnabled = true;
@@ -2575,7 +2597,7 @@ export class Simulator implements SimHost {
   }
 
   private chargeFirmware(name: string, us: number) {
-    this.clock += us;
+    this.clock = this.pacer ? this.pacer.afterWork(this.clock, this.clock + us) : this.clock + us;
     this.firmwareUs[name] = (this.firmwareUs[name] ?? 0) + us;
   }
 

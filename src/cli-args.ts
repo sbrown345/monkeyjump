@@ -80,7 +80,7 @@ const USES: Record<string, Use> = {
   "live": { flags: ["port", "session", "json"], only: true },
   "web": { flags: WEB_FLAGS },
   "play": { flags: ["port"], only: true, words: 2 },
-  "replay": { flags: ["voice", "app", "build", "release", "at", "draws", "json", "quiet", "full", "device"], only: true },
+  "replay": { flags: ["voice", "app", "compare", "from", "build", "release", "at", "draws", "json", "quiet", "full", "device"], only: true },
   "test": { flags: ["filter", "jobs", "device", "prg", "typecheck", "no-log-file"], words: 1 },
   "lint": { flags: ["ciq", "device", "stack-report", "perf-baseline", "write-perf-baseline"], words: 1 },
   "has": { flags: ["app", "device", "ciq"] },

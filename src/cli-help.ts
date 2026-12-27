@@ -200,13 +200,18 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
   },
   "replay": {
     group: "Simulate", summary: "Replay a web report or voice recording and run steps there",
-    usage: "mj replay <report.zip|recording> [script] [--app dir] [--at 3s] [--voice 3:42] [--draws] [--json] [--quiet] [--full]",
+    usage: "mj replay <report.zip|recording> [script] [--app dir] [--at 3s] [--compare out.png [--from dir]] [--voice 3:42] [--draws] [--json] [--quiet] [--full]",
     details: `  --app <dir|prg> [--build]                    give the same inputs to this build, to check a fix
   --at 3s                                      stop there instead of at the end
+  --compare out.png                            with --app: play both builds at the recorded frame times and
+                                               write both screens at that moment, the recording's build on
+                                               the left. Lists the values and frame costs that differ.
+                                               Exit 2 if the --app build crashed
+  --from <dir|prg>                             put this build on the left instead, to compare two versions
   --voice 3:42                                 stop where the game was at that time in the voice.
                                                Takes a folder from ~/.monkeyjump/recordings
   --draws                                      list every draw call of the last frame`,
-    examples: ["mj replay report.zip --app Trail --build", "mj replay <recording> --voice 3:42 'shot out/moment.png'"],
+    examples: ["mj replay report.zip --app Trail --build", "mj replay report.zip --at 12.6s --app Trail --build --compare out/look.png", "mj replay <recording> --voice 3:42 'shot out/moment.png'"],
     related: ["web", "script"],
   },
   "test": {
