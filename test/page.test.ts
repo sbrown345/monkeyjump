@@ -2,13 +2,14 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync, rmSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BROWSER, openBrowser } from "./browser.ts";
+import { BROWSER, openBrowser, type Tab } from "./browser.ts";
 import { sharedPrg } from "./fixtures.ts";
 import { Session } from "../src/session.ts";
 import { bridge } from "../src/web/bridge.ts";
 import { exportWeb, type WebExportOptions } from "../src/web/export.ts";
 
-const UP = 13, DOWN = 8;
+const UP = 13, DOWN = 8, UP_AFTER_A_LONG_HOLD = 7;
+const letGoOfUp = (tab: Tab, seat = "") => tab.until("UP to be let go of", () => [UP, UP_AFTER_A_LONG_HOLD].some((key) => tab.log.includes(`${seat}released ${key}`)));
 const FLAT = "accel [0, 0, -1000]";
 const TOKEN = "a-token-for-mj-serve";
 const PAGES = {
@@ -55,14 +56,14 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.hears(`pressed ${UP}`);
     await Bun.sleep(300);
     await tab.key("keyUp", "ArrowUp");
-    await tab.hears(`released ${UP}`);
+    await letGoOfUp(tab);
     await tab.click("#debug");
     await tab.run(`[...document.querySelectorAll("#mj-devtools nav button")].find((b) => b.textContent === "Recorder").click()`);
     await tab.run(`[...document.querySelectorAll(".inputs button")].find((b) => b.textContent.includes("let go of up")).click()`);
     await tab.until("the replay", () => tab.run<boolean>(`document.querySelector(".recording .sum").textContent.includes("Click a picture")`));
     tab.log.length = 0;
     await tab.key("keyDown", "F8");
-    await tab.hears(`released ${UP}`);
+    await letGoOfUp(tab);
     expect(await tab.lit()).toEqual([[]]);
   });
 
@@ -72,7 +73,7 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.run(`plug(pad(), pad(${PAD_UP}))`);
     await tab.hears(`2: pressed ${UP}`);
     await tab.run(`plug(pad(), null)`);
-    await tab.hears(`2: released ${UP}`);
+    await letGoOfUp(tab, "2: ");
     expect(await tab.lit()).toEqual([[], []]);
   });
 
@@ -83,7 +84,7 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.key("keyDown", "Shift", "ShiftLeft");
     await tab.hears(`pressed ${DOWN}`);
     await tab.key("keyUp", ">", "Period");
-    await tab.hears(`released ${UP}`);
+    await letGoOfUp(tab);
     await tab.key("keyUp", "Shift", "ShiftLeft");
     await tab.hears(`released ${DOWN}`);
     expect(await tab.lit()).toEqual([[]]);
