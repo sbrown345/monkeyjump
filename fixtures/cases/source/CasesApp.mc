@@ -1,0 +1,67 @@
+import Toybox.Application;
+import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.Timer;
+import Toybox.WatchUi;
+
+// Storage "case" picks what the app does.
+function isCase(name as String) as Boolean { return name.equals(Application.Storage.getValue("case")); }
+
+function say(text as String) as Void {
+    System.println(text);
+    if (isCase("exit in " + text)) { System.exit(); }
+}
+
+class CasesApp extends Application.AppBase {
+    function initialize() { AppBase.initialize(); say("initialize"); }
+    function onStart(state) { say("onStart"); }
+    function onStop(state) { say("onStop"); }
+    function getInitialView() { say("getInitialView"); return [new Named("A"), new Asked()]; }
+}
+
+class Named extends WatchUi.View {
+    var mName as String;
+    var mFirst as Timer.Timer = new Timer.Timer();
+    var mSecond as Timer.Timer = new Timer.Timer();
+
+    function initialize(name as String) { View.initialize(); mName = name; }
+
+    function onLayout(dc) { say(mName + " onLayout"); }
+
+    function onShow() {
+        say(mName + " onShow");
+        if (!mName.equals("A")) { return; }
+        if (isCase("switch when covered")) { mFirst.start(method(:next), 1000, false); }
+        if (isCase("exit after push")) {
+            mFirst.start(method(:pushAndExit), 500, false);
+            mSecond.start(method(:late), 501, false);
+        }
+    }
+
+    function onHide() { say(mName + " onHide"); }
+
+    function onUpdate(dc) {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+        say(mName + " onUpdate");
+    }
+
+    function next() as Void {
+        say("switch");
+        WatchUi.switchToView(new Named("B"), null, WatchUi.SLIDE_IMMEDIATE);
+    }
+
+    function pushAndExit() as Void {
+        WatchUi.pushView(new Named("B"), null, WatchUi.SLIDE_IMMEDIATE);
+        for (var i = 0; i < 3000; i++) {}
+        say("exit");
+        System.exit();
+    }
+
+    function late() as Void { say("late timer"); }
+}
+
+class Asked extends WatchUi.BehaviorDelegate {
+    function initialize() { BehaviorDelegate.initialize(); }
+}

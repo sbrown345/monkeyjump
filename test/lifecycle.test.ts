@@ -40,3 +40,20 @@ test("requests and transitions made while a view is being shown follow the watch
   expect(after("ruInHide")).toBe("pushOver T,BI,AH,BL,BS,BU,BU,BU");
   expect(after("pushInHide")).toBe("pushOver T,BI,AH,BI,BL,BS,BU,BH,BL,BS,BU,BU,BU");
 }, 60_000);
+
+function said(name: string, steps: string) {
+  const s = new Session(sharedPrg("fixtures/cases"), { storage: { case: name } }).start();
+  s.run(steps);
+  expect(s.sim.crash).toBeNull();
+  return s.sim.log.map((l) => l.text);
+}
+
+test("a view that a timer switches to while another app covers this one is shown when the app comes back", () => {
+  const lines = said("switch when covered", "wait 500ms; suspend 3s; wait 500ms");
+  expect(lines.slice(lines.indexOf("A onHide"))).toEqual(["A onHide", "switch", "B onLayout", "B onShow", "B onUpdate", "B onUpdate"]);
+  const covered = new Session(sharedPrg("fixtures/cases"), { storage: { case: "switch when covered" } }).start();
+  covered.run("wait 500ms");
+  covered.sim.suspendApp();
+  covered.sim.runFor(3000);
+  expect(covered.sim.log.at(-1)!.text).toBe("switch");
+}, 60_000);

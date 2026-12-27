@@ -1310,7 +1310,7 @@ export class Simulator implements SimHost {
         this.leakCheckDue = true;
         this.debug?.view("pop", top.view);
         if (top.view === this.shown) this.hideShown();
-        if (this.pending?.view === top.view && this.pending.fromPush) {
+        if (!this.suspended && this.pending?.view === top.view && this.pending.fromPush) {
           this.pending = null;
           this.hiddenByPushPop = true;
           this.differs("pushPop", `pushView then popView in one callback (${op.where ?? "?"}): on the watch the view underneath stays hidden and gets no onUpdate until the next transition; Garmin's simulator shows it again`);
@@ -1325,7 +1325,7 @@ export class Simulator implements SimHost {
         }
       }
     }
-    const p = this.pending;
+    const p = this.suspended ? null : this.pending;
     this.pending = null;
     if (!p) {
       this.step = null;

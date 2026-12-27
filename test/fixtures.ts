@@ -16,6 +16,7 @@ const SHARED = {
   "fixtures/aa": "Aa",
   "fixtures/barrel": "Barrel",
   "fixtures/basic": "Basic",
+  "fixtures/cases": "Cases",
   "fixtures/complications": "Cx",
   "fixtures/extcode": "Ext",
   "fixtures/findings": "Findings",
