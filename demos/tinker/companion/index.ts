@@ -1,4 +1,4 @@
-import { compile, type Compiled, idFor, ScriptError } from "./compile.ts";
+import { compile, type Compiled, idFor, MOST_IN_NAME, ScriptError } from "./compile.ts";
 import { GALLERY } from "./gallery.ts";
 import { askAnAi, guide, type Screen } from "./guide.ts";
 import { piecesByLine } from "./highlight.ts";
@@ -21,6 +21,7 @@ const LINES_ABOVE = 3, LINE_PX = 20;
 const MOST_LOGGED = 200;
 const CHECK_AFTER_MS = 250;
 const ANSWER_AT_MOST_MS = 8000, ASK_AGAIN_MS = 250, FIRST_LOOK_MS = 1500;
+const APP_NAME = /(\bapp\(\s*\{[^}]*?\bname["']?\s*:\s*)(["'])((?:\\.|(?!\2).)*)\2/, APP_FIELDS = /\bapp\(\s*\{/;
 const CODE_BLOCK = /```(?:js|javascript|jsx|ts)?[ \t]*\r?\n([\s\S]*?)```/i;
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -48,6 +49,12 @@ function drawIcon([wide, ...rows]: number[]) {
   path.setAttribute("d", rows.flatMap((bits, y) => Array.from({ length: wide! }, (_, x) => (bits >> (wide! - 1 - x) & 1 ? `M${x} ${y}h1v1h-1z` : ""))).join(""));
   svg.append(path);
   return svg;
+}
+
+function renamed(source: string, name: string): string {
+  const words = JSON.stringify(name);
+  if (APP_NAME.test(source)) return source.replace(APP_NAME, (_, before: string) => before + words);
+  return APP_FIELDS.test(source) ? source.replace(APP_FIELDS, (start) => `${start} name: ${words},`) : `app({ name: ${words} });\n${source}`;
 }
 
 function readSaved(saved: unknown): { mine: Entry[]; at: string; wrap: boolean } {
@@ -126,11 +133,12 @@ function open(root: HTMLElement, watch: Watch) {
   }
 
   function add(source = NEW_APP) {
-    let { name } = entryOf(source);
-    for (let i = 2; sourceOf(idFor(name)) !== undefined; i++) name = `${entryOf(source).name} ${i}`;
-    const renamed = source.replace(/(name:\s*)(["'])(?:(?!\2).)*\2/, (_, before: string) => `${before}${JSON.stringify(name)}`);
-    mine = [{ ...entryOf(renamed) }, ...mine];
-    select(mine[0]!.id);
+    const { name: own } = entryOf(source);
+    let name = own;
+    for (let i = 2; sourceOf(idFor(name)) !== undefined; i++) name = `${own.slice(0, MOST_IN_NAME - ` ${i}`.length)} ${i}`;
+    const id = idFor(name);
+    mine = [{ id, name, source: name === own ? source : renamed(source, name) }, ...mine];
+    select(id);
     input.focus();
   }
 

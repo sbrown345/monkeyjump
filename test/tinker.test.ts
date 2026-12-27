@@ -234,13 +234,14 @@ describe("Tinker's own functions", () => {
 
 class Part {
   textContent = ""; value = ""; hidden = false; disabled = false; className = ""; children: Part[] = []; style = { setProperty() {} }; classList = { add() {}, toggle() {} };
-  private heard = new Map<string, () => void>();
+  private heard = new Map<string, (e?: unknown) => void>();
   append(...more: (Part | string)[]) { this.children.push(...more.filter((m) => m instanceof Part)); }
   replaceChildren(...now: (Part | string)[]) { this.children = []; this.append(...now); }
-  addEventListener(name: string, f: () => void) { this.heard.set(name, f); }
-  fire(name: string) { this.heard.get(name)!(); }
+  addEventListener(name: string, f: (e?: unknown) => void) { this.heard.set(name, f); }
+  fire(name: string, e?: unknown) { this.heard.get(name)!(e); }
   querySelectorAll() { return []; }
   setAttribute() {}
+  setRangeText(text: string, from: number, to: number) { this.value = this.value.slice(0, from) + text + this.value.slice(to); }
   scrollTo() {}
   focus() {}
   get childElementCount() { return this.children.length; }
@@ -251,9 +252,10 @@ describe("Tinker's page and its watch together", () => {
   class Page {
     readonly watch = new Watch();
     readonly root = new Part();
+    mine: { id: string; name: string; source: string }[] = [];
     static async open() {
       const page = new Page(), { session, heard } = page.watch, { default: companion } = await import(join(ROOT, "demos/tinker/companion/index.ts"));
-      const { receive } = companion.open(page.root, { send: (m: unknown) => session.sim.sendFromPhone(JSON.stringify(m)), saved: () => undefined, save() {}, lookAtWatch() {} });
+      const { receive } = companion.open(page.root, { send: (m: unknown) => session.sim.sendFromPhone(JSON.stringify(m)), saved: () => undefined, save: ({ mine }: { mine: Page["mine"] }) => { page.mine = mine; }, lookAtWatch() {} });
       session.sim.onTransmit = (json) => { heard.push(JSON.parse(json) as Heard); receive(JSON.parse(json)); };
       page.say({ do: "list" });
       return page;
@@ -265,7 +267,9 @@ describe("Tinker's page and its watch together", () => {
       button.fire("click");
       this.watch.session.run("wait 2s");
     }
-    edit(change: (source: string) => string) { const code = this.root.all.find((p) => (p as { ariaLabel?: string }).ariaLabel === "Code")!; code.value = change(code.value); code.fire("input"); }
+    get code() { return this.root.all.find((p) => (p as { ariaLabel?: string }).ariaLabel === "Code")!; }
+    paste(answer: string) { this.code.fire("paste", { preventDefault() {}, clipboardData: { getData: () => answer } }); }
+    edit(change: (source: string) => string) { const { code } = this; code.value = change(code.value); code.fire("input"); }
     choose(id: string) { const pick = this.root.all.find((p) => (p as { ariaLabel?: string }).ariaLabel === "App")!; pick.value = id; pick.fire("change"); }
     get desktop() { return (this.watch.heard.findLast((h) => h.say === "apps") as { apps?: { id: string }[] }).apps!.map((a) => a.id); }
     logged(script: string) { const from = this.watch.heard.length; this.watch.session.run(script); return this.watch.heard.slice(from).flatMap((h) => (h.say === "log" ? [h.text!] : [])); }
@@ -335,6 +339,28 @@ describe("Tinker's page and its watch together", () => {
     page.press("Delete");
     expect(page.desktop).toEqual(before);
     expect([page.stored("data:mine"), page.stored("app:mine")]).toEqual([false, false]);
+  });
+
+  const answer = (source: string) => `Here it is:\n\`\`\`js\n${source}\n\`\`\`\nEnjoy!`;
+
+  test("pasted apps without a name get one each, so each can be deleted by itself", async () => {
+    const page = await Page.open();
+    for (const n of [1, 2, 3]) page.paste(answer(`const other = { name: "Bo" };\nconsole.log("app ${n}", other.name);`));
+    page.paste(answer('app({ color: "#ff0000" });\nconsole.log("red");'));
+    expect(page.mine.map((e) => e.id)).toEqual(["app-4", "app-3", "app-2", "app"]);
+    page.press("Run on the watch");
+    page.press("Delete");
+    page.press("Run on the watch");
+    expect(page.watch.heard.flatMap((h) => (h.say === "log" ? [h.text] : []))).toEqual(["red", "app 3 Bo"]);
+    expect(page.mine.map((e) => e.id)).toEqual(["app-3", "app-2", "app"]);
+    expect(page.desktop[0]).toBe("app-3");
+  });
+
+  test("pasting an app with the longest name again gives it another name", async () => {
+    const page = await Page.open(), source = 'app({ name: "Twenty four letters here" });';
+    page.paste(answer(source));
+    page.paste(answer(source));
+    expect(page.mine.map((e) => e.name)).toEqual(["Twenty four letters he 2", "Twenty four letters here"]);
   });
 });
 

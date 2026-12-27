@@ -23,6 +23,7 @@ export interface Compiled { program: Program; lines: number[]; listing: string[]
 
 const MAX_PLAIN = 0x1fff, MAX_SECOND = 0xfff, MAX_INT = 0x1ffffff;
 const MOST_ARGS = 9;
+export const MOST_IN_NAME = 24;
 const ICON_PX = 16;
 const DEFAULT_ICON = ["########", "#......#", "#.#..#.#", "#......#", "#.#..#.#", "#..##..#", "#......#", "########"];
 const DEFAULT_COLOR = 0x4d9fff;
@@ -91,7 +92,7 @@ export function toColor(text: string): number | null {
   return parseInt(hex.length === 3 ? [...hex].map((c) => c + c).join("") : hex, 16);
 }
 
-export const idFor = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "app";
+export const idFor = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, MOST_IN_NAME) || "app";
 
 function each(e: Expr, visit: (e: Expr) => void) {
   switch (e.kind) {
@@ -1337,7 +1338,7 @@ class Compiler {
     const [fields] = (value as Expr & { kind: "call" }).args;
     if (fields?.kind !== "object") this.fail('app() takes an object, such as app({ name: "Dice", color: "#e4572e" })', value);
     for (const { key, value: v } of (fields as Expr & { kind: "object" }).fields) {
-      if (key === "name" && v.kind === "string" && v.value.trim()) this.about.name = v.value.trim().slice(0, 24);
+      if (key === "name" && v.kind === "string" && v.value.trim()) this.about.name = v.value.trim().slice(0, MOST_IN_NAME);
       else if (key === "about" && v.kind === "string") this.about.about = v.value.trim();
       else if (key === "color" && (v.kind === "string" ? toColor(v.value) : v.kind === "name" ? CONSTANTS[v.name] : null) != null) this.about.color = v.kind === "string" ? toColor(v.value)! : CONSTANTS[(v as Expr & { kind: "name" }).name];
       else if (key === "icon" && v.kind === "array" && v.items.length && v.items.length <= ICON_PX && v.items.every((i) => i.value.kind === "string" && i.value.value.length <= ICON_PX)) this.about.icon = v.items.map((i) => (i.value as Expr & { kind: "string" }).value);
