@@ -47,7 +47,7 @@ A `tap` or `drag` that lands on a `Selectable` in the view's layout sends `onSel
 
 
 
-`storage` prints `Application.Storage`, `storage KEY` one value, and `storage set KEY JSON` and `storage delete KEY` change it from outside the app, as a different process of the app would (`storage set mode "dark"`, `storage set last {"at": 12, "ok": true}`): the app isn't told. A `--storage` or `--seed` file is the same JSON, and can be written and read by hand: a dictionary keyed by ordinary strings is a plain object. Other dictionaries (number keys, number-like strings, keys starting with `$`) are `{"$dict": [[key, value], …]}`, and a Float, Double, Long or Char is boxed as `{"$f": 1.5}`, `{"$d": …}`, `{"$l": "…"}` or `{"$c": …}`.
+`storage` prints `Application.Storage`, `storage KEY` one value, and `storage set KEY JSON` and `storage delete KEY` change it from outside the app, as a different process of the app would (`storage set mode "dark"`, `storage set last {"at": 12, "ok": true}`): the app isn't told. A `--storage` or `--seed` file is the same JSON, and can be written and read by hand: a dictionary keyed by ordinary strings is a plain object. Other dictionaries (number keys, number-like strings, keys starting with `$`) are `{"$dict": [[key, value], …]}`, and a Float, Double, Long or Char is boxed as `{"$f": 1.5}`, `{"$d": …}`, `{"$l": "…"}` or `{"$c": …}`. An image or an id that the app stored is `{"$object": …}`, which only mj can write.
 
 `sheet out.png [columns]` puts every screenshot the run has taken so far into one picture, each over its file's name, so one image shows a whole flow.
 

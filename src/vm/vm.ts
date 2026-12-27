@@ -30,6 +30,7 @@ import {
   type Fn,
   type NativeImpl,
   type Value,
+  StoredObject,
 } from "./values.ts";
 import { arrayBytes, byteArrayBytes, dictBytes, ownBytes } from "../sim/heap.ts";
 
@@ -1824,6 +1825,7 @@ export class VM {
       if (v.nat?.toString && typeof v.nat.str === "function") return v.nat.str();
       return `Obj: ${v.id}`;
     }
+    if (v instanceof StoredObject) return v.image ? `${v.className} ${v.image.canvas.w}x${v.image.canvas.h}` : v.className;
     if (v instanceof MMethod) return `Obj: method`;
     if (v instanceof MClass) return `Class: ${v.name}`;
     if (v instanceof MModule) return `Module: ${v.name}`;

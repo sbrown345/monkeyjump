@@ -17,6 +17,7 @@ import { installBle } from "../toybox/ble.ts";
 import { installWeather } from "../toybox/weather.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { apiDeclaration, apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
+import { unzlibSync, zlibSync } from "fflate";
 import { Canvas, roundSpans } from "../gfx/canvas.ts";
 import { apisLackingOn } from "../api/deviceapi.ts";
 import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type EntryPoint, type Prg } from "../prg/reader.ts";
@@ -32,7 +33,7 @@ import { installDevice } from "../toybox/device.ts";
 import { installBackground } from "../toybox/background.ts";
 import { MAX_BORN, McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
 import { handleTableBytes, METHOD_BYTES, newObjectBytes, objectBytes, ownBytes, systemBytes, variablesBytes } from "./heap.ts";
-import { isFn, isStr, MClass, MMethod, MModule, MObj, MSym, newBytes, newStr, type Fn, type Value } from "../vm/values.ts";
+import { isFn, isStr, MClass, MMethod, MModule, MObj, MSym, newBytes, newStr, StoredObject, type Fn, type Value } from "../vm/values.ts";
 import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
@@ -2792,6 +2793,11 @@ export function valueToJson(v: Value): unknown {
     if (entries.every(([k]) => isPlainKey(k))) return Object.fromEntries(entries.map(([k, x]) => [String(k), valueToJson(x)]));
     return { $dict: entries.map(([k, x]) => [valueToJson(k), valueToJson(x)]) };
   }
+  if (v instanceof StoredObject) {
+    if (!v.image) return { $object: v.className, nat: v.nat };
+    const { canvas, ...how } = v.image;
+    return { $object: v.className, nat: v.nat, image: { ...how, w: canvas.w, h: canvas.h, hasAlpha: canvas.hasAlpha, argb: Buffer.from(zlibSync(new Uint8Array(canvas.px.buffer, canvas.px.byteOffset, canvas.px.byteLength))).toString("base64") } };
+  }
   return null;
 }
 function isPlainKey(k: Value): boolean {
@@ -2810,6 +2816,13 @@ export function jsonToValue(j: unknown): Value {
   if ("$l" in o) return new MLong(BigInt(o.$l));
   if ("$c" in o) return new MChar(o.$c);
   if ("$b" in o) return newBytes(Buffer.from(o.$b, "base64"));
+  if ("$object" in o) {
+    if (!o.image) return new StoredObject(o.$object, o.nat);
+    const { w, h, hasAlpha, argb, ...how } = o.image;
+    const canvas = new Canvas(w, h, hasAlpha);
+    canvas.px.set(new Uint32Array(unzlibSync(Buffer.from(argb, "base64")).slice().buffer));
+    return new StoredObject(o.$object, o.nat, { ...how, canvas });
+  }
   const d = new MDict();
   if ("$dict" in o) for (const [k, v] of o.$dict) d.put(jsonToValue(k), jsonToValue(v));
   else for (const [k, v] of Object.entries(o)) d.put(k, jsonToValue(v));

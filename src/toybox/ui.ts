@@ -5,9 +5,10 @@ import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { RES_TYPE } from "../sim/resources.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
-import { MChar, MClass, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, newBytes, type Value } from "../vm/values.ts";
-import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, loadedBitmap, textDimensions, wrapTextToArea, argb } from "./graphics.ts";
+import { MChar, MClass, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, newBytes, StoredObject, type Value } from "../vm/values.ts";
+import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, loadedBitmap, textDimensions, wrapTextToArea, argb, type BitmapNat } from "./graphics.ts";
 import { Canvas } from "../gfx/canvas.ts";
+import { surfaceBytes } from "../sim/pool.ts";
 import { installConfirmation } from "./confirmation.ts";
 import { blit, roundRect, thickLine } from "../gfx/raster.ts";
 
@@ -858,14 +859,14 @@ export function installUi(vm: VM, sim: Simulator) {
   vm.defFns(Storage, {
     getValue: (vm, _self, a) => {
       sim.charge("Storage.getValue", sim.cost("Storage.getValue"));
-      return storedCopy(sim.storage.get(key(vm, A(a, 0))) ?? null);
+      return storedCopy(sim.storage.get(key(vm, A(a, 0))) ?? null, (o) => fromStorage(sim, o));
     },
     setValue: (vm, _self, a) => {
       const k = key(vm, A(a, 0)), v = A(a, 1);
       if (v instanceof MSym) vm.typeMismatch("null/Number/Float/String/Array/Boolean/Dictionary/Long/Double/Char/ByteArray", v);
       checkStorable(vm, v);
       sim.charge("Storage.setValue", sim.cost("Storage.setValue"));
-      const copy = storedCopy(v), most = sim.profile.facts?.storageLimitBytes;
+      const copy = storedCopy(v, (o) => toStorage(sim, o)), most = sim.profile.facts?.storageLimitBytes;
       if (typeof most === "number" && roughStoredBytes(k, copy) + [...sim.storage].reduce((n, [name, held]) => (name === k || name.startsWith("prop:") ? n : n + roughStoredBytes(name, held)), 0) > most) {
         vm.throwException("Toybox.Lang.StorageFullException", "Toybox.Application.Storage.setValue() storage limit exceeded");
       }
@@ -909,13 +910,35 @@ export function installUi(vm: VM, sim: Simulator) {
 
 // Storage serialises: what it hands back is never the object that was stored, so changing a
 // dictionary read from it changes nothing until it is stored again.
-function storedCopy(v: Value): Value {
-  if (Array.isArray(v)) return v.map(storedCopy);
+function storedCopy(v: Value, object: (o: MObj | StoredObject) => Value): Value {
+  if (Array.isArray(v)) return v.map((x) => storedCopy(x, object));
   if (v instanceof Uint8Array) return newBytes(v);
+  if (v instanceof MObj || v instanceof StoredObject) return object(v);
   if (!(v instanceof MDict)) return v;
   const d = new MDict(v.size);
-  for (const [k, x] of v.entries()) d.put(k, storedCopy(x));
+  for (const [k, x] of v.entries()) d.put(k, storedCopy(x, object));
   return d;
+}
+
+const STORABLE_CLASSES = new Set(["Toybox.Graphics.BitmapReference", "Toybox.WatchUi.BitmapResource", "Toybox.Complications.Id", "Toybox.Application.WatchFaceConfig.Id", "Toybox.BluetoothLowEnergy.ScanResult"]);
+
+function toStorage(sim: Simulator, o: MObj | StoredObject): Value {
+  if (o instanceof StoredObject) return o;
+  const nat = o.nat as Partial<BitmapNat>;
+  if (!nat.canvas) return new StoredObject(o.cls.path, { ...nat });
+  return new StoredObject(o.cls.path, {}, { canvas: nat.canvas, paletted: nat.paletted, bpp: nat.bpp, format: sim.res.format.get(nat.canvas) });
+}
+
+function fromStorage(sim: Simulator, o: MObj | StoredObject): Value {
+  if (o instanceof MObj) return o;
+  if (o.image) {
+    const { canvas, paletted, bpp, format } = o.image;
+    if (format) sim.res.format.set(canvas, format);
+    return loadedBitmap(sim, { canvas, kind: "resource", paletted, bpp });
+  }
+  const made = sim.vm.newObject(sim.vm.nativeClass(o.className));
+  made.nat = { ...o.nat };
+  return made;
 }
 
 // A string key keeps its text, so storage files stay readable; one that
@@ -947,9 +970,14 @@ function roughStoredBytes(key: string, v: Value): number {
   return textBytes(key) + roughBytes(v);
 }
 
+export function storedObjectBytes({ image }: StoredObject): number {
+  return image ? surfaceBytes(image.canvas.w, image.canvas.h, image.format?.bpp || 16) : 4;
+}
+
 function roughBytes(v: Value): number {
   if (v instanceof Uint8Array) return v.length;
   if (isStr(v)) return textBytes(String(v));
+  if (v instanceof StoredObject) return storedObjectBytes(v);
   if (!Array.isArray(v) && !(v instanceof MDict)) return v instanceof MLong || v instanceof MDouble ? 8 : 4;
   const known = heldBytes.get(v);
   if (known !== undefined) return known;
@@ -973,6 +1001,7 @@ function checkStorable(vm: VM, v: Value, depth = 0) {
     return;
   }
   if (v instanceof MFloat || v instanceof MDouble || v instanceof MLong || v instanceof MChar) return;
+  if (v instanceof MObj && STORABLE_CLASSES.has(v.cls.path)) return;
   vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Given value cannot be serialized");
 }
 

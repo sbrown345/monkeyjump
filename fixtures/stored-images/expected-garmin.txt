@@ -1,0 +1,26 @@
+resource ref: BitmapReference 64
+resource ref left by the last launch: BitmapReference 64
+resource: BitmapReference 64
+resource left by the last launch: BitmapReference 64
+drawn ref: threw UnexpectedTypeException: Given value cannot be serialized
+drawn ref left by the last launch: null
+drawn: threw UnexpectedTypeException: Given value cannot be serialized
+drawn left by the last launch: null
+drawn palette: threw UnexpectedTypeException: Given value cannot be serialized
+drawn palette left by the last launch: null
+drawn small: threw UnexpectedTypeException: Given value cannot be serialized
+drawn small left by the last launch: null
+from resource: threw UnexpectedTypeException: Given value cannot be serialized
+from resource left by the last launch: null
+array: [BitmapReference 64]
+array left by the last launch: [BitmapReference 64]
+dictionary: {BitmapReference 64}
+dictionary left by the last launch: {BitmapReference 64}
+array drawn: threw UnexpectedTypeException: Given value cannot be serialized
+array drawn left by the last launch: null
+big ref: BitmapReference 300
+big ref left by the last launch: BitmapReference 300
+big drawn: threw UnexpectedTypeException: Given value cannot be serialized
+big drawn left by the last launch: null
+heart rate id: Complications.Id 18
+heart rate id left by the last launch: Complications.Id 18

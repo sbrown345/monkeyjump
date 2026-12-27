@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-27
 
+- **Store loaded images.** `Application.Storage` now takes a loaded bitmap, a complication or watch face config id, and a Bluetooth scan result, and keeps them through a relaunch. mj used to refuse them all. A `BufferedBitmap` the app drew is still refused, as in Garmin's simulator. [What mj matches](docs/accuracy.md)
 - **Update:** sound an app makes while it runs now plays only where the fenix 9 Pro plays it. A `StreamingAudioSource` is silent, with a warning: build the whole sound as a WAV or Ogg Opus file in a `DynamicAudioSource`. `Application.Storage` now throws when it reaches the 10.44 MB the watch held. [Sound in scripts](docs/scripting.md)
 - **Update:** more mistakes now stop an app in mj, as they do in Garmin's simulator: a `null` Dictionary key, a time such as hour 24 in `Gregorian.moment`, and a lone `$` in `Lang.format` (write `$$`). [What mj matches](docs/accuracy.md)
 - **Update:** text now measures the same as on the fēnix 9 Pro. Lines could be up to 10 px too short before, so check layouts you tuned by eye in mj. [Accuracy](docs/accuracy.md)

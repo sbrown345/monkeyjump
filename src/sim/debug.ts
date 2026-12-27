@@ -1,7 +1,7 @@
 import type { WebRecord } from "./phone.ts";
 import { lineFor, type LineEntry } from "../prg/reader.ts";
 import { compareNumbers, eq, inOrder, OP, shortPath, type VM } from "../vm/vm.ts";
-import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MSym, newStr, type Fn, type Value } from "../vm/values.ts";
+import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MSym, newStr, StoredObject, type Fn, type Value } from "../vm/values.ts";
 import { storageKey, storedKey } from "../toybox/ui.ts";
 import type { CrashInfo, FrameRec, Simulator } from "./sim.ts";
 
@@ -385,6 +385,7 @@ export function render(vm: VM | null, v: Value, depth = 1): string {
     return `{${list(es.slice(0, ITEMS).map(([k, x]) => `${render(vm, k, 0)}=>${render(vm, x, depth)}`), es.length)}}`;
   }
   if (v instanceof MMethod) return `method(:${v.fn.name})`;
+  if (v instanceof StoredObject) return v.image ? `${v.className}{${v.image.canvas.w}x${v.image.canvas.h}}` : `${v.className}{}`;
   if (v instanceof MClass) return `class ${v.name}`;
   const name = (id: number) => plain(vm?.symName(id) ?? `sym${id}`);
   if (v instanceof MObj) {

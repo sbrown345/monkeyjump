@@ -42,6 +42,7 @@ const SHARED = {
   "lab/drag": "MJDrag",
   "lab/finger": "MJFinger",
   "lab/hold": "Hold",
+  "fixtures/stored-images": "StoredImages",
   "lab/lifecycle": "Life",
   "lab/mix": "Mix",
 } as const;

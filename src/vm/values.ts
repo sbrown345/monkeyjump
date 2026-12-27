@@ -1,3 +1,6 @@
+import type { Canvas } from "../gfx/canvas.ts";
+import type { BitmapFormat } from "../sim/resources.ts";
+
 export class MFloat {
   constructor(public v: number) {}
 }
@@ -9,6 +12,14 @@ export class MLong {
 }
 export class MChar {
   constructor(public c: number) {}
+}
+export interface StoredImage { canvas: Canvas; paletted?: boolean; bpp?: number; format?: BitmapFormat }
+export class StoredObject {
+  constructor(
+    public className: string,
+    public nat: Record<string, unknown>,
+    public image?: StoredImage,
+  ) {}
 }
 export class MSym {
   constructor(
@@ -340,6 +351,7 @@ export type Value =
   | Uint8Array
   | MDict
   | MObj
+  | StoredObject
   | MClass
   | MStaticSelf
   | MModule
@@ -361,6 +373,7 @@ export function typeName(v: Value): string {
   if (v instanceof MLong) return "Long";
   if (v instanceof MChar) return "Char";
   if (v instanceof MSym) return "Symbol";
+  if (v instanceof StoredObject) return v.className.split(".").pop()!;
   if (Array.isArray(v)) return "Array";
   if (v instanceof Uint8Array) return "ByteArray";
   if (v instanceof MDict) return "Dictionary";

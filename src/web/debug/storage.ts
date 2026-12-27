@@ -1,7 +1,8 @@
 import { parseValues } from "../../sim/debug.ts";
 import { type Simulator, valueToJson } from "../../sim/sim.ts";
 import { storageKey, storedKey } from "../../toybox/ui.ts";
-import { isStr, MDict, MSym, type Value } from "../../vm/values.ts";
+import { isStr, MDict, MSym, StoredObject, type Value } from "../../vm/values.ts";
+import { storedObjectBytes } from "../../toybox/ui.ts";
 import { button, h, iconButton, kb } from "./dom.ts";
 import { ObjectTree, typeName } from "./objects.ts";
 
@@ -34,6 +35,7 @@ function typed(sim: Simulator, source: string): Value {
 function bytesOf(v: Value): number {
   if (isStr(v)) return new TextEncoder().encode(String(v)).length + 3;
   if (v instanceof Uint8Array) return v.length + 5;
+  if (v instanceof StoredObject) return storedObjectBytes(v) + 5;
   if (Array.isArray(v)) return v.reduce((sum: number, x) => sum + bytesOf(x), 5);
   if (v instanceof MDict) return v.entries().reduce((sum, [k, x]) => sum + bytesOf(k) + bytesOf(x), 5);
   return v === null ? 1 : typeof v === "boolean" ? 2 : 5;

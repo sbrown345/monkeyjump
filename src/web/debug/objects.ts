@@ -1,5 +1,5 @@
 import type { Simulator } from "../../sim/sim.ts";
-import { isStr, MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, type Value } from "../../vm/values.ts";
+import { isStr, MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, StoredObject, type Value } from "../../vm/values.ts";
 import { editInPlace, h, onEdit } from "./dom.ts";
 import type { Action } from "../tape.ts";
 import type { ProcessList } from "./processes.ts";
@@ -26,7 +26,7 @@ export function typeName(v: Value): string {
   if (v instanceof Uint8Array) return "ByteArray";
   if (Array.isArray(v)) return `Array (${v.length})`;
   if (v instanceof MDict) return `Dictionary (${v.size})`;
-  return v instanceof MFloat ? "Float" : v instanceof MLong ? "Long" : v instanceof MDouble ? "Double" : v instanceof MChar ? "Char" : "Object";
+  return v instanceof MFloat ? "Float" : v instanceof MLong ? "Long" : v instanceof MDouble ? "Double" : v instanceof MChar ? "Char" : v instanceof StoredObject ? v.className.split(".").pop()! : "Object";
 }
 
 const kindOf = (v: Value) => (v === null ? "null" : isStr(v) ? "string" : typeof v === "number" || v instanceof MFloat ? "number" : typeof v === "boolean" ? "boolean" : "object");
