@@ -33,5 +33,6 @@ export const PROGRAMS: Record<string, string> = {
   "texts in order": `const names = ["pear", "Fig", "apple", "fig"]; console.log(names.slice().sort((a, b) => a.localeCompare(b)), "a" < "b", "b" <= "a", "Z" < "a", names[0] > "a", names.sort());`,
   "a list given as arguments": `const a = [4, 9, 2]; const b = [0]; b.push(...a); console.log(Math.max(...a), Math.min(...a), b, Math.max(...b, 20));`,
   "a function kept from two values taken apart": `function f({ a }, { b }) { return () => a + b; } console.log(f({ a: 1 }, { b: 2 })()); const g = ([a, b], [c, d]) => { const all = () => a * 1000 + b * 100 + c * 10 + d; return all; }; console.log(g([1, 2], [3, 4])()); function h({ a }, more = () => a, { b }) { a++; return () => more() + b; } console.log(h({ a: 1 }, undefined, { b: 5 })());`,
+  "a place that is worked out once when it is filled in": `const a = [0, 0, 7, 0]; let i = 0; a[i++] ||= 5; a[i++] &&= 6; a[i++] &&= 8; console.log(a, i); let n = 0; const o = { k3: null }, k = () => "k" + ++n, get = () => { n += 10; return o; }; o[k()] ??= 3; o[k()] ??= 4; console.log(n, o.k1, o.k2); get().z ??= n; get().z ??= 0; console.log(n, o.z, (o.z ||= 9) + 1, (o.y ??= 2) + 1);`,
   "a long run is split over callbacks": `let s = 0; for (let i = 0; i < 20000; i++) { s = (s * 31 + i) % 10007; } console.log(s);`,
 };

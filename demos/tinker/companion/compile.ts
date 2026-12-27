@@ -918,15 +918,15 @@ class Compiler {
     this.line = e.line;
     const { target, value, op } = e;
     if (target.kind === "array") return this.takeApart(target, value);
-    if (op === "&&" || op === "||" || op === "??") {
-      const end = new Label();
-      this.expr(target);
-      if (op === "??") this.emit("JNE", { a: this.fixed.null, to: end });
-      else this.emit(op === "&&" ? "JF" : "JT", { to: end });
-      this.assign({ ...e, op: "" }, true);
-      return this.put(end);
-    }
+    const end = new Label(), settled = op === "&&" || op === "||" || op === "??";
+    const settle = () => this.emit(op === "??" ? "JNE" : op === "&&" ? "JF" : "JT", { ...(op === "??" && { a: this.fixed.null }), to: end });
     if (target.kind === "name") {
+      if (settled) {
+        this.expr(target);
+        settle();
+        this.assign({ ...e, op: "" }, true);
+        return this.put(end);
+      }
       const v = this.bound.get(target)!;
       const numbers = !v.boxed && isNum(v.type) && isNum(this.typeOf(value)), n = this.literal(value);
       if (numbers && (op === "+" || op === "-") && this.isInt(n) && Math.abs(n) <= MAX_SECOND) this.emit("INC", { a: v.slot, b: op === "+" ? n : -n });
@@ -952,7 +952,11 @@ class Compiler {
       return t!;
     };
     const list = pin(target.object), at = target.kind === "field" ? this.constant(target.key) : pin(key);
-    if (op) {
+    if (settled) {
+      this.emit("GET", { a: list, b: at });
+      settle();
+      this.expr(value);
+    } else if (op) {
       const [old] = this.temps();
       this.emit("GET", { a: list, b: at });
       this.emit("STORE", { x: old });
@@ -961,6 +965,7 @@ class Compiler {
       this.binary(op, kept, value);
     } else this.expr(value);
     this.emit("SET", { a: list, b: at });
+    this.put(end);
     this.depth = was;
   }
 
