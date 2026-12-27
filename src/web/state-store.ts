@@ -30,8 +30,15 @@ export class StateStore {
 
   has = (id: string) => this.stored.has(id);
 
+  drop(key = this.key) {
+    if (key === this.key) this.stored = new Set();
+    const change = this.db.transaction([STATES, BLOBS], "readwrite");
+    change.objectStore(STATES).delete(key);
+    change.objectStore(BLOBS).delete(StateStore.blobsOf(key));
+  }
+
   async save(run: string, { blobs, ...saved }: SavedRun, said: Kept["said"]): Promise<void> {
-    const change = this.db.transaction([STATES, BLOBS], "readwrite"), blobStore = change.objectStore(BLOBS), used = new Set(saved.state.buffers.map((b) => b.id));
+    const { stored } = this, change = this.db.transaction([STATES, BLOBS], "readwrite"), blobStore = change.objectStore(BLOBS), used = new Set(saved.state.buffers.map((b) => b.id));
     for (const [id, bytes] of blobs) blobStore.put(bytes, [this.key, id]);
     const unused = [...this.stored].filter((id) => !used.has(id));
     for (const id of unused) blobStore.delete([this.key, id]);
@@ -40,7 +47,7 @@ export class StateStore {
       change.oncomplete = () => resolve();
       change.onabort = () => reject(change.error!);
     });
-    this.stored = used;
+    if (this.stored === stored) this.stored = used;
   }
 
   async read(run: string): Promise<{ saved: SavedRun; said: Kept["said"] } | null> {

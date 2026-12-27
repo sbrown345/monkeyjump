@@ -86,29 +86,133 @@ test("a kept run is refused when it can't play back the same", () => {
     kept.keep([OPEN], END);
     expect(new KeptRun(store, "app", "b2").read()).toBe("another build");
     store.items.set("app:run:0", "[[0,");
-    expect(read()).toBeNull();
+    expect(read()).toBe("refused");
     kept.keep([OPEN, [0, 1, 1, "by hand", "an edit"]], END);
-    expect(store.items.size).toBe(0);
+    expect([...store.items]).toEqual([["app:run:note", "refused"]]);
+    expect(read()).toBe("refused");
     kept.keep([OPEN], END);
-    for (let i = 0; i < 2; i++) { expect(read()).not.toBeNull(); new KeptRun(store, "app", "b1").trying(); }
-    expect(read()).toBeNull();
+    for (let i = 0; i < 2; i++) { expect(read()).toHaveProperty("tape"); new KeptRun(store, "app", "b1").trying(); }
+    expect(read()).toBe("refused");
+    kept.forget("ended");
+    expect(read()).toBe("ended");
     const full = browser(10);
     new KeptRun(full, "app", "b1").keep([OPEN], END);
-    expect(full.items.size).toBe(0);
+    expect([...full.items]).toEqual([["app:run:note", "refused"]]);
   } finally { warn.mockRestore(); }
 });
 
 test("a run too long for the browser gives its room back to the app", () => {
   const warn = spyOn(console, "warn").mockImplementation(() => {});
   try {
-    const store = browser(), kept = new KeptRun(store, "app", "b1"), tape: Entry[] = [OPEN];
+    const store = browser(), kept = new KeptRun(store, "app", "b1"), tape: Entry[] = [OPEN], refusals: string[] = [];
+    kept.onRefuse = (why) => refusals.push(why);
     for (let i = 0; i < 100_000; i++) {
       tape.push([0, i, i, "mark", i, 4_000_000_000]);
       if (i % 1000 === 0) kept.keep(tape, END);
     }
-    expect(store.items.size).toBe(0);
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect([...store.items]).toEqual([["app:run:note", "refused"]]);
+    expect(refusals).toEqual(["too long"]);
   } finally { warn.mockRestore(); }
+});
+
+test("a run longer than a day of watch time is still picked up", () => {
+  const store = browser(), end = { ...END, clockUs: 25 * 3600 * 1e6 };
+  new KeptRun(store, "app", "b1").keep([OPEN], end);
+  expect(new KeptRun(store, "app", "b1").read()).toMatchObject({ end });
+});
+
+function tabs() {
+  const disk = browser(), held = new Map<string, () => void>(), waiting: { name: string; take: () => void }[] = [];
+  const letGo = (name: string) => { held.delete(name); const i = waiting.findIndex((w) => w.name === name); if (i >= 0) waiting.splice(i, 1)[0]!.take(); };
+  const locks = {
+    query: async () => ({ held: [...held.keys()].map((name) => ({ name })) }),
+    request: (name: string, options: LockOptions, use: (lock: object | null) => unknown) => new Promise((resolve, reject) => {
+      const take = () => { held.set(name, () => letGo(name)); void Promise.resolve(use({})).then((v) => { letGo(name); resolve(v); }); };
+      if (!held.has(name)) return take();
+      if (options.ifAvailable) return resolve(use(null));
+      const wait = { name, take };
+      waiting.push(wait);
+      options.signal?.addEventListener("abort", () => { const i = waiting.indexOf(wait); if (i >= 0) { waiting.splice(i, 1); reject(options.signal!.reason); } });
+    }),
+  };
+  const open = async (session: ReturnType<typeof browser>, build = "b1") => {
+    Object.assign(globalThis, { localStorage: disk, sessionStorage: session });
+    Object.defineProperty(navigator, "locks", { value: locks, configurable: true });
+    const kept = await KeptRun.open("app", build);
+    if (!(kept instanceof KeptRun)) throw new Error(kept);
+    return kept;
+  };
+  const close = (kept: KeptRun) => held.get(`${kept.key}:run`)!();
+  return { disk, open, close };
+}
+const AGES_AGO = Date.now() - 60_000;
+
+test("a new tab never takes the place of a tab that's reloading", async () => {
+  const { open, close } = tabs(), session = browser(), first = await open(session);
+  first.keep([OPEN], END, Date.now() - 2700);
+  close(first);
+  const newcomer = open(browser());
+  await Bun.sleep(50);
+  const again = await open(session), other = await newcomer;
+  expect(again.key).toBe(first.key);
+  expect(again.read()).toHaveProperty("tape");
+  expect(other.key).not.toBe(first.key);
+  expect(other.read()).toBeNull();
+});
+
+test("a new tab goes on from a closed one, and that tab hears so if it comes back", async () => {
+  const { open, close } = tabs(), session = browser(), first = await open(session);
+  first.keep([OPEN], END, AGES_AGO);
+  close(first);
+  const other = await open(browser());
+  expect([other.key, other.read()]).toMatchObject([first.key, { tape: [OPEN] }]);
+  const back = await open(session);
+  expect(back.key).not.toBe(first.key);
+  expect(back.read()).toBe("another tab");
+});
+
+test("a new tab goes on from a run of its own build before a newer one of another build", async () => {
+  const { open, close } = tabs(), mine = await open(browser()), others = await open(browser(), "b2");
+  mine.keep([OPEN], END, AGES_AGO);
+  others.keep([OPEN], END, AGES_AGO + 1000);
+  close(mine);
+  close(others);
+  expect((await open(browser())).key).toBe(mine.key);
+  const third = await open(browser(), "b3");
+  expect(third.key).not.toBe(others.key);
+  expect(third.read()).toBeNull();
+});
+
+test("a seventh tab is told there's no place for it", async () => {
+  const { open } = tabs();
+  for (let i = 0; i < 6; i++) await open(browser());
+  expect(open(browser())).rejects.toThrow("too many tabs");
+});
+
+test("only the oldest closed run makes way, and only when the room runs out", async () => {
+  const { disk, open, close } = tabs(), kept = [];
+  const run = (n: number): Entry[] => [OPEN, ...Array.from({ length: n }, (_, i): Entry => [0, i, i, "mark", i, 4_000_000_000])];
+  for (let i = 0; i < 4; i++) kept.push(await open(browser()));
+  const [oldest, newer, stillOpen, playing] = kept as [KeptRun, KeptRun, KeptRun, KeptRun];
+  oldest.keep(run(15_000), END, AGES_AGO);
+  newer.keep(run(15_000), END, AGES_AGO + 1000);
+  stillOpen.keep(run(12_000), END, AGES_AGO - 1000);
+  close(oldest);
+  close(newer);
+  const dropped: string[] = [], refusals: string[] = [], tape: Entry[] = [OPEN], runs = () => [...disk.items.keys()].filter((k) => k.endsWith(":run")).sort();
+  playing.onDrop = (key) => dropped.push(key);
+  playing.onRefuse = (why) => refusals.push(why);
+  playing.keep(tape, END);
+  expect(runs()).toHaveLength(4);
+  tape.push(...run(20_000).slice(1));
+  playing.keep(tape, END);
+  expect(playing.read()).toMatchObject({ tape: [OPEN], behind: true });
+  await Bun.sleep(5);
+  playing.keep(tape, END);
+  expect(dropped).toEqual([oldest.key]);
+  expect(refusals).toEqual([]);
+  expect(runs()).toEqual([newer, stillOpen, playing].map((k) => `${k.key}:run`).sort());
+  expect(playing.read()).toMatchObject({ tape, behind: false });
 });
 
 const stateOf = (deck: Deck) => {

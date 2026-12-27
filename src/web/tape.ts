@@ -18,9 +18,9 @@ const MAX_REPLAY_US = 24 * 3600 * 1e6;
 
 export const tooLong = (tape: Entry[], end: Moment) => tape.length > MAX_TAPE_ENTRIES || end.clockUs > MAX_REPLAY_US;
 
-export function validateTape(tape: unknown, end: unknown, where = "report"): void {
+export function validateTape(tape: unknown, end: unknown, where = "report", mostUs = MAX_REPLAY_US): void {
   if (!Array.isArray(tape) || tape.length === 0 || tape.length > MAX_TAPE_ENTRIES) throw new Error(`${where} can't be trusted: its recording is malformed or too long`);
-  const validTime = (us: unknown) => typeof us === "number" && Number.isFinite(us) && us >= 0 && us <= MAX_REPLAY_US;
+  const validTime = (us: unknown) => typeof us === "number" && Number.isFinite(us) && us >= 0 && us <= mostUs;
   const endObj = end as Partial<Moment> | null | undefined;
   if (!endObj || !validTime(endObj.clockUs) || typeof endObj.ticks !== "number" || !Number.isFinite(endObj.ticks) || endObj.ticks < 0) {
     throw new Error(`${where} can't be trusted: its recording end time is invalid`);

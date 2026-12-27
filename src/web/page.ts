@@ -179,9 +179,16 @@ let agentPlays = false;
 let voice: VoiceRecording | null = null;
 const voiceButton = MJ_SERVE_TOKEN ? makeVoiceButton() : null;
 const companion = info.companion === undefined ? null : await openCompanion(info.companion);
-const keptRun = info.debug?.tests?.run ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
+const place = info.debug?.tests?.run ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
+const keptRun = place instanceof KeptRun ? place : null;
 const left = keptRun?.read() ?? null;
 const states = keptRun && await StateStore.open(keptRun.key, build.dataset.build!);
+if (keptRun) {
+  keptRun.onRefuse = (why) => {
+    if (why !== "by hand") tell(`${why === "too long" ? "This has run too long" : "There's no room left in this browser"} to keep your place. If you reload, the app opens again with what it has saved.`);
+  };
+  keptRun.onDrop = (key) => { try { states?.drop(key); } catch (e) { console.warn(e); } };
+}
 let pickingUp: "now" | "skipped" | null = null;
 let keptAtMs = 0;
 let saveStateAtMs = performance.now() + SAVE_STATE_EVERY_MS;
@@ -342,7 +349,7 @@ function arrived(tellTools: () => void) {
 }
 
 // Plays what was kept before the page was reloaded, to where it was then.
-async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
+async function pickUp({ run, tape, end, selected: chosen, savedMs, behind }: Left): Promise<boolean> {
   pickingUp = "now";
   keptRun!.trying();
   let kept = await states?.read(run).catch((e: unknown) => void console.warn(e)) ?? null;
@@ -392,15 +399,16 @@ async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
   const awayS = (Date.now() - savedMs) / 1000;
   if (!info.watch?.some(([key]) => key === "time")) for (const seat of seats) act(seat, "epoch", seat.sim.epochS + awayS);
   arrived(() => debug?.restarted());
-  tell("Picked up where you left off.", { label: "Start again", run: () => restartByHand(seats[0]!) });
+  if (seats[chosen]) select(seats[chosen]);
+  tell(behind ? "Picked up a little before where you left off: this browser had no room for the rest." : "Picked up where you left off.", { label: "Start again", run: () => restartByHand(seats[0]!) });
   return true;
 }
 
 function keepRun() {
   if (!keptRun || deck.replaying || pickingUp) return;
   keptAtMs = performance.now();
-  if (seats[0]!.down) keptRun.forget();
-  else keptRun.keep(deck.tape, deck.now);
+  if (seats[0]!.down) keptRun.forget("ended");
+  else keptRun.keep(deck.tape, deck.now, Date.now(), seats.indexOf(selected));
 }
 
 function saveState() {
@@ -984,8 +992,13 @@ const liveTab = MJ_SERVE_TOKEN ? connectTab(MJ_SERVE_TOKEN, {
   },
 }) : undefined;
 
-const pickedUp = left !== null && left !== "another build" && await pickUp(left);
+const pickedUp = left !== null && typeof left !== "string" && await pickUp(left);
+const ranHere = (history.state as { ranApp?: string } | null)?.ranApp === info.storageKey;
+try { history.replaceState({ ranApp: info.storageKey }, ""); } catch (e) { console.warn(e); }
 if (left === "another build") tell("The app has changed, so it opened again with what it had saved.");
+else if (left === "another tab") tell("Another tab has the place this one had, so the app opened again with what it had saved.");
+else if (place === "too many tabs") tell("Too many tabs have this app open to keep your place in this one. If you reload it, the app opens again with what it has saved.");
+else if (left === "refused" || (place && !left && ranHere)) tell("This browser couldn't keep your place, so the app opened again with what it had saved.");
 if (info.watches === 2 && !pickedUp) toggleSecond();
 else showSeats();
 fitBar();
