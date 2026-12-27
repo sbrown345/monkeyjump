@@ -5,14 +5,14 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { findBrowser, WHERE_BROWSERS_ARE } from "./find-browser.ts";
 
 const ROOT = join(import.meta.dir, "..");
-const BROWSERS = ["chromium", "google-chrome", "chrome"];
 const { positionals: [app, steps], values } = parseArgs({ allowPositionals: true, options: { tab: { type: "string", multiple: true }, out: { type: "string" } } });
 if (!app || !steps) throw new Error('usage: bun tools/tabshot.ts <app> "wait 1000; press start; shot playing" [--tab NAME] [--out DIR]');
 const name = basename(resolve(app)), out = resolve(values.out ?? join(ROOT, "out", "tabshot", name));
-const browser = process.env.CHROME ?? BROWSERS.map((b) => Bun.which(b)).find(Boolean);
-if (!browser) throw new Error(`no browser found (looked for ${BROWSERS.join(", ")}): set CHROME to one`);
+const browser = findBrowser();
+if (!browser) throw new Error(`no browser found (looked for ${WHERE_BROWSERS_ARE}): set CHROME to one`);
 mkdirSync(out, { recursive: true });
 
 const page = join(out, "page.html");
