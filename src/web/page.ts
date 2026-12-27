@@ -225,7 +225,12 @@ function addSeat(root: HTMLElement): Seat {
     openFromGlance: (s) => restart(s),
     // Until a replay ends, the watch has older data than what is saved.
     maySave: () => !deck.replaying && !pickingUp,
-    saved: () => { if (keptRun) keptRun.savedHere(storageKey); else KeptRun.savedElsewhere(storageKey); },
+    saved: () => {
+      if (!keptRun) return KeptRun.savedElsewhere(storageKey);
+      // Inputs that end before what the app saved would undo it after a crash.
+      keepRun();
+      keptRun.savedHere(storageKey);
+    },
   });
   seats.push(seat);
   return seat;
@@ -380,6 +385,7 @@ async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
       dropSecond();
     }
     launch(seats[0]!);
+    keepRun();
     debug?.restarted();
     if (newer) tell(NEWER_ELSEWHERE);
     else if (wrong) tell("The page couldn't pick up where you left off, so the app opened again with what it had saved.");
