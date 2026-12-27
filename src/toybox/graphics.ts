@@ -446,6 +446,17 @@ export class DcState {
     if (isScreen) this.r.quant = sim.profile.channelBits;
     this.r.argb2222 = isArgb2222(sim.profile);
   }
+  get unseen(): boolean {
+    return this.isScreen && this.sim.skipsScreenDraws;
+  }
+  get clipped(): boolean {
+    const { x0, y0, xEnd, yEnd } = this.r.clip;
+    return x0 > 0 || y0 > 0 || xEnd < this.cv.w || yEnd < this.cv.h;
+  }
+  // charge() prices a clipped shape, and warns about a textured one, by the pixels it drew.
+  unseenShape(paint: Paint): boolean {
+    return this.unseen && !this.clipped && !paint.tex;
+  }
   obj(): MObj {
     if (!this.o) {
       const vm = this.sim.vm;
@@ -499,8 +510,7 @@ function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: P
   // Only with a clip set: the area is the shape's bounding box, which
   // would overcount round shapes that aren't clipped at all.
   const cl = st.r.clip;
-  const clipped = cl.x0 > 0 || cl.y0 > 0 || cl.xEnd < st.cv.w || cl.yEnd < st.cv.h;
-  if (clipped && extra.area && extra.area > pixels) {
+  if (st.clipped && extra.area && extra.area > pixels) {
     if (!st.isScreen) us += sim.cost("Dc.clipDiscard", { pixels: extra.area - pixels });
     else if (gpu) gpu.discardedPixels = extra.area - pixels;
   }
@@ -580,8 +590,10 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const { contours, paint, vertices, outline } = f(st, a);
-      st.r.fill(contours, paint);
-      if (outline) st.r.outline2222(outline, paint);
+      if (!st.unseenShape(paint)) {
+        st.r.fill(contours, paint);
+        if (outline) st.r.outline2222(outline, paint);
+      }
       const box = bounds(contours);
       charge(sim, st, `Dc.${name}`, px0, paint, { vertices, area: boxArea(box), gpu: shapeWork(st, `Dc.${name}`, box, paint) });
       return null;
@@ -653,7 +665,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
         paint = { color: 0xffffffff };
       }
       if (paint.tex) st.r.fill([[N(a, 0), N(a, 1), N(a, 0) + N(a, 2), N(a, 1), N(a, 0) + N(a, 2), N(a, 1) + N(a, 3), N(a, 0), N(a, 1) + N(a, 3)]], paint, false);
-      else st.r.fillRect(N(a, 0), N(a, 1), N(a, 2), N(a, 3), paint);
+      else if (!st.unseenShape(paint)) st.r.fillRect(N(a, 0), N(a, 1), N(a, 2), N(a, 3), paint);
       const box = { x0: N(a, 0), y0: N(a, 1), xEnd: N(a, 0) + N(a, 2), yEnd: N(a, 1) + N(a, 3) };
       charge(sim, st, "Dc.fillRectangle", px0, paint, { area: boxArea(box), gpu: shapeWork(st, "Dc.fillRectangle", box, paint) });
       return null;
@@ -686,8 +698,10 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const x0 = N(a, 0) + 0.5, y0 = N(a, 1) + 0.5, x1 = N(a, 2) + 0.5, y1 = N(a, 3) + 0.5;
-      if (st.pen <= 1 && !st.r.aa) bresenham(st.r, st.stroke.color, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
-      else st.r.fill([thickLine(x0, y0, x1, y1, st.pen)], st.stroke);
+      if (!st.unseenShape(st.stroke)) {
+        if (st.pen <= 1 && !st.r.aa) bresenham(st.r, st.stroke.color, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
+        else st.r.fill([thickLine(x0, y0, x1, y1, st.pen)], st.stroke);
+      }
       const pad = st.pen / 2;
       const box = { x0: Math.min(x0, x1) - pad, y0: Math.min(y0, y1) - pad, xEnd: Math.max(x0, x1) + pad, yEnd: Math.max(y0, y1) + pad };
       charge(sim, st, "Dc.drawLine", px0, st.stroke, { gpu: shapeWork(st, "Dc.drawLine", box, st.stroke) });
@@ -699,7 +713,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const b = bitmapOf(A(a, 2));
       drawResource(st, b);
       snapPalette(b);
-      blit(st.r, b.misread ? misreadFourBit(b.canvas) : b.canvas, N(a, 0), N(a, 1));
+      if (!st.unseen) blit(st.r, b.misread ? misreadFourBit(b.canvas) : b.canvas, N(a, 0), N(a, 1));
       charge(sim, st, b.kind === "resource" && sim.profile.costs["Dc.drawBitmap.resource"] ? "Dc.drawBitmap.resource" : "Dc.drawBitmap", px0, null, { extras: b.paletted && b.kind === "buffered" ? ["Dc.drawBitmap.paletted"] : [],
         gpu: onGpu(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h),
         source: sim.frameTrace?.active ? { width: b.canvas.w, height: b.canvas.h, kind: b.kind } : undefined });
@@ -716,7 +730,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       if (st.r.bitmapBlend !== 0) {
         sim.warn("hazard", `drawScaledBitmap at ${sim.vm.where()}: ignores setBlendMode on the watch and draws source-over; use drawBitmap or ARGB alpha instead`);
       }
-      blit(st.r, b.canvas, N(a, 0), N(a, 1), { m: [sx, 0, 0, sy, 0, 0], ignoreBlend: true });
+      if (!st.unseen) blit(st.r, b.canvas, N(a, 0), N(a, 1), { m: [sx, 0, 0, sy, 0, 0], ignoreBlend: true });
       const price = onScreenPrice(st, b), gpu = onGpu(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h, [sx, 0, 0, 0, sy, 0], true);
       charge(sim, st, "Dc.drawScaledBitmap", px0, null, sim.frameTrace?.active ? {
         price, gpu, source: { width: b.canvas.w, height: b.canvas.h, kind: b.kind },
@@ -734,7 +748,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       if (right > b.canvas.w || bottom > b.canvas.h) vm.throwException("Toybox.Lang.InvalidValueException", "The offset draw parameters are outside the bitmap dimensions");
       drawResource(st, b);
       snapPalette(b);
-      blit(st.r, b.canvas, N(a, 0) - N(a, 2), N(a, 1) - N(a, 3), { sx: N(a, 2), sy: N(a, 3), sw: N(a, 4), sh: N(a, 5) });
+      if (!st.unseen) blit(st.r, b.canvas, N(a, 0) - N(a, 2), N(a, 1) - N(a, 3), { sx: N(a, 2), sy: N(a, 3), sw: N(a, 4), sh: N(a, 5) });
       charge(sim, st, "Dc.drawBitmap", px0, null, { price: onScreenPrice(st, b), gpu: onGpu(st, b, N(a, 0), N(a, 1), N(a, 4), N(a, 5)) });
       chargeSource(st, A(a, 6), b);
       return null;
@@ -779,7 +793,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const bilinear = filterOpt !== null && toNum(filterOpt) === 1;
       if (filterOpt !== null && toNum(filterOpt) > 1) vm.throwException("Toybox.Lang.InvalidValueException", "The specified filterMode is not valid");
       const dx = N(a, 0), dy = N(a, 1);
-      if (!b.misread) blit(st.r, b.canvas, dx, dy, {
+      if (!b.misread && !st.unseen) blit(st.r, b.canvas, dx, dy, {
         sx: bxOpt === null ? undefined : sx,
         sy: byOpt === null ? undefined : sy,
         sw: bwOpt === null ? undefined : sw,

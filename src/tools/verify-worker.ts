@@ -52,6 +52,7 @@ export type JobResult =
 declare const self: Worker;
 
 const CORPUS_SHARE = 0.6;
+const LOOKS_AT_THE_SCREEN = /^(\d+:\s*)?(shot|burnin)\b/;
 const FOUND_AT_THE_END = /^(trapped|frozen|warning\|\[nan\])/;
 
 let init: WorkerInit;
@@ -109,14 +110,14 @@ function walk(seed: number, length: number): JobResult {
   return { kind: "walk", save: run.save, steps, found: found(run), buffers: [...run.pool.sites.keys()] };
 }
 
-function crashOnlyWhenFull({ save, steps }: Path, at: string): Found[] {
+function crashOnlyWhenFull({ save, steps }: Path, at: string, target: Target): Found[] {
   const crashes = found(new Run(target, save, undefined, at).replay(steps)).filter((f) => f.failure.fullPoolAt);
   const crashesAnyway = crashes.length > 0 && new Run(target, save).replay(steps).failure?.kind === "crash";
   return crashesAnyway ? [] : crashes;
 }
 
-function fails({ save, steps }: Path, want: string, at: string | undefined): Failure | undefined {
-  if (at) return crashOnlyWhenFull({ save, steps }, at).find((f) => signature(f.failure) === want)?.failure;
+function fails({ save, steps }: Path, want: string, at: string | undefined, target: Target): Failure | undefined {
+  if (at) return crashOnlyWhenFull({ save, steps }, at, target).find((f) => signature(f.failure) === want)?.failure;
   const run = new Run(target, save).replay(steps);
   if (FOUND_AT_THE_END.test(want)) run.finish(init.inputs);
   return found(run).find((f) => signature(f.failure) === want)?.failure;
@@ -124,12 +125,12 @@ function fails({ save, steps }: Path, want: string, at: string | undefined): Fai
 
 function shrink({ save, steps, signature: want, at: fullAt, deadlineMs }: Job & { kind: "shrink" }): JobResult {
   const deadline = performance.now() + deadlineMs;
-  let failure = fails({ save, steps }, want, fullAt);
+  let failure = fails({ save, steps }, want, fullAt, { ...target, opts: { ...target.opts, screenUnseen: false } });
   if (!failure) return { kind: "shrink", steps, reproduced: false };
   for (let size = Math.ceil(steps.length / 2); size >= 1; size = size === 1 ? 0 : Math.ceil(size / 2)) {
     for (let at = 0; at < steps.length && performance.now() < deadline; ) {
       const shorter = [...steps.slice(0, at), ...steps.slice(at + size)];
-      const still = fails({ save, steps: shorter }, want, fullAt);
+      const still = fails({ save, steps: shorter }, want, fullAt, target);
       if (still) [steps, failure] = [shorter, still];
       else at += size;
     }
@@ -141,7 +142,7 @@ function perform(job: Job): JobResult {
   switch (job.kind) {
     case "siblings": return siblings(job, job.forMs);
     case "walk": return walk(job.seed, job.length);
-    case "full-pool": return { kind: "full-pool", found: crashOnlyWhenFull(job, job.at) };
+    case "full-pool": return { kind: "full-pool", found: crashOnlyWhenFull(job, job.at, target) };
     case "shrink": return shrink(job);
     case "coverage": return { kind: "coverage", covered, peak, unsaved: states.unsaved, replayed: states.replayed };
   }
@@ -153,7 +154,9 @@ if (!Bun.isMainThread) {
       init = ev.data.init;
       if (init.boost) process.env.MJ_BOOST = init.boost;
       const spec = await loadSpec(init.specFile, init.actions);
-      target = { prg: init.prg, opts: init.opts, spec, setup: splitSteps(spec.setup ?? "wait 500ms"), saves: init.saves };
+      const setup = splitSteps(spec.setup ?? "wait 500ms");
+      const screenUnseen = ![...setup, ...(spec.actions ?? [])].some((step) => LOOKS_AT_THE_SCREEN.test(step));
+      target = { prg: init.prg, opts: { ...init.opts, screenUnseen }, spec, setup, saves: init.saves };
       covered = new Uint8Array(init.codeSize);
       states = new States(target, covered);
       self.postMessage("ready");

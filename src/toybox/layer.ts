@@ -12,7 +12,7 @@ const layersOf = (view: MObj): MObj[] => ((view.nat ??= {}).layers ??= []) as MO
 
 export function compositeLayers(sim: Simulator, view: MObj) {
   const layers = view.nat?.layers as MObj[] | undefined;
-  if (!layers?.length) return;
+  if (!layers?.length || sim.skipsScreenDraws) return;
   const r = new Raster(sim.screen);
   r.quant = sim.profile.channelBits;
   r.argb2222 = isArgb2222(sim.profile);

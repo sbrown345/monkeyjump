@@ -55,7 +55,9 @@ It is the kind called explicit-state model checking: run the real program from e
 3. **Going back to a state is a copy, not a replay.** `mj` saves the whole simulator, linked watches included, at a state it goes on from. It puts that copy back before each input it tries there. Copies take up to 64 MB in each of the `--jobs` workers, and the least recently used go first. A state whose copy is gone is played again from the nearest one left, or from launch. That changes how fast the search is, not what a state is.
 4. **The search** tries every input order, one step deeper at a time. It stops at a state it has seen before: the app's globals, objects, views, storage and running timers, and what a step or the app set on the watch, such as its battery, sensors, phone link, activity timer and notifications.
 5. **The random walks** use the other half of the time. They press, tap, drag, tilt, cover and reopen the app, starting from wherever new code was reached.
-6. **Shrinking** first plays a finding's steps from a new launch, without copies, then drops steps for as long as it still happens.
+6. **Shrinking** first plays a finding's steps from a new launch, without copies and with every draw, then drops steps for as long as it still happens.
+
+7. **Most draws to the screen are left out**, because nobody sees them. `mj` still charges their time, and still draws whatever a cost, a warning or a buffer depends on, so a run takes the same watch time and ends in the same state (`test/screen-unseen.test.ts`). A rules file whose steps use `shot` or `burnin` gets every draw.
 
 Two lines in the output say when this went wrong:
 

@@ -166,6 +166,8 @@ export interface SimOptions {
   bleFile?: string;
   assume?: readonly Assumption[];
   fullPool?: FullPool;
+  // Nobody will look at the screen: leave out the draws that change nothing but its pixels.
+  screenUnseen?: boolean;
   process?: Process;
   system?: AppSystem;
 }
@@ -286,7 +288,7 @@ export class Simulator implements SimHost {
   private frameImages = new Set<Canvas>();
   private frameImageBytes = 0;
   private decodedImages = new DecodedImages();
-  private buffersAtMost = 0; // pool bytes of live buffers when last counted: only a new buffer raises it
+  private buffersAtMost = 0; // pool bytes of every buffer the app has or can get back: only a new buffer raises it
   onPrint?: (l: LogLine) => void;
   onVibrate?: (onOffMs: number[]) => void;
   // Called after each frame is drawn (mj record captures the screen here).
@@ -1125,7 +1127,7 @@ export class Simulator implements SimHost {
     if (!(process === "background" ? h.backgroundData : h.glanceData)) {
       throw new Error(`this app has no (:${process}) code: mark its AppBase class and everything the ${process} uses with (:${process})`);
     }
-    const child = new Simulator(this.prgBytes, { ...this.opts, child: true, process, system: this.sys, profile: this.profile, storage: undefined, storageFile: undefined, phone: undefined, lte: undefined, wallClock: false, frameTrace: undefined, perfTrace: undefined, profileCode: false, assume: undefined });
+    const child = new Simulator(this.prgBytes, { ...this.opts, child: true, process, system: this.sys, profile: this.profile, storage: undefined, storageFile: undefined, phone: undefined, lte: undefined, wallClock: false, frameTrace: undefined, perfTrace: undefined, profileCode: false, assume: undefined, screenUnseen: false });
     child.storage = this.storage;
     child.watch = this.watch;
     child.storageFile = this.storageFile;
@@ -1499,6 +1501,7 @@ export class Simulator implements SimHost {
     if (wiped) {
       this.screen.px.fill(UNDRAWN);
       this.screen.fullyDrawn = false;
+      this.firstUndrawn = { x: 0, y: 0 };
       this.screen.version++;
     }
     this.overdraw?.begin(this.screen);
@@ -1773,6 +1776,7 @@ export class Simulator implements SimHost {
     const found = this.leaks.check(this.held(), this.vm.born.splice(0));
     if (this.leaks.kept.size === kept && !found.length) return;
     const all = this.walk(undefined, []);
+    this.buffersAtMost = Math.max(this.buffersAtMost, all.pool);
     const without = this.walk(undefined, [], new Set());
     this.leakedHeap = all.heap - without.heap;
     this.leakedPool = all.pool - all.referenceOnly - (without.pool - without.referenceOnly);
@@ -1839,12 +1843,17 @@ export class Simulator implements SimHost {
     nat.poolBytes = bytes;
     const from = this.vm.where(1);
     this.bufferMadeAt.set(nat.canvas, `${this.vm.where()}${from && ` from ${from}`}`);
-    const { pool, referenceOnly, held } = this.walk(undefined, [bitmap]);
+    this.buffersAtMost += bytes;
+    if (this.buffersAtMost <= this.bufferedPeak && this.changesNoPeakOrLimit(this.buffersAtMost)) {
+      this.leakCheckDue = true;
+      return true;
+    }
+    const { pool, referenceOnly, held, poolAtMost } = this.walk(undefined, [bitmap]);
     if (pool - referenceOnly > this.poolCapacity()) {
       nat.poolBytes = 0;
+      this.buffersAtMost -= bytes;
       return false;
     }
-    this.buffersAtMost = pool;
     this.decodedImages.shrinkTo(this.poolCapacity() - pool);
     if (pool > this.bufferedPeak) {
       this.bufferedPeak = pool;
@@ -1855,6 +1864,7 @@ export class Simulator implements SimHost {
         this.peakBuffers.set(at, { count: sum.count + 1, bytes: sum.bytes + size });
       }
     }
+    this.buffersAtMost = poolAtMost();
     this.leakCheckDue = true;
     const locked = pool - referenceOnly;
     if (locked >= this.poolCapacity() * LOCKED_POOL_RISK && !this.warnedPoolNearlyFull) {
@@ -1865,11 +1875,17 @@ export class Simulator implements SimHost {
     return true;
   }
 
+  private changesNoPeakOrLimit(buffers: number): boolean {
+    const capacity = this.poolCapacity();
+    return buffers + this.frameImageBytes <= this.graphicsPoolPeak && buffers + this.decodedImages.bytes <= capacity && buffers < capacity * LOCKED_POOL_RISK;
+  }
+
   drawImage(image: Canvas, bytes: number): ReturnType<DecodedImages["draw"]> {
     const state = this.decodedImages.draw(image, bytes);
     if (state !== "cached" && this.decodedImages.bytes + this.buffersAtMost > this.poolCapacity()) {
-      if (this.buffersAtMost) this.buffersAtMost = this.walk(undefined, []).pool;
-      this.decodedImages.shrinkTo(this.poolCapacity() - this.buffersAtMost, image);
+      const buffers = this.buffersAtMost ? this.walk(undefined, []) : undefined;
+      this.decodedImages.shrinkTo(this.poolCapacity() - (buffers?.pool ?? 0), image);
+      this.buffersAtMost = buffers?.poolAtMost() ?? 0;
     }
     const nearlyFull = this.poolCapacity() * LOCKED_POOL_RISK;
     if (state !== "cached" && this.buffersAtMost >= nearlyFull && !this.warnedLockedDraw) {
@@ -1888,7 +1904,11 @@ export class Simulator implements SimHost {
       this.frameImages.add(image);
       this.frameImageBytes = workingSet;
     }
-    if (this.bufferedPeak + workingSet > this.graphicsPoolPeak) this.checkPool(this.walk(undefined, []).pool + workingSet);
+    if (this.buffersAtMost + workingSet > this.graphicsPoolPeak) {
+      const { pool, poolAtMost } = this.walk(undefined, []);
+      this.checkPool(pool + workingSet);
+      this.buffersAtMost = poolAtMost();
+    }
   }
 
   private checkPool(live: number) {
@@ -1928,7 +1948,7 @@ export class Simulator implements SimHost {
   }
 
   // Breadth first, so a visitor hears of each value under its shortest path.
-  private walk(each: HeapVisitor | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number; held: Map<object, number> } {
+  private walk(each: HeapVisitor | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number; held: Map<object, number>; poolAtMost: () => number } {
     const { vm } = this;
     const seen = new Set<object>();
     const held = new Map<object, number>(), referenced = new Map<object, number>();
@@ -1998,7 +2018,15 @@ export class Simulator implements SimHost {
     const total = (by: Map<object, number>) => [...by.values()].reduce((sum, b) => sum + b, 0);
     for (const canvas of held.keys()) referenced.delete(canvas);
     const referenceOnly = total(referenced);
-    return { heap, pool: total(held) + referenceOnly, referenceOnly, held };
+    // With what the heap doesn't count, such as a view waiting to be pushed or the object a call is about to use: the app can get those back.
+    const poolAtMost = () => {
+      for (const v of this.held()) push(v, "");
+      for (const m of vm.moduleByOffset.values()) for (const v of m.members.values()) if (!isFn(v)) push(v, "");
+      for (const fr of vm.frames) for (const v of fr.st) push(v, "");
+      visitQueue();
+      return total(new Map([...referenced, ...held]));
+    };
+    return { heap, pool: total(held) + referenceOnly, referenceOnly, held, poolAtMost };
   }
 
   private deliverSensorBatch() {
@@ -2522,7 +2550,25 @@ export class Simulator implements SimHost {
     return true;
   }
 
+  // blackenUndrawn still needs the pixels, until it has warned or this frame has drawn every one you can see.
+  get skipsScreenDraws(): boolean {
+    if (!this.opts.screenUnseen || this.overdraw) return false;
+    return this.profile.screenKept !== false || this.warnedUndrawn || this.screen.fullyDrawn || (this.screen.fullyDrawn = this.everyVisiblePixelDrawn());
+  }
+
+  private firstUndrawn = { x: 0, y: 0 };
+  private everyVisiblePixelDrawn(): boolean {
+    const { w, h, px } = this.screen, at = this.firstUndrawn;
+    const spans = this.profile.round && w === h ? roundSpans(w, h) : undefined;
+    for (; at.y < h; at.y++, at.x = 0) {
+      const row = at.y * w, end = spans ? spans[at.y * 2 + 1]! : w;
+      for (at.x = Math.max(at.x, spans ? spans[at.y * 2]! : 0); at.x < end; at.x++) if (px[row + at.x] === UNDRAWN) return false;
+    }
+    return true;
+  }
+
   screenshot(): Canvas {
+    if (this.opts.screenUnseen) throw new Error("this run doesn't draw the screen, so there is no picture of it (mj verify): use mj run");
     return this.screen.quantisedMasked(this.profile.channelBits, this.profile.round && this.process !== "glance");
   }
 
