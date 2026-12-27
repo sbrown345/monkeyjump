@@ -865,6 +865,7 @@ class SemView extends WatchUi.View {
         try { slices(); } catch (e) { p("slices.crash", exName(e) + " " + e.getErrorMessage()); }
         try { keyBuffers(); } catch (e) { p("keyBuffers.crash", exName(e) + " " + e.getErrorMessage()); }
         try { addingAll(); } catch (e) { p("addingAll.crash", exName(e) + " " + e.getErrorMessage()); }
+        try { letterCases(); } catch (e) { p("letterCases.crash", exName(e) + " " + e.getErrorMessage()); }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -1121,4 +1122,10 @@ function addingAll() as Void {
         try { p("addAll.wrong" + i, [1].addAll(given[i])); } catch (e) { p("addAll.wrong" + i, exName(e) + " " + e.getErrorMessage()); }
     }
     p("addAll.self", a.addAll(a));
+}
+
+function letterCases() as Void {
+    p("case.upper", "stra\u00dfe \ufb01x \u01f0 \u0149 \u0390\u1f80\u1fb3 \u01c5 \u10d0 \ud801\udc28".toUpper());
+    p("case.lower", "\u0130I \u039f\u03a3 \u1e9e \u01c5 \u10a0 \ud801\udc00".toLower());
+    p("case.char", u('\u1f80').toUpper() + " " + u('\u10d0').toUpper() + " " + u('\u0130').toLower());
 }

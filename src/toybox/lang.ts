@@ -198,8 +198,8 @@ export function installLang(vm: VM) {
   vm.defFns(chr, {
     toString: (_vm: VM, self: Value) => charText((self as MChar).c),
     toNumber: (_vm, self) => (self as MChar).c,
-    toUpper: (_vm, self) => { const c = (self as MChar).c; if (c === 0xdf) return new MChar(0x1e9e); if (!isCharacter(c)) return self; const u = String.fromCodePoint(c).toUpperCase(); return new MChar([...u].length === 1 ? u.codePointAt(0)! : c); },
-    toLower: (_vm, self) => (isCharacter((self as MChar).c) ? new MChar(String.fromCodePoint((self as MChar).c).toLowerCase().codePointAt(0)!) : self),
+    toUpper: (_vm, self) => (isCharacter((self as MChar).c) ? new MChar(upperCode((self as MChar).c)) : self),
+    toLower: (_vm, self) => (isCharacter((self as MChar).c) ? new MChar(lowerCode((self as MChar).c)) : self),
     equals: (_vm, self, a) => sameKindAndValue(self, arg(a, 0)),
     hashCode: (_vm, self) => (self as MChar).c,
     compareTo: common.compareTo!,
@@ -232,8 +232,8 @@ export function installLang(vm: VM) {
       const i = (self as string).indexOf(vm.str(arg(a, 0)));
       return i < 0 ? null : [...(self as string).slice(0, i)].length;
     },
-    toUpper: (_vm, self) => (self as string).toUpperCase(),
-    toLower: (_vm, self) => (self as string).toLowerCase(),
+    toUpper: (_vm, self) => eachCode(self as string, upperCode),
+    toLower: (_vm, self) => eachCode(self as string, lowerCode),
     split: (vm, self, a) => {
       const delim = vm.str(arg(a, 0));
       if (delim === "") throw new VmError("Watchdog Tripped Error", "String.split with an empty delimiter never returns in Garmin's simulator");
@@ -559,6 +559,20 @@ function itemEquals(vm: VM, item: Value, wanted: Value): boolean {
   const equals = wanted instanceof MObj || wanted instanceof Uint8Array ? vm.member(wanted, vm.idOf("equals")) : undefined;
   return equals instanceof MMethod ? truthy(vm.call(equals.fn, wanted, [item])) : sameKindAndValue(item, wanted);
 }
+
+// Georgian got its capitals after the Unicode version Garmin has.
+const isGeorgian = (c: number) => (c >= 0x10d0 && c <= 0x10ff) || (c >= 0x1c90 && c <= 0x1cbf);
+const lowerCode = (c: number) => (isGeorgian(c) ? c : String.fromCodePoint(c).toLowerCase().codePointAt(0)!);
+
+// Garmin turns one character into one: ß into ẞ and ᾀ into ᾈ, where toUpperCase gives SS and ἈΙ.
+function upperCode(c: number): number {
+  const upper = String.fromCodePoint(c).toUpperCase(), one = upper.codePointAt(0)!;
+  if (isGeorgian(c)) return c;
+  if (String.fromCodePoint(one) === upper) return one;
+  return [0x1e9e, c + 8, c + 9].find((capital) => lowerCode(capital) === c) ?? c;
+}
+
+const eachCode = (s: string, change: (code: number) => number) => Array.from(s, (c) => String.fromCodePoint(change(c.codePointAt(0)!))).join("");
 
 function sliceRange(length: number, args: Value[]): [number, number] {
   const at = (v: Value, otherwise: number) => {
