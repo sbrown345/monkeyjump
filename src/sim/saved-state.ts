@@ -1,7 +1,7 @@
 import { BYTES_MAX, ConstantString, EMPTY, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MSym } from "../vm/values.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { CftFont } from "../gfx/cft.ts";
-import { Font } from "../gfx/font.ts";
+import { Font, RESOURCE_FONT } from "../gfx/font.ts";
 import { Raster } from "../gfx/raster.ts";
 import { DcState } from "../toybox/graphics.ts";
 import { leftAlone, shapeOf } from "./snapshot.ts";
@@ -172,7 +172,7 @@ export function saveState(sim: Simulator, anchors: Anchors, has: (id: string) =>
     if (o instanceof ArrayBuffer) putBuffer(o);
     else if (ArrayBuffer.isView(o)) { heads.push(idOf(o.buffer, o, "buffer"), o.byteOffset, o instanceof DataView ? o.byteLength : (o as Uint8Array).length); }
     else if (o instanceof String) { heads.push(texts.length); texts.push(o.valueOf()); }
-    else if (o instanceof Font) { heads.push(0, 0); put(o.spec, o, "spec"); put(o.font || o.spec.file.endsWith(".cft") ? null : o.cft, o, "cft"); }
+    else if (o instanceof Font) { heads.push(0, 0); put(o.spec, o, "spec"); put(o.font || o.isResource || o.spec.file.endsWith(".cft") ? null : o.cft, o, "cft"); }
     else { heads.push(Object.isFrozen(o) ? 1 : 0); fill(o, true); }
   }
   const weak: number[] = [];
@@ -245,8 +245,8 @@ export function restoreState(sim: Simulator, anchors: Anchors, state: SavedState
     const [kind, at] = starts[i]!, o = made[i]!;
     let size: number;
     if (kind !== ANCHOR && o instanceof Font) {
-      const spec = take(), bitmap = take();
-      later.push(() => Object.assign(o, new Font(spec as Font["spec"], (bitmap ?? undefined) as CftFont | undefined), { spec }));
+      const spec = take() as Font["spec"], bitmap = take();
+      later.push(() => Object.assign(o, spec.file.startsWith(RESOURCE_FONT) ? sim.res.readFont(Number(spec.file.slice(RESOURCE_FONT.length))) : new Font(spec, (bitmap ?? undefined) as CftFont | undefined), { spec }));
       continue;
     }
     if (kind === ANCHOR) {

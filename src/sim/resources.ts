@@ -120,7 +120,11 @@ export class Resources {
   private fontCache = new Map<number, Font | null>();
 
   font(sym: number): Font | null {
-    if (this.fontCache.has(sym)) return this.fontCache.get(sym)!;
+    if (!this.fontCache.has(sym)) this.fontCache.set(sym, this.readFont(sym));
+    return this.fontCache.get(sym)!;
+  }
+
+  readFont(sym: number): Font | null {
     const e = this.bySymbol.get(sym);
     if (!e || !this.buf || !this.dv || this.buf[e.offset] !== RES_TYPE.FONT) return null;
     try {
@@ -134,10 +138,7 @@ export class Resources {
       const rangeCount = this.dv.getUint32(o + 39);
       const gOff = o + 43 + rangeCount * 12;
       const dataStart = gOff + glyphCount * 4;
-      if (height === 0 || height > 512 || rangeCount > 4096 || glyphCount === 0 || glyphCount > 65536 || dataStart > this.buf.length) {
-        this.fontCache.set(sym, null);
-        return null;
-      }
+      if (height === 0 || height > 512 || rangeCount > 4096 || glyphCount === 0 || glyphCount > 65536 || dataStart > this.buf.length) return null;
       const ranges: { first: number; last: number; glyph: number }[] = [];
       for (let i = 0; i < rangeCount; i++) {
         const p = o + 43 + i * 12;
@@ -194,10 +195,8 @@ export class Resources {
       };
       const font = new Font({ file: `${RESOURCE_FONT}${sym}`, emPx: 0 }, bitmap);
       font.antiAliased = bpp > 1;
-      this.fontCache.set(sym, font);
       return font;
     } catch {
-      this.fontCache.set(sym, null);
       return null;
     }
   }
