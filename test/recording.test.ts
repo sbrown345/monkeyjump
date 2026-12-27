@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { parseClock } from "../src/session.ts";
 import { voiceMoment } from "../src/tools/replay.ts";
 import { bridge } from "../src/web/bridge.ts";
-import { type Recording, watchTimeAt } from "../src/web/recording.ts";
+import { type ClockPoint, type Recording, watchTimeAt } from "../src/web/recording.ts";
 import { VoiceRecording } from "../src/web/voice.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-recording-test-"));
@@ -68,39 +68,66 @@ test("mj serve keeps a recording only from its own page, in a private folder", a
   } finally { cleanup(); server.stop(true); }
 });
 
-test("the microphone turns off when a recording can't start or can't keep the inputs", async () => {
-  const before = { MediaRecorder: globalThis.MediaRecorder, window: globalThis.window, mediaDevices: navigator.mediaDevices };
-  let live = 0, refuses = "";
+let microphonesOn = 0, recorderRefuses = "";
+
+async function withMicrophone(work: () => Promise<void>) {
+  const before = { MediaRecorder: globalThis.MediaRecorder, OfflineAudioContext: globalThis.OfflineAudioContext, window: globalThis.window, mediaDevices: navigator.mediaDevices };
   class FakeRecorder extends EventTarget {
     state = "inactive";
-    constructor(readonly stream: MediaStream) { super(); if (refuses === "construct") throw new Error("no recorder"); }
-    start() { if (refuses === "start") throw new Error("no start"); this.state = "recording"; queueMicrotask(() => this.dispatchEvent(new Event("start"))); }
+    constructor(readonly stream: MediaStream) { super(); if (recorderRefuses === "construct") throw new Error("no recorder"); }
+    start() { if (recorderRefuses === "start") throw new Error("no start"); this.state = "recording"; queueMicrotask(() => this.dispatchEvent(new Event("start"))); }
     stop() { this.state = "inactive"; queueMicrotask(() => this.dispatchEvent(new Event("stop"))); }
   }
-  const getUserMedia = async () => { live++; return { getTracks: () => [{ stop: () => { live--; } }] }; };
-  Object.assign(globalThis, { MediaRecorder: FakeRecorder, window: globalThis });
+  class SilentAudio { decodeAudioData = async () => ({ getChannelData: () => new Float32Array(1) }); }
+  const getUserMedia = async () => { microphonesOn++; return { getTracks: () => [{ stop: () => { microphonesOn--; } }] }; };
+  Object.assign(globalThis, { MediaRecorder: FakeRecorder, OfflineAudioContext: SilentAudio, window: globalThis });
   Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia }, configurable: true });
-  let ended = 0;
-  const hooks = { app: "x", device: "x", watchMs: () => 0, inputs: () => { throw new Error("out of memory"); }, ended: () => { ended++; } };
-  try {
-    for (refuses of ["construct", "start"]) await expect(VoiceRecording.start(hooks)).rejects.toThrow("no ");
-    expect(live).toBe(0);
-    refuses = "";
-    const recording = await VoiceRecording.start(hooks);
-    expect(live).toBe(1);
-    const startedMs = performance.now(), now = spyOn(performance, "now");
-    try {
-      now.mockReturnValue(startedMs + 5100);
-      recording.tick();
-      now.mockReturnValue(startedMs + 25_100);
-      recording.startAnotherPart();
-      await Bun.sleep(1);
-      expect([live, ended]).toEqual([0, 1]);
-      await expect(recording.save("")).rejects.toThrow("from 0:05 to 0:25 couldn't be saved: out of memory");
-    } finally { now.mockRestore(); }
-  } finally {
+  try { await work(); } finally {
     VoiceRecording.release();
-    Object.assign(globalThis, { MediaRecorder: before.MediaRecorder, window: before.window });
+    Object.assign(globalThis, { MediaRecorder: before.MediaRecorder, OfflineAudioContext: before.OfflineAudioContext, window: before.window });
     Object.defineProperty(navigator, "mediaDevices", { value: before.mediaDevices, configurable: true });
   }
-});
+}
+
+test("the microphone turns off when a recording can't start or can't keep the inputs", () => withMicrophone(async () => {
+  let ended = 0;
+  const hooks = { app: "x", device: "x", watchMs: () => 0, inputs: () => { throw new Error("out of memory"); }, ended: () => { ended++; } };
+  for (recorderRefuses of ["construct", "start"]) await expect(VoiceRecording.start(hooks)).rejects.toThrow("no ");
+  expect(microphonesOn).toBe(0);
+  recorderRefuses = "";
+  const recording = await VoiceRecording.start(hooks);
+  expect(microphonesOn).toBe(1);
+  const startedMs = performance.now(), now = spyOn(performance, "now");
+  try {
+    now.mockReturnValue(startedMs + 5100);
+    recording.tick();
+    now.mockReturnValue(startedMs + 25_100);
+    recording.startAnotherPart();
+    await Bun.sleep(1);
+    expect([microphonesOn, ended]).toEqual([0, 1]);
+    await expect(recording.save("")).rejects.toThrow("from 0:05 to 0:25 couldn't be saved: out of memory");
+  } finally { now.mockRestore(); }
+}));
+
+async function recorded({ ticks, saved }: { ticks: ClockPoint[]; saved: ClockPoint }): Promise<Recording> {
+  let watchMs = 0, sent: FormData | undefined;
+  const now = spyOn(performance, "now").mockReturnValue(0), fetching = spyOn(globalThis, "fetch").mockImplementation((async (_: unknown, { body }: { body: FormData }) => { sent = body; return Response.json({ path: "kept" }); }) as unknown as typeof fetch);
+  try {
+    const recording = await VoiceRecording.start({ app: "x", device: "x", watchMs: () => watchMs, inputs: (name) => ({ name, bytes: new Uint8Array(1) }), ended: () => {} });
+    const reach = ([voice, watch]: ClockPoint) => { now.mockReturnValue(voice); watchMs = watch; };
+    for (const tick of ticks) { reach(tick); recording.tick(); }
+    reach(saved);
+    recording.stop();
+    await Bun.sleep(1);
+    await recording.save("");
+    return JSON.parse(await (sent!.get("recording.json") as File).text()) as Recording;
+  } finally { now.mockRestore(); fetching.mockRestore(); }
+}
+
+test("the voice stays in step with the watch over a time with no frames, as when the app closed or its tab was in the background", () => withMicrophone(async () => {
+  const at = (recording: Recording, voiceMs: number) => Math.round(watchTimeAt(recording, voiceMs).watchMs);
+  const closed = await recorded({ ticks: [[0, 1000], [1000, 2000], [1700, 2700]], saved: [7700, 2700] });
+  expect([500, 1350, 1700, 2200, 7200, 7700].map((ms) => at(closed, ms))).toEqual([1500, 2350, 2700, 2700, 2700, 2700]);
+  const away = await recorded({ ticks: [[0, 1000], [1000, 2000], [1700, 2700], [6700, 2700], [7700, 3700]], saved: [7700, 3700] });
+  expect([1700, 4000, 6700, 7200].map((ms) => at(away, ms))).toEqual([2700, 2700, 2700, 3200]);
+}));

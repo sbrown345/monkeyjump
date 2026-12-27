@@ -5,6 +5,7 @@ import { type ClockPoint, clockTime, type Launch, RECORDING_FILE, type Recording
 const VOICE_HZ = 16_000;
 const WAV_HEADER_BYTES = 44;
 const POINT_EVERY_MS = 1000;
+const FRAMES_STOPPED_MS = 200;
 const LONGEST_MS = 30 * 60_000;
 
 declare global {
@@ -51,6 +52,7 @@ export class VoiceRecording {
   private lostFromMs: number | null = null;
   private deadline?: ReturnType<typeof setTimeout>;
   private clock: ClockPoint[] = [];
+  private latest: ClockPoint | null = null;
   private launches: Launch[] = [];
   private files: Record<string, Uint8Array> = {};
   private stopped: Promise<unknown>;
@@ -91,15 +93,23 @@ export class VoiceRecording {
   get time() { return clockTime(this.voiceMs); }
 
   tick() {
-    const { voiceMs } = this, last = this.clock.at(-1);
-    if (!last || voiceMs - last[0] >= POINT_EVERY_MS) this.clock.push([voiceMs, this.hooks.watchMs()]);
+    const { voiceMs, latest } = this, last = this.clock.at(-1), now: ClockPoint = [voiceMs, this.hooks.watchMs()];
+    if (!last || voiceMs - last[0] >= POINT_EVERY_MS || (latest && voiceMs - latest[0] >= FRAMES_STOPPED_MS)) this.add(now);
+    this.latest = now;
+  }
+
+  private add(now: ClockPoint) {
+    const { clock, latest } = this;
+    if (latest && latest !== clock.at(-1) && now[0] - latest[0] >= FRAMES_STOPPED_MS) clock.push(latest);
+    clock.push(now);
   }
 
   startAnotherPart() {
     if (!this.clock.length) return;
-    this.clock.push([this.voiceMs, this.hooks.watchMs()]);
+    this.add([this.voiceMs, this.hooks.watchMs()]);
     const { clock } = this;
     this.clock = [];
+    this.latest = null;
     try {
       const { name, bytes } = this.hooks.inputs(`launch-${this.launches.length + 1}.zip`);
       this.files[name] = bytes;

@@ -574,6 +574,7 @@ function tick(now: number) {
     else play(leading.sim, now);
   } catch (e) {
     console.error(e);
+    if (MJ_SERVE_TOKEN) voice?.tick();
     for (const seat of seats) seat.show(`The simulator stopped: ${e instanceof Error ? e.message : String(e)}\n\nTap to restart`);
     return;
   }
@@ -589,6 +590,7 @@ function settle(stepping: boolean) {
   if (debug?.paused) debug.update();
   for (const seat of seats) if (!seat.down) afterRun(seat, stepping);
   if (!stepping) for (const seat of seats) if (!seat.down) moveOn(seat);
+  if (MJ_SERVE_TOKEN) voice?.tick();
   mark();
   if (performance.now() - keptAtMs > KEEP_RUN_EVERY_MS || seats[0]!.down) keepRun();
   saveState();
