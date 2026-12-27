@@ -1497,6 +1497,23 @@ test("a one-pixel line shows on the screen however far away it starts", () => {
   expect(lit(-6000, 100, 100, 100)).toEqual([]);
 });
 
+test("an arc that sweeps past a full turn draws the whole circle", () => {
+  const { sim } = new Session(prgOf("aa"), { logFile: false });
+  const [COUNTER_CLOCKWISE, CLOCKWISE] = [0, 1];
+  const drawn = (...arc: number[]) => {
+    const canvas = new Canvas(60, 60, false), dc = new DcState(sim, canvas, false).obj();
+    sim.invoke(dc, "setPenWidth", [3]);
+    sim.invoke(dc, "drawArc", [30, 30, 20, ...arc]);
+    return [...canvas.px.keys()].filter((i) => canvas.px[i] === 0xffffffff);
+  };
+  const circle = drawn(COUNTER_CLOCKWISE, 0, 360);
+  expect(circle.length).toBeGreaterThan(300);
+  expect(drawn(COUNTER_CLOCKWISE, 0, 450)).toEqual(circle);
+  expect(drawn(COUNTER_CLOCKWISE, 0, 720)).toEqual(circle);
+  expect(drawn(CLOCKWISE, 720, 0)).toEqual(circle);
+  expect(drawn(COUNTER_CLOCKWISE, 0, 90).length).toBeLessThan(circle.length / 3);
+});
+
 describe("textures, palettes and the Dc's settings", () => {
   const { sim } = new Session(prgOf("aa"), { logFile: false });
   const [red, green, blue] = [0xff0000, 0x00ff00, 0x0000ff];

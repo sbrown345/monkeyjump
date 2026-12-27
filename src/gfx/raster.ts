@@ -857,7 +857,7 @@ export function arcBand(cx: number, cy: number, r: number, w: number, a0: number
   let start = a0, end = a1;
   if (clockwise) [start, end] = [a1, a0];
   while (end <= start) end += 360;
-  const sweep = end - start;
+  const sweep = Math.min(360, end - start);
   const ro = r + w / 2, ri = Math.max(0, r - w / 2);
   const n = Math.max(4, Math.ceil((sweep / 360) * Math.max(24, ro * 1.2)));
   const out: number[] = [];
