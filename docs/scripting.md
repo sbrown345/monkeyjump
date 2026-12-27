@@ -234,4 +234,4 @@ The watches take turns running 5 ms of watch time, always in the same order, so 
 
 On a real watch, airplane mode switches ANT off without telling the app: `open()` still returned true on a fenix 9 Pro (firmware 8.26), and then no event came, not even `EVENT_TX` or a search timeout. The simulator doesn't have airplane mode.
 
-Without `--peer`, a channel reaches no one, and the simulator warns once. Real sensors, encryption and shared channels aren't simulated, and `relaunch`, `checkpoint` and `restore` don't work in a run with peers.
+Without `--peer`, a channel reaches no one, and the simulator warns once. Real sensors, encryption and shared channels aren't simulated, and `relaunch`, `open`, `checkpoint` and `restore` don't work on any watch in a run with peers. Nor does answering a notification while its app is closed.

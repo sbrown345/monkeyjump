@@ -601,6 +601,18 @@ class RadioView extends WatchUi.View {
     }
   }, 60_000);
 
+  test("a step that would unlink one of two linked watches is refused, and both keep running together", () => {
+    const prg = prgOf("fixtures/processes");
+    for (const [setup, step] of [["wait 1s", "2: relaunch"], ["close", "open"], ["2: close", "2: open 2s"], ["2: checkpoint a", "2: restore a"], ["background; close", "notification open"], ["2: background; 2: close", "2: notification select later"]] as const) {
+      const s = new Session(prg), peer = s.addPeer(prg);
+      s.start();
+      expect(() => s.run(`${setup}; ${step}`)).toThrow("doesn't work in a run with --peer watches");
+      const before = peer.sim.clock;
+      s.run("wait 1s");
+      expect((peer.sim.clock - before) / 1000).toBeWithin(990, 1050);
+    }
+  }, 60_000);
+
   test("a guest whose join was lost sends it again", () => {
     const EVENT_TRANSFER_TX_FAILED = 6;
     const prg = prgOf("demos/tictactoe");

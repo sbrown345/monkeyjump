@@ -284,6 +284,10 @@ export class Session {
     this.sim.start();
   }
 
+  private mustRunAlone(what: string) {
+    if (this.sim.group) throw new Error(`${what} doesn't work in a run with --peer watches`);
+  }
+
   private restoring = false;
   record?: (action: SimAction) => unknown;
 
@@ -689,6 +693,7 @@ export class Session {
         this.act("quit");
         return { closed: true };
       case "open": {
+        this.mustRunAlone("open:");
         if (!sim.exited && !sim.crash) throw new Error("open: the app is open (close it first, or use relaunch)");
         this.relaunch();
         const ms = parseDuration(a[0] ?? "1s");
@@ -705,6 +710,7 @@ export class Session {
         const action = a[0] === "select" ? n.actions.find((x) => x.label.toLowerCase().includes(want)) : a[0] === "open" || a[0] === "dismiss" ? a[0] : null;
         if (action === null) throw new Error("notification: expected dismiss, open, or select <action label>");
         if (!action) throw new Error(`notification select: no action matching "${want}" in [${n.actions.map((x) => x.label).join(", ")}] (notification open takes its default launch action)`);
+        if (action !== "dismiss" && (sim.exited || sim.crash)) this.mustRunAlone("notification: answering it opens the app again, which");
         const launch = answerNotification(sim, n, action);
         if (launch) {
           this.relaunch(launch);
@@ -729,7 +735,7 @@ export class Session {
       case "menu":
         return sim.menuState();
       case "relaunch": {
-        if (this.peers.length) throw new Error("relaunch: doesn't work in a run with --peer watches");
+        this.mustRunAlone("relaunch:");
         const crashed = sim.crash;
         this.relaunch();
         const ms = stepDuration(a[0] ?? "1s");
@@ -795,7 +801,7 @@ export class Session {
         return this.act("call", m[1]!, m[2]!);
       }
       case "checkpoint": {
-        if (this.peers.length) throw new Error("checkpoint: doesn't work in a run with --peer watches");
+        this.mustRunAlone("checkpoint:");
         if (this.opts.fullPool) throw new Error("checkpoint: doesn't work with --full-pool-at");
         if (!a[0]) throw new Error("checkpoint: expected <name> [file.json]");
         const cp = this.checkpoint();
@@ -809,7 +815,7 @@ export class Session {
         return { checkpoint: a[0], steps: cp.steps.length, watchMs: Math.round(sim.clock / 100) / 10, ...(file ? { file } : {}) };
       }
       case "restore": {
-        if (this.peers.length) throw new Error("restore: doesn't work in a run with --peer watches");
+        this.mustRunAlone("restore:");
         if (!rest) throw new Error("restore: expected <name> or <file.json>");
         const cp = this.findCheckpoint(rest);
         this.restore(cp);
