@@ -3,7 +3,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { signatureArity } from "../src/api/apimir.ts";
+import { Session } from "../src/session.ts";
 import { loadRoutesFile, Phone, routeFilePath, type HttpRequest, type HttpResult } from "../src/sim/phone.ts";
+import { sharedPrg } from "./fixtures.ts";
 
 const req: HttpRequest = { method: "POST", url: "https://example.test/up?seq=0", headers: {}, body: null };
 
@@ -59,3 +61,15 @@ test("a native's arity comes from its SDK signature", () => {
   expect(signatureArity("function makeImageRequestNative(url as String, palette as Array<Number> or Null, responseCallback as (callback(responseCode as Number, data as Null) as Void), maxWidth as Number) as Void")).toBe(4);
   expect(signatureArity("function requestUpdate() as Void")).toBe(0);
 });
+
+test("a phone taken away stays away when the app is opened again, until it is brought back", () => {
+  const s = new Session(sharedPrg("fixtures/cases"), { phone: {} }).start();
+  const connected = () => s.sim.phone !== null;
+  s.run("phone off; relaunch");
+  expect(connected()).toBe(false);
+  const away = s.checkpoint();
+  s.run("phone on; relaunch");
+  expect(connected()).toBe(true);
+  s.restore(away);
+  expect(connected()).toBe(false);
+}, 60_000);

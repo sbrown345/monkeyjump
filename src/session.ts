@@ -35,6 +35,7 @@ export interface Checkpoint {
   storageAtLaunch: Record<string, unknown>;
   steps: string[];
   epochS?: number;
+  phoneOff?: true;
   settings?: RunSettings;
 }
 
@@ -183,6 +184,7 @@ export class Session {
   shots: string[] = [];
   private shotImages: { name: string; image: Canvas }[] = [];
   private launchEpochS?: number;
+  private launchedPhoneOff = false;
   private priorWatchMs = 0;
   clockSetTo?: string;
   launches = 1;
@@ -243,6 +245,8 @@ export class Session {
     this.sim = this.newSim();
     // The watch's clock goes on while the app is closed; under --wall-clock the new launch reads the real time itself.
     if (!this.opts.wallClock) this.sim.epochS = this.launchEpochS = old.epochS + old.clock / 1e6;
+    this.launchedPhoneOff = this.sim.phone !== null && old.phone === null;
+    if (this.launchedPhoneOff) this.sim.setPhone(false);
     this.sim.storage = new Map(old.storage);
     this.sim.watch = old.watch;
     this.sim.reportedWarnings = old.reportedWarnings.slice();
@@ -271,7 +275,7 @@ export class Session {
       return !RESTORABLE.has(cmd) || readsAFile(cmd, rest);
     });
     if (bad !== undefined) throw new Error(`checkpoint: cannot checkpoint a run containing file-backed step ${JSON.stringify(bad)}`);
-    return { app: this.prgPath, device: this.sim.profile.id, ciq: this.opts.ciq, logFile: this.opts.logFile, storageAtLaunch: this.launchStorage, steps: this.journal.slice(), ...(this.launchEpochS !== undefined && { epochS: this.launchEpochS }), settings: runSettings(this.opts) };
+    return { app: this.prgPath, device: this.sim.profile.id, ciq: this.opts.ciq, logFile: this.opts.logFile, storageAtLaunch: this.launchStorage, steps: this.journal.slice(), ...(this.launchEpochS !== undefined && { epochS: this.launchEpochS }), ...(this.launchedPhoneOff && { phoneOff: true as const }), settings: runSettings(this.opts) };
   }
 
   restore(cp: Checkpoint) {
@@ -295,6 +299,8 @@ export class Session {
     this.opts = { ...this.opts, system: this.sim.sys };
     this.launchEpochS = cp.epochS;
     if (cp.epochS !== undefined) this.sim.epochS = cp.epochS;
+    this.launchedPhoneOff = cp.phoneOff === true;
+    if (this.launchedPhoneOff) this.sim.setPhone(false);
     this.sim.storage = new Map(Object.entries(cp.storageAtLaunch).map(([k, v]) => [k, jsonToValue(v)]));
     this.launchStorage = cp.storageAtLaunch;
     this.journal = [];
