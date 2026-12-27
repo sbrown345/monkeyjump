@@ -75,7 +75,7 @@ test("a service or glance that touches code not marked for it stops with Illegal
   expect(s.sim.crash).toBeNull();
   expect(lines).toContain("[background] Illegal Access (Out of Bounds): Failed invoking <symbol>: Unmarked isn't loaded in the background process (mark it (:background))");
   expect(lines).toContain("[glance] Illegal Access (Out of Bounds): Failed invoking <symbol>: Unmarked isn't loaded in the glance process (mark it (:glance))");
-  expect(s.sim.sys.crashes.map((c) => [c.process, c.crash.stack[0]])).toEqual([["background", "ProcService.onTemporalEvent (source/ProcApp.mc:65)"], ["glance", "ProcGlance.onUpdate (source/ProcApp.mc:99)"]]);
+  expect(s.sim.sys.crashes.map((c) => [c.process, c.crash.stack[0]])).toEqual([["background", "ProcService.onTemporalEvent (source/ProcApp.mc:65)"], ["glance", "ProcGlance.onUpdate (source/ProcApp.mc:101)"]]);
 });
 
 test("a service is held to the background's memory, not the app's", () => {
@@ -174,6 +174,7 @@ test("run alone, a service that never exits is stopped at 30 s and one that exit
   const alone = (storage: Record<string, unknown>, wait: string) => processReport(run([wait], storage, "background").s.sim)!;
   const { s, lines } = run(["wait 1s"], {}, "background"), at = (line: string) => s.sim.log[lines.indexOf(line)]!.ms;
   expect(processReport(s.sim)!.ended).toBe("Background.exit");
+  expect(s.sim.warnings.filter((w) => w.kind === "hazard")).toEqual([]);
   expect(processReport(s.sim)!.ranMs).toBeGreaterThan(at("stop") - at("service run 1, free true"));
   expect(alone({ mode: "hang" }, "wait 5s").ended).toMatch(/^still running/);
   expect(alone({ mode: "hang" }, "wait 40s")).toMatchObject({ ended: "stopped at the 30 s limit", ranMs: 30000 });

@@ -82,8 +82,10 @@ class ProcService extends System.ServiceDelegate {
         Complications.updateComplication(0, {:value => runs, :shortLabel => "RUNS"});
         Complications.updateComplication(0, {:value => "run " + runs});
         Background.requestApplicationWake("open me");
-        Background.exit({"runs" => runs});
+        method(:finish).invoke(runs);
     }
+
+    function finish(runs as Number) as Void { Background.exit({"runs" => runs}); }
 }
 
 (:glance)

@@ -2,7 +2,7 @@
 
 import { arrayBytes, byteArrayBytes } from "../sim/heap.ts";
 import { sortStable } from "./sort.ts";
-import { byteOf, describe, dictKey, ENCODABLE, eq, isEncodable, low32, to32, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
+import { byteOf, describe, dictKey, ENCODABLE, eq, isEncodable, low32, McThrow, to32, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
 import { charText, f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
@@ -409,7 +409,7 @@ export function installLang(vm: VM) {
       try {
         return vm.callValue(self, a);
       } catch (e) {
-        vm.threwThroughInvoke = vm.where();
+        if (e instanceof McThrow) vm.threwThroughInvoke = vm.where();
         throw e;
       }
     },
