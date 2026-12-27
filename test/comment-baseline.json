@@ -352,6 +352,7 @@
     "src/web/screen-light.ts": 1,
     "src/web/seat.ts": 6,
     "src/web/settings.ts": 3,
+    "src/web/simulate.ts": 1,
     "src/web/speaker.ts": 3,
     "src/web/state-store.ts": 1,
     "src/web/tape.ts": 9,

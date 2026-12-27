@@ -417,6 +417,7 @@ async function pickUp({ run, tape, end, selected: chosen, savedMs, behind }: Lef
   for (const seat of seats) seat.use(seat.sim);
   const awayS = (Date.now() - savedMs) / 1000;
   if (!info.watch?.some(([key]) => key === "time")) for (const seat of seats) act(seat, "epoch", seat.sim.epochS + awayS);
+  simulate.takeUp(deck.tape, seats[0]!.sim);
   arrived(() => debug?.restarted());
   if (seats[chosen]) select(seats[chosen]);
   tell(behind ? "Picked up a little before where you left off: this browser had no room for the rest." : "Picked up where you left off.", { label: "Start again", run: () => restartByHand(seats[0]!) });

@@ -174,7 +174,7 @@ export class Seat {
   private runActivity(key: string): boolean {
     const { sim } = this, { state } = sim.activity;
     if (key === "enter") {
-      if (state === "stopped" && !sim.watch.speed) { this.act("set", "speed", String(JOGGING_M_PER_S)); this.act("set", "gps", "true"); }
+      if (state === "stopped" && !sim.watch.speed) { this.act("state", "speed", String(JOGGING_M_PER_S)); this.act("state", "gps", "true"); }
       this.act("timer", state === "running" ? "pause" : state === "paused" ? "resume" : "start");
     } else if (key === "back" && state === "running") this.act("timer", "lap");
     return key === "enter" || key === "back";

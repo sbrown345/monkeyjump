@@ -3,7 +3,7 @@ import { type ActivitySample, parseActivity } from "../sim/activity.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { button, h, iconButton, pickFile } from "./debug/dom.ts";
 import { readKnob, type Setting, settingOf } from "./knobs.ts";
-import type { Action } from "./tape.ts";
+import type { Action, Entry } from "./tape.ts";
 
 const REFRESH_MS = 1000;
 const nowS = () => Date.now() / 1000;
@@ -41,11 +41,27 @@ export class SimulatePanel {
     if (this.activity) act("activity", this.activity);
   }
 
+  // After a reload only the tape says what was set here. apply() puts the time in as an epoch before the start.
+  takeUp(tape: Entry[], sim: Simulator) {
+    let opening = false, ownTime = false;
+    for (const [seat, , , ...action] of tape) {
+      if (seat) continue;
+      if (action[0] === "open") opening = true;
+      else if (action[0] === "start") opening = false;
+      else if (action[0] === "activity") this.activity = action[1].length ? action[1] : null;
+      else if (action[0] === "set" && action[1] !== "time") this.set.set(action[1], action[2]);
+      else if (action[0] === "set" || (action[0] === "epoch" && opening)) ownTime = true;
+    }
+    if (ownTime) this.keepTime(sim);
+  }
+
+  private keepTime(sim: Simulator) { this.aheadS = sim.epochS + sim.nowMs() / 1000 - nowS(); }
+
   turn(key: string, value: string) {
     this.act("set", key, value);
     if (key !== "time") this.set.set(key, value);
     const [first] = this.sims();
-    if (key === "time" && first) this.aheadS = first.epochS + first.nowMs() / 1000 - nowS();
+    if (key === "time" && first) this.keepTime(first);
     this.refresh();
   }
 

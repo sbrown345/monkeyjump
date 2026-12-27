@@ -150,4 +150,16 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     const playedMs = await atMs() - from;
     expect(playedMs).toBeLessThan((performance.now() - started) * 1.5);
   });
+
+  test.concurrent("simulated values stay after a reload and a restart", async () => {
+    const tab = await browser.tab(url("plain")), simulated = async () => (await tab.run<{ simulated: Record<string, string> }>(`mj.watch_status()`)).simulated;
+    await tab.run(`mj.simulate({ what: "heartRate", value: "150" })`);
+    await tab.run(`mj.simulate({ what: "time", value: "2031-05-06T07:08:09" })`);
+    await tab.run(`mj.hand_back()`);
+    await Bun.sleep(1200);
+    await tab.reload();
+    await tab.run(`mj.restart()`);
+    const { heartRate, time } = await simulated();
+    expect([heartRate, time!.slice(0, 13)]).toEqual(["150", "2031-05-06T07"]);
+  });
 });
