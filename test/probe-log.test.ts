@@ -183,4 +183,16 @@ describe("reading a watch's logs into its profile", () => {
     expect(mj("probe", "read", log).text).toContain(`is from a ${other}, not the ${DEFAULT_DEVICE}: nothing was written`);
     expect(readFileSync(profile, "utf8")).toBe(committed);
   }, 60_000);
+
+  const riskyLog = (firmware: string) => `#I risky device 006-B0000-00 fw [${firmware.split(".").map(Number).join(", ")}] next=0\n#R timers begin\n#R timers ok 5\n#R timers CRASHED\n`;
+
+  test("MJ Risk's old log is read again only when asked for with --offline, which leaves the watch alone", () => {
+    writeFileSync(join(logs, "MJRISK.TXT"), riskyLog(JSON.parse(committed).measuredOn.firmware));
+    const unplugged = mj("probe", "read-risky");
+    expect(unplugged.text).toContain("could not pull MJRISK.TXT from the watch (no watch)");
+    expect(unplugged.code).toBe(1);
+    expect(readFileSync(profile, "utf8")).toBe(committed);
+    expect(mj("lab", "read", "risky", "--offline").text).not.toContain("ASKED THE WATCH");
+    expect(JSON.parse(readFileSync(profile, "utf8")).limits.maxTimers).toBe(5);
+  }, 60_000);
 });

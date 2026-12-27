@@ -18,7 +18,7 @@ import { LOOPS } from "../probe/suites.ts";
 import { Session } from "../session.ts";
 import { apiHas, loadApi } from "../api/apimir.ts";
 import { DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, type Cost } from "../sim/profile.ts";
-import { printProbeCompare, probeBuild, probeCli } from "../tools/probe.ts";
+import { printProbeCompare, probeBuild, probeCli, pullLog } from "../tools/probe.ts";
 import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
 import { fitJsonLoads } from "./loads.ts";
@@ -251,13 +251,6 @@ const benchMinutes = Math.ceil(BENCHES.reduce((s, b) => s + b.approxWatchSeconds
 const SIMULATED_SECONDS_PER_LOOP_TEST = 0.33;
 const PROBE_FIXED_SECONDS = 60;
 const probeMinutes = Math.ceil((LOOPS.length * SIMULATED_SECONDS_PER_LOOP_TEST + PROBE_FIXED_SECONDS) / 60);
-
-async function pullLog(app: string, dir: string, offline: boolean): Promise<void> {
-  if (offline) return;
-  const r = await deviceRun(["logs", app, dir]);
-  const got = r?.[`GARMIN/Apps/LOGS/${app}.TXT`];
-  if (!got || typeof got !== "object") throw new Error(`could not pull ${app}.TXT from the watch (${typeof got === "string" ? got : "no result"}); --offline reads the copy pulled earlier`);
-}
 
 function writeCosts(path: string, fit: Record<string, Cost>): string {
   const profile = JSON.parse(readFileSync(path, "utf8"));
@@ -705,8 +698,9 @@ export const EXPERIMENTS: Experiment[] = [
       await probeCli(["risky", "push"], { device });
       return "installed MJ Risk";
     },
-    async read(device) {
-      await probeCli(["read-risky"], { device });
+    async read(device, offline) {
+      await pullLog("MJRISK", LOG_DIR, offline);
+      await probeCli(["read-risky", join(LOG_DIR, "MJRISK.TXT")], { device });
       return `limits written to profiles/${device}.json`;
     },
   },

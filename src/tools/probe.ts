@@ -248,6 +248,14 @@ function assertLogMatchesPrg(log: { info: string[] }, prg: string) {
   }
 }
 
+export async function pullLog(app: string, dir: string, offline: boolean, instead = "--offline reads the copy pulled earlier"): Promise<void> {
+  if (offline) return;
+  const r = await deviceRun(["logs", app, dir]);
+  const got = r?.[`GARMIN/Apps/LOGS/${app}.TXT`];
+  if (!got || typeof got !== "object") throw new Error(`could not pull ${app}.TXT from the watch (${typeof got === "string" ? got : r?.error ?? "no result"}); ${instead}`);
+}
+const PASS_A_PATH = "pass a log path to use a copy pulled earlier";
+
 export async function probeCli(pos: string[], flags: Record<string, string | boolean>) {
   const device = (flags.device as string) ?? DEFAULT_DEVICE;
   setProbeDevice(device);
@@ -306,8 +314,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
     case "compare": {
       let logPath = pos[1];
       if (!logPath) {
-        const pulled = (await deviceRun(["logs", "MJPROBE", "out/device-logs"]))?.["GARMIN/Apps/LOGS/MJPROBE.TXT"];
-        if (!pulled || typeof pulled !== "object") throw new Error(`could not pull MJPROBE.TXT from the watch (${pulled ?? "no result"}); pass a log path to use a copy pulled earlier`);
+        await pullLog("MJPROBE", "out/device-logs", false, PASS_A_PATH);
         logPath = resolve("out/device-logs/MJPROBE.TXT");
       }
       if (!existsSync(logPath)) throw new Error(`no probe log at ${logPath}`);
@@ -461,7 +468,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
     case "read-risky": {
       let logPath = pos[1];
       if (!logPath) {
-        await deviceRun(["logs", "MJRISK", "out/device-logs"]);
+        await pullLog("MJRISK", "out/device-logs", false, PASS_A_PATH);
         logPath = resolve("out/device-logs/MJRISK.TXT");
       }
       if (!existsSync(logPath)) throw new Error(`no risky log at ${logPath}`);
