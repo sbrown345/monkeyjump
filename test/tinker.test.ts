@@ -41,6 +41,8 @@ const same = (source: string, script?: string) => expect(onWatch().run(source, s
 describe("Tinker runs JavaScript as JavaScript does", () => {
   for (const [name, source] of Object.entries(PROGRAMS)) test(name, () => same(source, name.startsWith("a long run") ? "wait 20s" : undefined));
 
+  test("parseInt() takes the base it reads", () => same(`const ten = 10; console.log(parseInt("42px", 10), parseInt("7", ten));`));
+
   test("made-up programs", () => {
     let seed = 20261224;
     const pick = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
@@ -92,6 +94,7 @@ describe("Tinker's mistakes name the line", () => {
     ["let a = 1;\nb = 2;", 2, /b isn't defined/], ["const a = 1;\na = 2;", 2, /a is a const/], ["let a = 1;\nlet a = 2;", 2, /declared twice/],
     ["\nclass A {}", 2, /class/], ["async function f() {}", 1, /async/], ["let a = (1 + ;", 1, /./], ["\n\nfetch('x');", 3, /fetch/], ["rect(1);", 1, /rect\(\) takes 4 to 5 values.*here it gets 1/],
     ["function onTap() { document.title = 1 }", 1, /document/], ["let s = 'abc", 1, /./], ["for (;;) { x: 1 }", 1, /./],
+    ['let a = "ff";\nparseInt(a, 16);', 2, /parseInt\(\) only reads base 10/], ["const base = 2;\nparseInt('101', base);", 2, /base 10/],
   ];
   for (const [source, line, says] of REFUSED) test(`refuses ${JSON.stringify(source)}`, () => {
     let wrong: unknown;

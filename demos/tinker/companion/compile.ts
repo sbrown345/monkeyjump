@@ -1092,6 +1092,7 @@ class Compiler {
     const method = native.name.startsWith(".") && e.callee.kind === "field", args = method ? [(e.callee as Expr & { kind: "field" }).object, ...e.args] : [...e.args];
     const shown = method ? native.name.slice(1) : native.name, extra = method ? 1 : 0;
     if (native.name === "console.log" && args.length > 1) args.splice(0, args.length, { kind: "template", texts: args.map((_, i) => (i ? " " : "")).concat(""), values: [...args], line: e.line });
+    if (native.name === "parseInt" && args[1] && this.literal(args[1]) !== 10) this.fail("parseInt() only reads base 10 here", e);
     if (["String", "Number", "parseInt"].includes(native.name)) args.splice(1);
     if (native.name === "speak" || native.name === "hear") for (const a of args) {
       const wrong = a.kind === "string" && unknownWord(a.value);
