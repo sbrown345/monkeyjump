@@ -423,7 +423,18 @@ export class DebugPanel {
     this.attach();
   }
 
+  private leaveStop() {
+    const { stepper, overlay } = this.tools;
+    if (!stepper.paused) return;
+    stepper.resume();
+    this.stepping = false;
+    this.sources.resumed();
+    overlay.rewind = null;
+    overlay.show(this.tools.shot());
+  }
+
   private attach(watch = this.on) {
+    this.leaveStop();
     this.recorder?.detach();
     this.tools.stepper.detach();
     this.recorder = watch ? new Recorder(this.sim(), this.tools.edits, () => this.everyFrame || this.tools.stepper.armed) : null;
@@ -469,7 +480,7 @@ export class DebugPanel {
   }
 
   private freeze(on: boolean) {
-    if (!on) { this.tools.stepper.resume(); this.stepping = false; }
+    if (!on) this.leaveStop();
     if (this.frozen === on) return;
     this.frozen = on;
     this.freezeButton.replaceChildren(...iconButton(on ? "play" : "pause", "", () => {}).childNodes);
@@ -477,13 +488,12 @@ export class DebugPanel {
     this.tools.overlay.paused(on);
     if (on) return;
     this.pick(false);
-    this.sources.resumed();
     this.elements.playing();
     this.layers.playing();
   }
 
   private next() {
-    if (this.tools.stepper.paused) { this.tools.stepper.resume(); this.stepping = false; this.sources.resumed(); }
+    this.leaveStop();
     this.freeze(true);
     this.steps++;
     if (this.recorder) this.recorder.wanted = true;

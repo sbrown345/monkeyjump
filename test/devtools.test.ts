@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
 import { lint } from "../src/lint/lint.ts";
 import { Session } from "../src/session.ts";
-import type { FrameRec } from "../src/sim/sim.ts";
+import type { FrameRec, Simulator } from "../src/sim/sim.ts";
 import { type AppInfo, unpackApp } from "../src/web/bundle.ts";
 import { foldSmall, heapUse, pickedThings } from "../src/web/debug/heap.ts";
 import { pixelSize, readAppTabs } from "../src/web/debug/app-tabs.ts";
@@ -13,12 +13,16 @@ import { buildConstants } from "../src/web/constants.ts";
 import { liveApp } from "../src/web/debug/live-app.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
 import { CODE, costsAgainst, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
+import type { Said } from "../src/web/debug/report.ts";
 import { evaluate, pathTo, reading, text } from "../src/web/debug/values.ts";
 import { packWebApp } from "../src/web/export.ts";
 import { readSettings } from "../src/web/settings.ts";
 import { launcher } from "../src/web/launch.ts";
 import { Deck, screenHash } from "../src/web/tape.ts";
 import { MDict, MFloat, MLong, type Value } from "../src/vm/values.ts";
+import type { DebugPanel, PageHooks } from "../src/web/debug/debugger.ts";
+import type { Seat } from "../src/web/seat.ts";
+import { FakeElement, withFakePage } from "./fake-page.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "mj-devtools-test-")));
@@ -271,3 +275,80 @@ test("the constants are there for an app opened through a linked folder", async 
   if (!built.ok) throw new Error(built.raw);
   expect(buildConstants(built.prg, () => true)).toEqual({ found: [["globals/Util", "SCALE", "3"]] });
 }, 120_000);
+
+async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string): void; click(text: string): void; playFrame(): void; covered(): boolean; stoppedAt(): string | undefined; watching(): string }) => Promise<void>) {
+  await withFakePage(async ({ body, document, passTime }) => {
+    const { DebugPanel } = await import("../src/web/debug/debugger.ts");
+    const { profile } = info, screen = Object.assign(new FakeElement("canvas"), { width: profile.width, height: profile.height }), said: Said[] = [];
+    body.append(screen);
+    const seat = { screen, storageNow: () => ({}), save() {} } as unknown as Seat, sit = (sim: Simulator) => { seat.sim = sim; };
+    const deck = new Deck(launcher(unpackApp(packed), mkdtempSync(join(tmp, "fonts-")), writeFileSync), { opened: (sim) => { sit(sim); debug.opened(sim); }, back: { restored: sit, also: [said] } });
+    const debug: DebugPanel = new DebugPanel({
+      info, packed: new Uint8Array(), deck, said, seat: () => seat, screens: () => [], act: (...action) => deck.act(0, ...action), restart() {}, halt() {}, network: undefined,
+      sensors: { profile, tilt: { now: { pitch: 0, roll: 0 }, accel: [0, 0, -1000] }, reads: false, readsHeading: false, turn() {}, play() {}, screen: () => screen, values: document } as unknown as PageHooks["sensors"],
+      freshTest: undefined, sleepingFace: undefined,
+      async goTo(tape, end, stopAtFrame = Infinity) {
+        let caught = false;
+        const drawn = () => deck.sim(0)?.frameCount ?? 0, stop = () => {
+          if (!caught && drawn() >= stopAtFrame - 1) { caught = true; debug.watchNextFrame(); }
+          return drawn() >= stopAtFrame;
+        };
+        for (const _ of deck.replay(tape, end, stop, (at) => at.frame < stopAtFrame));
+        deck.resume();
+        debug.rewound();
+        debug.update();
+      },
+    });
+    deck.act(0, "open", VISITOR);
+    deck.act(0, "start");
+    debug.open("sources");
+    const find = (ok: (e: FakeElement) => boolean) => body.all.find(ok);
+    await work({
+      debug,
+      press: (key) => document.fire("keydown", { key }),
+      click: (text) => find((e) => e.tagName === "button" && e.textContent === text)!.fire("click"),
+      playFrame: () => {
+        const { sim } = seat, from = sim.frameCount;
+        deck.run(0, sim.clock + 2_000_000, () => sim.frameCount > from || debug.paused);
+        debug.update();
+        passTime();
+      },
+      covered: () => find((e) => e.className === "mj-overlay")!.context.drawn > 0,
+      stoppedAt: () => find((e) => e.seen && e.tagName === "small" && e.textContent.startsWith("Line "))?.textContent,
+      watching: () => find((e) => e.className === "pins")!.textContent,
+    });
+  });
+}
+
+test("the next frame, asked for while stopped on a line, is shown whole", () => withDevTools(async ({ press, click, playFrame, covered, stoppedAt }) => {
+  for (let i = 0; i < 3; i++) playFrame();
+  expect([covered(), stoppedAt()]).toEqual([false, undefined]);
+  click("Step through a frame");
+  playFrame();
+  expect([covered(), stoppedAt()]).toEqual([true, expect.stringMatching(/^Line 1 of \d+ run by onUpdate/)]);
+  press("F9");
+  playFrame();
+  expect([covered(), stoppedAt()]).toEqual([false, undefined]);
+}));
+
+test("going back a frame from a line shows where it stopped then, or that it isn't stopped", () => withDevTools(async ({ debug, click, playFrame, covered, stoppedAt, watching }) => {
+  for (let i = 0; i < 6; i++) playFrame();
+  const [file, line] = lineOf("frames++;");
+  debug.pin(["frames"]);
+  debug.stopAt(file, line, "");
+  playFrame();
+  const before = watching(), stop = debug.stopped!;
+  expect(before).toContain(stop.watch!.frames!);
+  await debug.back(1);
+  expect(debug.stopped!.watch!.frames).not.toBe(stop.watch!.frames);
+  expect(watching()).toBe(before.replace(stop.watch!.frames!, debug.stopped!.watch!.frames!));
+
+  debug.stopAt(file, line, null);
+  debug.resume();
+  click("Step through a frame");
+  playFrame();
+  expect([covered(), stoppedAt()]).toEqual([true, expect.stringContaining("run by onUpdate")]);
+  await debug.back(1);
+  expect(debug.stopped).toBeNull();
+  expect([covered(), stoppedAt()]).toEqual([false, undefined]);
+}));
