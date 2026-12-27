@@ -66,6 +66,16 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     expect(await tab.lit()).toEqual([[]]);
   });
 
+  test.concurrent("a watch hears the release of a button whose gamepad was unplugged", async () => {
+    const tab = await browser.tab(url("two"), PADS);
+    await tab.run(`plug(pad(), pad())`);
+    await tab.run(`plug(pad(), pad(${PAD_UP}))`);
+    await tab.hears(`2: pressed ${UP}`);
+    await tab.run(`plug(pad(), null)`);
+    await tab.hears(`2: released ${UP}`);
+    expect(await tab.lit()).toEqual([[], []]);
+  });
+
   test.concurrent("a watch reloaded while tilted lies flat again, as the page shows it", async () => {
     const tab = await browser.tab(url("plain")), lies = () => tab.log.findLast((line) => line.startsWith("accel"));
     await tab.key("keyDown", "d", "KeyD");

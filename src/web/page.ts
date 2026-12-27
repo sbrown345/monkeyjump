@@ -841,15 +841,17 @@ document.addEventListener("keyup", (e) => {
 const menuPress = menuHeldOn === "esc" ? "back" : menuHeldOn ?? "menu";
 const seatOf = (number: number) => (number < seats.length && navigator.getGamepads().filter(Boolean).length > 1 ? seats[number]! : selected);
 const padTarget = (key: string): KeyTarget => SIDES[key] ?? { button: key === "menu" ? menuPress : key };
+const padSeats = new Map<string, Seat>();
 const pads = new Gamepads({
   press(number, key) {
     if (MJ_SERVE_TOKEN) takeOver();
     const seat = seatOf(number);
     if (seat.down) return key === "enter" ? restart(seat) : undefined;
+    padSeats.set(`${number} ${key}`, seat);
     seat.keyDown(key, padTarget(key));
   },
   release(number, key) {
-    seatOf(number).keyUp(key);
+    padSeats.get(`${number} ${key}`)?.keyUp(key);
   },
   ...(tiltControl && { lean: (x, y) => tilt.lean(x, y) }),
 });
