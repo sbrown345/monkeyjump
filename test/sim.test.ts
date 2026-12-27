@@ -1779,6 +1779,10 @@ describe("hazards fixture", () => {
     return s.sim.crash?.kind;
   };
 
+  test.each(["nullKeyGet", "nullKeyIndex", "nullKeyHas", "nullKeyPut", "nullKeySet", "nullKeyRemove"])("a null Dictionary key stops the app, as in Garmin's simulator: %s", (fn) => {
+    expect(stopOf(fn)).toBe("Unexpected Type Error");
+  });
+
   test.each(["hourOf24", "minuteOf60", "secondOf60", "minuteBelow0"])("Gregorian.moment refuses a time that isn't on a clock, as Garmin's simulator does: %s", (fn) => {
     expect(stopOf(fn)).toBe("Invalid Value");
   });

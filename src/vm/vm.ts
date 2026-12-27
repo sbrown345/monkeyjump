@@ -1564,7 +1564,8 @@ export class VM {
     return made;
   }
 
-  putInDict(d: MDict, k: Value, v: Value) {
+  putInDict(d: MDict, key: Value, v: Value) {
+    const k = dictKey(key);
     const larger = d.growsTo();
     if (larger !== null) this.host?.onAlloc?.(dictBytes(larger), dictBytes(d.capacity));
     d.put(k, v, this);
@@ -1733,7 +1734,7 @@ export class VM {
       this.checkIndex(a, i);
       return a[i]!;
     }
-    if (a instanceof MDict) return a.get(i);
+    if (a instanceof MDict) return a.get(dictKey(i));
     if ((a instanceof MModule || a instanceof MClass) && i instanceof MSym) {
       const v = this.member(a, i.id);
       if (v === undefined) throw this.missingMemberError(a, i.name);
@@ -1955,6 +1956,11 @@ export const isEncodable = (v: Value) => typeof v === "number" || typeof v === "
 export function low32(vm: VM, v: Value): number {
   if (!isEncodable(v)) vm.typeMismatch(ENCODABLE, v);
   return v instanceof MLong ? Number(BigInt.asIntN(32, v.v)) : to32(vm, toNum(v));
+}
+
+export function dictKey(k: Value): Value {
+  if (k === null) throw new VmError("Unexpected Type Error", "null as a Dictionary key");
+  return k;
 }
 
 export function byteOf(vm: VM, v: Value): number {

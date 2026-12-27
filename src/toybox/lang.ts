@@ -2,7 +2,7 @@
 
 import { arrayBytes, byteArrayBytes } from "../sim/heap.ts";
 import { sortStable } from "./sort.ts";
-import { byteOf, describe, ENCODABLE, eq, isEncodable, low32, to32, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
+import { byteOf, describe, dictKey, ENCODABLE, eq, isEncodable, low32, to32, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
 import { charText, f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
@@ -391,10 +391,10 @@ export function installLang(vm: VM) {
       vm.putInDict(self as MDict, arg(a, 0), arg(a, 1));
       return null;
     },
-    get: (vm, self, a) => (self as MDict).get(arg(a, 0), vm),
-    hasKey: (vm, self, a) => (self as MDict).has(arg(a, 0), vm),
+    get: (vm, self, a) => (self as MDict).get(dictKey(arg(a, 0)), vm),
+    hasKey: (vm, self, a) => (self as MDict).has(dictKey(arg(a, 0)), vm),
     remove: (vm, self, a) => {
-      (self as MDict).remove(arg(a, 0), vm);
+      (self as MDict).remove(dictKey(arg(a, 0)), vm);
       return null;
     },
     keys: (_vm, self) => (self as MDict).entries().map((e) => e[0]),
