@@ -136,7 +136,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
       svc.nat = { uuid: normUuid(ss.uuid), device: dev, chars };
       services.push(svc);
     }
-    dev.nat = { spec: ds, name: ds.name, connected: false, services };
+    dev.nat = { spec: ds, name: ds.name, connected: false, unpairings: 0, services };
     devicesBySpec.set(ds, dev);
     return dev;
   };
@@ -326,7 +326,9 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
       if (!ds) return null;
       const dev = makeDevice(ds);
       if (!paired.includes(dev)) paired.push(dev);
+      const { unpairings } = dev.nat;
       sim.schedule(sim.now() + 50_000, "ble connect", () => {
+        if (unpairings !== dev.nat.unpairings) return;
         dev.nat.connected = true;
         if (app.delegate) sim.callback("onConnectedStateChanged", () => sim.invoke(app.delegate!, "onConnectedStateChanged", [dev, 1]));
       });
@@ -338,6 +340,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
       const idx = paired.indexOf(dev);
       if (idx >= 0) paired.splice(idx, 1);
       dev.nat.connected = false;
+      dev.nat.unpairings++;
       for (const service of dev.nat.services as MObj[]) for (const ch of service.nat.chars as MObj[]) {
         ch.nat.subscribed = false;
         for (const d of ch.nat.descs as MObj[]) if (d.nat.uuid === CCCD_UUID) d.nat.value = new Uint8Array(2);
