@@ -11,7 +11,8 @@ export class Speaker {
   private gain: GainNode | null = null;
   private sources: AudioBufferSourceNode[] = [];
   private streamed: { clip: DynamicClip; parts: number; samples: number; untilS: number } | null = null;
-  private clips = new Map<number, Promise<AudioBuffer | null>>();
+  private files = new Map<number, Promise<AudioBuffer | null>>();
+  private generated = new WeakMap<DynamicClip, Promise<AudioBuffer | null>>();
   private latest = 0;
   private level = 1;
 
@@ -104,8 +105,12 @@ export class Speaker {
       return;
     }
     const turn = this.latest;
-    let decoded = this.clips.get(sym);
-    if (!decoded) this.clips.set(sym, (decoded = this.decode(ctx, sim, sym)));
+    let decoded = dynamic ? this.generated.get(dynamic) : this.files.get(sym);
+    if (!decoded) {
+      decoded = this.decode(ctx, sim, sym);
+      if (dynamic) this.generated.set(dynamic, decoded);
+      else this.files.set(sym, decoded);
+    }
     const buffer = await decoded;
     if (buffer && turn === this.latest) this.sources = [this.start(ctx, buffer, fromS)];
   }

@@ -95,6 +95,26 @@ describe("voice fixture: LTE, microphone, streamed audio", () => {
     for (const [i, p] of played.slice(1).entries()) expect(p.atS).toBeCloseTo(played[i]!.atS + played[i]!.lengthS, 6);
   });
 
+  test("a web page plays each launch's own generated sound, though every launch numbers its sounds the same", async () => {
+    const played: number[] = [];
+    class Node { gain = {}; buffer: { samples: number } | null = null; connect() {} stop() {} start() { played.push(this.buffer!.samples); } }
+    class Context { state = "running"; currentTime = 0; destination = {}; createBufferSource() { return new Node(); } createBuffer(_: number, samples: number) { return { samples, copyToChannel() {} }; } }
+    const real = { AudioContext: globalThis.AudioContext, GainNode: globalThis.GainNode };
+    Object.assign(globalThis, { AudioContext: Context, GainNode: Node });
+    try {
+      const speaker = new Speaker(), s = new Session(PRG, { logFile: false }).start();
+      speaker.wake();
+      for (const samples of [500, 1000]) {
+        s.relaunch();
+        const sym = s.sim.addDynamicClip({ format: { container: 0, codec: 0, hz: 8000, channels: 1 }, parts: [encodeWav(new Float32Array(samples), 8000)] });
+        s.sim.sounds = [{ kind: "clip", atUs: 0, sym, fromMs: 0 }];
+        speaker.play(s.sim);
+        await Bun.sleep(1);
+      }
+    } finally { Object.assign(globalThis, real); }
+    expect(played).toEqual([500, 1000]);
+  });
+
   test("the stream plays for as long as its PCM lasts", () => {
     const { s } = run({ lte: true, mic: true });
     const at = (text: string, nth = 0) => s.sim.log.filter((l) => l.text === text)[nth]!.ms;
