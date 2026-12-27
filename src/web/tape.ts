@@ -12,7 +12,7 @@ import { isWatchDate } from "../sim/watch.ts";
 import type { Launch, Visitor } from "./launch.ts";
 
 const SLICE_MS = 40;
-const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "state"]);
+const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "state", "storage"]);
 const MAX_TAPE_ENTRIES = 2_000_000;
 const MAX_REPLAY_US = 24 * 3600 * 1e6;
 

@@ -1,4 +1,3 @@
-import { remember } from "./remember.ts";
 import { type Entry, type Moment, validateTape } from "./tape.ts";
 
 const PART_CHARS = 64_000;
@@ -39,28 +38,10 @@ export class KeptRun {
     return mine ? new KeptRun(store, key, build) : null;
   }
 
-  // For a page that shares a watch's saved data with the tab that keeps the run.
-  static savedElsewhere(watchKey: string) { remember(`${watchKey}:elsewhere`, () => "1"); }
-
-  // What this page saved replaced what another tab had.
-  savedHere(watchKey: string) { this.store.removeItem(`${watchKey}:elsewhere`); }
-
-  // Whether another tab saved something since. Asking forgets it, as the app then opens with that.
-  newerElsewhere(): boolean {
-    const watches = [this.key, `${this.key}:2`], newer = watches.some((key) => this.store.getItem(`${key}:elsewhere`) !== null);
-    for (const key of watches) this.savedHere(key);
-    return newer;
-  }
-
-  read(): Left | "another build" | "another tab" | null {
+  read(): Left | "another build" | null {
     try {
       const head = JSON.parse(this.store.getItem(`${this.key}:run`) ?? "null") as Head | null;
-      const newer = this.newerElsewhere();
       if (!head) return null;
-      if (newer) {
-        this.forget();
-        return "another tab";
-      }
       if (head.build !== this.build) return "another build";
       const tries = Number(this.store.getItem(`${this.key}:run:tries`));
       if (tries >= MOST_TRIES) return null;

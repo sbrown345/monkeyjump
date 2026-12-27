@@ -27,7 +27,7 @@ export interface SeatOptions {
   menuKey: string | undefined;
   storageKey: string;
   maySave(): boolean;
-  saved(): void;
+  saving(): void;
   kind: AppKind;
   act(seat: Seat, ...action: Action): void;
   touched(seat: Seat): void;
@@ -121,9 +121,12 @@ export class Seat {
 
   save(): boolean {
     if (!this.options.maySave()) return true;
-    this.options.saved();
+    this.options.saving();
     return remember(this.options.storageKey, () => JSON.stringify(this.storageNow()));
   }
+
+  // Whether the browser has other data than this watch, so saving would undo it.
+  savedIsOther(): boolean { return recall(this.options.storageKey, (saved) => saved !== JSON.stringify(this.storageNow()), false); }
 
   saveIfWritten(): boolean {
     const writes = this.sim.storageWrites + this.sim.propertyWrites;

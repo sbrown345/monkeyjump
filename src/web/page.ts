@@ -47,7 +47,6 @@ const TILT_PX = 104;
 const MARK_EVERY_US = 500_000;
 const KEEP_LINES = 200;
 const KEEP_RUN_EVERY_MS = 1000;
-const NEWER_ELSEWHERE = "Another tab saved something newer, so the app opened again with that.";
 const SAVE_STATE_EVERY_MS = 10_000;
 const TRY_AGAIN_MS = 250;
 const HIDDEN_SLICE_MS = 500;
@@ -215,22 +214,17 @@ async function openCompanion(source: string): Promise<CompanionPanel | null> {
 
 function addSeat(root: HTMLElement): Seat {
   const number = seats.length + 1;
-  const storageKey = number === 1 ? info.storageKey : `${info.storageKey}:${number}`;
   const seat = new Seat(root, {
     profile, title: info.title, controls: info.controls, icons: info.icons ?? {}, highlight: info.highlight ?? [], keys: info.keys, menuKey,
-    storageKey,
+    storageKey: number === 1 ? info.storageKey : `${info.storageKey}:${number}`,
     kind, act,
     touched: select,
     restart,
     openFromGlance: (s) => restart(s),
     // Until a replay ends, the watch has older data than what is saved.
     maySave: () => !deck.replaying && !pickingUp,
-    saved: () => {
-      if (!keptRun) return KeptRun.savedElsewhere(storageKey);
-      // Inputs that end before what the app saved would undo it after a crash.
-      keepRun();
-      keptRun.savedHere(storageKey);
-    },
+    // After a crash, inputs that end before what the app saved couldn't be picked up.
+    saving: keepRun,
   });
   seats.push(seat);
   return seat;
@@ -376,7 +370,7 @@ async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
   try {
     if (!kept) await playAgain();
   } catch (e) { wrong = e; }
-  const skipped = pickingUp !== "now", newer = keptRun!.newerElsewhere();
+  const skipped = pickingUp !== "now", newer = !skipped && !wrong && deck.sims.some((_, i) => seats[i]!.savedIsOther());
   pickingUp = null;
   if (skipped || wrong || newer) {
     if (wrong) console.error(wrong);
@@ -387,7 +381,7 @@ async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
     launch(seats[0]!);
     keepRun();
     debug?.restarted();
-    if (newer) tell(NEWER_ELSEWHERE);
+    if (newer) tell("What the app saved is newer than where you left off, so it opened again with that.");
     else if (wrong) tell("The page couldn't pick up where you left off, so the app opened again with what it had saved.");
     return false;
   }
@@ -846,7 +840,11 @@ document.addEventListener("visibilitychange", () => {
   keepRun();
   speaker.halt();
 });
-addEventListener("pagehide", () => { if (pickingUp) keptRun!.notStuck(); else keepRun(); });
+addEventListener("pagehide", () => {
+  for (const seat of seats) seat.saveIfWritten();
+  if (pickingUp) keptRun!.notStuck();
+  else keepRun();
+});
 
 let expanded = false;
 
@@ -986,9 +984,8 @@ const liveTab = MJ_SERVE_TOKEN ? connectTab(MJ_SERVE_TOKEN, {
   },
 }) : undefined;
 
-const pickedUp = left !== null && typeof left !== "string" && await pickUp(left);
+const pickedUp = left !== null && left !== "another build" && await pickUp(left);
 if (left === "another build") tell("The app has changed, so it opened again with what it had saved.");
-if (left === "another tab") tell(NEWER_ELSEWHERE);
 if (info.watches === 2 && !pickedUp) toggleSecond();
 else showSeats();
 fitBar();

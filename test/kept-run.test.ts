@@ -185,16 +185,14 @@ test("a picked-up run keeps its saved state only until the app opens again", () 
   expect(quick.run).not.toBe("earlier");
 });
 
-test("a run isn't picked up over something another tab saved later, on either watch", () => {
-  for (const watch of ["app", "app:2"]) {
-    const store = browser(), page = () => new KeptRun(store, "app", "b1");
-    page().keep([OPEN], END);
-    store.setItem(`${watch}:elsewhere`, "1");
-    page().savedHere(watch);
-    expect(page().read()).toMatchObject({ tape: [OPEN] });
-    store.setItem(`${watch}:elsewhere`, "1");
-    page().savedHere(watch === "app" ? "app:2" : "app");
-    expect(page().read()).toBe("another tab");
-    expect(store.items.size).toBe(0);
-  }
+test("saved data edited after the app closed is still there when the run plays again", () => {
+  const deck = newDeck(), again = newDeck();
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  deck.run(0, 500_000);
+  deck.act(0, "quit");
+  deck.act(0, "storage", { bonus: 42 });
+  expect(deck.sim(0)!.exited).toBeTruthy();
+  for (const _ of again.replay(deck.tape, deck.now));
+  expect([...again.sim(0)!.storage]).toEqual([["bonus", 42]]);
 });
