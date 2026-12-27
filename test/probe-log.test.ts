@@ -206,4 +206,13 @@ describe("reading a watch's logs into its profile", () => {
     mj("lab", "read", "risky", "--offline");
     expect(JSON.parse(readFileSync(profile, "utf8"))).toMatchObject({ limits: { maxTimers: 5 }, risky: { stack: "not run" } });
   }, 60_000);
+
+  test("a limit that MJ Pool or MJ Risk measured again is no longer marked as from older firmware", () => {
+    const firmware = JSON.parse(committed).measuredOn.firmware;
+    writeFileSync(profile, JSON.stringify({ ...JSON.parse(committed), olderFirmware: { "7.22": { limits: ["graphicsPool", "maxTimers", "stackSlots"] } } }));
+    writeFileSync(join(logs, "MJPOOL.TXT"), "#P start phase=0 used=1 free=1\n#P limitBuf kb=8128 again=8128 at=err:full defaultBufs=63 dat=err:full\n#P done\n");
+    writeFileSync(join(logs, "MJRISK.TXT"), riskyLog(firmware));
+    mj("lab", "read", "pool", "risky", "--offline");
+    expect(JSON.parse(readFileSync(profile, "utf8")).olderFirmware).toEqual({ "7.22": { limits: ["stackSlots"] } });
+  }, 60_000);
 });

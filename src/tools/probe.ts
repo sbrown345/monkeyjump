@@ -260,6 +260,8 @@ export function otherFirmware(app: string, ran: string | undefined, profile: { m
   return ran && ran !== have ? `${app} ran on firmware ${ran}, the profile is from ${have ?? "no watch"}: profile not changed. Run and read MJ Probe first, then read this again` : null;
 }
 
+export const withoutOldLabels = (profile: { olderFirmware?: Carried }, limits: Record<string, number>) => carriedOver(profile, { fontPx: {}, limits }, false);
+
 function lastFirmwareRows(log: string): { firmware?: string; rows: string[] } {
   const rows = log.split("\n"), on = rows.map((l) => /^#I risky device \S+ fw \[(\d+), (\d+)\]/.exec(l)).map((m) => m && `${m[1]}.${m[2]!.padStart(2, "0")}`);
   const firmware = on.findLast(Boolean) ?? undefined;
@@ -558,7 +560,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         lines: lines.length,
       };
       console.log(JSON.stringify(res, null, 2));
-      const limits = { ...(prev.limits ?? {}) };
+      const limits: Record<string, number> = {};
       const w = res.watchdog as any;
       // The watch brackets the limit between the last loop that survived and
       // the first that tripped. Keep the SDK's number when it falls inside
@@ -577,11 +579,11 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       // the fenix 9 Pro, which only fits 3 + locals slots per frame out of
       // ~246 (searched in this simulator, START path included). Refit by hand
       // if these counts change: stackSlots/frameSlots in the profile.
-      delete limits.maxCallDepth;
       const small = Math.max(0, ...overflows.map((o) => o.appFrames)), wide = Math.min(Infinity, ...overflows.map((o) => o.appFrames));
       if (small === 49 && wide === 14) Object.assign(limits, { stackSlots: 246, frameSlots: 2 });
       else if (overflows.length) console.log(`kept stackSlots/frameSlots: this CIQ_LOG.YML has overflows at ${[...new Set(overflows.map((o) => o.appFrames))].join(", ")} app frames, not the stack/stackWide pair (49 and 14) the calibration came from. bigFrame checks it: the model runs 220 locals and overflows at 230.`);
-      writeFileSync(outFile, JSON.stringify({ ...prev, limits, risky: res }, null, 2));
+      const { maxCallDepth: _, ...kept } = prev.limits ?? {};
+      writeFileSync(outFile, JSON.stringify({ ...prev, olderFirmware: withoutOldLabels(prev, limits), limits: { ...kept, ...limits }, risky: res }, null, 2));
       console.log(`wrote limits to ${outFile}: ${JSON.stringify(limits)}`);
       return;
     }

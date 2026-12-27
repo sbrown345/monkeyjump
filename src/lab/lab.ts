@@ -18,7 +18,7 @@ import { LOOPS } from "../probe/suites.ts";
 import { Session } from "../session.ts";
 import { apiHas, loadApi } from "../api/apimir.ts";
 import { DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, type Cost } from "../sim/profile.ts";
-import { printProbeCompare, otherFirmware, probeBuild, probeCli, pullLog } from "../tools/probe.ts";
+import { printProbeCompare, otherFirmware, probeBuild, probeCli, pullLog, withoutOldLabels } from "../tools/probe.ts";
 import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
 import { fitJsonLoads } from "./loads.ts";
@@ -396,6 +396,7 @@ export const EXPERIMENTS: Experiment[] = [
       if (!fit || !existsSync(path)) return `${readPool(text)}\n(profile not changed: ${fit ? "this watch has none yet" : "the run doesn't bound the pool"})`;
       const profile = JSON.parse(readFileSync(path, "utf8"));
       (profile.limits ??= {}).graphicsPool = fit.bytes;
+      profile.olderFirmware = withoutOldLabels(profile, { graphicsPool: fit.bytes });
       (profile.facts ??= {}).graphicsPool = `at least ${fit.atLeast}, less than ${fit.below} bytes (MJ Pool)`;
       writeFileSync(path, JSON.stringify(profile, null, 2));
       return `${readPool(text)}\nwrote limits.graphicsPool = ${fit.bytes} to ${path}`;
