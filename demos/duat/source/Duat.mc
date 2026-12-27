@@ -75,6 +75,7 @@ class DuatView extends WatchUi.View {
     var mSel = 0;
     var mEndT = 0.0;
     var mSeenHelp = false;
+    var mPressedIn = {};
 
     var mN = 0;
     var mSumFrame = 0;
@@ -856,6 +857,10 @@ class DuatView extends WatchUi.View {
         mDragX = type == WatchUi.DRAG_TYPE_STOP ? -1 : x;
     }
 
+    function pressChangedScreen(k) {
+        return mPressedIn.hasKey(k) && mPressedIn[k] != mMode;
+    }
+
     function keyDown(k) {
         var w = mWorld;
         if (mMode == M_PLAY) { return true; }
@@ -899,6 +904,7 @@ class DuatView extends WatchUi.View {
     }
 
     function keyUp(k) {
+        if (pressChangedScreen(k)) { return true; }
         if (mMode == M_PLAY) {
             var i = inputOf(k);
             if (i >= 0) { act(mCtl.mMap[i]); }
@@ -938,6 +944,7 @@ class DuatView extends WatchUi.View {
     }
 
     function swallow(k) {
+        if (pressChangedScreen(k)) { return true; }
         if (mMode == M_TITLE || mMode == M_HELP) { return k != WatchUi.KEY_ESC; }
         return true;
     }
@@ -951,7 +958,11 @@ class DuatDelegate extends WatchUi.InputDelegate {
         mV = v;
     }
 
-    function onKeyPressed(evt) { return mV.keyDown(evt.getKey()); }
+    function onKeyPressed(evt) {
+        var k = evt.getKey();
+        mV.mPressedIn[k] = mV.mMode;
+        return mV.keyDown(k);
+    }
     function onKeyReleased(evt) { return mV.keyUp(evt.getKey()); }
     function onKey(evt) {
         var k = evt.getKey();
