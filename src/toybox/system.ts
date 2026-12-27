@@ -456,6 +456,12 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
 
   const S = vm.nativeModule("Toybox.Sensor");
   const sensorEvents = sim.keep({ run: 0 });
+  sim.defineEvent("sensor event", ({ run, at, listener }: { run: number; at: number; listener: Value }) => {
+    if (run !== sensorEvents.run) return;
+    sim.callback("onSensor", () => vm.callValue(listener, [sensorInfo(vm)]));
+    const next = at + SENSOR_EVENT_US;
+    sim.scheduleKind("sensor event", next, "sensor event", { run, at: next, listener }, listener);
+  });
   const sensorInfo = (vm: VM) => {
     const o = vm.newObject(vm.nativeClass("Toybox.Sensor.Info"));
     const set = (k: string, v: Value) => {
@@ -490,12 +496,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       sim.requirePermission("Sensor", "Sensor.enableSensorEvents");
       const listener = A(a, 0), run = ++sensorEvents.run;
       if (listener === null) return null;
-      const send = (at: number) => sim.schedule(at, "sensor event", () => {
-        if (run !== sensorEvents.run) return;
-        sim.callback("onSensor", () => vm.callValue(listener, [sensorInfo(vm)]));
-        send(at + SENSOR_EVENT_US);
-      }, listener);
-      send(sim.now());
+      sim.scheduleKind("sensor event", sim.now(), "sensor event", { run, at: sim.now(), listener }, listener);
       return null;
     },
     enableSensorType: () => true,
@@ -647,17 +648,18 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     sim.audio.paused = null;
     sim.setPlaying(rec);
     sim.sounds.push({ atUs: sim.now(), kind: "clip", sym: rec.id, fromMs: posMs });
-    sim.schedule(sim.now(), "audio playing", () => notifyAudio(PLAYBACK_PLAYING));
-    sim.schedule(sim.now() + lenUs - posMs * 1000, "audio stopped", () => {
-      if (sim.audio.playing === rec) {
-        sim.audio.playing = null;
-        sim.audio.quietSinceUs = sim.now();
-        notifyAudio(PLAYBACK_STOPPED);
-      }
-    });
+    sim.scheduleKind("audio playing", sim.now(), "audio playing", {});
+    sim.scheduleKind("audio ended", sim.now() + lenUs - posMs * 1000, "audio stopped", { rec });
     sim.note(`[audio] play ${r?.nat?.audio ?? "?"}${posMs ? ` from ${posMs} ms` : ""}`);
     return null;
   };
+  sim.defineEvent("audio playing", () => notifyAudio(PLAYBACK_PLAYING));
+  sim.defineEvent("audio ended", ({ rec }: { rec: object }) => {
+    if (sim.audio.playing !== rec) return;
+    sim.audio.playing = null;
+    sim.audio.quietSinceUs = sim.now();
+    notifyAudio(PLAYBACK_STOPPED);
+  });
   const io = installAudioIo(vm, sim, { notify: notifyAudio, startClip: (src) => startSound(vm, src, 0) });
   vm.defFns(Out, {
     play: (vm, _s, a) => (io.play(A(a, 0)) ? null : startSound(vm, A(a, 0), A(a, 1) === null ? 0 : N(a, 1))),
@@ -727,21 +729,22 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     set("heading", F(sim.heading));
     return o;
   };
+  sim.defineEvent("position", (asked: { run: number; type: number; listener: Value }) => {
+    const { run, type, listener } = asked;
+    if (run !== locationEvents.run) return;
+    if (sim.watch.gps) {
+      sim.callback("onPosition", () => vm.callValue(listener, [positionInfo(vm)]));
+      if (type === LOCATION_ONE_SHOT) return;
+    }
+    sim.scheduleKind("position", sim.now() + GPS_PERIOD_US, "position", asked, listener);
+  });
   vm.defFns(Pos, {
     enableLocationEvents: (_vm, _s, a) => {
       const opts = A(a, 0), listener = A(a, 1);
       const type = toNum(opts instanceof MDict ? opts.get(vm.sym(vm.idOf("acquisitionType"))) : opts);
       const run = ++locationEvents.run;
       if (type === LOCATION_DISABLE || listener === null) return null;
-      const tick = () => {
-        if (run !== locationEvents.run) return;
-        if (sim.watch.gps) {
-          sim.callback("onPosition", () => vm.callValue(listener, [positionInfo(vm)]));
-          if (type === LOCATION_ONE_SHOT) return;
-        }
-        sim.schedule(sim.now() + GPS_PERIOD_US, "position", tick, listener);
-      };
-      sim.schedule(sim.now() + GPS_PERIOD_US, "position", tick, listener);
+      sim.scheduleKind("position", sim.now() + GPS_PERIOD_US, "position", { run, type, listener }, listener);
       return null;
     },
     getInfo: (vm) => positionInfo(vm),

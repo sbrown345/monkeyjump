@@ -125,6 +125,7 @@ interface PendingEvent {
   label: string;
   holds: Value;
   state?: object;
+  kind?: string;
 }
 
 export interface SimOptions {
@@ -343,6 +344,11 @@ export class Simulator implements SimHost {
     if (this.profile.stackSlots) this.vm.stackSlots = this.profile.stackSlots;
     if (this.profile.frameSlots !== undefined) this.vm.frameSlots = this.profile.frameSlots;
     this.vm.hooks.println = (s) => this.print(s);
+    this.defineEvent("watchface tick", ({ tick }: { tick: number }) => this.watchFaceTick(tick));
+    this.defineEvent("datafield tick", () => this.dataFieldTick());
+    this.defineEvent("temporal event", ({ registration, at }: { registration: number; at: number }) => {
+      if (this.sys.registration === registration && this.sys.nextTemporalS === at) fireTemporal(this);
+    });
     // Opcode costs: measured per-class µs (op.simple, op.field, ...) once the
     // probe has run, else the estimated weights times bytecode.us.
     const cls = (n: string) => OP_CLASS_OF[n] ?? "simple";
@@ -939,11 +945,13 @@ export class Simulator implements SimHost {
   private armWatchFaceTick() {
     const tick = ++this.faceTick, everyUs = this.sleeping ? 60_000_000 : 1_000_000;
     const sinceLastUs = (Math.round((this.epochS % 60) * 1e6) + this.clock) % everyUs;
-    this.schedule(Math.ceil(this.clock + everyUs - sinceLastUs), "watchface tick", () => {
-      if (tick !== this.faceTick || this.exited || this.crash || !this.shown || !this.isWatchFace(this.shown)) return;
-      this.requestUpdate(this.sleeping ? "minute tick" : "second tick");
-      this.armWatchFaceTick();
-    });
+    this.scheduleKind("watchface tick", Math.ceil(this.clock + everyUs - sinceLastUs), "watchface tick", { tick });
+  }
+
+  private watchFaceTick(tick: number) {
+    if (tick !== this.faceTick || this.exited || this.crash || !this.shown || !this.isWatchFace(this.shown)) return;
+    this.requestUpdate(this.sleeping ? "minute tick" : "second tick");
+    this.armWatchFaceTick();
   }
 
   enterSleep() { this.changeSleep(true); }
@@ -998,24 +1006,26 @@ export class Simulator implements SimHost {
     if (this.dfTickArmed || this.exited || this.crash) return;
     this.dfTickArmed = true;
     const nextUs = Math.floor(this.clock / 1e6 + 1) * 1e6;
-    this.schedule(nextUs, "datafield tick", () => {
-      this.dfTickArmed = false;
-      if (this.exited || this.crash || !this.shown || !this.isDataField(this.shown)) return;
-      const dtUs = Math.max(0, this.clock - this.activity.lastTickUs);
-      this.activity.lastTickUs = this.clock;
-      const dtMs = dtUs / 1000;
-      if (this.activity.state === "running") {
-        this.activity.timerMs += dtMs;
-        this.activity.elapsedMs += dtMs;
-        if (this.activity.samples?.length) this.applyActivityAt(this.activity.timerMs / 1000);
-        else this.activity.distanceM += this.watch.speed * (dtMs / 1000);
-      } else if (this.activity.state === "paused") {
-        this.activity.elapsedMs += dtMs;
-      }
-      this.runDataFieldCompute(this.shown);
-      this.requestUpdate("datafield tick");
-      this.armDataFieldTick();
-    });
+    this.scheduleKind("datafield tick", nextUs, "datafield tick", {});
+  }
+
+  private dataFieldTick() {
+    this.dfTickArmed = false;
+    if (this.exited || this.crash || !this.shown || !this.isDataField(this.shown)) return;
+    const dtUs = Math.max(0, this.clock - this.activity.lastTickUs);
+    this.activity.lastTickUs = this.clock;
+    const dtMs = dtUs / 1000;
+    if (this.activity.state === "running") {
+      this.activity.timerMs += dtMs;
+      this.activity.elapsedMs += dtMs;
+      if (this.activity.samples?.length) this.applyActivityAt(this.activity.timerMs / 1000);
+      else this.activity.distanceM += this.watch.speed * (dtMs / 1000);
+    } else if (this.activity.state === "paused") {
+      this.activity.elapsedMs += dtMs;
+    }
+    this.runDataFieldCompute(this.shown);
+    this.requestUpdate("datafield tick");
+    this.armDataFieldTick();
   }
 
   playActivity(samples: ActivitySample[]) {
@@ -1159,9 +1169,7 @@ export class Simulator implements SimHost {
     const at = this.sys.nextTemporalS;
     if (at === null || this.process !== "app" || this.exited) return;
     const registration = this.sys.registration;
-    this.schedule(Math.max(this.clock, (at - this.epochS) * 1e6), "temporal event", () => {
-      if (this.sys.registration === registration && this.sys.nextTemporalS === at) fireTemporal(this);
-    });
+    this.scheduleKind("temporal event", Math.max(this.clock, (at - this.epochS) * 1e6), "temporal event", { registration, at });
   }
 
   systemEvent(text: string) {
@@ -1549,6 +1557,21 @@ export class Simulator implements SimHost {
     const event: PendingEvent = { at: atUs, seq: this.seq++, run, label, holds, ...(state && { state }) };
     this.events.push(event);
     return event;
+  }
+
+  // Work that a saved state can bring back on another page: what it needs is in `state`, not in a closure.
+  private eventKinds = new Map<string, (state: never) => void>();
+  defineEvent<State extends object>(kind: string, run: (state: State) => void) { this.eventKinds.set(kind, run); }
+
+  scheduleKind(kind: string, atUs: number, label: string, state: object, holds: Value = null) {
+    const event = this.schedule(atUs, label, () => {}, holds, state);
+    event.kind = kind;
+    this.giveRun(event);
+  }
+
+  giveRun(event: PendingEvent) {
+    const run = this.eventKinds.get(event.kind!)!, state = event.state as never;
+    event.run = () => run(state);
   }
 
   private pace(atUs: number) {

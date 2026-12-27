@@ -1,3 +1,4 @@
+import { CannotSave } from "../sim/saved-state.ts";
 import type { Simulator } from "../sim/sim.ts";
 import type { NotificationLaunch } from "../toybox/background.ts";
 import { agentTools, offerTools } from "./agent.ts";
@@ -25,6 +26,7 @@ import { ScreenLight } from "./screen-light.ts";
 import { Seat } from "./seat.ts";
 import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
+import { StateStore } from "./state-store.ts";
 import { type Action, Deck, type Entry, type Moment, tooLong } from "./tape.ts";
 import { TiltView } from "./tilt-view.ts";
 import { VoiceRecording } from "./voice.ts";
@@ -45,6 +47,8 @@ const TILT_PX = 104;
 const MARK_EVERY_US = 500_000;
 const KEEP_LINES = 200;
 const KEEP_RUN_EVERY_MS = 1000;
+const SAVE_STATE_EVERY_MS = 10_000;
+const TRY_AGAIN_MS = 250;
 const HIDDEN_SLICE_MS = 500;
 const FACE_AWAKE_MS = 1000;
 const SLEEP_DRAW_MS = 50;
@@ -177,8 +181,11 @@ const voiceButton = MJ_SERVE_TOKEN ? makeVoiceButton() : null;
 const companion = info.companion === undefined ? null : await openCompanion(info.companion);
 const keptRun = info.debug?.tests?.run ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
 const left = keptRun?.read() ?? null;
+const states = keptRun && await StateStore.open(info.storageKey, build.dataset.build!);
 let pickingUp: "now" | "skipped" | null = null;
 let keptAtMs = 0;
+let saveStateAtMs = performance.now() + SAVE_STATE_EVERY_MS;
+let refusedStates = 0;
 launch(selected);
 byId("debug", HTMLButtonElement).hidden = !debug;
 byId("debug", HTMLButtonElement).addEventListener("click", () => { debug?.toggle(); if (toolsBeside()) companion?.show(false); });
@@ -331,18 +338,33 @@ function arrived(tellTools: () => void) {
 }
 
 // Plays what was kept before the page was reloaded, to where it was then.
-async function pickUp({ tape, end, savedMs }: Left): Promise<boolean> {
+async function pickUp({ run, tape, end, savedMs }: Left): Promise<boolean> {
   keptRun!.trying();
+  let kept = await states?.read(run).catch((e: unknown) => void console.warn(e)) ?? null;
+  if (kept && kept.saved.entries > tape.length) kept = null;
   pickingUp = "now";
   let wrong: unknown;
   const showFar = (far: number) => seats[0]!.show(`Picking up where you left off… ${Math.round(far * 100)}%\n\nTap to start again`);
   showFar(0);
-  try {
-    for (const far of deck.replay(tape, end, () => pickingUp === "skipped")) {
+  const playAgain = async (start?: Parameters<Deck["replay"]>[5]) => {
+    for (const far of deck.replay(tape, end, () => pickingUp === "skipped", undefined, undefined, start)) {
       showFar(far);
       await new Promise((done) => setTimeout(done));
     }
     if (deck.marks.some((m) => !m.same)) throw new Error("the screen isn't the one it was");
+  };
+  try {
+    if (kept) {
+      const { saved, said: before } = kept;
+      await playAgain({ saved, restored: () => { said.splice(0, said.length, ...before); } });
+    }
+  } catch (e) {
+    console.warn("The saved state couldn't be used, so the whole run plays again.", e);
+    kept = null;
+    deck.checkpoints?.forget();
+  }
+  try {
+    if (!kept) await playAgain();
   } catch (e) { wrong = e; }
   const skipped = pickingUp !== "now";
   pickingUp = null;
@@ -357,6 +379,7 @@ async function pickUp({ tape, end, savedMs }: Left): Promise<boolean> {
     if (wrong) tell("The page couldn't pick up where you left off, so the app opened again with what it had saved.");
     return false;
   }
+  keptRun!.goesOn = run;
   for (const seat of seats) seat.use(seat.sim);
   deck.letGo();
   const awayS = (Date.now() - savedMs) / 1000;
@@ -371,6 +394,27 @@ function keepRun() {
   keptAtMs = performance.now();
   if (seats[0]!.down) keptRun.forget();
   else keptRun.keep(deck.tape, deck.now);
+}
+
+function saveState() {
+  if (!states || performance.now() < saveStateAtMs) return;
+  keepRun();
+  if (!keptRun!.run) return;
+  let saved = null;
+  try {
+    saved = deck.save(states.has);
+  } catch (e) {
+    if (!(e instanceof CannotSave)) {
+      saveStateAtMs = Infinity;
+      return console.warn("The app's state can't be saved, so a reload plays the whole run again.", e);
+    }
+  }
+  refusedStates = saved ? 0 : refusedStates + 1;
+  saveStateAtMs = performance.now() + (saved ? SAVE_STATE_EVERY_MS : Math.min(SAVE_STATE_EVERY_MS, TRY_AGAIN_MS * 2 ** refusedStates));
+  if (!saved) return;
+  const saving = saveStateAtMs;
+  saveStateAtMs = Infinity;
+  states.save(keptRun!.run, saved, said.slice()).then(() => { saveStateAtMs = saving; }, (e: unknown) => console.warn("The app's state can't be saved here, so a reload plays the whole run again.", e));
 }
 
 function dropSecond() {
@@ -532,6 +576,7 @@ function settle(stepping: boolean) {
   if (!stepping) for (const seat of seats) if (!seat.down) moveOn(seat);
   mark();
   if (performance.now() - keptAtMs > KEEP_RUN_EVERY_MS || seats[0]!.down) keepRun();
+  saveState();
 }
 
 // Runs the watch as fast as it goes, for an agent. A hidden tab gets no animation frames, and only one timer a second.

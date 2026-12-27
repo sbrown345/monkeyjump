@@ -8,16 +8,24 @@ import { unpackApp } from "../src/web/bundle.ts";
 import { packWebApp } from "../src/web/export.ts";
 import { KeptRun, type Left } from "../src/web/kept-run.ts";
 import { launcher } from "../src/web/launch.ts";
-import { Deck, type Entry, type Moment, screenHash } from "../src/web/tape.ts";
-import { sharedPrg } from "./fixtures.ts";
+import { Deck, type Entry, type Moment, type SavedRun, screenHash } from "../src/web/tape.ts";
+import type { Blobs } from "../src/sim/saved-state.ts";
+import type { Simulator } from "../src/sim/sim.ts";
+import { sharedPrg, type SharedApp } from "./fixtures.ts";
+
+const APPS = ["fixtures/basic", "fixtures/zones", "fixtures/sound", "fixtures/voice", "fixtures/web", "fixtures/textpicker", "fixtures/complications", "fixtures/watchdata", "fixtures/processes", "fixtures/leaks", "demos/raycrawl", "demos/steps", "demos/station", "demos/tinker"] as const satisfies readonly SharedApp[];
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-kept-run-"));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
 const END: Moment = { entries: 0, ticks: 1, clockUs: 1, frame: 1 };
 const OPEN: Entry = [0, 0, 0, "open", VISITOR];
+const pack = (name: SharedApp) => packWebApp(new Session(sharedPrg(name), { logFile: false }).sim, { title: name }).app;
 let packed = "";
 
-beforeAll(() => { packed = packWebApp(new Session(sharedPrg("demos/raycrawl"), { logFile: false }).sim, { title: "Raycrawl" }).app; });
+beforeAll(() => {
+  for (const app of APPS) sharedPrg(app);
+  packed = pack("demos/raycrawl");
+}, 120_000);
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 function browser(room = Infinity) {
@@ -28,10 +36,10 @@ function browser(room = Infinity) {
   } };
 }
 
-function newDeck() {
+function newDeck(app = packed) {
   const fonts = mkdtempSync(join(tmp, "fonts-"));
   useFontDir(fonts);
-  return new Deck(launcher(unpackApp(packed), fonts, writeFileSync));
+  return new Deck(launcher(unpackApp(app), fonts, writeFileSync));
 }
 
 test("a run kept as it's played comes back to the same state, with nothing still pressed", () => {
@@ -64,10 +72,10 @@ test("a long run is kept in parts, and a new launch replaces it", () => {
   }
   kept.keep(tape, END, 5);
   expect(store.items.size).toBeGreaterThan(3);
-  expect(new KeptRun(store, "app", "b1").read()).toEqual({ tape, end: END, savedMs: 5 });
+  expect(new KeptRun(store, "app", "b1").read()).toMatchObject({ run: kept.run!, tape, end: END, savedMs: 5 });
   kept.keep([OPEN], END, 6);
   expect([...store.items.keys()].sort()).toEqual(["app:run", "app:run:0"]);
-  expect(new KeptRun(store, "app", "b1").read()).toEqual({ tape: [OPEN], end: END, savedMs: 6 });
+  expect(new KeptRun(store, "app", "b1").read()).toMatchObject({ run: kept.run!, tape: [OPEN], end: END, savedMs: 6 });
 });
 
 test("a kept run is refused when it can't play back the same", () => {
@@ -102,3 +110,66 @@ test("a run too long for the browser gives its room back to the app", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   } finally { warn.mockRestore(); }
 });
+
+const stateOf = (deck: Deck) => {
+  const sim: Simulator = deck.sim(0)!;
+  return [deck.now, screenHash(sim), sim.vm.ops, sim.vm.lastObjectId, sim.memoryUsed(), sim.timers.length, sim.events.map((e) => [e.at, e.label]), [...sim.storage.keys()], sim.sounds.length, sim.reportedWarnings.length];
+};
+
+for (const name of APPS) test(`${name}: another page goes on from a saved state exactly as this one did`, () => {
+  const app = pack(name), deck = newDeck(app), disk: Blobs = new Map(), saves: SavedRun[] = [];
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  const on = (ms: number) => deck.run(0, deck.now.clockUs + ms * 1000);
+  for (let i = 0; i < 40 && !deck.sim(0)!.exited && !deck.sim(0)!.crash; i++) {
+    if (i % 3 === 0) { deck.act(0, "press", ["enter", "up", "down"][(i / 3) % 3]!); on(130); deck.act(0, "release", ["enter", "up", "down"][(i / 3) % 3]!); }
+    if (i % 5 === 2) { deck.act(0, "touch", 150 + i, 300); on(60); deck.act(0, "lift"); }
+    on(400);
+    deck.mark();
+    try {
+      const saved = deck.save((id) => disk.has(id));
+      if (!saved) continue;
+      for (const [id, bytes] of saved.blobs) disk.set(id, bytes);
+      saves.push(structuredClone({ ...saved, blobs: new Map() }));
+    } catch (e) { expect(String(e)).toContain("waiting code"); }
+  }
+  expect(saves.length).toBeGreaterThan(1);
+  for (const saved of [saves[0]!, saves[saves.length >> 1]!, saves.at(-1)!]) {
+    const again = newDeck(app);
+    let restored = 0;
+    for (const _ of again.replay(deck.tape, deck.now, undefined, undefined, undefined, { saved: { ...saved, blobs: disk }, restored: () => { restored++; } }));
+    expect(restored).toBe(1);
+    expect(again.marks.filter((m) => !m.same)).toEqual([]);
+    expect(stateOf(again)).toEqual(stateOf(deck));
+    expect(again.tape).toEqual(deck.tape);
+  }
+}, 30_000);
+
+test("a saved state isn't used with a watch that opened differently", () => {
+  const deck = newDeck();
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  deck.run(0, 1_000_000);
+  const saved = deck.save(() => false)!, other: Entry[] = [[0, 0, 0, "open", { ...VISITOR, storage: { a: [1, 2, 3] } }], ...deck.tape.slice(1)];
+  expect(() => { for (const _ of newDeck().replay(other, deck.now, undefined, undefined, undefined, { saved, restored() {} })); }).toThrow("didn't open the way it did before");
+  deck.act(0, "press", "up");
+  expect(deck.save(() => false)).toBeNull();
+});
+
+test("a damaged saved state leaves the whole run still playable", () => {
+  const app = pack("demos/station"), deck = newDeck(app);
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  deck.run(0, 3_000_000);
+  deck.mark();
+  const saved = deck.save(() => false)!, { state } = saved, again = newDeck(app);
+  const damaged = [
+    { ...saved, state: { ...state, kinds: state.kinds.slice(0, 50) } },
+    { ...saved, blobs: new Map() },
+    { ...saved, blobs: new Map([...saved.blobs].map(([id, bytes]) => [id, new Uint8Array(bytes.length)])) },
+  ];
+  for (const start of damaged) expect(() => { for (const _ of again.replay(deck.tape, deck.now, undefined, undefined, undefined, { saved: start, restored() {} })); }).toThrow();
+  for (const _ of again.replay(deck.tape, deck.now));
+  expect(again.marks.filter((m) => !m.same)).toEqual([]);
+  expect(stateOf(again)).toEqual(stateOf(deck));
+}, 30_000);

@@ -2,6 +2,7 @@ import type { ActivitySample } from "../sim/activity.ts";
 import type { MotionSample } from "../sim/motion-file.ts";
 import { type HttpRequest, type HttpResult, Phone, type PhoneOptions } from "../sim/phone.ts";
 import { actOn, type SimAction } from "../sim/act.ts";
+import { Anchors, type Blobs, restoreState, type SavedState, saveState } from "../sim/saved-state.ts";
 import { type Finger, jsonToValue, type Simulator } from "../sim/sim.ts";
 import { answerNotification } from "../toybox/background.ts";
 import { type Checkpoint, Checkpoints } from "./checkpoints.ts";
@@ -80,6 +81,9 @@ export interface DeckHooks {
   back?: { restored(sim: Simulator, seat: number): void; also: object[] };
 }
 
+// The whole state of one watch after `entries` of its tape. The first `opening` of them launch it.
+export interface SavedRun { opening: number; entries: number; asks: number; clockUs: number; screen: number; state: SavedState; blobs: Blobs }
+
 interface Asked { req: HttpRequest; reply(res: HttpResult): void }
 interface Extra { watches: Watch[]; asked: [number, Asked][]; asks: number }
 
@@ -101,6 +105,7 @@ export class Deck {
   private watches: Watch[] = [];
   private asked = new Map<number, Asked>();
   private asks = 0;
+  private opened: { sim: Simulator; opening: number; anchors: Anchors } | null = null;
 
   readonly checkpoints: Checkpoints<Extra> | null;
 
@@ -138,6 +143,33 @@ export class Deck {
     this.checkpoint(this.tape);
   }
 
+  // Null while something is held or on its way that another page couldn't take over.
+  save(has: (id: string) => boolean): SavedRun | null {
+    const { opened, watches: [watch], tape, asks } = this;
+    if (!opened || !watch || this.watches.length > 1 || opened.sim !== watch.sim || watch.held.size || watch.finger || this.asked.size) return null;
+    const { sim } = watch;
+    if (sim.crash || sim.exited) return null;
+    return { opening: opened.opening, entries: tape.length, asks, clockUs: sim.clock, screen: screenHash(sim), ...saveState(sim, opened.anchors, has) };
+  }
+
+  private open(tape: Entry[], saved: SavedRun, restored: () => void) {
+    for (const [seat, , , ...action] of tape.slice(0, saved.opening)) {
+      this.note(seat, action);
+      this.perform(seat, action);
+    }
+    const sim = this.watches[0]!.sim;
+    try {
+      restoreState(sim, this.opened!.anchors, saved.state, saved.blobs);
+      if (sim.clock !== saved.clockUs || screenHash(sim) !== saved.screen) throw new Error("the saved state didn't come back as it was");
+    } catch (e) {
+      this.watches = [];
+      throw e;
+    }
+    this.tape = tape.slice(0, saved.entries);
+    this.asks = saved.asks;
+    restored();
+  }
+
   private checkpoint(tape: Entry[]) {
     const { watches, asks, hooks } = this;
     if (!hooks.back || watches.some(({ sim }) => sim.crash)) return;
@@ -154,8 +186,8 @@ export class Deck {
   }
 
   // Yields now and then with how far it is, from 0 to 1. It starts at the nearest checkpoint that `early` accepts, or
-  // at the first launch without one.
-  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false, early: (at: Moment) => boolean = () => false, playedToUs: () => number = () => Infinity): Generator<number, void> {
+  // at the first launch without one, or at `start.saved`.
+  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false, early: (at: Moment) => boolean = () => false, playedToUs: () => number = () => Infinity, start?: { saved: SavedRun; restored(): void }): Generator<number, void> {
     const last = end.clockUs, from = this.checkpoints?.nearest(tape, early);
     this.marks = [];
     if (from) this.restore(tape, from);
@@ -167,8 +199,9 @@ export class Deck {
     this.replaying = true;
     let slice = performance.now() + SLICE_MS;
     try {
+      if (start && !from) this.open(tape, start.saved, start.restored);
       if (from && stop()) return;
-      for (const entry of from ? tape.slice(from.entries) : tape) {
+      for (const entry of tape.slice(from?.entries ?? start?.saved.entries ?? 0)) {
         const [seat, ticks, clockUs, ...action] = entry;
         if (action[0] === "ran") {
           const { sim } = this.watches[seat]!;
@@ -341,6 +374,15 @@ export class Deck {
         return;
       case "by hand":
       case "ran": return;
+      case "start": {
+        const started = actOn(sim, action);
+        if (!seat && sim.process === "app" && this.keep) {
+          const anchors = new Anchors();
+          anchors.add(sim);
+          this.opened = { sim, opening: this.tape.length, anchors };
+        }
+        return started;
+      }
       default: return actOn(sim, action);
     }
   }

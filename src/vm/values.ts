@@ -188,7 +188,7 @@ export function keyHash(k: Value): number {
 // Table sizes Garmin's Dictionary grows through (measured to 521; the rest
 // are a guess at the same pattern).
 const DICT_SIZES = [5, 11, 19, 37, 67, 131, 283, 521, 1031, 2053, 4099, 8209, 16411, 32771, 65537];
-const EMPTY = Symbol("empty");
+export const EMPTY = Symbol("empty");
 
 // Iteration order is Garmin's: a main table indexed by (hash >>> 0) % size,
 // keys that collide in an overflow area read after it, each in the lowest

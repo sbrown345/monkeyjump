@@ -6,8 +6,8 @@ const MOST_CHARS = 2_000_000;
 const MOST_TRIES = 2;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-interface Head { build: string; parts: number; entries: number; end: Moment; savedMs: number }
-export interface Left { tape: Entry[]; end: Moment; savedMs: number }
+interface Head { run: string; build: string; parts: number; entries: number; end: Moment; savedMs: number }
+export interface Left { run: string; tape: Entry[]; end: Moment; savedMs: number }
 
 // The inputs since the app opened, kept in the browser as they happen, so a reloaded page can play them again. A page
 // can be closed without being told, so this adds to what it wrote before instead of writing it all at the end.
@@ -17,6 +17,10 @@ export class KeptRun {
   private part = 0;
   private chars = 0;
   private refused: Entry[] | null = null;
+  // The launch being kept, or null when it can't be.
+  run: string | null = null;
+  // The run a page picked up, whose saved state is still right for the tape that goes on from it.
+  goesOn: string | null = null;
 
   constructor(private store: Store, private key: string, private build: string) {}
 
@@ -44,7 +48,7 @@ export class KeptRun {
       const tape = Array.from({ length: head.parts }, (_, i) => JSON.parse(this.store.getItem(`${this.key}:run:${i}`)!) as Entry[]).flat().slice(0, head.entries);
       if (tape.length !== head.entries) return null;
       validateTape(tape, head.end, "the kept run");
-      return { tape, end: head.end, savedMs: head.savedMs };
+      return { run: head.run, tape, end: head.end, savedMs: head.savedMs };
     } catch (e) {
       console.warn(e);
       return null;
@@ -61,12 +65,14 @@ export class KeptRun {
     if (tape !== this.tape || tape.length < this.from) {
       this.forget();
       this.tape = tape;
+      this.run = this.goesOn ?? crypto.randomUUID();
+      this.goesOn = null;
     }
     const added = tape.slice(this.from), text = JSON.stringify(added);
     if (added.some((e) => e[3] === "by hand") || this.chars + text.length > MOST_CHARS) return this.refuse(tape);
     try {
       this.store.setItem(`${this.key}:run:${this.part}`, text);
-      this.store.setItem(`${this.key}:run`, JSON.stringify({ build: this.build, parts: this.part + 1, entries: tape.length, end, savedMs } satisfies Head));
+      this.store.setItem(`${this.key}:run`, JSON.stringify({ run: this.run!, build: this.build, parts: this.part + 1, entries: tape.length, end, savedMs } satisfies Head));
     } catch {
       return this.refuse(tape);
     }
@@ -83,7 +89,7 @@ export class KeptRun {
   }
 
   forget() {
-    this.tape = this.refused = null;
+    this.tape = this.refused = this.run = null;
     this.from = this.part = this.chars = 0;
     this.store.removeItem(`${this.key}:run`);
     this.store.removeItem(`${this.key}:run:tries`);

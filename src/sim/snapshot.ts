@@ -87,10 +87,10 @@ const TYPED: Class[] = [Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Ar
 const LEFT_ALONE = new Map<Class, string[]>([
   [Object, []], [MObj, []], [MDict, []], [MClass, []], [MStaticSelf, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [AntAir, []],
   [Simulator, ["prg", "prgBytes", "profile", "api", "opts", "frameTrace", "perfTrace", "traceCalls", "overdraw", "queueOnGpu"]],
-  [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile"]],
+  [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile", "containerCache"]],
   [Canvas, ["owner", "paints", "overscan", "drawNo", "blended", "qCache"]],
   [Raster, ["far", "hits", "xs"]],
-  [Resources, ["buf", "dv", "bySymbol", "byTable", "idsByTable"]],
+  [Resources, ["buf", "dv", "bySymbol", "byTable", "idsByTable", "jsonCache"]],
   [Phone, ["opts"]],
 ]);
 
@@ -108,7 +108,7 @@ export function savesFieldsOf(cls: Class, leftAlone: string[]) {
   SHAPES.set(cls.prototype as object, "fields");
 }
 
-function shapeOf(o: object): Shape {
+export function shapeOf(o: object): Shape {
   const shape = SHAPES.get(Object.getPrototypeOf(o) as object | null);
   if (!shape) throw new Error(`a snapshot doesn't know what a ${o.constructor?.name ?? "bare object"} holds: add it to src/sim/snapshot.ts`);
   if (Object.isFrozen(o)) return "leaf";
@@ -118,7 +118,7 @@ function shapeOf(o: object): Shape {
   return shape;
 }
 
-const leftAlone = (o: object) => FIELD_CLASSES.get(Object.getPrototypeOf(o) as object) ?? NOTHING_LEFT_ALONE;
+export const leftAlone = (o: object) => FIELD_CLASSES.get(Object.getPrototypeOf(o) as object) ?? NOTHING_LEFT_ALONE;
 
 function keysOf(o: object): string[] {
   const skip = leftAlone(o), keys = Object.keys(o);
