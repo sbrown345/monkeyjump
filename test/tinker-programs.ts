@@ -32,5 +32,6 @@ export const PROGRAMS: Record<string, string> = {
   "numbers beyond 32 bits": `console.log(2 ** 32, -(2 ** 33), 2 ** 31);`,
   "texts in order": `const names = ["pear", "Fig", "apple", "fig"]; console.log(names.slice().sort((a, b) => a.localeCompare(b)), "a" < "b", "b" <= "a", "Z" < "a", names[0] > "a", names.sort());`,
   "a list given as arguments": `const a = [4, 9, 2]; const b = [0]; b.push(...a); console.log(Math.max(...a), Math.min(...a), b, Math.max(...b, 20));`,
+  "a function kept from two values taken apart": `function f({ a }, { b }) { return () => a + b; } console.log(f({ a: 1 }, { b: 2 })()); const g = ([a, b], [c, d]) => { const all = () => a * 1000 + b * 100 + c * 10 + d; return all; }; console.log(g([1, 2], [3, 4])()); function h({ a }, more = () => a, { b }) { a++; return () => more() + b; } console.log(h({ a: 1 }, undefined, { b: 5 })());`,
   "a long run is split over callbacks": `let s = 0; for (let i = 0; i < 20000; i++) { s = (s * 31 + i) % 10007; } console.log(s);`,
 };

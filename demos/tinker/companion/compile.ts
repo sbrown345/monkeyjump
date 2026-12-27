@@ -1270,6 +1270,7 @@ class Compiler {
     this.depth = 0;
     this.line = r.fn.line;
     this.put(r.start);
+    this.boxUp(r);
     r.params.forEach((p, i) => {
       const { target, otherwise } = r.fn.params[i]!, has = new Label();
       if (otherwise) {
@@ -1280,7 +1281,7 @@ class Compiler {
         this.put(has);
       }
       if (p.boxed) { this.emit("LOAD", { x: p.slot }); this.emit("CELL"); this.emit("STORE", { x: p.slot }); }
-      if (target.kind !== "name") { this.boxUp(r); this.bindPattern(target, p.slot); }
+      if (target.kind !== "name") this.bindPattern(target, p.slot);
     });
     this.block(r.fn.body);
     if (returnsAlways(r.fn.body)) return;
