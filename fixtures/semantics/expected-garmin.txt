@@ -1,5 +1,9 @@
 slice.farStart = [[1, 2, 3, 4], [1, 2, 3, 4], [1, 2], [1, 2, 3, 4]]
 slice.farEnd = [[], [], [], []]
+hmac.keyWiped = 00428c350bfa16e2290663af38cfba0fa0390057e2ab380234d620e7d7e332cb
+aes.buffersWiped = 66e94bd4ef8a2c3b884cfa59ca342b2e
+hmac.other0 = InvalidOptionsException
+hmac.other1 = InvalidOptionsException
 and.0_5 = 0
 and.3_5 = 1
 or.3_0 = 3

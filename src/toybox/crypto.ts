@@ -4,6 +4,7 @@ import type { VM } from "../vm/vm.ts";
 import { MDict, MObj, newBytes, type Value } from "../vm/values.ts";
 
 const HASHES: Record<number, string> = { 0: "sha1", 1: "sha256", 2: "md5" };
+const HMAC_HASHES: Record<number, string> = { 1: "sha256" };
 const CURVES: Record<number, { name: string; bytes: number }> = { 0: { name: "secp224r1", bytes: 28 }, 1: { name: "prime256v1", bytes: 32 } };
 const CIPHER_BITS: Record<number, number> = { 0: 128, 1: 256 };
 const MODES: Record<number, string> = { 0: "ecb", 1: "cbc" };
@@ -127,8 +128,8 @@ export function installCryptography(vm: VM, sim: Simulator) {
   const hashLike = (path: string, keyed: boolean) => {
     vm.defFns(vm.nativeClass(C + path), {
       initialize: (_vm, self, a) => {
-        const algorithm = choice(HASHES, opt(a[0] ?? null, "algorithm"), ":algorithm");
-        const key = keyed ? bytes(opt(a[0] ?? null, "key"), ":key") : null;
+        const algorithm = choice(keyed ? HMAC_HASHES : HASHES, opt(a[0] ?? null, "algorithm"), ":algorithm");
+        const key = keyed ? Uint8Array.from(bytes(opt(a[0] ?? null, "key"), ":key")) : null;
         const nat: HashNat = { algorithm, key, h: createHash("md5") };
         nat.h = fresh(nat);
         (self as MObj).nat = nat;
@@ -156,9 +157,9 @@ export function installCryptography(vm: VM, sim: Simulator) {
       const o = a[0] ?? null;
       const bits = choice(CIPHER_BITS, opt(o, "algorithm"), ":algorithm");
       const mode = choice(MODES, opt(o, "mode"), ":mode");
-      const key = bytes(opt(o, "key"), ":key");
+      const key = Uint8Array.from(bytes(opt(o, "key"), ":key"));
       if (key.length * 8 !== bits) vm.throwException("Toybox.Lang.InvalidOptionsException", `an AES-${bits} key is ${bits / 8} bytes, not ${key.length}`);
-      const iv = mode === "cbc" ? bytes(opt(o, "iv"), ":iv") : null;
+      const iv = mode === "cbc" ? Uint8Array.from(bytes(opt(o, "iv"), ":iv")) : null;
       if (iv && iv.length !== BLOCK) vm.throwException("Toybox.Lang.InvalidOptionsException", `the :iv is ${BLOCK} bytes, not ${iv.length}`);
       const nat: CipherNat = { name: `aes-${bits}-${mode}`, key, iv };
       (self as MObj).nat = nat;

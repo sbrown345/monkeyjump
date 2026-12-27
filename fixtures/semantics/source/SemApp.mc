@@ -863,6 +863,7 @@ class SemView extends WatchUi.View {
     // Not in onUpdate: Garmin's simulator stops with a System Error after too many throws in one callback.
     function onShow() as Void {
         try { slices(); } catch (e) { p("slices.crash", exName(e) + " " + e.getErrorMessage()); }
+        try { keyBuffers(); } catch (e) { p("keyBuffers.crash", exName(e) + " " + e.getErrorMessage()); }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -1093,4 +1094,22 @@ function slices() as Void {
     var a = [1, 2, 3, 4], b = [1, 2, 3, 4]b;
     p("slice.farStart", [a.slice(-6, null), a.slice(-5, null), a.slice(-6, 2), b.slice(-6, null)]);
     p("slice.farEnd", [a.slice(0, -6), a.slice(-9, -9), a.slice(3, 1), b.slice(0, -6)]);
+}
+
+function keyBuffers() as Void {
+    var key = [1]b, one = [1]b, block = new [16]b, iv = new [16]b, aesKey = new [16]b;
+    var h = new Cryptography.HashBasedMessageAuthenticationCode({ :algorithm => Cryptography.HASH_SHA256, :key => key });
+    key[0] = 9;
+    h.update(one);
+    h.digest();
+    h.update(one);
+    p("hmac.keyWiped", hex(h.digest()));
+    var c = new Cryptography.Cipher({ :algorithm => Cryptography.CIPHER_AES128, :mode => Cryptography.MODE_CBC, :key => aesKey, :iv => iv });
+    iv[0] = 7;
+    aesKey[0] = 9;
+    p("aes.buffersWiped", hex(c.encrypt(block)));
+    var kinds = [Cryptography.HASH_SHA1, Cryptography.HASH_MD5];
+    for (var i = 0; i < kinds.size(); i++) {
+        try { new Cryptography.HashBasedMessageAuthenticationCode({ :algorithm => kinds[i], :key => key }); p("hmac.other" + i, "ok"); } catch (e) { p("hmac.other" + i, exName(e)); }
+    }
 }
