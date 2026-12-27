@@ -121,7 +121,8 @@ export function pickerKey(sim: Simulator, top: { view: MObj; delegate: MObj | nu
   const factories = st.pattern.map((p, i) => (p instanceof MObj && sim.hasMethod(p, "getDrawable") ? i : -1)).filter((i) => i >= 0);
   const f = st.pattern[st.focus] as MObj | undefined;
   if ((code === 13 || code === 8) && f && factories.includes(st.focus)) {
-    const n = Math.max(1, toNum(sim.invoke(f, "getSize", [])));
+    const n = sim.callback("getSize", () => Math.max(1, toNum(sim.invoke(f, "getSize", []))));
+    if (typeof n !== "number") return;
     st.idx[st.focus] = (st.idx[st.focus]! + (code === 8 ? 1 : -1) + n) % n;
     sim.requestUpdate("menu");
     return;
@@ -133,7 +134,8 @@ export function pickerKey(sim: Simulator, top: { view: MObj; delegate: MObj | nu
       sim.requestUpdate("menu");
       return;
     }
-    const values = st.pattern.map((p, i) => (factories.includes(i) ? sim.invoke(p, "getValue", [st.idx[i]!]) : null));
+    const values = sim.callback("getValue", () => st.pattern.map((p, i) => (factories.includes(i) ? sim.invoke(p, "getValue", [st.idx[i]!]) : null)));
+    if (!values) return;
     if (top.delegate) sim.callback("onAccept", () => sim.invoke(top.delegate!, "onAccept", [values]));
     return;
   }

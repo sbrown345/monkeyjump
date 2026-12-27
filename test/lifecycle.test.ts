@@ -58,6 +58,15 @@ test("a view that a timer switches to while another app covers this one is shown
   expect(covered.sim.log.at(-1)!.text).toBe("switch");
 }, 60_000);
 
+test("an exception in a PickerFactory crashes the app with a stack", () => {
+  for (const [name, key] of [["bad getSize", "down"], ["bad getValue", "enter"]] as const) {
+    const s = new Session(sharedPrg("fixtures/cases"), { storage: { case: name } }).start();
+    s.run(`wait 500ms; press enter; wait 500ms; press ${key}`);
+    expect(s.sim.crash).toMatchObject({ kind: "Null Reference Error", during: name.slice(4) });
+    expect(s.sim.crash!.stack[0]).toContain("CasesApp.mc");
+  }
+}, 60_000);
+
 test("System.exit() ends the app from any callback: only onStop runs after it, as in Garmin's simulator", () => {
   const whole = ["initialize", "onStart", "getInitialView", "A onLayout", "A onShow", "A onUpdate"];
   for (const [i, from] of whole.entries()) expect(said(`exit in ${from}`, "wait 1s")).toEqual([...whole.slice(0, i + 1), "onStop"]);

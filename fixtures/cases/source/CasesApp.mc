@@ -78,4 +78,20 @@ class Named extends WatchUi.View {
 
 class Asked extends WatchUi.BehaviorDelegate {
     function initialize() { BehaviorDelegate.initialize(); }
+
+    function onSelect() as Boolean {
+        say("select");
+        if (isCase("bad getSize") || isCase("bad getValue")) {
+            WatchUi.pushView(new WatchUi.Picker({:pattern => [new Broken()]}), new WatchUi.PickerDelegate(), WatchUi.SLIDE_IMMEDIATE);
+        }
+        return true;
+    }
+}
+
+class Broken extends WatchUi.PickerFactory {
+    function initialize() { PickerFactory.initialize(); }
+    function getSize() as Number { return isCase("bad getSize") ? nothing().toNumber() : 2; }
+    function getValue(index as Number) as Object? { return nothing().toNumber(); }
+    function getDrawable(index as Number, selected as Boolean) as WatchUi.Drawable? { return null; }
+    private function nothing() as Object? { return null; }
 }
