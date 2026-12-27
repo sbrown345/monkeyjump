@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { BOOLEAN_FLAGS, checkArgs, parseArgs, usage, VALUE_FLAGS } from "../src/cli-args.ts";
 import { children, topics } from "../src/cli-help.ts";
 import { FINDING_KINDS } from "../src/sim/findings.ts";
 import { WATCH_KEYS } from "../src/sim/watch.ts";
@@ -8,15 +9,7 @@ import { pages as generated } from "../tools/docs.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const SKILL = join(ROOT, "skills", "monkeyjump");
-const CLI = join(ROOT, "src", "cli.ts");
-const cliSource = readFileSync(CLI, "utf8");
 const pages = readdirSync(SKILL).filter((f) => f.endsWith(".md")).map((f) => ({ file: f, text: readFileSync(join(SKILL, f), "utf8") }));
-
-function flagSet(name: string): Set<string> {
-  const m = cliSource.match(new RegExp(`const ${name} = new Set\\(\\[([^\\]]*)\\]\\)`));
-  if (!m) throw new Error(`${name} not found in src/cli.ts`);
-  return new Set([...m[1]!.matchAll(/"([^"]+)"/g)].map((x) => x[1]!));
-}
 
 test("SKILL.md has a name and a description", () => {
   const front = pages.find((p) => p.file === "SKILL.md")?.text.match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
@@ -58,7 +51,7 @@ test("every flag the skill names is one mj parses", () => {
 });
 
 test("mj version names the folder that holds README.md and WATCH-PERF.md", () => {
-  const r = Bun.spawnSync(["bun", CLI, "version"]);
+  const r = Bun.spawnSync(["bun", join(ROOT, "src", "cli.ts"), "version"]);
   const out = r.stdout.toString().trim();
   expect(out).toMatch(/^monkeyjump \S+ \S+ \//);
   const folder = out.split(" ").slice(3).join(" ");
@@ -99,7 +92,7 @@ test("generated pages and blocks are up to date (bun tools/docs.ts)", () => {
 const MISTYPED_ON_PURPOSE = new Set(["buidl"]);
 const OTHER_TOOLS_FLAGS = new Set(["network", "root", "unit-test"]);
 const PAGE_COLOURS = new Set(["bg", "fg", "muted", "raised", "hover", "accent", "on-accent"]);
-const parsedFlags = new Set([...flagSet("VALUE_FLAGS"), ...flagSet("BOOLEAN_FLAGS")]);
+const parsedFlags = new Set([...VALUE_FLAGS, ...BOOLEAN_FLAGS]);
 const longFlags = (text: string) => [...text.matchAll(/(?<![\w-])--([a-z][a-z-]*)/g)].map((m) => m[1]!);
 
 function commandLines(text: string): string[] {
@@ -117,6 +110,33 @@ test("every mj command and flag written in the repo's Markdown exists", () => {
     return [...(known && !missingSubcommand ? [] : [`${file}: mj ${command} ${subcommand}`]), ...longFlags(line).filter((f) => !parsedFlags.has(f)).map((f) => `${file}: mj ${command} --${f}`)];
   }));
   expect(unknown).toEqual([]);
+});
+
+const shellWords = (line: string) => [...line.matchAll(/(?:"((?:\\.|[^"\\])*)"|'([^']*)'|([^\s"']+))(?=\s|$)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
+
+test("mj accepts every command its Markdown and help show", () => {
+  const shown = [
+    ...markdown.flatMap((file) => commandLines(readFileSync(join(ROOT, file), "utf8")).map((line) => [file, line] as const)),
+    ...Object.entries(topics).flatMap(([name, topic]) => [topic.usage, ...(topic.examples ?? [])].flatMap((text) => commandLines(`\`\`\`\n${text}\n\`\`\``)).map((line) => [`mj help ${name}`, line] as const)),
+  ].filter(([, line]) => Object.hasOwn(topics, line.split(" ")[0]!) && !/^[a-z -]+ - [A-Z]/.test(line));
+  const refused = shown.flatMap(([where, line]) => {
+    const [command = "", ...args] = shellWords(line);
+    const template = /[<[|…]/.test(line.replace(/"[^"]*"|'[^']*'/g, "")) || VALUE_FLAGS.has(args.at(-1)?.slice(2) ?? "");
+    if (template) {
+      const { path, takes } = usage(command, args);
+      return longFlags(line).filter((flag) => flag !== "help" && !takes.includes(flag)).map((flag) => `${where}: mj ${path} takes no --${flag}`);
+    }
+    if (args.includes("--help")) return [];
+    try {
+      const { pos, flags } = parseArgs(args);
+      checkArgs(command, pos, flags);
+      return [];
+    } catch (e) {
+      return [`${where}: mj ${line}: ${(e as Error).message}`];
+    }
+  });
+  expect(shown.length).toBeGreaterThan(300);
+  expect(refused).toEqual([]);
 });
 
 test("every flag named on its own in README.md and docs/ is one mj parses", () => {

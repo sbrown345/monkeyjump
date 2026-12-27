@@ -109,3 +109,20 @@ test("mj web --release finds a release build of an app without a release.jungle,
   expect(mj("web", app, page, "--release").code).toBe(0);
   expect(existsSync(page)).toBe(true);
 }, 120_000);
+
+test("a flag or word a command can't use is refused, not ignored", () => {
+  const app = "fixtures/processes";
+  const cases: [args: string[], says: string][] = [
+    [["run", app, "--secs", "10"], "mj run takes no --secs"],
+    [["build", app, "-r"], "unknown flag -r"],
+    [["run", app, "--build", "--jungle", "fixtures/basic/monkey.jungle"], "mj run takes no --jungle"],
+    [["run", app, "--build", "--try"], "mj run takes no --try"],
+    [["run", app, "wait 100ms", "--seed"], "--seed takes a value"],
+    [["perf", app, "--release"], "--release needs --build"],
+    [["lint", app, "fixtures/basic"], 'mj lint doesn\'t take "fixtures/basic"'],
+    [["run", app, "wait 2 s"], 'wait: doesn\'t take "s"'],
+    [["run", app, "2: press enter 1s 2s", "--peer", app], 'press: doesn\'t take "2s"'],
+  ];
+  const got = cases.map(([args]) => mj(...args));
+  expect(got.map(({ code, text }, i) => [code, text.includes(cases[i]![1]) ? cases[i]![1] : text.slice(0, 200)])).toEqual(cases.map(([, says]) => [1, says]));
+}, 60_000);

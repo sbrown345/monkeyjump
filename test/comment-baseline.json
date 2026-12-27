@@ -207,6 +207,7 @@
     "src/build/enums.ts": 1,
     "src/build/keys.ts": 1,
     "src/build/warm.ts": 9,
+    "src/cli-args.ts": 2,
     "src/device/controller.ts": 3,
     "src/device/gvfs.ts": 3,
     "src/device/installed.ts": 1,

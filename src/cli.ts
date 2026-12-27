@@ -26,6 +26,7 @@ import { FullPool } from "./sim/pool.ts";
 import { ASSUMED_PREFIX, assumedText, type AssumedFn } from "./sim/assume.ts";
 import { chooseDevice, deviceNote, releaseJungle } from "./app/project.ts";
 import { LayerExport, parseMargin, parseSplit } from "./tools/layers.ts";
+import { checkArgs, CliError, type FailureCode, parseArgs, suggest } from "./cli-args.ts";
 import { topics, renderHelp, children } from "./cli-help.ts";
 
 function linkFlags(flags: Record<string, string | boolean>) {
@@ -79,49 +80,6 @@ async function buildEach(target: string, devices: string[], how: { release: bool
     prgs[device] = b.prg;
   }
   return prgs;
-}
-
-const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool", "controller"]);
-const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "demo", "depth", "device", "episodes", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "port", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "session", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "voice", "walk", "web"]);
-
-function parseArgs(argv: string[]) {
-  const pos: string[] = [];
-  const flags: Record<string, string | boolean> = {};
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i]!;
-    if (a.startsWith("--")) {
-      const k = a.slice(2);
-      if (!BOOLEAN_FLAGS.has(k) && !VALUE_FLAGS.has(k)) {
-        const near = suggest(k, [...BOOLEAN_FLAGS, ...VALUE_FLAGS]);
-        throw new CliError("UNKNOWN_FLAG", `unknown flag --${k}${near ? ` (did you mean --${near}?)` : ""}`);
-      }
-      const next = argv[i + 1];
-      if ((k === "assume" || k === "state" || k === "peer") && next !== undefined && !next.startsWith("--")) {
-        flags[k] = typeof flags[k] === "string" ? `${flags[k]}${k === "state" ? ";" : ","}${next}` : next;
-        i++;
-      } else if (next !== undefined && !next.startsWith("--") && !BOOLEAN_FLAGS.has(k)) {
-        flags[k] = next;
-        i++;
-      } else flags[k] = true;
-    } else pos.push(a);
-  }
-  return { pos, flags };
-}
-
-function suggest(word: string, choices: string[]) {
-  return choices.filter((c) => Math.abs(c.length - word.length) <= 2)
-    .map((c) => ({ c, distance: editDistance(c, word) }))
-    .filter((x) => x.distance <= 2).sort((a, b) => a.distance - b.distance)[0]?.c;
-}
-
-function editDistance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-    row = next;
-  }
-  return row[b.length]!;
 }
 
 function wholeFlag(name: string, v: string | boolean, min: number): number {
@@ -349,23 +307,12 @@ const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf"
 const RUNS_A_PRG = new Set(["verify", "run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
 const DEMO_FLAGS = new Set(["demo", "build", "release", "device", "for", "seed", "state", "ciq", "web", "mic", "name", "garmin-fonts", "json", "quiet", "full", "budget", "timeline"]);
-const REPLAY_FLAGS = new Set(["voice", "app", "build", "release", "at", "draws", "json", "quiet", "full", "device"]);
-const WEB_FLAGS = new Set(["name", "controls", "get", "page", "watches", "web", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "url", "garmin-fonts", "seed", "mic", "state", "ciq", "device", "boost", "build", "release", "try", "json", "quiet"]);
 
 function existingPrg(target: string): string | undefined {
   try {
     return Session.resolvePrg(target);
   } catch {
     return undefined;
-  }
-}
-
-type FailureCode = "UNKNOWN_COMMAND" | "UNKNOWN_FLAG" | "USAGE" | "BUILD_FAILED" | "COMMAND_FAILED"
-  | "STEP_FAILED" | "APP_CRASH" | "BUDGET_EXCEEDED";
-
-class CliError extends Error {
-  constructor(readonly code: FailureCode, message: string, readonly hint?: string) {
-    super(message);
   }
 }
 
@@ -425,6 +372,7 @@ async function main() {
     if (cmd !== "record" || !pos[1]?.toLowerCase().endsWith(".mp4")) throw new Error("--fps requires mj record with .mp4 output");
     fps = videoFps(wholeFlag("fps", flags.fps, 1));
   }
+  checkArgs(cmd, pos, flags);
   const json = !!flags.json;
   const target = APP_COMMANDS.has(cmd) ? pos[0] ?? "." : undefined;
   const devices = cmd === "web" && typeof flags.device === "string" ? [...new Set(flags.device.split(",").map((d) => d.trim()).filter(Boolean))] : [];
@@ -597,7 +545,7 @@ async function main() {
       return;
     }
     case "live": {
-      if (!pos.length || Object.keys(flags).some((f) => !["port", "session", "json"].includes(f))) throw usage();
+      if (!pos.length) throw usage();
       const port = flags.port === undefined ? 3000 : wholeFlag("port", flags.port, 1);
       if (port > 65535) throw new Error("--port must be between 1 and 65535");
       if (flags.session !== undefined && (typeof flags.session !== "string" || !flags.session)) throw new Error("--session requires an ID");
@@ -605,7 +553,7 @@ async function main() {
       return live(pos.join(" "), port, flags.session);
     }
     case "serve": {
-      if (!pos[0] || pos.length !== 1 || Object.keys(flags).some((f) => !["device", "port", "controller"].includes(f))) throw usage();
+      if (!pos[0]) throw usage();
       if (flags.device === true || !device || device.includes(",")) throw new Error("--device takes one watch ID");
       const port = flags.port === undefined ? 3000 : wholeFlag("port", flags.port, 0);
       if (port > 65535) throw new Error("--port must be between 0 and 65535");
@@ -615,8 +563,6 @@ async function main() {
     }
     case "web": {
       if (!pos[0] || !/\.html?$/i.test(pos[1] ?? "")) throw usage();
-      const unsupported = Object.keys(flags).filter((f) => !WEB_FLAGS.has(f));
-      if (unsupported.length) throw new Error(`mj web can't put --${unsupported.join(", --")} in a page; it takes ${[...WEB_FLAGS].map((f) => `--${f}`).join(", ")}`);
       const built = devices.length > 1 || flags.try ? await buildEach(pos[0], devices.length ? devices : [device], { release: !!flags.release, tryDevice: !!flags.try }) : null;
       const prgPath = built?.[device] ?? (await buildFlag(pos[0], device, flags)) ?? Session.resolvePrg(pos[0], !!flags.release);
       const stale = built || flags.build ? null : staleSource(pos[0], prgPath);
@@ -696,7 +642,7 @@ async function main() {
     }
     case "play": {
       const [asked, out] = pos;
-      if (pos.length > 2 || (out !== undefined && (!/\.html?$/i.test(out) || flags.port !== undefined)) || Object.keys(flags).some((f) => f !== "port")) throw usage();
+      if (out !== undefined && (!/\.html?$/i.test(out) || flags.port !== undefined)) throw usage();
       const { newestRecording, playPage } = await import("./tools/play.ts");
       const { RECORDINGS } = await import("./web/save-recording.ts");
       const path = resolve(asked ?? newestRecording(RECORDINGS));
@@ -717,8 +663,7 @@ async function main() {
       return;
     }
     case "replay": {
-      const unsupported = Object.keys(flags).filter((f) => !REPLAY_FLAGS.has(f));
-      if (!pos[0] || unsupported.length) throw usage();
+      if (!pos[0]) throw usage();
       const { replayReport, voiceMoment } = await import("./tools/replay.ts");
       const newer = typeof flags.app === "string" ? flags.app : undefined;
       if (flags.app !== undefined && !newer) throw new Error("--app takes the app's folder or .prg");

@@ -82,6 +82,10 @@ function runSettings(o: SimOptions): RunSettings {
 const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer", "burnin", "glance"]);
 const RESTORABLE = new Set([...JOURNALED].filter((s) => s !== "replay").concat("storage"));
 const SUITE_SAFE = new Set([...RESTORABLE].filter((s) => s !== "glance").concat("relaunch", "open", "expect", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"));
+const MOST_WORDS: Record<string, number> = {
+  wait: 1, suspend: 1, phone: 1, press: 2, hold: 2, tap: 2, swipe: 1, tilt: 3, heading: 1, frames: 2, sheet: 2, overdraw: 2, sleep: 0, wake: 0,
+  timer: 1, burnin: 1, background: 0, glance: 2, close: 0, open: 1, notifications: 0, menu: 0, relaunch: 1, perf: 1, log: 0,
+};
 const AFTER_CRASH = new Set(["relaunch", "open", "restore", "checkpoint", "inspect", "timeline", "expect", "sheet", "notifications"]);
 
 const isJsonFile = (text: string) => /^[^{["]\S*\.json$/i.test(text);
@@ -529,6 +533,8 @@ export class Session {
     const sim = this.sim;
     const [cmd, ...a] = step.split(/\s+/);
     const rest = step.slice(cmd!.length).trim();
+    const extra = a.slice((cmd === "storage" && !/^(set|delete)$/.test(a[0] ?? "") ? 1 : MOST_WORDS[cmd!]) ?? a.length);
+    if (extra.length) throw new Error(`${cmd}: doesn't take "${extra.join(" ")}" (in the step "${step}")`);
     switch (cmd) {
       case "wait":
         sim.runFor(stepDuration(a[0] ?? "1s"));

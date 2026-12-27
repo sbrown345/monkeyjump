@@ -17,6 +17,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 - **Update:** `mj run --demo` now refuses a script with a `glance` step, since the saved run didn't match what played. Run `glance` without `--demo`. [Watch a recording](docs/web.md#watch-a-recording-mj-play)
 - **Update:** `mj record` now stops with an error when the script opens the app again, or when `--from` is past the end. It used to write a file that was cut short or empty. [Commands](docs/commands.md)
 - **Update:** a Tinker app that gives `parseInt()` a base other than 10 no longer compiles, since the base was ignored. Work such numbers out digit by digit. [Tinker](demos/tinker)
+- **Update:** a flag that a command doesn't use, a flag with its value missing, and extra words after a command or a script step are now errors, since `mj` used to ignore them. `--secs 10` left `mj run` at its usual second, and `wait 2 s` waited 2 ms: write `--for 10s` and `wait 2s`. `mj help <command>` lists what each one takes. [CLI reference](docs/cli-reference.md)
 
 ## 2026-12-26
 
