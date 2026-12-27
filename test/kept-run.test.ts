@@ -185,13 +185,16 @@ test("a picked-up run keeps its saved state only until the app opens again", () 
   expect(quick.run).not.toBe("earlier");
 });
 
-test("a run isn't picked up over something another tab saved later", () => {
-  const store = browser(), page = () => new KeptRun(store, "app", "b1");
-  page().keep([OPEN], END);
-  store.setItem("app:run:elsewhere", "1");
-  page().savedHere();
-  expect(page().read()).toMatchObject({ tape: [OPEN] });
-  store.setItem("app:run:elsewhere", "1");
-  expect(page().read()).toBe("another tab");
-  expect(store.items.size).toBe(0);
+test("a run isn't picked up over something another tab saved later, on either watch", () => {
+  for (const watch of ["app", "app:2"]) {
+    const store = browser(), page = () => new KeptRun(store, "app", "b1");
+    page().keep([OPEN], END);
+    store.setItem(`${watch}:elsewhere`, "1");
+    page().savedHere(watch);
+    expect(page().read()).toMatchObject({ tape: [OPEN] });
+    store.setItem(`${watch}:elsewhere`, "1");
+    page().savedHere(watch === "app" ? "app:2" : "app");
+    expect(page().read()).toBe("another tab");
+    expect(store.items.size).toBe(0);
+  }
 });

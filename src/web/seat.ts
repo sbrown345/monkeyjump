@@ -26,6 +26,7 @@ export interface SeatOptions {
   keys: KeyMap;
   menuKey: string | undefined;
   storageKey: string;
+  maySave(): boolean;
   saved(): void;
   kind: AppKind;
   act(seat: Seat, ...action: Action): void;
@@ -119,6 +120,7 @@ export class Seat {
   }
 
   save(): boolean {
+    if (!this.options.maySave()) return true;
     this.options.saved();
     return remember(this.options.storageKey, () => JSON.stringify(this.storageNow()));
   }

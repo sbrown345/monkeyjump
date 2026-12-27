@@ -39,19 +39,25 @@ export class KeptRun {
     return mine ? new KeptRun(store, key, build) : null;
   }
 
-  // For a page that shares the app's saved data with the tab that keeps the run.
-  static savedElsewhere(key: string) { remember(`${key}:run:elsewhere`, () => "1"); }
+  // For a page that shares a watch's saved data with the tab that keeps the run.
+  static savedElsewhere(watchKey: string) { remember(`${watchKey}:elsewhere`, () => "1"); }
 
   // What this page saved replaced what another tab had.
-  savedHere() { this.store.removeItem(`${this.key}:run:elsewhere`); }
+  savedHere(watchKey: string) { this.store.removeItem(`${watchKey}:elsewhere`); }
+
+  // Whether another tab saved something since. Asking forgets it, as the app then opens with that.
+  newerElsewhere(): boolean {
+    const watches = [this.key, `${this.key}:2`], newer = watches.some((key) => this.store.getItem(`${key}:elsewhere`) !== null);
+    for (const key of watches) this.savedHere(key);
+    return newer;
+  }
 
   read(): Left | "another build" | "another tab" | null {
     try {
       const head = JSON.parse(this.store.getItem(`${this.key}:run`) ?? "null") as Head | null;
-      const elsewhere = this.store.getItem(`${this.key}:run:elsewhere`) !== null;
-      this.savedHere();
+      const newer = this.newerElsewhere();
       if (!head) return null;
-      if (elsewhere) {
+      if (newer) {
         this.forget();
         return "another tab";
       }
