@@ -173,7 +173,7 @@ export class Vm {
 
   private constant(v: Program["slots"][number]): Value {
     if (Array.isArray(v)) return v.map((item) => this.constant(item));
-    if (typeof v === "number") return Number.isInteger(v) && Math.abs(v) <= 2147483648 ? v : float(v);
+    if (typeof v === "number") return (v | 0) === v ? v : float(v);
     return v as Value;
   }
 

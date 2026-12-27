@@ -412,7 +412,7 @@ class Compiler {
 
   private ownType(e: Expr): number {
     switch (e.kind) {
-      case "number": return Number.isInteger(e.value) ? T.INT : T.FLOAT;
+      case "number": return (e.value | 0) === e.value ? T.INT : T.FLOAT;
       case "string": return T.TEXT;
       case "template": return T.TEXT;
       case "literal": return e.value === null ? T.NULL : T.BOOL;

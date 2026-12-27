@@ -50,11 +50,20 @@ module Tinker {
             var given = program["slots"] as Array, slots = new [program["size"] as Number];
             for (var i = 0; i < given.size(); i++) {
                 var v = given[i];
-                slots[i] = v instanceof Lang.Dictionary ? new Func(v["f"] as Number, null) : v;
+                slots[i] = v instanceof Lang.Dictionary ? new Func(v["f"] as Number, null) : constant(v);
             }
             slots[3] = width;
             slots[4] = height;
             mSlots = slots;
+        }
+
+        // The JSON a program comes in gives a Long for a whole number past 32 bits.
+        private function constant(v as Object?) as Object? {
+            if (v instanceof Lang.Long) { return v.toFloat(); }
+            if (v instanceof Lang.Array) {
+                for (var i = 0; i < v.size(); i++) { v[i] = constant(v[i]); }
+            }
+            return v;
         }
 
         function start(f as Func, args as Array) as Void {
