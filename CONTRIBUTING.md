@@ -72,13 +72,14 @@ src/sim        simulator (clock, events, input, frames), device profile, resourc
 src/web        serve.ts and bridge.ts serve local tabs, live.ts and live-tab.ts drive them
                play-page.ts plays a recording (src/tools/play.ts prepares it, demo.ts records a script)
                the page mj web exports, its DevTools (debug/), and stand-ins for Node's modules in it
-src/lint       static checks          src/device   MTP          src/tools   diff, probe CLI
+src/lint       static checks          src/device   MTP, a watch as controller   src/tools   diff, probe CLI
 src/probe      probe suites, app generator, fit
 src/lab        mj lab: experiments on a real watch
 src/types      types for packages without their own
 skills/monkeyjump  the agent skill for working on an app with mj
 fixtures/      small test apps, such as basic (language self-test), hazards (every watch trap in one app), leaks (what frees memory)
 lab, probe*    apps that measure a real watch
+controller     MJ Link, the app that makes a real watch the buttons and touchscreen of a simulated one
 profiles       what each watch was measured to do
 demos          example apps            docs         the reference pages       test         the test suite
 tools          scripts, such as mtp.py (libmtp front end) and simspeed.ts

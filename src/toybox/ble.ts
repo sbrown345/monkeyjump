@@ -229,7 +229,10 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
     },
     requestWrite: (_vm, self, a) => {
       const ch = self as MObj;
-      if (a[0] instanceof Uint8Array) ch.nat.value = new Uint8Array(a[0]);
+      if (a[0] instanceof Uint8Array) {
+        ch.nat.value = new Uint8Array(a[0]);
+        sim.onBleWrite?.(ch.nat.uuid, new Uint8Array(a[0]));
+      }
       sim.schedule(sim.now() + 20_000, "ble write", () => {
         if (app.delegate) sim.callback("onCharacteristicWrite", () => sim.invoke(app.delegate!, "onCharacteristicWrite", [ch, 0]));
       });

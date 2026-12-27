@@ -6,6 +6,7 @@ const ROOT = join(import.meta.dir, "..");
 
 /** Apps that several test files run, and the name of each one's PRG. */
 const SHARED = {
+  "controller": "Link",
   "demos/raycrawl": "Ray",
   "demos/station": "Station",
   "demos/steps": "Steps",

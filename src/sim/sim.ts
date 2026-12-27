@@ -257,6 +257,7 @@ export class Simulator implements SimHost {
   // What the app sends its companion phone app, as JSON, and how a message from that phone app comes in.
   onTransmit?: (json: string) => void;
   sendFromPhone!: (json: string) => void;
+  onBleWrite?: (characteristic: string, bytes: Uint8Array) => void;
   sensor = {
     moves: [{ atUs: 0, accel: [0, 0, -1000] }] as { atUs: number; accel: [number, number, number] }[],
     mag: [0, 0, 0] as [number, number, number],

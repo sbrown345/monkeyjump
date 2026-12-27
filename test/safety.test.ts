@@ -67,6 +67,7 @@ test("outbound fetch, sockets, dynamic imports, and subprocesses stay within the
     "src/build/build.ts",
     "src/build/warm.ts",
     "src/cli.ts",
+    "src/device/controller.ts",
     "src/device/gvfs.ts",
     "src/device/mtp.ts",
     "src/lab/film.ts",
