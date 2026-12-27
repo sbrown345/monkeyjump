@@ -811,6 +811,8 @@ new ResizeObserver(fitKeyboard).observe(byId("page", HTMLDivElement));
 
 const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target !== volume && e.target.matches("input, textarea, select, #companion *");
 
+// Shift can change what a key types while it's down.
+const typedByCode = new Map<string, string>();
 document.addEventListener("keydown", (e) => {
   if (typing(e) || report.isOpen) return;
   const key = e.key.toLowerCase(), own = key in info.keys, target = keys[key];
@@ -818,6 +820,7 @@ document.addEventListener("keydown", (e) => {
   const browserShortcut = e.ctrlKey && (key.length === 1 || !target);
   if (browserShortcut || e.metaKey || e.altKey) return;
   if (e.key.length === 1 && selected.focusText()) return;
+  if (e.code && !e.repeat) typedByCode.set(e.code, key);
   keyboard.press(key, true);
   if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.closest("#bar, #row, #simulate")) return;
   const shortcut = own ? undefined : SHORTCUTS[key];
@@ -832,7 +835,8 @@ document.addEventListener("keydown", (e) => {
   if (!e.repeat) selected.keyDown(key, target);
 });
 document.addEventListener("keyup", (e) => {
-  const key = e.key.toLowerCase();
+  const key = typedByCode.get(e.code) ?? e.key.toLowerCase();
+  typedByCode.delete(e.code);
   tilt.key(key, false);
   keyboard.press(key, false);
   selected.keyUp(key);

@@ -76,6 +76,19 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     expect(await tab.lit()).toEqual([[], []]);
   });
 
+  test.concurrent("a key is let go of when Shift has changed what it types", async () => {
+    const tab = await browser.tab(url("keys"));
+    await tab.key("keyDown", ".", "Period");
+    await tab.hears(`pressed ${UP}`);
+    await tab.key("keyDown", "Shift", "ShiftLeft");
+    await tab.hears(`pressed ${DOWN}`);
+    await tab.key("keyUp", ">", "Period");
+    await tab.hears(`released ${UP}`);
+    await tab.key("keyUp", "Shift", "ShiftLeft");
+    await tab.hears(`released ${DOWN}`);
+    expect(await tab.lit()).toEqual([[]]);
+  });
+
   test.concurrent("a watch reloaded while tilted lies flat again, as the page shows it", async () => {
     const tab = await browser.tab(url("plain")), lies = () => tab.log.findLast((line) => line.startsWith("accel"));
     await tab.key("keyDown", "d", "KeyD");
