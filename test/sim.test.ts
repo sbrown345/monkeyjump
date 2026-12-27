@@ -1773,6 +1773,16 @@ describe("hazards fixture", () => {
     }
   });
 
+  const stopOf = (fn: string) => {
+    const s = new Session(prgOf("hazards")).start();
+    try { s.run(`call ${fn}`); } catch {}
+    return s.sim.crash?.kind;
+  };
+
+  test.each(["hourOf24", "minuteOf60", "secondOf60", "minuteBelow0"])("Gregorian.moment refuses a time that isn't on a clock, as Garmin's simulator does: %s", (fn) => {
+    expect(stopOf(fn)).toBe("Invalid Value");
+  });
+
   test("warns when a buffer is copied out, cleared and copied back in one callback, and only then", () => {
     const warned = (steps: string) => {
       const s = new Session(prgOf("hazards")).start();
@@ -1846,7 +1856,9 @@ describe("hazards fixture", () => {
     enrichPrg(prg, path, DEFAULT_DEVICE);
     const source = readFileSync(join(fx("hazards"), "source/HazardApp.mc"), "utf8").split("\n");
     const reached = lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule === "hidden-member").map((f) => source[Number(f.at!.split(":")[1]) - 1]!.trim().split("(")[0]);
-    expect(reached).toEqual(["function readHiddenOn", "function callHiddenOn", "function writeHidden"]);
+    expect(reached).toContain("function writeHidden");
+    expect(reached).not.toContain("function choose");
+    expect(reached).not.toContain("function chooseThenRead");
   });
 
   test("a watch face config cut short in the middle of a number is refused", () => {

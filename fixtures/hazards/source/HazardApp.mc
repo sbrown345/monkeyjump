@@ -158,3 +158,12 @@ class HazardKey {
     function chooseThenRead(o) { var chosen = :mSecret; o.mOpen = 3; return chosen; }
     function writeHidden(o) { o.mSecret = same(:mOpen); }
 }
+
+// Each stops an app in Garmin's simulator.
+function hourOf24() { return momentAt(24, 0, 0); }
+function minuteOf60() { return momentAt(0, 60, 0); }
+function secondOf60() { return momentAt(0, 0, 60); }
+function minuteBelow0() { return momentAt(1, -5, 0); }
+function momentAt(hour, minute, second) {
+    return Toybox.Time.Gregorian.moment({ :year => 2026, :month => 3, :day => 2, :hour => hour, :minute => minute, :second => second }).value();
+}

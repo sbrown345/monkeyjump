@@ -373,8 +373,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
         return v === null ? otherwise : Math.trunc(toNum(v));
       };
       const month = given("month", today.getUTCMonth() + 1) - 1;
-      const at = new Date(Date.UTC(given("year", today.getUTCFullYear()), month, given("day", today.getUTCDate()), given("hour", today.getUTCHours()), given("minute", today.getUTCMinutes()), given("second", today.getUTCSeconds())));
-      if (at.getUTCMonth() !== month || at.getUTCFullYear() < 1970) throw new VmError("Invalid Value", `Gregorian.moment: no such date, ${vm.str(o)}`);
+      const hour = given("hour", today.getUTCHours()), minute = given("minute", today.getUTCMinutes()), second = given("second", today.getUTCSeconds());
+      const at = new Date(Date.UTC(given("year", today.getUTCFullYear()), month, given("day", today.getUTCDate()), hour, minute, second));
+      const isTime = hour >= 0 && hour < 24 && minute >= 0 && minute < 60 && second >= 0 && second < 60;
+      if (!isTime || at.getUTCMonth() !== month || at.getUTCFullYear() < 1970) throw new VmError("Invalid Value", `Gregorian.moment: no such date or time, ${vm.str(o)}`);
       return moment(vm, (at.getTime() / 1000) | 0);
     },
   });

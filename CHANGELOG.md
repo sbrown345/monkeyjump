@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-27
 
+- **Update:** more mistakes now stop an app in mj, as they do in Garmin's simulator: a time such as hour 24 in `Gregorian.moment`. [What mj matches](docs/accuracy.md)
 - **See your app live as you edit.** `mj serve` rebuilds and reloads it in a browser tab, and `mj live` lets an agent watch or drive that same tab. [Live preview](docs/web.md#live-preview)
 - **Play with a real watch.** With `mj serve <app> --controller`, the buttons and touchscreen of a watch running the new MJ Link app drive the simulated one, over Bluetooth on Linux. [Set it up](docs/web.md#play-it-with-a-real-watch)
 - **Talk while you play.** An `mj serve` page can record your voice with every input. [Recordings](docs/web.md#talk-while-you-play)
