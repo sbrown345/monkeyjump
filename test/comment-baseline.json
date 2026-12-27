@@ -292,6 +292,7 @@
     "src/toybox/background.ts": 5,
     "src/toybox/comm.ts": 10,
     "src/toybox/complications.ts": 2,
+    "src/toybox/confirmation.ts": 2,
     "src/toybox/crypto.ts": 1,
     "src/toybox/device.ts": 6,
     "src/toybox/filter.ts": 1,

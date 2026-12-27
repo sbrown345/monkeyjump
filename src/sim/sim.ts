@@ -25,6 +25,7 @@ import { installLang } from "../toybox/lang.ts";
 import { installSystem } from "../toybox/system.ts";
 import type { DynamicClip } from "../toybox/audio.ts";
 import { drawActionMenu, drawTextPicker, installUi } from "../toybox/ui.ts";
+import { confirmationKey, confirmationTap, drawConfirmation } from "../toybox/confirmation.ts";
 import { installTest } from "../toybox/test.ts";
 import { installDevice } from "../toybox/device.ts";
 import { installBackground } from "../toybox/background.ts";
@@ -1502,13 +1503,11 @@ export class Simulator implements SimHost {
     }
     this.overdraw?.begin(this.screen);
     if (this.frameTrace?.begin(this.traceRun, t0)) this.vm.callTrace = this.traceCalls;
-    // The firmware draws a TextPicker or ActionMenu; the SDK gives them no onUpdate.
-    const picker = !!top.view.nat?.textPicker;
-    const actionMenu = !!top.view.nat?.actionMenu;
-    const firmwareView = picker || actionMenu;
+    // The firmware draws a TextPicker, ActionMenu or Confirmation; the SDK gives them no onUpdate.
+    const { textPicker, actionMenu, confirmation } = top.view.nat ?? {};
+    const firmwareView = textPicker ? drawTextPicker : actionMenu ? drawActionMenu : confirmation ? drawConfirmation : null;
     try {
-      if (picker) drawTextPicker(this, top.view, this.screenDc.obj());
-      else if (actionMenu) drawActionMenu(this, top.view, this.screenDc.obj());
+      if (firmwareView) firmwareView(this, top.view, this.screenDc.obj());
       else this.callback("onUpdate", () => this.invoke(top.view, "onUpdate", [this.screenDc.obj()]));
     } finally {
       this.step = null;
@@ -2213,6 +2212,7 @@ export class Simulator implements SimHost {
   // the firmware: UP/DOWN move focus, START selects, BACK leaves.
   private menuKey(menu: MObj, delegate: MObj | null, code: number) {
     const n = menu.nat;
+    if (n.confirmation) return confirmationKey(this, { view: menu, delegate }, code);
     const items: MObj[] = n.items;
     if (code === 13 || code === 8) {
       if (items.length) n.focus = (n.focus + (code === 8 ? 1 : -1) + items.length) % items.length;
@@ -2280,7 +2280,7 @@ export class Simulator implements SimHost {
   tap(x: number, y: number) {
     this.scheduleTouch(this.clock, `tap ${x},${y}`, () => {
       const top = this.views[this.views.length - 1];
-      if (top && isDrawnByFirmware(top.view)) return this.firmwareTouch(top, y).lift();
+      if (top && isDrawnByFirmware(top.view)) return this.firmwareTouch(top, x, y).lift();
       const zone = this.land(x, y);
       if (zone) {
         this.setZone(zone, "stateHighlighted");
@@ -2365,7 +2365,7 @@ export class Simulator implements SimHost {
       const top = this.views[this.views.length - 1];
       if (top && isDrawnByFirmware(top.view)) {
         if (!vertical) return;
-        const finger = this.firmwareTouch(top, this.profile.height / 2);
+        const finger = this.firmwareTouch(top, this.profile.width / 2, this.profile.height / 2);
         finger.move(this.profile.width / 2, this.profile.height / 2 + (dir === "up" ? -SCRIPT_SWIPE_PX : SCRIPT_SWIPE_PX));
         return finger.lift();
       }
@@ -2382,7 +2382,7 @@ export class Simulator implements SimHost {
   // apart are guesses: MJ Touch settled which events each one sends, not where the limits are (WATCH-PERF.md).
   touchDown(x: number, y: number): Finger {
     const top = this.views[this.views.length - 1];
-    if (top && isDrawnByFirmware(top.view)) return this.firmwareTouch(top, y);
+    if (top && isDrawnByFirmware(top.view)) return this.firmwareTouch(top, x, y);
     const landed = { x, y, us: this.clock };
     const path = [landed];
     const offs = this.timesTouchWentOff;
@@ -2441,8 +2441,8 @@ export class Simulator implements SimHost {
   }
 
   // Menus and pickers scroll by swiping, and a tap picks the row under the finger.
-  private firmwareTouch(top: { view: MObj; delegate: MObj | null }, y: number): Finger {
-    const { menu, picker, items, focus, itemHeight } = top.view.nat as { menu?: boolean; picker?: unknown; items: MObj[]; focus: number; itemHeight?: number };
+  private firmwareTouch(top: { view: MObj; delegate: MObj | null }, x: number, y: number): Finger {
+    const { menu, confirmation, picker, items, focus, itemHeight } = top.view.nat as { menu?: boolean; confirmation?: boolean; picker?: unknown; items: MObj[]; focus: number; itemHeight?: number };
     const key = (code: number) => (menu ? this.menuKey(top.view, top.delegate, code) : pickerKey(this, top, code));
     const finger = { toY: y };
     return {
@@ -2454,7 +2454,9 @@ export class Simulator implements SimHost {
         this.scheduleTouch(this.clock, `touch ${picker ? "picker" : "menu"}`, () => {
           if (top !== this.views[this.views.length - 1]) return;
           const height = this.profile.height, rowHeight = itemHeight ?? height / 5;
-          if (Math.abs(finger.toY - y) >= DRAG_SLOP_PX) {
+          const swiped = Math.abs(finger.toY - y) >= DRAG_SLOP_PX;
+          if (confirmation) return swiped ? undefined : confirmationTap(this, top.delegate, x, y);
+          if (swiped) {
             const rows = Math.max(1, Math.round(Math.abs(finger.toY - y) / rowHeight));
             for (let i = 0; i < rows; i++) key(finger.toY < y ? KEY_CODES.down! : KEY_CODES.up!);
             return;

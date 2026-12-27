@@ -132,6 +132,7 @@ The test suite checks every line (356 in December 2026).
   - the default `View.onUpdate` clearing the screen before it draws the layout. Without the clear, pages drew on top of each other.
   - `Math.FirFilter` and `IirFilter`, matched against Garmin's simulator in `fixtures/semantics`, down to its crashes: the first `apply` passes its first taps−1 samples through, the output is a 32-bit Float, and a first call with fewer samples than that makes the next one fail. Long and Double samples crash Garmin's filter once they become history, so the simulator warns. Their costs are estimates until MJ Probe's `math.fir*` tests run on the watch. `Math.mean`, `variance` and `stdev` return Doubles, and `variance` and `stdev` divide by n−1, as Garmin's do.
   - `WatchUi.ViewLoop`, and `Picker` drawing itself when the app doesn't (title, one column per pattern entry, arrows round the focused one)
+  - `WatchUi.Confirmation`, drawn as its message with Yes and No. Their places follow Garmin's device files; the look isn't compared with a watch.
   - `Application.WatchFaceConfig` from the PRG's watch face table, with Garmin's checks and messages; a run can edit the settings ([watch state](scripting.md#watch-state))
   - `ActivityRecording` sessions and `SensorLogging`, which keep no FIT file (warned); `DataField.createField` and `getBackgroundColor` (black)
   - ANT channels between the watches of one run ([two watches over ANT](scripting.md#two-watches-over-ant)). GenericChannelBurst, MO2Display and MoxyField start, but hear no sensor.

@@ -9,6 +9,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 - **Talk while you play.** An `mj serve` page can record your voice with every input. [Recordings](docs/web.md#talk-while-you-play)
 - **Watch a run back.** `mj play` opens a recording, a report or a run saved with `mj run --demo`, and takes comments. [Watch a recording](docs/web.md#watch-a-recording-mj-play)
 - **Pages keep their place.** Reload a web page and the app carries on from where it was.
+- **Answer an app's yes/no questions.** `select yes` or `select no` in a script answers a `WatchUi.Confirmation`, and so do the buttons and a tap. [Scripting](docs/scripting.md)
 
 ## 2026-12-26
 

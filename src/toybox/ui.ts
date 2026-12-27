@@ -8,6 +8,7 @@ import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { MChar, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, newBytes, type Value } from "../vm/values.ts";
 import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, wrapTextToArea, argb } from "./graphics.ts";
 import { Canvas } from "../gfx/canvas.ts";
+import { installConfirmation } from "./confirmation.ts";
 import { blit, roundRect, thickLine } from "../gfx/raster.ts";
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
@@ -95,8 +96,6 @@ export function installUi(vm: VM, sim: Simulator) {
     initialize: () => null,
     onSelect: no, onBack: no, onMenu: no, onNextPage: no, onPreviousPage: no, onNextMode: no, onPreviousMode: no, onActionMenu: no,
   });
-  const ConfirmDelegate = vm.nativeClass(W + "ConfirmationDelegate");
-  vm.defFns(ConfirmDelegate, { initialize: () => null, onResponse: no });
 
   const KeyEvent = vm.nativeClass(W + "KeyEvent");
   vm.defFns(KeyEvent, {
@@ -453,13 +452,7 @@ export function installUi(vm: VM, sim: Simulator) {
   });
   const MenuDelegate = vm.nativeClass(W + "MenuInputDelegate", W + "BehaviorDelegate");
   vm.defFns(MenuDelegate, { initialize: () => null, onMenuItem: no });
-  const Confirmation = vm.nativeClass(W + "Confirmation", W + "View");
-  vm.defFns(Confirmation, {
-    initialize: (_vm, self, a) => {
-      (self as MObj).nat = { confirm: A(a, 0) };
-      return null;
-    },
-  });
+  installConfirmation(vm);
   const TextPicker = vm.nativeClass(W + "TextPicker", W + "View");
   vm.defFns(TextPicker, {
     initialize: (_vm, self, a) => {
