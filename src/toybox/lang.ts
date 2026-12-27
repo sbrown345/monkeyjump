@@ -2,7 +2,7 @@
 
 import { arrayBytes, byteArrayBytes } from "../sim/heap.ts";
 import { sortStable } from "./sort.ts";
-import { describe, ENCODABLE, eq, isEncodable, low32, to32, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
+import { byteOf, describe, ENCODABLE, eq, isEncodable, low32, to32, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
 import { charText, f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
@@ -580,13 +580,6 @@ function sliceRange(length: number, args: Value[]): [number, number] {
     return i < 0 ? Math.max(0, length + i) : i;
   };
   return [at(arg(args, 0), 0), at(arg(args, 1), length)];
-}
-
-function byteOf(vm: VM, v: Value): number {
-  if (typeof v !== "number" && !(v instanceof MChar)) vm.typeMismatch("Number/Char", v);
-  const n = toNum(v);
-  if (n < -128 || n > (v instanceof MChar ? 127 : 255)) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", "Number is too large to fit within a byte");
-  return n & 255;
 }
 
 function weakAlive(vm: VM, weak: MObj): boolean {

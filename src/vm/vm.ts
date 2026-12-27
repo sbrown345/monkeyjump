@@ -1749,8 +1749,9 @@ export class VM {
     }
     if (a instanceof Uint8Array) {
       if (typeof i !== "number") throw new VmError("Unexpected Type Error", `byte array index ${describe(i)}`);
+      const byte = byteOf(this, v);
       if (i < 0 || i >= a.length) throw new VmError("Array Out Of Bounds Error", `index ${i}, size ${a.length}`);
-      a[i] = typeof v === "number" ? v : toNum(v);
+      a[i] = byte;
       return;
     }
     if (a instanceof MDict) {
@@ -1958,6 +1959,13 @@ export const isEncodable = (v: Value) => typeof v === "number" || typeof v === "
 export function low32(vm: VM, v: Value): number {
   if (!isEncodable(v)) vm.typeMismatch(ENCODABLE, v);
   return v instanceof MLong ? Number(BigInt.asIntN(32, v.v)) : to32(vm, toNum(v));
+}
+
+export function byteOf(vm: VM, v: Value): number {
+  if (typeof v !== "number" && !(v instanceof MChar)) vm.typeMismatch("Number/Char", v);
+  const n = toNum(v);
+  if (n < -128 || n > (v instanceof MChar ? 127 : 255)) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", "Number is too large to fit within a byte");
+  return n & 255;
 }
 
 function toBig(v: Value): bigint {

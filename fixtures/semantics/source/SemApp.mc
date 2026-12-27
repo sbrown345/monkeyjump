@@ -869,6 +869,7 @@ class SemView extends WatchUi.View {
         try { rounding(); } catch (e) { p("rounding.crash", exName(e) + " " + e.getErrorMessage()); }
         try { constantsLookedUp(); } catch (e) { p("constantsLookedUp.crash", exName(e) + " " + e.getErrorMessage()); }
         try { booleansAsNumbers(); } catch (e) { p("booleansAsNumbers.crash", exName(e) + " " + e.getErrorMessage()); }
+        try { byteElements(); } catch (e) { p("byteElements.crash", exName(e) + " " + e.getErrorMessage()); }
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -1152,4 +1153,14 @@ function booleansAsNumbers() as Void {
     p("bool.eq", out);
     p("bool.notEqual", u(true) != u(1));
     p("bool.equals", u(true).equals(1) + " " + u(1).equals(true) + " " + [true].indexOf(1) + " " + [1].indexOf(true));
+}
+
+function byteElements() as Void {
+    var values = [300, -129, 3.7, 5l, true, null, "a", '\u0080', 255, -128, 'a'], b = [250, 2]b;
+    for (var i = 0; i < values.size(); i++) {
+        try { b[0] = values[i]; p("byte.set" + i, b); } catch (e) { p("byte.set" + i, exName(e) + " " + e.getErrorMessage()); }
+    }
+    b[0] = 250;
+    try { b[0] += 10; p("byte.plus", b); } catch (e) { p("byte.plus", exName(e)); }
+    try { b[u(9)] = u("a"); p("byte.valueFirst", b); } catch (e) { p("byte.valueFirst", exName(e)); }
 }

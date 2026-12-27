@@ -162,6 +162,7 @@ GameboyMC stops at its own check: its saved state is for a different ROM than th
 What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 
 - **Operators on the wrong types throw a catchable `UnexpectedTypeException`**, with a message such as "Expected Number/Float/Long/Double, given null/String". The two types are listed by Connect IQ's type number, not operand order. `+` and comparisons take Number/Float/Long/Double/Char, `-` `*` `/` take Number/Float/Long/Double, `%` `<<` `>>` `^` take Number/Long (so `Float % Float` and `true ^ true` throw), and `&` `|` take Number/Boolean/Long.
+- **A ByteArray element** takes a whole Number from -128 to 255 or a Char up to 127. `b[0] = 300` throws a `ValueOutOfBoundsException`, and `b[0] = 3.7` an `UnexpectedTypeException`.
 - **A Char mixes only in `+`, with a Number or Long**: `'a' + 1` is a Char and `'a' + 'a'` is the String `"aa"`. A Char compares only with a Number or Char.
 - **A negative Long as a variable's starting value reads back 2^32 too high.** `var x = -5l;` is 4294967291, in a module or a class. A `const` is right, and so is a value below -2^31. mj does the same as Garmin's simulator; no watch has been checked.
 - **A Number with a Float** is rounded to a Float first, in `+ - * /` and every comparison, so above 2^24 it loses its last digits: `16777217 == 16777216.0` is true, and an epoch second minus a Float is up to 64 seconds out.
