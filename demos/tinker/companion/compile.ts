@@ -1090,7 +1090,7 @@ class Compiler {
     }
   }
 
-  private block(body: Stmt[], key: object = body) {
+  private enter(body: Stmt[], key: object) {
     this.boxUp(key);
     for (const s of body) {
       if (s.kind !== "function") continue;
@@ -1100,6 +1100,10 @@ class Compiler {
       this.closure(v.routine!);
       this.store(v);
     }
+  }
+
+  private block(body: Stmt[]) {
+    this.enter(body, body);
     for (const s of body) this.stmt(s);
   }
 
@@ -1250,10 +1254,10 @@ class Compiler {
   private choose(s: Stmt & { kind: "switch" }) {
     const { slot, temps } = this.slotFor(s.value), end = new Label(), labels = s.cases.map(() => new Label());
     const held = this.held(slot, s.line);
+    this.enter(s.cases.flatMap((c) => c.body), s);
     s.cases.forEach((c, i) => { if (c.test) this.jumpEqual(held, c.test, labels[i]!, true); });
     const otherwise = s.cases.findIndex((c) => !c.test);
     this.emit("JUMP", { to: labels[otherwise] ?? end });
-    this.boxUp(s);
     this.loops.push({ onBreak: end, onContinue: null });
     s.cases.forEach((c, i) => { this.put(labels[i]!); for (const inner of c.body) this.stmt(inner); });
     this.loops.pop();
