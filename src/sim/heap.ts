@@ -46,7 +46,9 @@ const NATIVE_HEAP: Record<string, NativeHeap> = {
   "Toybox.Graphics.AffineTransform": { more: 64 },
   "Toybox.Graphics.BitmapTexture": { fields: 3 },
   "Toybox.Graphics.Dc": { more: 128 },
-  "Toybox.Graphics.BufferedBitmapReference": { more: 352 },
+  "Toybox.Graphics.BufferedBitmap": { more: 48 },
+  "Toybox.Graphics.BitmapReference": { more: 176 },
+  "Toybox.Graphics.BufferedBitmapReference": { more: 304 },
   "Toybox.WatchUi.BitmapResource": { more: 224 },
 };
 const WEAK_REFERENCE = "Toybox.Lang.WeakReference";

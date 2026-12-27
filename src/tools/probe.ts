@@ -2,7 +2,6 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, join, resolve } from "node:path";
 import { buildCold } from "../build/build.ts";
 import { deviceRun } from "../device/mtp.ts";
-import { Font } from "../gfx/font.ts";
 import { expandGridLines, fitCosts, kv, parseProbeLog, sameFirmware, type LoopResult, type OpCounts, type ProbeLog, type WatchFirmware } from "../probe/fit.ts";
 import { opClass } from "../sim/op-class.ts";
 import { burstResults } from "../probe/burst.ts";
@@ -203,7 +202,7 @@ function reportFirmwareChange(device: string, prev: { measuredOn: WatchFirmware;
   console.log("");
 }
 
-const FITTED_SECTIONS = ["fontPx", "limits"] as const;
+const FITTED_SECTIONS = ["limits"] as const;
 type Fitted = Record<(typeof FITTED_SECTIONS)[number], Record<string, unknown>>;
 type Carried = Record<string, Partial<Record<keyof Fitted, string[]>>>;
 
@@ -268,7 +267,7 @@ export function otherFirmware(app: string, ran: string | undefined, profile: { m
   return ran && ran !== have ? `${app} ran on firmware ${ran}, the profile is from ${have ?? "no watch"}: profile not changed. Run and read MJ Probe first, then read this again` : null;
 }
 
-export const withoutOldLabels = (profile: { olderFirmware?: Carried }, limits: Record<string, number>) => carriedOver(profile, { fontPx: {}, limits }, false);
+export const withoutOldLabels = (profile: { olderFirmware?: Carried }, limits: Record<string, number>) => carriedOver(profile, { limits }, false);
 
 function lastFirmwareRows(log: string): { firmware?: string; rows: string[] } {
   const rows = log.split("\n"), on = rows.map((l) => /^#I risky device \S+ fw \[(\d+), (\d+)\]/.exec(l)).map((m) => m && `${m[1]}.${m[2]!.padStart(2, "0")}`);
@@ -383,17 +382,6 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       const counts = measureLoops(prg, names, device);
       const prof = loadProfile(device);
       const fit = fitCosts(log, counts, { screenPx: prof.width * prof.height, device });
-      // Fonts: match each font's em size so its height equals the watch's.
-      const fontPx: Record<number, number> = {};
-      for (const line of log.once.font ?? []) {
-        const m = /^(\d+) h=(\d+)/.exec(line);
-        if (!m) continue;
-        const i = Number(m[1]), h = Number(m[2]);
-        const spec = prof.fonts[i];
-        if (!spec || !h) continue;
-        const ours = new Font(spec).height;
-        fontPx[i] = Math.round(((spec.emPx * h) / ours) * 100) / 100;
-      }
       const outFile = join(ROOT, "profiles", `${device}.json`);
       const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, "utf8")) : {};
       const firmwareChanged = !!(prev.measuredOn && log.firmware && !sameFirmware(prev.measuredOn, log.firmware));
@@ -411,7 +399,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       if (Object.keys(fromSpeed).length) console.log(`# kept MJ Speed's ${Object.keys(fromSpeed).length} costs: same firmware, and it times whole frames`);
       Object.assign(fit.costs, fromFilm, fromSpeed);
       const costs = { ...(firmwareChanged ? keptFromFirmware(prev.costs ?? {}, prev.measuredOn.firmware) : prev.costs ?? {}), ...fit.costs };
-      const carried = carriedOver(prev, { fontPx, limits }, firmwareChanged);
+      const carried = carriedOver(prev, { limits }, firmwareChanged);
       const older = [...olderTimings(costs), ...Object.entries(carried ?? {}).flatMap(([fw, secs]) => Object.entries(secs).map(([sec, ks]) => `${sec} ${ks.join(", ")} (firmware ${fw})`))];
       if (older.length) console.log(`# not measured on this firmware, kept from an older one: ${older.join(", ")}`);
       const merged = {
@@ -422,7 +410,6 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
         olderFirmware: carried,
         info: log.info,
         costs,
-        fontPx: { ...(prev.fontPx ?? {}), ...fontPx },
         limits: { ...(prev.limits ?? {}), ...limits },
         ...savedRun(prev, log, fit.facts),
       };
@@ -471,7 +458,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       for (const r of fit.report) console.log(`  ${r}`);
       console.log("\ncosts (µs):");
       for (const [k, c] of Object.entries(fit.costs)) console.log(`  ${k.padEnd(30)} ${String(c.us).padStart(9)} ${c.perVertex ? `+${c.perVertex}/vertex ` : ""}${c.perPixel ? `+${c.perPixel}/px ` : ""}${c.perChar ? `+${c.perChar}/char` : ""}`);
-      console.log(`\nfonts px: ${JSON.stringify(fontPx)}\nlimits: ${JSON.stringify(limits)}`);
+      console.log(`\nlimits: ${JSON.stringify(limits)}`);
       console.log(`\nwrote ${outFile}`);
       return;
     }

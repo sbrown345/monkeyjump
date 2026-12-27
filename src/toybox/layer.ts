@@ -71,10 +71,7 @@ export function installLayer(vm: VM, sim: Simulator) {
       return i >= 0;
     },
     getLayerIndex: (_vm, self, a) => layersOf(self as MObj).indexOf(a[0] as MObj),
-    getLayers: (_vm, self) => {
-      const layers = layersOf(self as MObj);
-      return layers.length ? [...layers] : null;
-    },
-    clearLayers: (_vm, self) => ((layersOf(self as MObj).length = 0), null),
+    getLayers: (_vm, self) => ((self as MObj).nat?.layers ? [...layersOf(self as MObj)] : null),
+    clearLayers: (_vm, self) => (((self as MObj).nat ??= {}).layers = null),
   });
 }

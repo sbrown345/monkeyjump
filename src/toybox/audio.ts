@@ -224,7 +224,7 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
       return out;
     },
     start: () => {
-      if (cap.state === CAPTURE.UNINITIALIZED) vm.throwException("Toybox.Lang.InvalidValueException", "Audio.Capture.start: call initializeAudioCapture first");
+      if (cap.state === CAPTURE.UNINITIALIZED) vm.throwException("Toybox.Lang.OperationNotAllowedException", "Audio capture is not initialized");
       if (cap.state === CAPTURE.CAPTURING) return null;
       cap.state = CAPTURE.CAPTURING;
       cap.startedUs = sim.now();

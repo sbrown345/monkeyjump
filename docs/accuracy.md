@@ -10,7 +10,7 @@ What mj models, how close it gets, and how to measure a real watch.
 
 **Watch limits.** 466x466 round RGB565 screen. 240,000-bytecode watchdog per callback, the number from the device's `simulator.json`. 768 KiB SDK watch app limit (the [watch profile](../profiles/fenix9pro51mm.json) reports 781,976 bytes available), 50 ms fastest timer, 3 timers, one sensor listener with a period of at least 1 s, one sound source, and any sound playing (an effect, music or a silent clip) slowing the app by about 17%. Missing APIs follow `api.mir` `minSdk` at the chosen `--ciq` level, so `has` checks answer the way an older watch would.
 
-**Drawing.** All Dc calls, anti-aliasing, alpha, blend modes, `BufferedBitmap`, `BitmapTexture` anchored to the shape's bounding box, `AffineTransform` and `drawBitmap2` (sub-rects, tint, bilinear), app bitmaps in palette, RGB565, ARGB1555 and PNG packing, text in the SDK's own TTF and `.cft` bitmap system fonts plus custom `.fnt` font resources, and Garmin-matched `Graphics.fitTextToArea` / `TextArea`. `Menu2` (the size of its items' icons is a guess), `CheckboxMenu`, `ActionMenu` (with `View.setActionMenuIndicator`), and `CustomMenu` are drawn and driven like the firmware does it.
+**Drawing.** All Dc calls, anti-aliasing, alpha, blend modes, `BufferedBitmap`, `BitmapTexture` anchored to the shape's bounding box, `AffineTransform` and `drawBitmap2` (sub-rects, tint, bilinear), app bitmaps in palette, RGB565, ARGB1555 and PNG packing, text in the SDK's own TTF and `.cft` bitmap system fonts plus custom `.fnt` font resources, and Garmin-matched `Graphics.fitTextToArea` / `TextArea`. `Menu2` (the size of its items' icons is a guess), `CheckboxMenu`, `ActionMenu` (with `View.setActionMenuIndicator` on the watches that have it: the Venu 4, Venu X1 and vívoactive 6, not the fēnix 9 Pro), and `CustomMenu` are drawn and driven like the firmware does it.
 
 **12-25x faster than real time.** Two minutes of Rift Runner's benchmark simulate in under 5 s.
 
@@ -25,7 +25,7 @@ What mj models, how close it gets, and how to measure a real watch.
 - **Argument counts.** A Toybox function called with more or fewer arguments than the SDK declares stops the app with Too Many or Not Enough Arguments Error, even when the missing argument may be null. `Communications.disableConnection()` stopped an app this way on the fenix 9 Pro, and 18 such calls give the same error in Garmin's simulator, including `sort()`, `substring(1)`, `println()` and a three-argument `drawBitmap2`. The compiler refuses a wrong count only with type checking on. mj's VM raises the same error, and `mj lint` reports every call whose target it can tell (`arity`), including ones in code mj never runs, such as `onStop`. `test/api-match.test.ts` keeps mj's natives to the functions the SDK declares, each with its argument count.
 - **Permissions.** Calls to Sensor and Audio without the manifest permission crash, and `mj lint` reports the missing permission. The first expanded probe lacked `AudioOutput`, and Garmin's simulator crashed on it.
 - **Other devices.** `--device ID` takes any SDK device id. Screen, colours, fonts (both TTF and `.cft` bitmap fonts) and memory come from the SDK's device folder. The [measured watches](../profiles/README.md) have their own costs. Every other device borrows the 9 Pro's, and the sim warns and labels `perf` (`costsFrom`). On the fenix 8 43mm, `mj diff` matches Garmin's simulator line for line on the semantics and basic fixtures. A 64-colour watch such as the fenix 7X refuses a `BufferedBitmap` deeper than 8 bits, in Garmin's simulator and here, and the compiler ignores `packingFormat="png"` for it with a warning. Images can still be see-through: a normal bitmap made from a PNG with alpha keeps four levels of it (0, 1/3, 2/3 and 1), and `drawBitmap2` draws it. An image given its own `<palette>` works only with `drawBitmap`. On 15 of MJ Probe's look pages, at most 0.1% of pixels differ from the fenix 7X's own screenshots (firmware 22.06).
-- **Pixels.** Close but not identical. Text uses the same TTF fonts, and font heights match Garmin's simulator within 1 px. `drawAngledText` and `drawRadialText` draw straight text and say so in a warning.
+- **Pixels.** Close but not identical. Text uses the same TTF fonts, and font heights match Garmin's simulator within 1 px. The width of "SCORE 1234" is the same as on the fenix 9 Pro (firmware 8.26) in all 9 system fonts tried, to the pixel. `drawAngledText` and `drawRadialText` draw straight text and say so in a warning.
 
 ### Where the watch and Garmin's simulator differ
 
@@ -50,6 +50,8 @@ This simulator follows the watch. Where Garmin's simulator does something else, 
 | Base64 without its padding, with a space, or with `-` or `_`, through `StringUtil.convertEncodedString` | throws `InvalidValueException`, "Invalid base64 input" | reads what it can | fuzz stage, firmware 8.26 |
 | A whole-number `format` more than 63 characters wide, such as `%080d` | all 80 characters. A wide `%f`, `%e` or `%g` isn't measured, and mj cuts it as Garmin's simulator does | cut at 63 | fuzz stage, firmware 8.26 |
 | The last digit of `Math.atan`, `atan2`, `tan` and `asin`, in 4 of the 120 `Math` cases tried. mj follows Garmin's simulator for `atan` and `atan2` | one lower or higher | | fuzz stage, firmware 8.26 |
+| The width of a letter in the number fonts, and of a few letters elsewhere | rounded to the nearest pixel | often 1 px wider or narrower | `fixtures/api-calls` |
+| The order in which `Array.sort` calls a comparator | not measured. mj follows Garmin's simulator on Linux, and its sort times fit the watch's | another order on macOS, with the same result | `fixtures/api-calls` |
 
 ### The view lifecycle
 
@@ -93,6 +95,8 @@ What they showed in November 2026, against a watch on firmware 6.74 and with the
 - monkey-react's frames are 80–90% `println`.
 
 `println` costs about 6 ms when the app's log file (`GARMIN/Apps/LOGS/<APP>.TXT`) exists (firmware 8.26), and about 2 ms when it doesn't (MJ Print, firmware 6.74). `mj device push` creates the log file, so the simulator assumes it; `--no-log-file` times a released app instead.
+
+**API calls.** `fixtures/api-calls` holds about 1,700 calls to the functions mj supports, many with wrong arguments, and what Garmin's simulator answered to each (SDK 9.3, fenix 9 Pro). `bun tools/api-calls.ts` compares mj with them. Each answer that differs is listed there with the reason, and one that starts with "mj gap" is a mistake still to fix.
 
 **Language edge cases.** `fixtures/semantics` runs edge cases, many taken from the Connect IQ docs, and compares each line with Garmin's simulator. Fixing the misses changed:
 

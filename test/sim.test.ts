@@ -1560,13 +1560,18 @@ test("an arc that sweeps past a full turn draws the whole circle", () => {
 describe("textures, palettes and the Dc's settings", () => {
   const { sim } = new Session(prgOf("aa"), { logFile: false });
   const [red, green, blue] = [0xff0000, 0x00ff00, 0x0000ff];
-  const make = (cls: string, options: Record<string, Value>) => {
-    const object = sim.vm.newObject(sim.vm.nativeClass(`Toybox.Graphics.${cls}`)), dict = new MDict();
+  const asDict = (options: Record<string, Value>) => {
+    const dict = new MDict();
     for (const [key, value] of Object.entries(options)) dict.put(sim.vm.sym(sim.vm.idOf(key)), value);
-    sim.invoke(object, "initialize", [dict]);
+    return dict;
+  };
+  const make = (cls: string, options: Record<string, Value>) => {
+    const object = sim.vm.newObject(sim.vm.nativeClass(`Toybox.Graphics.${cls}`));
+    sim.invoke(object, "initialize", [asDict(options)]);
     return object;
   };
-  const buffer = (width: Value, height: Value, palette: number[] | null = null) => make("BufferedBitmap", { width, height, palette });
+  const buffer = (width: Value, height: Value, palette: number[] | null = null) =>
+    sim.invoke(sim.invoke(sim.vm.nativeModule("Toybox.Graphics"), "createBufferedBitmap", [asDict({ width, height, palette })]), "get", []);
   const dcOf = (bitmap: Value) => sim.invoke(bitmap, "getDc", []);
   const screenDc = () => {
     const canvas = new Canvas(60, 60, false);

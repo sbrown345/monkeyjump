@@ -19,7 +19,7 @@ mj warns the first time an app calls one of these. `mj has --app <prg|dir>` list
 | `ActivityRecording.Session.addLap` | stub | no-op; FIT files aren't written |
 | `ActivityRecording.Session.setTimerEventListener` | stub | never fires; recording timer events aren't simulated |
 | `Ant.GenericChannel.enableEncryption` | stub | returns false; ANT encryption isn't simulated |
-| `Communications.getMailbox` | stub | returns null; deprecated mailbox API isn't simulated |
+| `Communications.getMailbox` | stub | returns an empty iterator; deprecated mailbox API isn't simulated |
 | `Communications.registerForPhoneAppMessageErrors` | stub | no companion phone app runs in mj |
 | `Communications.setMailboxListener` | stub | deprecated mailbox API isn't simulated |
 | `Communications.startSync` | stub | no-op; Wi-Fi sync mode isn't simulated |

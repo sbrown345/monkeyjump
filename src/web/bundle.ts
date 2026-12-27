@@ -30,6 +30,7 @@ export interface AppInfo extends AppFacts {
   webmcp: boolean;
   profile: Profile;
   api: ApiIndex;
+  lackingApis: string[];
   apiSymbols: [number, string][];
   ciq?: string;
   storage?: Record<string, unknown>;

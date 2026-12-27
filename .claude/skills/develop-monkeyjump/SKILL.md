@@ -33,6 +33,7 @@ AGENTS.md has the rules for every session. This skill has the rest. Read only th
 ## Language behaviour
 
 - Garmin's simulator is the reference. Add a line to `fixtures/semantics`, build it, run `bun src/cli.ts diff fixtures/semantics/bin/Sem.prg`, and save Garmin's output (the `garmin` lines that `--json` prints) to its `expected-garmin.txt`.
+- For a Toybox function, add its call to a group in `fixtures/api-calls/calls.json` with an empty `garmin`, then run `bun tools/api-calls.ts --garmin <group>` to fill it in. Where mj has to differ, add its answer as `mj` and the reason as `why`.
 - `bun src/cli.ts fuzz` hunts for differences with random programs and writes `out/fuzz/<seed>/findings.json`. Confirm a finding with a small program in Garmin's simulator before you change the VM, then add a line for it to `fixtures/semantics`.
 - After changing the VM, rerun `bun src/cli.ts fuzz watch`, so the watch's fuzz stage carries Garmin's checksums.
 - Garmin's simulator runs one app at a time. Don't run `mj fuzz`, `mj diff` or `mj lab read` side by side. They wait on one lock, `~/.monkeyjump/garmin.lock`, that every worktree shares.

@@ -93,6 +93,7 @@ export class MModule {
   used = false;
   notLoadedIn?: string;
   unavailable?: string;
+  notForThisApp?: string;
   constructor(
     public name: string,
     public path: string,

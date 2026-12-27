@@ -11,9 +11,11 @@ export interface ApiMember {
   minSdk?: string;
   maxSdk?: string;
   noBackground?: true;
+  notFor?: string[]; // modules: the app types that can't use it, such as "WatchApp"
   signature?: string;
   value?: number; // enum/const members with a literal value
   float?: true;
+  hidden?: true;
 }
 
 export interface ApiIndex {
@@ -25,7 +27,7 @@ export interface ApiIndex {
 }
 
 // Bump when the index format changes, so old caches are rebuilt.
-const INDEX_VERSION = 4;
+const INDEX_VERSION = 6;
 
 let cached: ApiIndex | null = null;
 
@@ -55,7 +57,7 @@ export function parseApiMir(text: string): ApiIndex {
   const scopes: ApiIndex["scopes"] = {};
   const ext: ApiIndex["extends"] = {};
   const stack: { path: string; kind: string }[] = [];
-  let ann: { minSdk?: string; maxSdk?: string; noBackground?: true } = {};
+  let ann: { minSdk?: string; maxSdk?: string; noBackground?: true } = {}, notFor: string[] = [];
   const lines = text.split("\n");
   const add = (scope: string, name: string, m: ApiMember) => {
     (scopes[scope] ??= {})[name] = m;
@@ -66,6 +68,7 @@ export function parseApiMir(text: string): ApiIndex {
     if (line.startsWith("[")) {
       const mn = /minSdk = "([^"]+)"/.exec(line);
       const mx = /maxSdk = "([^"]+)"/.exec(line);
+      notFor = Array.from(line.matchAll(/\bdisable(DataField|WatchFace|WatchApp) = true/gi), (found) => found[1]!.replace("Datafield", "DataField"));
       ann = { minSdk: mn?.[1], maxSdk: mx?.[1], ...(/disableBackground = true/.test(line) && { noBackground: true as const }) };
       continue;
     }
@@ -73,7 +76,7 @@ export function parseApiMir(text: string): ApiIndex {
     let m: RegExpExecArray | null;
     if ((m = /^module (\w+) \{$/.exec(line))) {
       const path = cur ? `${cur}.${m[1]}` : m[1]!;
-      if (cur) add(cur, m[1]!, { kind: "module", ...ann });
+      if (cur) add(cur, m[1]!, { kind: "module", ...ann, ...(notFor.length && { notFor }) });
       stack.push({ path, kind: "module" });
       scopes[path] ??= {};
       ann = {};
@@ -98,13 +101,14 @@ export function parseApiMir(text: string): ApiIndex {
       else if (line === "}" || line === "};") stack.pop();
       continue;
     }
+    const hidden = /^(?:(?:public|static)\s+)*(?:protected|private|hidden)\b/.test(line) && { hidden: true as const };
     if ((m = /^(?:(?:public|protected|private|static|hidden)\s+)*function (\w+)\s*\(/.exec(line))) {
-      add(cur, m[1]!, { kind: "function", ...ann, signature: line.replace(/\s*\{\}\s*$/, "") });
+      add(cur, m[1]!, { kind: "function", ...ann, ...hidden, signature: line.replace(/\s*\{\}\s*$/, "") });
       ann = {};
       continue;
     }
-    if ((m = /^(?:(?:public|protected|private|static|hidden)\s+)*(var|const) (\w+)(?: as [$.\w]+ = (-?[\d.]+)(f?);)?/.exec(line))) {
-      add(cur, m[2]!, { kind: m[1] as "var" | "const", ...ann, ...(m[1] === "const" && m[3] && { value: Number(m[3]), ...(m[4] && { float: true as const }) }) });
+    if ((m = /^(?:(?:public|protected|private|static|hidden)\s+)*(var|const) (\w+)(?:.* = (-?[\d.]+)(f?);$)?/.exec(line))) {
+      add(cur, m[2]!, { kind: m[1] as "var" | "const", ...ann, ...hidden, ...(m[1] === "const" && m[3] && { value: Number(m[3]) }), ...(m[1] === "const" && m[4] && { float: true as const }) });
       ann = {};
       continue;
     }

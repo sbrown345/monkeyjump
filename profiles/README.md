@@ -38,7 +38,6 @@ The simulator reads only the current profiles. The older ones are the same watch
   - `Gpu.*` is time the GPU needs behind the app, not time the call takes. [WATCH-PERF.md](../WATCH-PERF.md#the-gpu-draws-behind-the-app) explains it.
   - Some costs are negative: they are added to another cost, such as `Dc.fillPolygon.aa` to `Dc.fillPolygon`.
   - `op.*` are bytecode classes. `bytecode` is one average for opcodes without a class: a rough fallback, not the speed of Monkey C.
-- `fontPx`: the pixel size of each system font, by its `Graphics.FONT_*` number.
 - `limits`: bytecodes per callback before the watchdog stops the app, timers, stack slots, heap and graphics pool bytes.
 - `facts`: other behaviour, such as whether the screen keeps its last frame. Three are written by hand from screenshots: `brokenColorDepths` (buffer depths that draw wrongly), `fourBitBuffers: "misread"` (mj draws them as wrongly as the watch does) and `missingLetter: "space"` (the width of a letter a font lacks). `limits.logFileKb` is the size at which the watch starts a new log file.
 - `risky`: the last run of MJ Risk, which finds limits by crossing them.

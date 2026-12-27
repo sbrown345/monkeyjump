@@ -1,5 +1,6 @@
 import Toybox.Application;
 import Toybox.Communications;
+import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
 import Toybox.WatchUi;
@@ -51,7 +52,7 @@ function show(v) as String {
         for (var i = 0; i < ks.size(); i++) { s += (i > 0 ? "," : "") + show(ks[i]) + ":" + show(v[ks[i]]); }
         return s + "}";
     }
-    if (v instanceof WatchUi.BitmapResource) { return "bitmap " + v.getWidth() + "x" + v.getHeight(); }
+    if (v instanceof WatchUi.BitmapResource || v instanceof Graphics.BitmapReference) { return "bitmap " + v.getWidth() + "x" + v.getHeight(); }
     return "?" + v;
 }
 

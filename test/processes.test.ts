@@ -86,7 +86,7 @@ test("a service is held to the background's memory, not the app's", () => {
 
 test("an interval under five minutes is refused", () => {
   const { s, lines } = run(["wait 1s"], { mode: "short" });
-  expect(lines[1]).toMatch(/^refused: .*every 5 minutes/);
+  expect(lines[1]).toMatch(/^refused: .*less than 5 minutes/);
   expect(s.sim.sys.runs).toEqual([]);
 });
 

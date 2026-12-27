@@ -223,6 +223,7 @@ export interface Profile {
   touch: boolean;
   bpp: number;
   display: string; // compiler.json displayType: "amoled", "mip", ...
+  partNumber: string;
   channelBits: [number, number, number]; // R, G, B bits the panel shows
   buttons: DeviceButton[];
   timingTier: TimingTier;
@@ -597,7 +598,6 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   const { raw: plain, ...packed } = DECODE_COST;
   if (costs[plain]) for (const key of Object.values(packed)) costs[key] ??= { ...costs[plain], source: "estimate", note: "Extrapolated from the default bitmap packing until MJ Film measures this one." };
   if (cal.facts?.missingLetter === "space") for (const font of fonts) font.missingIsSpace = true;
-  for (const [i, px] of Object.entries(cal.fontPx ?? {})) if (fonts[Number(i)]) fonts[Number(i)]!.emPx = px as number;
   const buttons = parseButtons(sim.keys, sim.display.location);
   const ciqVersion: string = part?.connectIQVersion ?? "6.0.0";
   const graphicsPool: number = cal.limits?.graphicsPool ?? sim.graphicsResourcePoolSize ?? 0;
@@ -625,6 +625,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     sdkGraphicsPool: sim.graphicsResourcePoolSize ?? 0,
     storageCapacity: sim.appStorageCapacity ?? 0,
     ciqVersion,
+    partNumber: part?.number ?? "",
     firmware: `${Math.floor(fw / 100)}.${String(fw % 100).padStart(2, "0")}`,
     fonts,
     costs,

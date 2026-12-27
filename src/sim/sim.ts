@@ -16,8 +16,9 @@ import { AntAir, installAnt } from "../toybox/ant.ts";
 import { installBle } from "../toybox/ble.ts";
 import { installWeather } from "../toybox/weather.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
+import { apiDeclaration, apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
 import { Canvas, roundSpans } from "../gfx/canvas.ts";
+import { apisLackingOn } from "../api/deviceapi.ts";
 import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type EntryPoint, type Prg } from "../prg/reader.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
 import { installGraphics, DcState, type BufferCopies } from "../toybox/graphics.ts";
@@ -81,6 +82,9 @@ const LOCKSTEP_US = 5_000;
 // The PRG names a permission by its module; the manifest uses another id for some.
 const MANIFEST_ID: Record<string, string> = { ActivityRecording: "Fit" };
 
+const APP_TYPE_NAMES: Record<number, string> = { 0: "Watch Face", 1: "Watch App", 2: "Data Field" };
+const HAS_NEEDS_PERMISSION = new Set(["ActivityRecording", "Ant", "Background", "BluetoothLowEnergy", "Communications", "FitContributor", "Notifications", "PersistedContent", "PersistedLocations", "Sensor", "SensorHistory", "SensorLogging", "UserProfile"]);
+
 export type SwipeDirection = "up" | "down" | "left" | "right";
 
 export interface Finger {
@@ -143,6 +147,7 @@ export interface SimOptions {
   deviceId?: string;
   ciq?: string; // emulate an older API level (firmware)
   api?: ApiIndex;
+  lackingApis?: string[];
   apiSymbols?: Map<number, string>;
   randomSeed?: number; // where Math.rand starts until the app calls srand
   storageFile?: string; // persist Application.Storage across runs
@@ -194,6 +199,7 @@ export class Simulator implements SimHost {
   vm: VM;
   profile: Profile;
   api: ApiIndex;
+  lackingApis: Set<string>;
   ciq: string;
   res: Resources;
   clock = 0; // µs, committed time
@@ -334,6 +340,7 @@ export class Simulator implements SimHost {
     this.profile = opts.profile ?? loadProfile(opts.deviceId);
     enrichPrg(this.prg, opts.prgPath ?? null, this.profile.id, opts.apiSymbols);
     this.api = opts.api ?? loadApi();
+    this.lackingApis = new Set(opts.lackingApis ?? apisLackingOn(this.profile.id, this.api));
     this.ciq = opts.ciq ?? this.profile.ciqVersion;
     this.vm = new VM(this.prg);
     this.vm.host = this;
@@ -411,9 +418,11 @@ export class Simulator implements SimHost {
     installBle(this.vm, this, opts.bleFile);
     installWeather(this.vm, this);
     installComplications(this.vm, this);
+    this.defineDataClasses();
     this.defineApiConstants();
     this.defineApiArity();
-    this.hideNewerApis();
+    this.hideMissingApis();
+    this.hideProtectedApis();
     if (this.process === "background") this.keepOutOfBackground();
     this.propertyDefaults = propertyDefaults(this.prg);
     this.screenDc = new DcState(this, this.screen, true);
@@ -692,6 +701,7 @@ export class Simulator implements SimHost {
       return null;
     } finally {
       if (!nested) {
+        if (this.unfinishedLine) this.endPrintedLine();
         this.warnRenderAllocations(label);
         if (this.vm.threwThroughInvoke && !this.crash) this.warn("hazard", `${label} caught an exception that came out of Method.invoke at ${this.vm.threwThroughInvoke}: Garmin's simulator still ends the app with "Unhandled Exception" when the callback returns. Catch it inside the invoked method. Not tested on the watch`);
         this.vm.threwThroughInvoke = null;
@@ -745,6 +755,14 @@ export class Simulator implements SimHost {
   print(text: string, newline = true) {
     if (this.opts.logFile !== false) this.sys.logBytes += Buffer.byteLength(text) + Number(newline);
     if (isReleaseBuild(this.prg)) this.warn("release", "this release PRG still calls println. Put logs and stats behind a (:debug)/(:release) DIAGNOSTICS constant (skills/monkeyjump/release-build.md in the monkeyjump repo)");
+    this.unfinishedLine += text;
+    if (newline) this.endPrintedLine();
+  }
+
+  private unfinishedLine = "";
+  private endPrintedLine() {
+    const text = this.unfinishedLine;
+    this.unfinishedLine = "";
     this.logLine(text);
   }
 
@@ -788,26 +806,44 @@ export class Simulator implements SimHost {
   }
   requirePermission(name: string, api: string) {
     if (!this.hasPermission(name)) {
-      throw new VmError("Permission Required Error", `${api} needs <iq:uses-permission id="${MANIFEST_ID[name] ?? name}"/> in manifest.xml`);
+      throw new VmError("Permission Required", `${api} needs <iq:uses-permission id="${MANIFEST_ID[name] ?? name}"/> in manifest.xml`);
     }
+  }
+
+  isResource(id: number): boolean {
+    return this.res.type(id) >= 0;
+  }
+
+  private barredModule(name: string): string | undefined {
+    const appType = APP_TYPE_NAMES[this.prg.entryPoints[0]?.appType ?? -1];
+    return appType && apiMember(this.api, "Toybox", name)?.notFor?.includes(appType.replace(" ", "")) ? `Module 'Toybox.${name}' not available to '${appType}'` : undefined;
+  }
+
+  // `Toybox has :Sensor` stops an app without the permission, where the other modules answer true or false.
+  refuseModule(name: string) {
+    const barred = this.barredModule(name);
+    if (barred) throw new VmError("Permission Required", barred);
+    if (HAS_NEEDS_PERMISSION.has(name) && !this.hasPermission(name)) throw new VmError("Permission Required", `Permission for module 'Toybox.${name}' required`);
   }
 
   // A class mj can't construct answers false, so the app takes its fallback
   // instead of crashing on construction in mj where the watch would run it.
   apiHas(scope: string, name: string): boolean {
-    if (!apiHas(this.api, scope, name, this.ciq)) return false;
-    if (apiMember(this.api, scope, name)?.kind !== "class") return true;
+    const member = apiMember(this.api, scope, name);
+    if (!member || member.hidden || !this.apiAllowed(scope, name)) return false;
+    if (member.kind !== "class") return true;
     const c = this.vm.native.get(`${scope}.${name}`);
     if (c && !(c instanceof MClass && c.standIn)) return true;
     this.warn("api", `${scope} has :${name} answered false: the watch has it, but mj can't construct it, so the app takes its fallback branch here`);
     return false;
   }
 
-  // For APIs this simulator implements: false when --ciq emulates firmware
-  // older (or newer) than the API's declared range, so has-checks take the
-  // fallback branch as on that watch. Undeclared names are allowed.
+  // For APIs this simulator implements: false when the watch's own list lacks
+  // it, or --ciq emulates firmware outside the API's declared range, so
+  // has-checks take the fallback branch as on that watch. Undeclared names are allowed.
   apiAllowed(scope: string, name: string): boolean {
-    return apiMember(this.api, scope, name) ? apiHas(this.api, scope, name, this.ciq) : true;
+    const found = apiDeclaration(this.api, scope, name);
+    return !found || (apiHas(this.api, scope, name, this.ciq) && !this.lackingApis.has(`${found.scope}.${name}`));
   }
 
   memoryLimit(): number {
@@ -818,6 +854,25 @@ export class Simulator implements SimHost {
   // Toybox enum constants with their values (Gregorian.FORMAT_SHORT,
   // Lang.NUMBER_FORMAT_UINT16...). The compiler usually inlines them, but
   // code reached dynamically reads them from the module at run time.
+  private defineDataClasses() {
+    const vm = this.vm, EXCEPTION = "Toybox.Lang.Exception";
+    for (const [path, members] of Object.entries(this.api.scopes)) {
+      const module = path.slice(0, path.lastIndexOf(".")), name = path.slice(module.length + 1);
+      if (this.api.scopes[module]?.[name]?.kind !== "class" || !(vm.native.get(module) instanceof MModule) || vm.native.has(path)) continue;
+      const parent = this.api.extends[path];
+      if (parent === EXCEPTION) {
+        vm.nativeClass(path, EXCEPTION);
+        continue;
+      }
+      const fields = Object.entries(members).filter(([, m]) => m.kind === "var" && !m.hidden).map(([field]) => field);
+      if (parent || !fields.length || Object.entries(members).some(([member, m]) => m.kind === "function" && member !== "initialize")) continue;
+      vm.defNative(vm.nativeClass(path), "initialize", (vm, self) => {
+        for (const field of fields) vm.setMember(self, vm.idOf(field), null);
+        return null;
+      });
+    }
+  }
+
   private defineApiConstants() {
     const vm = this.vm;
     for (const [scope, members] of Object.entries(this.api.scopes)) {
@@ -827,9 +882,10 @@ export class Simulator implements SimHost {
       const kind = dot > 0 ? this.api.scopes[scope.slice(0, dot)]?.[scope.slice(dot + 1)]?.kind : "module";
       const existing = vm.native.get(scope);
       const owner = existing ?? (kind === "class" ? vm.nativeClass(scope) : vm.nativeModule(scope));
+      if (!existing && owner instanceof MClass) owner.standIn = true;
       for (const [name, m] of consts) {
         const id = vm.idOf(name);
-        if (id >= 0 && !owner.members.has(id)) owner.members.set(id, m.float ? new MFloat(f32(m.value!)) : m.value!);
+        if (id >= 0 && !owner.members.has(id) && !this.lackingApis.has(`${scope}.${name}`)) owner.members.set(id, m.float ? new MFloat(f32(m.value!)) : m.value!);
       }
     }
   }
@@ -1078,11 +1134,17 @@ export class Simulator implements SimHost {
   // The SDK's api.mir marks what a background process doesn't get (`disableBackground`): Toybox.Timer,
   // Attention, Audio, most of WatchUi's classes. The error a watch raises for one isn't measured; mj
   // gives the one for a member that isn't there.
-  private hideNewerApis() {
+  private hideMissingApis() {
+    for (const name of Object.keys(this.api.scopes["Toybox"] ?? {})) {
+      const module = this.vm.native.get(`Toybox.${name}`);
+      if (module instanceof MModule) module.notForThisApp = this.barredModule(name);
+    }
     for (const [scope, members] of Object.entries(this.api.scopes)) {
       for (const [name, m] of Object.entries(members)) {
-        if (!m.minSdk || apiHas(this.api, scope, name, this.ciq)) continue;
-        const why = `requires Connect IQ ${m.minSdk} (target is ${this.ciq})`;
+        const lacking = this.lackingApis.has(`${scope}.${name}`);
+        const tooNew = !!m.minSdk && !apiHas(this.api, scope, name, this.ciq);
+        if (!lacking && !tooNew) continue;
+        const why = tooNew ? `requires Connect IQ ${m.minSdk} (target is ${this.ciq})` : `the ${this.profile.name} doesn't have it`;
         if (m.kind === "module" || m.kind === "class") {
           const native = this.vm.native.get(`${scope}.${name}`);
           if (native) native.unavailable = why;
@@ -1096,6 +1158,17 @@ export class Simulator implements SimHost {
             throw new VmError("Symbol Not Found Error", `${owner.name}.${name}: ${why}`);
           });
         }
+      }
+    }
+  }
+
+  private hideProtectedApis() {
+    for (const [scope, members] of Object.entries(this.api.scopes)) {
+      const cls = this.vm.native.get(scope);
+      if (!(cls instanceof MClass)) continue;
+      for (const [name, m] of Object.entries(members)) {
+        const id = m.hidden ? this.vm.idOf(name) : -1;
+        if (id >= 0) cls.hidden.set(id, cls);
       }
     }
   }

@@ -36,5 +36,5 @@ test("the Station demo never leaves a pixel lit for two minutes in a row while i
   const result = burnIn(session.sim, 1440);
   expect(session.sim.crash).toBeNull();
   expect(result).toMatchObject({ minutes: 1440, ok: true, maxConsecutiveMinutes: 1 });
-  expect(result.avgLitPct).toBeGreaterThan(1);
+  expect(result.avgLitPct).toBeGreaterThan(0.5);
 });

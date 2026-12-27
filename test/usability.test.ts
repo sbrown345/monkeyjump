@@ -231,7 +231,7 @@ import Toybox.WatchUi;
 class StubTestView extends WatchUi.View {
     function initialize() {
         View.initialize();
-        System.isAppInstalled("app");
+        System.isAppInstalled("manifest-id://2c8f3d4e5a6b47c8b9d0e1f2a3b4c5d6");
         WatchUi.animate(self, :locX, WatchUi.ANIM_TYPE_LINEAR, 0, 10, 1.0, null);
     }
     function press() as Void {}
@@ -469,7 +469,7 @@ class StrapTestView extends WatchUi.View {
   test("longToUuid keeps all 128 bits, with either Long's top bit set", () => {
     const s = new Session(prg, { bleFile: spec }).start();
     s.run("call view.uuids");
-    expect(s.sim.log.map((l) => l.text)).toEqual(["6e400001-b5a3-f393-e0a9-e50e24dcca9e", "fedcba98-7654-3210-0000-000000000001"]);
+    expect(s.sim.log.map((l) => l.text)).toEqual(["6E400001-B5A3-F393-E0A9-E50E24DCCA9E", "FEDCBA98-7654-3210-0000-000000000001"]);
   });
 
   test("unpairing before the connection is made stops it", () => {
@@ -485,7 +485,7 @@ class StrapTestView extends WatchUi.View {
   test("onProfileRegister names the profile that was registered", () => {
     const s = new Session(prg, { bleFile: spec }).start();
     s.run("call view.register; wait 100ms");
-    expect(s.sim.log.map((l) => l.text)).toEqual(["6e400001-b5a3-f393-e0a9-e50e24dcca9e 0"]);
+    expect(s.sim.log.map((l) => l.text)).toEqual(["6E400001-B5A3-F393-E0A9-E50E24DCCA9E 0"]);
   });
 
   test("notifications turned off and on within one period still come once a period", () => {
@@ -513,6 +513,7 @@ test("mj diff --garmin-from --show and mj record --sheet work offline", () => {
   expect(rec.out).toContain("contact sheet");
 }, 60_000);
 
+const WITH_ACTION_MENU_INDICATOR: string[] = [];
 test("CheckboxMenu, ActionMenu, and CustomMenu render and handle input", () => {
   const dir = join(tmp, "menus-app");
   expect(mj("new", dir, "--name", "MenusTest").code).toBe(0);
@@ -745,7 +746,7 @@ class MenusTestApp extends Application.AppBase {
   );
   const b = buildCold(dir);
   expect(b.ok).toBe(true);
-  const s = new Session(b.prg!).start();
+  const s = new Session(b.prg!, { lackingApis: WITH_ACTION_MENU_INDICATOR }).start();
   s.run("wait 200ms");
 
   s.run("call view.openIcons; wait 150ms");

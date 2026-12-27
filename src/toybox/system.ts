@@ -1,5 +1,6 @@
 // Toybox.System, Math, Timer, Time, Attention, Sensor, Activity, Audio.
 
+import { dataObjects } from "./data-object.ts";
 import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { TONE_NOTES, type Note } from "../sim/sound.ts";
@@ -9,12 +10,13 @@ import { singleAtan, singleAtan2 } from "./atan.ts";
 import { installAudioIo } from "./audio.ts";
 import { locationDegrees, makeLocation } from "./position.ts";
 import { OP, toNum, VmError, type VM } from "../vm/vm.ts";
-import { f32, MDict, MDouble, MFloat, MLong, MObj, MSym, type Value } from "../vm/values.ts";
+import { isStr, f32, MDict, MDouble, MFloat, MLong, MObj, MSym, type Value } from "../vm/values.ts";
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
 const N = (a: Value[], i: number) => toNum(A(a, i));
 const F = (x: number) => new MFloat(f32(x));
 
+const PHONE_OS_NOT_KNOWN = 0;
 const PCM16_MONO_16KHZ_BYTES_PER_SEC = 2 * 16_000;
 const PLAYBACK_STOPPED = 0;
 const PLAYBACK_PLAYING = 1;
@@ -30,8 +32,8 @@ function toneNotes(sim: Simulator, vm: VM, t: Value): Note[] {
   }
   const profile = t.get(vm.sym(vm.idOf("toneProfile")));
   const notes = (Array.isArray(profile) ? profile : []).map((p) => {
-    const n = (p as MObj).nat as { a?: Value; b?: Value } | undefined;
-    return { hz: toNum(n?.a ?? 0), ms: toNum(n?.b ?? 0) };
+    const field = (name: string) => toNum(vm.getMember(p, vm.idOf(name)) ?? 0);
+    return { hz: field("frequency"), ms: field("duration") };
   });
   const repeat = t.get(vm.sym(vm.idOf("repeatCount")));
   return Array.from({ length: 1 + (repeat === null ? 0 : Math.max(0, toNum(repeat))) }, () => notes).flat();
@@ -47,6 +49,10 @@ const LOCATION_DISABLE = 2;
 const QUALITY_NOT_AVAILABLE = 0;
 const QUALITY_GOOD = 4;
 const GPS_PERIOD_US = 1_000_000;
+const SUNDAY = 1;
+const LAST_YEAR = 2106;
+const LONGEST_LISTENER_PERIOD_S = 4;
+const MAX_RATE_HZ = { gyroscope: 100, magnetometer: 50 };
 // The docs of enableSensorEvents: "at a rate of 1 Hz".
 const SENSOR_EVENT_US = 1_000_000;
 
@@ -64,6 +70,13 @@ export function makeMoment(vm: VM, secs: Value) {
 
 export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   const Sys = vm.nativeModule("Toybox.System");
+  const dataObject = dataObjects(vm, sim);
+  const Intent = vm.nativeClass("Toybox.System.Intent");
+  vm.defNative(Intent, "initialize", (vm, self, a) => {
+    vm.setMember(self, vm.idOf("uri"), A(a, 0));
+    vm.setMember(self, vm.idOf("arguments"), A(a, 1));
+    return null;
+  });
   vm.defFns(Sys, {
     println: (vm, _self, a) => {
       sim.charge("System.println", sim.cost("System.println"));
@@ -93,91 +106,87 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       return o;
     },
     getDeviceSettings: (vm) => {
-      const o = vm.newObject(vm.nativeClass("Toybox.System.DeviceSettings"));
-      const set = (k: string, v: Value) => {
-        const id = vm.idOf(k);
-        if (id >= 0) vm.setMember(o, id, v);
-      };
-      set("screenWidth", sim.profile.width);
-      set("screenHeight", sim.profile.height);
-      set("screenShape", sim.profile.round ? 1 : 3);
+      const values: Record<string, Value> = {};
+      values.screenWidth = sim.profile.width;
+      values.screenHeight = sim.profile.height;
+      values.screenShape = sim.profile.round ? 1 : 3;
       const ds = deviceSettings(sim);
-      set("isTouchScreen", ds.touch ?? sim.profile.touch);
+      values.isTouchScreen = ds.touch ?? sim.profile.touch;
       const btnIds = new Set(sim.profile.buttons.map((b) => b.id));
       const inputButtons = btnIds.size
         ? (btnIds.has("enter") ? 1 : 0) | (btnIds.has("up") ? 2 : 0) | (btnIds.has("down") ? 4 : 0) | (btnIds.has("menu") ? 8 : 0) | (btnIds.has("esc") ? 128 : 0)
         : 1 | 2 | 4 | 8 | 128;
-      set("inputButtons", inputButtons);
-      set("is24Hour", sim.watch.is24Hour);
-      set("tonesOn", ds.tones ?? true);
-      set("vibrateOn", true);
-      set("partNumber", "006-B4954-00");
-      set("monkeyVersion", sim.ciq.split(".").map(Number));
-      set("firmwareVersion", sim.profile.firmware.split(".").map(Number));
-      set("fontScale", F(ds.fontScale ?? 1));
-      set("requiresBurnInProtection", sim.profile.display === "amoled");
-      set("isNightModeEnabled", false);
-      set("systemLanguage", 0);
-      set("distanceUnits", 0);
-      set("paceUnits", 0);
-      set("heightUnits", 0);
-      set("weightUnits", 0);
-      set("temperatureUnits", 0);
-      set("elevationUnits", 0);
-      set("activityTrackingOn", true);
-      set("doNotDisturb", false);
-      set("phoneConnected", sim.phone !== null);
+      values.inputButtons = inputButtons;
+      values.is24Hour = sim.watch.is24Hour;
+      values.tonesOn = ds.tones ?? true;
+      values.vibrateOn = true;
+      values.partNumber = sim.profile.partNumber;
+      values.monkeyVersion = sim.ciq.split(".").map(Number);
+      values.firmwareVersion = sim.profile.firmware.split(".").map(Number);
+      values.fontScale = F(ds.fontScale ?? 1);
+      values.requiresBurnInProtection = sim.profile.display === "amoled";
+      values.isNightModeEnabled = false;
+      values.systemLanguage = 0;
+      values.distanceUnits = 0;
+      values.paceUnits = 0;
+      values.heightUnits = 0;
+      values.weightUnits = 0;
+      values.temperatureUnits = 0;
+      values.elevationUnits = 0;
+      values.activityTrackingOn = true;
+      values.doNotDisturb = false;
+      values.phoneConnected = sim.phone !== null;
+      values.phoneOperatingSystem = PHONE_OS_NOT_KNOWN;
       const conn = new MDict();
-      for (const k of ["bluetooth", "wifi"]) {
-        const c = vm.newObject(vm.nativeClass("Toybox.System.ConnectionInfo"));
-        const id = vm.idOf("state");
-        if (id >= 0) c.f.set(id, k === "bluetooth" && sim.phone ? CONNECTION_STATE_CONNECTED : CONNECTION_STATE_NOT_CONNECTED);
+      for (const k of sim.apiAllowed("Toybox.Communications", "enableConnection") ? ["bluetooth", "wifi", "lte"] : ["bluetooth", "wifi"]) {
+        const connected = (k === "bluetooth" && sim.phone) || (k === "lte" && sim.lte?.state === "connected");
+        const c = dataObject("Toybox.System.ConnectionInfo", { state: connected ? CONNECTION_STATE_CONNECTED : CONNECTION_STATE_NOT_CONNECTED });
         const kid = vm.idOf(k);
         if (kid >= 0) conn.put(vm.sym(kid), c);
       }
-      set("connectionInfo", conn);
-      set("connectionAvailable", sim.phone !== null || sim.lte?.state === "connected");
-      set("uniqueIdentifier", "monkeyjump-0000");
-      set("alarmCount", 0);
-      set("notificationCount", sim.watch.notifications);
-      return o;
+      values.connectionInfo = conn;
+      values.connectionAvailable = sim.phone !== null || sim.lte?.state === "connected";
+      values.uniqueIdentifier = "monkeyjump-0000";
+      values.alarmCount = 0;
+      values.firstDayOfWeek = SUNDAY;
+      values.isGlanceModeEnabled = true;
+      values.notificationCount = sim.watch.notifications;
+      return dataObject("Toybox.System.DeviceSettings", values);
     },
     getSystemStats: (vm) => {
-      const o = vm.newObject(vm.nativeClass("Toybox.System.Stats"));
-      const set = (k: string, v: Value) => {
-        const id = vm.idOf(k);
-        if (id >= 0) vm.setMember(o, id, v);
-      };
+      const values: Record<string, Value> = {};
       const total = sim.memoryLimit(), used = sim.memoryUsed();
       sim.leakCheckDue = true;
-      set("totalMemory", total);
-      set("usedMemory", used);
-      set("freeMemory", total - used);
-      set("battery", F(sim.watch.battery));
-      set("batteryInDays", F(sim.watch.batteryInDays));
-      set("charging", sim.watch.charging);
-      set("solarIntensity", null);
-      return o;
+      values.totalMemory = total;
+      values.usedMemory = used;
+      values.freeMemory = total - used;
+      values.battery = F(sim.watch.battery);
+      values.batteryInDays = F(sim.watch.batteryInDays);
+      values.charging = sim.watch.charging;
+      values.solarIntensity = null;
+      return dataObject("Toybox.System.Stats", values);
     },
     exit: () => sim.exitApp("System.exit()"),
-    exitTo: () => {
+    exitTo: (vm, _self, a) => {
+      if (!vm.isA(A(a, 0), Intent)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Expected an object of type System.Intent");
       sim.schedule(sim.now(), "exit", () => sim.stopApp());
       return null;
     },
-    isAppInstalled: () => {
+    isAppInstalled: (vm, _self, a) => {
+      if (!/^[\w-]+:\/\/./.test(vm.str(A(a, 0)))) vm.throwException("Toybox.Lang.InvalidValueException", "Invalid URI format provided");
       stubWarning(sim, "Toybox.System.isAppInstalled");
       return false;
     },
     error: (vm, _self, a) => {
-      throw new VmError("System Error", vm.str(A(a, 0)));
+      throw new VmError("System.error()", vm.str(A(a, 0)));
     },
     getDisplayMode: () => displayModeValue(sim.watch.display),
   });
 
   const M = vm.nativeModule("Toybox.Math");
-  const sampleVariance = (vm: VM, a: Value[]) => {
-    const xs = (A(a, 0) as Value[]).map((v) => toNum(v));
-    if (xs.length < 2) return vm.throwException("Toybox.Lang.InvalidValueException", "need at least two samples");
+  const sampleVariance = (vm: VM, a: Value[], what: string) => {
+    const xs = (A(a, 0) as Value[]).map(asDouble);
+    if (xs.length < 2) return vm.throwException("Toybox.Lang.InvalidValueException", `At least two elements required for '${what}'`);
     const m = A(a, 1) === null ? xs.reduce((p, q) => p + q, 0) / xs.length : N(a, 1);
     return xs.reduce((p, q) => p + (q - m) * (q - m), 0) / (xs.length - 1);
   };
@@ -197,6 +206,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   const numeric = (vm: VM, v: Value): number => {
     if (typeof v === "number" || v instanceof MFloat || v instanceof MDouble || v instanceof MLong) return toNum(v);
     return vm.throwException("Toybox.Lang.UnexpectedTypeException", `Expected a Number, Float, Long or Double, given ${vm.str(v)}`);
+  };
+  const asDouble = (v: Value): number => {
+    if (v === null || isStr(v)) throw new VmError("Invalid Value", "Cannot convert object to Double");
+    return toNum(v);
   };
   const modeKey = (v: Value): unknown => MDict.keyOf(v);
   const random = sim.keep({ seed: randomSeed });
@@ -224,10 +237,12 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     mode: (vm, _s, a) => {
       const counts = new Map<unknown, { v: Value; n: number }>();
       for (const v of A(a, 0) as Value[]) {
+        if (v === null) throw new VmError("Unexpected Type Error", "Math.mode of null");
         const c = counts.get(modeKey(v));
         if (c) c.n++;
         else counts.set(modeKey(v), { v, n: 1 });
       }
+      if (!counts.size) vm.throwException("Toybox.Lang.InvalidValueException", "At least one element required for 'mode'");
       const top = Math.max(0, ...[...counts.values()].map((c) => c.n));
       const winners = [...counts.values()].filter((c) => c.n === top);
       if (winners.length !== 1) vm.throwException("Toybox.Lang.InvalidValueException", "Found multiple equally common values for 'mode'");
@@ -239,12 +254,12 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       return null;
     },
     mean: (vm, _s, a) => {
-      const xs = (A(a, 0) as Value[]).map((v) => toNum(v));
-      if (!xs.length) return vm.throwException("Toybox.Lang.InvalidValueException", "mean of an empty array");
+      const xs = (A(a, 0) as Value[]).map(asDouble);
+      if (!xs.length) return vm.throwException("Toybox.Lang.InvalidValueException", "At least one element required for 'mean'");
       return new MDouble(xs.reduce((p, q) => p + q, 0) / xs.length);
     },
-    variance: (vm, _s, a) => new MDouble(sampleVariance(vm, a)),
-    stdev: (vm, _s, a) => new MDouble(Math.sqrt(sampleVariance(vm, a))),
+    variance: (vm, _s, a) => new MDouble(sampleVariance(vm, a, "variance")),
+    stdev: (vm, _s, a) => new MDouble(Math.sqrt(sampleVariance(vm, a, "stdev"))),
   });
 
   const Timer = vm.nativeClass("Toybox.Timer.Timer");
@@ -256,6 +271,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     start: (vm, self, a) => {
       const o = self as MObj;
       const ms = N(a, 1);
+      if (A(a, 0) === null) throw new VmError("Unexpected Type Error", "Timer.start needs a callback Method");
       if (ms < sim.profile.minTimerMs) {
         sim.warn("timer", `Timer.start(${ms} ms) at ${vm.where()}: the watch's fastest timer is ${sim.profile.minTimerMs} ms; clamped`);
       }
@@ -291,30 +307,47 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   vm.defFns(T, {
     now: (vm) => moment(vm, Math.floor(sim.epochS + sim.nowMs() / 1000)),
     today: (vm) => moment(vm, todayS()),
+    getCurrentTime: (vm, _self, a) => {
+      const options = A(a, 0);
+      if (options instanceof MDict && options.get(vm.sym(vm.idOf("currentTimeType"))) === null) vm.typeMismatch("Number/Float/Boolean/Long/Double", null);
+      return moment(vm, Math.floor(sim.epochS + sim.nowMs() / 1000));
+    },
   });
   const Moment = vm.nativeClass("Toybox.Time.Moment");
   const Dur = vm.nativeClass("Toybox.Time.Duration");
+  const wrongTime = (wanted: string) => new VmError("System.error()", `Expected ${wanted}`);
+  const isMoment = (v: Value) => vm.isA(v, Moment) || vm.isA(v, vm.nativeClass("Toybox.Time.LocalMoment"));
   for (const C of [Moment, Dur]) {
+    const sameKind = (v: Value): Value => {
+      if (C === Moment ? !isMoment(v) : !vm.isA(v, Dur)) throw wrongTime(C === Moment ? "a Moment object" : "a Duration");
+      return v;
+    };
     vm.defFns(C, {
       initialize: (_vm, self, a) => {
         (self as MObj).nat = { v: A(a, 0) };
         return null;
       },
       value: (_vm, self) => secondsOf(self),
-      add: (vm, self, a) => (C === Moment ? moment : duration)(vm, vm.arith(OP.ADD, secondsOf(self), secondsOf(A(a, 0)))),
+      add: (vm, self, a) => {
+        const by = A(a, 0);
+        if (C === Moment ? !vm.isA(by, Dur) : !isMoment(by) && !vm.isA(by, Dur)) throw wrongTime(C === Moment ? "a Duration object" : "either a Moment or Duration");
+        return (C === Moment || isMoment(by) ? moment : duration)(vm, vm.arith(OP.ADD, secondsOf(self), secondsOf(by)));
+      },
       subtract: (vm, self, a) => {
         const o = A(a, 0) as MObj;
+        if (C === Dur) sameKind(o);
+        else if (!isMoment(o) && !vm.isA(o, Dur)) throw wrongTime("a Moment or Duration object");
         const d = vm.arith(OP.SUB, secondsOf(self), secondsOf(o));
-        if (C === Moment && o.cls !== Moment) return moment(vm, d);
+        if (C === Moment && !isMoment(o)) return moment(vm, d);
         return duration(vm, toNum(d) < 0 ? vm.arith(OP.SUB, 0, d) : d);
       },
-      compare: (vm, self, a) => vm.arith(OP.SUB, secondsOf(self), secondsOf(A(a, 0))),
-      greaterThan: (_vm, self, a) => toNum(secondsOf(self)) > toNum(secondsOf(A(a, 0))),
-      lessThan: (_vm, self, a) => toNum(secondsOf(self)) < toNum(secondsOf(A(a, 0))),
+      compare: (vm, self, a) => vm.arith(OP.SUB, secondsOf(self), secondsOf(sameKind(A(a, 0)))),
+      greaterThan: (_vm, self, a) => toNum(secondsOf(self)) > toNum(secondsOf(sameKind(A(a, 0)))),
+      lessThan: (_vm, self, a) => toNum(secondsOf(self)) < toNum(secondsOf(sameKind(A(a, 0)))),
     });
   }
   const scaled = (vm: VM, op: number, self: Value, by: Value) => {
-    if (typeof by !== "number" && !(by instanceof MFloat)) throw new VmError("System.error()", "a Duration is multiplied and divided by a Number or Float only");
+    if (typeof by !== "number" && !(by instanceof MFloat)) throw new VmError("System.error()", "Expected either a Number or Float");
     return duration(vm, Math.trunc(toNum(vm.arith(op, secondsOf(self), by))) | 0);
   };
   vm.defFns(Dur, {
@@ -329,23 +362,19 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     const nat = (A(a, 0) as MObj).nat as { v: Value; off?: number };
     const at = unsigned32(nat.v);
     const d = new Date(unsigned32(at + (nat.off ?? (local ? zoneOffsetS(sim.watch.timezone, at) : 0))) * 1000);
-    const o = vm.newObject(vm.nativeClass("Toybox.Time.Gregorian.Info"));
-    const set = (k: string, v: Value) => {
-      const id = vm.idOf(k);
-      if (id >= 0) vm.setMember(o, id, v);
-    };
-    set("year", d.getUTCFullYear());
-    set("month", medium ? MONTHS[d.getUTCMonth()]! : d.getUTCMonth() + 1);
-    set("day", d.getUTCDate());
-    set("day_of_week", medium ? DAYS[d.getUTCDay()]! : d.getUTCDay() + 1);
-    set("hour", d.getUTCHours());
-    set("min", d.getUTCMinutes());
-    set("sec", d.getUTCSeconds());
-    return o;
+    const values: Record<string, Value> = {};
+    values.year = d.getUTCFullYear();
+    values.month = medium ? MONTHS[d.getUTCMonth()]! : d.getUTCMonth() + 1;
+    values.day = d.getUTCDate();
+    values.day_of_week = medium ? DAYS[d.getUTCDay()]! : d.getUTCDay() + 1;
+    values.hour = d.getUTCHours();
+    values.min = d.getUTCMinutes();
+    values.sec = d.getUTCSeconds();
+    return dataObject("Toybox.Time.Gregorian.Info", values);
   };
   vm.defFns(Greg, {
-    info: (vm, _s, a) => info(vm, a, N(a, 1) !== 0, true),
-    utcInfo: (vm, _s, a) => info(vm, a, N(a, 1) !== 0, false),
+    info: (vm, _s, a) => info(vm, a, [1, 2].includes(N(a, 1)), true),
+    utcInfo: (vm, _s, a) => info(vm, a, [1, 2].includes(N(a, 1)), false),
     duration: (vm, _s, a) => {
       const o = A(a, 0) as MDict;
       let total: Value = 0;
@@ -370,13 +399,14 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       const today = new Date(todayS() * 1000);
       const given = (name: string, otherwise: number) => {
         const v = o.get(vm.sym(vm.idOf(name)));
+        if (v instanceof MSym) return vm.typeMismatch("Number/Float/Boolean/Long/Double", null);
         return v === null ? otherwise : Math.trunc(toNum(v));
       };
       const month = given("month", today.getUTCMonth() + 1) - 1;
       const hour = given("hour", today.getUTCHours()), minute = given("minute", today.getUTCMinutes()), second = given("second", today.getUTCSeconds());
       const at = new Date(Date.UTC(given("year", today.getUTCFullYear()), month, given("day", today.getUTCDate()), hour, minute, second));
       const isTime = hour >= 0 && hour < 24 && minute >= 0 && minute < 60 && second >= 0 && second < 60;
-      if (!isTime || at.getUTCMonth() !== month || at.getUTCFullYear() < 1970) throw new VmError("Invalid Value", `Gregorian.moment: no such date or time, ${vm.str(o)}`);
+      if (!isTime || at.getUTCMonth() !== month || at.getUTCFullYear() < 1970 || at.getUTCFullYear() > LAST_YEAR) throw new VmError("Invalid Value", `Gregorian.moment: no such date or time, ${vm.str(o)}`);
       return moment(vm, (at.getTime() / 1000) | 0);
     },
   });
@@ -411,20 +441,26 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   });
 
   const Att = vm.nativeModule("Toybox.Attention");
+  const VibeProfile = vm.nativeClass("Toybox.Attention.VibeProfile"), MOST_VIBE_PROFILES = 8;
   const tones = sim.keep({ heard: false });
   const onOffMs = (profiles: Value) => {
     const pattern: number[] = [];
     for (const p of Array.isArray(profiles) ? profiles : []) {
-      const { a: duty, b: length } = ((p as MObj).nat ?? {}) as { a?: Value; b?: Value }, off = Number(duty) > 0 ? 0 : 1;
-      if (pattern.length % 2 === off) pattern.push(Number(length) || 0);
-      else if (pattern.length) pattern[pattern.length - 1]! += Number(length) || 0;
-      else pattern.push(0, Number(length) || 0);
+      const field = (name: string) => toNum(vm.getMember(p, vm.idOf(name)) ?? 0), length = field("length"), off = field("dutyCycle") > 0 ? 0 : 1;
+      if (pattern.length % 2 === off) pattern.push(length);
+      else if (pattern.length) pattern[pattern.length - 1]! += length;
+      else pattern.push(0, length);
     }
     return pattern;
   };
   vm.defFns(Att, {
     playTone: (vm, _s, a) => {
       const t = A(a, 0);
+      if (t instanceof MDict) {
+        const profiles = t.get(vm.sym(vm.idOf("toneProfile")));
+        if (!Array.isArray(profiles)) return vm.typeMismatch("Array", profiles);
+        if (!profiles.length) throw new VmError("Invalid Value", "playTone: an empty :toneProfile");
+      }
       const muted = deviceSettings(sim).tones === false;
       const audible = tones.heard ? (t instanceof MDict ? "Attention.playTone.audibleProfile" : "Attention.playTone.audible") : "Attention.playTone.audibleFirst";
       const key = muted ? "Attention.playTone" : audible;
@@ -434,26 +470,37 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       sim.note(`[tone] ${t instanceof MDict ? "profile" : vm.str(t)}${muted ? " (silent: the watch's tones setting is off)" : ""}`);
       return null;
     },
-    vibrate: (_vm, _s, a) => {
+    vibrate: (vm, _s, a) => {
+      const profiles = A(a, 0);
+      if (!Array.isArray(profiles)) return vm.typeMismatch("Array", profiles);
+      if (!profiles.every((p) => p instanceof MObj && p.cls.isSubclassOf(VibeProfile))) vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Expected an object of type Attention.VibeProfile");
+      if (profiles.length > MOST_VIBE_PROFILES) throw new VmError("Too Many Arguments Error", `vibrate takes ${MOST_VIBE_PROFILES} VibeProfiles at most, given ${profiles.length}`);
       sim.charge("Attention.vibrate", sim.cost("Attention.vibrate"));
       sim.onVibrate?.(onOffMs(A(a, 0)));
       return null;
     },
-    backlight: (_vm, _s, a) => {
-      sim.backlightOn = A(a, 0) !== false;
+    backlight: (vm, _s, a) => {
+      const level = A(a, 0);
+      if (typeof level !== "boolean" && !(level instanceof MFloat)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Expected an object of type Lang.Boolean or Lang.Float");
+      if (level instanceof MFloat && !(level.v >= 0 && level.v <= 1)) vm.throwException("Toybox.Lang.InvalidOptionsException", "brightness level (float) must be between 0.0 and 1.0");
+      sim.backlightOn = level !== false;
       return null;
     },
   });
-  for (const n of ["ToneProfile", "VibeProfile"]) {
-    vm.defFns(vm.nativeClass("Toybox.Attention." + n), {
-      initialize: (_vm, self, a) => {
-        (self as MObj).nat = { a: A(a, 0), b: A(a, 1) };
-        return null;
-      },
+  for (const [profile, fields] of [[vm.nativeClass("Toybox.Attention.ToneProfile"), ["frequency", "duration"]], [VibeProfile, ["dutyCycle", "length"]]] as const) {
+    vm.defNative(profile, "initialize", (vm, self, a) => {
+      fields.forEach((name, i) => vm.setMember(self, vm.idOf(name), A(a, i)));
+      return null;
     });
   }
 
   const S = vm.nativeModule("Toybox.Sensor");
+  const sensorTypes = Object.entries(sim.api.scopes["Toybox.Sensor"] ?? {}).filter(([name, m]) => /^SENSOR_(?!TECHNOLOGY)/.test(name) && m.value !== undefined);
+  const onboardSensors = sensorTypes.filter(([name]) => name.startsWith("SENSOR_ONBOARD_")).map(([, m]) => m.value!);
+  const knownSensorType = (v: Value): number => {
+    if (typeof v !== "number" || !sensorTypes.some(([, m]) => m.value === v)) return vm.throwException("Toybox.Lang.UnexpectedTypeException", "Expected valid sensor type value, Sensor.SENSOR_*");
+    return v;
+  };
   const sensorEvents = sim.keep({ run: 0 });
   sim.defineEvent("sensor event", ({ run, at, listener }: { run: number; at: number; listener: Value }) => {
     if (run !== sensorEvents.run) return;
@@ -462,24 +509,20 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     sim.scheduleKind("sensor event", next, "sensor event", { run, at: next, listener }, listener);
   });
   const sensorInfo = (vm: VM) => {
-    const o = vm.newObject(vm.nativeClass("Toybox.Sensor.Info"));
-    const set = (k: string, v: Value) => {
-      const id = vm.idOf(k);
-      if (id >= 0) vm.setMember(o, id, v);
-    };
+    const values: Record<string, Value> = {};
     const acc = sim.accelAt(sim.now());
-    set("accel", [acc[0], acc[1], acc[2]]);
-    set("mag", [...sim.sensor.mag]);
-    set("heading", F(sim.heading));
-    set("heartRate", sim.watch.heartRate);
-    set("altitude", F(sim.watch.altitude));
-    set("pressure", F(sim.watch.pressure));
-    set("temperature", F(sim.watch.temperature));
-    set("speed", F(sim.watch.speed));
-    set("cadence", null);
-    set("power", null);
-    set("oxygenSaturation", null);
-    return o;
+    values.accel = [acc[0], acc[1], acc[2]];
+    values.mag = [...sim.sensor.mag];
+    values.heading = F(sim.heading);
+    values.heartRate = sim.watch.heartRate;
+    values.altitude = F(sim.watch.altitude);
+    values.pressure = F(sim.watch.pressure);
+    values.temperature = F(sim.watch.temperature);
+    values.speed = F(sim.watch.speed);
+    values.cadence = null;
+    values.power = null;
+    values.oxygenSaturation = null;
+    return dataObject("Toybox.Sensor.Info", values);
   };
   vm.defFns(S, {
     getInfo: (vm) => {
@@ -488,8 +531,8 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       return sensorInfo(vm);
     },
     setEnabledSensors: (_vm, _s, a) => {
-      sim.sensor.enabled = ((A(a, 0) as Value[]) ?? []).map((v) => toNum(v));
-      return null;
+      sim.sensor.enabled = ((A(a, 0) as Value[]) ?? []).map(knownSensorType);
+      return sim.sensor.enabled.filter((type) => onboardSensors.includes(type));
     },
     enableSensorEvents: (vm, _s, a) => {
       sim.requirePermission("Sensor", "Sensor.enableSensorEvents");
@@ -498,8 +541,14 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       sim.scheduleKind("sensor event", sim.now(), "sensor event", { run, at: sim.now(), listener }, listener);
       return null;
     },
-    enableSensorType: () => true,
-    disableSensorType: () => null,
+    enableSensorType: (_vm, _s, a) => {
+      knownSensorType(A(a, 0));
+      return true;
+    },
+    disableSensorType: (_vm, _s, a) => {
+      knownSensorType(A(a, 0));
+      return true;
+    },
     registerSensorDataListener: (vm, _s, a) => {
       sim.requirePermission("Sensor", "Sensor.registerSensorDataListener");
       const o = A(a, 1) as MDict;
@@ -507,8 +556,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       const per = get("period");
       const period = per === null ? 1 : toNum(per);
       if (sim.sensor.listener) {
-        vm.throwException("Toybox.Lang.OperationNotAllowedException", "More than one instance of data listener not allowed");
+        vm.throwException("Toybox.Sensor.TooManySensorDataListenersException", "More than one instance of data listener not allowed");
       }
+      if (per === null) vm.throwException("Toybox.Lang.InvalidOptionsException", "Missing :period field in options");
+      if (period > LONGEST_LISTENER_PERIOD_S || (typeof per === "number" && per < 0)) vm.throwException("Toybox.Lang.InvalidOptionsException", `Maximum supported period is ${LONGEST_LISTENER_PERIOD_S} seconds`);
       if (period === 0) {
         if (!sim.profile.facts?.listenerPeriod0Delivers) {
           sim.warn("sensor", "registerSensorDataListener :period 0 is accepted but never calls back (Garmin simulator)");
@@ -524,15 +575,17 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
         sim.warn("sensor", `registerSensorDataListener :period ${period}s refused: the fenix 9 Pro only delivers batches once a second (measured)`);
         vm.throwException("Toybox.Lang.InvalidValueException", `period ${period} below ${sim.profile.sensor.minListenerPeriodS}s`);
       }
-      const accel = get("accelerometer");
+      if (typeof per !== "number") vm.throwException("Toybox.Lang.InvalidOptionsException", ":period must be a Number");
       let rate = 25;
-      if (accel instanceof MDict) {
-        const r = accel.get(vm.sym(vm.idOf("sampleRate")));
-        if (r !== null) rate = toNum(r);
-      }
-      for (const name of ["gyroscope", "magnetometer"]) {
+      for (const name of ["accelerometer", "gyroscope", "magnetometer"] as const) {
         const asked = get(name);
-        if (asked instanceof MDict && asked.get(vm.sym(vm.idOf("enabled"))) === true) sim.warn("sensor", `registerSensorDataListener :${name}: mj has no ${name}, so its data is null`);
+        if (!(asked instanceof MDict) || asked.get(vm.sym(vm.idOf("enabled"))) !== true) continue;
+        const wanted = asked.get(vm.sym(vm.idOf("sampleRate")));
+        if (wanted === null) return vm.throwException("Toybox.Lang.InvalidOptionsException", "Missing :sampleRate field in options");
+        const fastest = name === "accelerometer" ? sim.profile.sensor.maxAccelRate : MAX_RATE_HZ[name];
+        if (toNum(wanted) > fastest) vm.throwException("Toybox.Lang.InvalidOptionsException", `Maximum supported sample rate for ${name} is ${fastest} Hz`);
+        if (name === "accelerometer") rate = toNum(wanted);
+        else sim.warn("sensor", `registerSensorDataListener :${name}: mj has no ${name}, so its data is null`);
       }
       const hbi = get("heartBeatIntervals");
       const heartBeatIntervals = hbi instanceof MDict && hbi.get(vm.sym(vm.idOf("enabled"))) === true;
@@ -552,47 +605,45 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   vm.nativeClass("Toybox.Sensor.HeartRateData");
 
   const Act = vm.nativeModule("Toybox.Activity");
+  const workoutStep = (): Value => {
+    if (!sim.views.some(({ view }) => sim.isDataField(view))) vm.throwException("Toybox.Lang.OperationNotAllowedException", "This function is only allowed be called from a datafield");
+    return null;
+  };
   vm.defFns(Act, {
+    getCurrentWorkoutStep: () => workoutStep(),
+    getNextWorkoutStep: () => workoutStep(),
     getActivityInfo: (vm) => {
       sim.charge("Sensor.getInfo.noAccel", sim.cost("Sensor.getInfo.noAccel"));
-      const o = vm.newObject(vm.nativeClass("Toybox.Activity.Info"));
-      const set = (k: string, v: Value) => {
-        const id = vm.idOf(k);
-        if (id >= 0) vm.setMember(o, id, v);
-      };
+      const values: Record<string, Value> = {};
       const act = sim.activity;
       const timerState = act.state === "running" ? 3 : act.state === "paused" ? 2 : act.timerMs > 0 ? 1 : 0;
       const avgSpeed = act.timerMs > 0 ? act.distanceM / (act.timerMs / 1000) : 0;
-      set("currentHeading", F(sim.heading));
-      set("track", F(sim.heading));
-      set("currentHeartRate", sim.watch.heartRate);
-      set("elapsedTime", Math.floor(act.used ? act.elapsedMs : sim.nowMs()));
-      set("timerTime", Math.floor(act.timerMs));
-      set("timerState", timerState);
-      set("elapsedDistance", F(act.distanceM));
-      set("currentSpeed", F(sim.watch.speed));
-      set("averageSpeed", F(avgSpeed));
-      set("altitude", F(sim.watch.altitude));
-      set("ambientPressure", F(sim.watch.pressure));
-      set("currentCadence", act.cadence);
-      set("currentPower", act.power);
-      set("currentLocation", sim.watch.gps ? makeLocation(vm, ...sim.watch.location) : null);
-      return o;
+      values.currentHeading = F(sim.heading);
+      values.track = F(sim.heading);
+      values.currentHeartRate = sim.watch.heartRate;
+      values.elapsedTime = Math.floor(act.used ? act.elapsedMs : sim.nowMs());
+      values.timerTime = Math.floor(act.timerMs);
+      values.timerState = timerState;
+      values.elapsedDistance = F(act.distanceM);
+      values.currentSpeed = F(sim.watch.speed);
+      values.averageSpeed = F(avgSpeed);
+      values.altitude = F(sim.watch.altitude);
+      values.ambientPressure = F(sim.watch.pressure);
+      values.currentCadence = act.cadence;
+      values.currentPower = act.power;
+      values.currentLocation = sim.watch.gps ? makeLocation(vm, ...sim.watch.location) : null;
+      return dataObject("Toybox.Activity.Info", values);
     },
   });
 
   vm.defFns(Act, {
     getProfileInfo: (vm) => {
-      const o = vm.newObject(vm.nativeClass("Toybox.Activity.ProfileInfo"));
-      const set = (k: string, v: Value) => {
-        const id = vm.idOf(k);
-        if (id >= 0) vm.setMember(o, id, v);
-      };
-      set("sport", SPORT_RUNNING);
-      set("subSport", SUB_SPORT_GENERIC);
-      set("name", "Run");
-      set("uniqueIdentifier", new MLong(BigInt(RUN_PROFILE_ID)));
-      return o;
+      const values: Record<string, Value> = {};
+      values.sport = SPORT_RUNNING;
+      values.subSport = SUB_SPORT_GENERIC;
+      values.name = "Run";
+      values.uniqueIdentifier = new MLong(BigInt(RUN_PROFILE_ID));
+      return dataObject("Toybox.Activity.ProfileInfo", values);
     },
   });
 
@@ -605,8 +656,8 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   const sound = sim.keep({ stopping: null as typeof sim.audio.playing });
   const startSound = (vm: VM, res: Value, posMs: number) => {
     sim.requirePermission("AudioOutput", "Audio.Output.play");
-    if (res === null) vm.throwException("Toybox.Lang.UnexpectedTypeException", "Expected an object of type Toybox.Audio.AudioSource");
-    const r = res as MObj;
+    if (!(res instanceof MObj)) return vm.throwException("Toybox.Lang.InvalidValueException", "Expected an object of type Toybox.Audio.AudioSource");
+    const r = res;
     const midFile = posMs > 0;
     // The fenix 9 Pro's audio output goes cold after facts.audioColdAfterMs of
     // silence, and the next play pays Audio.play.first again (WristDoom's watch log).
@@ -700,7 +751,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       }
       return sim.audio.playing ? sim.audio.playing.fromMs + Math.floor((sim.now() - sim.audio.playing.startedAt) / 1000) : 0;
     },
-    getError: () => 0,
+    getError: () => null,
     registerStateChangeHandler: (_vm, _s, a) => {
       sim.requirePermission("AudioOutput", "Audio.Output.registerStateChangeHandler");
       sim.audio.handler = A(a, 0);
@@ -713,19 +764,15 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   const Pos = vm.nativeModule("Toybox.Position");
   const locationEvents = sim.keep({ run: 0 });
   const positionInfo = (vm: VM) => {
-    const o = vm.newObject(vm.nativeClass("Toybox.Position.Info"));
-    const set = (k: string, v: Value) => {
-      const id = vm.idOf(k);
-      if (id >= 0) vm.setMember(o, id, v);
-    };
+    const values: Record<string, Value> = {};
     const w = sim.watch;
-    set("position", w.gps ? makeLocation(vm, ...w.location) : null);
-    set("altitude", w.gps ? F(w.altitude) : null);
-    set("speed", w.gps ? F(w.speed) : null);
-    set("when", w.gps ? makeMoment(vm, Math.floor(watchNowS(sim))) : null);
-    set("accuracy", w.gps ? QUALITY_GOOD : QUALITY_NOT_AVAILABLE);
-    set("heading", F(sim.heading));
-    return o;
+    values.position = w.gps ? makeLocation(vm, ...w.location) : null;
+    values.altitude = w.gps ? F(w.altitude) : null;
+    values.speed = w.gps ? F(w.speed) : null;
+    values.when = w.gps ? makeMoment(vm, Math.floor(watchNowS(sim))) : null;
+    values.accuracy = w.gps ? QUALITY_GOOD : QUALITY_NOT_AVAILABLE;
+    values.heading = F(sim.heading);
+    return dataObject("Toybox.Position.Info", values);
   };
   sim.defineEvent("position", (asked: { run: number; type: number; listener: Value }) => {
     const { run, type, listener } = asked;

@@ -263,6 +263,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       webmcp: o.page?.webmcp ?? !!o.debug,
       profile: { ...profile, fonts: system },
       api: withoutDeclarations(sim.api),
+      lackingApis: [...sim.lackingApis],
       apiSymbols: [...(isReleaseBuild(prg) ? harvestedApiSymbols() : []), ...apiSymbols(profile.id)],
       ciq: o.ciq,
       storage: o.storage,

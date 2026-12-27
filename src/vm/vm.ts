@@ -118,6 +118,8 @@ export interface SimHost {
   apiHas(scope: string, name: string): boolean;
   isAlive(v: Value): boolean;
   apiAllowed(scope: string, name: string): boolean;
+  isResource(id: number): boolean;
+  refuseModule(name: string): void;
   differs(key: string, text: string): void;
   warn(kind: string, text: string): void;
   charge(name: string, us: number): void;
@@ -329,6 +331,7 @@ export class VM {
 
   private refuse(v: MClass | MModule, what: string) {
     if (v.notLoadedIn) this.notLoaded(what);
+    if (v instanceof MModule && v.notForThisApp) throw new VmError("Permission Required", v.notForThisApp);
     if (v.unavailable) throw new VmError("Symbol Not Found Error", `${what}: ${v.unavailable}`);
   }
 
@@ -927,6 +930,7 @@ export class VM {
     }
     // An object made with `new Method(obj, :name)`.
     if (m instanceof MObj && m.nat?.bound instanceof MMethod) return this.callValue(m.nat.bound, args, selfDefault);
+    if (m instanceof MObj && m.nat?.missing) return this.callValue(this.getMember(m.nat.missing.target, m.nat.missing.name), args, selfDefault);
     throw new VmError("Unexpected Type Error", `not callable: ${describe(m)}`);
   }
 
@@ -1226,7 +1230,7 @@ export class VM {
               ops = 0;
               st.push(a.get(i, this));
               limit = this.remainingWatchdogOps();
-            } else st.push(this.aget(a, i, fr.fn, loc[0]!));
+            } else st.push(this.aget(a, i, loc[0]!));
             break;
           }
           case OP.SETINDEX:
@@ -1241,7 +1245,7 @@ export class VM {
               ops = 0;
               this.putInDict(a, i, v);
               limit = this.remainingWatchdogOps();
-            } else this.aput(a, i, v, fr.fn, loc[0]!);
+            } else this.aput(a, i, v, fr.fn);
             break;
           }
           case OP.GETLOCAL:
@@ -1729,7 +1733,7 @@ export class VM {
     if (i < 0 || i >= a.length) throw new VmError("Array Out Of Bounds Error", `index ${i}, size ${a.length}`);
   }
 
-  private aget(a: Value, i: Value, fn: Fn, self: Value): Value {
+  private aget(a: Value, i: Value, self: Value): Value {
     if (Array.isArray(a) || a instanceof Uint8Array) {
       this.checkIndex(a, i);
       return a[i]!;
@@ -1737,14 +1741,15 @@ export class VM {
     if (a instanceof MDict) return a.get(dictKey(i));
     if (hasMembersByIndex(a)) {
       if (!(i instanceof MSym)) this.typeMismatch("Symbol", i);
-      const v = this.isHiddenFrom(a, i.id, self) ? this.getMemberFrom(a, i.id, fn, self) : this.getMember(a, i.id);
+      const v = this.isHiddenFrom(a, i.id, self) ? this.memberUnderHidden(a, i.id, self) : this.member(a, i.id);
+      if (v === undefined) throw this.missingMemberError(a, i.name);
       if (v instanceof MMethod && !v.made) throw new VmError("Unexpected Type Error", `[:${i.name}] reads a function`);
       return v;
     }
     this.typeMismatch("Object/Array/Dictionary/ByteArray", a);
   }
 
-  private aput(a: Value, i: Value, v: Value, fn: Fn, self: Value) {
+  private aput(a: Value, i: Value, v: Value, fn: Fn) {
     if (Array.isArray(a)) {
       this.checkIndex(a, i);
       a[i] = v;
@@ -1756,7 +1761,9 @@ export class VM {
     } else if (a instanceof MDict) this.putInDict(a, i, v);
     else if (hasMembersByIndex(a)) {
       if (!(i instanceof MSym)) this.typeMismatch("Symbol", i);
-      this.setMemberFrom(a, i.id, v, fn, self);
+      if (this.member(a, i.id) === undefined) throw this.missingMemberError(a, i.name);
+      // Even a class's own code can't write its hidden fields this way, though it can read them.
+      this.setMemberFrom(a, i.id, v, fn, null);
     } else this.typeMismatch("Float/Object/Array/Dictionary", a);
   }
 
@@ -1766,6 +1773,7 @@ export class VM {
       const vc = this.classOf(v);
       if (vc && vc.isSubclassOf(c)) return true;
       if (c.path === "Toybox.Lang.Object" && v !== null) return true;
+      if (c.path === "Toybox.Lang.ResourceId" && typeof v === "number") return this.host?.isResource(v) ?? false;
       return false;
     }
     if (c instanceof MModule) return v === c;
@@ -1774,6 +1782,7 @@ export class VM {
 
   has(v: Value, sym: number): boolean {
     if (v instanceof MModule) {
+      if (v === this.toybox) this.host?.refuseModule(this.symName(sym));
       this.initModule(v);
       const m = v.members.get(sym);
       if (m instanceof MClass && m.standIn) return this.host?.apiHas?.(v.path, this.symName(sym)) ?? false;
@@ -1784,11 +1793,12 @@ export class VM {
     }
     if (v instanceof MStaticSelf) return false;
     if (v instanceof MClass) {
-      if (this.member(v, sym) !== undefined) return this.host?.apiAllowed?.(v.path, this.symName(sym)) ?? true;
+      if (this.member(v, sym) !== undefined) return !(v.native && v.hidden.has(sym)) && (this.host?.apiAllowed?.(v.path, this.symName(sym)) ?? true);
       return this.host?.apiHas?.(v.path, this.symName(sym)) ?? false;
     }
     if (v === null) return false;
-    const c = this.classOf(v);
+    let c = this.classOf(v);
+    for (; c && !c.native; c = c.parent) if (c.members.has(sym)) return true;
     if (this.member(v, sym) !== undefined) return c ? this.host?.apiAllowed?.(c.path, this.symName(sym)) ?? true : true;
     return c ? this.host?.apiHas?.(c.path, this.symName(sym)) ?? false : false;
   }
@@ -1915,12 +1925,13 @@ function typeTag(v: Value): [number, string] {
   if (v instanceof MClass) return [7, "Class definition"];
   if (v instanceof MSym) return [8, "Symbol"];
   if (typeof v === "boolean") return [9, "Boolean"];
-  if (v instanceof MModule) return [10, isToybox(v) ? "Primitive Module" : "Module"];
+  if (v instanceof MModule) return v.path.startsWith("Toybox") ? [10, "Primitive Module"] : [4, "Object"];
   if (v instanceof MDict) return [11, "Dictionary"];
   if (v instanceof MLong) return [14, "Long"];
   if (v instanceof MDouble) return [15, "Double"];
   if (v instanceof MChar) return [19, "Char"];
   if (v instanceof Uint8Array) return [20, "ByteArray"];
+  if (v instanceof MObj && v.cls.path === "Toybox.Lang.WeakReference") return [16, "Weak reference"];
   return [4, "Object"];
 }
 

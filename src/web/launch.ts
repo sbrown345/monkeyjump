@@ -16,7 +16,7 @@ export interface Visitor {
 
 export type Launch = (visitor: Visitor, beside?: Simulator) => Simulator;
 
-export const bundledApi = (info: AppInfo) => ({ api: info.api, apiSymbols: new Map(info.apiSymbols) });
+export const bundledApi = (info: AppInfo) => ({ api: info.api, lackingApis: info.lackingApis, apiSymbols: new Map(info.apiSymbols) });
 
 export const pageFontDir = () => join(ciqHome(), "Fonts");
 

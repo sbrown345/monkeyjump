@@ -886,17 +886,6 @@
       "note": "as touch.tap: 36 zones added about 4 ms to such a frame and 144 zones 9 to 11"
     }
   },
-  "fontPx": {
-    "0": 0,
-    "1": 0,
-    "2": 0,
-    "3": 0,
-    "4": 0,
-    "5": 0,
-    "6": 0,
-    "7": 0,
-    "8": 0
-  },
   "limits": {
     "minTimerMs": 50,
     "memoryTotal": 782008,

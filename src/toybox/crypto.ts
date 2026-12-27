@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, createECDH, createHash, createHmac, type Hash, type Hmac } from "node:crypto";
 import type { Simulator } from "../sim/sim.ts";
-import type { VM } from "../vm/vm.ts";
+import { toNum, type VM } from "../vm/vm.ts";
 import { MDict, MObj, newBytes, type Value } from "../vm/values.ts";
 
 const HASHES: Record<number, string> = { 0: "sha1", 1: "sha256", 2: "md5" };
@@ -16,14 +16,18 @@ interface CipherNat { name: string; key: Uint8Array; iv: Uint8Array | null }
 export function installCryptography(vm: VM, sim: Simulator) {
   const C = "Toybox.Cryptography.";
   const opt = (o: Value, name: string): Value => (o instanceof MDict ? o.get(vm.sym(vm.idOf(name))) : null);
-  const bytes = (v: Value, what: string): Uint8Array => {
-    if (!(v instanceof Uint8Array)) vm.throwException("Toybox.Lang.UnexpectedTypeException", `${what} must be a ByteArray`);
-    return v;
-  };
+  const bytes = (v: Value): Uint8Array => (v instanceof Uint8Array ? v : vm.typeMismatch("ByteArray", v));
   const choice = <T>(table: Record<number, T>, v: Value, what: string): T => {
     const t = typeof v === "number" ? table[v] : undefined;
     if (t === undefined) vm.throwException("Toybox.Lang.InvalidOptionsException", `${what} ${String(v)} isn't one of Cryptography's`);
     return t;
+  };
+
+  const hashOf = (options: Value, keyed: boolean): string => {
+    const asked = opt(options, "algorithm");
+    if (asked === null) vm.throwException("Toybox.Lang.InvalidOptionsException", "Missing required :algorithm option.");
+    const algorithm = (keyed ? HMAC_HASHES : HASHES)[toNum(asked)];
+    return algorithm ?? vm.throwException("Toybox.Lang.InvalidOptionsException", keyed ? "Invalid :algorithm option value specified." : ":algorithm option is not a valid HASH_* enumeration.");
   };
 
   // Deterministic, like Math.rand, so a checkpoint or a replay sees the same
@@ -54,13 +58,13 @@ export function installCryptography(vm: VM, sim: Simulator) {
   vm.defFns(vm.nativeModule("Toybox.Cryptography"), {
     randomBytes: (_vm, _s, a) => {
       const n = typeof a[0] === "number" ? a[0] : -1;
-      if (n < 0) vm.throwException("Toybox.Lang.InvalidValueException", "randomBytes needs a size of 0 or more");
+      if (n < 0) vm.typeMismatch("ByteArray", null);
       sim.charge("Cryptography.randomBytes", sim.cost("Cryptography.randomBytes"));
       return newBytes(random(n));
     },
     createPublicKey: (_vm, _s, a) => {
       const curve = choice(CURVES, a[0] ?? null, "algorithm");
-      const b = bytes(a[1] ?? null, "bytes");
+      const b = bytes(a[1] ?? null);
       if (b.length !== curve.bytes * 2) vm.throwException("Toybox.Lang.InvalidValueException", `a ${curve.name} public key is ${curve.bytes * 2} bytes, not ${b.length}`);
       return makeKey(Uint8Array.from(b), curve, false);
     },
@@ -72,7 +76,7 @@ export function installCryptography(vm: VM, sim: Simulator) {
       const given = opt(a[0] ?? null, "privateKey");
       let priv: Uint8Array;
       if (given !== null) {
-        priv = Uint8Array.from(bytes(given, ":privateKey"));
+        priv = Uint8Array.from(bytes(given));
         if (priv.length !== curve.bytes) vm.throwException("Toybox.Lang.InvalidValueException", `a ${curve.name} private key is ${curve.bytes} bytes, not ${priv.length}`);
       } else {
         for (;;) {
@@ -128,15 +132,15 @@ export function installCryptography(vm: VM, sim: Simulator) {
   const hashLike = (path: string, keyed: boolean) => {
     vm.defFns(vm.nativeClass(C + path), {
       initialize: (_vm, self, a) => {
-        const algorithm = choice(keyed ? HMAC_HASHES : HASHES, opt(a[0] ?? null, "algorithm"), ":algorithm");
-        const key = keyed ? Uint8Array.from(bytes(opt(a[0] ?? null, "key"), ":key")) : null;
+        const algorithm = hashOf(a[0] ?? null, keyed);
+        const key = keyed ? Uint8Array.from(bytes(opt(a[0] ?? null, "key"))) : null;
         const nat: HashNat = { algorithm, key, h: createHash("md5") };
         nat.h = fresh(nat);
         (self as MObj).nat = nat;
         return null;
       },
       update: (_vm, self, a) => {
-        const m = bytes(a[0] ?? null, "message");
+        const m = bytes(a[0] ?? null);
         ((self as MObj).nat as HashNat).h.update(m);
         sim.charge(`Cryptography.${path}.update`, sim.cost(`Cryptography.${path}.update`, { bytes: m.length }));
         return null;
@@ -157,20 +161,20 @@ export function installCryptography(vm: VM, sim: Simulator) {
       const o = a[0] ?? null;
       const bits = choice(CIPHER_BITS, opt(o, "algorithm"), ":algorithm");
       const mode = choice(MODES, opt(o, "mode"), ":mode");
-      const key = Uint8Array.from(bytes(opt(o, "key"), ":key"));
-      if (key.length * 8 !== bits) vm.throwException("Toybox.Lang.InvalidOptionsException", `an AES-${bits} key is ${bits / 8} bytes, not ${key.length}`);
-      const iv = mode === "cbc" ? Uint8Array.from(bytes(opt(o, "iv"), ":iv")) : null;
+      const key = Uint8Array.from(bytes(opt(o, "key")));
+      if (key.length * 8 !== bits) vm.throwException("Toybox.Lang.InvalidOptionsException", "Invalid length of :key for requested cipher.");
+      const iv = mode === "cbc" ? Uint8Array.from(bytes(opt(o, "iv"))) : null;
       if (iv && iv.length !== BLOCK) vm.throwException("Toybox.Lang.InvalidOptionsException", `the :iv is ${BLOCK} bytes, not ${iv.length}`);
       const nat: CipherNat = { name: `aes-${bits}-${mode}`, key, iv };
       (self as MObj).nat = nat;
       return null;
     },
-    encrypt: (_vm, self, a) => run(self as MObj, bytes(a[0] ?? null, "plaintext"), true),
-    decrypt: (_vm, self, a) => run(self as MObj, bytes(a[0] ?? null, "ciphertext"), false),
+    encrypt: (_vm, self, a) => run(self as MObj, bytes(a[0] ?? null), true),
+    decrypt: (_vm, self, a) => run(self as MObj, bytes(a[0] ?? null), false),
   });
 
   function run(self: MObj, data: Uint8Array, encrypt: boolean): Uint8Array {
-    if (data.length % BLOCK !== 0) vm.throwException(C + "InvalidBlockSizeException", `${data.length} bytes isn't a whole number of ${BLOCK}-byte blocks`);
+    if (data.length % BLOCK !== 0) vm.throwException(C + "InvalidBlockSizeException", "Invalid block size provided");
     const nat = self.nat as CipherNat;
     const c = encrypt ? createCipheriv(nat.name, nat.key, nat.iv) : createDecipheriv(nat.name, nat.key, nat.iv);
     c.setAutoPadding(false);

@@ -22,13 +22,13 @@ test("a malformed duration is refused, not turned into NaN", () => {
 });
 
 test("a firmware refit lists the numbers it didn't re-measure under the firmware they came from, and a later run clears them", () => {
-  const prev = { measuredOn: { firmware: "6.74", ciq: "5.2.0" }, fontPx: { 0: 10 }, limits: { minTimerMs: 50 } };
-  const fresh = { fontPx: {}, limits: { minTimerMs: 50 } };
+  const prev = { measuredOn: { firmware: "6.74", ciq: "5.2.0" }, limits: { minTimerMs: 50, maxTimers: 3 } };
+  const fresh = { limits: { minTimerMs: 50 } };
   const olderFirmware = carriedOver(prev, fresh, true);
-  expect(olderFirmware).toEqual({ "6.74": { fontPx: ["0"] } });
+  expect(olderFirmware).toEqual({ "6.74": { limits: ["maxTimers"] } });
   const next = { ...prev, measuredOn: { firmware: "7.22", ciq: "6.0.3" }, olderFirmware };
-  expect(carriedOver(next, { ...fresh, limits: {} }, true)).toEqual({ "6.74": { fontPx: ["0"] }, "7.22": { limits: ["minTimerMs"] } });
-  expect(carriedOver(next, { ...fresh, fontPx: { 0: 11 } }, false)).toBeUndefined();
+  expect(carriedOver(next, { limits: {} }, true)).toEqual({ "6.74": { limits: ["maxTimers"] }, "7.22": { limits: ["minTimerMs"] } });
+  expect(carriedOver(next, { limits: { ...fresh.limits, maxTimers: 4 } }, false)).toBeUndefined();
   expect(carriedOver(prev, fresh, false)).toBeUndefined();
 });
 

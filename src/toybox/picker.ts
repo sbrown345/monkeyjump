@@ -104,7 +104,7 @@ export function installPickerAndViewLoop(vm: VM, sim: Simulator) {
     initialize: () => null,
     getSize: () => 0,
     getView: () => {
-      throw new VmError("Symbol Not Found Error", "ViewLoopFactory.getView must be overridden");
+      throw new VmError("System.error()", "Not Implemented");
     },
   });
 }

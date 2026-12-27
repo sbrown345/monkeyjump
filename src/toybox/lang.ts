@@ -127,8 +127,8 @@ export function installLang(vm: VM) {
     method: (vm, self, a) => {
       const s = a[0];
       if (!(s instanceof MSym)) throw new VmError("Unexpected Type Error", "method() needs a Symbol");
-      const m = vm.getMember(self, s.id);
-      if (!(m instanceof MMethod)) throw new VmError("Symbol Not Found Error", `method :${s.name}`);
+      const m = vm.member(self, s.id);
+      if (!(m instanceof MMethod)) throw new VmError("Invalid Value", `method(:${s.name}): ${describe(self)} has no such function`);
       m.made = true;
       return m;
     },
@@ -143,6 +143,7 @@ export function installLang(vm: VM) {
       return w;
     },
   });
+  vm.nativeClass(L + "ResourceId");
   const Weak = vm.nativeClass(L + "WeakReference");
   vm.defFns(Weak, {
     get: (vm, self) => (weakAlive(vm, self as MObj) ? (self as MObj).nat?.weakly ?? self : null),
@@ -418,9 +419,8 @@ export function installLang(vm: VM) {
     initialize: (vm, self, a) => {
       const s = a[1];
       if (!(s instanceof MSym)) throw new VmError("Unexpected Type Error", "new Method needs (object, :symbol)");
-      const m = vm.getMember(a[0] ?? null, s.id);
-      if (!(m instanceof MMethod)) throw new VmError("Unexpected Type Error", `:${s.name} is not a method`);
-      (self as MObj).nat = { bound: m };
+      const target = a[0] ?? null, m = target === null ? undefined : vm.member(target, s.id);
+      (self as MObj).nat = m instanceof MMethod ? { bound: m } : { missing: { target, name: s.id } };
       return null;
     },
   });
@@ -713,7 +713,8 @@ function installStringUtil(vm: VM) {
     convertEncodedString: (vm, _self, a) => {
       const input = arg(a, 0), o = arg(a, 1);
       const opt = (k: string) => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
-      const from = toNum(opt("fromRepresentation") ?? REP_PLAIN), to = toNum(opt("toRepresentation") ?? REP_PLAIN);
+      if (opt("fromRepresentation") === null) vm.throwException("Toybox.Lang.InvalidOptionsException", "Missing required :fromRepresentation option.");
+      const from = toNum(opt("fromRepresentation")), to = toNum(opt("toRepresentation") ?? REP_PLAIN);
       if (from === REP_BYTES ? !(input instanceof Uint8Array) : !isStr(input)) vm.typeMismatch(from === REP_BYTES ? "ByteArray" : "String", input);
       if (from === to) vm.throwException("Toybox.Lang.InvalidOptionsException", ":toRepresentation option is not a valid REPRESENTATION_* enumeration.");
       const bytes = input instanceof Uint8Array ? input : decoded(vm, String(input), from, to);

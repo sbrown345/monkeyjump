@@ -2,9 +2,10 @@
 // widgets that read them run: ActivityMonitor, UserProfile, SensorHistory.
 // Each warns once so an agent knows the data is made up.
 
+import { dataObjects } from "./data-object.ts";
 import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { type VM } from "../vm/vm.ts";
+import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { MDict, MDouble, MFloat, MObj, type Value } from "../vm/values.ts";
 import { watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { makeMoment } from "./system.ts";
@@ -33,13 +34,14 @@ export const HEART_RATE_ZONES = [100, 120, 140, 160, 175, 190];
 
 const HISTORY = {
   heartRate: { base: 68, amp: 12, float: false },
-  stress: { base: 35, amp: 15, float: false },
-  bodyBattery: { base: 62, amp: 10, float: false },
+  stress: { base: 35, amp: 15, float: true },
+  bodyBattery: { base: 62, amp: 10, float: true },
   temperature: { base: 24, amp: 3, float: true },
   elevation: { base: 120, amp: 15, float: true },
   pressure: { base: 101200, amp: 300, float: true },
-  oxygenSaturation: { base: 96, amp: 2, float: false },
+  oxygenSaturation: { base: 96, amp: 2, float: true },
 };
+const WHOLE_EXTREMES = new Set<string>(["stress", "bodyBattery"]);
 export type HistoryName = keyof typeof HISTORY;
 export const HISTORY_NAMES = Object.keys(HISTORY) as HistoryName[];
 export const HISTORY_PERIOD_S = 120;
@@ -53,18 +55,18 @@ export function defaultHistory(): Record<HistoryName, number[]> {
 const ORDER_OLDEST_FIRST = 1;
 
 export function installDevice(vm: VM, sim: Simulator) {
-  const obj = (cls: string, fields: Record<string, Value>) => {
-    const o = vm.newObject(vm.nativeClass(cls));
-    for (const [k, v] of Object.entries(fields)) {
-      const id = vm.idOf(k);
-      if (id >= 0) o.f.set(id, v);
-    }
-    return o;
-  };
+  const obj = dataObjects(vm, sim);
   const dur = (secs: number) => {
     const o = vm.newObject(vm.nativeClass("Toybox.Time.Duration"));
     o.nat = { v: secs };
     return o;
+  };
+  const samplesIn = (period: Value, fn: string): number => {
+    if (period === null) return Infinity;
+    if (vm.isA(period, vm.nativeClass("Toybox.Time.Duration"))) return Math.max(0, Math.floor(toNum((period as MObj).nat.v) / HISTORY_PERIOD_S) + 1);
+    if (typeof period !== "number") return vm.typeMismatch("null/Number", period);
+    if (period < 0) throw new VmError("Invalid Value", `${fn}: a period of ${period}`);
+    return period;
   };
   const nowSecs = () => Math.floor(sim.epochS + sim.nowMs() / 1000);
   const once = sim.keep(new Set<string>());
@@ -75,6 +77,16 @@ export function installDevice(vm: VM, sim: Simulator) {
   };
 
   const AM = vm.nativeModule("Toybox.ActivityMonitor");
+  const HeartRateIterator = vm.nativeClass("Toybox.ActivityMonitor.HeartRateIterator");
+  const rates = (self: Value) => ((self as MObj).nat.samples as { data: number }[]).map((s) => s.data);
+  vm.defFns(HeartRateIterator, {
+    next: (vm, self) => {
+      const n = (self as MObj).nat, s = n.samples[n.i++];
+      return s ? obj("Toybox.ActivityMonitor.HeartRateSample", { heartRate: s.data, when: makeMoment(vm, s.when) }) : null;
+    },
+    getMax: (_vm, self) => (rates(self).length ? Math.max(...rates(self)) : null),
+    getMin: (_vm, self) => (rates(self).length ? Math.min(...rates(self)) : null),
+  });
   const amInfo = () =>
     obj("Toybox.ActivityMonitor.Info", {
       steps: sim.watch.steps,
@@ -103,6 +115,15 @@ export function installDevice(vm: VM, sim: Simulator) {
       made("ActivityMonitor.getInfo");
       return amInfo();
     },
+    getHeartRateHistory: (vm, _self, a) => {
+      made("ActivityMonitor.getHeartRateHistory");
+      const period = a[0] ?? null, now = nowSecs(), values = sim.watch.history.heartRate, count = samplesIn(period, "getHeartRateHistory");
+      const samples = values.slice(0, count).map((v, i) => ({ when: now - i * HISTORY_PERIOD_S, data: Math.round(v) }));
+      if (a[1] !== true) samples.reverse();
+      const it = vm.newObject(HeartRateIterator);
+      it.nat = { samples, i: 0 };
+      return it;
+    },
     getHistory: () => {
       made("ActivityMonitor.getHistory");
       const day = 86400;
@@ -115,6 +136,7 @@ export function installDevice(vm: VM, sim: Simulator) {
           distance: 600000 + i * 9000,
           floorsClimbed: 5 + (i % 4),
           floorsDescended: 4 + (i % 3),
+          floorsClimbedGoal: 10,
           activeMinutes: obj("Toybox.ActivityMonitor.ActiveMinutes", { total: 30 + i, moderate: 20, vigorous: 5 }),
         }),
       );
@@ -134,13 +156,19 @@ export function installDevice(vm: VM, sim: Simulator) {
       };
       return obj("Toybox.UserProfile.Profile", { ...fields, sleepTime: dur(sleepTime!), wakeTime: dur(wakeTime!), upcomingSleepTime: upcoming(sleepTime!), upcomingWakeTime: upcoming(wakeTime!) });
     },
-    getHeartRateZones: () => [...sim.watch.heartRateZones],
+    getHeartRateZones: (_vm, _self, a) => {
+      const sport = toNum(a[0] ?? 0);
+      if (!Object.entries(sim.api.scopes["Toybox.UserProfile"] ?? {}).some(([name, m]) => name.startsWith("HR_ZONE_SPORT_") && m.value === sport)) throw new VmError("Invalid Value", `getHeartRateZones(${sport}): not one of UserProfile.HR_ZONE_SPORT_*`);
+      return [...sim.watch.heartRateZones];
+    },
     getCurrentSport: () => sim.watch.profile.currentSport!,
     getUserActivityHistory: () => {
       stubWarning(sim, "Toybox.UserProfile.getUserActivityHistory");
-      return null;
+      return vm.newObject(vm.nativeClass("Toybox.UserProfile.UserActivityHistoryIterator"));
     },
   });
+
+  vm.defFns(vm.nativeClass("Toybox.UserProfile.UserActivityHistoryIterator"), { next: () => null });
 
   const SH = vm.nativeModule("Toybox.SensorHistory");
   const series = (name: HistoryName) => (_vm: VM, _self: Value, a: Value[]) => {
@@ -150,14 +178,14 @@ export function installDevice(vm: VM, sim: Simulator) {
     const get = (k: string) => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
     const values = sim.watch.history[name];
     const period = get("period");
-    const asked = typeof period === "number" ? period : period instanceof MObj ? Math.floor(period.nat.v / HISTORY_PERIOD_S) + 1 : values.length;
-    const n = Math.max(0, Math.min(values.length, asked));
+    const wanted = samplesIn(period, fn);
+    const n = Math.min(values.length, wanted);
     const t = nowSecs();
     const float = HISTORY[name].float;
     const samples = values.slice(0, n).map((v, i) => ({ when: t - i * HISTORY_PERIOD_S, data: float ? new MFloat(v) : Math.round(v) }));
     if (get("order") === ORDER_OLDEST_FIRST) samples.reverse();
     const it = vm.newObject(vm.nativeClass("Toybox.SensorHistory.SensorHistoryIterator"));
-    it.nat = { samples, i: 0, float };
+    it.nat = { samples, i: 0, wholeExtremes: WHOLE_EXTREMES.has(name) };
     return it;
   };
   vm.defFns(SH, Object.fromEntries(HISTORY_NAMES.map((name) => [`get${name[0]!.toUpperCase()}${name.slice(1)}History`, series(name)])));
@@ -166,7 +194,8 @@ export function installDevice(vm: VM, sim: Simulator) {
   const pick = (self: Value, better: (a: number, b: number) => boolean) => {
     const s = (self as MObj).nat.samples as { data: Value }[];
     if (!s.length) return null;
-    return s.reduce((x, y) => (better(num(y.data), num(x.data)) ? y : x)).data;
+    const extreme = s.reduce((x, y) => (better(num(y.data), num(x.data)) ? y : x)).data;
+    return (self as MObj).nat.wholeExtremes ? Math.round(num(extreme)) : extreme;
   };
   vm.defFns(It, {
     next: (vm, self) => {

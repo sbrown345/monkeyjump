@@ -1,4 +1,5 @@
 import type { Simulator } from "../sim/sim.ts";
+import { dataObjects } from "./data-object.ts";
 import { toNum, type VM } from "../vm/vm.ts";
 import { f32, MFloat, MObj, type Value } from "../vm/values.ts";
 import { locationDegrees, makeLocation } from "./position.ts";
@@ -75,14 +76,9 @@ const FLOATS = new Set(["temperature", "feelsLikeTemperature", "highTemperature"
 export function installWeather(vm: VM, sim: Simulator) {
   const W = vm.nativeModule("Toybox.Weather");
   const nowS = () => Math.floor(sim.epochS + sim.nowMs() / 1000);
-  const fill = (cls: string, fields: Record<string, number | Value>) => {
-    const o = vm.newObject(vm.nativeClass("Toybox.Weather." + cls));
-    for (const [k, v] of Object.entries(fields)) {
-      const id = vm.idOf(k);
-      if (id >= 0) vm.setMember(o, id, typeof v === "number" && FLOATS.has(k) ? F(v) : v);
-    }
-    return o;
-  };
+  const dataObject = dataObjects(vm, sim);
+  const fill = (cls: string, fields: Record<string, number | Value>) =>
+    dataObject(`Toybox.Weather.${cls}`, Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, typeof v === "number" && FLOATS.has(k) ? F(v) : v])));
   const sun = (rise: boolean) => (_vm: VM, _self: Value, a: Value[]) => {
     const [lat, lon] = locationDegrees(a[0] ?? null);
     const t = sunEventUtc(lat, lon, toNum(((a[1] ?? null) as MObj).nat.v), rise);

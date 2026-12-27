@@ -65,11 +65,18 @@ export interface BitmapFontLike {
 }
 
 export const RESOURCE_FONT = "prg-font:";
+const FONT_UNITS_PER_PX = 64;
+
+export function emOfLineHeight(file: string, height: number): number {
+  const { unitsPerEm, tables: { hhea } } = loadTtf(file);
+  return (Math.trunc(height) * unitsPerEm) / (hhea.ascender - hhea.descender);
+}
 
 export class Font {
   font: any = null;
   cft: BitmapFontLike | null = null;
   scale = 1;
+  private em = 1; // letters are drawn at a whole size, lines are as tall as the exact one
   antiAliased = false;
   ascent: number;
   descent: number;
@@ -88,13 +95,13 @@ export class Font {
       this.height = this.cft.height;
     } else {
       this.font = loadTtf(spec.file);
-      this.scale = spec.emPx / this.font.unitsPerEm;
-      const hhea = (this.font.tables as any).hhea;
-      const os2 = (this.font.tables as any).os2;
-      const asc = os2?.usWinAscent ?? hhea.ascender;
-      const desc = os2?.usWinDescent ?? -hhea.descender;
-      this.ascent = spec.ascent ?? Math.round(asc * this.scale);
-      this.descent = spec.descent ?? Math.round(desc * this.scale);
+      const { unitsPerEm, tables: { hhea } } = this.font;
+      const isStandIn = spec.ascent !== undefined;
+      this.em = isStandIn ? spec.emPx : Math.max(1, Math.round(spec.emPx));
+      this.scale = this.em / unitsPerEm;
+      const px = (units: number) => Math.round((units * spec.emPx) / unitsPerEm);
+      this.ascent = spec.ascent ?? px(hhea.ascender);
+      this.descent = spec.descent ?? px(hhea.ascender - hhea.descender) - this.ascent;
       this.height = this.ascent + this.descent;
     }
   }
@@ -111,8 +118,9 @@ export class Font {
     let g = this.glyphs.get(cp);
     if (g) return g;
     const og = this.font.charToGlyph(String.fromCodePoint(cp));
-    const adv = (og.advanceWidth ?? 0) * this.scale;
-    const path = og.getPath(0, 0, this.spec.emPx);
+    // The fenix 9 Pro gives every letter a whole-pixel width (9 fonts, facts.fonts).
+    const adv = Math.round(Math.round((og.advanceWidth ?? 0) * this.scale * FONT_UNITS_PER_PX) / FONT_UNITS_PER_PX);
+    const path = og.getPath(0, 0, this.em);
     const contours = flatten(path.commands);
     let mask: Canvas | null = null;
     let alpha: Uint8Array | null = null;
@@ -153,9 +161,10 @@ export class Font {
       for (const ch of text) w += this.cft.glyphWidth(ch.codePointAt(0)!);
       return w;
     }
-    let w = 0;
+    if (text === "") return 0;
+    let w = Math.max(0, -this.glyph(text.codePointAt(0)!).ox);
     for (const ch of text) w += this.glyph(ch.codePointAt(0)!).adv;
-    return Math.round(w);
+    return w;
   }
 
   draw(r: Raster, penX: number, topY: number, text: string, color: Argb) {

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { apiDeclaration, cmpVersion, loadApi, type ApiIndex, type ApiMember } from "./apimir.ts";
 import { STUBBED_APIS } from "./stubs.ts";
+import { deviceApi, label, lastSegment, type DeviceApi } from "./deviceapi.ts";
 import { instructionSize } from "../prg/disasm.ts";
 import { parsePrg, type Prg } from "../prg/reader.ts";
 import { ciqHome } from "../sim/profile.ts";
@@ -68,38 +69,6 @@ export function parseHasQuery(args: string[]): HasQuery {
   if (segments[0] !== "Toybox") scope = `Toybox.${scope}`;
   return { scope, member };
 }
-
-interface DeviceApi {
-  labels: Set<string>;
-  labelsByName: Map<string, string[]>;
-  functionsByParent: Map<string, Set<string>>;
-}
-
-// The device file names a function's parent by its last segment only
-// (parent="Info" for Activity.Info, Position.Info, ...).
-function readDeviceApi(deviceId: string): DeviceApi | null {
-  const file = join(ciqHome(), "Devices", deviceId, `${deviceId}.api.debug.xml`);
-  if (!existsSync(file)) return null;
-  const xml = readFileSync(file, "utf8");
-  const labels = new Set<string>();
-  const labelsByName = new Map<string, string[]>();
-  for (const m of xml.matchAll(/<dataEntry\b[^>]*\blabel="([^"]+)"[^>]*\bsymbolId="([^"]+)"/g)) {
-    labels.add(m[1]!);
-    const same = labelsByName.get(m[2]!) ?? [];
-    same.push(m[1]!.replace(/_/g, "."));
-    labelsByName.set(m[2]!, same);
-  }
-  const functionsByParent = new Map<string, Set<string>>();
-  for (const m of xml.matchAll(/<functionEntry\b[^>]*\bname="([^"]+)"[^>]*\bparent="([^"]+)"/g)) {
-    const names = functionsByParent.get(m[2]!) ?? new Set<string>();
-    names.add(m[1]!);
-    functionsByParent.set(m[2]!, names);
-  }
-  return { labels, labelsByName, functionsByParent };
-}
-
-const label = (path: string) => path.replace(/\./g, "_");
-const lastSegment = (path: string) => path.slice(path.lastIndexOf(".") + 1);
 
 function deviceFact(api: ApiIndex, dev: DeviceApi | null, q: HasQuery, declaredIn: string, kind: ApiMember["kind"]): DeviceFact {
   if (!dev) return { listed: "no-data" };
@@ -271,7 +240,7 @@ export function hasReport(q: HasQuery, opts: { device: string; ciq?: string }): 
   if (!existsSync(compilerJson)) throw new Error(`no SDK device ${opts.device} (no ${compilerJson})`);
   const api = loadApi();
   const sim = new Simulator(new Uint8Array(), { deviceId: opts.device, ciq: opts.ciq });
-  return evaluateHas(api, sim, readDeviceApi(opts.device), q);
+  return evaluateHas(api, sim, deviceApi(opts.device), q);
 }
 
 export interface AppHasItem {
@@ -348,7 +317,7 @@ export function hasAppReport(prgPath: string, opts: { device: string; ciq?: stri
   const prg = parsePrg(new Uint8Array(readFileSync(prgPath)));
   const api = loadApi();
   const sim = new Simulator(new Uint8Array(), { deviceId: opts.device, ciq: opts.ciq });
-  const devApi = readDeviceApi(opts.device);
+  const devApi = deviceApi(opts.device);
   const queries = scanPrgApis(prg, api).calls;
   const partial: AppHasItem[] = [];
   const missingInMj: AppHasItem[] = [];

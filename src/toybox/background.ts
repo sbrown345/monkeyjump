@@ -29,6 +29,12 @@ export function installBackground(vm: VM, sim: Simulator) {
       once.add(what);
       sim.warn("api", `Background.${what}: only temporal events run in the simulator (this registration is kept and never fires)`);
     }
+    registered.add(what);
+    return null;
+  };
+  const registered = sim.keep(new Set<string>());
+  const forget = (what: string) => () => {
+    registered.delete(what);
     return null;
   };
   const badTime = (why: string) => vm.throwException("Toybox.Background.InvalidBackgroundTimeException", why);
@@ -43,7 +49,7 @@ export function installBackground(vm: VM, sim: Simulator) {
       const now = sim.timeS();
       const earliest = sys.lastTemporalS === null ? now : sys.lastTemporalS + MIN_TEMPORAL_S;
       if (path === "Toybox.Time.Duration") {
-        if (secs < MIN_TEMPORAL_S) badTime(`a temporal event can't repeat more often than every 5 minutes (got ${secs} s)`);
+        if (secs < MIN_TEMPORAL_S) badTime("Background event period cannot be less than 5 minutes");
         sys.temporal = { everyS: secs };
         // Not in the SDK docs: developers report the first event of an interval comes as soon as the 5 minutes since the last one allow.
         sys.nextTemporalS = Math.max(now, earliest);
@@ -78,9 +84,11 @@ export function installBackground(vm: VM, sim: Simulator) {
     registerForStepsEvent: notRun("registerForStepsEvent"),
     registerForActivityCompletedEvent: notRun("registerForActivityCompletedEvent"),
     registerForPhoneAppMessageEvent: notRun("registerForPhoneAppMessageEvent"),
-    deleteSleepEvent: () => null,
+    getSleepEventRegistered: () => registered.has("registerForSleepEvent"),
+    getStepsEventRegistered: () => registered.has("registerForStepsEvent"),
+    deleteSleepEvent: forget("registerForSleepEvent"),
     deleteWakeEvent: () => null,
-    deleteStepsEvent: () => null,
+    deleteStepsEvent: forget("registerForStepsEvent"),
     deleteActivityCompletedEvent: () => null,
     deletePhoneAppMessageEvent: () => null,
     exit: (vm, _s, a) => {

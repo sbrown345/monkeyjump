@@ -1,6 +1,6 @@
 import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { toNum, type VM } from "../vm/vm.ts";
+import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { MDict, MObj, type Value } from "../vm/values.ts";
 
 const MSG_ID_RF_EVENT = 1;
@@ -21,10 +21,12 @@ const BURST_ERROR_RF_FAIL = 2;
 
 // ANT's own defaults (the ANT message protocol), not measured on a watch.
 const DEFAULT_PERIOD = 8192;
-const DEFAULT_FREQUENCY = 66;
+const DEFAULT_FREQUENCY = 10;
 const SEARCH_TIMEOUT_UNIT_US = 2_500_000;
-const DEFAULT_SEARCH_LOW = 2;
-const DEFAULT_SEARCH_HIGH = 10;
+const DEFAULT_SEARCH_LOW = 6;
+const DEFAULT_SEARCH_HIGH = 0;
+const DEFAULT_DEVICE_NUMBER = 123;
+const DEFAULT_DEVICE_TYPE = 1;
 const MISSES_BEFORE_SEARCH = 8;
 const PAYLOAD_BYTES = 8;
 
@@ -87,6 +89,8 @@ const bytesOf = (v: Value): number[] => {
   return Array.from({ length: PAYLOAD_BYTES }, (_, i) => (src[i] ?? 0) & 0xff);
 };
 
+const isWholePayload = (v: Value): boolean => (Array.isArray(v) || v instanceof Uint8Array) && v.length === PAYLOAD_BYTES;
+
 export function installAnt(vm: VM, sim: Simulator) {
   const A = "Toybox.Ant.";
   vm.nativeModule("Toybox.Ant");
@@ -104,7 +108,7 @@ export function installAnt(vm: VM, sim: Simulator) {
     if (id(k) >= 0) o.f.set(id(k), v);
   };
   const get = (o: Value, k: string): Value => (o instanceof MObj && id(k) >= 0 ? (o.f.get(id(k)) ?? null) : null);
-  const opt = (o: MDict, k: string, dflt: number) => {
+  const opt = <D extends number | null>(o: MDict, k: string, dflt: D): number | D => {
     const v = id(k) >= 0 ? o.get(vm.sym(id(k))) : null;
     return v === null || v === undefined ? dflt : toNum(v);
   };
@@ -243,7 +247,10 @@ export function installAnt(vm: VM, sim: Simulator) {
       return null;
     },
     getPayload: (_vm, self) => [...(((self as MObj).nat?.payload as number[]) ?? new Array(PAYLOAD_BYTES).fill(0))],
-    setPayload: (_vm, self, a) => (((self as MObj).nat = { payload: bytesOf(a[0] ?? null) }), null),
+    setPayload: (_vm, self, a) => {
+      if (isWholePayload(a[0] ?? null)) (self as MObj).nat = { payload: bytesOf(a[0]!) };
+      return null;
+    },
   });
   vm.defFns(Assignment, {
     initialize: (_vm, self, a) => {
@@ -259,14 +266,15 @@ export function installAnt(vm: VM, sim: Simulator) {
     initialize: (_vm, self, a) => {
       const o = a[0] instanceof MDict ? a[0] : new MDict();
       const d = self as MObj;
-      set(d, "deviceNumber", opt(o, "deviceNumber", 0));
-      set(d, "deviceType", opt(o, "deviceType", 0));
+      set(d, "deviceNumber", opt(o, "deviceNumber", DEFAULT_DEVICE_NUMBER));
+      set(d, "deviceType", opt(o, "deviceType", DEFAULT_DEVICE_TYPE));
       set(d, "transmissionType", opt(o, "transmissionType", 0));
       set(d, "messagePeriod", opt(o, "messagePeriod", DEFAULT_PERIOD));
       set(d, "radioFrequency", opt(o, "radioFrequency", DEFAULT_FREQUENCY));
       set(d, "searchTimeoutLowPriority", opt(o, "searchTimeoutLowPriority", DEFAULT_SEARCH_LOW));
       set(d, "searchTimeoutHighPriority", opt(o, "searchTimeoutHighPriority", DEFAULT_SEARCH_HIGH));
       set(d, "searchThreshold", opt(o, "searchThreshold", 0));
+      set(d, "networkKey64Bit", opt(o, "networkKey64Bit", null));
       return null;
     },
   });
@@ -402,7 +410,11 @@ export function installAnt(vm: VM, sim: Simulator) {
 
   vm.defFns(BurstPayload, {
     initialize: (_vm, self) => (((self as MObj).nat = { packets: [] }), null),
-    add: (_vm, self, a) => (((self as MObj).nat!.packets as number[][]).push(bytesOf(a[0] ?? null)), null),
+    add: (_vm, self, a) => {
+      if (!isWholePayload(a[0] ?? null)) throw new VmError("System Error", `BurstPayload.add takes ${PAYLOAD_BYTES} bytes`);
+      ((self as MObj).nat!.packets as number[][]).push(bytesOf(a[0]!));
+      return null;
+    },
     getSize: (_vm, self) => ((self as MObj).nat?.packets as number[][] | undefined)?.length ?? 0,
   });
   vm.defFns(BurstIterator, {

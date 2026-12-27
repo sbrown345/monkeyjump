@@ -6,6 +6,8 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 - **Update:** sound an app makes while it runs now plays only where the fenix 9 Pro plays it. A `StreamingAudioSource` is silent, with a warning: build the whole sound as a WAV or Ogg Opus file in a `DynamicAudioSource`. `Application.Storage` now throws when it reaches the 10.44 MB the watch held. [Sound in scripts](docs/scripting.md)
 - **Update:** more mistakes now stop an app in mj, as they do in Garmin's simulator: a `null` Dictionary key, a time such as hour 24 in `Gregorian.moment`, and a lone `$` in `Lang.format` (write `$$`). [What mj matches](docs/accuracy.md)
+- **Update:** text now measures the same as on the fēnix 9 Pro. Lines could be up to 10 px too short before, so check layouts you tuned by eye in mj. [Accuracy](docs/accuracy.md)
+- **Update:** functions the chosen watch doesn't have, modules its app type can't use and many wrong arguments now stop an app or throw, as in Garmin's simulator. mj used to let them through. [What mj matches](docs/accuracy.md)
 - **See your app live as you edit.** `mj serve` rebuilds and reloads it in a browser tab, and `mj live` lets an agent watch or drive that same tab. [Live preview](docs/web.md#live-preview)
 - **Play with a real watch.** With `mj serve <app> --controller`, the buttons and touchscreen of a watch running the new MJ Link app drive the simulated one, over Bluetooth on Linux, or with more delay on a Mac. [Set it up](docs/web.md#play-it-with-a-real-watch)
 - **Talk while you play.** An `mj serve` page can record your voice with every input. [Recordings](docs/web.md#talk-while-you-play)

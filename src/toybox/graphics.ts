@@ -7,11 +7,11 @@ import { ciqHome, costOf, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT } fro
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
-import { Font, RESOURCE_FONT } from "../gfx/font.ts";
+import { emOfLineHeight, Font, RESOURCE_FONT, type FontSpec } from "../gfx/font.ts";
 import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
-import { MDict, MDouble, MFloat, MObj, MSym, type Value } from "../vm/values.ts";
+import { isStr, MDict, MDouble, MFloat, MObj, MSym, type Value } from "../vm/values.ts";
 import { loadResource } from "./ui.ts";
 
 const COLOR_TRANSPARENT = -1;
@@ -43,7 +43,7 @@ export function fontFor(sim: Simulator, f: Value): Font {
   if (f instanceof MFloat || f instanceof MDouble) return sim.vm.throwException("Toybox.Lang.UnexpectedTypeException", `UnexpectedTypeException: Expected Number/Resource, given ${f instanceof MFloat ? "Float" : "Double"}`);
   if (typeof f === "number" && !(f >= 0 && f < sim.profile.fonts.length)) throw new VmError("Invalid Font Specified", `no font ${f}`);
   let idx = typeof f === "number" ? f : 2;
-  let spec = null as null | { file: string; emPx: number };
+  let spec = null as null | FontSpec;
   if (f instanceof MObj && f.nat?.spec) spec = f.nat.spec;
   else if (f instanceof MObj && f.nat?.fontIndex !== undefined) idx = f.nat.fontIndex;
   else if (typeof f !== "number") sim.warn("font", "custom bitmap fonts are drawn with FONT_SMALL");
@@ -68,14 +68,28 @@ export function fontMetricsFor(sim: Simulator, f: Value): { height: number; asce
 }
 
 const ALL_JUSTIFY_FLAGS = 7;
-const FIT_LINE_GAP = 3;
+const LINE_GAP = 3;
 const ELLIPSIS = "\u2026";
+
+// loadResource and makeImageRequest give a reference since Connect IQ 4.0, the picture itself before.
+export function loadedBitmap(sim: Simulator, nat: BitmapNat): MObj {
+  const o = sim.vm.newObject(sim.vm.nativeClass(sim.apiAllowed("Toybox.Graphics", "BitmapReference") ? "Toybox.Graphics.BitmapReference" : "Toybox.WatchUi.BitmapResource"));
+  o.nat = nat;
+  return o;
+}
+
+export function textDimensions(sim: Simulator, text: string, font: Value): [number, number] {
+  if (text === "") return [0, 0];
+  const f = fontMetricsFor(sim, font);
+  const lines = text.split("\n");
+  return [Math.max(...lines.map((l) => f.width(l))), f.height * lines.length + LINE_GAP * (lines.length - 1)];
+}
 
 export function wrapTextToArea(text: string, metrics: { height: number; width(s: string): number }, width: number, height: number, truncate: boolean): string | null {
   const cleaned = text.replace(/[ \n]+$/, "");
   if (cleaned === "") return "";
   if (width <= 0 || height <= 0) return truncate ? "" : null;
-  const maxLines = Math.floor((height + FIT_LINE_GAP) / (Math.max(1, metrics.height) + FIT_LINE_GAP));
+  const maxLines = Math.floor((height + LINE_GAP) / (Math.max(1, metrics.height) + LINE_GAP));
   if (maxLines <= 0) return truncate ? "" : null;
 
   const truncateLine = (s: string): string => {
@@ -182,6 +196,7 @@ export interface BitmapNat {
   drawnBytes?: number;
   misread?: boolean; // the watch misreads this buffer's 4-bit pixels (Profile.facts.fourBitBuffers)
   dc?: MObj;
+  resource?: MObj;
   kind: "resource" | "buffered";
 }
 
@@ -278,6 +293,10 @@ function paletteColours(sim: Simulator, v: Value): Argb[] | null {
   own.px.set(colours);
   return [...own.quantised(sim.profile.channelBits).px];
 }
+const panelMask = ({ channelBits: [r, g, b] }: Simulator["profile"]): number => {
+  const high = (bits: number) => 0xff & ~(0xff >> bits);
+  return (high(r) << 16) | (high(g) << 8) | high(b);
+};
 function nearestIndex(pal: number[], c: number): number {
   let best = 0, bd = Infinity;
   for (let i = 0; i < pal.length; i++) {
@@ -373,6 +392,7 @@ function snapTexture({ tex }: Paint) {
 export function bitmapOf(v: Value): BitmapNat {
   if (v instanceof MObj && v.nat?.canvas) return v.nat as BitmapNat;
   if (v instanceof MObj && v.nat?.ref) return bitmapOf(v.nat.ref);
+  if (v instanceof MObj && v.nat?.unusable) throw new VmError("Invalid Value", v.nat.unusable);
   throw new VmError("Unexpected Type Error", "expected a bitmap");
 }
 
@@ -512,11 +532,16 @@ function dc(self: Value): DcState {
   return (self as MObj).nat as DcState;
 }
 
-function polyFrom(v: Value): Contour {
+function needVectorFont(vm: VM, font: Value, call: string) {
+  if (!vm.isA(font, vm.nativeClass("Toybox.Graphics.VectorFont"))) throw new VmError("Symbol Not Found Error", `${call} needs a font from Graphics.getVectorFont()`);
+}
+
+function polyFrom(vm: VM, v: Value): Contour {
   if (!Array.isArray(v)) throw new VmError("Unexpected Type Error", "fillPolygon needs an Array of points");
   const out: number[] = [];
   for (const p of v) {
-    if (!Array.isArray(p) || p.length < 2) throw new VmError("Unexpected Type Error", "polygon point must be [x, y]");
+    if (!Array.isArray(p)) return vm.typeMismatch("Array", p);
+    if (p.length < 2) throw new VmError("Array Out Of Bounds Error", "a polygon point must be [x, y]");
     out.push(toNum(p[0]!), toNum(p[1]!));
   }
   return out;
@@ -601,9 +626,12 @@ function bounds(cs: Contour[]): Box {
 const boxArea = (b: Box) => (b.xEnd > b.x0 && b.yEnd > b.y0 ? Math.round((b.xEnd - b.x0) * (b.yEnd - b.y0)) : 0);
 
 export function installGraphics(vm: VM, sim: Simulator) {
+  const radialDirections = Object.entries(sim.api.scopes["Toybox.Graphics"] ?? {}).flatMap(([name, m]) => (name.startsWith("RADIAL_TEXT_DIRECTION_") ? [m.value] : []));
   const G = vm.nativeModule("Toybox.Graphics");
   const Dc = vm.nativeClass("Toybox.Graphics.Dc");
 
+  const drawnBitmap = (v: Value): BitmapNat =>
+    v instanceof MObj ? bitmapOf(v) : vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Expected an object of type WatchUi.BitmapResource");
   const symTransform = sym(vm, "transform");
   const symBitmapX = sym(vm, "bitmapX");
   const symBitmapY = sym(vm, "bitmapY");
@@ -714,16 +742,13 @@ export function installGraphics(vm: VM, sim: Simulator) {
       drawTextAt(sim, dc(self), N(a, 0), N(a, 1), A(a, 2), sim.vm.str(A(a, 3)), justify);
       return null;
     },
-    getTextWidthInPixels: (_vm, _self, a) => {
+    getTextWidthInPixels: (vm, _self, a) => {
       sim.charge("Dc.getTextWidthInPixels", sim.cost("Dc.getTextWidthInPixels"));
-      return fontMetricsFor(sim, A(a, 1)).width(sim.vm.str(A(a, 0)));
+      const text = A(a, 0);
+      if (!isStr(text)) vm.typeMismatch("String", text);
+      return textDimensions(sim, vm.str(text), A(a, 1))[0];
     },
-    getTextDimensions: (_vm, _self, a) => {
-      const f = fontMetricsFor(sim, A(a, 1));
-      const lines = sim.vm.str(A(a, 0)).split("\n");
-      const gap = f.isBitmap ? 3 : 0;
-      return [Math.max(...lines.map((l) => f.width(l))), f.height * lines.length + gap * (lines.length - 1)];
-    },
+    getTextDimensions: (_vm, _self, a) => textDimensions(sim, sim.vm.str(A(a, 0)), A(a, 1)),
     getFontHeight: (_vm, _self, a) => fontMetricsFor(sim, A(a, 0)).height,
     drawLine: (_vm, self, a) => {
       const st = dc(self);
@@ -742,7 +767,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     drawBitmap: (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      const b = bitmapOf(A(a, 2));
+      const b = drawnBitmap(A(a, 2));
       drawResource(st, b);
       snapPalette(b);
       if (!st.unseen) blit(st.r, b.misread ? misreadFourBit(b.canvas) : b.canvas, N(a, 0), N(a, 1));
@@ -755,7 +780,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     drawScaledBitmap: (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      const b = bitmapOf(A(a, 4));
+      const b = drawnBitmap(A(a, 4));
       drawResource(st, b);
       snapPalette(b);
       const sx = N(a, 2) / b.canvas.w, sy = N(a, 3) / b.canvas.h;
@@ -775,7 +800,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     drawOffsetBitmap: (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      const b = bitmapOf(A(a, 6));
+      const b = drawnBitmap(A(a, 6));
       const right = Math.trunc(N(a, 2)) + Math.trunc(N(a, 4)), bottom = Math.trunc(N(a, 3)) + Math.trunc(N(a, 5));
       if (right > b.canvas.w || bottom > b.canvas.h) vm.throwException("Toybox.Lang.InvalidValueException", "The offset draw parameters are outside the bitmap dimensions");
       drawResource(st, b);
@@ -788,12 +813,13 @@ export function installGraphics(vm: VM, sim: Simulator) {
     drawBitmap2: (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      const b = bitmapOf(A(a, 2));
+      const b = drawnBitmap(A(a, 2));
       drawResource(st, b);
       snapPalette(b);
       const o = A(a, 3);
       const dict = o instanceof MDict ? o : null;
       const tf = dict ? dict.get(symTransform) : null;
+      if (tf !== null && !vm.isA(tf, vm.nativeClass("Toybox.Graphics.AffineTransform"))) vm.throwException("Toybox.Lang.UnexpectedTypeException", "Expected AffineTransform");
       // The watch refuses a paletted BufferedBitmap here (probe paletteOps).
       if (b.paletted && b.kind === "buffered") {
         sim.warn("hazard", `drawBitmap2 of a paletted BufferedBitmap (${sim.vm.where()}) throws "Source must not use a color palette" on the watch. Use drawBitmap, or drawScaledBitmap to scale it`);
@@ -867,7 +893,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
       }
       return null;
     },
-    drawAngledText: (_vm, self, a) => {
+    drawAngledText: (vm, self, a) => {
+      needVectorFont(vm, A(a, 2), "drawAngledText");
       sim.warn("approx", "drawAngledText is drawn without rotation");
       const st = dc(self);
       const font = fontFor(sim, A(a, 2));
@@ -877,7 +904,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
       charge(sim, st, "Dc.drawAngledText", px0, null, textWork(st, text, st.r.pixels - px0));
       return null;
     },
-    drawRadialText: (_vm, self, a) => {
+    drawRadialText: (vm, self, a) => {
+      needVectorFont(vm, A(a, 2), "drawRadialText");
+      if (!radialDirections.includes(N(a, 7))) throw new VmError("Invalid Value", `drawRadialText: ${N(a, 7)} is not a direction`);
       sim.warn("approx", "drawRadialText is drawn as straight text");
       const st = dc(self);
       const font = fontFor(sim, A(a, 2));
@@ -890,7 +919,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
   });
 
   shape("fillPolygon", (st, a) => {
-    const c = polyFrom(A(a, 0));
+    const c = polyFrom(sim.vm, A(a, 0));
     // The docs give a 64-point limit; Garmin's simulator draws more.
     if (c.length / 2 > 64) sim.warn("hazard", `fillPolygon with ${c.length / 2} points (${sim.vm.where()}): the docs allow 64; untested on the watch`);
     // Anti-aliased, the fenix 9 Pro puts the corners on pixel corners: polygons
@@ -920,21 +949,34 @@ export function installGraphics(vm: VM, sim: Simulator) {
   vm.defFns(G, {
     createColor: (_vm, _self, a) => ((N(a, 0) & 255) << 24) | ((N(a, 1) & 255) << 16) | ((N(a, 2) & 255) << 8) | (N(a, 3) & 255),
     createBufferedBitmap: (vm, _self, a) => {
-      const bmp = newBuffered(vm, sim, A(a, 0));
       const ref = vm.newObject(vm.nativeClass("Toybox.Graphics.BufferedBitmapReference"));
-      ref.nat = { ref: bmp };
+      const unusable = bufferWithoutPixels(vm, A(a, 0));
+      if (unusable) sim.warn("hazard", `${unusable} (${vm.where()}): Garmin's simulator makes the reference, and stops the app when it is used`);
+      ref.nat = unusable ? { unusable } : { ref: newBuffered(vm, sim, A(a, 0)) };
       return ref;
     },
     getVectorFont: (vm, _self, a) => {
       const o = A(a, 0);
       const get = (k: string) => (o instanceof MDict ? o.get(sym(vm, k)) : null);
-      const faces = get("face");
-      const size = toNum(get("size") ?? 0);
-      if (!(size >= 1)) vm.throwException("Toybox.Lang.InvalidOptionsException", "Invalid :size value provided");
-      const file = vectorFontFile(Array.isArray(faces) ? faces.map((f) => vm.str(f)) : [vm.str(faces)]);
-      if (!file) return null;
+      const faces = get("face"), base = get("font"), size = get("size");
+      let spec: FontSpec;
+      if (base !== null) {
+        const scale = get("scale");
+        if (!(scale instanceof MFloat)) return vm.typeMismatch("Float", scale);
+        const font = fontFor(sim, base);
+        if (font.isBitmap) return null;
+        spec = { file: font.spec.file, emPx: font.spec.emPx * scale.v };
+      } else {
+        if (faces === null) return null;
+        if (size === null) return vm.typeMismatch("Number/Float/Boolean/Long/Double", size);
+        const height = toNum(size);
+        if (!(height >= 1)) vm.throwException("Toybox.Lang.InvalidOptionsException", "Invalid :size value provided");
+        const file = vectorFontFile(Array.isArray(faces) ? faces.map((f) => vm.str(f)) : [vm.str(faces)]);
+        if (!file) return null;
+        spec = { file, emPx: emOfLineHeight(file, height) };
+      }
       const f = vm.newObject(vm.nativeClass("Toybox.Graphics.VectorFont"));
-      f.nat = { spec: { file, emPx: size } };
+      f.nat = { spec };
       return f;
     },
     getFontHeight: (_vm, _self, a) => fontMetricsFor(sim, A(a, 0)).height,
@@ -947,16 +989,16 @@ export function installGraphics(vm: VM, sim: Simulator) {
     },
   });
 
-  const BBRef = vm.nativeClass("Toybox.Graphics.BufferedBitmapReference");
+  const BBRef = vm.nativeClass("Toybox.Graphics.BufferedBitmapReference", "Toybox.Graphics.ResourceReference");
   vm.defFns(BBRef, {
-    get: (_vm, self) => (self as MObj).nat.ref,
-    getWidth: (_vm, self) => bitmapOf((self as MObj).nat.ref).canvas.w,
-    getHeight: (_vm, self) => bitmapOf((self as MObj).nat.ref).canvas.h,
+    get: (_vm, self) => (bitmapOf(self), (self as MObj).nat.ref),
+    getWidth: (_vm, self) => bitmapOf(self).canvas.w,
+    getHeight: (_vm, self) => bitmapOf(self).canvas.h,
   });
-  const BB = vm.nativeClass("Toybox.Graphics.BufferedBitmap", "Toybox.Graphics.BitmapReference");
+  const BB = vm.nativeClass("Toybox.Graphics.BufferedBitmap");
   vm.defFns(BB, {
     initialize: (vm, self, a) => {
-      // Deprecated `new Graphics.BufferedBitmap({...})`.
+      if (sim.apiAllowed("Toybox.Graphics", "createBufferedBitmap")) throw new VmError("Symbol Not Found Error", "new Graphics.BufferedBitmap: this watch makes buffers with Graphics.createBufferedBitmap()");
       const made = newBuffered(vm, sim, A(a, 0));
       (self as MObj).nat = made.nat;
       return null;
@@ -974,25 +1016,34 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const nat = (self as MObj).nat as BitmapNat;
       const np = paletteColours(sim, A(a, 0));
       if (!np) return vm.throwException("Toybox.Lang.InvalidValueException", "setPalette needs an array of colours");
-      if (!nat.palette) {
-        sim.warn("hazard", `setPalette on a BufferedBitmap made without :palette (${sim.vm.where()}): untested on the watch`);
-      } else repalette(nat, np);
+      if (np.length !== nat.palette?.length) return vm.throwException("Toybox.Graphics.InvalidPaletteException", "New palette size does not match the existing palette");
+      repalette(nat, np);
       nat.palette = np;
       nat.paletted = true;
       nat.paletteValue = A(a, 0);
       sim.charge("BufferedBitmap.setPalette", sim.cost("BufferedBitmap.setPalette", { pixels: nat.canvas.w * nat.canvas.h }));
       return null;
     },
-    getPalette: (_vm, self) => ((self as MObj).nat as BitmapNat).paletteValue ?? null,
-    isCached: () => true,
+    getPalette: (_vm, self) => {
+      const given = ((self as MObj).nat as BitmapNat).paletteValue;
+      return Array.isArray(given) ? given.map((c) => (typeof c === "number" && c !== COLOR_TRANSPARENT ? c & panelMask(sim.profile) : c)) : null;
+    },
+    isCached: () => false,
   });
   const BR = vm.nativeClass("Toybox.WatchUi.BitmapResource");
   vm.defFns(BR, {
     getWidth: (_vm, self) => (self as MObj).nat.canvas.w,
     getHeight: (_vm, self) => (self as MObj).nat.canvas.h,
   });
-  const BRef = vm.nativeClass("Toybox.Graphics.BitmapReference");
+  const BRef = vm.nativeClass("Toybox.Graphics.BitmapReference", "Toybox.Graphics.ResourceReference");
   vm.defFns(BRef, {
+    get: (vm, self) => {
+      const nat = (self as MObj).nat as BitmapNat;
+      if (nat.resource) return nat.resource;
+      const resource = (nat.resource = vm.newObject(BR));
+      resource.nat = nat;
+      return resource;
+    },
     getWidth: (_vm, self) => (self as MObj).nat.canvas.w,
     getHeight: (_vm, self) => (self as MObj).nat.canvas.h,
   });
@@ -1004,7 +1055,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
     initialize: (vm, self, a) => {
       const o = A(a, 0);
       const get = (k: string) => (o instanceof MDict ? o.get(sym(vm, k)) : null);
+      if (o === null) vm.typeMismatch("Object/Array/Dictionary/ByteArray", o);
       const src = get("bitmap");
+      if (src === null) vm.throwException("Toybox.Lang.UnexpectedTypeException", "Expected a bitmap object");
       const b = bitmapOf(typeof src === "number" ? loadResource(vm, sim, src) : src);
       // Paletted sources work here on the fenix 9 Pro: an 8-bit resource and
       // a paletted BufferedBitmap both fill fine (probe bitmapFormats, paletteOps).
@@ -1049,7 +1102,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     setMatrix: (_vm, self, a) => {
       const m = A(a, 0);
       if (!Array.isArray(m)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "setMatrix takes an Array");
-      if ((m as Value[]).length !== 6) vm.throwException("Toybox.Lang.InvalidValueException", "setMatrix needs 6 values");
+      if ((m as Value[]).length !== 6) vm.throwException("Toybox.Lang.InvalidValueException", "The specified array length is incorrect");
       return setm(self, (m as Value[]).map((v) => toNum(v)));
     },
     getMatrix: (_vm, self) => M(self).map((v) => new MFloat(Math.fround(v))),
@@ -1075,8 +1128,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
       if (!det) vm.throwException("Toybox.Lang.ValueOutOfBoundsException", "The matrix could not be inverted");
       return setm(self, [e0 / det, -b0 / det, (b0 * f0 - c0 * e0) / det, -d0 / det, a0 / det, (c0 * d0 - a0 * f0) / det]);
     },
-    transformPoint: (_vm, self, a) => {
+    transformPoint: (vm, self, a) => {
       const m = M(self), p = A(a, 0) as Value[];
+      if (p.length !== 2) vm.throwException("Toybox.Lang.InvalidValueException", "The specified array length is incorrect");
       const x = toNum(p[0]!), y = toNum(p[1]!);
       return [new MFloat(Math.fround(m[0]! * x + m[1]! * y + m[2]!)), new MFloat(Math.fround(m[3]! * x + m[4]! * y + m[5]!))];
     },
@@ -1174,12 +1228,20 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
   }
 }
 
+function bufferSize(vm: VM, opts: Value): { w: number; h: number; copied: Canvas | null } {
+  const get = (k: string) => (opts instanceof MDict ? opts.get(sym(vm, k)) : null);
+  const resource = get("bitmapResource"), copied = resource instanceof MObj ? bitmapOf(resource).canvas : null;
+  return copied ? { w: copied.w, h: copied.h, copied } : { w: Math.trunc(toNum(get("width") ?? 0)), h: Math.trunc(toNum(get("height") ?? 0)), copied };
+}
+
+function bufferWithoutPixels(vm: VM, opts: Value): string | null {
+  const { w, h } = bufferSize(vm, opts);
+  return w > 0 && h > 0 ? null : `a ${w}x${h} BufferedBitmap has no pixels`;
+}
+
 function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
   const get = (k: string) => (opts instanceof MDict ? opts.get(sym(vm, k)) : null);
-  const wide = get("width"), high = get("height");
-  if (wide === null || high === null) throw new VmError("Invalid Value", "BufferedBitmap needs :width and :height");
-  const w = Math.max(0, Math.trunc(toNum(wide))), h = Math.max(0, Math.trunc(toNum(high)));
-  if (w === 0 || h === 0) sim.warn("hazard", `a ${toNum(wide)}x${toNum(high)} BufferedBitmap (${vm.where()}) has no pixels: Garmin's simulator accepts it, and it isn't tested on the watch`);
+  const { w, h, copied } = bufferSize(vm, opts);
   const pal = get("palette");
   const depth = get("colorDepth");
   if (typeof depth === "number" && depth > sim.profile.bpp) vm.throwException("Toybox.Graphics.InvalidPaletteException", "Color depth cannot exceed the system palette size");
@@ -1189,10 +1251,11 @@ function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
   if (typeof depth === "number" && Array.isArray(broken) && broken.includes(depth)) {
     sim.warn("device", `a ${depth}-bit BufferedBitmap (${vm.where()}) doesn't draw correctly on the ${sim.profile.name}: ${String(sim.profile.facts?.brokenColorDepthsFrom ?? "")}. This simulator ${misread ? "does the same in drawBitmap and drawBitmap2, and draws it as if it worked elsewhere" : "draws it as if it worked"}.`);
   }
-  const bmp = vm.newObject(vm.nativeClass("Toybox.Graphics.BufferedBitmap", "Toybox.Graphics.BitmapReference"));
+  const bmp = vm.newObject(vm.nativeClass("Toybox.Graphics.BufferedBitmap"));
   const canvas = new Canvas(w, h, true);
   const palette = paletteColours(sim, pal) ?? undefined;
-  if (palette && palette[0] !== undefined) canvas.px.fill(palette[0]);
+  if (copied) canvas.px.set(copied.px);
+  else if (palette && palette[0] !== undefined) canvas.px.fill(palette[0]);
   const nat: BitmapNat = { canvas, kind: "buffered", paletted: !!pal, palette, paletteValue: pal ?? undefined, misread };
   bmp.nat = nat;
   const colors = nat.palette?.length ?? 0;
@@ -1211,7 +1274,7 @@ function reserve(vm: VM, sim: Simulator, bitmap: MObj, bytes: number) {
 }
 
 export function newPlainBuffered(vm: VM, sim: Simulator, w: number, h: number): { bitmap: MObj; canvas: Canvas } {
-  const bitmap = vm.newObject(vm.nativeClass("Toybox.Graphics.BufferedBitmap", "Toybox.Graphics.BitmapReference"));
+  const bitmap = vm.newObject(vm.nativeClass("Toybox.Graphics.BufferedBitmap"));
   const canvas = new Canvas(w, h, true);
   bitmap.nat = { canvas, kind: "buffered", paletted: false } satisfies BitmapNat;
   reserve(vm, sim, bitmap, surfaceBytes(w, h, sim.profile.bpp));
