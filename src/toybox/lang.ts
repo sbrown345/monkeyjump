@@ -2,7 +2,7 @@
 
 import { arrayBytes, byteArrayBytes } from "../sim/heap.ts";
 import { sortStable } from "./sort.ts";
-import { describe, eq, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
+import { describe, ENCODABLE, eq, isEncodable, low32, to32, toNum, truthy, VmError, type VM } from "../vm/vm.ts";
 import { charText, f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
@@ -322,7 +322,7 @@ export function installLang(vm: VM) {
       const compares = s.length > 1 ? s.length * Math.log2(s.length) : 0;
       const host = vm.host;
       if (host) host.charge("Array.sort", host.cost("Array.sort") + compares * host.cost(cmp ? "Array.sort.callback" : "Array.sort.compare"));
-      sortStable(s, cmp ? (x, y) => toNum(vm.callValue(vm.getMember(cmp, vm.idOf("compare")), [x, y])) : (x, y) => compareValues(vm, x, y));
+      sortStable(s, cmp ? (x, y) => low32(vm, vm.callValue(vm.getMember(cmp, vm.idOf("compare")), [x, y])) : (x, y) => compareValues(vm, x, y));
       return null;
     },
   });
@@ -489,16 +489,6 @@ export function installLang(vm: VM) {
   }
 }
 
-function to32(vm: VM, x: number): number {
-  if (Number.isNaN(x)) {
-    vm.host?.differs?.("nanTo32", `NaN converted to a Number at ${vm.where()}: 0 on the watch, -2147483648 in Garmin's simulator on an Intel or AMD computer`);
-    return 0;
-  }
-  if (x >= 2147483648) {
-    vm.host?.differs?.("floatTo32", `${x} converted to a Number at ${vm.where()}: 2147483647 on the watch, -2147483648 in Garmin's simulator on an Intel or AMD computer`);
-  }
-  return Math.max(-2147483648, Math.min(2147483647, Math.trunc(x))) + 0; // never -0
-}
 // A Float or Double to 64 bits on the watch (fuzz stage, Nov 2026): through an
 // unsigned 64-bit conversion of |x| that saturates at 2^64 - 1, negated for
 // a negative x, then read as signed. So 1e19 is 1e19 - 2^64, 1e300 and inf
@@ -614,13 +604,7 @@ function hashOf(vm: VM, v: Value): number {
 
 export { fmtFloat };
 
-const ENCODABLE = "Number/Float/Boolean/Long/Double", COMPARABLE = `${ENCODABLE}/Char`;
-const isEncodable = (v: Value) => typeof v === "number" || typeof v === "boolean" || v instanceof MFloat || v instanceof MLong || v instanceof MDouble;
-
-function low32(vm: VM, v: Value): number {
-  if (!isEncodable(v)) vm.typeMismatch(ENCODABLE, v);
-  return v instanceof MLong ? Number(BigInt.asIntN(32, v.v)) : to32(vm, toNum(v));
-}
+const COMPARABLE = `${ENCODABLE}/Char`;
 
 function unsigned32(vm: VM, v: Value): number {
   if (!isEncodable(v) || typeof v === "boolean") throw new VmError("Invalid Value", `can't encode ${describe(v)} as NUMBER_FORMAT_UINT32`);
@@ -670,7 +654,7 @@ function compareValues(vm: VM, self: Value, other: Value): number {
     return compareUtf8(String(self), String(other));
   }
   const comparable = (v: Value) => isEncodable(v) || v instanceof MChar;
-  if (!comparable(self)) return toNum(vm.callValue(vm.getMember(self, vm.idOf("compareTo")), [other]));
+  if (!comparable(self)) return low32(vm, vm.callValue(vm.getMember(self, vm.idOf("compareTo")), [other]));
   if (!comparable(other)) vm.typeMismatch(COMPARABLE, self, other);
   const x = exactWhole(self), y = exactWhole(other);
   if (x !== null && y !== null) return x < y ? -1 : x > y ? 1 : 0;

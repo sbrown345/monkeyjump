@@ -1932,6 +1932,25 @@ export function toNum(v: Value): number {
   throw new VmError("Unexpected Type Error", `expected a number, got ${describe(v)}`);
 }
 
+export function to32(vm: VM, x: number): number {
+  if (Number.isNaN(x)) {
+    vm.host?.differs?.("nanTo32", `NaN converted to a Number at ${vm.where()}: 0 on the watch, -2147483648 in Garmin's simulator on an Intel or AMD computer`);
+    return 0;
+  }
+  if (x >= 2147483648) {
+    vm.host?.differs?.("floatTo32", `${x} converted to a Number at ${vm.where()}: 2147483647 on the watch, -2147483648 in Garmin's simulator on an Intel or AMD computer`);
+  }
+  return Math.max(-2147483648, Math.min(2147483647, x)) | 0;
+}
+
+export const ENCODABLE = "Number/Float/Boolean/Long/Double";
+export const isEncodable = (v: Value) => typeof v === "number" || typeof v === "boolean" || v instanceof MFloat || v instanceof MLong || v instanceof MDouble;
+
+export function low32(vm: VM, v: Value): number {
+  if (!isEncodable(v)) vm.typeMismatch(ENCODABLE, v);
+  return v instanceof MLong ? Number(BigInt.asIntN(32, v.v)) : to32(vm, toNum(v));
+}
+
 function toBig(v: Value): bigint {
   if (typeof v === "number") return BigInt(v);
   if (v instanceof MLong) return v.v;

@@ -875,6 +875,7 @@ class SemView extends WatchUi.View {
             try { maths(); } catch (e) { p("maths.crash", exName(e) + " " + e.getErrorMessage()); }
             try { calendars(); } catch (e) { p("calendars.crash", exName(e) + " " + e.getErrorMessage()); }
             try { longFields(); } catch (e) { p("longFields.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { comparators(); } catch (e) { p("comparators.crash", exName(e) + " " + e.getErrorMessage()); }
             try { draw(dc); } catch (e) { p("draw.crash", exName(e) + " " + e.getErrorMessage()); }
         }
     }
@@ -904,4 +905,36 @@ function longFields() as Void {
     p("long.fields", ty(longFive) + " " + ty(longMinus) + " " + ty(longOver32) + " " + ty(LONG_MINUS));
     p("long.module", ty(LongFields.zero) + " " + ty(LongFields.top));
     p("long.class", new LongHolder().count());
+}
+
+class Answers {
+    var answer;
+    function initialize(a) { answer = a; }
+    function compare(a, b) { return answer; }
+}
+
+class Nearest {
+    function initialize() {}
+    function compare(a, b) { return a - b; }
+}
+
+class Weighed {
+    var weight;
+    function initialize(w) { weight = w; }
+    function compareTo(o) { return weight - o.weight; }
+    function toString() { return "" + weight; }
+}
+
+function comparators() as Void {
+    var answers = [-0.9, -1.0, 0.9, -0.9d, -1.5d, -1l, -4294967296l, -4294967297l, 4294967295l, true, null, "-1", 'a', :a];
+    for (var i = 0; i < answers.size(); i++) {
+        var a = [1, 2, 3];
+        try { a.sort(new Answers(answers[i]) as Lang.Comparator); p("sort.answer" + i, a); } catch (e) { p("sort.answer" + i, exName(e) + " " + e.getErrorMessage()); }
+    }
+    var floats = [1.9, 1.2, 1.5, 1.1, 3.0, 0.2];
+    floats.sort(new Nearest() as Lang.Comparator);
+    p("sort.floats", floats);
+    var weighed = [new Weighed(1.9), new Weighed(1.2), new Weighed(1.5), new Weighed(1.1)];
+    (weighed as Array<Object>).sort(null);
+    p("sort.compareTo", weighed);
 }
