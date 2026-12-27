@@ -116,6 +116,9 @@ function hasEffects(e: Expr): boolean {
   return found;
 }
 
+const RESIZING = [".push", ".pushAll", ".pop", ".shift", ".unshift", ".splice"], resizing = { ONE: new Set(RESIZING.map((n) => ONES.get(n)?.id)), MANY: new Set(RESIZING.map((n) => MANIES.get(n)?.id)) };
+const resizes = ({ op, x, b }: Instruction) => op === "CALL" || op === "CALLV" || op === "SET" || (op === "ONE" && resizing.ONE.has(x as number)) || (op === "MANY" && resizing.MANY.has((b as number) & 255));
+
 const returnsAlways = (body: Stmt[]): boolean => {
   const last = body.at(-1);
   if (!last) return false;
@@ -1251,8 +1254,14 @@ class Compiler {
       this.bindPattern(s.target, t!);
       this.free();
     }
+    const from = this.code.length;
     this.inLoop(end, next, s.body);
     this.put(next);
+    if (!s.keys && this.code.slice(from).some(resizes)) {
+      this.emit("LOAD", { x: list });
+      this.emit("ONE", { x: ONES.get(".length")!.id });
+      this.emit("STORE", { x: size });
+    }
     this.emit("LOOP", { a: at, to: top });
     this.emit("DATA", { x: size });
     this.put(end);
