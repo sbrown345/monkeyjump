@@ -1,4 +1,4 @@
-import { compile, type Compiled, idFor, MOST_IN_NAME, ScriptError } from "./compile.ts";
+import { compile, type Compiled, idFor, MOST_IN_NAME, renamed, ScriptError } from "./compile.ts";
 import { GALLERY } from "./gallery.ts";
 import { askAnAi, guide, type Screen } from "./guide.ts";
 import { piecesByLine } from "./highlight.ts";
@@ -51,7 +51,7 @@ function drawIcon([wide, ...rows]: number[]) {
   return svg;
 }
 
-function renamed(source: string, name: string): string {
+function renamedByLook(source: string, name: string): string {
   const words = JSON.stringify(name);
   if (APP_NAME.test(source)) return source.replace(APP_NAME, (_, before: string) => before + words);
   return APP_FIELDS.test(source) ? source.replace(APP_FIELDS, (start) => `${start} name: ${words},`) : `app({ name: ${words} });\n${source}`;
@@ -133,12 +133,12 @@ function open(root: HTMLElement, watch: Watch) {
   }
 
   function add(source = NEW_APP) {
-    let own: string;
-    try { own = entryOf(source).name; } catch { own = APP_NAME.exec(source)?.[3]!.trim().slice(0, MOST_IN_NAME) || "App"; }
+    let own: string, rename = renamed;
+    try { own = entryOf(source).name; } catch { rename = renamedByLook; own = APP_NAME.exec(source)?.[3]!.trim().slice(0, MOST_IN_NAME) || "App"; }
     let name = own;
     for (let i = 2; sourceOf(idFor(name)) !== undefined; i++) name = `${own.slice(0, MOST_IN_NAME - ` ${i}`.length)} ${i}`;
     const id = idFor(name);
-    mine = [{ id, name, source: name === own ? source : renamed(source, name) }, ...mine];
+    mine = [{ id, name, source: name === own ? source : rename(source, name) }, ...mine];
     select(id);
     input.focus();
   }

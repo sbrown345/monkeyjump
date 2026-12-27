@@ -157,6 +157,22 @@ describe("Tinker's own functions", () => {
     expect(watch.run(source)).toEqual(["3 1,2,3 3"]);
   });
 
+  test("Back during a slow callback keeps what came before it, also when saving fell due in the callback before", () => {
+    for (const ms of [1000, 4600]) {
+      const source = `const my = keep({ n: 0 }); console.log("start", my.n);
+        setTimeout(() => { my.n = 1; for (let i = 0; i < 3000; i++) my.n = 1; console.log("done", my.n); }, ${ms});
+        setTimeout(() => { my.n = 2; console.log("busy", my.n); for (let i = 0; i < 100000; i++) my.n = 2; }, ${ms + 100});`;
+      const watch = new Watch();
+      expect(watch.run(source, `wait ${ms + 2000}ms; press back; wait 1s`)).toEqual(["start 0", "done 1", "busy 2"]);
+      expect(watch.run(source, "wait 10ms")[0]).toBe("start 1");
+    }
+  }, 60_000);
+
+  test("?. in parentheses leaves what follows them to run", () => {
+    expect(onWatch().run("const a = null; let i = 0; console.log(a?.b.c ?? \"none\");\nconsole.log((a?.b).c);")).toEqual(["none", expect.stringMatching(/^line 2: /)]);
+    expect(onWatch().run("const a = null; function f() { console.log(\"ran\"); return 0; }\nconsole.log((a?.b)[f()]);")).toEqual(["ran", expect.stringMatching(/^line 2: /)]);
+  });
+
   test("the first change after midnight counts for the new day", () => {
     const source = `const day = keepToday({ n: 0 }); console.log("start", day.n); function onButton() { day.n++; console.log("now", day.n); }`;
     const watch = new Watch();
@@ -368,6 +384,21 @@ describe("Tinker's page and its watch together", () => {
     expect(page.mine.map((e) => e.id)).toEqual(["app-3", "app-2", "app"]);
     expect(page.desktop[0]).toBe("app-3");
   });
+
+  test("pasting an app again renames the app itself, wherever else its name is written", async () => {
+    for (const source of ['// app({name:"Dice"})\napp({name:"Dice"}); console.log(2);', 'app({ about: "}", name: "Dice" });', 'app ({ name: "Dice" });', "const s = 'app({ name: 1 })'; app({ color: '#fff', 'name': 'Dice' });"]) {
+      const page = await Page.open();
+      page.paste(answer(source));
+      const first = page.mine[0]!.id;
+      page.paste(answer(source));
+      const { id, name } = page.mine[0]!;
+      expect(id).not.toBe(first);
+      page.press("Run on the watch");
+      expect(page.watch.session.sim.crash).toBeNull();
+      expect(page.desktop).toContain(id);
+      expect(compile(page.mine[0]!.source, "App").program).toMatchObject({ id, name });
+    }
+  }, 60_000);
 
   test("pasting an app with the longest name again gives it another name", async () => {
     const page = await Page.open(), source = 'app({ name: "Twenty four letters here" });';

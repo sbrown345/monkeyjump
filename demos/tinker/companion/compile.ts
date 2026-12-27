@@ -130,6 +130,8 @@ const returnsAlways = (body: Stmt[]): boolean => {
   return last.kind === "if" && !!last.no && returnsAlways([last.yes]) && returnsAlways([last.no]);
 };
 
+const isAbout = (s: Stmt) => s.kind === "do" && s.value.kind === "call" && s.value.callee.kind === "name" && s.value.callee.name === "app";
+
 class Compiler {
   private code: Instruction[] = [];
   private bound = new Map<object, Var>();
@@ -684,6 +686,11 @@ class Compiler {
     this.chainEnd = was;
   }
 
+  private linkOrGroup(e: Expr) {
+    if (e.grouped) this.chain(e);
+    else this.onChain(e);
+  }
+
   private onChain(e: Expr): void {
     switch (e.kind) {
       case "call": return this.call(e);
@@ -693,7 +700,7 @@ class Compiler {
         if (name) this.fail(`${name} doesn't exist here, or has to be called`, e);
         const key = this.constant(e.key), object = this.plain(e.object);
         if (object && !e.optional) return this.emit("GET", { a: object, b: key });
-        this.onChain(e.object);
+        this.linkOrGroup(e.object);
         this.optional(e);
         return this.emit("FIELD", { x: key });
       }
@@ -707,7 +714,7 @@ class Compiler {
   }
 
   private length(e: Expr & { kind: "field" }) {
-    this.onChain(e.object);
+    this.linkOrGroup(e.object);
     this.optional(e);
     this.emit("ONE", { x: ONES.get(".length")!.id });
   }
@@ -716,7 +723,7 @@ class Compiler {
     const list = hasEffects(e.index) && !this.isConstant(e.object) ? null : this.plain(e.object), at = this.plain(e.index);
     if (list && at) return this.emit("GET", { a: list, b: at });
     if (list) { this.expr(e.index); return this.emit("GETI", { x: list }); }
-    this.onChain(e.object);
+    this.linkOrGroup(e.object);
     const [t] = this.temps();
     this.emit("STORE", { x: t });
     if (at) this.emit("GET", { a: t, b: at });
@@ -1043,7 +1050,7 @@ class Compiler {
 
   private callValue(a: Expr, of?: Expr) {
     if (of?.kind !== "call" || of.callee.kind !== "field" || of.callee.object !== a) return this.expr(a);
-    this.onChain(a);
+    this.linkOrGroup(a);
     this.optional(of.callee);
   }
 
@@ -1073,7 +1080,7 @@ class Compiler {
     }
     const [callee] = this.temps();
     if (own && this.preludeOf(e)) this.closure(own);
-    else this.onChain(e.callee);
+    else this.linkOrGroup(e.callee);
     this.optional(e);
     this.emit("STORE", { x: callee });
     const at = this.fill(args, own && e);
@@ -1332,7 +1339,7 @@ class Compiler {
 
   // app({ name, color, icon }) describes the program and never runs.
   private readAbout() {
-    const at = this.body.findIndex((s) => s.kind === "do" && s.value.kind === "call" && s.value.callee.kind === "name" && s.value.callee.name === "app");
+    const at = this.body.findIndex(isAbout);
     if (at < 0) return;
     const [{ value }] = this.body.splice(at, 1) as [Stmt & { kind: "do" }];
     const [fields] = (value as Expr & { kind: "call" }).args;
@@ -1411,3 +1418,12 @@ class Compiler {
 export { ScriptError };
 // With `testing` it keeps test() and always(). A watch gets the program without them.
 export const compile = (source: string, name = "My app", testing = false): Compiled => new Compiler(parse(source), testing).compile(name);
+
+export function renamed(source: string, name: string): string {
+  const about = parse(source).find(isAbout) as (Stmt & { kind: "do" }) | undefined, words = JSON.stringify(name);
+  const put = (from: number, to: number, text: string) => source.slice(0, from) + text + source.slice(to);
+  const [fields] = about ? (about.value as Expr & { kind: "call" }).args : [];
+  if (fields?.kind !== "object") return `app({ name: ${words} });\n${source}`;
+  const was = fields.fields.findLast((f) => f.key === "name")?.value;
+  return was?.kind === "string" ? put(was.from!, was.to!, words) : put(fields.from!, fields.from!, ` name: ${words},`);
+}

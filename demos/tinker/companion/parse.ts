@@ -15,14 +15,14 @@ export type Pattern =
   | { kind: "list"; items: (Pattern | null)[]; line: number }
   | { kind: "fields"; fields: { key: string; target: Pattern }[]; line: number };
 
-export type Expr = { line: number } & (
+export type Expr = { line: number; grouped?: boolean } & (
   | { kind: "number"; value: number }
-  | { kind: "string"; value: string }
+  | { kind: "string"; value: string; from?: number; to?: number }
   | { kind: "literal"; value: true | false | null }
   | { kind: "name"; name: string }
   | { kind: "template"; texts: string[]; values: Expr[] }
   | { kind: "array"; items: { value: Expr; spread: boolean }[] }
-  | { kind: "object"; fields: { key: string; value: Expr }[] }
+  | { kind: "object"; fields: { key: string; value: Expr }[]; from?: number }
   | { kind: "function"; fn: Fn }
   | { kind: "unary"; op: "-" | "+" | "!" | "~" | "typeof"; value: Expr }
   | { kind: "binary"; op: string; left: Expr; right: Expr }
@@ -49,7 +49,7 @@ export type Stmt = { line: number } & (
   | { kind: "break" } | { kind: "continue" }
 );
 
-interface Token { type: "name" | "number" | "string" | "mark" | "end"; text: string; value?: number; line: number; newLine: boolean; start: number }
+interface Token { type: "name" | "number" | "string" | "mark" | "end"; text: string; value?: number; line: number; newLine: boolean; start: number; end: number }
 
 const MARKS = [">>>=", "===", "!==", "**=", "<<=", ">>=", ">>>", "...", "&&=", "||=", "??=", "=>", "==", "!=", "<=", ">=", "&&", "||", "??", "?.", "++", "--", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<", ">>", "**", ..."{}()[];,<>+-*/%&|^!~?:=.`"];
 const NOT_HERE: Record<string, string> = {
@@ -95,7 +95,7 @@ class Parser {
       } else break;
     }
     const start = this.at, { line } = this, rest = source.slice(start, start + 200);
-    const make = (type: Token["type"], text: string, value?: number): Token => ({ type, text, value, line, newLine, start });
+    const make = (type: Token["type"], text: string, value?: number): Token => ({ type, text, value, line, newLine, start, end: this.at });
     const word = /^[A-Za-z_$][\w$]*/.exec(rest)?.[0], number = /^(0[xX][\da-fA-F_]+|0[bB][01_]+|(\d[\d_]*)?\.?\d[\d_]*(\.(?!\w))?([eE][+-]?\d+)?)/.exec(rest)?.[0];
     if (start >= source.length) this.token = make("end", "the end of the program");
     else if (word) { this.at += word.length; this.token = make("name", word); }
@@ -415,12 +415,12 @@ class Parser {
   private primary(): Expr {
     const { line, type, text, value } = this.token;
     if (type === "number") { this.next(); return { kind: "number", value: value!, line }; }
-    if (type === "string") { this.next(); return { kind: "string", value: text, line }; }
+    if (type === "string") { const { start, end } = this.next(); return { kind: "string", value: text, line, from: start, to: end }; }
     if (text === "`") { this.at = this.token.start + 1; this.line = line; return this.template(line); }
     if (this.accept("(")) {
       const inner = this.expression();
       this.expect(")");
-      return inner;
+      return inner.kind === "call" || inner.kind === "field" || inner.kind === "index" ? { ...inner, grouped: true } : inner;
     }
     if (this.accept("[")) {
       const items: { value: Expr; spread: boolean }[] = [];
@@ -431,7 +431,7 @@ class Parser {
       }
       return { kind: "array", items, line };
     }
-    if (this.accept("{")) return this.object(line);
+    if (this.is("{")) { const { end } = this.next(); return this.object(line, end); }
     if (type === "name") {
       if (text === "true" || text === "false") { this.next(); return { kind: "literal", value: text === "true", line }; }
       if (text === "null" || text === "undefined") { this.next(); return { kind: "literal", value: null, line }; }
@@ -450,7 +450,7 @@ class Parser {
     return this.fail(type === "end" ? "the program stops in the middle of something: a bracket may be missing" : `unexpected ${this.shown()}`);
   }
 
-  private object(line: number): Expr {
+  private object(line: number, from: number): Expr {
     const fields: { key: string; value: Expr }[] = [];
     while (!this.accept("}")) {
       const { type, text, line: at } = this.token;
@@ -462,7 +462,7 @@ class Parser {
       else fields.push({ key, value: this.accept(":") ? this.expression() : { kind: "name", name: key, line: at } });
       if (!this.is("}")) this.expect(",");
     }
-    return { kind: "object", fields, line };
+    return { kind: "object", fields, line, from };
   }
 }
 

@@ -36,6 +36,7 @@ module Tinker {
         private var mDialogs as Number = 0;
         private var mOld as Boolean = (System.getDeviceSettings().monkeyVersion as Array<Number>)[0] < 4;
         private var mSaving as Boolean = false;
+        private var mSaveDue as Boolean = false;
         private var mRefreshing as Boolean = false;
         const SAVE_MS = 5000;
 
@@ -126,8 +127,10 @@ module Tinker {
             return wrong == null;
         }
         function saveSoon() as Void {
+            mSaveDue = mVm.busy;
+            if (mVm.busy) { return; }
             mSaving = false;
-            if (!mVm.busy && error == null) { saveKept(false); }
+            if (error == null) { saveKept(false); }
         }
         function refresh(ms as Number) as Void {
             if (mRefreshing) { return; }
@@ -198,9 +201,13 @@ module Tinker {
 
         function work() as Void {
             var steps = mOld ? SLICE / 2 : SLICE;
+            if (mSaveDue && !mVm.busy) {
+                saveSoon();
+                steps = 0;
+            }
             while (mRunning && steps > 0) {
                 if (!mVm.busy) {
-                    if (mWaiting.size() == 0) { break; }
+                    if (mSaveDue || mWaiting.size() == 0) { break; }
                     var next = mWaiting[0] as Array;
                     mWaiting = mWaiting.slice(1, null);
                     steps -= holdAndStart(next[0] as Func, next[1] as Array);
@@ -215,11 +222,12 @@ module Tinker {
                     then.invoke(mVm.result);
                 }
             }
-            if (!mRunning) { return; }
+            if (!mRunning || error != null) { return; }
             if (mVm.busy || mWaiting.size() > 0) { mSlices.start(method(:work), SHORTEST_MS, false); }
             else {
                 WatchUi.requestUpdate();
-                if (!mSaving && mNatives.keeper.busy()) {
+                if (mSaveDue) { mSlices.start(method(:work), SHORTEST_MS, false); }
+                else if (!mSaving && mNatives.keeper.busy()) {
                     mSaving = true;
                     timed(method(:saveSoon), SAVE_MS, false, []);
                 }
