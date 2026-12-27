@@ -442,11 +442,11 @@ export function installUi(vm: VM, sim: Simulator) {
       return null;
     },
     addItem: (_vm, self, a) => {
-      (self as MObj).nat.items.push({ nat: { label: A(a, 0), id: A(a, 1) } });
+      (self as MObj).nat.items.push({ nat: { label: resText(A(a, 0)), id: A(a, 1) } });
       return null;
     },
     setTitle: (_vm, self, a) => {
-      (self as MObj).nat.title = A(a, 0);
+      (self as MObj).nat.title = resText(A(a, 0));
       return null;
     },
   });

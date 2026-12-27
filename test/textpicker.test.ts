@@ -55,6 +55,14 @@ function asked(answer: string, profile?: Profile) {
 }
 const YES = { said: ["first shown", "yes", "next shown"], views: 2 }, NO = { said: ["first shown", "no"], views: 1 };
 
+test("an old-style Menu shows the text of a string resource", () => {
+  const s = new Session(sharedPrg("fixtures/cases"), { storage: { case: "old menu" } }).start();
+  s.run("wait 500ms; press enter; wait 300ms");
+  expect(s.sim.menuState()).toMatchObject({ title: "Cases", items: [{ label: "Runs" }, { label: "Walks" }] });
+  s.run("select Runs; wait 300ms");
+  expect(s.sim.log.map((l) => l.text)).toContain("runs chosen");
+});
+
 test("a Confirmation closes, then tells its delegate yes or no", () => {
   expect(asked("press enter")).toEqual(YES);
   expect(asked("press down")).toEqual(NO);

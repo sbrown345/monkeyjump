@@ -84,8 +84,20 @@ class Asked extends WatchUi.BehaviorDelegate {
         if (isCase("bad getSize") || isCase("bad getValue")) {
             WatchUi.pushView(new WatchUi.Picker({:pattern => [new Broken()]}), new WatchUi.PickerDelegate(), WatchUi.SLIDE_IMMEDIATE);
         }
+        if (isCase("old menu")) {
+            var menu = new WatchUi.Menu();
+            menu.setTitle(Rez.Strings.AppName);
+            menu.addItem(Rez.Strings.Runs, :runs);
+            menu.addItem("Walks", :walks);
+            WatchUi.pushView(menu, new Chosen(), WatchUi.SLIDE_IMMEDIATE);
+        }
         return true;
     }
+}
+
+class Chosen extends WatchUi.MenuInputDelegate {
+    function initialize() { MenuInputDelegate.initialize(); }
+    function onMenuItem(item as Symbol) as Void { say(item == :runs ? "runs chosen" : "walks chosen"); }
 }
 
 class Broken extends WatchUi.PickerFactory {
