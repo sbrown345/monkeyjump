@@ -1,7 +1,7 @@
 // What MJ Link (controller/) sends, and how it plays on a simulated watch.
 const EVENT_BYTES = 6;
-// Garmin's WatchUi.KEY_* numbers.
-const BUTTONS: Record<number, string> = { 4: "enter", 5: "back", 8: "down", 13: "up" };
+// Garmin's WatchUi.KEY_* numbers. A fenix 9 Pro says KEY_UP when UP goes down, but KEY_MENU (7) when it comes up after a long press.
+const BUTTONS: Record<number, string> = { 4: "enter", 5: "back", 7: "up", 8: "down", 13: "up" };
 
 export type ControllerEvent =
   | { kind: "screen"; width: number; height: number }

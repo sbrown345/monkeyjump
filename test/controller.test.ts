@@ -105,6 +105,12 @@ test("a dropped link lets go of what was held", () => {
   expect(seen).toEqual(["press up", "land", "release up", "lift"]);
 });
 
+test("a long UP, which the watch ends with KEY_MENU, lets go of UP", () => {
+  const event = (kind: number, key: number) => readPacket(new Uint8Array([0, kind, 0, 0, key, 0, 0])).events[0];
+  expect(event(1, 13)).toMatchObject({ kind: "press", button: "up" });
+  expect(event(2, 7)).toMatchObject({ kind: "release", button: "up" });
+});
+
 test("holding BACK quits MJ Link, and a back swipe doesn't", () => {
   expect(link((sim) => { sim.swipe("right"); sim.runFor(1000); }).sim.exited).toBe(false);
   expect(link((sim) => { sim.pressKey("back", 2500); sim.runFor(3000); }).sim.exited).toBe(true);

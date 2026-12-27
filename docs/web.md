@@ -73,7 +73,7 @@ Hold BACK for 2 seconds to quit MJ Link. A short BACK goes to the app. With seve
 | It says "Connected" but the page does nothing | Bring the page's tab into view. |
 | You want to see what the watch sends | Stop `mj serve` and run `bun tools/controller.ts`. |
 
-On a fenix 9 Pro 51mm (firmware 8.26), a button's round trip in a test app took a median of 28 ms on the fast link (95% within 45 ms), and about 400 ms on the slow one. Those are from Linux. A Mac can't ask the watch for the fast link: on macOS 27.3, half of 150 presses and releases arrived over 115 ms later than the quickest one, and 5% over 237 ms later. Drags feel as they would on the watch, because mj adds the simulated watch's own drag delays. The link has no pairing, so while it runs anything in Bluetooth range can send input.
+On a fenix 9 Pro 51mm (firmware 8.26), a button's round trip in a test app took a median of 28 ms on the fast link (95% within 45 ms), and about 400 ms on the slow one. Those are from Linux. mj hasn't found a way to get the fast link on a Mac, where macOS 27.3 took a request for one and the link stayed slow. There, half of 150 presses and releases arrived over 115 ms later than the quickest one, and 5% over 237 ms later, and drags move in bursts about 250 ms apart. On the fast link drags feel as they would on the watch, because mj adds the simulated watch's own drag delays. The link has no pairing, so while it runs anything in Bluetooth range can send input.
 
 ### Talk while you play
 
