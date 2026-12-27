@@ -8,7 +8,7 @@ import type { HttpMethod, HttpRequest, HttpResult, Phone } from "../sim/phone.ts
 import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { VmError, type VM } from "../vm/vm.ts";
-import { isStr, MChar, MDict, MDouble, MFloat, MLong, MObj, MSym, newBytes, newStr, type Value } from "../vm/values.ts";
+import { f32, isStr, MChar, MDict, MDouble, MFloat, MLong, MObj, MSym, newBytes, newStr, type Value } from "../vm/values.ts";
 
 const METHODS: Record<number, HttpMethod> = { 1: "GET", 2: "PUT", 3: "POST", 4: "DELETE" };
 const REQUEST_CONTENT_TYPES: Record<number, string> = { 0: "application/x-www-form-urlencoded", 1: "application/json" };
@@ -109,8 +109,8 @@ function jsonToMonkey(j: ParsedJson, rule: NumberRule): Value {
   if (Array.isArray(j)) return j.map((x) => jsonToMonkey(x, rule));
   if ("num" in j) {
     const x = Number(j.num);
-    if (rule === "bytes") return Math.fround(x) === x ? new MFloat(x) : new MDouble(x);
-    if (/[.eE]/.test(j.num)) return new MFloat(x);
+    if (rule === "bytes") return f32(x) === x ? new MFloat(x) : new MDouble(x);
+    if (/[.eE]/.test(j.num)) return new MFloat(f32(x));
     const b = BigInt(j.num);
     if (b >= -(2n ** 31n) && b < 2n ** 31n) return Number(b);
     if (b >= -(2n ** 63n) && b < 2n ** 63n) return new MLong(b);

@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
+import { newApp } from "../src/app/new.ts";
+import { buildAsync, buildCold } from "../src/build/build.ts";
 import { lint } from "../src/lint/lint.ts";
 import { parsePrg } from "../src/prg/reader.ts";
 import { enrichPrg } from "../src/prg/debugxml.ts";
@@ -117,6 +119,52 @@ describe("web fixture", () => {
     expect(line(lines, "header.number")).toBe("header.number = -200 null");
     expect(line(lines, "badurl")).toBe("badurl = -300 null");
   }, 60_000);
+});
+
+describe("replies and messages", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "mj-web-"));
+  let prg = "";
+  beforeAll(async () => {
+    const dir = join(tmp, "talk");
+    newApp(dir, { name: "Talk", devices: [DEFAULT_DEVICE] });
+    for (const name of ["manifest.xml", "manifest-debug.xml"]) {
+      const file = join(dir, name);
+      writeFileSync(file, readFileSync(file, "utf8").replace("<iq:permissions/>", '<iq:permissions><iq:uses-permission id="Communications"/></iq:permissions>'));
+    }
+    writeFileSync(join(dir, "source", "TalkView.mc"), `import Toybox.Communications;
+import Toybox.Lang;
+import Toybox.Math;
+import Toybox.System;
+import Toybox.WatchUi;
+class TalkView extends WatchUi.View {
+    function initialize() { View.initialize(); }
+    function fractions() as Void { Communications.makeWebRequest("https://talk.test/fractions", null, {}, method(:onFractions)); }
+    function onFractions(code as Number, data as Dictionary or String or Null) as Void {
+        var d = data as Dictionary;
+        System.println(d["tenth"] == 0.1f);
+        System.println((d["big"] as Float).toNumber());
+    }
+    function press() as Void {}
+}
+`);
+    const built = await buildAsync(dir, {});
+    if (!built.ok) throw new Error(built.raw);
+    prg = built.prg;
+  }, 120_000);
+  afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+  const talk = (script: string, options: { phone?: PhoneOptions; lte?: PhoneOptions } = { phone: { routes: [] } }) => {
+    const s = new Session(prg, { logFile: false, ...options }), sent: string[] = [];
+    s.sim.onTransmit = (json) => sent.push(json);
+    s.start().run(script);
+    expect(s.sim.crash).toBeNull();
+    return { s, sent, said: s.sim.log.map((l) => l.text) };
+  };
+
+  test("a fraction in a JSON reply has a Float's 32 bits", () => {
+    const routes = [{ url: "https://talk.test/fractions", contentType: "application/json", text: '{"tenth": 0.1, "big": 16777217.0}' }];
+    expect(talk("call view.fractions; wait 3s", { phone: { routes } }).said).toEqual(["true", "16777216"]);
+  });
 });
 
 describe("web lint rules", () => {
