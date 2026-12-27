@@ -7,7 +7,7 @@ import { blit, Raster, sideBySide } from "../gfx/raster.ts";
 import { fontFor } from "../toybox/graphics.ts";
 import type { Simulator } from "./sim.ts";
 import { decodeWav, encodeWav, mixSoundtrack, type Pcm } from "./sound.ts";
-import { dynamicClipPcm } from "../toybox/audio.ts";
+import { dynamicClipFile, dynamicClipPcm } from "../toybox/audio.ts";
 
 const AUDIO_RATE = 22050;
 
@@ -242,8 +242,8 @@ export class Recorder {
     const clip = (sym: number) => {
       if (!decoded.has(sym)) {
         const dynamic = sim.dynamicClips.get(sym);
-        const file = dynamic ? null : sim.res.audioFile(sym);
-        const pcm = dynamic ? dynamicClipPcm(dynamic) : file ? (decodeWav(file) ?? decodeWithFfmpeg(file)) : null;
+        const file = dynamic ? dynamicClipFile(dynamic) : sim.res.audioFile(sym);
+        const pcm = (dynamic && dynamicClipPcm(dynamic)) ?? (file ? (decodeWav(file) ?? decodeWithFfmpeg(file)) : null);
         if (!pcm) undecoded++;
         decoded.set(sym, pcm);
       }

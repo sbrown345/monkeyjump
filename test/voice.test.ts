@@ -8,7 +8,7 @@ import { enrichPrg } from "../src/prg/debugxml.ts";
 import { parsePrg } from "../src/prg/reader.ts";
 import { Session } from "../src/session.ts";
 import { linkOptions } from "../src/sim/phone.ts";
-import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { DEFAULT_DEVICE, loadProfile, type Profile } from "../src/sim/profile.ts";
 import { encodeWav } from "../src/sim/sound.ts";
 import { Speaker } from "../src/web/speaker.ts";
 import { sharedPrg } from "./fixtures.ts";
@@ -29,6 +29,11 @@ const run = (o: { lte?: boolean; mic?: boolean }) => {
   s.start();
   s.sim.runFor(14_000);
   return { s, lines: s.sim.log.map((l) => l.text) };
+};
+
+const watchThatPlaysStreamsAndBareSound = (): Profile => {
+  const p = loadProfile();
+  return { ...p, facts: { ...p.facts, streamsSilent: false, bareSoundRefused: false } };
 };
 
 async function voiceApp(name: string, source: string) {
@@ -88,7 +93,7 @@ describe("voice fixture: LTE, microphone, streamed audio", () => {
   });
 
   test("a web page plays the whole stream, each piece from where the last one ends", () => {
-    const s = new Session(PRG, { ...linkOptions({ web: join(tmp, "routes.json"), lte: true }), mic: join(tmp, "mic.wav") });
+    const s = new Session(PRG, { ...linkOptions({ web: join(tmp, "routes.json"), lte: true }), mic: join(tmp, "mic.wav"), profile: watchThatPlaysStreamsAndBareSound() });
     const played = playInPage(s, 14_000, () => s.sim.log.some((l) => l.text === "state 0"));
     expect(played.length).toBeGreaterThan(1);
     expect(played.reduce((n, p) => n + p.lengthS, 0)).toBeCloseTo(1, 3);
@@ -193,7 +198,7 @@ class PlayView extends WatchUi.View {
 `);
     const SOUND_MS = 2500;
     for (const source of ["dynamic", "stream"]) for (const pauses of [1, 20]) {
-      const s = new Session(prg, {}).start();
+      const s = new Session(prg, { profile: watchThatPlaysStreamsAndBareSound() }).start();
       s.run(`call view.${source}; ${`wait ${pauses === 1 ? 1000 : 30}ms; call view.pause; wait 1s; call view.resume; `.repeat(pauses)}wait 4s`);
       expect(s.sim.crash).toBeNull();
       const states = s.sim.log.map((l) => ({ state: Number(l.text), ms: l.ms }));
@@ -205,9 +210,69 @@ class PlayView extends WatchUi.View {
     delete asked.sim.profile.facts?.audioPositionReadsZero;
     asked.run("call view.stream; wait 1010ms; call view.pause; wait 1s; call view.resume; call view.position");
     expect(asked.sim.log.at(-1)!.text).toMatch(/^10\d\d$/);
-    const s = new Session(prg, {});
+    const s = new Session(prg, { profile: watchThatPlaysStreamsAndBareSound() });
     const played = playInPage(s, 6000, (ms) => { if (ms === 0) s.run("call view.stream"); if (ms === 1000) s.run("call view.pause"); if (ms === 2000) s.run("call view.resume"); });
     expect(played.filter((p) => p.atS >= 2).reduce((n, p) => n + p.lengthS, 0)).toBeCloseTo(1.5, 1);
+  }, 60_000);
+
+  test("a fenix 9 Pro plays Opus built at run time, refuses sound without a header, plays a stream in silence, and fills its storage", async () => {
+    const page = (granule: number, body: number[]) => {
+      const b = new Uint8Array(28 + body.length);
+      b.set(new TextEncoder().encode("OggS"));
+      new DataView(b.buffer).setBigUint64(6, BigInt(granule), true);
+      b.set([1, body.length], 26);
+      b.set(body, 28);
+      return [...b];
+    };
+    const opus = [...page(0, [...new TextEncoder().encode("OpusHead"), 1, 1, 0x38, 1, 0x80, 0xbb, 0, 0, 0, 0, 0]), ...page(312 + 48000 * 1.5, [1, 2, 3])];
+    const prg = await voiceApp("watch", `import Toybox.Application;
+import Toybox.Audio;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.WatchUi;
+class VoiceApp extends Application.AppBase {
+    function initialize() { AppBase.initialize(); }
+    function getInitialView() { return [new PlayView()]; }
+}
+class Quiet extends Audio.Output.StreamingAudioSource {
+    function initialize() { StreamingAudioSource.initialize({:bufferSize => 8000, :format => {:containerFormat => Audio.CONTAINER_WAV, :codec => Audio.CODEC_LPCM, :frequency => Audio.FREQ_8_KHZ, :channels => Audio.CHANNEL_MONO}}); }
+    function onReadyForData(free as Number) as Void { append(new [800]b); end(); }
+}
+class PlayView extends WatchUi.View {
+    function initialize() { View.initialize(); Audio.Output.registerStateChangeHandler(method(:onState)); }
+    function onState(state as Audio.Output.PlaybackState) as Void { System.println(state); }
+    function whole(container, codec, bytes as ByteArray) as Void {
+        var builder = new Audio.Output.DynamicAudioSourceBuilder({:format => {:containerFormat => container, :codec => codec, :frequency => Audio.FREQ_24_KHZ, :channels => Audio.CHANNEL_MONO}});
+        builder.append(bytes);
+        try { Audio.Output.play(builder.complete(), null); } catch (e) { System.println(e.getErrorMessage()); }
+    }
+    function opus() as Void { whole(Audio.CONTAINER_OGG, Audio.CODEC_OPUS, [${opus.join(", ")}]b); }
+    function bare() as Void { whole(Audio.CONTAINER_WAV, Audio.CODEC_LPCM, new [800]b); }
+    function stream() as Void { Audio.Output.play(new Quiet(), null); }
+    function fill() as Void {
+        var n = 0;
+        try { while (n < 400) { Application.Storage.setValue(n, new [30000]b); n++; } }
+        catch (e instanceof Lang.StorageFullException) { System.println(n); }
+        Application.Storage.deleteValue(0);
+        Application.Storage.setValue("again", new [29000]b);
+    }
+}
+`);
+    const s = new Session(prg, {}).start(), said = () => s.sim.log.splice(0);
+    s.run("call view.opus; wait 3s");
+    const [began, ended] = said();
+    expect([began!.text, ended!.text]).toEqual(["1", "0"]);
+    expect(ended!.ms - began!.ms).toBeCloseTo(1500, -1);
+    expect(s.sim.sounds.length).toBe(1);
+    s.run("call view.bare; wait 1s");
+    expect(said().map((l) => l.text)).toEqual(["Expected an object of type Toybox.Audio.AudioSource"]);
+    s.run("call view.stream; wait 1s");
+    expect(said().map((l) => l.text)).toEqual(["1", "0"]);
+    expect(s.sim.sounds.length).toBe(1);
+    expect(s.sim.warnings.some((w) => w.text.includes("StreamingAudioSource makes no sound"))).toBe(true);
+    s.run("call view.fill");
+    expect(said().map((l) => l.text)).toEqual(["348"]);
+    expect(s.sim.crash).toBeNull();
   }, 60_000);
 
   test("without --mic the microphone hears silence", () => {

@@ -7317,6 +7317,12 @@
     "graphicsPool": "at least 8340344, less than 8397312 bytes (MJ Pool)",
     "decodeFirmware": "8.26",
     "speedFirmware": "8.26",
+    "streamsSilent": true,
+    "streamsSilentFrom": "heard on the watch, 8 kHz mono LPCM with and without a WAV header: states 1 then 0, no error and no sound; firmware 8.26",
+    "bareSoundRefused": true,
+    "bareSoundRefusedFrom": "play() threw \"Expected an object of type Toybox.Audio.AudioSource\" for 8 kHz mono LPCM without a header; firmware 8.26",
+    "storageLimitBytes": 10450000,
+    "storageLimitBytesFrom": "about: 348 ByteArrays of 30,000 bytes fitted and one more didn't, one app, firmware 8.26",
     "longShift": "signedCount",
     "longShiftFrom": "MJ Probe fuzz stage, build 979894c390, firmware 8.26"
   },

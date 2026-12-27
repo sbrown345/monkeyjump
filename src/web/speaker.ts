@@ -1,6 +1,6 @@
 import type { Simulator } from "../sim/sim.ts";
 import { decodeWav, mixSoundtrack, type Pcm, type SoundEvent } from "../sim/sound.ts";
-import { type DynamicClip, dynamicClipPcm } from "../toybox/audio.ts";
+import { type DynamicClip, dynamicClipFile, dynamicClipPcm } from "../toybox/audio.ts";
 
 const TONE_RATE = 22050;
 const FADE_S = 0.015;
@@ -117,7 +117,7 @@ export class Speaker {
 
   private async decode(ctx: AudioContext, sim: Simulator, sym: number): Promise<AudioBuffer | null> {
     const dynamic = sim.dynamicClips.get(sym);
-    const file = dynamic ? null : sim.res.audioFile(sym);
+    const file = dynamic ? dynamicClipFile(dynamic) : sim.res.audioFile(sym);
     const pcm = dynamic ? dynamicClipPcm(dynamic) : file && decodeWav(file);
     if (pcm) return this.buffer(ctx, pcm);
     return file ? ctx.decodeAudioData(Uint8Array.from(file).buffer).catch(() => null) : null;

@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-27
 
+- **Update:** sound an app makes while it runs now plays only where the fenix 9 Pro plays it. A `StreamingAudioSource` is silent, with a warning: build the whole sound as a WAV or Ogg Opus file in a `DynamicAudioSource`. `Application.Storage` now throws when it reaches the 10.44 MB the watch held. [Sound in scripts](docs/scripting.md)
 - **Update:** more mistakes now stop an app in mj, as they do in Garmin's simulator: a `null` Dictionary key, a time such as hour 24 in `Gregorian.moment`, and a lone `$` in `Lang.format` (write `$$`). [What mj matches](docs/accuracy.md)
 - **See your app live as you edit.** `mj serve` rebuilds and reloads it in a browser tab, and `mj live` lets an agent watch or drive that same tab. [Live preview](docs/web.md#live-preview)
 - **Play with a real watch.** With `mj serve <app> --controller`, the buttons and touchscreen of a watch running the new MJ Link app drive the simulated one, over Bluetooth on Linux, or with more delay on a Mac. [Set it up](docs/web.md#play-it-with-a-real-watch)

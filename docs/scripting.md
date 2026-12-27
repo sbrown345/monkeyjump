@@ -191,7 +191,7 @@ Guesses, not measured on the watch: `lte.connect`, `web.roundTrip.lte`, and that
 
 Against a live server whose own delays are real (a bot that takes seconds to answer), add `--wall-clock`: watch time then never runs ahead of the wall clock, so a run lasts as long as it would on the watch and polls see the server's pace. Without it, watch time runs as fast as your computer allows and a slow server looks slower than it is. It also starts the watch's date and time (`Time.now`, `getClockTime`) at the real time, where runs otherwise start at a fixed date so they repeat. A server that checks timestamps, such as signed requests, needs that.
 
-`Audio.Output.play` takes a `StreamingAudioSource` subclass or a `DynamicAudioSource` as well as a resource. A stream calls `onReadyForData(freeSpace)` when it starts and again each time its buffer falls to half, `append` takes what fits and returns how much, and playback drains the buffer at the format's byte rate (a WAV header in the first bytes counts as the format when there's no `:format`). It stops once `end()` was called and the buffer is empty, and waits, with a note, when it runs dry. `mj record --audio` plays both kinds.
+`Audio.Output.play` takes a `StreamingAudioSource` subclass or a `DynamicAudioSource` as well as a resource. On the fenix 9 Pro (firmware 8.26) only whole sounds were heard: a resource, or a `DynamicAudioSource` built from a WAV file or an Ogg Opus file. A stream there plays in silence with no error, and a whole sound without a WAV header gives no source, so `play` throws. mj does the same and warns. A stream calls `onReadyForData(freeSpace)` when it starts and again each time its buffer falls to half, `append` takes what fits and returns how much, and playback drains the buffer at the format's byte rate (a WAV header in the first bytes counts as the format when there's no `:format`). It stops once `end()` was called and the buffer is empty, and waits, with a note, when it runs dry. `mj record --audio` plays both kinds.
 
 `fixtures/voice` (`test/voice.test.ts`) does all of it in one run: LTE up, a recording uploaded window by window, the reply streamed and played, then played again as a `DynamicAudioSource`.
 
@@ -200,7 +200,9 @@ One recording is measured (8 kHz mono LPCM, `:windowSize` 8000, on a fenix 9 Pro
 - The same layout in other LPCM formats, and a default `:windowSize` of 1 s of audio.
 - A stream's `:bufferSize` defaults to 32 KB.
 - `isFormatSupported` says yes to LPCM in WAV and Opus in Ogg, and `getSupportedFilters` lists `FILTER_NREC`.
-- Opus at run time (capture, streams, dynamic sources) is a gap: mj stops with an error that says so. Opus resources play as before.
+- Opus from the microphone or in a stream is a gap: mj stops with an error that says so. Opus plays from a resource or a `DynamicAudioSource`.
+
+There `Application.Storage` held 348 values of 30,000 bytes for one app, 10.44 MB: the next `setValue` throws `StorageFullException`. mj counts about what each value takes, and only ByteArrays were measured.
 
 ## Two watches over ANT
 

@@ -605,6 +605,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   const sound = sim.keep({ stopping: null as typeof sim.audio.playing });
   const startSound = (vm: VM, res: Value, posMs: number) => {
     sim.requirePermission("AudioOutput", "Audio.Output.play");
+    if (res === null) vm.throwException("Toybox.Lang.UnexpectedTypeException", "Expected an object of type Toybox.Audio.AudioSource");
     const r = res as MObj;
     const midFile = posMs > 0;
     // The fenix 9 Pro's audio output goes cold after facts.audioColdAfterMs of
@@ -622,7 +623,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     const has = (k: string) => !!sim.profile.costs[k];
     const key = midFile ? "Audio.playMidFile" : first ? "Audio.play.first" : cutIn && has("Audio.play.cutIn") ? "Audio.play.cutIn" : soon && has("Audio.play.soon") ? "Audio.play.soon" : "Audio.play";
     sim.charge("Audio.play", sim.cost(key), true);
-    const opus = r?.nat?.audio !== undefined && sim.res.isOpus(r.nat.audio);
+    const opus = r?.nat?.opus === true || (r?.nat?.audio !== undefined && sim.res.isOpus(r.nat.audio));
     const prior = cutIn ? was : sound.stopping;
     sound.stopping = null;
     if (opus && midFile && prior?.opus && prior.id !== r.nat.audio) {

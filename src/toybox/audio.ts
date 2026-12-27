@@ -2,7 +2,7 @@
 // streamed audio", lists what mj assumes.
 import { readFileSync } from "node:fs";
 import type { Simulator } from "../sim/sim.ts";
-import { decodeWav, type Pcm } from "../sim/sound.ts";
+import { decodeWav, oggOpusDurationUs, type Pcm } from "../sim/sound.ts";
 import { VmError, type VM } from "../vm/vm.ts";
 import { MDict, MObj, newBytes, type Value } from "../vm/values.ts";
 
@@ -90,10 +90,15 @@ function wavWindow(pcm: Uint8Array, f: AudioFormat): Uint8Array {
   return out;
 }
 
-export function dynamicClipPcm(clip: DynamicClip): Pcm | null {
+export function dynamicClipFile(clip: DynamicClip): Uint8Array {
   const all = new Uint8Array(clip.parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of clip.parts) { all.set(p, at); at += p.length; }
+  return all;
+}
+
+export function dynamicClipPcm(clip: DynamicClip): Pcm | null {
+  const all = dynamicClipFile(clip);
   const wav = decodeWav(all);
   if (wav) return wav;
   const f = clip.format;
@@ -136,8 +141,9 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     put(d, "channels", f.channels === 2 ? CHANNEL.STEREO : CHANNEL.MONO);
     return d;
   };
+  const facts = sim.profile.facts;
   const opusGap = (what: string): never => {
-    throw new VmError("Unsupported", `${what}: mj can't encode or time Ogg Opus at run time yet (resources play fine). Use CODEC_LPCM in the simulator.`);
+    throw new VmError("Unsupported", `${what}: mj plays Ogg Opus from a resource or a DynamicAudioSource only. Use CODEC_LPCM here in the simulator.`);
   };
 
   const heard = sim.keep({ mic: undefined as Pcm | null | undefined });
@@ -294,7 +300,6 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
   vm.defFns(Builder, {
     initialize: (_vm, self, a) => {
       const format = parseFormat(get(a[0] ?? null, "format"), "DynamicAudioSourceBuilder");
-      if (format?.codec === CODEC.OPUS) opusGap("DynamicAudioSourceBuilder with CODEC_OPUS");
       (self as MObj).nat = { builder: { format, parts: [] } as DynamicClip };
       return null;
     },
@@ -307,8 +312,18 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     complete: (_vm, self) => {
       const clip = (self as MObj).nat!.builder as DynamicClip;
       const o = vm.newObject(Dynamic);
+      if (clip.format?.codec === CODEC.OPUS) {
+        const file = dynamicClipFile(clip), durUs = oggOpusDurationUs(file);
+        if (durUs === undefined) throw new VmError("Unsupported", "DynamicAudioSourceBuilder.complete: CODEC_OPUS, and the bytes aren't an Ogg Opus file mj can read");
+        o.nat = { audio: sim.addDynamicClip(clip), bytes: file.length, durUs, opus: true };
+        return o;
+      }
       const first = clip.parts[0];
       const h = first ? wavHeader(first) : null;
+      if (!h && facts?.bareSoundRefused === true) {
+        sim.warn("audio", `DynamicAudioSourceBuilder.complete() gives no source for sound without a WAV header on the ${sim.profile.name} (${String(facts.bareSoundRefusedFrom ?? "")})`);
+        return null;
+      }
       const format = clip.format ?? h?.format ?? null;
       if (!format) throw new VmError("Unsupported", "DynamicAudioSourceBuilder.complete: no :format and the first buffer isn't a WAV header mj can read");
       const bytes = clip.parts.reduce((n, p) => n + p.length, 0) - (h?.length ?? 0);
@@ -341,7 +356,8 @@ export function installAudioIo(vm: VM, sim: Simulator, hooks: Hooks) {
     const rec = { id, startedAt: sim.now(), lenUs: Number.POSITIVE_INFINITY, fromMs, clip: src };
     sim.audio.paused = null;
     sim.setPlaying(rec);
-    sim.sounds.push({ atUs: sim.now(), kind: "clip", sym: id, fromMs });
+    if (facts?.streamsSilent === true) warnOnce("stream-silent", `a StreamingAudioSource makes no sound on the ${sim.profile.name}, with no error: build the whole sound with a DynamicAudioSourceBuilder (${String(facts.streamsSilentFrom ?? "")})`);
+    else sim.sounds.push({ atUs: sim.now(), kind: "clip", sym: id, fromMs });
     sim.charge("Audio.play", sim.cost("Audio.play"), true);
     sim.schedule(sim.now(), "audio playing", () => hooks.notify(PLAYBACK.PLAYING));
     st.drainedUs = sim.now();

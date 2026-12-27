@@ -828,7 +828,11 @@ export function installUi(vm: VM, sim: Simulator) {
       if (v instanceof MSym) vm.typeMismatch("null/Number/Float/String/Array/Boolean/Dictionary/Long/Double/Char/ByteArray", v);
       checkStorable(vm, v);
       sim.charge("Storage.setValue", sim.cost("Storage.setValue"));
-      sim.storage.set(k, storedCopy(v));
+      const copy = storedCopy(v), most = sim.profile.facts?.storageLimitBytes;
+      if (typeof most === "number" && roughStoredBytes(k, copy) + [...sim.storage].reduce((n, [name, held]) => (name === k || name.startsWith("prop:") ? n : n + roughStoredBytes(name, held)), 0) > most) {
+        vm.throwException("Toybox.Lang.StorageFullException", "Toybox.Application.Storage.setValue() storage limit exceeded");
+      }
+      sim.storage.set(k, copy);
       sim.storageWrites++;
       sim.saveStorage();
       return null;
@@ -897,6 +901,24 @@ export function storedKey(key: string): Value {
   if (tag === "l:") return new MLong(BigInt(rest));
   if (tag === "f:") return new MFloat(Number(rest));
   return tag ? rest : key;
+}
+
+const heldBytes = new WeakMap<object, number>();
+const textBytes = (s: string) => new TextEncoder().encode(s).length;
+
+function roughStoredBytes(key: string, v: Value): number {
+  return textBytes(key) + roughBytes(v);
+}
+
+function roughBytes(v: Value): number {
+  if (v instanceof Uint8Array) return v.length;
+  if (isStr(v)) return textBytes(String(v));
+  if (!Array.isArray(v) && !(v instanceof MDict)) return v instanceof MLong || v instanceof MDouble ? 8 : 4;
+  const known = heldBytes.get(v);
+  if (known !== undefined) return known;
+  const n = Array.isArray(v) ? v.reduce<number>((sum, x) => sum + roughBytes(x), 0) : [...v.entries()].reduce((sum, [k, x]) => sum + roughBytes(k) + roughBytes(x), 0);
+  heldBytes.set(v, n);
+  return n;
 }
 
 function checkStorable(vm: VM, v: Value, depth = 0) {
