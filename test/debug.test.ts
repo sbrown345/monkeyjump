@@ -2,7 +2,7 @@
 // breakpoints. All on the basic fixture.
 
 import { beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Session, splitSteps, StepError } from "../src/session.ts";
@@ -99,6 +99,34 @@ test("restore refuses a checkpoint made with other run options, and takes one ma
   expect(same.sim.clock).toBe(s.sim.clock);
   const { settings: _, ...older } = cp;
   expect(() => new Session(prg).start().restore(older)).not.toThrow();
+}, 60_000);
+
+test("restore brings back the watch, its background events and its notifications from before a relaunch, and replays glance and burnin", () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-checkpoint-")), file = join(dir, "a.json"), glance = join(dir, "glance.png");
+  const app = () => new Session(sharedPrg("fixtures/processes")).start();
+  const seen = (s: Session) => structuredClone({ watch: s.step("state"), notifications: s.step("notifications"), temporal: s.sim.sys.nextTemporalS, runs: s.sim.sys.runs.length, published: [...s.sim.sys.published], storage: s.step("storage"), clock: s.sim.clock, log: s.sim.log.map((l) => l.text) });
+  try {
+    const s = app();
+    s.run(`state battery 42; state complication.sleepScore 81; background; close; notification select later; glance ${glance} 2s; burnin 2m; checkpoint a ${file}`);
+    const at = seen(s);
+    expect(at).toMatchObject({ watch: { battery: 42 }, runs: 2, published: [[0, { shortLabel: "RUNS" }]] });
+    expect(at.log[0]).toBe("start from notification later");
+    rmSync(glance);
+    s.run("state battery 5; wait 11m; restore a");
+    expect(seen(s)).toEqual(at);
+    const t = app();
+    t.step(`restore ${file}`);
+    expect(seen(t)).toEqual(at);
+    expect(existsSync(glance)).toBe(false);
+
+    const { carried: _, ...older } = JSON.parse(readFileSync(file, "utf8"));
+    writeFileSync(file, JSON.stringify(older));
+    const u = app();
+    u.step(`restore ${file}`);
+    expect(u.sim.warnings.map((w) => w.kind)).toContain("checkpoint");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }, 60_000);
 
 test("a breakpoint records its line, the call stack and named locals", () => {

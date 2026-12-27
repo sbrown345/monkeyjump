@@ -7,11 +7,11 @@ import { blit, Raster, sideBySide } from "./gfx/raster.ts";
 import { fontFor } from "./toybox/graphics.ts";
 import { answerNotification, launchFromNotification } from "./toybox/background.ts";
 import { actOn, type SimAction } from "./sim/act.ts";
-import { readable, runGlance, type BackgroundRun } from "./sim/processes.ts";
+import { type AppSystem, type PublishedComplication, readable, runGlance, type BackgroundRun } from "./sim/processes.ts";
 import { jsonToValue, Simulator, valueToJson, type SimOptions } from "./sim/sim.ts";
 import { parseMotion } from "./sim/motion-file.ts";
 import type { FrameTrace } from "./sim/frame-trace.ts";
-import { watchJson } from "./sim/watch.ts";
+import { watchJson, type WatchState } from "./sim/watch.ts";
 import { detectFindings, type Finding } from "./sim/findings.ts";
 import { burnIn } from "./sim/burnin.ts";
 import { Overdraw } from "./sim/overdraw.ts";
@@ -37,6 +37,24 @@ export interface Checkpoint {
   epochS?: number;
   phoneOff?: true;
   settings?: RunSettings;
+  carried?: CarriedOverRelaunch;
+}
+
+interface CarriedOverRelaunch {
+  watch: Omit<WatchState, "complications"> & { complications: [number, string][] };
+  system: Omit<AppSystem, "published" | "onEvent"> & { published: [number, PublishedComplication][] };
+  notification?: { data: unknown };
+}
+
+function carriedBy({ watch, sys: { onEvent: _, ...system } }: Simulator, notification?: { data: unknown }): CarriedOverRelaunch {
+  return structuredClone({ watch: { ...watch, complications: [...watch.complications] }, system: { ...system, published: [...system.published] }, ...(notification && { notification: { data: notification.data } }) });
+}
+
+function carryInto(sim: Simulator, carried: CarriedOverRelaunch) {
+  const { watch, system, notification } = structuredClone(carried);
+  sim.watch = { ...watch, complications: new Map(watch.complications) };
+  Object.assign(sim.sys, system, { published: new Map(system.published) });
+  if (notification) launchFromNotification(sim, notification.data);
 }
 
 type RunSettings = Record<string, string | boolean>;
@@ -61,9 +79,9 @@ function runSettings(o: SimOptions): RunSettings {
 
 // Steps that change the simulation and so go in the journal. The rest only
 // look (shot, perf, inspect...) or set up debugging.
-const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer"]);
+const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer", "burnin", "glance"]);
 const RESTORABLE = new Set([...JOURNALED].filter((s) => s !== "replay").concat("storage"));
-const SUITE_SAFE = new Set([...RESTORABLE, "relaunch", "open", "expect", "burnin", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"]);
+const SUITE_SAFE = new Set([...RESTORABLE].filter((s) => s !== "glance").concat("relaunch", "open", "expect", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"));
 const AFTER_CRASH = new Set(["relaunch", "open", "restore", "checkpoint", "inspect", "timeline", "expect", "sheet", "notifications"]);
 
 const isJsonFile = (text: string) => /^[^{["]\S*\.json$/i.test(text);
@@ -185,6 +203,7 @@ export class Session {
   private shotImages: { name: string; image: Canvas }[] = [];
   private launchEpochS?: number;
   private launchedPhoneOff = false;
+  private carried?: CarriedOverRelaunch;
   private priorWatchMs = 0;
   clockSetTo?: string;
   launches = 1;
@@ -261,6 +280,7 @@ export class Session {
     this.logCursor = 0;
     this.launches++;
     if (fromNotification) launchFromNotification(this.sim, fromNotification.data);
+    this.carried = carriedBy(this.sim, fromNotification);
     this.sim.start();
   }
 
@@ -277,7 +297,7 @@ export class Session {
       return !RESTORABLE.has(cmd) || readsAFile(cmd, rest);
     });
     if (bad !== undefined) throw new Error(`checkpoint: cannot checkpoint a run containing file-backed step ${JSON.stringify(bad)}`);
-    return { app: this.prgPath, device: this.sim.profile.id, ciq: this.opts.ciq, logFile: this.opts.logFile, storageAtLaunch: this.launchStorage, steps: this.journal.slice(), ...(this.launchEpochS !== undefined && { epochS: this.launchEpochS }), ...(this.launchedPhoneOff && { phoneOff: true as const }), settings: runSettings(this.opts) };
+    return { app: this.prgPath, device: this.sim.profile.id, ciq: this.opts.ciq, logFile: this.opts.logFile, storageAtLaunch: this.launchStorage, steps: this.journal.slice(), ...(this.launchEpochS !== undefined && { epochS: this.launchEpochS }), ...(this.launchedPhoneOff && { phoneOff: true as const }), settings: runSettings(this.opts), ...(this.carried && { carried: this.carried }) };
   }
 
   restore(cp: Checkpoint) {
@@ -306,6 +326,9 @@ export class Session {
     if (this.launchedPhoneOff) this.sim.setPhone(false);
     this.sim.storage = new Map(Object.entries(cp.storageAtLaunch).map(([k, v]) => [k, jsonToValue(v)]));
     this.launchStorage = cp.storageAtLaunch;
+    this.carried = cp.carried;
+    if (cp.carried) carryInto(this.sim, cp.carried);
+    else if (cp.epochS !== undefined) this.sim.warn("checkpoint", "this checkpoint is from an older mj, which left out the watch state set before its relaunch (battery, notifications, background events): the restored run can differ. Make the checkpoint again to fix it");
     this.journal = [];
     // The timeline starts over and records the replay, so afterwards it
     // shows the restored run (not the one before restore) and breakpoint
@@ -337,7 +360,7 @@ export class Session {
     if (saved) return saved;
     if (!existsSync(ref)) throw new Error(`restore: no checkpoint "${ref}" (names: ${[...this.checkpoints.keys()].join(", ") || "none"}) and no such file`);
     const cp = JSON.parse(readFileSync(ref, "utf8")) as Checkpoint;
-    if (typeof cp.app !== "string" || typeof cp.device !== "string" || !Array.isArray(cp.steps) || typeof cp.storageAtLaunch !== "object") throw new Error(`restore: ${ref} is not a checkpoint file`);
+    if (typeof cp.app !== "string" || typeof cp.device !== "string" || !Array.isArray(cp.steps) || typeof cp.storageAtLaunch !== "object" || (cp.carried && !(Array.isArray(cp.carried.watch?.complications) && Array.isArray(cp.carried.system?.published)))) throw new Error(`restore: ${ref} is not a checkpoint file`);
     return cp;
   }
 
@@ -659,7 +682,7 @@ export class Session {
         const file = a.find((x) => /\.png$/i.test(x)) ?? "out/glance.png";
         const time = a.find((x) => !/\.png$/i.test(x));
         const g = runGlance(sim, parseDuration(time ?? "1s"));
-        return { path: this.shot(file, g.screen), size: `${g.screen.w}x${g.screen.h}`, frames: g.frames, memory: `${kb(g.peakBytes)} of ${kb(g.limitBytes)}`, ...(g.crash && { crash: crashText(g.crash), stack: g.crash.stack }) };
+        return { ...(!this.restoring && { path: this.shot(file, g.screen) }), size: `${g.screen.w}x${g.screen.h}`, frames: g.frames, memory: `${kb(g.peakBytes)} of ${kb(g.limitBytes)}`, ...(g.crash && { crash: crashText(g.crash), stack: g.crash.stack }) };
       }
       case "close":
         if (sim.exited) throw new Error("close: the app is closed already");
