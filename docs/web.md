@@ -33,15 +33,44 @@ The debug page includes source and runs the app's companion and DevTools scripts
 
 ### Play it with a real watch
 
-With `--controller`, a real watch that runs MJ Link presses the buttons and touches the screen of the simulated one. This works on Linux with a Bluetooth adapter, and needs no phone.
+Your watch can be the controller: its buttons and touchscreen drive the simulated watch in the browser. It connects straight to the computer over Bluetooth, with no phone.
 
-1. Put MJ Link on the watch: `mj build controller --device <your watch>`, then `mj device push controller/bin/Link.prg`. `controller/` is in this repository. It lists the fenix 7X and the fenix 9 Pro 51mm. For another watch, add its ID to `controller/manifest.xml`.
-2. Make the link fast, once: run `bun tools/controller.ts setup`, then the `sudo setcap` command it prints. Without this the watch settles on a slow link.
-3. Run `mj serve <app-dir> --controller`, open the page, and open MJ Link on the watch. The first time, press START on its opening message. If the watch then asks about an unknown Bluetooth device, that is your computer, so accept it. Once connected, MJ Link shows the link's speed and the last thing it sent.
+You need Linux, a Bluetooth adapter, a C compiler, and Python's D-Bus and GObject packages (`python-dbus python-gobject` on Arch, `python3-dbus python3-gi` on Debian).
 
-The page gets every press, release and finger position, scaled to the simulated screen, and mj then adds the delays that the simulated watch has for drags. The events go to the tab that came into view last. Hold BACK for 2 seconds to quit MJ Link.
+**Set it up once**, from your monkeyjump folder:
 
-On a fenix 9 Pro 51mm (firmware 8.26) with a test app, a button's round trip over Bluetooth took a median of 28 ms (95% within 45 ms) on the fast link, and about 400 ms on the slow one. `bun tools/controller.ts` shows what the watch sends without a simulator. The link has no pairing, so anything in Bluetooth range can send input while it runs.
+1. Plug in the watch and install the MJ Link app. Use your own watch's ID:
+
+   ```sh
+   mj build controller --device fenix9pro51mm
+   mj device push controller/bin/Link.prg
+   ```
+
+   MJ Link lists the fenix 7X and the fenix 9 Pro 51mm. For another watch, add its ID to `controller/manifest.xml` first.
+2. Unplug the watch and let it install the app.
+3. Allow the fast link. This builds a small program and prints a `sudo setcap` command for you to run:
+
+   ```sh
+   bun tools/controller.ts setup
+   ```
+
+**Then play:**
+
+1. Run `mj serve <app-dir> --controller` and open the printed URL.
+2. Open **MJ Link** on the watch. The first time, press START on its opening message.
+3. If the watch asks about an unknown Bluetooth device, say yes. That is your computer.
+4. Press, tap and drag on the watch. The first 2 to 5 seconds are slow, until the fast link starts.
+
+Hold BACK for 2 seconds to quit MJ Link. A short BACK goes to the app. With several tabs open, the watch plays the one that came into view last.
+
+| If | Try |
+| --- | --- |
+| MJ Link stays on "Looking for mj" | Check that `mj serve --controller` is still running and printed "Open MJ Link on the watch". Then close MJ Link and open it again. |
+| It says "(slow)", or presses take about 0.4 s | Run `bun tools/controller.ts setup` and the command it prints. Running setup again needs the `sudo` command again too. |
+| It says "Connected" but the page does nothing | Bring the page's tab into view. |
+| You want to see what the watch sends | Stop `mj serve` and run `bun tools/controller.ts`. |
+
+On a fenix 9 Pro 51mm (firmware 8.26), a button's round trip in a test app took a median of 28 ms on the fast link (95% within 45 ms), and about 400 ms on the slow one. Drags feel as they would on the watch, because mj adds the simulated watch's own drag delays. The link has no pairing, so while it runs anything in Bluetooth range can send input.
 
 ### Talk while you play
 

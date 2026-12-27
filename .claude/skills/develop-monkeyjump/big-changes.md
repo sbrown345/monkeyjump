@@ -12,3 +12,12 @@ A change is big if it adds or changes a command, a step, a default, a file forma
 8. **Does the full suite pass in that fresh clone?** Run `bun run test` there. It counts as the final run AGENTS.md asks for. If the change adds tests or state that tests share, also run `bun test --timeout 30000`, which uses one process: some failures only appear in another file order.
 
 For a change to how people start, share or extend mj, give question 1 or 2 to a fresh agent that has only the clone and the docs. Ask it for every place it got stuck, then reproduce its main findings yourself.
+
+## The changelog
+
+[CHANGELOG.md](../../../CHANGELOG.md) is for people who use `mj`. Add to it in the same commit as the change, before landing.
+
+- **Add an entry** for a new command, or something new that people can do with one. Also for a changed default, step or file format, a removed feature, a newly measured watch or firmware, a new demo, and a speed-up people would notice.
+- **Leave out** fixes, refactors, tests, docs, small accuracy corrections and work on mj itself. The commit message is enough. If you're unsure, ask whether someone who pulls after a month would want to know. If not, leave it out.
+- **Write one bullet** under today's date, newest date first: what someone can now do, in bold, then a sentence at most and a link to its docs. Start it with **Update:** if existing apps, scripts or setups have to change, and say how.
+- **One feature, one bullet.** Edit the day's entry when later commits extend it. Claim only what you checked.

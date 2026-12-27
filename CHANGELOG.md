@@ -1,0 +1,48 @@
+# Changelog
+
+The big changes to `mj`, newest first. There are no version numbers: `git pull && bun install` in your clone gets the latest. The [commit history](https://github.com/sbrown345/monkeyjump/commits/main) has everything else. An entry that starts with **Update:** needs you to change something.
+
+## 2026-12-27
+
+- **See your app live as you edit.** `mj serve` rebuilds and reloads it in a browser tab, and `mj live` lets an agent watch or drive that same tab. [Live preview](docs/web.md#live-preview)
+- **Play with a real watch.** With `mj serve <app> --controller`, the buttons and touchscreen of a watch running the new MJ Link app drive the simulated one, over Bluetooth on Linux. [Set it up](docs/web.md#play-it-with-a-real-watch)
+- **Talk while you play.** An `mj serve` page can record your voice with every input. [Recordings](docs/web.md#talk-while-you-play)
+- **Watch a run back.** `mj play` opens a recording, a report or a run saved with `mj run --demo`, and takes comments. [Watch a recording](docs/web.md#watch-a-recording-mj-play)
+- **Pages keep their place.** Reload a web page and the app carries on from where it was.
+
+## 2026-12-26
+
+- **Faster `mj verify`.** It goes back to saved states instead of replaying the inputs that led to them.
+- **Speed-ups suggested for you.** `mj prof` suggests changes to an app's source. [Profiling](docs/profiling.md)
+- **Help for each command.** `mj help <command>` has examples, and errors say what to try next. [CLI reference](docs/cli-reference.md)
+- **Lighter builds.** Checkouts share one warm compiler, which uses less than half the memory it did.
+
+## 2026-12-25
+
+- **Measured fēnix 7X timings,** from a real watch on firmware 22.06. The fēnix 9 Pro was the only measured watch before. [Accuracy](docs/accuracy.md)
+- **Seven more demos:** Curios, The Second Hands, Kitbash, Undercroft, Switchback, Floodlit and Skylark. [Demos](docs/demos.md)
+
+## 2026-12-24
+
+- **Tinker,** a demo where you write little watch apps in JavaScript beside the watch. Pages can now carry an app's phone app too. [Tinker](demos/tinker)
+
+## 2026-12-23
+
+- **Players can report a problem** from any `mj web` page, in a file that `mj replay` plays again. [Send an agent what you saw](docs/web.md#send-an-agent-what-you-saw-mj-replay)
+- **Test on several watches at once.** `mj test --device venu3s,fenix7x`, or `--device all`. [Commands](docs/commands.md)
+- **Take a picture apart.** `mj record --layers` saves what each function draws.
+
+## 2026-12-22
+
+- **Find crashes.** `mj verify` looks for one in every input order. [Finding crashes](docs/verify.md)
+- **DevTools for web pages.** `mj web --debug` adds breakpoints, a frame timeline, storage, sensors and memory, and `mj replay` plays back what a player did. [Web pages](docs/web.md)
+
+## 2026-12-21
+
+- **Share an app as one web page** with `mj web`. [Web pages](docs/web.md)
+- **Runs up to about 8 times faster.**
+- **fēnix 9 Pro timings for firmware 8.26.** [Accuracy](docs/accuracy.md)
+
+## 2026-12-20
+
+- **First public release.**

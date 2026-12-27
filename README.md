@@ -47,6 +47,7 @@ Garmin's compiler builds your app. Monkeyjump (`mj`) runs the `.prg` file it pro
 - **Tools for the whole job.** [Debug](docs/debugging.md) with state, stepping and timelines. [Profile](docs/profiling.md#profiling-app-code) down to the source line. Run [unit tests](docs/commands.md), [search for crashes](docs/verify.md#look-for-a-crash-in-every-input-order-mj-verify) and [compare with Garmin's simulator](docs/commands.md).
 - **Bug reports that replay.** Any player of a web page can press **Report a problem** and send you the file it [saves](docs/web.md#send-an-agent-what-you-saw-mj-replay). It records the app, its saved data and every input, so an agent can return to the same frame with the same state, look around, then try the same inputs on a fix.
 - **Watch an agent play or take over.** Run [`mj serve demos/firebridge`](docs/web.md#live-preview) and open the printed URL. Your agent can observe with `mj live status` or demonstrate a move with `mj live press up`. Click or press a key to take control. [`mj play`](docs/web.md#watch-a-recording-mj-play) shows a run your agent saved, and takes your comments. Keep using `mj run` for headless checks.
+- **Play with a real watch.** Your watch can be the [controller](docs/web.md#play-it-with-a-real-watch): its buttons and touchscreen drive the simulated one over Bluetooth (Linux only).
 - **Easy to share.** [`mj web`](#share-it-with-someone-who-has-no-watch) turns an app into one web page that anyone can play on a computer or phone.
 
 The fēnix 9 Pro and the fēnix 7X have measured timings. `mj` can simulate [other watches](docs/using-mj.md) too, but their speeds are estimates, good for comparing one change with another.
@@ -176,7 +177,7 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 | [Twenty ways to fake a world](docs/prerendered-worlds.md) | Ten kinds of 3D world and ten effects, with what each costs |
 | [Demos](docs/demos.md) | The apps in `demos/` |
 
-There are also pages on [what the watch measured](WATCH-PERF.md), [the PRG format](docs/prg-format.md), [wishes for the Connect IQ SDK](docs/sdk-wishes.md) and [what `mj` doesn't do](docs/not-done.md).
+See the [changelog](CHANGELOG.md) for what's new. There are also pages on [what the watch measured](WATCH-PERF.md), [the PRG format](docs/prg-format.md), [wishes for the Connect IQ SDK](docs/sdk-wishes.md) and [what `mj` doesn't do](docs/not-done.md).
 
 ## Contributing
 
