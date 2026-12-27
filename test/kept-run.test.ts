@@ -8,9 +8,9 @@ import { unpackApp } from "../src/web/bundle.ts";
 import { packWebApp } from "../src/web/export.ts";
 import { KeptRun, type Left } from "../src/web/kept-run.ts";
 import { launcher } from "../src/web/launch.ts";
-import { Deck, type Entry, type Moment, type SavedRun, screenHash } from "../src/web/tape.ts";
+import { type Action, Deck, type Entry, type Moment, type SavedRun, screenHash } from "../src/web/tape.ts";
 import type { Blobs } from "../src/sim/saved-state.ts";
-import type { Simulator } from "../src/sim/sim.ts";
+import { type Simulator, valueToJson } from "../src/sim/sim.ts";
 import { sharedPrg, type SharedApp } from "./fixtures.ts";
 
 const APPS = ["fixtures/basic", "fixtures/zones", "fixtures/sound", "fixtures/voice", "fixtures/web", "fixtures/textpicker", "fixtures/complications", "fixtures/watchdata", "fixtures/processes", "fixtures/leaks", "demos/raycrawl", "demos/steps", "demos/station", "demos/tinker"] as const satisfies readonly SharedApp[];
@@ -185,14 +185,22 @@ test("a picked-up run keeps its saved state only until the app opens again", () 
   expect(quick.run).not.toBe("earlier");
 });
 
-test("saved data edited after the app closed is still there when the run plays again", () => {
-  const deck = newDeck(), again = newDeck();
+const AFTER_CLOSING: [what: string, edit: Extract<Action, ["storage" | "setting", ...unknown[]]>, saved: Record<string, unknown>][] = [
+  ["saved data edited", ["storage", { bonus: 42 }], { bonus: 42 }],
+  ["a setting changed", ["setting", "goal", 12], { opened: 1, "prop:before24": "kept", "prop:goal": 12 }],
+  ["a setting put back to its default", ["setting", "goal"], { opened: 1, "prop:before24": "kept" }],
+];
+for (const [what, edit, saved] of AFTER_CLOSING) test(`${what} after the app closed is still there when the run plays again, and the app doesn't run`, () => {
+  const app = pack("fixtures/watchdata"), deck = newDeck(app), again = newDeck(app);
   deck.act(0, "open", VISITOR);
   deck.act(0, "start");
   deck.run(0, 500_000);
+  deck.act(0, "setting", "goal", 11);
   deck.act(0, "quit");
-  deck.act(0, "storage", { bonus: 42 });
+  const { ops } = deck.sim(0)!.vm;
+  deck.act(0, ...edit);
   expect(deck.sim(0)!.exited).toBeTruthy();
   for (const _ of again.replay(deck.tape, deck.now));
-  expect([...again.sim(0)!.storage]).toEqual([["bonus", 42]]);
+  expect(Object.fromEntries([...again.sim(0)!.storage].map(([k, v]) => [k, valueToJson(v)]))).toEqual(saved);
+  expect([deck.sim(0)!.vm.ops, again.sim(0)!.vm.ops]).toEqual([ops, ops]);
 });
