@@ -247,7 +247,7 @@
     "src/probe/audio.ts": 9,
     "src/probe/audioapp.ts": 1,
     "src/probe/burst.ts": 4,
-    "src/probe/fit.ts": 61,
+    "src/probe/fit.ts": 62,
     "src/probe/gen.ts": 57,
     "src/probe/suites.ts": 38,
     "src/probe/tones.ts": 1,

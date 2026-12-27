@@ -6751,6 +6751,18 @@
       "source": "watch",
       "note": "256 Numbers 141 µs (MJ Palettes 2026-12-27, 200 loops a list, two runs); the fixed part is nativeCall's"
     },
+    "Array.addAll": {
+      "us": 20.2,
+      "perItem": 0.426,
+      "source": "watch",
+      "note": "per element added: 256 onto an empty list, 32 lists of 8 onto 0 and onto 256, 4 of 64 (MJ Palettes 2026-12-27, two runs); the fixed part includes nativeCall's"
+    },
+    "Array.addAll.held": {
+      "us": 0,
+      "perItem": 0.085,
+      "source": "watch",
+      "note": "per element the list already holds: it is copied to make room (MJ Palettes 2026-12-27, two runs)"
+    },
     "Array.reverse": {
       "us": 9.22,
       "perItem": 0.508,

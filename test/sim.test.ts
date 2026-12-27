@@ -1615,6 +1615,9 @@ describe("textures, palettes and the Dc's settings", () => {
     const recolour = (side: number, n: number) => { const bitmap = buffer(side, side, list(n)); return took(() => sim.invoke(bitmap, "setPalette", [list(n).reverse()])); };
     expect(recolour(64, 256) - recolour(64, 16)).toBeCloseTo(240 * sim.profile.costs["BufferedBitmap.setPalette"]!.perItem!, 0);
     expect(recolour(200, 256)).toBeCloseTo(recolour(64, 256), 0);
+    const joined = (held: number, added: number) => took(() => sim.invoke(list(held), "addAll", [list(added)]));
+    expect(joined(0, 256) - joined(0, 0)).toBeCloseTo(256 * sim.profile.costs["Array.addAll"]!.perItem!, 0);
+    expect(joined(256, 8)).toBeGreaterThan(joined(0, 8));
     const sliced = (n: number) => took(() => sim.invoke(list(256), "slice", [0, n]));
     expect(sliced(256) - sliced(16)).toBeCloseTo(240 * sim.profile.costs["Array.slice"]!.perItem!, 0);
   });

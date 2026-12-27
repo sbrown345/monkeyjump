@@ -805,6 +805,15 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
       set("BufferedBitmap.setPalette", c4 - perColour * 4, { perItem: round4(perColour) }, `4 colours ${c4.toFixed(0)} µs${c4big === undefined ? "" : ` at 64x64 and ${c4big.toFixed(0)} at 233x233`}, 256 colours ${c256.toFixed(0)} µs`);
     }
   }
+  {
+    // Each test also makes its empty list; 256 onto nothing, 16 onto nothing, and 32 lists of 8 one after another (3,968 elements held in all).
+    const a16 = nat("Array.addAll16"), a256 = nat("Array.addAll256"), a8x32 = nat("Array.addAll8x32"), native = costs.nativeCall?.us;
+    if (a16 !== undefined && a256 !== undefined && a8x32 !== undefined && native !== undefined) {
+      const added = Math.max(0, (a256 - a16) / 240), fixed = Math.max(native, a16 - added * 16);
+      set("Array.addAll", fixed, { perItem: round4(added) }, `16 Numbers ${a16.toFixed(0)} µs, 256 ${a256.toFixed(0)} µs`);
+      set("Array.addAll.held", 0, { perItem: round4(Math.max(0, (a8x32 - 32 * fixed - 256 * added) / 3968)) }, `32 lists of 8 ${a8x32.toFixed(0)} µs: per element already in the list`);
+    }
+  }
   for (const call of ["Array.slice", "Array.reverse"]) {
     const extra = diff(`${call}256`, `${call}16`), fixed = costs.nativeCall?.us;
     if (extra !== undefined && fixed !== undefined) set(call, fixed, { perItem: round4(Math.max(0, extra / 240)) }, `256 Numbers ${extra.toFixed(0)} µs more than 16; the fixed part is nativeCall's`);

@@ -281,6 +281,8 @@ export function installLang(vm: VM) {
       const o = arg(a, 0), s = self as Value[];
       if (!Array.isArray(o)) return vm.typeMismatch("Array", o);
       vm.host?.onAlloc?.(arrayBytes(s.length + o.length), arrayBytes(s.length));
+      chargeItems(vm, "Array.addAll", o.length);
+      chargeItems(vm, "Array.addAll.held", s.length);
       s.push(...o);
       return self;
     },
