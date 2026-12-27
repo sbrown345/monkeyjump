@@ -1,6 +1,7 @@
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 class LinkApp extends Application.AppBase {
@@ -22,6 +23,9 @@ class LinkApp extends Application.AppBase {
 
 class LinkView extends WatchUi.View {
     private const ZONES_ACROSS = 8;
+    // Drawing on every event would hold up the next one.
+    private const REDRAW_MS = 500;
+    private var mRedraw as Timer.Timer = new Timer.Timer();
     private var mRadio as Radio;
     private var mOpened as Boolean = false;
 
@@ -48,14 +52,23 @@ class LinkView extends WatchUi.View {
 
     function onShow() as Void {
         if (!mOpened) { mOpened = true; mRadio.open(); }
+        mRedraw.start(method(:redraw), REDRAW_MS, true);
     }
+
+    function onHide() as Void { mRedraw.stop(); }
+
+    function redraw() as Void { if (mRadio.connected) { WatchUi.requestUpdate(); } }
 
     function onUpdate(dc as Graphics.Dc) as Void {
         var x = dc.getWidth() / 2, h = dc.getHeight(), center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
-        dc.drawText(x, h * 42 / 100, Graphics.FONT_SMALL, mRadio.status, center);
+        dc.drawText(x, h * 15 / 100, Graphics.FONT_XTINY, "MJ Link", center);
+        dc.setColor(mRadio.connected ? Graphics.COLOR_GREEN : Graphics.COLOR_YELLOW, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, h * 30 / 100, Graphics.FONT_TINY, mRadio.status, center);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x, h * 55 / 100, Graphics.FONT_XTINY, mRadio.describe(), center);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, h * 58 / 100, Graphics.FONT_XTINY, "Hold BACK 2 s to quit", center);
+        dc.drawText(x, h * 82 / 100, Graphics.FONT_XTINY, "Hold BACK 2 s to quit", center);
     }
 }
