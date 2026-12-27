@@ -21,6 +21,7 @@ class Radio extends BluetoothLowEnergy.BleDelegate {
     var status as String = "Starting";
     var detail as String = "";
     var connected as Boolean = false;
+    var trying as Boolean = false;
     private const HAS_CONNECTED = "hasConnected";
     private var mWarning as Boolean = false;
     private var mWroteAt as Number = 0;
@@ -106,6 +107,7 @@ class Radio extends BluetoothLowEnergy.BleDelegate {
     }
 
     private function scan() as Void {
+        trying = true;
         say("Looking for mj", "On your computer, run\nmj serve <app> --controller");
         BluetoothLowEnergy.setScanState(BluetoothLowEnergy.SCAN_STATE_SCANNING);
     }
@@ -134,10 +136,12 @@ class Radio extends BluetoothLowEnergy.BleDelegate {
         var given = device as BluetoothLowEnergy.Device?;
         if (BluetoothLowEnergy has :CONNECTION_STATE_REJECTED && state == BluetoothLowEnergy.CONNECTION_STATE_REJECTED) {
             mRetry.stop();
+            trying = false;
             say("Refused", "The watch was told no.\nOpen MJ Link again\nto choose yes");
             return;
         }
         if (state != BluetoothLowEnergy.CONNECTION_STATE_CONNECTED || given == null) {
+            trying = true;
             say("Lost the computer", "Trying again.\nIs mj serve still running?");
             mRetry.start(method(:startOver), RECONNECT_WITHIN_MS, false);
             return;
@@ -152,6 +156,7 @@ class Radio extends BluetoothLowEnergy.BleDelegate {
         }
         mRetry.stop();
         connected = true;
+        trying = false;
         Application.Storage.setValue(HAS_CONNECTED, true);
         mInput = input;
         say("Connected", "");
