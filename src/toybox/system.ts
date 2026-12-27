@@ -190,8 +190,8 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     const x = A(a, 0), y = A(a, 1);
     return isWide(x) || isWide(y) ? new MDouble(double(toNum(x), toNum(y))) : F(single(f32(toNum(x)), f32(toNum(y))));
   };
-  const toWhole = (f: (x: number) => number) => {
-    const real = fl(f);
+  const toWhole = (double: (x: number) => number, single = double) => {
+    const real = fl(double, single);
     return (vm: VM, self: Value, a: Value[]) => (typeof a[0] === "number" || a[0] instanceof MLong ? a[0] : real(vm, self, a));
   };
   const numeric = (vm: VM, v: Value): number => {
@@ -208,7 +208,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     sin: fl(Math.sin), cos: fl(Math.cos), tan: fl(Math.tan),
     asin: fl(Math.asin), acos: fl(Math.acos), atan: fl(Math.atan, singleAtan),
     sqrt: fl(Math.sqrt), ln: fl(Math.log), log: fl2((x, base) => Math.log(x) / Math.log(base)),
-    floor: toWhole(Math.floor), ceil: toWhole(Math.ceil), round: toWhole((x) => Math.round(x) + 0), toRadians: fl((x) => (x * Math.PI) / 180), toDegrees: fl((x) => (x * 180) / Math.PI),
+    floor: toWhole(Math.floor), ceil: toWhole(Math.ceil), round: toWhole((x) => Math.floor(x + 0.5), (x) => Math.floor(f32(x + 0.5))), toRadians: fl((x) => (x * Math.PI) / 180), toDegrees: fl((x) => (x * 180) / Math.PI),
     atan2: fl2(Math.atan2, singleAtan2),
     pow: fl2(Math.pow),
     max: (vm, _s, a) => (numeric(vm, A(a, 1)) > numeric(vm, A(a, 0)) ? A(a, 1) : A(a, 0)),
