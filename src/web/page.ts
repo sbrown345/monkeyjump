@@ -181,7 +181,7 @@ const voiceButton = MJ_SERVE_TOKEN ? makeVoiceButton() : null;
 const companion = info.companion === undefined ? null : await openCompanion(info.companion);
 const keptRun = info.debug?.tests?.run ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
 const left = keptRun?.read() ?? null;
-const states = keptRun && await StateStore.open(info.storageKey, build.dataset.build!);
+const states = keptRun && await StateStore.open(keptRun.key, build.dataset.build!);
 let pickingUp: "now" | "skipped" | null = null;
 let keptAtMs = 0;
 let saveStateAtMs = performance.now() + SAVE_STATE_EVERY_MS;
