@@ -137,7 +137,7 @@ function open(root: HTMLElement, watch: Watch) {
   function dropCurrent() {
     const gone = at, builtIn = samples.some((s) => s.id === gone);
     mine = mine.filter((e) => e.id !== gone);
-    try { if (onWatch.some((a) => a.id === gone)) watch.send({ do: "remove", id: gone }); } catch (e) { note(messageOf(e), "wrong"); }
+    try { if (onWatch.some((a) => a.id === gone)) watch.send({ do: builtIn ? "revert" : "remove", id: gone }); } catch (e) { note(messageOf(e), "wrong"); }
     select(builtIn ? gone : mine[0]?.id ?? FIRST);
   }
 

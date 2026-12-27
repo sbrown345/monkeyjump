@@ -98,6 +98,11 @@ class Desk {
         else if ("remove".equals(what) && id instanceof Lang.String) {
             if (mPlayer != null) { mPlayer.leave(); }
             remove(id);
+        } else if ("revert".equals(what) && id instanceof Lang.String) {
+            if (shelf.revert(id)) {
+                if (mPlayer != null) { mPlayer.leave(); }
+                settle();
+            }
         } else if ("list".equals(what)) { tellApps(); }
     }
 

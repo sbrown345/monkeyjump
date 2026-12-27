@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { generated } from "../demos/tinker/build.ts";
 import { PRELUDE } from "../demos/tinker/companion/api.ts";
@@ -168,6 +168,112 @@ describe("Tinker's own functions", () => {
     watch.heard = [];
     watch.session.run("press enter; wait 1s");
     expect(watch.heard.map((h) => h.id)).toEqual(["anagram"]);
+  });
+});
+
+class Part {
+  textContent = ""; value = ""; hidden = false; disabled = false; className = ""; children: Part[] = []; style = { setProperty() {} }; classList = { add() {}, toggle() {} };
+  private heard = new Map<string, () => void>();
+  append(...more: (Part | string)[]) { this.children.push(...more.filter((m) => m instanceof Part)); }
+  replaceChildren(...now: (Part | string)[]) { this.children = []; this.append(...now); }
+  addEventListener(name: string, f: () => void) { this.heard.set(name, f); }
+  fire(name: string) { this.heard.get(name)!(); }
+  querySelectorAll() { return []; }
+  setAttribute() {}
+  scrollTo() {}
+  focus() {}
+  get childElementCount() { return this.children.length; }
+  get all(): Part[] { return [this, ...this.children.flatMap((c) => c.all)]; }
+}
+
+describe("Tinker's page and its watch together", () => {
+  class Page {
+    readonly watch = new Watch();
+    readonly root = new Part();
+    static async open() {
+      const page = new Page(), { session, heard } = page.watch, { default: companion } = await import(join(ROOT, "demos/tinker/companion/index.ts"));
+      const { receive } = companion.open(page.root, { send: (m: unknown) => session.sim.sendFromPhone(JSON.stringify(m)), saved: () => undefined, save() {}, lookAtWatch() {} });
+      session.sim.onTransmit = (json) => { heard.push(JSON.parse(json) as Heard); receive(JSON.parse(json)); };
+      page.say({ do: "list" });
+      return page;
+    }
+    say(message: unknown) { this.watch.session.sim.sendFromPhone(JSON.stringify(message)); this.watch.session.run("wait 2s"); }
+    press(name: string) {
+      const button = this.root.all.find((p) => p.textContent === name && !p.hidden);
+      if (!button) throw new Error(`the page shows no ${name}`);
+      button.fire("click");
+      this.watch.session.run("wait 2s");
+    }
+    edit(change: (source: string) => string) { const code = this.root.all.find((p) => (p as { ariaLabel?: string }).ariaLabel === "Code")!; code.value = change(code.value); code.fire("input"); }
+    choose(id: string) { const pick = this.root.all.find((p) => (p as { ariaLabel?: string }).ariaLabel === "App")!; pick.value = id; pick.fire("change"); }
+    get desktop() { return (this.watch.heard.findLast((h) => h.say === "apps") as { apps?: { id: string }[] }).apps!.map((a) => a.id); }
+    logged(script: string) { const from = this.watch.heard.length; this.watch.session.run(script); return this.watch.heard.slice(from).flatMap((h) => (h.say === "log" ? [h.text!] : [])); }
+    store(key: string, value: unknown) { this.watch.session.run(`storage set ${key} ${JSON.stringify(value)}`); }
+    stored(key: string) { return JSON.stringify(this.watch.session.run("storage")).includes(`"${key}`); }
+  }
+  beforeAll(() => { Object.assign(globalThis, { document: { createElement: () => new Part(), createElementNS: () => new Part() } }); });
+  afterAll(() => { Reflect.deleteProperty(globalThis, "document"); });
+
+  const marked = (source: string) => `${source}\nconsole.log("the edited one");`;
+
+  test("Undo changes brings a built-in app's own code back, and keeps its data and its place on the desktop", async () => {
+    const page = await Page.open(), before = page.desktop;
+    page.choose("notes");
+    page.store("data:notes", { notes: ["milk"] });
+    page.edit(marked);
+    page.press("Undo changes");
+    expect({ desktop: page.desktop, kept: page.stored("data:notes") }).toEqual({ desktop: before, kept: true });
+
+    page.edit(marked);
+    page.press("Run on the watch");
+    expect(page.watch.heard.filter((h) => h.say === "log").map((h) => h.text)).toEqual(["the edited one"]);
+    page.press("Undo changes");
+    expect({ desktop: page.desktop, kept: page.stored("data:notes") }).toEqual({ desktop: before, kept: true });
+    expect(page.watch.session.sim.views.length).toBe(1);
+    expect(page.logged('message {"do": "open", "id": "notes"}; wait 2s')).toEqual([]);
+    expect(page.watch.heard.at(-1)).toEqual({ say: "opened", id: "notes" });
+  });
+
+  test("Undo changes keeps a built-in app that was taken off the desktop and came back by running an edited one", async () => {
+    const page = await Page.open();
+    page.say({ do: "remove", id: "notes" });
+    expect(page.desktop).not.toContain("notes");
+    page.choose("notes");
+    page.edit(marked);
+    page.press("Run on the watch");
+    page.press("Undo changes");
+    expect(page.desktop).toContain("notes");
+    page.say({ do: "remove", id: "notes" });
+    expect(page.desktop).not.toContain("notes");
+  });
+
+  test("Undo changes keeps an app of the store on the desktop, under its own name", async () => {
+    const page = await Page.open();
+    page.choose("dice");
+    page.press("Run on the watch");
+    page.store("data:dice", { kept: 1 });
+    page.edit((source) => marked(source).replace(/color: "[^"]*"/, 'color: "#123456"'));
+    page.press("Run on the watch");
+    page.press("Undo changes");
+    expect(page.desktop).toContain("dice");
+    expect(page.stored("data:dice")).toBe(true);
+    expect(page.stored("app:dice")).toBe(false);
+    expect(page.logged('message {"do": "open", "id": "dice"}; wait 2s')).toEqual([]);
+    page.watch.session.run("relaunch; wait 2s");
+    page.say({ do: "list" });
+    expect(page.desktop).toContain("dice");
+  });
+
+  test("Delete still takes an app of your own off the watch with what it saved", async () => {
+    const page = await Page.open(), before = page.desktop;
+    page.press("New");
+    page.edit(() => 'app({ name: "Mine" }); const my = keep({ n: 1 }); save("x", 1);');
+    page.press("Run on the watch");
+    expect(page.desktop).toEqual(["mine", ...before]);
+    expect(page.stored("data:mine")).toBe(true);
+    page.press("Delete");
+    expect(page.desktop).toEqual(before);
+    expect([page.stored("data:mine"), page.stored("app:mine")]).toEqual([false, false]);
   });
 });
 
