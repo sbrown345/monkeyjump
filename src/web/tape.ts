@@ -143,7 +143,7 @@ export class Deck {
     this.checkpoint(this.tape);
   }
 
-  // Null while something is held or on its way that another page couldn't take over.
+  // Null while something is held or on its way that another page couldn't take over, or when another launch came first.
   save(has: (id: string) => boolean): SavedRun | null {
     const { opened, watches: [watch], tape, asks } = this;
     if (!opened || !watch || this.watches.length > 1 || opened.sim !== watch.sim || watch.held.size || watch.finger || this.asked.size) return null;
@@ -380,9 +380,9 @@ export class Deck {
       case "start": {
         const started = actOn(sim, action);
         if (!seat && sim.process === "app" && this.keep) {
-          const anchors = new Anchors();
+          const anchors = new Anchors(), launches = this.tape.filter((e) => e[3] === "open");
           anchors.add(sim);
-          this.opened = { sim, opening: this.tape.length, anchors };
+          this.opened = launches.length === 1 ? { sim, opening: this.tape.length, anchors } : null;
         }
         return started;
       }

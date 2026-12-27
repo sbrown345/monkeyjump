@@ -306,6 +306,21 @@ test("a saved state isn't used with a watch that opened differently", () => {
   expect(deck.save(() => false)).toBeNull();
 });
 
+test("a state is saved only when watch 1's launch is all that came before it", () => {
+  const deck = newDeck(pack("demos/station"));
+  for (const seat of [0, 1]) { deck.act(seat, "open", VISITOR); deck.act(seat, "start"); }
+  deck.run(0, 1_000_000);
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  deck.act(1, "close");
+  deck.run(0, 2_000_000);
+  expect(deck.save(() => false)).toBeNull();
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  deck.run(0, 1_000_000);
+  expect(deck.save(() => false)).not.toBeNull();
+});
+
 test("a damaged saved state leaves the whole run still playable", () => {
   const app = pack("demos/station"), deck = newDeck(app);
   deck.act(0, "open", VISITOR);
