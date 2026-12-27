@@ -2,9 +2,11 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { newApp } from "../src/app/new.ts";
 import { buildAsync } from "../src/build/build.ts";
 import { harvestedApiSymbols } from "../src/prg/debugxml.ts";
 import { Session } from "../src/session.ts";
+import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { loadApi } from "../src/api/apimir.ts";
 import type { NotificationLaunch } from "../src/toybox/background.ts";
 import { parseActivity, sampleAt } from "../src/sim/activity.ts";
@@ -17,10 +19,37 @@ import { sharedPrg } from "./fixtures.ts";
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-watchdata-test-"));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
+let sensorPrg = "";
 const prgs: Record<string, string> = {};
 
 beforeAll(async () => {
   for (const name of ["watchdata", "processes"] as const) prgs[name] = sharedPrg(`fixtures/${name}`);
+  const dir = join(tmp, "readings");
+  newApp(dir, { name: "Readings", devices: [DEFAULT_DEVICE] });
+  for (const name of ["manifest.xml", "manifest-debug.xml"]) {
+    const file = join(dir, name);
+    writeFileSync(file, readFileSync(file, "utf8").replace("<iq:permissions/>", '<iq:permissions><iq:uses-permission id="Sensor"/><iq:uses-permission id="SensorHistory"/></iq:permissions>'));
+  }
+  writeFileSync(join(dir, "source", "ReadingsView.mc"), `import Toybox.Lang;
+import Toybox.Sensor;
+import Toybox.SensorHistory;
+import Toybox.System;
+import Toybox.Time;
+import Toybox.WatchUi;
+class ReadingsView extends WatchUi.View {
+    function initialize() { View.initialize(); }
+    function history(seconds as Number, order as SensorHistory.Order) as Void {
+        var it = SensorHistory.getHeartRateHistory({:period => new Time.Duration(seconds), :order => order});
+        var line = "";
+        for (var s = it.next(); s != null; s = it.next()) { line += s.data + " "; }
+        System.println(line);
+    }
+    function press() as Void {}
+}
+`);
+  const built = await buildAsync(dir, {});
+  if (!built.ok) throw new Error(built.raw);
+  sensorPrg = built.prg;
 }, 120_000);
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -40,6 +69,12 @@ test("sensor events come at once and then every second, as in Garmin's simulator
   const at = sim.log.filter((l) => l.text.startsWith("sensor")).map((l) => l.ms);
   expect(at.length).toBe(3);
   for (const [i, gap] of at.slice(1).map((ms, i) => ms - at[i]!).entries()) expect(Math.abs(gap - 1000), `gap ${i}`).toBeLessThan(15);
+});
+
+test("a Duration as SensorHistory's :period gives the samples no older than it", () => {
+  const s = new Session(sensorPrg, { logFile: false }).start();
+  s.run("state history.heartRate 150,140,130,120,110; call view.history 240 0; call view.history 239 0; call view.history 240 1; call view.history 0 0; call view.history 86400 0");
+  expect(s.sim.log.map((l) => l.text.trim())).toEqual(["150 140 130", "150 140", "130 140 150", "150", "150 140 130 120 110"]);
 });
 
 test("a SimpleDataField draws its label and what compute() returned", async () => {

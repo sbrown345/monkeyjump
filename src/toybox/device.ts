@@ -150,7 +150,8 @@ export function installDevice(vm: VM, sim: Simulator) {
     const get = (k: string) => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
     const values = sim.watch.history[name];
     const period = get("period");
-    const n = typeof period === "number" ? Math.max(0, Math.min(values.length, period)) : values.length;
+    const asked = typeof period === "number" ? period : period instanceof MObj ? Math.floor(period.nat.v / HISTORY_PERIOD_S) + 1 : values.length;
+    const n = Math.max(0, Math.min(values.length, asked));
     const t = nowSecs();
     const float = HISTORY[name].float;
     const samples = values.slice(0, n).map((v, i) => ({ when: t - i * HISTORY_PERIOD_S, data: float ? new MFloat(v) : Math.round(v) }));
