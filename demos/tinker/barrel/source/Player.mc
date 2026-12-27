@@ -64,7 +64,7 @@ module Tinker {
             if (error == null && !mVm.busy) {
                 var last = handlerOf(null, "onClose");
                 if (last != null) {
-                    mVm.start(last, []);
+                    begin(last, []);
                     mVm.run(SLICE);
                 }
                 if (mVm.error != null) { host.stopped(mVm.error as String, mVm.errorAt); }
@@ -186,6 +186,11 @@ module Tinker {
             if (mNatives.widgets.closeScreen()) { WatchUi.requestUpdate(); } else { leave(); }
         }
 
+        private function begin(f as Func, args as Array) as Void {
+            mNatives.keeper.turnDay();
+            mVm.start(f, args);
+        }
+
         function work() as Void {
             var steps = mOld ? SLICE / 2 : SLICE;
             while (mRunning && steps > 0) {
@@ -193,7 +198,7 @@ module Tinker {
                     if (mWaiting.size() == 0) { break; }
                     var next = mWaiting[0] as Array;
                     mWaiting = mWaiting.slice(1, null);
-                    mVm.start(next[0] as Func, next[1] as Array);
+                    begin(next[0] as Func, next[1] as Array);
                 }
                 if (!mVm.run(steps)) { break; }
                 if (mVm.error != null) { halt(); return; }
@@ -301,9 +306,8 @@ module Tinker {
             mRefreshing = false;
             var wide = dc.getWidth(), tall = dc.getHeight(), f = handler("draw");
             if (error == null && mRunning && !mVm.busy && f != null) {
-                mNatives.keeper.turnDay();
                 mNatives.startDrawing(dc);
-                mVm.start(f, []);
+                begin(f, []);
                 if (!mVm.run(mOld ? DRAW_STEPS / 2 : DRAW_STEPS)) { mVm.giveUp("draw() takes too long: work things out when something happens, and only draw them here"); }
                 mNatives.dc = null;
                 if (mVm.error != null) { halt(); }

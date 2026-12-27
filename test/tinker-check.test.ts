@@ -70,7 +70,7 @@ describe("the pretend watch shows what mj shows", () => {
 });
 
 // What test/tinker.test.ts runs on the watch itself, against the same JavaScript.
-const logs = (source: string): string[] => { const watch = new Watch(compile(source).program); watch.open(); return watch.state.logs; };
+const logs = (source: string, seconds = 0): string[] => { const watch = new Watch(compile(source).program); watch.open(); if (seconds) watch.act({ do: "wait", seconds }); return watch.state.logs; };
 function inJavaScript(source: string): string[] {
   const out: string[] = [];
   new Function("console", `"use strict";${source}`)({ log: (...values: unknown[]) => out.push(values.map(String).join(" ")) });
@@ -90,6 +90,9 @@ describe("the pretend watch runs JavaScript as JavaScript does", () => {
     expect(heard).toEqual(logs(source));
   });
 });
+
+test("the pretend watch starts the day before a timer that ends after midnight", () =>
+  expect(logs(`const day = keepToday({ n: 0 }); day.n = 5; console.log(day.n); setTimeout(() => { day.n++; console.log(day.n); }, 15 * 3600000);`, 16 * 3600)).toEqual(["5", "1"]));
 
 const COUNTER = `app({ name: "Water", about: "Counts glasses" });
 const my = keepToday({ glasses: 0 });

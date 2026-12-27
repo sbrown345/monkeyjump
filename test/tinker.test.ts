@@ -145,6 +145,14 @@ describe("Tinker's own functions", () => {
     expect(sim.views.length).toBe(1);
   });
 
+  test("the first change after midnight counts for the new day", () => {
+    const source = `const day = keepToday({ n: 0 }); console.log("start", day.n); function onButton() { day.n++; console.log("now", day.n); }`;
+    const watch = new Watch();
+    watch.session.run("state time 2026-01-05T10:00");
+    expect(watch.run(source, "press up; press up; wait 1s; state time 2026-01-06T08:00; press up; wait 1s; press back")).toEqual(["start 0", "now 1", "now 2", "now 1"]);
+    expect(watch.run(source)).toEqual(["start 1"]);
+  });
+
   test("rows, buttons, choices and a grid work with keys alone, and a second screen closes with Back", () => {
     const source = `let page = 0; const cells = [0, 0, 0, 0];
       function draw() {

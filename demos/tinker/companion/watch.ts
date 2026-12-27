@@ -239,6 +239,7 @@ export class Watch {
 
   private post(f: Func | null, args: Value[]): Value {
     if (!f || this.s.closed) return null;
+    this.turnDay();
     const answer = this.vm.run(f, args);
     if (this.s.leaving) this.leave();
     else if (!this.s.saving && (this.s.kept || this.s.today)) {
@@ -257,6 +258,7 @@ export class Watch {
     const { s } = this, last = this.appHandler("onClose");
     if (s.closed) return;
     s.leaving = false;
+    this.turnDay();
     if (last) this.vm.run(last, []);
     this.saveKept();
     Object.assign(s, { closed: true, leaving: false, timers: [], dialogs: [], frame: emptyFrame(), toast: null });
@@ -282,14 +284,18 @@ export class Watch {
     this.update();
   }
 
+  private turnDay() {
+    const { s } = this;
+    if (!s.today || this.dayNow() === s.day) return;
+    s.day = this.dayNow();
+    for (const [k, v] of copyOf(s.fresh) as Obj) s.today.set(k, v);
+  }
+
   update() {
     const { s } = this;
     for (let again = true; again && !s.closed && !s.dialogs.length;) {
       s.refreshing = false;
-      if (s.today && this.dayNow() !== s.day) {
-        s.day = this.dayNow();
-        for (const [k, v] of copyOf(s.fresh) as Obj) s.today.set(k, v);
-      }
+      this.turnDay();
       s.frame = emptyFrame();
       const f = this.handler("draw");
       if (f) {
