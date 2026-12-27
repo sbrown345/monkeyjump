@@ -274,8 +274,10 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
   return { app, watches, usesWeb: facts.web, hasTabs: debug?.tabs !== undefined, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, ...(sim.hasPermission("AudioInput") && { microphone: micWav ? "recording" as const : "silent" as const }), standIns, garminFonts };
 }
 
-function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number, split = false): string {
-  const about = { device: profile.id, name: profile.name, shop: watchShop(profile.name) };
+function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number, script: string, split = false): string {
+  // mj serve's token changes at each start. The same app and simulator still play a kept run to the same state.
+  const token = process.env.MJ_SERVE_TOKEN, build = createHash("sha256").update(app).update(token ? script.replaceAll(token, "") : script).digest("hex").slice(0, 16);
+  const about = { device: profile.id, name: profile.name, shop: watchShop(profile.name), build };
   return `<script id="mj-app${i ? `-${i + 1}` : ""}" class="mj-app" ${Object.entries(about).map(([key, value]) => `data-${key}="${escapeHtml(value)}"`).join(" ")} type="application/zip;base64">${split ? "" : app}</script>`;
 }
 
@@ -326,7 +328,7 @@ export async function exportWeb(sim: Simulator, out: string, options: WebExportO
     theme: `--bg: ${bg}; --fg: ${readableOn(bg)}; --page-middle: ${middle}; --page-edge: ${edge}; --accent: ${acc}; --on-accent: ${readableOn(acc)};${page.cursor ? ` --cursor: url("${page.cursor}") ${CURSOR_PX / 2} ${CURSOR_PX / 2}, crosshair;` : ""}`,
     size: String(o.split ? script.length : builds.reduce((sum, b) => sum + b.app.length, script.length)),
     files: JSON.stringify(o.split ? Object.fromEntries(beside.map(({ device, url, zip, sha256 }) => [device, { url, bytes: zip.length, sha256 }])) : null).replaceAll("<", "\\u003c"),
-    apps: builds.map((b, i) => appScript(b, i, o.split)).join("\n"),
+    apps: builds.map((b, i) => appScript(b, i, script, o.split)).join("\n"),
     licences: LICENCES,
     script,
   };

@@ -203,6 +203,13 @@ export class Deck {
     }
   }
 
+  letGo() {
+    for (const [seat, { held, finger }] of this.watches.entries()) {
+      for (const key of [...held.keys()]) this.act(seat, "release", key);
+      if (finger) this.act(seat, "lift");
+    }
+  }
+
   // Requests that were still out when the tape stopped go out again.
   resume() { for (const [id, { req }] of this.asked) this.fetch(id, req); }
 

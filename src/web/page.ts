@@ -11,6 +11,7 @@ import { Gamepads } from "./gamepad.ts";
 import { readKnob } from "./knobs.ts";
 import type { Visitor } from "./launch.ts";
 import { capOf, isSwipe, type KeyTarget, pageKeys, SIDES } from "./keys.ts";
+import { KeptRun, type Left } from "./kept-run.ts";
 import { Keyboard, keyLabels } from "./keyboard.ts";
 import { connectTab } from "./live-tab.ts";
 import { WebLink } from "./link.ts";
@@ -43,6 +44,7 @@ const OFF_GRID_PX = 0.1;
 const TILT_PX = 104;
 const MARK_EVERY_US = 500_000;
 const KEEP_LINES = 200;
+const KEEP_RUN_EVERY_MS = 1000;
 const HIDDEN_SLICE_MS = 500;
 const FACE_AWAKE_MS = 1000;
 const SLEEP_DRAW_MS = 50;
@@ -173,6 +175,10 @@ let agentPlays = false;
 let voice: VoiceRecording | null = null;
 const voiceButton = MJ_SERVE_TOKEN ? makeVoiceButton() : null;
 const companion = info.companion === undefined ? null : await openCompanion(info.companion);
+const keptRun = info.debug?.tests?.run ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
+const left = keptRun?.read() ?? null;
+let pickingUp: "now" | "skipped" | null = null;
+let keptAtMs = 0;
 launch(selected);
 byId("debug", HTMLButtonElement).hidden = !debug;
 byId("debug", HTMLButtonElement).addEventListener("click", () => { debug?.toggle(); if (toolsBeside()) companion?.show(false); });
@@ -310,14 +316,61 @@ async function goTo(tape: Entry[], end: Moment, stopAtFrame = Infinity): Promise
   }
   // An input in the list says when it was, not in which frame, so the first time through only finds the frame.
   if (!caught && drawn() > 0) return goTo(tape, { ...end, frame: drawn() });
+  arrived(() => debug?.rewound());
+}
+
+function arrived(tellTools: () => void) {
   deck.resume();
   for (const seat of seats) { seat.sim.sounds.length = 0; seat.save(); }
   startedAt = performance.now() - seats[0]!.sim.clock / 1000;
   markedUs = seats[0]!.sim.clock;
   showSeats();
-  debug?.rewound();
+  tellTools();
   for (const seat of seats) afterRun(seat, true);
   nextTick();
+}
+
+// Plays what was kept before the page was reloaded, to where it was then.
+async function pickUp({ tape, end, savedMs }: Left): Promise<boolean> {
+  keptRun!.trying();
+  pickingUp = "now";
+  let wrong: unknown;
+  const showFar = (far: number) => seats[0]!.show(`Picking up where you left off… ${Math.round(far * 100)}%\n\nTap to start again`);
+  showFar(0);
+  try {
+    for (const far of deck.replay(tape, end, () => pickingUp === "skipped")) {
+      showFar(far);
+      await new Promise((done) => setTimeout(done));
+    }
+    if (deck.marks.some((m) => !m.same)) throw new Error("the screen isn't the one it was");
+  } catch (e) { wrong = e; }
+  const skipped = pickingUp !== "now";
+  pickingUp = null;
+  if (skipped || wrong) {
+    if (wrong) console.error(wrong);
+    while (seats.length > 1) {
+      if (deck.sims.length > 1) act(seats.at(-1)!, "close");
+      dropSecond();
+    }
+    launch(seats[0]!);
+    debug?.restarted();
+    if (wrong) tell("The page couldn't pick up where you left off, so the app opened again with what it had saved.");
+    return false;
+  }
+  for (const seat of seats) seat.use(seat.sim);
+  deck.letGo();
+  const awayS = (Date.now() - savedMs) / 1000;
+  if (!info.watch?.some(([key]) => key === "time")) for (const seat of seats) act(seat, "epoch", seat.sim.epochS + awayS);
+  arrived(() => debug?.restarted());
+  tell("Picked up where you left off.", { label: "Start again", run: () => restartByHand(seats[0]!) });
+  return true;
+}
+
+function keepRun() {
+  if (!keptRun || deck.replaying || pickingUp) return;
+  keptAtMs = performance.now();
+  if (seats[0]!.down) keptRun.forget();
+  else keptRun.keep(deck.tape, deck.now);
 }
 
 function dropSecond() {
@@ -327,6 +380,7 @@ function dropSecond() {
 }
 
 function restart(seat: Seat, notification?: NotificationLaunch, storage = seat.storageNow()) {
+  if (pickingUp) pickingUp = "skipped";
   if (deck.replaying) return;
   speaker.halt();
   launch(seat, storage, notification);
@@ -335,6 +389,7 @@ function restart(seat: Seat, notification?: NotificationLaunch, storage = seat.s
 }
 
 function restartByHand(seat: Seat) {
+  if (pickingUp) pickingUp = "skipped";
   if (deck.replaying) return;
   const which = seats.length > 1 ? `Watch ${seats.indexOf(seat) + 1}` : info.title;
   if (seat.showsGlance) showGlance(seat);
@@ -476,6 +531,7 @@ function settle(stepping: boolean) {
   for (const seat of seats) if (!seat.down) afterRun(seat, stepping);
   if (!stepping) for (const seat of seats) if (!seat.down) moveOn(seat);
   mark();
+  if (performance.now() - keptAtMs > KEEP_RUN_EVERY_MS || seats[0]!.down) keepRun();
 }
 
 // Runs the watch as fast as it goes, for an agent. A hidden tab gets no animation frames, and only one timer a second.
@@ -729,8 +785,10 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden) return;
   releaseAll();
   for (const seat of seats) seat.saveIfWritten();
+  keepRun();
   speaker.halt();
 });
+addEventListener("pagehide", keepRun);
 
 let expanded = false;
 
@@ -870,7 +928,9 @@ const liveTab = MJ_SERVE_TOKEN ? connectTab(MJ_SERVE_TOKEN, {
   },
 }) : undefined;
 
-if (info.watches === 2) toggleSecond();
+const pickedUp = left !== null && left !== "another build" && await pickUp(left);
+if (left === "another build") tell("The app has changed, so it opened again with what it had saved.");
+if (info.watches === 2 && !pickedUp) toggleSecond();
 else showSeats();
 fitBar();
 showMode();
