@@ -525,6 +525,9 @@ export function hasButton(p: Pick<Profile, "buttons">, key: string): boolean {
   return true;
 }
 
+export const MISSING_FONT = "Missing Font";
+export const GET_FONTS = "Download this watch in Garmin's SDK Manager to get its fonts";
+
 export function loadProfile(deviceId = DEFAULT_DEVICE, overrides: Partial<Profile> = {}): Profile {
   const p = loadMeasuredProfile(deviceId, overrides);
   const boost = parseBoost(process.env.MJ_BOOST);
@@ -540,15 +543,14 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   const ppi = sim.ppi ?? 310;
   const ww = (sim.fonts as any[]).find((f) => f.fontSet === "ww")?.fonts ?? [];
   const byName = new Map<string, any>(ww.map((f: any) => [f.name, f]));
-  const gaps: string[] = [];
+  const gaps: string[] = [], missingFonts = new Set<string>();
   const fontFor = (name: string): FontEntry => {
     const f = byName.get(name) ?? byName.get("small");
     const ttf = join(fontsDir, `${f.filename}.ttf`);
     if (existsSync(ttf) && f.size) return { file: ttf, emPx: (f.size * ppi) / 72 };
     const cft = join(fontsDir, `${f.filename}.cft`);
     if (existsSync(cft)) return { file: cft, emPx: 0 };
-    const gap = `missing system font file ${f.filename}`;
-    if (!gaps.includes(gap)) gaps.push(gap);
+    missingFonts.add(f.filename);
     return { file: cft, emPx: 0 };
   };
   const fonts: FontEntry[] = FONT_ORDER.map(fontFor);
@@ -558,6 +560,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   }
   fonts.push(fontFor("glanceFont"), fontFor("glanceNumberFont"));
   for (const n of ["auxiliaryFont1", "auxiliaryFont2"]) fonts.push(fontFor(n));
+  if (missingFonts.size) gaps.push(`missing system fonts, so the app crashes if it uses one: ${[...missingFonts].join(", ")}. ${GET_FONTS}`);
   const memory: Record<string, number> = {};
   for (const t of compiler.appTypes) memory[t.type] = t.memoryLimit;
   const part = compiler.partNumbers?.[0];

@@ -166,7 +166,8 @@ export function apiMember(api: ApiIndex, scope: string, name: string): ApiMember
 export function apiHas(api: ApiIndex, scope: string, name: string, apiLevel: string): boolean {
   const m = apiMember(api, scope, name);
   if (!m) return false;
-  if (m.minSdk && cmpVersion(m.minSdk, apiLevel) > 0) return false;
+  // Garmin's docs date View.initialize to 2.1.0, but its simulator runs it on a fenix 3 (Connect IQ 1.4.4).
+  if (m.minSdk && name !== "initialize" && cmpVersion(m.minSdk, apiLevel) > 0) return false;
   if (m.maxSdk && cmpVersion(m.maxSdk, apiLevel) < 0) return false;
   return true;
 }

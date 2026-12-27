@@ -18,7 +18,7 @@ import { Recorder } from "../src/sim/record.ts";
 import { FrameTrace, type DrawDetails } from "../src/sim/frame-trace.ts";
 import { PerfTrace } from "../src/sim/perf-trace.ts";
 import { decodeWav, mixSoundtrack, type Pcm } from "../src/sim/sound.ts";
-import { ciqHome, DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, timingsFrom, type Cost } from "../src/sim/profile.ts";
+import { ciqHome, DEFAULT_DEVICE, GET_FONTS, loadProfile, MEASURED_DEVICE, MISSING_FONT, timingsFrom, type Cost } from "../src/sim/profile.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { DcState } from "../src/toybox/graphics.ts";
 import { sprintf } from "../src/toybox/lang.ts";
@@ -700,6 +700,33 @@ describe("devices", () => {
     const q = new Canvas(4, 1);
     q.px.set([0xff220000, 0xff330000, 0xffcc0000, 0xffdd0000]);
     expect([...q.quantised(s.sim.profile.channelBits).px]).toEqual([0xff000000, 0xff550000, 0xffaa0000, 0xffff0000]);
+  });
+
+  test("an app for a watch from 2015 finds its resources and makes its view, as in Garmin's simulator", () => {
+    const out = mkdtempSync(join(tmpdir(), "mj-oldwatch-")), prg = join(out, "OldWatch.prg"), device = "fenix3";
+    try {
+      const built = buildCold(fx("oldwatch"), { out: prg, device });
+      if (!built.ok) throw new Error(built.raw);
+      const s = new Session(prg, { deviceId: device }).start();
+      expect(s.sim.log.map((l) => l.text)).toEqual(readFileSync(join(fx("oldwatch"), "expected-garmin.txt"), "utf8").trim().split("\n"));
+      const touch = new Session(prg, { deviceId: "vivoactive_hr" }).start();
+      expect(touch.sim.profile.touch).toBe(true);
+      touch.sim.dragPath([[20, 100], [120, 100]], 200);
+      touch.sim.runFor(500);
+      touch.sim.swipe("up");
+      touch.sim.runFor(500);
+      expect(touch.sim.crash).toBeNull();
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  test("text in a system font that isn't on this computer says which watch to download", () => {
+    const s = new Session(prgOf("basic"));
+    for (const font of s.sim.profile.fonts) font.file = join(ciqHome(), "Fonts", "FNT_NOT_HERE.cft");
+    s.start();
+    s.sim.runFor(1000);
+    expect(s.sim.crash).toMatchObject({ kind: MISSING_FONT, detail: `FNT_NOT_HERE, one of the ${s.sim.profile.name}'s own fonts, isn't on this computer. ${GET_FONTS}` });
   });
 
   test("a buffer deeper than the screen's colours is refused, as in Garmin's simulator", () => {

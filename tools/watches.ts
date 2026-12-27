@@ -7,7 +7,7 @@ import { newApp } from "../src/app/new.ts";
 import { readManifest } from "../src/app/project.ts";
 import { buildAsync } from "../src/build/build.ts";
 import { Session } from "../src/session.ts";
-import { hasButton, installedDevices, loadProfile, type Profile } from "../src/sim/profile.ts";
+import { hasButton, installedDevices, loadProfile, MISSING_FONT, type Profile } from "../src/sim/profile.ts";
 import { readPacket } from "../src/web/controller.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -41,7 +41,7 @@ async function attempt(dir: string, device: string, play: (session: Session) => 
   const session = new Session(built.prg, { deviceId: device, ...(bleFile && { bleFile }) }).start();
   if (session.sim.profile.id !== device) throw new Error(`simulated ${session.sim.profile.id} instead of ${device}`);
   const wrong = play(session), { crash } = session.sim;
-  if (crash && /ENOENT.*Fonts/.test(crash.detail)) return NO_FONTS;
+  if (crash?.kind === MISSING_FONT) return NO_FONTS;
   return crash ? `${crash.kind}: ${crash.detail}` : wrong ?? "ok";
 }
 

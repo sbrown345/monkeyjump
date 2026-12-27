@@ -19,7 +19,7 @@
    ],
    "appKb": 1024,
    "ciq": "1.2.1",
-   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "newApp": "fonts missing on the computer that checked",
    "selfTest": "no build: JSON resources are not supported by device it.",
    "link": "no build: Device it does not support API Level '3.3.0'"
   },
@@ -139,7 +139,7 @@
    ],
    "appKb": 64,
    "ciq": "1.4.4",
-   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "newApp": "fonts missing on the computer that checked",
    "selfTest": "no build: JSON resources are not supported by device it.",
    "link": "no build: Device it does not support API Level '3.3.0'"
   },
@@ -159,7 +159,7 @@
    ],
    "appKb": 64,
    "ciq": "1.4.4",
-   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "newApp": "fonts missing on the computer that checked",
    "selfTest": "no build: JSON resources are not supported by device it.",
    "link": "no build: Device it does not support API Level '3.3.0'"
   },
@@ -1051,7 +1051,7 @@
    ],
    "appKb": 64,
    "ciq": "1.4.2",
-   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "newApp": "fonts missing on the computer that checked",
    "selfTest": "no build: JSON resources are not supported by device it.",
    "link": "no build: Device it does not support API Level '3.3.0'"
   },
@@ -1085,8 +1085,8 @@
    ],
    "appKb": 128,
    "ciq": "3.0.0",
-   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
-   "selfTest": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "newApp": "fonts missing on the computer that checked",
+   "selfTest": "fonts missing on the computer that checked",
    "link": "no build: Device it does not support API Level '3.3.0'"
   },
   {
@@ -1209,7 +1209,7 @@
    ],
    "appKb": 128,
    "ciq": "2.4.1",
-   "newApp": "Not Implemented in mj: mj doesn't implement Toybox.WatchUi.initResources (check with `mj has Toybox.WatchUi.initResources`)",
+   "newApp": "fonts missing on the computer that checked",
    "selfTest": "no build: Byte arrays are not supported by device it.",
    "link": "no build: Device it does not support API Level '3.3.0'"
   }

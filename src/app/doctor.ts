@@ -192,7 +192,7 @@ function checkApp(target: string): Check[] {
   if (deviceInstalled(choice.device)) {
     const p = loadProfile(choice.device);
     checks.push(ok("app watch", `${p.name} (${p.id}) ${p.width}x${p.height} ${p.round ? "round" : "rect"} ${p.display.toUpperCase()}, ${p.touch ? "touch" : "no touch"}, buttons: ${formatButtons(p.buttons)}; timings: ${formatTier(p.timingTier)}`));
-    for (const gap of p.gaps) checks.push(warn("app watch", `${choice.device}: ${gap}`, /measured profile/.test(gap) ? "compare timings before and after a change; don't quote them as this watch's speed" : "mj can't model this yet: check that part on Garmin's simulator or the watch"));
+    for (const gap of p.gaps) checks.push(warn("app watch", `${choice.device}: ${gap}`, /measured profile/.test(gap) ? "compare timings before and after a change; don't quote them as this watch's speed" : /missing system font/.test(gap) ? "mj draws text with them" : "mj can't model this yet: check that part on Garmin's simulator or the watch"));
   }
   if (!existsSync(join(dir, "release.jungle"))) checks.push(warn("release build", "no release.jungle: one build carries the diagnostics everywhere", "split it: skills/monkeyjump/release-build.md"));
   const source = join(dir, "source");

@@ -1,13 +1,13 @@
 import type { DrawDetails } from "../sim/frame-trace.ts";
 import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { clippedArea, type GpuDraw } from "../sim/gpu.ts";
 import { POOL_FULL, surfaceBytes } from "../sim/pool.ts";
-import { ciqHome, costOf, DECODE_COST, isArgb2222 } from "../sim/profile.ts";
+import { ciqHome, costOf, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT } from "../sim/profile.ts";
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, type Argb } from "../gfx/canvas.ts";
-import { Font } from "../gfx/font.ts";
+import { Font, RESOURCE_FONT } from "../gfx/font.ts";
 import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
@@ -51,6 +51,7 @@ export function fontFor(sim: Simulator, f: Value): Font {
   const key = `${spec.file}@${spec.emPx}`;
   let font = fonts.get(key);
   if (!font) {
+    if (!spec.file.startsWith(RESOURCE_FONT) && !existsSync(spec.file)) throw new VmError(MISSING_FONT, `${basename(spec.file).replace(/\.cft$/, "")}, one of the ${sim.profile.name}'s own fonts, isn't on this computer. ${GET_FONTS}`);
     font = new Font(spec);
     fonts.set(key, font);
   }

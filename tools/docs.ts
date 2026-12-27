@@ -80,6 +80,7 @@ function speeds({ id }: WatchResult): string {
 
 function runs({ newApp, selfTest }: WatchResult): string {
   if (newApp === "ok" && selfTest === "ok") return "Yes";
+  if (newApp === "ok" && selfTest.startsWith("no build")) return "Yes, self-test can't be built for it";
   return newApp === NO_FONTS ? "Not checked" : "No";
 }
 
@@ -96,8 +97,8 @@ const watchTable = () => list(["Watch", "`--device`", "Screen", "Buttons", "App 
 ]));
 
 function watchSummary(): string {
-  const count = (answer: string) => watches.filter((w) => runs(w) === answer).length;
-  return `Checked on ${checked} with SDK ${sdk}: ${watches.length} watches. Apps run on ${count("Yes")}, don't run on ${count("No")}, and ${count("Not checked")} weren't checked.`;
+  const count = (answer: string) => watches.filter((w) => runs(w).split(",")[0] === answer).length, broken = count("No");
+  return `Checked on ${checked} with SDK ${sdk}: ${watches.length} watches. Apps run on ${count("Yes")}, ${broken ? `don't run on ${broken}, ` : ""}and ${count("Not checked")} weren't checked.`;
 }
 
 function steps(paragraph: number): string {

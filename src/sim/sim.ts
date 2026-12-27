@@ -2123,6 +2123,10 @@ export class Simulator implements SimHost {
     return false;
   }
 
+  private watchHas(cls: string): boolean {
+    return !this.vm.nativeClass(cls).unavailable;
+  }
+
   private event(cls: string, fields: Record<string, Value>): MObj {
     const vm = this.vm;
     const o = vm.newObject(vm.nativeClass(cls));
@@ -2402,7 +2406,7 @@ export class Simulator implements SimHost {
       let handled = dir === "left" && this.hasActionMenuIndicator(this.views[this.views.length - 1]?.view) ? this.dispatch([["onActionMenu", []]]) : false;
       if (!handled && b) handled = this.dispatch([[b, []]]);
       if (!handled) this.dispatch([["onSwipe", [ev]]]);
-      if (vertical) this.dispatch([["onFlick", [this.event("Toybox.WatchUi.FlickEvent", { direction: code })]]]);
+      if (vertical && this.watchHas("Toybox.WatchUi.FlickEvent")) this.dispatch([["onFlick", [this.event("Toybox.WatchUi.FlickEvent", { direction: code })]]]);
     });
   }
 
@@ -2537,7 +2541,7 @@ export class Simulator implements SimHost {
   // the next frame.
   private dragEvent(x: number, y: number, type: number) {
     this.chargeFirmware("drag.event", this.cost("drag.event"));
-    this.dispatch([["onDrag", [this.event("Toybox.WatchUi.DragEvent", { coords: [x, y], type })]]]);
+    if (this.watchHas("Toybox.WatchUi.DragEvent")) this.dispatch([["onDrag", [this.event("Toybox.WatchUi.DragEvent", { coords: [x, y], type })]]]);
   }
 
   private chargeFirmware(name: string, us: number) {

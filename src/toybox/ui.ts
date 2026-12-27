@@ -722,7 +722,11 @@ export function installUi(vm: VM, sim: Simulator) {
     },
   });
 
+  // The compiler's Rez <init> calls this to fill in Rez.Drawables.X and the rest.
+  // Garmin's compiler looks for it in Application, or in WatchUi when it builds for an older watch (fenix 3, Connect IQ 1.4).
+  const initResources = (vm: VM, self: Value) => fillRez(vm, sim, self, "");
   vm.defFns(UI, {
+    initResources,
     requestUpdate: () => {
       sim.requestUpdate("requestUpdate");
       return null;
@@ -809,9 +813,7 @@ export function installUi(vm: VM, sim: Simulator) {
   vm.defFns(APP, {
     getApp: () => sim.app,
     loadResource: (vm, _self, a) => loadResource(vm, sim, A(a, 0)),
-    // Called by the compiler-generated Rez <init>: fills Rez.Drawables.X etc.
-    // with resource ids.
-    initResources: (vm, self) => fillRez(vm, sim, self, ""),
+    initResources,
     initBarrelResources: (vm, _self, a) => fillRez(vm, sim, A(a, 0), `${vm.symName((A(a, 1) as MSym).id)}/`),
   });
   const Storage = vm.nativeModule("Toybox.Application.Storage");

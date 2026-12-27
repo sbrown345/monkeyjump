@@ -201,7 +201,7 @@
     "lab/mesh3d/source/Mesh.mc": 8,
     "lab/mix/source/Mix.mc": 1,
     "lab/persist/source/Persist.mc": 1,
-    "src/api/apimir.ts": 6,
+    "src/api/apimir.ts": 7,
     "src/api/lookup.ts": 1,
     "src/build/build.ts": 6,
     "src/build/enums.ts": 1,
