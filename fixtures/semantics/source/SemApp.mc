@@ -877,6 +877,7 @@ class SemView extends WatchUi.View {
             try { longFields(); } catch (e) { p("longFields.crash", exName(e) + " " + e.getErrorMessage()); }
             try { comparators(); } catch (e) { p("comparators.crash", exName(e) + " " + e.getErrorMessage()); }
             try { ownKeys(); } catch (e) { p("ownKeys.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { mixedMaths(); } catch (e) { p("mixedMaths.crash", exName(e) + " " + e.getErrorMessage()); }
             try { draw(dc); } catch (e) { p("draw.crash", exName(e) + " " + e.getErrorMessage()); }
         }
     }
@@ -1040,4 +1041,26 @@ function ownKeys() as Void {
     for (var i = 0; i < hashes.size(); i++) {
         try { p("key.hash" + i, twice(new AnyHash(1), new AnyHash(hashes[i]))); } catch (e) { p("key.hash" + i, exName(e) + " " + e.getErrorMessage()); }
     }
+}
+
+function mixed(name as String, a, b) as Void {
+    p(name, ty(a + b) + " " + ty(a - b) + " " + ty(a * b) + " " + (a / b).format("%.9g") + " " + (a < b) + (a <= b) + (a > b) + (a >= b) + (a == b) + (a != b) + " " + a.compareTo(b) + b.compareTo(a));
+}
+
+function mixedMaths() as Void {
+    mixed("mix.numberFloat", u(16777217), u(16777216.0));
+    mixed("mix.floatNumber", u(16777216.0), u(16777217));
+    mixed("mix.epoch", u(1766839999), u(1766839936.0));
+    mixed("mix.floatEpoch", u(1766839936.0), u(1766839999));
+    mixed("mix.roundsUp", u(-16777219), u(3.0));
+    mixed("mix.floatRoundsUp", u(3.0), u(-16777219));
+    mixed("mix.longFloat", u(16777217l), u(16777216.0));
+    mixed("mix.floatLong", u(16777216.0), u(16777217l));
+    mixed("mix.longFloatFar", u(9007199254740993l), u(9007199254740992.0));
+    mixed("mix.numberDouble", u(16777217), u(16777216.0d));
+    mixed("mix.doubleLong", u(9007199254740992.0d), u(9007199254740993l));
+    var n = u(16777217), a = [16777217l, 16777216.0];
+    n += 1.0;
+    a.sort(null);
+    p("mix.compound", ty(n) + " " + a);
 }

@@ -658,7 +658,7 @@ function compareValues(vm: VM, self: Value, other: Value): number {
   if (!comparable(other)) vm.typeMismatch(COMPARABLE, self, other);
   const x = exactWhole(self), y = exactWhole(other);
   if (x !== null && y !== null) return x < y ? -1 : x > y ? 1 : 0;
-  const single = !(self instanceof MDouble || other instanceof MDouble);
+  const single = ![self, other].some((v) => v instanceof MDouble || v instanceof MLong);
   const a = single ? f32(toNum(self)) : toNum(self), b = single ? f32(toNum(other)) : toNum(other);
   if (Number.isNaN(a) || Number.isNaN(b)) return Number(Number.isNaN(a)) - Number(Number.isNaN(b)); // NaN comes last
   return a < b ? -1 : a > b ? 1 : 0;

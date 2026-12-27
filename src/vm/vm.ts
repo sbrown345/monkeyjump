@@ -1590,7 +1590,7 @@ export class VM {
   arith(op: number, a: Value, b: Value): Value {
     if (a instanceof MFloat) {
       if (b instanceof MFloat || typeof b === "number") {
-        const x = a.v, y = typeof b === "number" ? b : b.v;
+        const x = a.v, y = asFloat(b);
         switch (op) {
           case OP.ADD: return new MFloat(f32(x + y));
           case OP.SUB: return new MFloat(f32(x - y));
@@ -1602,14 +1602,14 @@ export class VM {
         }
       }
     } else if (typeof a === "number" && b instanceof MFloat) {
-      const y = b.v;
+      const x = f32(a), y = b.v;
       switch (op) {
-        case OP.ADD: return new MFloat(f32(a + y));
-        case OP.SUB: return new MFloat(f32(a - y));
-        case OP.MUL: return new MFloat(f32(a * y));
+        case OP.ADD: return new MFloat(f32(x + y));
+        case OP.SUB: return new MFloat(f32(x - y));
+        case OP.MUL: return new MFloat(f32(x * y));
         case OP.DIV:
           if (y === 0) throw new VmError("Invalid Value", `${a} / 0`);
-          return new MFloat(f32(a / y));
+          return new MFloat(f32(x / y));
         default: this.typeError(op, a, b);
       }
     }
@@ -1708,35 +1708,13 @@ export class VM {
   }
 
   compare(op: number, a: Value, b: Value): boolean {
-    let x: number | bigint, y: number | bigint;
-    if (a instanceof MFloat && (b instanceof MFloat || typeof b === "number")) {
-      x = a.v;
-      y = typeof b === "number" ? b : b.v;
-    } else if (typeof a === "number" && b instanceof MFloat) {
-      x = a;
-      y = b.v;
-    } else if (a instanceof MChar && b instanceof MChar) {
-      x = a.c;
-      y = b.c;
-    } else {
-      const ra = rank(a), rb = rank(b);
-      // A Char compares with a Number or a Char only (not Long, Float, Double).
-      const charVsFloat = (a instanceof MChar && rb >= RANK.LONG) || (b instanceof MChar && ra >= RANK.LONG);
-      if (ra === RANK.NONE || rb === RANK.NONE || charVsFloat) this.typeError(op, a, b);
-      if (ra === RANK.LONG && rb === RANK.LONG) {
-        x = toBig(a);
-        y = toBig(b);
-      } else {
-        x = toNum(a);
-        y = toNum(b);
-      }
-    }
-    switch (op) {
-      case OP.LT: return x < y;
-      case OP.LTE: return !(x > y);
-      case OP.GT: return x > y;
-      default: return !(x < y);
-    }
+    if (a instanceof MFloat && b instanceof MFloat) return inOrder(op, a.v, b.v);
+    if (isNumberOrFloat(a) && isNumberOrFloat(b)) return compareNumbers(op, a, b);
+    const ra = rank(a), rb = rank(b);
+    // A Char compares with a Number or a Char only (not Long, Float, Double).
+    const charVsFloat = (a instanceof MChar && rb >= RANK.LONG) || (b instanceof MChar && ra >= RANK.LONG);
+    if (ra === RANK.NONE || rb === RANK.NONE || charVsFloat) this.typeError(op, a, b);
+    return compareNumbers(op, a, b);
   }
 
   aget(a: Value, i: Value): Value {
@@ -1987,7 +1965,28 @@ function toBig(v: Value): bigint {
   return BigInt(Math.trunc(toNum(v)));
 }
 
+const isNumberOrFloat = (v: Value): v is number | MFloat => typeof v === "number" || v instanceof MFloat;
+const asFloat = (v: number | MFloat): number => (typeof v === "number" ? f32(v) : v.v);
+
+export function compareNumbers(op: number, a: Value, b: Value): boolean {
+  if (typeof a === "number" && typeof b === "number") return inOrder(op, a, b);
+  if (isNumberOrFloat(a) && isNumberOrFloat(b)) return inOrder(op, asFloat(a), asFloat(b));
+  if (rank(a) === RANK.LONG && rank(b) === RANK.LONG) return inOrder(op, toBig(a), toBig(b));
+  return inOrder(op, toNum(a), toNum(b));
+}
+
+export function inOrder<T extends number | bigint | string>(op: number, x: T, y: T): boolean {
+  switch (op) {
+    case OP.LT: return x < y;
+    case OP.LTE: return !(x > y);
+    case OP.GT: return x > y;
+    default: return !(x < y);
+  }
+}
+
 export function eq(a: Value, b: Value): boolean {
+  if (a instanceof MFloat && isNumberOrFloat(b)) return a.v === asFloat(b);
+  if (typeof a === "number" && b instanceof MFloat) return f32(a) === b.v;
   if ((a instanceof MFloat || a instanceof MDouble) && Number.isNaN(a.v)) return false;
   if ((b instanceof MFloat || b instanceof MDouble) && Number.isNaN(b.v)) return false;
   if (a === b) return true;
