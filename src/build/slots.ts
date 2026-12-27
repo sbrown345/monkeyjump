@@ -37,8 +37,9 @@ export function acquireSlotSync(): () => void {
   }
 }
 
-export async function acquireSlot(): Promise<() => void> {
+export async function acquireSlot(stop?: AbortSignal): Promise<() => void> {
   for (;;) {
+    if (stop?.aborted) throw new Error("stopped");
     const release = trySlot();
     if (release) return release;
     await Bun.sleep(retryMs);

@@ -47,11 +47,12 @@ export interface BuildOptions {
 }
 
 const TRY_PREFIX = ".mj-try-";
+export const isTemporaryCopy = (file: string) => /^\.mj-(?:try|beta)-/.test(file);
 
 export function findJungle(dir: string): string {
   const j = join(dir, "monkey.jungle");
   if (existsSync(j)) return j;
-  const any = readdirSync(dir).find((f) => f.endsWith(".jungle") && !f.startsWith(TRY_PREFIX));
+  const any = readdirSync(dir).find((f) => f.endsWith(".jungle") && !isTemporaryCopy(f));
   if (!any) throw new Error(`no .jungle file in ${dir}`);
   return join(dir, any);
 }
@@ -147,8 +148,7 @@ function addHints(errors: Diag[], p: Prepared) {
   if (missing) errors[0]!.hint = [errors[0]!.hint, missing].filter(Boolean).join(". ");
 }
 
-function result(p: Prepared, status: number | null, raw: string, t0: number, warm: boolean): BuildResult {
-  raw = p.resources?.finish(status === 0, raw) ?? raw;
+export function diagnostics(raw: string): { errors: Diag[]; warnings: Diag[] } {
   const errors: Diag[] = [], warnings: Diag[] = [];
   for (const line of raw.split("\n")) {
     const m = /^(ERROR|WARNING): (?:[\w.]+: )?(.*?):(\d+)(?:,(\d+))?: (.*)$/.exec(line);
@@ -157,6 +157,12 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
       (m[1] === "ERROR" ? errors : warnings).push(d);
     } else if (/^ERROR: /.test(line)) errors.push({ message: line.replace(/^ERROR: /, "") });
   }
+  return { errors, warnings };
+}
+
+function result(p: Prepared, status: number | null, raw: string, t0: number, warm: boolean): BuildResult {
+  raw = p.resources?.finish(status === 0, raw) ?? raw;
+  const { errors, warnings } = diagnostics(raw);
   if (status !== 0 && /A critical error has occurred/.test(raw)) errors.push(...newHasSites(p.dir));
   addHints(errors, p);
   const out = p.out;
@@ -182,7 +188,9 @@ function newHasSites(dir: string): Diag[] {
   return found;
 }
 
-function coldCommand(p: Prepared, javaHeap?: string) {
+type Command = Pick<Prepared, "dir" | "args">;
+
+function coldCommand(p: Command, javaHeap?: string) {
   const env = { ...process.env, ...COMPILER_LOCALE, JDK_JAVA_OPTIONS: `${JAVA_FLAGS.join(" ")} ${process.env.JDK_JAVA_OPTIONS ?? ""}`.trim(), ...(javaHeap && { JAVA_TOOL_OPTIONS: `${process.env.JAVA_TOOL_OPTIONS ?? ""} -Xmx${javaHeap}`.trim() }) };
   return { monkeyc: join(sdkPath(), "bin", "monkeyc"), options: { cwd: p.dir, env } };
 }
@@ -193,16 +201,29 @@ function cold(p: Prepared, javaHeap?: string): { status: number | null; raw: str
   return { status: r.status, raw: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
 
-function coldAsync(p: Prepared, javaHeap?: string): Promise<{ status: number | null; raw: string }> {
+function coldAsync(p: Command, javaHeap?: string, stop?: AbortSignal): Promise<{ status: number | null; raw: string }> {
   const { monkeyc, options } = coldCommand(p, javaHeap);
   return new Promise((done) => {
-    const child = spawn(monkeyc, p.args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(monkeyc, p.args, { ...options, stdio: ["ignore", "pipe", "pipe"], detached: !!stop });
+    // monkeyc is a script that starts Java, so stopping it takes its whole process group.
+    const kill = () => { if (child.pid && child.exitCode === null && child.signalCode === null) process.kill(-child.pid, "SIGTERM"); };
+    stop?.addEventListener("abort", kill);
+    child.on("exit", () => stop?.removeEventListener("abort", kill));
     const out: Buffer[] = [], err: Buffer[] = [];
     child.stdout.on("data", (d: Buffer) => out.push(d));
     child.stderr.on("data", (d: Buffer) => err.push(d));
     child.on("error", (e) => done({ status: null, raw: String(e) }));
     child.on("close", (status) => done({ status, raw: Buffer.concat([...out, ...err]).toString("utf8") }));
   });
+}
+
+export async function runMonkeyc(dir: string, args: string[], stop: AbortSignal) {
+  const release = await acquireSlot(stop);
+  try {
+    return await coldAsync({ dir, args }, undefined, stop);
+  } finally {
+    release();
+  }
 }
 
 const SLOW_BUILD_MS = 10_000;

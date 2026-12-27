@@ -198,6 +198,7 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 | [Debugging](docs/debugging.md) | Timelines, watches, breakpoints and checkpoints |
 | [Web pages and reports](docs/web.md) | `mj web`, its DevTools and `mj replay` |
 | [Profiling and performance](docs/profiling.md) | Frame costs, performance suites, lint checks, video clips |
+| [Garmin's store](docs/store.md) | `mj export`: beta and public packages, signing keys and app IDs |
 | [Finding crashes](docs/verify.md) | `mj verify` and what a clean run proves |
 | [Accuracy and measurements](docs/accuracy.md) | What `mj` models, how close it gets, measuring your own watch |
 | [Watch graphics by example](docs/graphics.md) | Lighting, cameras and 3D tricks in moving pictures |

@@ -68,7 +68,9 @@ export function resourceTables(prg: Prg, starts?: number[]): Map<string, ResEntr
         if (starts) for (const { offset } of langs) table(offset);
         // Language symbols are named in angle brackets: <valyrian> for resources/, <deu> for resources-deu/.
         const lang = langs.find((l) => ["eng", "<eng>"].includes(prg.symbols.get(l.sym) ?? "")) ?? langs[0];
-        list = lang ? table(lang.offset) : [];
+        const translated = lang ? table(lang.offset) : [], ids = new Set(translated.map((e) => e.sym));
+        const untranslated = langs.find((l) => prg.symbols.get(l.sym) === "<valyrian>");
+        list = [...translated, ...(untranslated ? table(untranslated.offset) : []).filter((e) => !ids.has(e.sym))];
       }
       out.set(prefix + name, list);
     }

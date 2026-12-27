@@ -88,6 +88,18 @@ mj device logs then copies what it wrote, <APP>.PRF.
     examples: ["mj build Trail"],
     related: ["run", "shot", "perf"],
   },
+  "export": {
+    group: "Start", summary: "Package an app for Garmin's store, as a beta or the public app",
+    usage: "mj export [dir] --setup [--name NAME] | --env beta|prod [--json]",
+    details: `--setup, once per app, writes store.json: the prod app ID, a new beta ID and name
+(--name, else the app's name and "Beta"), and a hash of the public signing key. Commit it.
+--env builds a release .iq for every watch in the manifest and checks its app ID, key and
+watches. It goes to bin/beta/ or bin/prod/, with the steps to upload it by hand.
+Signs with CIQ_KEY, else ~/.monkeyjump/developer_key.der, and never makes a key.
+Back the key up: without it, Garmin takes no more updates to the app.`,
+    examples: ["mj export Trail --setup", "mj export Trail --env beta"],
+    related: ["build", "device push"],
+  },
   "version": {
     group: "Start", summary: "Print the version, commit and source folder",
     usage: "mj version",

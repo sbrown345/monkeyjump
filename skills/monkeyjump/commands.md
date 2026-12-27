@@ -12,6 +12,7 @@ mj perf Trail "wait 2s"
 - `mj help doctor`  Check the SDK, Java, signing key, devices, PATH, skill and app
 - `mj help new`  Create an app or copy a demo
 - `mj help build`  Compile a project with monkeyc
+- `mj help export`  Package an app for Garmin's store, as a beta or the public app
 - `mj help version`  Print the version, commit and source folder
 - `mj help update`  Bring this mj up to date with main
 - `mj help run`  Run a script in watch time

@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-29
 
+- **Package an app for Garmin's store.** `mj export` builds and checks a private beta or the public app, and stops if the signing key or app ID is wrong. You upload it yourself. [Garmin's store](docs/store.md)
 - **Reuse packed pictures across checkouts.** Builds of apps with self-contained resources, in one folder or several, can skip packing unchanged graphics, and concurrent builds share a memory-based limit. [Build cache](skills/monkeyjump/perf.md#when-a-build-takes-minutes)
 - **Update:** drawing calls now drop fractions of a pixel, as the fenix 9 Pro does (firmware 8.26): 120.75 draws at 120, where mj rounded it to 121 or drew between the pixels. An app that passes fractions looks a little different, and anti-aliased shapes no longer glide between pixels. Save its pictures again if you compare them. [Drawing traps](skills/monkeyjump/traps.md#drawing)
 - **Update:** shapes now have the fenix 9 Pro's edges (firmware 8.26): circles, arcs, rounded corners, slanted lines and polygons are smooth even with `setAntiAlias(false)`, and plain polygons cover the gaps between them. Thick outlines now sit half outside the shape, as in Garmin's simulator, on every watch. Save an app's pictures again if you compare them. [Drawing traps](skills/monkeyjump/traps.md#drawing)
