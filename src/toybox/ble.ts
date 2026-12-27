@@ -129,6 +129,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
           descs,
           notifications: cs.notifications ?? [],
           subscribed: false,
+          subscriptions: 0,
         };
         chars.push(ch);
       }
@@ -150,10 +151,11 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
     const notifs = ch.nat.notifications as BleNotifySpec[];
     const dev = ch.nat.device as MObj;
     const chUuid = ch.nat.uuid as string;
+    const subscription = ++ch.nat.subscriptions;
     for (const n of notifs) {
       const data = parseBytes(n.bytes);
       const fire = () => {
-        if (!ch.nat.subscribed || !dev.nat.connected || sim.exited || sim.crash) return;
+        if (!ch.nat.subscribed || subscription !== ch.nat.subscriptions || !dev.nat.connected || sim.exited || sim.crash) return;
         ch.nat.value = data;
         const rr = extractHrRr(chUuid, data);
         if (rr.length) (sim.bleHeartBeatIntervals ??= []).push(...rr);
@@ -260,8 +262,8 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
         if (app.delegate) sim.callback("onDescriptorWrite", () => sim.invoke(app.delegate!, "onDescriptorWrite", [d, 0]));
         if (d.nat.uuid === CCCD_UUID) {
           const was = !!ch.nat.subscribed;
-          ch.nat.subscribed = enable;
-          if (enable && !was) scheduleNotifications(ch);
+          ch.nat.subscribed = enable && ch.nat.device.nat.connected;
+          if (ch.nat.subscribed && !was) scheduleNotifications(ch);
         }
       });
       return null;
@@ -336,6 +338,10 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
       const idx = paired.indexOf(dev);
       if (idx >= 0) paired.splice(idx, 1);
       dev.nat.connected = false;
+      for (const service of dev.nat.services as MObj[]) for (const ch of service.nat.chars as MObj[]) {
+        ch.nat.subscribed = false;
+        for (const d of ch.nat.descs as MObj[]) if (d.nat.uuid === CCCD_UUID) d.nat.value = new Uint8Array(2);
+      }
       sim.schedule(sim.now() + 20_000, "ble disconnect", () => {
         if (app.delegate) sim.callback("onConnectedStateChanged", () => sim.invoke(app.delegate!, "onConnectedStateChanged", [dev, 0]));
       });

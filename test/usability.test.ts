@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -395,6 +395,78 @@ class BleTestView extends WatchUi.View {
   const linted = mj("lint", b.prg!);
   expect(linted.out).toContain("--ble");
 }, 60_000);
+
+describe("Bluetooth", () => {
+  let prg = "";
+  const spec = join(tmp, "strap.json");
+  beforeAll(async () => {
+    const dir = join(tmp, "ble-again");
+    newApp(dir, { name: "StrapTest", devices: [DEFAULT_DEVICE] });
+    for (const mf of ["manifest.xml", "manifest-debug.xml"]) {
+      const p = join(dir, mf);
+      writeFileSync(p, readFileSync(p, "utf8").replace("<iq:permissions/>", '<iq:permissions><iq:uses-permission id="BluetoothLowEnergy"/></iq:permissions>'));
+    }
+    writeFileSync(join(dir, "source", "StrapTestView.mc"), `import Toybox.BluetoothLowEnergy;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.WatchUi;
+class Strap extends BluetoothLowEnergy.BleDelegate {
+    var mView as StrapTestView;
+    function initialize(v as StrapTestView) { BleDelegate.initialize(); mView = v; }
+    function onScanResults(found as BluetoothLowEnergy.Iterator) as Void { mView.mFound = found.next() as BluetoothLowEnergy.ScanResult; }
+    function onCharacteristicChanged(ch as BluetoothLowEnergy.Characteristic, value as ByteArray) as Void { mView.mNotes += 1; }
+}
+class StrapTestView extends WatchUi.View {
+    var mFound as BluetoothLowEnergy.ScanResult?;
+    var mStrap as BluetoothLowEnergy.Device?;
+    var mNotes as Number = 0;
+    function initialize() {
+        View.initialize();
+        BluetoothLowEnergy.setDelegate(new Strap(self));
+        BluetoothLowEnergy.setScanState(BluetoothLowEnergy.SCAN_STATE_SCANNING);
+    }
+    function press() as Void {}
+    function pair() as Void { mStrap = BluetoothLowEnergy.pairDevice(mFound as BluetoothLowEnergy.ScanResult); }
+    function unpair() as Void { BluetoothLowEnergy.unpairDevice(mStrap as BluetoothLowEnergy.Device); }
+    function notify(on as Number) as Void {
+        var service = (mStrap as BluetoothLowEnergy.Device).getService(BluetoothLowEnergy.stringToUuid("0000180d-0000-1000-8000-00805f9b34fb")) as BluetoothLowEnergy.Service;
+        var ch = service.getCharacteristic(BluetoothLowEnergy.stringToUuid("00002a37-0000-1000-8000-00805f9b34fb")) as BluetoothLowEnergy.Characteristic;
+        (ch.getDescriptor(BluetoothLowEnergy.cccdUuid()) as BluetoothLowEnergy.Descriptor).requestWrite([on, 0]b);
+    }
+    function uuids() as Void {
+        System.println(BluetoothLowEnergy.longToUuid(0x6e400001b5a3f393l, 0xe0a9e50e24dcca9el).toString());
+        System.println(BluetoothLowEnergy.longToUuid(0xfedcba9876543210l, 1l).toString());
+    }
+}
+`);
+    const built = await buildAsync(dir, {});
+    if (!built.ok) throw new Error(built.raw);
+    prg = built.prg;
+    writeFileSync(spec, JSON.stringify({ name: "Strap", services: [{ uuid: "180d", characteristics: [{ uuid: "2a37", notifications: [{ everyMs: 500, bytes: [0, 72] }] }] }] }));
+  }, 120_000);
+
+  const PAIRED = "wait 200ms; call view.pair; wait 200ms; call view.notify 1; wait 100ms";
+  const notesIn2s = (script: string) => {
+    const s = new Session(prg, { bleFile: spec }).start();
+    s.run(script);
+    const notes = () => Number(s.step("inspect view.mNotes"));
+    const before = notes();
+    s.run("wait 2s");
+    expect(s.sim.crash).toBeNull();
+    return notes() - before;
+  };
+
+  test("notifications arrive again after unpairing, pairing and subscribing once more", () => {
+    expect(notesIn2s(`${PAIRED}; call view.unpair; wait 1s`)).toBe(0);
+    expect(notesIn2s(`${PAIRED}; call view.unpair; wait 1s; call view.pair; wait 200ms; call view.notify 1; wait 100ms`)).toBe(4);
+    expect(notesIn2s(`${PAIRED}; call view.notify 1; call view.unpair; wait 1s; call view.pair; wait 200ms; call view.notify 1; wait 100ms`)).toBe(4);
+  });
+
+  test("notifications turned off and on within one period still come once a period", () => {
+    expect(notesIn2s(PAIRED)).toBe(4);
+    expect(notesIn2s(`${PAIRED}; call view.notify 0; wait 50ms; call view.notify 1; wait 100ms`)).toBe(4);
+  });
+});
 
 test("mj diff --garmin-from --show and mj record --sheet work offline", () => {
   const sem = sharedPrg("fixtures/semantics");
