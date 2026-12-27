@@ -9,11 +9,15 @@ const SEMI_PER_RAD = 2 ** 31 / Math.PI;
 const EARTH_RADIUS_M = 6378137;
 
 // Garmin keeps a Location as 32-bit semicircles, truncated toward zero and
-// saturated (a longitude of 200 degrees reads back as 180).
-function semicircles(v: number): Semicircles {
+// saturated (a longitude of 200 degrees reads back as 180). How the watch
+// saturates was only measured for a Float converted to a Number.
+function semicircles(vm: VM, v: number): Semicircles {
+  if (v >= 2 ** 31) {
+    vm.host?.differs?.("locationTo32", `a Location at ${v / SEMI_PER_DEG} degrees at ${vm.where()}: it reads back as 180 if the watch converts it as it does a Float to a Number, and as -180 in Garmin's simulator on an Intel or AMD computer`);
+  }
   return Math.max(-(2 ** 31), Math.min(2 ** 31 - 1, Math.trunc(v))) as Semicircles;
 }
-const toSemicircles = (deg: number) => semicircles(deg * SEMI_PER_DEG);
+const toSemicircles = (vm: VM, deg: number) => semicircles(vm, deg * SEMI_PER_DEG);
 const toDeg = (s: Semicircles) => s / SEMI_PER_DEG;
 const toRadians = (s: Semicircles) => s / SEMI_PER_RAD;
 
@@ -77,7 +81,7 @@ export function locationDegrees(v: Value): [number, number] {
 
 export function makeLocation(vm: VM, latDeg: number, lonDeg: number): MObj {
   const o = vm.newObject(vm.nativeClass("Toybox.Position.Location"));
-  o.nat = { lat: toSemicircles(latDeg), lon: toSemicircles(lonDeg) } satisfies LocationState;
+  o.nat = { lat: toSemicircles(vm, latDeg), lon: toSemicircles(vm, lonDeg) } satisfies LocationState;
   return o;
 }
 
@@ -98,9 +102,9 @@ export function installPosition(vm: VM) {
       const lat = toNum(opt(o, "latitude")), lon = toNum(opt(o, "longitude"));
       const name = format instanceof MSym ? format.name : "";
       const asSemi =
-        name === "degrees" ? (v: number) => toSemicircles(v)
-        : name === "radians" ? (v: number) => toSemicircles((v * 180) / Math.PI)
-        : name === "semicircles" ? semicircles
+        name === "degrees" ? (v: number) => toSemicircles(vm, v)
+        : name === "radians" ? (v: number) => toSemicircles(vm, (v * 180) / Math.PI)
+        : name === "semicircles" ? (v: number) => semicircles(vm, v)
         : null;
       if (!asSemi) throw new VmError("System Error", "Illegal format");
       (self as MObj).nat = { lat: asSemi(lat), lon: asSemi(lon) } satisfies LocationState;
@@ -118,11 +122,11 @@ export function installPosition(vm: VM) {
         default: return vm.throwException("Toybox.Lang.InvalidValueException", "unknown coordinate format");
       }
     },
-    getProjectedLocation: (_vm, self, a) => {
+    getProjectedLocation: (vm, self, a) => {
       const bearing = toNum(a[0] ?? null), distance = toNum(a[1] ?? null);
       const lat = toRadians(state(self).lat) + (distance * Math.cos(bearing)) / EARTH_RADIUS_M;
       const lon = toRadians(state(self).lon) + (distance * Math.sin(bearing)) / (EARTH_RADIUS_M * Math.cos(lat));
-      return newLocation(semicircles(lat * SEMI_PER_RAD), semicircles(lon * SEMI_PER_RAD));
+      return newLocation(semicircles(vm, lat * SEMI_PER_RAD), semicircles(vm, lon * SEMI_PER_RAD));
     },
   });
 }

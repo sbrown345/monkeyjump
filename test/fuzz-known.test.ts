@@ -71,6 +71,22 @@ test("mj diff takes only a crash report at the very end for one", () => {
   }
 });
 
+test("mj diff counts a longitude past 180 as known", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "mj-lon-"));
+  try {
+    const prg = sharedPrg("fixtures/semantics"), garminFrom = join(dir, "garmin.txt"), o = { device: DEFAULT_DEVICE, secs: 1, garminFrom };
+    writeFileSync(garminFrom, "nothing yet");
+    const said = (await diffWithGarmin(prg, o)).mj, at = said.indexOf("loc.lon200 = 9.999999991,179.999999916");
+    expect(at).toBeGreaterThan(-1);
+    writeFileSync(garminFrom, said.with(at, "loc.lon200 = 9.999999991,-180.000000000").join("\n"));
+    const known = await diffWithGarmin(prg, o);
+    expect([known.outcome, known.diffs.length]).toEqual(["identical", 1]);
+    expect(known.diffs[0]).toContain("locationTo32");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30_000);
+
 test("the watch stage expects the watch's own line, then mj's where the watch is known to differ, then Garmin's", () => {
   const cal = { skip: [], garmin: { 1: "1 Float -nan", 2: "2 Number -2147483648", 3: "3 Number 7", 4: "4 Number 7" }, ours: { 1: "1 Float nan", 2: "2 Number 0", 3: "3 Number 8", 4: "4 Number 7" }, known: [2] };
   expect([1, 2, 3, 4].map((id) => expectedLine(cal, { 4: "4 Number 9" }, id))).toEqual(["1 Float nan", "2 Number 0", "3 Number 7", "4 Number 9"]);
