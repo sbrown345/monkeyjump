@@ -5,9 +5,10 @@ import { boldParts } from "./bold.ts";
 import { type KeyMap, placeOf, readKeyName, readKeyTarget, isButton, SIDES, SWIPE_EDGES, WATCH_BUTTONS } from "./keys.ts";
 import { loadRoutesFile } from "../sim/phone.ts";
 import { formatButtons, hasButton, type Profile } from "../sim/profile.ts";
+import { COLORS } from "./theme.ts";
 
 export const SETTINGS_FILE = "web.json";
-export const DEFAULT_THEME = { background: "#0f172a", accent: "#a6e22e" };
+export const DEFAULT_THEME = { background: COLORS.night, accent: COLORS.slime };
 
 export interface PageLink {
   text: string;

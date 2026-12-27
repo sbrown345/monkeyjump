@@ -1,5 +1,6 @@
 import { button, h, hue, iconButton, paintPixels } from "./dom.ts";
 import { type Draw, screenAfter, type Shot } from "./recorder.ts";
+import { COLORS } from "../theme.ts";
 
 const RENDERING = {
   flash: ["Paint flashing", "Tint everything the frame draws in green"],
@@ -121,7 +122,7 @@ export class Overlay {
     const w = x1 - x0, hgt = y1 - y0, px = new Uint32Array(w * hgt);
     for (const d of draws) for (let y = 0, s = 0; y < d.h; y++) for (let x = 0; x < d.w; x++, s++) if (d.px[s]) px[(y + d.y - y0) * w + x + d.x - x0] = 0xa02ee2a6;
     this.layer(g, px, w, hgt, x0, y0);
-    g.strokeStyle = "#a6e22e";
+    g.strokeStyle = COLORS.slime;
     g.strokeRect(x0 + 0.5, y0 + 0.5, w - 1, hgt - 1);
     const k = this.screen.offsetWidth / this.screen.width;
     this.tip.replaceChildren(h("b", { textContent: name }), ` ${w} × ${hgt} at ${x0}, ${y0}`);

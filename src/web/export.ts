@@ -19,6 +19,7 @@ import { type AppInfo, packApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
 import { boldParts, withoutBold } from "./bold.ts";
 import { checkSwipeButtons, controlsOn, CURSOR_PX, DEFAULT_THEME, highlightsOn, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, surround, watchShop } from "./settings.ts";
+import { SLIME_SHAPES } from "./theme.ts";
 
 export const LICENCES = readFileSync(join(import.meta.dir, "licenses.txt"), "utf8");
 const CARD = { width: 1200, height: 630, bezel: 0xff2a2d31, bezelPx: 14 };
@@ -325,6 +326,7 @@ export async function exportWeb(sim: Simulator, out: string, options: WebExportO
       return sameSite(url, page.url) ? `<a href="${escapeHtml(url)}"${as}>${escapeHtml(text)}</a>` : `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"${as}>${escapeHtml(text)}${LEAVES}</a>`;
     }).join(""),
     edge,
+    slime: SLIME_SHAPES.join(""),
     theme: `--bg: ${bg}; --fg: ${readableOn(bg)}; --page-middle: ${middle}; --page-edge: ${edge}; --accent: ${acc}; --on-accent: ${readableOn(acc)};${page.cursor ? ` --cursor: url("${page.cursor}") ${CURSOR_PX / 2} ${CURSOR_PX / 2}, crosshair;` : ""}`,
     size: String(o.split ? script.length : builds.reduce((sum, b) => sum + b.app.length, script.length)),
     files: JSON.stringify(o.split ? Object.fromEntries(beside.map(({ device, url, zip, sha256 }) => [device, { url, bytes: zip.length, sha256 }])) : null).replaceAll("<", "\\u003c"),

@@ -1,4 +1,4 @@
-#mj-devtools, .mj-tip { --night: #0f172a; --panel: #18223a; --well: #0a101f; --line: #22304d; --faint-line: #1a2540; --edge: #4a5a7c; --hollow: #212d49; --text: #e8edf6; --quiet: #97a5bd; --slime: #a6e22e; --picked: #2c4320; --on-picked: #d3f58a; --name: #6fe0d0; --check-light: #222e49; --check-dark: #172038; }
+#mj-devtools, .mj-tip { --faint-line: #1a2540; --picked: #2c4320; --on-picked: #d3f58a; --name: #6fe0d0; --check-light: #222e49; --check-dark: #172038; }
 #mj-devtools { position: fixed; z-index: 5; display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); background: var(--night); color: var(--text); font: 12px/1.45 system-ui, sans-serif; color-scheme: dark; user-select: none; scrollbar-color: var(--edge) transparent; scrollbar-width: thin; }
 #mj-devtools[data-side="right"] { inset: 0 0 0 auto; width: var(--dock-right); border-left: 1px solid var(--edge); }
 #mj-devtools[data-side="bottom"] { inset: auto 0 0 0; height: var(--dock-bottom); border-top: 1px solid var(--edge); }
@@ -227,7 +227,7 @@
 .mj-overlay.picking { pointer-events: auto; cursor: crosshair; touch-action: none; }
 .mj-tip { position: absolute; z-index: 6; padding: 3px 10px; transform: translateX(-50%); border-radius: 99px; background: var(--night); color: var(--text); font: 11px/1.5 system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 .mj-tip b { color: var(--name); }
-.mj-paused { position: absolute; z-index: 6; left: 50%; top: calc(var(--case) + 8px); display: flex; align-items: center; gap: 4px; padding: 3px 5px 3px 11px; transform: translateX(-50%); border-radius: 99px; background: #a6e22e; color: #0f172a; font: 600 12px system-ui, sans-serif; }
+.mj-paused { position: absolute; z-index: 6; left: 50%; top: calc(var(--case) + 8px); display: flex; align-items: center; gap: 4px; padding: 3px 5px 3px 11px; transform: translateX(-50%); border-radius: 99px; background: var(--slime); color: var(--night); font: 600 12px system-ui, sans-serif; }
 
 #mj-devtools .layers { display: grid; grid-template-columns: 1fr 340px; }
 #mj-devtools .stage { position: relative; overflow: hidden; perspective: 1900px; cursor: grab; touch-action: none; }

@@ -6,6 +6,7 @@ import { UNPACKED_AT_MOST } from "../web/bundle.ts";
 import type { SavedTape } from "../web/debug/report.ts";
 import { browserScript, escapeHtml, inlineScript, LICENCES } from "../web/export.ts";
 import { clockTime, type Comment, type PlayData, type Recording, RECORDING_FILE, REPORT_NAME, VOICE_FILE } from "../web/recording.ts";
+import { colorVariables } from "../web/theme.ts";
 import { readReport, readZip } from "./replay.ts";
 
 const time = z.number().finite().nonnegative();
@@ -104,7 +105,7 @@ export async function playPage(path: string, server?: PlayData["server"]): Promi
     title: escapeHtml(recording.app), width: String(width), height: String(height), connect: server ? "'self'" : "'none'",
     data: JSON.stringify(data).replaceAll("<", "\\u003c"),
     voice: voice ? Buffer.from(voice).toString("base64") : "", app: Buffer.from(app).toString("base64"),
-    licences: escapeHtml(LICENCES), script: inlineScript(await script),
+    colors: colorVariables, licences: escapeHtml(LICENCES), script: inlineScript(await script),
   };
   return readFileSync(join(import.meta.dir, "../web/play-page.html"), "utf8").replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name]!);
 }

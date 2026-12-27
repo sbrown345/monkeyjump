@@ -7,6 +7,7 @@ import { saveReport } from "../report-dialog.ts";
 import type { Action, Deck, Entry, Moment } from "../tape.ts";
 import { type AppTab, AppTabView } from "./app-tabs.ts";
 import type { BuildConstants } from "../constants.ts";
+import { colorVariables } from "../theme.ts";
 import { type HeldBitmap, heldBitmaps } from "./bitmaps.ts";
 import { ChecksTab } from "./checks.ts";
 import { ConsoleTab } from "./console.ts";
@@ -199,7 +200,7 @@ export class DebugPanel {
     this.root.addEventListener("pointerdown", () => { this.touching = true; });
     for (const type of ["pointerup", "touchend", "touchcancel"]) addEventListener(type, () => { if (this.touching) this.touchedAt = performance.now(); this.touching = false; });
     this.root.addEventListener("keydown", (e) => { if ((e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && !/^F\d/.test(e.key)) e.stopPropagation(); });
-    document.head.append(h("style", { textContent: css }));
+    document.head.append(h("style", { textContent: `#mj-devtools, .mj-tip, .mj-paused { ${colorVariables} }\n${css}` }));
     document.body.append(this.root);
     addEventListener("resize", () => this.place());
     document.addEventListener("keydown", (e) => this.key(e));
