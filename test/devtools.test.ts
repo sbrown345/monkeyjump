@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
@@ -11,6 +11,7 @@ import { foldSmall, heapUse, pickedThings } from "../src/web/debug/heap.ts";
 import { pixelSize, readAppTabs } from "../src/web/debug/app-tabs.ts";
 import { buildConstants } from "../src/web/constants.ts";
 import { liveApp } from "../src/web/debug/live-app.ts";
+import { Recorder, type Span } from "../src/web/debug/recorder.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
 import { CODE, costsAgainst, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
 import type { Said } from "../src/web/debug/report.ts";
@@ -284,6 +285,28 @@ test("the constants are there for an app opened through a linked folder", async 
   const built = await buildAsync(link);
   if (!built.ok) throw new Error(built.raw);
   expect(buildConstants(built.prg, () => true)).toEqual({ found: [["globals/Util", "SCALE", "3"]] });
+}, 120_000);
+
+test("a frame's functions keep their own draws after a call into the watch throws", async () => {
+  const app = join(tmp, "throws"), source = join(app, "source", "BasicApp.mc");
+  cpSync(join(import.meta.dir, "..", "fixtures", "basic"), app, { recursive: true, filter: (path) => !/basic\/bin$/.test(path) });
+  const code = readFileSync(source, "utf8"), refused = 'Application.Storage.setValue("bad", self as Object);';
+  writeFileSync(source, code.replace("function onUpdate(dc as Dc) as Void {", `function risky() as Void { try { risk(); } catch (e) {} }
+    function risk() as Void { ${refused} }
+    function after(dc as Dc) as Void { dc.fillRectangle(0, 0, 9, 9); }
+    function onUpdate(dc as Dc) as Void {
+        risky();
+        after(dc);
+        try { ${refused} } catch (e) { after(dc); }`));
+  const built = await buildAsync(app);
+  if (!built.ok) throw new Error(built.raw);
+  const session = new Session(built.prg, { logFile: false }).start(), recorder = new Recorder(session.sim, new Map(), () => true);
+  session.run("wait 300ms");
+  const functions = (spans: Span[]): object[] => spans.flatMap((s) => (s.kind === "code" ? [{ [s.name]: functions(s.children) }] : functions(s.children)));
+  const [frame] = recorder.latest!.roots;
+  expect(functions([frame!])).toEqual([{ "BasicView.onUpdate": [{ "BasicView.risky": [{ "BasicView.risk": [] }] }, { "BasicView.after": [] }, { "BasicView.after": [] }] }]);
+  expect(frame!.children.filter((s) => s.kind === "draw").map((s) => s.name)).toEqual(["Dc.clear", "Dc.fillCircle", "Dc.fillRectangle", "Dc.drawLine", "Dc.fillPolygon", "Dc.drawText"]);
+  expect(frame!.to - frame!.from).toBeGreaterThan(0);
 }, 120_000);
 
 async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string): void; click(text: string): void; playFrame(): void; covered(): boolean; stoppedAt(): string | undefined; watching(): string; act(...action: Action): void }) => Promise<void>) {

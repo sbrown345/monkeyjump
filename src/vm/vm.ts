@@ -100,6 +100,7 @@ export interface CodeProfile {
 
 export interface VmHooks {
   println?: (s: string) => void;
+  caught?: () => void;
 }
 
 export interface SimHost {
@@ -984,6 +985,7 @@ export class VM {
         fr.st.length = 0;
         fr.st.push(e.value);
         fr.pc = best.handler;
+        this.hooks.caught?.();
         return true;
       }
       this.frames.pop();

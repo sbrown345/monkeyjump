@@ -242,12 +242,15 @@ export class Recorder {
       (this.calls.at(-1)?.children ?? this.shot?.roots)?.push(span);
       this.calls.push(span);
     };
+    const closeThrown = () => { while (this.calls.length && this.calls.at(-1)!.kind !== "code") close(sim.now(), "a call that threw"); };
+    sim.vm.hooks.caught = closeThrown;
+    this.undo.push(() => { delete sim.vm.hooks.caught; });
     return {
       get active() { return recorder.shot !== null; },
       begin: () => this.shot !== null,
       pause() {}, resume() {}, priced() {},
       enter: (fn: Fn, ts: number) => begin(plain(fn.owner ? `${fn.owner.name}.${fn.name}` : fn.name), "code", ts, fn.pc, sim.vm.frames.at(-1)?.locals[0] ?? null),
-      leave: (ts: number) => close(ts),
+      leave: (ts: number) => { closeThrown(); close(ts); },
       nativeEnter: (ts: number) => { if (this.shot) begin("", "native", ts); },
       nativeLeave: (name: string, ts: number) => { if (this.shot) close(ts, name); },
       draw: () => { const span = this.calls.at(-1); if (span?.kind === "native") span.kind = "draw"; },
