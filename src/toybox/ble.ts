@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Simulator } from "../sim/sim.ts";
-import { MLong, MObj, newBytes, newStr, type Value } from "../vm/values.ts";
+import { MDict, MLong, MObj, newBytes, newStr, type Value } from "../vm/values.ts";
 import { toNum, type VM } from "../vm/vm.ts";
 
 export interface BleNotifySpec {
@@ -290,8 +290,8 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
     },
     registerProfile: (_vm, _self, a) => {
       if (app.delegate) {
-        const profile = a[0];
-        const uuid = profile instanceof MObj ? profile : makeUuid("00000000-0000-1000-8000-00805f9b34fb");
+        const asked = a[0] instanceof MDict ? a[0].get(vm.sym(vm.idOf("uuid"))) : null;
+        const uuid = asked instanceof MObj ? asked : makeUuid("00000000-0000-1000-8000-00805f9b34fb");
         sim.schedule(sim.now() + 10_000, "ble profile", () => {
           if (app.delegate) sim.callback("onProfileRegister", () => sim.invoke(app.delegate!, "onProfileRegister", [uuid, 0]));
         });

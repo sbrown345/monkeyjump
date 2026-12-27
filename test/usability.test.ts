@@ -413,6 +413,7 @@ import Toybox.WatchUi;
 class Strap extends BluetoothLowEnergy.BleDelegate {
     var mView as StrapTestView;
     function initialize(v as StrapTestView) { BleDelegate.initialize(); mView = v; }
+    function onProfileRegister(uuid as BluetoothLowEnergy.Uuid, status as BluetoothLowEnergy.Status) as Void { System.println(uuid.toString() + " " + status); }
     function onScanResults(found as BluetoothLowEnergy.Iterator) as Void { mView.mFound = found.next() as BluetoothLowEnergy.ScanResult; }
     function onCharacteristicChanged(ch as BluetoothLowEnergy.Characteristic, value as ByteArray) as Void { mView.mNotes += 1; }
     function onConnectedStateChanged(device as BluetoothLowEnergy.Device, state as BluetoothLowEnergy.ConnectionState) as Void { if (state == BluetoothLowEnergy.CONNECTION_STATE_CONNECTED) { System.println("connected"); } }
@@ -435,6 +436,7 @@ class StrapTestView extends WatchUi.View {
         (ch.getDescriptor(BluetoothLowEnergy.cccdUuid()) as BluetoothLowEnergy.Descriptor).requestWrite([on, 0]b);
     }
     function isConnected() as Void { System.println((mStrap as BluetoothLowEnergy.Device).isConnected()); }
+    function register() as Void { BluetoothLowEnergy.registerProfile({:uuid => BluetoothLowEnergy.stringToUuid("6e400001-b5a3-f393-e0a9-e50e24dcca9e"), :characteristics => []}); }
     function uuids() as Void {
         System.println(BluetoothLowEnergy.longToUuid(0x6e400001b5a3f393l, 0xe0a9e50e24dcca9el).toString());
         System.println(BluetoothLowEnergy.longToUuid(0xfedcba9876543210l, 1l).toString());
@@ -478,6 +480,12 @@ class StrapTestView extends WatchUi.View {
     };
     expect(said("wait 200ms; call view.pair; call view.unpair; wait 1s; call view.isConnected")).toEqual(["false"]);
     expect(said("wait 200ms; call view.pair; call view.unpair; call view.pair; wait 1s; call view.isConnected")).toEqual(["connected", "true"]);
+  });
+
+  test("onProfileRegister names the profile that was registered", () => {
+    const s = new Session(prg, { bleFile: spec }).start();
+    s.run("call view.register; wait 100ms");
+    expect(s.sim.log.map((l) => l.text)).toEqual(["6e400001-b5a3-f393-e0a9-e50e24dcca9e 0"]);
   });
 
   test("notifications turned off and on within one period still come once a period", () => {
