@@ -345,7 +345,10 @@ export class Deck {
       }
       case "setting": return sim.changeSetting(action[1], action.length > 2 ? jsonToValue(action[2]) : undefined);
       case "travel": return travel(sim, action[1]);
-      case "epoch": sim.epochS = action[1]; return;
+      case "epoch":
+        sim.epochS = action[1];
+        sim.armTemporal();
+        return;
       case "phone": return this.connect(sim, action[1]);
       case "reply": {
         const [, id, res] = action, { reply } = this.asked.get(id) ?? {};

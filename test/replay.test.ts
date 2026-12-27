@@ -22,7 +22,7 @@ const prgs: Record<string, string> = {};
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
 
 beforeAll(async () => {
-  for (const name of ["basic", "web", "zones"] as const) prgs[name] = sharedPrg(`fixtures/${name}`);
+  for (const name of ["basic", "processes", "web", "zones"] as const) prgs[name] = sharedPrg(`fixtures/${name}`);
   prgs.tictactoe = sharedPrg("demos/tictactoe");
 }, 120_000);
 
@@ -63,6 +63,17 @@ function playBasic() {
   runFor(deck, 900);
   return { ...it, path: save("basic", it) };
 }
+
+test("time spent away from the page counts towards the next background event", () => {
+  const { deck } = page("processes"), sim = () => deck.sim(0)!;
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  runFor(deck, 2000);
+  expect(sim().sys.runs.length).toBe(1);
+  deck.act(0, "epoch", sim().epochS + 600);
+  runFor(deck, 2000);
+  expect(sim().sys.runs.length).toBe(2);
+});
 
 test("a saved recording replays in mj to the same frame, screen and log", () => {
   const { deck, path } = playBasic(), sim = deck.sim(0)!, r = replayReport(path);
