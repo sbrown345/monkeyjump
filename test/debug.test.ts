@@ -97,6 +97,10 @@ test("restore refuses a checkpoint made with other run options, and takes one ma
   const same = new Session(prg, { assume }).start();
   same.restore(cp);
   expect(same.sim.clock).toBe(s.sim.clock);
+  expect(same.sim.warnings).toEqual([]);
+  const changed = new Session(prg, { assume }).start();
+  changed.restore({ ...cp, build: "another" });
+  expect(changed.sim.warnings.map((w) => w.text)).toEqual([expect.stringContaining("the app has changed")]);
   const { settings: _, ...older } = cp;
   expect(() => new Session(prg).start().restore(older)).not.toThrow();
 }, 60_000);

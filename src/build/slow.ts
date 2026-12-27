@@ -12,10 +12,17 @@ export interface BigFunction {
 const MIN_BRANCHES_TIMES_TOKENS = 3_000_000;
 const MIN_ARRAY_ITEMS = 10_000;
 
-export function compiledFiles(dir: string, jungle: string): string[] {
-  const listed = existsSync(jungle) ? [...readFileSync(jungle, "utf8").matchAll(/^\s*[\w.-]+\.sourcePath\s*=\s*(.+)$/gm)].flatMap((m) => m[1]!.split(";")) : [];
+// The files and folders of these jungle paths that exist, without the ones it builds from another variable.
+export function pathsNamedIn(jungle: string, keys = ["sourcePath", "resourcePath"]): string[] {
+  if (!existsSync(jungle)) return [];
+  const listed = [...readFileSync(jungle, "utf8").matchAll(new RegExp(`^\\s*[\\w.-]+\\.(?:${keys.join("|")})\\s*=\\s*(.+)$`, "gm"))].flatMap((m) => m[1]!.split(";"));
   const paths = listed.map((p) => p.trim()).filter((p) => p && !p.startsWith("$(")).map((p) => resolve(dirname(jungle), p.replace(/[^/\\]*\*.*$/, "")));
-  const roots = (paths.length ? paths : [dir]).filter(existsSync);
+  return [...new Set(paths)].filter(existsSync);
+}
+
+export function compiledFiles(dir: string, jungle: string): string[] {
+  const paths = pathsNamedIn(jungle, ["sourcePath"]);
+  const roots = paths.length ? paths : [dir];
   const files = roots.flatMap((root) => statSync(root).isDirectory() ? readdirSync(root, { recursive: true, encoding: "utf8" }).map((f) => join(root, f)) : [root]);
   return [...new Set(files)].filter((f) => f.endsWith(".mc"));
 }

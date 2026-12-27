@@ -29,6 +29,7 @@ export interface StepResult {
 // launch with the same storage gives the same run.
 export interface Checkpoint {
   app: string;
+  build?: string;
   device: string;
   ciq?: string;
   logFile?: boolean;
@@ -299,13 +300,15 @@ export class Session {
     return this.record ? this.record(action) : actOn(this.sim, action, !this.restoring);
   }
 
+  private get build() { return createHash("sha256").update(this.sim.prg.bytes).digest("hex").slice(0, 16); }
+
   checkpoint(): Checkpoint {
     const bad = this.journal.find((st) => {
       const [cmd = "", ...rest] = st.split(/\s+/);
       return !RESTORABLE.has(cmd) || readsAFile(cmd, rest);
     });
     if (bad !== undefined) throw new Error(`checkpoint: cannot checkpoint a run containing file-backed step ${JSON.stringify(bad)}`);
-    return { app: this.prgPath, device: this.sim.profile.id, ciq: this.opts.ciq, logFile: this.opts.logFile, storageAtLaunch: this.launchStorage, steps: this.journal.slice(), ...(this.launchEpochS !== undefined && { epochS: this.launchEpochS }), ...(this.launchedPhoneOff && { phoneOff: true as const }), settings: runSettings(this.opts), ...(this.carried && { carried: this.carried }) };
+    return { app: this.prgPath, build: this.build, device: this.sim.profile.id, ciq: this.opts.ciq, logFile: this.opts.logFile, storageAtLaunch: this.launchStorage, steps: this.journal.slice(), ...(this.launchEpochS !== undefined && { epochS: this.launchEpochS }), ...(this.launchedPhoneOff && { phoneOff: true as const }), settings: runSettings(this.opts), ...(this.carried && { carried: this.carried }) };
   }
 
   restore(cp: Checkpoint) {
@@ -337,6 +340,8 @@ export class Session {
     this.carried = cp.carried;
     if (cp.carried) carryInto(this.sim, cp.carried);
     else if (cp.epochS !== undefined) this.sim.warn("checkpoint", "this checkpoint is from an older mj, which left out the watch state set before its relaunch (battery, notifications, background events): the restored run can differ. Make the checkpoint again to fix it");
+    if (cp.build === undefined) this.sim.warn("checkpoint", "this checkpoint doesn't say which build made it, so mj can't tell whether the app has changed since");
+    else if (cp.build !== this.build) this.sim.warn("checkpoint", "the app has changed since this checkpoint: its steps were played again on this build and can lead somewhere else");
     this.journal = [];
     // The timeline starts over and records the replay, so afterwards it
     // shows the restored run (not the one before restore) and breakpoint

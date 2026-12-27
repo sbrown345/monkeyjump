@@ -46,6 +46,7 @@ test("outbound fetch, sockets, dynamic imports, and subprocesses stay within the
     "src/web/page.html",
     "src/web/play-page.ts",
     "src/web/serve.ts",
+    "src/web/talk.ts",
     "src/web/voice.ts",
   ]);
   expect(matching(/\bBun\.connect\s*\(/)).toEqual([
@@ -78,6 +79,7 @@ test("outbound fetch, sockets, dynamic imports, and subprocesses stay within the
     "src/tools/fuzz.ts",
     "src/tools/garmin-sim.ts",
     "src/toybox/comm.ts",
+    "src/web/note-desk.ts",
     "src/web/serve.ts",
   ]);
 });

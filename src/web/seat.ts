@@ -59,6 +59,8 @@ export class Seat {
   private asking: MObj | null = null;
   private askedAtMs = 0;
   private context: CanvasRenderingContext2D;
+  // What the browser holds as far as this page knows. Another tab can have saved since.
+  known: string | null = null;
   private drawn = -1;
   private savedWrites = 0;
   private held = new Map<string, () => void>();
@@ -117,13 +119,18 @@ export class Seat {
   storageNow() { return Object.fromEntries([...this.sim.storage].map(([k, v]) => [k, valueToJson(v)])); }
 
   stored(otherwise: Record<string, unknown> | undefined) {
+    this.known = this.storedNow;
     return recall(this.options.storageKey, (saved) => JSON.parse(saved) as Record<string, unknown>, otherwise);
   }
+
+  get storedNow() { return recall<string | null>(this.options.storageKey, String, null); }
 
   save(): boolean {
     if (!this.options.maySave()) return true;
     this.options.saving();
-    return remember(this.options.storageKey, () => JSON.stringify(this.storageNow()));
+    const text = JSON.stringify(this.storageNow()), kept = remember(this.options.storageKey, () => text);
+    if (kept) this.known = text;
+    return kept;
   }
 
   // Whether a launch would open with other data than this watch has, so saving would undo that.

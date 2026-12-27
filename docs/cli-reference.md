@@ -194,7 +194,44 @@ Usage: mj serve <app-dir> [--port N] [--device ID] [--controller]
 Examples
   mj serve demos/firebridge
 
-See also: mj help live, mj help web, mj help replay
+See also: mj help notes, mj help live, mj help web, mj help replay
+```
+
+## notes
+
+```text
+mj notes - Hear what the player says in an mj serve page, and answer it
+
+Usage: mj notes <wait [--for 30m]|look N [--at 5.5s]|list|reply N "text"|offer N "question" "label=folder"...> [--port N]
+
+  In the page, Say something (N) stops the game. The player types, and can
+  click the watch to point. Each note keeps the run up to that moment.
+  wait                  print the oldest note without an answer: the words,
+                        a picture, what painted where they pointed, and the
+                        commands to try your edit on that moment. Waits 20 s,
+                        or as long as --for says
+  look N                wait for your edit to build, play the note's moment
+                        on the old and the new build, and put both in one
+                        picture, with what changed in numbers. --at looks at
+                        an earlier moment, and the player's Before and after
+                        then shows that one
+  reply N "text"        wait for your edit to build, then tell the player.
+                        Their page loads the build and goes back to where
+                        they were. If it doesn't build, says why instead
+  offer N "question"    let the player play two to four versions, each from
+                        a folder of its own, from just before the note. It
+                        builds them first. Their pick arrives as the next note
+  list                  every note, and what was answered
+  A note comes back from wait until it has a reply or an offer.
+  Notes stay on this computer, in ~/.monkeyjump/notes.
+
+Examples
+  mj notes wait --for 2h
+  mj notes look 3
+  mj notes reply 3 'The door now stays open for 2 s'
+  mj notes offer 4 'Which jump?' 'floaty=../jump-a' 'heavy=../jump-b'
+
+See also: mj help serve, mj help replay
 ```
 
 ## live

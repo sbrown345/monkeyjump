@@ -11,10 +11,17 @@ const RELOAD_MS = 3000;
 const RECLAIM_MS = 1000;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-interface Head { run: string; build: string; parts: number; entries: number; end: Moment; selected: number; savedMs: number }
-export interface Left { run: string; tape: Entry[]; end: Moment; selected: number; savedMs: number; behind: boolean; otherBuild: boolean }
+interface Head { run: string; build: string; parts: number; entries: number; end: Moment; selected: number; savedMs: number; storage?: number }
+export interface Left { run: string; tape: Entry[]; end: Moment; selected: number; savedMs: number; behind: boolean; otherBuild: boolean; storage?: number }
 export type NothingLeft = "another build" | "another tab" | "ended" | "refused" | null;
 export type Refusal = "too long" | "no room" | "by hand";
+
+// Tells one saved text from another.
+export function textHash(text: string | null): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < (text?.length ?? 0); i++) hash = Math.imul(hash ^ text!.charCodeAt(i), 0x01000193);
+  return hash >>> 0;
+}
 
 function headOf(store: Store, key: string): Head | null {
   try { return JSON.parse(store.getItem(`${key}:run`) ?? "null") as Head | null; } catch { return null; }
@@ -119,7 +126,7 @@ export class KeptRun {
       const otherBuild = head.build !== this.build;
       if (otherBuild && !tape.some((e) => e[3] === "frames")) return "another build";
       validateTape(tape, head.end, "the kept run", Infinity);
-      return { run: head.run, tape, end: head.end, selected: head.selected, savedMs: head.savedMs, behind: note === "behind", otherBuild };
+      return { run: head.run, tape, end: head.end, selected: head.selected, savedMs: head.savedMs, storage: head.storage, behind: note === "behind", otherBuild };
     } catch (e) {
       console.warn(e);
       return "refused";
@@ -137,7 +144,7 @@ export class KeptRun {
   // The saved state of a run that was picked up stays right for as long as this tape goes on.
   goOn(run: string, tape: Entry[]) { this.goesOn = { run, tape }; }
 
-  keep(tape: Entry[], end: Moment, savedMs = Date.now(), selected = 0) {
+  keep(tape: Entry[], end: Moment, savedMs = Date.now(), selected = 0, storage?: number) {
     if (tape === this.refused || this.making) return;
     if (tape !== this.tape || tape.length < this.from) {
       this.forget();
@@ -151,7 +158,7 @@ export class KeptRun {
     try {
       if (this.othersChars() + this.chars + text.length > MOST_CHARS) throw new Error("the other tabs' runs take the room");
       this.store.setItem(`${this.key}:run:${this.part}`, text);
-      this.store.setItem(`${this.key}:run`, JSON.stringify({ run: this.run!, build: this.build, parts: this.part + 1, entries: tape.length, end, selected, savedMs } satisfies Head));
+      this.store.setItem(`${this.key}:run`, JSON.stringify({ run: this.run!, build: this.build, parts: this.part + 1, entries: tape.length, end, selected, savedMs, storage } satisfies Head));
     } catch {
       if (this.noRoom || !this.others.length) return this.refuse(tape, "no room");
       this.leaveNote("behind");

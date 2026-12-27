@@ -12,7 +12,7 @@ import { Gamepads } from "./gamepad.ts";
 import { readKnob } from "./knobs.ts";
 import type { Visitor } from "./launch.ts";
 import { capOf, isSwipe, type KeyTarget, pageKeys, SIDES } from "./keys.ts";
-import { KeptRun, type Left } from "./kept-run.ts";
+import { KeptRun, type Left, textHash } from "./kept-run.ts";
 import { Keyboard, keyLabels } from "./keyboard.ts";
 import { connectTab } from "./live-tab.ts";
 import { WebLink } from "./link.ts";
@@ -20,7 +20,7 @@ import { FLAT_MG, type Pose, Tilt } from "./motion.ts";
 import { fromBase64 } from "./bundle.ts";
 import { openAside } from "./player.ts";
 import { recall, remember } from "./remember.ts";
-import { reportZip } from "./debug/report.ts";
+import { reportZip, type SavedTape } from "./debug/report.ts";
 import { ReportDialog, saveReport } from "./report-dialog.ts";
 import { ScreenLight } from "./screen-light.ts";
 import { Seat } from "./seat.ts";
@@ -28,6 +28,7 @@ import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
 import { StateStore } from "./state-store.ts";
 import { type Action, Deck, type Entry, type Moment, tooLong } from "./tape.ts";
+import { fetchMoment, TalkPanel, triedInAddress } from "./talk.ts";
 import { TiltView } from "./tilt-view.ts";
 import { VoiceRecording } from "./voice.ts";
 
@@ -52,6 +53,7 @@ const TRY_AGAIN_MS = 250;
 const HIDDEN_SLICE_MS = 500;
 const FACE_AWAKE_MS = 1000;
 const SLEEP_DRAW_MS = 50;
+const LEAD_IN_MS = 3000;
 const STARTING_DRAWN_WITHIN_MS = 200;
 const VOLUME_STEPS: Record<string, number> = { "-": -10, _: -10, "=": 10, "+": 10 };
 
@@ -94,6 +96,9 @@ await showStarting();
 const packed = beside ?? fromBase64(build.text);
 const player = await openAside(packed);
 const { info } = player;
+const trying = MJ_SERVE_TOKEN ? triedInAddress() : null;
+// What the player only tries must not change what the app itself saved.
+if (trying) info.storageKey += ":trying";
 const { profile, kind } = info;
 const keys = pageKeys(info.keys);
 
@@ -181,6 +186,26 @@ const report = new ReportDialog({
 document.body.append(report.root);
 const reportProblem = () => { if (debug) debug.pauseOn("recorder"); else report.open(); };
 byId("problem", HTMLButtonElement).addEventListener("click", reportProblem);
+const talk = MJ_SERVE_TOKEN ? new TalkPanel(MJ_SERVE_TOKEN, {
+  opened: () => { speaker.halt(); releaseAll(); },
+  moment: () => ({ atMs: seats[0]!.sim.nowMs(), frame: seats[0]!.sim.frameCount, view: seats[0]!.sim.views.map((v) => v.view.cls.name).join(" > ") }),
+  run(text, spot) {
+    if (tooLong(deck.tape, deck.now)) throw new Error("The app has been open too long to play again. Restart it first.");
+    deck.flush();
+    return reportZip({ info, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot, wrong: text }, "run.zip", packed, []);
+  },
+  screen: () => seats[0]!.screen,
+  tell,
+}) : null;
+if (talk) {
+  byId("page", HTMLDivElement).append(talk.root, talk.look);
+  for (const type of ["pointerdown", "click"] as const) stage.addEventListener(type, (e) => {
+    if (!talk.isWriting) return;
+    e.stopPropagation();
+    e.preventDefault();
+    if (type === "pointerdown") talk.pointAt(e as PointerEvent);
+  }, true);
+}
 let startedAt = 0;
 let tickedAt = performance.now();
 let ticking = 0;
@@ -188,8 +213,9 @@ let agentPlays = false;
 let voice: VoiceRecording | null = null;
 let asksForMicrophone = false;
 const voiceButton = MJ_SERVE_TOKEN ? makeVoiceButton() : null;
+if (talk) makeTalkButton();
 const companion = info.companion === undefined ? null : await openCompanion(info.companion);
-const place = info.debug?.tests?.run ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
+const place = info.debug?.tests?.run || trying ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
 const keptRun = place instanceof KeptRun ? place : null;
 const left = keptRun?.read() ?? null;
 const states = keptRun && await StateStore.open(keptRun.key, build.dataset.build!);
@@ -369,7 +395,7 @@ function arrived(tellTools: () => void) {
 }
 
 // Plays what was kept before the page was reloaded, to where it was then.
-async function pickUp({ run, tape, end, selected: chosen, savedMs, behind, otherBuild }: Left): Promise<boolean> {
+async function pickUp({ run, tape, end, selected: chosen, savedMs, behind, otherBuild, storage }: Left): Promise<boolean> {
   pickingUp = "now";
   keptRun!.trying();
   let kept = otherBuild ? null : await states?.read(run).catch((e: unknown) => void console.warn(e)) ?? null;
@@ -397,7 +423,7 @@ async function pickUp({ run, tape, end, selected: chosen, savedMs, behind, other
   try {
     if (!kept) await playAgain();
   } catch (e) { wrong = e; }
-  const skipped = pickingUp !== "now", newer = !otherBuild && !skipped && !wrong && deck.sims.some((_, i) => seats[i]!.savedIsOther(info.storage));
+  const skipped = pickingUp !== "now", newer = !skipped && !wrong && (otherBuild ? storage !== undefined && storage !== textHash(seats[0]!.storedNow) : deck.sims.some((_, i) => seats[i]!.savedIsOther(info.storage)));
   pickingUp = null;
   if (skipped || wrong || newer) {
     if (wrong) console.error(wrong);
@@ -425,13 +451,34 @@ async function pickUp({ run, tape, end, selected: chosen, savedMs, behind, other
   return true;
 }
 
+// Plays a note's run on this build to just before the note, and hands over.
+async function playMoment({ tape, end }: SavedTape) {
+  const untilUs = Math.max(0, end.clockUs - LEAD_IN_MS * 1000), before = tape.filter(([, , clockUs, what], i) => i === 0 || clockUs <= untilUs || what === "frames");
+  pickingUp = "now";
+  try {
+    for (const far of deck.replay(before, { entries: 0, ticks: 0, clockUs: untilUs, frame: 0 }, () => pickingUp === "skipped", undefined, undefined, undefined, true)) {
+      seats[0]!.show(`Playing to your note… ${Math.round(far * 100)}%\n\nTap to start again`);
+      await new Promise((done) => setTimeout(done));
+    }
+  } finally {
+    const skipped = pickingUp !== "now";
+    pickingUp = null;
+    if (skipped) launch(seats[0]!);
+  }
+  while (seats.length > deck.sims.length) dropSecond();
+  for (const seat of seats) seat.use(seat.sim);
+  simulate.takeUp(deck.tape, seats[0]!.sim);
+  arrived(() => debug?.restarted());
+  if (!seats[0]!.sim.crash) tell("This is just before your note. Play on.");
+}
+
 function keepRun() {
   if (!keptRun || deck.replaying || pickingUp) return;
   keptAtMs = performance.now();
   if (seats[0]!.down) keptRun.forget("ended");
   else {
     deck.flush();
-    keptRun.keep(deck.tape, deck.now, Date.now(), seats.indexOf(selected));
+    keptRun.keep(deck.tape, deck.now, Date.now(), seats.indexOf(selected), textHash(seats[0]!.known));
   }
 }
 
@@ -574,7 +621,7 @@ function tick(now: number) {
     voice.tick();
     voiceButton!.querySelector("span")!.textContent = voice.time;
   }
-  if (report.isOpen) {
+  if (report.isOpen || talk?.isWriting || talk?.look.open) {
     startedAt += now - tickedAt;
     tickedAt = now;
     return nextTick();
@@ -741,12 +788,20 @@ function makeVoiceButton() {
   const button = record.cloneNode(true) as HTMLButtonElement;
   Object.assign(button, { id: "voice", ariaLabel: "Record with your voice", title: "Record what you play and say, for your agent" });
   button.querySelector("svg")!.innerHTML = '<path class="off" d="M12 3.5a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0v-5a3 3 0 0 0-3-3M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/><path class="on" d="M7 7h10v10H7z"/>';
-  button.addEventListener("click", () => void talk());
+  button.addEventListener("click", () => void talkAloud());
   record.after(button);
   return button;
 }
 
-async function talk() {
+function makeTalkButton() {
+  const button = h("button", { id: "say", ariaLabel: "Say something", title: "Tell your agent something about this moment (N)" });
+  button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-8l-4.5 4v-4H4z"/></svg>';
+  button.append(h("span", { textContent: "Say something" }));
+  button.addEventListener("click", () => talk!.write());
+  byId("code", HTMLButtonElement).before(button);
+}
+
+async function talkAloud() {
   if (voice) return voice.stop();
   if (seats.length > 1) return tell("Close the second watch first. A voice recording follows one watch.");
   if (tooLong(deck.tape, deck.now)) return tell("The app has been open too long to play again. Restart it, then record.");
@@ -797,6 +852,7 @@ function drawKeyboard() {
   keyboard.show(labels, {
     p: "Picture", o: "1:1 pixels", e: "Expand", m: "Mute", "-": "Quieter", "=": "Louder",
     ...(Clip.supported && { r: "Record" }),
+    ...(talk && { n: "Say something" }),
     ...(document.fullscreenEnabled && { f: "Full screen" }),
     ...(tiltControl && { w: "Tilt", a: "Tilt", s: "Tilt", d: "Tilt" }),
     ...(seats.length > 1 && { 1: "Watch 1", 2: "Watch 2" }),
@@ -825,7 +881,8 @@ const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && e.target
 // Shift can change what a key types while it's down.
 const typedByCode = new Map<string, string>();
 document.addEventListener("keydown", (e) => {
-  if (typing(e) || report.isOpen) return;
+  if (talk?.isWriting && e.key === "Escape") return talk.cancel();
+  if (typing(e) || report.isOpen || talk?.isWriting || talk?.look.open) return;
   const key = e.key.toLowerCase(), own = key in info.keys, target = keys[key];
   // Ctrl is Start, so the watch's other keys have to work while it's down. Ctrl with a letter stays the browser's.
   const browserShortcut = e.ctrlKey && (key.length === 1 || !target);
@@ -888,7 +945,7 @@ document.addEventListener("visibilitychange", () => {
 });
 addEventListener("pagehide", () => {
   for (const seat of seats) seat.saveIfWritten();
-  if (pickingUp) keptRun!.notStuck();
+  if (pickingUp) keptRun?.notStuck();
   else keepRun();
 });
 
@@ -954,7 +1011,7 @@ function nextScale() {
   keepExact();
 }
 
-const SHORTCUTS: Record<string, () => void> = { m: toggleMute, o: nextScale, e: toggleExpand, f: toggleFullscreen, p: picture, ...(Clip.supported && { r: () => void film() }), 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
+const SHORTCUTS: Record<string, () => void> = { m: toggleMute, o: nextScale, e: toggleExpand, f: toggleFullscreen, p: picture, ...(Clip.supported && { r: () => void film() }), ...(talk && { n: () => talk.write() }), 1: () => select(seats[0]!), 2: () => select(seats[1] ?? seats[0]!) };
 
 fullscreen.hidden = !document.fullscreenEnabled;
 byId("installs", HTMLParagraphElement).hidden = document.fullscreenEnabled || !matchMedia("(pointer: coarse)").matches || matchMedia("(display-mode: standalone)").matches;
@@ -1011,6 +1068,7 @@ if (info.webmcp) offerTools([...agentTools({
 
 const liveTab = MJ_SERVE_TOKEN ? connectTab(MJ_SERVE_TOKEN, {
   title: info.title, watch: profile.name,
+  hear: (heard) => talk!.hear(heard),
   showSession: (id) => debug?.showSession(id),
   screen: () => selected.screen,
   playing: () => agentPlays,
@@ -1046,6 +1104,10 @@ const liveTab = MJ_SERVE_TOKEN ? connectTab(MJ_SERVE_TOKEN, {
 }) : undefined;
 
 const pickedUp = left !== null && typeof left !== "string" && await pickUp(left);
+if (trying) {
+  try { await playMoment(await fetchMoment(MJ_SERVE_TOKEN, trying.note)); }
+  catch (e) { tell(`Your note's moment couldn't be played. ${e instanceof Error ? e.message : String(e)}`); }
+}
 const ranHere = (history.state as { ranApp?: string } | null)?.ranApp === info.storageKey;
 try { history.replaceState({ ranApp: info.storageKey }, ""); } catch (e) { console.warn(e); }
 if (left === "another build") tell("The app has changed, so it opened again with what it had saved.");
@@ -1059,3 +1121,4 @@ showMode();
 if (info.debug?.tests?.run && debug) debug.runTests();
 addEventListener("gamepadconnected", () => { tell("Gamepad: A is Start, B is Back, X is Light, Y opens the menu."); nextTick(); });
 nextTick();
+talk?.takeUpDraft();

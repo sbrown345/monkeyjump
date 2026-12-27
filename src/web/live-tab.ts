@@ -1,9 +1,11 @@
 import { Controller, type ControllerEvent, type Hand } from "./controller.ts";
 import type { LiveRequest, LiveStep } from "./live.ts";
+import type { Talk } from "./notes.ts";
 
 interface Controls {
   title: string;
   watch: string;
+  hear(talk: Talk): void;
   showSession(id?: string): void;
   screen(): HTMLCanvasElement;
   pause(): void;
@@ -57,7 +59,8 @@ export function connectTab(token: string, controls: Controls) {
     };
     document.addEventListener("visibilitychange", visibility);
     socket.onmessage = async ({ data }) => {
-      const message: LiveRequest | { session: string; shortId: string } | { controller: ControllerEvent[] | null } = JSON.parse(data);
+      const message: LiveRequest | { session: string; shortId: string } | { controller: ControllerEvent[] | null } | { talk: Talk } = JSON.parse(data);
+      if ("talk" in message) return controls.hear(message.talk);
       if ("controller" in message) return message.controller ? controller.hear(message.controller) : controller.lost();
       if ("session" in message) {
         session = message.session;

@@ -68,8 +68,8 @@ test("a page's recording replays exactly, with its frame times on the tape", () 
   expect(again.marks.length).toBeGreaterThan(3);
   expect(again.marks.every((m) => m.same)).toBe(true);
   expect([again.now, again.tape]).toEqual([deck.now, deck.tape]);
-  play(deck, 300);
-  play(again, 300);
+  for (const each of [deck, again]) { play(each, 300); each.flush(); }
+  expect(frameTimesIn(again.tape)).toEqual(frameTimesIn(deck.tape));
   expect([again.now, values(deck, again)]).toEqual([deck.now, []]);
 });
 
@@ -85,6 +85,16 @@ test("a new build carries on from the same place, and its own recording replays 
   expect([reloaded.now, values(next, reloaded)]).toEqual([next.now, []]);
   const back = replayed("quick", next.tape, next.now, true);
   expect(values(next, back)).toEqual([]);
+});
+
+test("a version played from the middle of another build's recording runs at its own speed from there", () => {
+  const deck = open(livePage("quick"));
+  playWithKeys(deck);
+  const clockUs = 1.5e6, before = deck.tape.filter((e, i) => i === 0 || e[2] <= clockUs || e[3] === "frames"), tried = livePage("slow"), alone = open(livePage("slow"));
+  Array.from(tried.replay(before, { entries: 0, ticks: 0, clockUs, frame: 0 }, undefined, undefined, undefined, undefined, true));
+  play(alone, 1500);
+  const framesIn = (it: Deck) => { const from = it.now.frame; play(it, 2400); return it.now.frame - from; };
+  expect(Math.abs(framesIn(tried) - framesIn(alone))).toBeLessThanOrEqual(2);
 });
 
 test("going back to a moment in DevTools and playing on keeps the recording exact", () => {

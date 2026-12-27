@@ -17,6 +17,7 @@ mj perf Trail "wait 2s"
 - `mj help shot`  Save the final screen as a PNG
 - `mj help record`  Capture an animated PNG or MP4
 - `mj help serve`  Rebuild and reload a local watch as you edit
+- `mj help notes`  Hear what the player says in an mj serve page, and answer it
 - `mj help live`  Observe or drive a browser tab opened from mj serve
 - `mj help web`  Export a playable web page
 - `mj help play`  Watch a recording in a browser, and comment on it

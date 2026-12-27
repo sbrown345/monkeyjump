@@ -7,7 +7,7 @@ import { Session } from "../session.ts";
 import { useFontDir } from "../toybox/graphics.ts";
 import { UNPACKED_AT_MOST, unpackApp, unpackAppBytes, unzipWithin, type WebApp } from "../web/bundle.ts";
 import { Recorder } from "../web/debug/recorder.ts";
-import { frameText, type SavedTape } from "../web/debug/report.ts";
+import { frameText, type SavedTape, type Spot } from "../web/debug/report.ts";
 import { OPEN_FONT, packWebApp } from "../web/export.ts";
 import { bundledApi, launcher } from "../web/launch.ts";
 import { RECORDING_FILE, type Recording, REPORT_NAME, watchTimeAt } from "../web/recording.ts";
@@ -19,6 +19,7 @@ export interface ReplayOptions {
   app?: string; // a newer build to give the same inputs
   atMs?: number;
   draws?: boolean;
+  spot?: Spot | null; // with draws: also what painted this pixel
   onPrint?(watch: number, ms: number, text: string): void;
 }
 
@@ -79,7 +80,7 @@ export function otherBuild(old: WebApp, prgPath: string): WebApp {
   const was = parsePrg(old.prg).entryPoints[0]?.uuid, is = sim.prg.entryPoints[0]?.uuid;
   if (was !== is) throw new Error(`${prgPath} is another app: its id is ${is}, and the report's is ${was}`);
   const garminFonts = Object.keys(old.fonts).some((name) => !OPEN_FONT.test(name));
-  const fresh = unpackApp(packWebApp(sim, { title: info.title, debug: true, garminFonts, ciq: info.ciq, storage: info.storage, watch: info.watch }).app);
+  const fresh = unpackApp(packWebApp(sim, { title: info.title, debug: true, garminFonts, ciq: info.ciq, storage: info.storage, watch: info.watch, squeeze: 0 }).app);
   return { ...fresh, micWav: old.micWav, info: { ...fresh.info, profile: { ...info.profile, fonts: fresh.info.profile.fonts } } };
 }
 
@@ -98,7 +99,7 @@ export function player(app: WebApp, saved: SavedTape, dir: string, atMs?: number
   return { play, end };
 }
 
-export function replayReport(path: string, { app: newer, atMs, draws, onPrint }: ReplayOptions = {}): Replayed {
+export function replayReport(path: string, { app: newer, atMs, draws, spot = null, onPrint }: ReplayOptions = {}): Replayed {
   const { app: recorded, saved } = readReport(path);
   const prgPath = newer && Session.resolvePrg(newer), app = prgPath ? otherBuild(recorded, prgPath) : recorded;
   const dir = mkdtempSync(join(tmpdir(), "mj-replay-")), ownPrg = join(dir, "app.prg");
@@ -127,7 +128,7 @@ export function replayReport(path: string, { app: newer, atMs, draws, onPrint }:
       build: prgPath ? prgPath : "the report's",
       checks: prgPath ? null : { same: marks.filter((m) => m.same).length, of: marks.length, ...(other && { firstOtherMs: other.clockUs / 1000 }) },
       reachedMs: sim.nowMs(), stoppedAtMs: end.clockUs / 1000,
-      ...(draws && { draws: shot ? frameText(sim, shot, null) : "No frame was drawn." }),
+      ...(draws && { draws: shot ? frameText(sim, shot, spot) : "No frame was drawn." }),
     };
   } catch (e) {
     dispose();

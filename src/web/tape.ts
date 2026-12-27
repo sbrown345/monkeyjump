@@ -90,9 +90,9 @@ export interface Moment { entries: number; ticks: number; clockUs: number; frame
 export interface DeckHooks {
   opened?(sim: Simulator, seat: number): void;
   fetch?(req: HttpRequest): Promise<HttpResult>;
-  // With this the deck keeps checkpoints. restored() hears each watch that one brought back, and `also` goes back with them.
   // Notes when each frame was drawn, so another build can play the same recording.
   keepFrameTimes?: boolean;
+  // With this the deck keeps checkpoints. restored() hears each watch that one brought back, and `also` goes back with them.
   back?: { restored(sim: Simulator, seat: number): void; also: object[] };
 }
 
@@ -237,6 +237,8 @@ export class Deck {
         if (action[0] === "frames") {
           if (otherBuild) this.flush();
           else {
+            if (this.watches.length < 2) yield* this.reach(ticks, clockUs, last, stop, playedToUs);
+            if (stop()) return;
             if (this.hooks.keepFrameTimes) this.sims[0]?.pacer?.frames.splice(0);
             this.tape.push(entry);
           }
@@ -274,6 +276,7 @@ export class Deck {
     } finally {
       this.replaying = false;
       this.held = null;
+      this.sims[0]?.pacer?.letGo();
       if (!this.hooks.fetch) {
         for (const { sim } of this.watches) if (sim.phone) sim.phone.opts = { ...sim.phone.opts, live: false };
       }

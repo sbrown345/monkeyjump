@@ -14,7 +14,7 @@ Paths start at `app`, `view` (the top view), `delegate`, `$` (globals) or a modu
 | `break FILE:LINE [if PATH OP V]` | a log-point: stack and locals each time the line runs |
 | `until break [10s]` | runs until the next breakpoint hit |
 | `timeline on` … `timeline dump out/t.jsonl` | callbacks, frames, view changes, logs and crashes in watch time |
-| `checkpoint NAME out/a.json` / `restore out/a.json` | saves the run so far and replays it to the same state, even in a later `mj run` |
+| `checkpoint NAME out/a.json` / `restore out/a.json` | saves the run so far and replays it to the same state, even in a later `mj run`. It warns when the app has changed since |
 
 `mj run <app> "<steps>" --timeline out/t.jsonl` records the whole run from launch.
 

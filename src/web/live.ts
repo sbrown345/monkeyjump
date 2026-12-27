@@ -46,6 +46,19 @@ export function liveStep(line: string): LiveStep {
   throw new Error(`Invalid live step "${line}". Try mj help live`);
 }
 
+export async function postToServe(port: number, path: string, body: object, timeoutMs: number): Promise<Response> {
+  const offline = `No mj serve on port ${port}. Start mj serve <app-dir> or check --port`;
+  let token: string;
+  try { token = readFileSync(tokenPath(port), "utf8"); }
+  catch { throw new Error(offline); }
+  const response = await fetch(`http://127.0.0.1:${port}${path}`, {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(timeoutMs),
+    headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+  }).catch((error) => { throw new Error(error.name === "TimeoutError" ? "mj serve timed out" : offline); });
+  if (!response.ok) throw new Error(await response.text());
+  return response;
+}
+
 export async function live(script: string, port: number, session?: string) {
   const paths = new Map<number, string>(), shots: string[] = [];
   const lines = splitSteps(script).map((line, i) => {
@@ -56,15 +69,7 @@ export async function live(script: string, port: number, session?: string) {
     shots.push(shotKey(join(realpathSync(dirname(path)), basename(path))));
     return "shot";
   });
-  const offline = `No mj serve on port ${port}. Start mj serve <app-dir> or check --port`;
-  let token: string;
-  try { token = readFileSync(tokenPath(port), "utf8"); }
-  catch { throw new Error(offline); }
-  const response = await fetch(`http://127.0.0.1:${port}/live`, {
-    method: "POST", redirect: "error", signal: AbortSignal.timeout(LIVE_TIMEOUT_MS + 2000),
-    headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ lines, session, shots }),
-  }).catch((error) => { throw new Error(error.name === "TimeoutError" ? "mj serve timed out" : offline); });
-  if (!response.ok) throw new Error(await response.text());
+  const response = await postToServe(port, "/live", { lines, session, shots }, LIVE_TIMEOUT_MS + 2000);
   const result = await response.json() as { results?: unknown[] };
   for (const [i, path] of paths) {
     const image = result.results?.[i];

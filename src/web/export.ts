@@ -15,7 +15,7 @@ import { decodeWav } from "../sim/sound.ts";
 import { appFacts, usesAnt } from "./app-facts.ts";
 import { companionScript } from "./companion.ts";
 import { buildConstants } from "./constants.ts";
-import { type AppInfo, packApp } from "./bundle.ts";
+import { type AppInfo, packApp, type Squeeze } from "./bundle.ts";
 import { capOf } from "./keys.ts";
 import { boldParts, withoutBold } from "./bold.ts";
 import { checkSwipeButtons, controlsOn, CURSOR_PX, DEFAULT_THEME, highlightsOn, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, surround, watchShop } from "./settings.ts";
@@ -43,6 +43,8 @@ export interface WebExportOptions {
   watch?: [key: string, value: string][];
   sourceDir?: string | null;
   companion?: string;
+  // 9 makes the smallest page. Less is quicker, which matters for an app with much art that is only used here.
+  squeeze?: Squeeze;
 }
 
 export interface AnotherWatch { sim: Simulator; tests?: WebExportOptions["tests"] }
@@ -272,7 +274,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       ...(o.companion !== undefined && { companion: o.companion }),
       ...(debug && { debug }),
     },
-  });
+  }, o.squeeze);
   return { app, watches, usesWeb: facts.web, hasTabs: debug?.tabs !== undefined, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, ...(sim.hasPermission("AudioInput") && { microphone: micWav ? "recording" as const : "silent" as const }), standIns, garminFonts };
 }
 

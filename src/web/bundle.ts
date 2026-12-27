@@ -48,9 +48,11 @@ export interface WebApp {
   fonts: Record<string, Uint8Array>;
 }
 
-export function packApp({ info, prg, tests, micWav, fonts }: WebApp): string {
+export type Squeeze = 0 | 1 | 9;
+
+export function packApp({ info, prg, tests, micWav, fonts }: WebApp, level: Squeeze = 9): string {
   const files = { "app.json": strToU8(JSON.stringify(info)), "app.prg": prg, ...(tests && { "tests.prg": tests }), ...(micWav && { "mic.wav": micWav }), ...Object.fromEntries(Object.entries(fonts).map(([name, bytes]) => [`fonts/${name}`, bytes])) };
-  return Buffer.from(zipSync(files, { level: 9, mtime: "1980-01-01T00:00:00" })).toString("base64");
+  return Buffer.from(zipSync(files, { level, mtime: "1980-01-01T00:00:00" })).toString("base64");
 }
 
 export const UNPACKED_AT_MOST = 256 << 20;

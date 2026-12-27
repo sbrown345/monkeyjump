@@ -22,7 +22,13 @@ export class FramePacer {
   private callbacks: string[] = [];
 
   // The run that set the times drew nothing between its last frame and stoppedUs, so neither does this one.
-  constructor(private readonly times: readonly PacedFrame[] | null, private readonly stoppedUs = 0, private readonly wholeUs = false) {}
+  constructor(private times: readonly PacedFrame[] | null, private stoppedUs = 0, private readonly wholeUs = false) {}
+
+  // From here the run goes at its own speed.
+  letGo() {
+    this.times = null;
+    this.stoppedUs = 0;
+  }
 
   ran(callback: string) {
     this.callbacks.push(callback);

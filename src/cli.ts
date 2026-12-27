@@ -365,7 +365,7 @@ async function main() {
   const { pos, flags } = parseArgs(rest);
   const usage = () => new CliError("USAGE", `usage: ${topics[cmd]!.usage}`);
   if (pos[0] && children(cmd).length) helpPath([cmd, ...pos], false);
-  if (flags.port !== undefined && !["serve", "live", "play"].includes(cmd)) throw new Error("--port requires mj serve, mj live or mj play");
+  if (flags.port !== undefined && !["serve", "live", "notes", "play"].includes(cmd)) throw new Error("--port requires mj serve, mj live, mj notes or mj play");
   if (flags.session !== undefined && cmd !== "live") throw new Error("--session requires mj live");
   let fps: number | undefined;
   if (flags.fps !== undefined) {
@@ -552,6 +552,13 @@ async function main() {
       const { live } = await import("./web/live.ts");
       return live(pos.join(" "), port, flags.session);
     }
+    case "notes": {
+      if (!pos.length) throw usage();
+      const port = flags.port === undefined ? 3000 : wholeFlag("port", flags.port, 1), forMs = parseDuration(String(flags.for ?? "20s"));
+      if (!(forMs >= 0)) throw new Error("--for takes how long to wait, such as --for 30m");
+      const { notes } = await import("./web/notes-cli.ts");
+      return notes(pos, { port, json, forMs, ...(flags.at !== undefined && { atMs: parseDuration(String(flags.at)) }) });
+    }
     case "serve": {
       if (!pos[0]) throw usage();
       if (flags.device === true || !device || device.includes(",")) throw new Error("--device takes one watch ID");
@@ -606,6 +613,7 @@ async function main() {
         return candidates.find((c) => existsSync(join(c, "monkey.jungle")) || existsSync(join(c, "manifest.xml"))) ?? null;
       })();
       const made = await exportWeb(s.sim, pos[1]!, {
+        ...(process.env.MJ_SERVE_TOKEN && { squeeze: 1 as const }),
         title: typeof flags.name === "string" ? flags.name : saved.title ?? basename(built ? targetPath : prgPath).replace(/\.prg$/i, ""),
         page: chosen,
         garminFonts: !!flags["garmin-fonts"],

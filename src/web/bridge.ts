@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import { changeComments, playPage } from "../tools/play.ts";
 import { ControllerFeed } from "./controller-feed.ts";
+import type { NoteDesk } from "./note-desk.ts";
 import { RECORDINGS, saveRecording } from "./save-recording.ts";
 import { LIVE_TIMEOUT_MS, type LiveRequest, liveStep, shotKey, tokenPath } from "./live.ts";
 
@@ -23,14 +24,18 @@ const uuid = z.uuid();
 const shortId = (session: string) => session.slice(0, 8).toLowerCase();
 const label = (value: unknown) => typeof value === "string" ? value.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 100) || undefined : undefined;
 const fail = (status: number, error: string) => new Response(error, { status });
+const why = (error: unknown) => error instanceof z.ZodError ? error.issues.map((i) => i.message).join(". ") : error instanceof Error ? error.message : String(error);
 
-export function bridge(port: number, page: () => string | Promise<string>, status: object, timeoutMs = LIVE_TIMEOUT_MS, recordings = RECORDINGS, playing?: string) {
+export function bridge(port: number, page: () => string | Promise<string>, status: object, timeoutMs = LIVE_TIMEOUT_MS, recordings = RECORDINGS, playing?: string, desk?: NoteDesk) {
   const token = crypto.randomUUID(), browserToken = crypto.randomUUID();
   const played = (name: string) => (name === "" ? playing : /^[\w-]+$/.test(name) ? join(recordings, name) : undefined);
   const tabs = new Map<string, ServerWebSocket<Tab>>();
   const screenshots = new Set<string>();
   const controller = new ControllerFeed<ServerWebSocket<Tab>>();
   const inView = () => [...tabs.values()].filter((tab) => tab.data.visible);
+  const talkNow = () => JSON.stringify({ talk: desk!.talk });
+  if (desk) desk.openPages = () => tabs.size;
+  if (desk) desk.onChange = () => { for (const ws of tabs.values()) ws.send(talkNow()); };
   const server = Bun.serve({
     hostname: "127.0.0.1", port, development: false, maxRequestBodySize: 256 * 1024 * 1024, idleTimeout: 30,
     websocket: {
@@ -41,6 +46,7 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
         const id = shortId(ws.data.session);
         tabs.set(id, ws);
         ws.send(JSON.stringify({ session: ws.data.session, shortId: id }));
+        if (desk) ws.send(talkNow());
       },
       close(ws) {
         tabs.delete(shortId(ws.data.session));
@@ -93,6 +99,23 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
         try { return Response.json(changeComments(path, await request.json())); }
         catch (error) { return fail(400, String(error)); }
       }
+      if (desk && url.pathname === "/notes" && !origin) {
+        if (request.headers.get("authorization") !== `Bearer ${token}`) return fail(403, "Invalid live token");
+        if (request.method !== "POST") return fail(405, "POST required");
+        server.timeout(request, 0);
+        try { return await desk.ask(await request.json()); }
+        catch (error) { return fail(409, why(error)); }
+      }
+      if (desk && /^\/notes(\/|$)/.test(url.pathname)) {
+        if (!origin || url.searchParams.get("token") !== browserToken) return fail(403, "Invalid watch token");
+        if (request.method !== "POST") return fail(405, "POST required");
+        const [, id, what] = /^\/notes\/(\d+)\/(tape|look|done)$/.exec(url.pathname) ?? [];
+        server.timeout(request, 0);
+        try {
+          if (url.pathname === "/notes") return await desk.say(await request.formData());
+          if (what) return what === "tape" ? desk.tape(Number(id)) : what === "done" ? desk.putAway(Number(id)) : await desk.pictureOf(Number(id));
+        } catch (error) { return fail(400, why(error)); }
+      }
       if (url.pathname !== "/live") {
         if (request.method !== "GET") return new Response(null, { status: 405 });
         const headers = { "Cache-Control": "no-store", "X-Frame-Options": "DENY" };
@@ -103,6 +126,12 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
           if (!path) return fail(404, "There is no such recording");
           try { return html(await playPage(path, { token: browserToken, name })); }
           catch (error) { return fail(404, error instanceof Error ? error.message : String(error)); }
+        }
+        const { note, choice } = /^\/(?:choice\/(?<note>\d+)\/(?<choice>\d+)|moment\/(?<note>\d+))$/.exec(url.pathname)?.groups ?? {};
+        if (desk && note) {
+          server.timeout(request, 0);
+          try { return html(choice === undefined ? desk.momentPage(Number(note)) : await desk.choicePage(Number(note), Number(choice))); }
+          catch (error) { return fail(404, why(error)); }
         }
         if (url.pathname !== "/") return new Response(null, { status: 404 });
         return html(await page());

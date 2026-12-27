@@ -65,7 +65,9 @@ export async function openBrowser() {
     await call("Page.navigate", { url });
     await ready();
     return {
-      run, until, key, log,
+      run, until, key, log, call,
+      type: (text: string) => call("Input.insertText", { text }),
+      picture: async (path: string) => { await Bun.write(path, Buffer.from((await call<{ data: string }>("Page.captureScreenshot")).data, "base64")); },
       hears: (line: string) => until(`"${line}"`, () => log.includes(line)),
       click: (selector: string) => run(`document.querySelector(${JSON.stringify(selector)}).click()`),
       lit: () => run<string[][]>(`[...document.querySelectorAll(".seat")].map((s) => [...s.querySelectorAll("[data-key].down")].map((b) => b.dataset.key))`),

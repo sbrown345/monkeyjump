@@ -77,6 +77,7 @@ const USES: Record<string, Use> = {
   "record": { flags: [...RUN, "fps", "frames", "audio", "from", "sheet", "layers", "by", "margin", "values"] },
   "perf": { flags: RUN },
   "serve": { flags: ["device", "port", "controller"], only: true, words: 1 },
+  "notes": { flags: ["port", "for", "at", "json"], only: true },
   "live": { flags: ["port", "session", "json"], only: true },
   "web": { flags: WEB_FLAGS },
   "play": { flags: ["port"], only: true, words: 2 },

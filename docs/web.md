@@ -8,7 +8,7 @@ Use `mj serve` when you want to see edits live, watch your agent reproduce a bug
 
 Run `mj serve demos/firebridge` and open the printed URL in a browser. The server listens on `127.0.0.1` only. Use `--port N` to change port 3000, or `--port 0` for a free port. Use `--device ID` to choose one watch. Press Ctrl+C to stop.
 
-Save a source file, a resource or `web.json` in the app folder. mj runs `web --build --debug` and reloads the same tab after a successful build. A changed app starts again with the data it saved. If the build plays the same, or you reload the page yourself, the app [picks up where it was](#browser-controls-and-settings). If a build fails, the page shows the error and keeps the last working app running. Fix the error and save again.
+Save a source file, a resource or `web.json` in the app folder, or a file in another folder that its jungle names. mj runs `web --build --debug` and reloads the same tab after a successful build. The page then plays everything you did again on the new build, at the frame times you had, so you carry on from where you were. An edit that changes how the game plays can take the same moves somewhere else, and the page says so. Playing a long session again takes a while: press **Start again** to begin afresh, which also makes the next edits quicker to come back. If a build fails, the page shows the error and keeps the last working app running. Fix the error and save again.
 
 Open the URL once in any local browser, including the T3 Code Browser panel. From a second terminal on the same machine, use `mj live` to share that tab. Each tab runs a separate watch.
 
@@ -30,6 +30,33 @@ To demonstrate a move, use `press up`, `hold enter 2s`, `tap 100 120` or `wait 1
 The local server authenticates the CLI with a private token for its port. Standalone `mj web` pages don't connect to the server.
 
 The debug page includes source and runs the app's companion and DevTools scripts. Inspect those scripts before serving a third-party app.
+
+### Say something to your agent
+
+While you play an `mj serve` page, press **Say something** in the bar, or N. The game stops. Type what should change, click the watch to point at something, and press Enter. On a Mac you can dictate into the box. The game goes on, and your words wait for the agent with the exact moment.
+
+Tell your agent once: "I'm playing in mj serve. Listen for my notes with `mj notes wait` and answer each one." The page says when no agent is listening.
+
+While the agent works on a note, the page keeps the build you are playing, even if the agent saves half an edit. **Load it now** takes it early. When the agent answers, the new build loads, you are back where you were, and the answer offers:
+
+- **Before and after**: the moment of your note on the old and the new build, side by side.
+- **Play this moment**: plays the new build from three seconds before your note.
+- **Not quite**: another note that follows this one.
+- **Done**: puts the answer away.
+
+The agent can also offer two to four versions. You play each one from just before your note, then press **Pick this one** or **None of these**. Trying a version or a moment opens a page of its own: it doesn't change what the game has saved, and **Back to the game** takes you to where you were.
+
+For the agent:
+
+| Command | What it does |
+|---|---|
+| `mj notes wait [--for 2h]` | prints the oldest note without an answer: the words, a picture with a ring where the player pointed, what painted there with its source line (after more than three minutes of play it gives you the command for that instead), and the commands to use next. Waits 20 s, or as long as `--for` says, so run it in the background if you are woken when it ends |
+| `mj notes look N [--at 5.5s]` | waits for your edit to build, then plays the note's moment on the old and the new build and [compares them](#compare-two-builds-mj-replay---compare). People speak after they see something, so use `--at` for an earlier moment. The player's **Before and after** shows the last moment you looked at |
+| `mj notes reply N "text"` | waits for your edit to build, then tells the player and loads it for them. If it doesn't build, it prints why and tells the player nothing |
+| `mj notes offer N "question" "label=folder" "label=folder"` | builds each folder, then lets the player play each version of the moment. The pick arrives as the next note |
+| `mj notes list` | lists every note and what was answered |
+
+Add `--port N` if you changed the port. A note keeps coming back from `wait` until it has an answer. Each one is a folder in `~/.monkeyjump/notes` with the whole run, so `mj replay` can play it later. mj removes the oldest answered ones when an app has more than 20.
 
 ### Play it with a real watch
 

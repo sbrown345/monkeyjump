@@ -52,8 +52,8 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #bar button:hover { background: var(--raised); }
 #exact b { min-width: 22px; font-weight: 600; text-align: center; }
 #bar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#bar :is(#debug, #second, #simulated, #code) { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
-#bar :is(#debug, #second, #simulated, #code):hover { background: var(--hover); }
+#bar :is(#debug, #second, #simulated, #code, #say) { grid-auto-flow: column; gap: 7px; width: auto; min-width: 44px; padding: 0 12px; background: var(--raised); }
+#bar :is(#debug, #second, #simulated, #code, #say):hover { background: var(--hover); }
 #bar :is(#record, #voice)[aria-pressed="true"] { grid-auto-flow: column; gap: 6px; width: auto; padding: 0 10px; background: #c62828; color: #fff; font-variant-numeric: tabular-nums; }
 #bar :is(#record, #voice)[aria-pressed="false"] span { display: none; }
 #bar :is(#record, #voice) circle { fill: currentColor; stroke: none; }
@@ -175,6 +175,27 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #note { overflow-wrap: anywhere; position: absolute; z-index: 3; left: 50%; bottom: 24px; width: max-content; max-width: min(92%, 520px); margin: 0; padding: 10px 16px; translate: -50% 0; border-radius: 12px; background: var(--fg); color: var(--bg); box-shadow: 0 6px 24px #0008; }
 #note button { min-height: 36px; margin-left: 12px; padding: 0 12px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
+#talk { position: absolute; z-index: 3; top: calc(62px + env(safe-area-inset-top)); left: 12px; width: min(330px, 100% - 24px); max-height: calc(100% - 78px); overflow: hidden auto; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--fg), transparent 82%); border-radius: 14px; background: var(--raised); box-shadow: 0 6px 24px #0006; -webkit-user-select: text; user-select: text; }
+#talk p { margin: 0 0 8px; overflow-wrap: anywhere; white-space: pre-line; }
+#talk article + article { margin-top: 10px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--fg), transparent 85%); }
+#talk .you { color: var(--muted); }
+#talk .you::before { content: "You: "; }
+#talk .agent { font-weight: 600; }
+#talk .small { color: var(--muted); font-size: 13px; }
+#talk .wrong { color: #ff8d7a; }
+#talk textarea { display: block; width: 100%; margin-bottom: 8px; padding: 10px; border: 1px solid color-mix(in srgb, var(--fg), transparent 70%); border-radius: 10px; background: var(--bg); color: inherit; font: inherit; font-size: 16px; resize: vertical; }
+#talk .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+#talk .say .buttons { justify-content: flex-end; }
+#talk .buttons + .buttons { margin-top: 8px; }
+#talk :is(button, a), #look button { display: inline-grid; place-items: center; min-height: 36px; padding: 0 14px; border-radius: 99px; background: var(--hover); color: inherit; font-size: 14px; text-decoration: none; }
+#talk :is([aria-current="true"], .say button:last-child) { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.pointed { position: absolute; z-index: 2; left: calc(var(--case) + var(--x) * var(--screen)); top: calc(var(--case) + var(--y) * var(--screen) / var(--shape)); width: 11%; aspect-ratio: 1; translate: -50% -50%; border: 3px solid #ff2fd0; border-radius: 50%; box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000; pointer-events: none; }
+#look { width: min(1100px, 100% - 24px); max-height: calc(100% - 24px); padding: 16px; border: 0; border-radius: 16px; background: var(--raised); color: var(--fg); }
+#look::backdrop { background: #000a; }
+#look img { display: block; max-width: 100%; max-height: 65vh; margin: 0 auto; }
+#look p { display: grid; grid-template-columns: 1fr 1fr; margin: 0 0 8px; text-align: center; }
+#look details { margin: 12px 0; }
+#look pre { overflow: auto; max-height: 20vh; margin: 12px 0; font-size: 12px; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
 #report { width: min(440px, 100% - 24px); padding: 20px; border: 1px solid color-mix(in srgb, var(--fg), transparent 80%); border-radius: 16px; background: var(--raised); color: var(--fg); }
 #report::backdrop { background: #000a; }
 #report :is(h2, p) { margin: 0 0 12px; }
@@ -267,10 +288,11 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
   body #bar { position: relative; z-index: 2; flex-wrap: nowrap; gap: 0; padding: calc(6px + env(safe-area-inset-top)) 6px 4px 14px; }
   body #bar::after { display: none; }
   #bar h1 { flex: 1 1 0; }
-  #bar #expand, :is(#debug, #second, #simulated) span { display: none; }
+  #bar #expand, :is(#debug, #second, #simulated, #say) span { display: none; }
   #bar #menu { display: grid; }
   #bar #debug { width: 44px; padding: 0; background: none; }
   body :is(#mute, #links, #volume, #restart, #picture, #record, #exact, #problem) { order: 0 !important; }
+  #talk { top: auto; bottom: calc(12px + env(safe-area-inset-bottom)); max-height: 55%; width: calc(100% - 24px); }
   #more { position: fixed; inset: calc(58px + env(safe-area-inset-top)) calc(8px + var(--dock-right, 0px) + env(safe-area-inset-right)) auto auto; width: min(290px, 100vw - 16px); max-height: calc(100dvh - 74px - env(safe-area-inset-top)); display: none; overflow: hidden auto; margin: 0; padding: 8px; border: 1px solid color-mix(in srgb, var(--fg), transparent 82%); border-radius: 16px; background: var(--raised); box-shadow: 0 14px 40px #000b; }
   #more:popover-open { display: grid; }
   #more #links { flex-wrap: wrap; margin: 0; padding: 6px 8px; }

@@ -1,9 +1,16 @@
-import { mkdtempSync, readFileSync, realpathSync, rmSync, watch } from "node:fs";
+import { type FSWatcher, mkdtempSync, readFileSync, realpathSync, rmSync, watch } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { findJungle } from "../build/build.ts";
+import { pathsNamedIn } from "../build/slow.ts";
 import { listenForWatch, newsText } from "../device/controller.ts";
 import { bridge } from "./bridge.ts";
+import { NoteDesk } from "./note-desk.ts";
+
+const EDITS_SETTLE_MS = 200;
+// An edit reaches the watcher, which waits EDITS_SETTLE_MS for the next one.
+const EDITS_SEEN_WITHIN_MS = 2 * EDITS_SETTLE_MS;
+const NEVER = Infinity;
 
 function livePage(html: string, revision: number, session: string, port: number) {
   const client = `<script type="module">
@@ -20,7 +27,8 @@ async function poll() {
   try {
     const status = await (await fetch("/status")).json();
     if (status.revision && (status.session !== "${session}" || status.revision > ${revision})) {
-      if (!window.mjRecording) return location.reload();
+      const held = status.session === "${session}" && window.mjHoldBuild?.(${revision});
+      if (!window.mjRecording && !held) return location.reload();
       show(window.mjRecording === "on" ? "A new build is ready. It loads when your recording is saved." : "");
     } else show(status.error || ${revision ? '""' : '"Building watch app…"'});
   } catch {
@@ -36,37 +44,55 @@ poll();
 export function serveApp(app: string, port: number, device: string, withController = false) {
   findJungle(app);
   const status = { session: crypto.randomUUID(), revision: 0, building: false, error: null as string | null };
-  const { server, browserToken, controller, isShot, cleanup } = bridge(port, () => page, status);
-  let page = livePage('<!doctype html><meta charset="utf-8"><title>mj serve</title><body></body></html>', 0, status.session, server.port!);
+  const desk = new NoteDesk({ app: realpathSync(app), revision: () => status.revision, settled, build: async (dir) => livePage(await exportPage(dir), NEVER, status.session, server.port!), current: () => (status.revision ? livePage(html, NEVER, status.session, server.port!) : page) });
+  const { server, browserToken, controller, isShot, cleanup } = bridge(port, () => page, status, undefined, undefined, undefined, desk);
+  let html = '<!doctype html><meta charset="utf-8"><title>mj serve</title><body></body></html>';
+  let page = livePage(html, 0, status.session, server.port!);
   process.on("exit", cleanup);
   const root = realpathSync(app);
   const scratch = mkdtempSync(join(tmpdir(), "mj-serve-"));
-  const output = join(scratch, "index.html");
-  let child: Bun.Subprocess | undefined;
+  const children = new Set<Bun.Subprocess>();
   let timer: Timer | undefined;
   let pending = false;
+  async function exportPage(dir: string): Promise<string> {
+    const output = join(scratch, `${crypto.randomUUID()}.html`);
+    const proc = Bun.spawn([process.execPath, join(import.meta.dir, "../cli.ts"), "web", dir, output, "--build", "--debug", "--webmcp", "--device", device], {
+      env: { ...process.env, MJ_SERVE_TOKEN: browserToken }, stdout: "ignore", stderr: "pipe",
+    });
+    children.add(proc);
+    try {
+      const diagnostics = await new Response(proc.stderr).text();
+      if (diagnostics) process.stderr.write(diagnostics);
+      if (await proc.exited !== 0) throw new Error(diagnostics.trim() || "mj web failed");
+      return readFileSync(output, "utf8");
+    } finally {
+      children.delete(proc);
+      rmSync(output, { force: true });
+    }
+  }
+  async function settled() {
+    if (namedOutside().some((path) => !watchers.has(path))) void rebuild();
+    await Bun.sleep(EDITS_SEEN_WITHIN_MS);
+    while (timer || status.building) await Bun.sleep(50);
+    return status.error;
+  }
   async function rebuild() {
+    timer = undefined;
     if (status.building) {
       pending = true;
       return;
     }
     status.building = true;
     try {
-      const proc = Bun.spawn([process.execPath, join(import.meta.dir, "../cli.ts"), "web", app, output, "--build", "--debug", "--webmcp", "--device", device], {
-        env: { ...process.env, MJ_SERVE_TOKEN: browserToken }, stdout: "ignore", stderr: "pipe",
-      });
-      child = proc;
-      const diagnostics = await new Response(proc.stderr).text();
-      if (diagnostics) process.stderr.write(diagnostics);
-      if (await proc.exited !== 0) throw new Error(diagnostics.trim() || "mj web failed");
-      page = livePage(readFileSync(output, "utf8"), status.revision + 1, status.session, server.port!);
+      watchOutside();
+      html = await exportPage(app);
+      page = livePage(html, status.revision + 1, status.session, server.port!);
       status.revision++;
       status.error = null;
       console.log(`Ready (revision ${status.revision})`);
     } catch (error) {
       status.error = error instanceof Error ? error.message : String(error);
     } finally {
-      child = undefined;
       status.building = false;
       if (pending) {
         pending = false;
@@ -75,16 +101,24 @@ export function serveApp(app: string, port: number, device: string, withControll
     }
   }
 
-  const watcher = watch(app, { recursive: true }, (_, file) => {
-    if (!file || isShot(join(root, file)) || /(^|[\\/])(bin|out|build|node_modules|\.[^\\/]+)([\\/]|$)/.test(file)) return;
+  const changed = (folder: string) => (_: string, file: string | null) => {
+    if (!file || isShot(join(folder, file)) || /(^|[\\/])(bin|out|build|node_modules|\.[^\\/]+)([\\/]|$)/.test(file)) return;
     clearTimeout(timer);
     pending = false;
-    timer = setTimeout(rebuild, 200);
-  });
+    timer = setTimeout(rebuild, EDITS_SETTLE_MS);
+  };
+  const watchers = new Map<string, FSWatcher>([[root, watch(root, { recursive: true }, changed(root))]]);
+  const namedOutside = () => pathsNamedIn(findJungle(root)).filter((path) => !path.startsWith(root + sep));
+  function watchOutside() {
+    const outside = namedOutside();
+    for (const [path, watcher] of watchers) if (path !== root && !outside.includes(path)) { watcher.close(); watchers.delete(path); }
+    for (const path of outside) if (!watchers.has(path)) watchers.set(path, watch(path, { recursive: true }, changed(path)));
+  }
   function stop() {
-    watcher.close();
+    for (const watcher of watchers.values()) watcher.close();
     clearTimeout(timer);
-    child?.kill();
+    for (const child of children) child.kill();
+    desk.close();
     server.stop(true);
     process.exit();
   }
