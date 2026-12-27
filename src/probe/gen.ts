@@ -6,8 +6,9 @@
 // refuses a build whose worst callback is over WATCHDOG_SHARE of the limit.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { BENCHES } from "../lab/benches.ts";
+import { type Bench, BENCHES } from "../lab/benches.ts";
 import { join } from "node:path";
+import { apiHas, apiMember, loadApi } from "../api/apimir.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { DEFAULT_DEVICE, keepsLongLogs, loadProfile } from "../sim/profile.ts";
 import { dotsSource, logToDots } from "../lab/dots.ts";
@@ -62,6 +63,21 @@ ${body}
         }
         return [n, t1 - t0];
     }`;
+}
+
+// Leaving a case out would renumber the rest, so one that calls what the watch lacks gives the fuzz stage's own "<nohas>".
+function withoutMissingCalls(code: string, device: string): string {
+  const api = loadApi(), { ciqVersion } = loadProfile(device), modules = new Map([...code.matchAll(/^import\s+(Toybox\.(?:\w+\.)*(\w+));/gm)].map((m) => [m[2]!, m[1]!]));
+  const missing = (value: string) => [...value.matchAll(/\b(\w+)\.(\w+)/g)].some(([, module, name]) => {
+    const scope = modules.get(module!);
+    return scope && apiMember(api, scope, name!) && !apiHas(api, scope, name!, ciqVersion);
+  });
+  return code.replace(/(\{ return )(.+)(; \})$/gm, (whole, open, value, close) => (missing(value) ? `${open}"<nohas>"${close}` : whole));
+}
+
+export function benchSources(bench: Bench, device: string): string[] {
+  const sources = [bench.source, ...(bench.extraSources ?? [])].map((path) => readFileSync(join(ROOT, path), "utf8"));
+  return bench.compare === "digest" ? sources.map((code) => withoutMissingCalls(code, device)) : sources;
 }
 
 // Build id: a hash of the generated source, printed in "#I start" so
@@ -126,8 +142,8 @@ ${timerFields.map((f) => `        if (${f} != null) { ${f}.stop(); }`).join("\n"
   // The benches' sources are part of the build: their hashes go in here so
   // the build id changes with them.
   const benchIds = BENCHES.map((b) => {
-    const paths = [b.source, ...(b.extraSources ?? []), ...Object.values(b.bitmaps ?? {})];
-    const hash = Bun.hash(Buffer.concat(paths.map((path) => readFileSync(join(ROOT, path)))));
+    const files = [...benchSources(b, device).map((code) => Buffer.from(code)), ...Object.values(b.bitmaps ?? {}).map((path) => readFileSync(join(ROOT, path)))];
+    const hash = Bun.hash(Buffer.concat(files));
     return `${b.id}=${hash.toString(16).slice(0, 10)}`;
   }).join(" ");
   const firstIndex = BENCHES.findIndex((b) => b.runsBeforeProbe);
@@ -1186,8 +1202,7 @@ export function writeProbeProject(passCapByTest?: Map<string, number>, device: s
   writeFileSync(join(dir, "source", "Probe.mc"), genProbeSource(passCapByTest, device));
   const benchBitmaps: string[] = [];
   for (const bench of BENCHES) {
-    const sources = [bench.source, ...(bench.extraSources ?? [])];
-    const code = sources.map((path) => readFileSync(join(ROOT, path), "utf8")).join("\n");
+    const code = benchSources(bench, device).join("\n");
     writeFileSync(join(dir, "source", `Bench_${bench.id}.mc`), keepsLongLogs(device) ? code : logToDots(code));
     for (const [id, path] of Object.entries(bench.bitmaps ?? {})) {
       const name = `bench_${bench.id}_${id}.png`;

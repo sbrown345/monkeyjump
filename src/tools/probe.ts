@@ -15,7 +15,7 @@ import { OP_COUNT } from "../vm/vm.ts";
 import { BENCHES } from "../lab/benches.ts";
 import { SPEED_COSTS } from "../lab/speedfit.ts";
 import { DECODE_COST, DEFAULT_DEVICE, WATCH_LOG_KB, keptFromFirmware, loadProfile, olderTimings, type Cost } from "../sim/profile.ts";
-import { isPrimNative } from "../sim/sim.ts";
+import { isPrimNative, type Simulator } from "../sim/sim.ts";
 
 const PRG = join(PROBE_DIR, "bin", "MJProbe.prg");
 // Both compile passes go here; PRG is replaced only once a build passes the
@@ -129,6 +129,11 @@ export function printProbeCompare(watchText: string, simText: string, device: st
   }
 }
 
+export function mustFinish({ crash, log }: Pick<Simulator, "crash" | "log">, lastLine: string, what: string) {
+  if (crash) throw new Error(`${what} crashed in the simulator: ${crash.kind}: ${crash.detail} (${crash.stack[0]})`);
+  if (!log.some((l) => l.text === lastLine)) throw new Error(`${what} did not finish in the simulator`);
+}
+
 async function buildProbe(device: string) {
   setProbeDevice(device);
   const suite = probeSuite(device);
@@ -146,11 +151,10 @@ async function buildProbe(device: string) {
   const worst = s.sim.maxCb;
   console.log(`compiled ${STAGE} in ${r.ms} ms: ${suite.loops.length} loops + once/async tests + ${suite.cards.length} cards`);
   console.log(`simulated run: ${(s.sim.clock / 1e6).toFixed(0)} s watch time, worst callback ${worst.ops} bytecodes (${Math.round((worst.ops / limit) * 100)}% of the ${limit} watchdog) in ${worst.label}`);
-  if (s.sim.crash) throw new Error(`the probe crashes in the simulator: ${s.sim.crash.kind}: ${s.sim.crash.detail} (${s.sim.crash.stack[0]})`);
-  if (!s.sim.log.some((l) => l.text === "#I done")) throw new Error("the probe did not finish in the simulator");
+  mustFinish(s.sim, "#I done", "the probe");
   if (worst.ops > limit * WATCHDOG_SHARE) throw new Error(`refusing to build: a callback uses ${worst.ops} bytecodes, over ${WATCHDOG_SHARE * 100}% of the watchdog`);
   s.sim.runUntil(s.sim.clock + 1800e6, () => s.sim.log.some((l) => l.text === "#B all done"));
-  if (!s.sim.log.some((l) => l.text === "#B all done")) throw new Error("the benches did not finish in the simulator");
+  mustFinish(s.sim, "#B all done", "the benches");
   const simLog = s.sim.log.map((l) => l.text).join("\n");
   const expanded = expandGridLines(simLog, suite.gridCaseNames);
   const frames = parseProbeLog(simLog, suite.gridCaseNames).async.frameBank ?? [];

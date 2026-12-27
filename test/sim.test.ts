@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildCold } from "../src/build/build.ts";
+import { buildAsync, buildCold } from "../src/build/build.ts";
 import { decodePNG, Canvas } from "../src/gfx/canvas.ts";
 import { BLEND, blit, Raster, type Paint } from "../src/gfx/raster.ts";
 import { lint } from "../src/lint/lint.ts";
@@ -23,7 +23,9 @@ import { unpackApp } from "../src/web/bundle.ts";
 import { DcState } from "../src/toybox/graphics.ts";
 import { sprintf } from "../src/toybox/lang.ts";
 import { opClass } from "../src/sim/op-class.ts";
-import { genProbeSource, probeBuildId } from "../src/probe/gen.ts";
+import { BENCHES } from "../src/lab/benches.ts";
+import { benchSources, genProbeSource, probeBuildId } from "../src/probe/gen.ts";
+import { mustFinish } from "../src/tools/probe.ts";
 import { probeSuite } from "../src/probe/suites.ts";
 import { codeRows } from "../src/sim/prof.ts";
 import { captureProfile, readProfile } from "../src/tools/prof.ts";
@@ -906,6 +908,23 @@ describe("devices", () => {
     expect(s7.loops.some((l) => l.name.startsWith("scancode."))).toBe(false);
     expect(s7.async.some((a) => a.name.startsWith("audio"))).toBe(false);
   });
+
+  test("a watch without Math.abs finishes the fuzz stage, and says which cases it couldn't run", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mj-fuzz-stage-")), device = "fenix7x", project = join(ROOT, "lab", "fuzzwatch"), fuzz = BENCHES.find((b) => b.id === "fuzz")!;
+    try {
+      cpSync(project, dir, { recursive: true, filter: (path) => !path.startsWith(join(project, "bin")) });
+      writeFileSync(join(dir, "manifest.xml"), readFileSync(join(dir, "manifest.xml"), "utf8").replace(/product id="\w+"/, `product id="${device}"`));
+      writeFileSync(join(dir, "source", "FuzzWatch.mc"), benchSources(fuzz, device)[0]!);
+      const built = await buildAsync(dir, { device, out: join(dir, "bin", "FuzzWatch.prg") });
+      if (!built.ok) throw new Error(built.raw);
+      const { sim } = new Session(built.prg!, { deviceId: device, logFile: false }).start();
+      sim.runUntil(sim.clock + 120e6, () => sim.log.some((l) => l.text === "#B done"));
+      mustFinish(sim, "#B done", "the fuzz stage");
+      expect(sim.log.filter((l) => l.text.endsWith("String <nohas>") && Number(l.text.split(" ")[1]) >= 7440)).toHaveLength(8);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 
   test("MJ Speed draws the same scenes at another watch's screen size, and leaves music out where the watch can't play it", () => {
     const amoled = speedPlan("fenix843mm"), mip = speedPlan("fenix7x"), here = speedPlan();
