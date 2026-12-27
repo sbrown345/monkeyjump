@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Simulator } from "../sim/sim.ts";
-import { MObj, newBytes, newStr, type Value } from "../vm/values.ts";
+import { MLong, MObj, newBytes, newStr, type Value } from "../vm/values.ts";
 import { toNum, type VM } from "../vm/vm.ts";
 
 export interface BleNotifySpec {
@@ -300,7 +300,7 @@ export function installBle(vm: VM, sim: Simulator, specPath?: string) {
     },
     stringToUuid: (_vm, _self, a) => makeUuid(vm.str(a[0] ?? "")),
     longToUuid: (_vm, _self, a) => {
-      const hex = (v: Value) => (BigInt(toNum(v)) & 0xffffffffffffffffn).toString(16).padStart(16, "0");
+      const hex = (v: Value) => ((v instanceof MLong ? v.v : BigInt(toNum(v))) & 0xffffffffffffffffn).toString(16).padStart(16, "0");
       const h = hex(a[0] ?? 0) + hex(a[1] ?? 0);
       return makeUuid(`${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`);
     },

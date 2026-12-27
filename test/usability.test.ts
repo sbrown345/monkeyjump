@@ -462,6 +462,12 @@ class StrapTestView extends WatchUi.View {
     expect(notesIn2s(`${PAIRED}; call view.notify 1; call view.unpair; wait 1s; call view.pair; wait 200ms; call view.notify 1; wait 100ms`)).toBe(4);
   });
 
+  test("longToUuid keeps all 128 bits, with either Long's top bit set", () => {
+    const s = new Session(prg, { bleFile: spec }).start();
+    s.run("call view.uuids");
+    expect(s.sim.log.map((l) => l.text)).toEqual(["6e400001-b5a3-f393-e0a9-e50e24dcca9e", "fedcba98-7654-3210-0000-000000000001"]);
+  });
+
   test("notifications turned off and on within one period still come once a period", () => {
     expect(notesIn2s(PAIRED)).toBe(4);
     expect(notesIn2s(`${PAIRED}; call view.notify 0; wait 50ms; call view.notify 1; wait 100ms`)).toBe(4);
