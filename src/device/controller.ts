@@ -16,19 +16,27 @@ export function newsText(news: LinkNews): string {
     case "ready": return "Open MJ Link on the watch to connect it";
     case "connected": return "The watch is connected";
     case "lost": return "The watch disconnected. MJ Link connects again by itself while it's open";
-    case "slow": return `The link is slow, so presses take about 0.4 s (${news.why}). To make it fast, run once: bun ${join(TOOLS, "controller.ts")} setup`;
+    case "slow": return process.platform === "linux"
+      ? `The link is slow, so presses take about 0.4 s (${news.why}). To make it fast, run once: bun ${join(TOOLS, "controller.ts")} setup`
+      : `The link is slow, so most presses arrive up to 0.25 s late (${news.why})`;
     case "unreadable": return news.why;
     case "failed": return `The watch can't be the controller: ${news.why}`;
   }
 }
 
+const HELPERS: Partial<Record<NodeJS.Platform, string[]>> = {
+  linux: ["/usr/bin/python3", "-I", join(TOOLS, "controller.py"), FAST_LINK],
+  darwin: ["/usr/bin/swift", join(TOOLS, "controller.swift")],
+};
+
 /** Lets one MJ Link connect over this computer's Bluetooth. Call the result to stop. */
 export function listenForWatch(hooks: { heard(packet: Packet): void; news(news: LinkNews): void }): () => void {
-  if (process.platform !== "linux") {
-    hooks.news({ news: "failed", why: "A watch can only be a controller on Linux so far" });
+  const command = HELPERS[process.platform];
+  if (!command) {
+    hooks.news({ news: "failed", why: "A watch can only be a controller on Linux or a Mac so far" });
     return () => {};
   }
-  const helper = Bun.spawn(["/usr/bin/python3", "-I", join(TOOLS, "controller.py"), FAST_LINK], { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
+  const helper = Bun.spawn(command, { stdin: "pipe", stdout: "pipe", stderr: "pipe" });
   let stopped = false;
   void (async () => {
     const wrong = new Response(helper.stderr).text();
@@ -53,6 +61,7 @@ export function listenForWatch(hooks: { heard(packet: Packet): void; news(news: 
 
 /** Builds the small program that asks the watch for a fast link, and gives the command that lets it. */
 export function buildFastLink(): string {
+  if (process.platform !== "linux") throw new Error("Only Linux can ask the watch for a fast link");
   if (!existsSync(join(homedir(), ".monkeyjump"))) mkdirSync(join(homedir(), ".monkeyjump"), { mode: 0o700 });
   const built = Bun.spawnSync(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "-o", FAST_LINK, join(TOOLS, "controller-fast.c")]);
   if (!built.success) throw new Error(`cc failed: ${built.stderr}`);

@@ -188,7 +188,7 @@ Usage: mj serve <app-dir> [--port N] [--device ID] [--controller]
   shows it again.
   --controller lets a real watch that runs MJ Link press the
   buttons and touch the screen, over this computer's Bluetooth
-  (Linux only).
+  (Linux, or a slower link on a Mac).
   The default port is 3000. Use 0 for a free port. Ctrl+C stops it.
 
 Examples

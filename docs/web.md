@@ -35,7 +35,10 @@ The debug page includes source and runs the app's companion and DevTools scripts
 
 Your watch can be the controller: its buttons and touchscreen drive the simulated watch in the browser. It connects straight to the computer over Bluetooth, with no phone.
 
-You need Linux, a Bluetooth adapter, a C compiler, and Python's D-Bus and GObject packages (`python-dbus python-gobject` on Arch, `python3-dbus python3-gi` on Debian).
+You need Bluetooth, and one of these:
+
+- **Linux**, with a C compiler and Python's D-Bus and GObject packages (`python-dbus python-gobject` on Arch, `python3-dbus python3-gi` on Debian).
+- **A Mac**, with Apple's command line tools (`xcode-select --install`). Its link is slower: fine for menus and ordinary apps, but use Linux for action games.
 
 **Set it up once**, from your monkeyjump folder:
 
@@ -48,7 +51,7 @@ You need Linux, a Bluetooth adapter, a C compiler, and Python's D-Bus and GObjec
 
    [Which watches work](watches.md) says whether yours is ready for it. If it says "Not checked", add `--try` to the build.
 2. Unplug the watch and let it install the app.
-3. Allow the fast link. This builds a small program and prints a `sudo setcap` command for you to run:
+3. On Linux, allow the fast link. This builds a small program and prints a `sudo setcap` command for you to run:
 
    ```sh
    bun tools/controller.ts setup
@@ -58,19 +61,19 @@ You need Linux, a Bluetooth adapter, a C compiler, and Python's D-Bus and GObjec
 
 1. Run `mj serve <app-dir> --controller` and open the printed URL.
 2. Open **MJ Link** on the watch. The first time, press START on its opening message.
-3. If the watch asks about an unknown Bluetooth device, say yes. That is your computer.
-4. Press, tap and drag on the watch. The first 2 to 5 seconds are slow, until the fast link starts.
+3. If the watch asks about an unknown Bluetooth device, say yes. That is your computer. If macOS asks to use Bluetooth, allow it.
+4. Press, tap and drag on the watch. On Linux the first 2 to 5 seconds are slow, until the fast link starts.
 
 Hold BACK for 2 seconds to quit MJ Link. A short BACK goes to the app. With several tabs open, the watch plays the one that came into view last.
 
 | If | Try |
 | --- | --- |
 | MJ Link stays on "Looking for mj" | Check that `mj serve --controller` is still running and printed "Open MJ Link on the watch". Then close MJ Link and open it again. |
-| It says "(slow)", or presses take about 0.4 s | Run `bun tools/controller.ts setup` and the command it prints. Running setup again needs the `sudo` command again too. |
+| It says "(slow)", or presses take about 0.4 s | On a Mac this is normal. On Linux, run `bun tools/controller.ts setup` and the command it prints. Running setup again needs the `sudo` command again too. |
 | It says "Connected" but the page does nothing | Bring the page's tab into view. |
 | You want to see what the watch sends | Stop `mj serve` and run `bun tools/controller.ts`. |
 
-On a fenix 9 Pro 51mm (firmware 8.26), a button's round trip in a test app took a median of 28 ms on the fast link (95% within 45 ms), and about 400 ms on the slow one. Drags feel as they would on the watch, because mj adds the simulated watch's own drag delays. The link has no pairing, so while it runs anything in Bluetooth range can send input.
+On a fenix 9 Pro 51mm (firmware 8.26), a button's round trip in a test app took a median of 28 ms on the fast link (95% within 45 ms), and about 400 ms on the slow one. Those are from Linux. A Mac can't ask the watch for the fast link: on macOS 27.3, half of 150 presses and releases arrived over 115 ms later than the quickest one, and 5% over 237 ms later. Drags feel as they would on the watch, because mj adds the simulated watch's own drag delays. The link has no pairing, so while it runs anything in Bluetooth range can send input.
 
 ### Talk while you play
 
