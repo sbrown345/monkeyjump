@@ -1030,13 +1030,16 @@ class Compiler {
     const args = this.preludeOf(e) ? this.preludeArgs(e) : e.args;
     if (args.length > MOST_ARGS) this.fail(`a call takes ${MOST_ARGS} values at most`, e);
     if (own && !own.recursive && !this.captures(own).length) {
-      const params = own.params.map((p) => p.slot), used = args.slice(0, params.length);
-      for (const extra of args.slice(params.length)) if (hasEffects(extra)) this.expr(extra);
-      const late = used.findLastIndex((a) => hasEffects(a));
-      const early = this.temps(Math.max(0, late));
-      used.forEach((a, i) => { this.expr(a); this.emit("STORE", { x: i < late ? early[i] : params[i] }); });
+      const params = own.params.map((p) => p.slot);
+      const late = args.findLastIndex((a) => hasEffects(a));
+      const early = this.temps(Math.max(0, Math.min(late, params.length)));
+      args.forEach((a, i) => {
+        if (i >= params.length) { if (hasEffects(a)) this.expr(a); return; }
+        this.expr(a);
+        this.emit("STORE", { x: early[i] ?? params[i] });
+      });
       early.forEach((t, i) => { this.emit("LOAD", { x: t }); this.emit("STORE", { x: params[i] }); });
-      for (const missing of params.slice(used.length)) { this.emit("LOAD", { x: this.fixed.null }); this.emit("STORE", { x: missing }); }
+      for (const missing of params.slice(args.length)) { this.emit("LOAD", { x: this.fixed.null }); this.emit("STORE", { x: missing }); }
       this.free(early.length);
       this.line = e.line;
       return this.emit("CALL", { to: own.start });
