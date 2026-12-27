@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { newApp } from "../src/app/new.ts";
 import { buildAsync, buildCold } from "../src/build/build.ts";
 import { decodePNG, Canvas } from "../src/gfx/canvas.ts";
 import { BLEND, blit, Raster, type Paint } from "../src/gfx/raster.ts";
@@ -545,6 +546,50 @@ describe("ANT between watches", () => {
     expect(s.sim.exited).toBe(true);
     expect(gameLines(guest).at(-1)).toBe("lost X, looking again");
     expect(guest.sim.crash).toBeNull();
+  }, 60_000);
+
+  test("releasing a channel twice leaves the others alone", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mj-ant-"));
+    try {
+      newApp(dir, { name: "Radio", devices: [DEFAULT_DEVICE] });
+      for (const name of ["manifest.xml", "manifest-debug.xml"]) {
+        const file = join(dir, name);
+        writeFileSync(file, readFileSync(file, "utf8").replace("<iq:permissions/>", '<iq:permissions><iq:uses-permission id="Ant"/></iq:permissions>'));
+      }
+      writeFileSync(join(dir, "source", "RadioView.mc"), `import Toybox.Ant;
+import Toybox.Lang;
+import Toybox.WatchUi;
+class RadioView extends WatchUi.View {
+    var mMaster as Ant.GenericChannel;
+    var mSpare as Ant.GenericChannel;
+    var mSlave as Ant.GenericChannel;
+    var mHeard as Number = 0;
+    function initialize() {
+        View.initialize();
+        mMaster = new Ant.GenericChannel(method(:ignore), new Ant.ChannelAssignment(Ant.CHANNEL_TYPE_TX_NOT_RX, Ant.NETWORK_PUBLIC));
+        mSpare = new Ant.GenericChannel(method(:ignore), new Ant.ChannelAssignment(Ant.CHANNEL_TYPE_RX_NOT_TX, Ant.NETWORK_PUBLIC));
+        mSlave = new Ant.GenericChannel(method(:hear), new Ant.ChannelAssignment(Ant.CHANNEL_TYPE_RX_NOT_TX, Ant.NETWORK_PUBLIC));
+    }
+    function press() as Void {}
+    function ignore(msg as Ant.Message) as Void {}
+    function hear(msg as Ant.Message) as Void { mHeard += 1; }
+    function release() as Void { mSpare.release(); }
+    function open() as Void { mSlave.open(); mMaster.open(); }
+}
+`);
+      const built = await buildAsync(dir, {});
+      if (!built.ok) throw new Error(built.raw);
+      const heard = (releases: number) => {
+        const s = new Session(built.prg).start();
+        s.run(`${"call view.release; ".repeat(releases)}call view.open; wait 1s`);
+        return Number(s.step("inspect view.mHeard"));
+      };
+      const once = heard(1);
+      expect(once).toBeGreaterThan(0);
+      expect(heard(2)).toBe(once);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 60_000);
 
   test("a guest whose join was lost sends it again", () => {

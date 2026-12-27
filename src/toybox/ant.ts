@@ -370,7 +370,7 @@ export function installAnt(vm: VM, sim: Simulator) {
       const c = chan(self);
       if (!c) return false;
       stop(c);
-      air().channels.splice(air().channels.indexOf(c), 1);
+      air().channels = air().channels.filter((other) => other !== c);
       return true;
     },
     sendBroadcast: (_vm, self, a) => {
