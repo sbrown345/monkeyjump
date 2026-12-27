@@ -1848,6 +1848,12 @@ describe("hazards fixture", () => {
     const reached = lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule === "hidden-member").map((f) => source[Number(f.at!.split(":")[1]) - 1]!.trim().split("(")[0]);
     expect(reached).toEqual(["function readHiddenOn", "function callHiddenOn", "function writeHidden"]);
   });
+
+  test("a watch face config cut short in the middle of a number is refused", () => {
+    const prg = new Uint8Array(readFileSync(prgOf("basic")));
+    const cut = new Uint8Array([0xfa, 0xce, 0x00, 0xff, 0, 0, 0, 2, 0x08, 0x80]);
+    expect(() => parsePrg(new Uint8Array([...cut, ...prg]))).toThrow("the section ends in the middle of a number");
+  });
 });
 
 describe("a finger on the screen", () => {

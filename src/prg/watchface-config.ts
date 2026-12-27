@@ -23,6 +23,7 @@ function fields(b: Uint8Array): Field[] {
   const varint = () => {
     let v = 0, mul = 1;
     for (;;) {
+      if (p >= b.length) throw new Error("watch face config: the section ends in the middle of a number");
       const byte = b[p++]!;
       v += (byte & 0x7f) * mul;
       if (byte < 0x80) return v;
