@@ -1166,7 +1166,7 @@ function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
   const get = (k: string) => (opts instanceof MDict ? opts.get(sym(vm, k)) : null);
   const wide = get("width"), high = get("height");
   if (wide === null || high === null) throw new VmError("Invalid Value", "BufferedBitmap needs :width and :height");
-  const w = Math.max(0, toNum(wide)), h = Math.max(0, toNum(high));
+  const w = Math.max(0, Math.trunc(toNum(wide))), h = Math.max(0, Math.trunc(toNum(high)));
   if (w === 0 || h === 0) sim.warn("hazard", `a ${toNum(wide)}x${toNum(high)} BufferedBitmap (${vm.where()}) has no pixels: Garmin's simulator accepts it, and it isn't tested on the watch`);
   const pal = get("palette");
   const depth = get("colorDepth");

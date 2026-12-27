@@ -32,7 +32,7 @@ import { probeSuite } from "../src/probe/suites.ts";
 import { codeRows } from "../src/sim/prof.ts";
 import { captureProfile, readProfile } from "../src/tools/prof.ts";
 import { OP, OP_GETFIELDK_PRIM, VM } from "../src/vm/vm.ts";
-import { type Fn, MDict, MMethod, MObj, type Value } from "../src/vm/values.ts";
+import { type Fn, MDict, MFloat, MMethod, MObj, type Value } from "../src/vm/values.ts";
 import { sharedPrg, type SharedApp } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -1523,7 +1523,7 @@ describe("textures, palettes and the Dc's settings", () => {
     sim.invoke(object, "initialize", [dict]);
     return object;
   };
-  const buffer = (width: number, height: number, palette: number[] | null = null) => make("BufferedBitmap", { width, height, palette });
+  const buffer = (width: Value, height: Value, palette: number[] | null = null) => make("BufferedBitmap", { width, height, palette });
   const dcOf = (bitmap: Value) => sim.invoke(bitmap, "getDc", []);
   const screenDc = () => {
     const canvas = new Canvas(60, 60, false);
@@ -1569,6 +1569,15 @@ describe("textures, palettes and the Dc's settings", () => {
     expect(faded((into) => paint(into, 0, 0, 0, 1, 1))).toEqual(colours);
     expect(faded((into) => paint(into, 0, 10, 0, 10, 10))).toEqual([0, 0, green, blue]);
     expect(faded((into) => sim.invoke(into, "clear", []))).toEqual([0, 0, 0, 0]);
+  });
+
+  test("a buffer's size is cut to whole pixels, as in Garmin's simulator", () => {
+    const bitmap = buffer(new MFloat(10.9), new MFloat(10.5)), { dc, at } = screenDc();
+    expect([sim.invoke(bitmap, "getWidth", []), sim.invoke(bitmap, "getHeight", [])]).toEqual([10, 10]);
+    sim.invoke(dcOf(bitmap), "setColor", [red, 0]);
+    sim.invoke(dcOf(bitmap), "drawLine", [2, 0, 2, 9]);
+    sim.invoke(dc, "drawBitmap", [0, 0, bitmap]);
+    expect(Array.from({ length: 10 }, (_, y) => at(2, y))).toEqual(Array(10).fill(red));
   });
 
   test("a line one pixel wide shows the texture it is drawn with, as a wider one does", () => {
