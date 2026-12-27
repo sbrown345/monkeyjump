@@ -56,6 +56,19 @@ test("CIQ_KEY naming a missing file stops the build instead of signing with anot
   }
 });
 
+test("first builds that start together all sign with the key that is kept", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mj-first-key-"));
+  try {
+    const code = `import { ensureDevKey, keySigner } from ${JSON.stringify(join(import.meta.dir, "..", "src", "build", "keys.ts"))}; console.log(keySigner(ensureDevKey()));`;
+    const signer = () => new Response(Bun.spawn([process.execPath, "-e", code], { env: { ...process.env, HOME: home, CIQ_KEY: undefined }, stderr: "ignore" }).stdout).text();
+    const used = await Promise.all([signer(), signer(), signer(), signer()]);
+    expect(new Set(used)).toEqual(new Set([await signer()]));
+    expect(readdirSync(join(home, ".monkeyjump"))).toEqual(["developer_key.der"]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}, 60_000);
+
 test("lint lets an app build Position.Location values without Positioning, and wants it to read the position", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-position-"));
   try {

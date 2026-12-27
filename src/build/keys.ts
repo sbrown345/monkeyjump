@@ -4,7 +4,7 @@
 // lost the key the app kept in Application.Storage (2026-12-06).
 
 import { createHash, createPrivateKey, generateKeyPairSync } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -21,7 +21,16 @@ export function ensureDevKey(): string {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   chmodSync(dir, 0o700);
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 4096, privateKeyEncoding: { type: "pkcs8", format: "der" }, publicKeyEncoding: { type: "spki", format: "der" } });
-  writeFileSync(USER_KEY, privateKey, { mode: 0o600 });
+  const mine = `${USER_KEY}.${process.pid}`;
+  writeFileSync(mine, privateKey, { mode: 0o600 });
+  try {
+    linkSync(mine, USER_KEY);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    return USER_KEY;
+  } finally {
+    rmSync(mine);
+  }
   console.error(`mj: made a new signing key ${keySigner(USER_KEY)} at ${USER_KEY}. Apps already on a watch were signed with another key: copy that key here (or set CIQ_KEY) before pushing updates to them.`);
   return USER_KEY;
 }
