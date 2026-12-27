@@ -112,7 +112,7 @@ export class StepError extends Error {
 }
 
 // Steps are separated by newlines and by ';' outside "double quotes", so a
-// string argument can hold a ';'. Lines starting with # are comments.
+// string argument can hold a ';'. A step starting with # is a comment.
 export function splitSteps(script: string): string[] {
   const steps: string[] = [];
   let cur = "";
@@ -123,12 +123,13 @@ export function splitSteps(script: string): string[] {
       cur += c + (script[++i] ?? "");
       continue;
     }
-    if (c === '"') quoted = !quoted;
+    if (c === '"' && script[i - 1] !== "\\" && !cur.trimStart().startsWith("#")) quoted = !quoted;
     if (!quoted && (c === ";" || c === "\n")) {
       steps.push(cur);
       cur = "";
     } else cur += c;
   }
+  if (quoted) throw new Error(`a " is never closed in the script, in the step that starts: ${cur.trim().split("\n")[0]} (write \\" for a quote mark on its own)`);
   steps.push(cur);
   return steps.map((s) => s.trim()).filter((s) => s && !s.startsWith("#"));
 }

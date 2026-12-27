@@ -110,6 +110,7 @@ function toTheWorkerThatHoldsIt(level: Group[], workers: number): (worker: numbe
 export async function verify(o: VerifyOptions): Promise<VerifyReport> {
   const t0 = performance.now();
   const spec = await loadSpec(o.specFile, o.actions);
+  const setup = splitSteps(spec.setup ?? "wait 500ms").join("; ");
   const prg = parsePrg(new Uint8Array(readFileSync(o.prg)));
   enrichPrg(prg, o.prg, o.device);
   const inputs = inputDevice(loadProfile(o.device));
@@ -234,7 +235,7 @@ export async function verify(o: VerifyOptions): Promise<VerifyReport> {
       coverage: { functions: functions.length, reached: functions.length - missed.length, missed },
       peak: reached.reduce<Peak | undefined>((most, r) => higher(most, r.peak), undefined),
       replays: { steps: reached.reduce((sum, r) => sum + r.replayed, 0), unsaved: [...unsaved].map(([why, states]) => ({ why, states })) },
-      setup: splitSteps(spec.setup ?? "wait 500ms").join("; "),
+      setup,
       peers: spec.peers ?? 0,
       boost: process.env.MJ_BOOST,
       wallMs: performance.now() - t0,

@@ -160,6 +160,10 @@ test("a failed step keeps the results of the steps before it", () => {
 
 test("a ';' inside a quoted argument doesn't split the step", () => {
   expect(splitSteps('call view.say "a;b" 2; wait 1s\n# note\npress up')).toEqual(['call view.say "a;b" 2', "wait 1s", "press up"]);
+  expect(splitSteps('wait 1s\n# press the 2" button\npress up; # 3" too; press down')).toEqual(["wait 1s", "press up", "press down"]);
+  expect(() => splitSteps('wait 1s; type "hello; press up\npress down')).toThrow('type "hello; press up');
+  expect(() => splitSteps('type "hello')).toThrow("never closed");
+  expect(splitSteps('expect /5\\" wide/; wait 1s')).toEqual(['expect /5\\" wide/', "wait 1s"]);
   expect(splitSteps('call f "say \\"hi;\\""; wait 1s')).toEqual(['call f "say \\"hi;\\""', "wait 1s"]);
 });
 
