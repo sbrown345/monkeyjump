@@ -6,7 +6,8 @@ import Toybox.WatchUi;
 
 const REV_BANDS = 6;
 enum { ENGINE_HOLD, ENGINE_AGAIN, ENGINE_WINDY, ENGINE_WINDY_AGAIN }
-enum { CUE_STALL = REV_BANDS * 4, CUE_STALL_AGAIN, CUE_GATE, CUE_MISSED, CUE_TOUCH, CUE_CRASH, CUE_SPLASH, CUE_LANDED }
+// 24 is REV_BANDS * 4. Written as a sum, Garmin's compiler would number the ones after it from 0.
+enum { CUE_STALL = 24, CUE_STALL_AGAIN, CUE_GATE, CUE_MISSED, CUE_TOUCH, CUE_CRASH, CUE_SPLASH, CUE_LANDED }
 
 // The watch has crashed after a burst of plays in heavy frames, so starts keep their distance.
 const LEAST_GAP_MS = 520;
@@ -15,6 +16,8 @@ const ENGINE_MS = 4000;
 const ALARM_MS = 1500;
 // The speaker goes cold after about 2.3 s, and the next sound then holds up a frame.
 const WARM_MS = 1700;
+// How much longer than its busy time a signal may sound, under the engine's next clip.
+const TAIL_MS = 200;
 const WINDY = 51.0;
 const SOUND_KEY = "sound";
 
@@ -88,6 +91,8 @@ class Sound {
     function cue(which as Number, busy as Number) as Void {
         var clips = mClips;
         if (clips == null) { return; }
+        // Wheels that bounce touch down twice, and the watch stops a clip that is started again while it plays.
+        if (which == playing && System.getTimer() - mAt < busy + TAIL_MS) { return; }
         playing = which;
         mBusyFor = busy;
         start(clips[which]);
@@ -95,10 +100,11 @@ class Sound {
 
     private function start(clip as Audio.AudioResource) as Void {
         if (!on) { return; }
-        mAt = System.getTimer();
         started = true;
         try {
             Audio.Output.play(clip, 0);
+            // A cold speaker holds up the start of the clip, so its time counts from here.
+            mAt = System.getTimer();
         } catch (e) {
             mClips = null;
             mSilence = null;

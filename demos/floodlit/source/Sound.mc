@@ -74,10 +74,11 @@ class Sound {
 
     private function start(clip as Audio.AudioResource?, gap as Number) as Void {
         if (!on || clip == null) { return; }
-        mAt = System.getTimer();
         mGapMs = gap;
         try {
             Audio.Output.play(clip, 0);
+            // A cold speaker holds up the start of the clip, so its time counts from here.
+            mAt = System.getTimer();
         } catch (e) {
             on = false;
         }
