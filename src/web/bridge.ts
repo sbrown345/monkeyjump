@@ -125,6 +125,9 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
       function choose(reason: string) {
         const list = sessions.map(({ shortId, title, watch, visible, busy }) =>
           `  --session ${shortId}  ${title ?? "Unknown app"} · ${watch ?? "Unknown watch"} · ${visible === undefined ? "visibility unknown" : visible ? "visible" : "hidden"}${busy ? " · busy" : ""}`);
+        if (sessions.filter((tab) => tab.visible).length > 1) {
+          list.push("Multiple watches report being visible. Embedded browsers such as T3 Code can keep background tabs visible. Copy the session ID from mj DevTools on the intended watch and use --session ID.");
+        }
         return fail(409, [reason, ...list].join("\n"));
       }
       let target = sessions[0]!;

@@ -110,11 +110,16 @@ test("live reserves unique short IDs and selects only a known, sole visible watc
     expect((await select("visible")).code).toBe(1);
     const report = (visible: boolean) => second.socket.send(JSON.stringify({ visible, title: "Run", watch: "Square" }));
     report(true);
-    expect((await select("visible")).code).toBe(1);
+    const hint = "Multiple watches report being visible. Embedded browsers such as T3 Code can keep background tabs visible. Copy the session ID from mj DevTools on the intended watch and use --session ID.";
+    for (const result of [await cli("status"), await select("visible")]) {
+      expect(result.code).toBe(1);
+      expect(result.err).toContain(hint);
+    }
     report(false);
     const list = JSON.parse((await cli("sessions")).out).sessions;
     expect(list[0]).toEqual({ session: first.session, shortId: first.shortId, title: "Jump", watch: "Round", visible: true, busy: false });
     const error = (await cli("status")).err;
+    expect(error).not.toContain(hint);
     for (const tab of list) {
       expect(error).toContain("--session " + tab.shortId);
       expect(error).toContain(tab.title);
