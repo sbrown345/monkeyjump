@@ -797,13 +797,17 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
   const resOff = diff("Buf.drawBitmap2.resSliceRot", "Buf.drawBitmap2.bufSliceRot");
   // Whole resources (no source rectangle): flat + per pixel drawn, over a
   // buffered drawBitmap2 of the same size.
-  // setPalette: per call + per pixel of the bitmap (64x64 and 233x233).
+  // Per colour, not per pixel. A log from before setPalette256 can't tell, so it leaves the cost as it was.
   {
-    const s64 = nat("BufferedBitmap.setPalette64"), s233 = nat("BufferedBitmap.setPalette233");
-    if (s64 !== undefined && s233 !== undefined) {
-      const pp = Math.max(0, (s233 - s64) / (233 * 233 - 4096));
-      set("BufferedBitmap.setPalette", s64 - pp * 4096, { perPixel: round4(pp) }, `64x64 ${s64.toFixed(0)} µs, 233x233 ${s233.toFixed(0)} µs`);
+    const c4 = nat("BufferedBitmap.setPalette64"), c4big = nat("BufferedBitmap.setPalette233"), c256 = nat("BufferedBitmap.setPalette256");
+    if (c4 !== undefined && c256 !== undefined) {
+      const perColour = Math.max(0, (c256 - c4) / 252);
+      set("BufferedBitmap.setPalette", c4 - perColour * 4, { perItem: round4(perColour) }, `4 colours ${c4.toFixed(0)} µs${c4big === undefined ? "" : ` at 64x64 and ${c4big.toFixed(0)} at 233x233`}, 256 colours ${c256.toFixed(0)} µs`);
     }
+  }
+  for (const call of ["Array.slice", "Array.reverse"]) {
+    const extra = diff(`${call}256`, `${call}16`), fixed = costs.nativeCall?.us;
+    if (extra !== undefined && fixed !== undefined) set(call, fixed, { perItem: round4(Math.max(0, extra / 240)) }, `256 Numbers ${extra.toFixed(0)} µs more than 16; the fixed part is nativeCall's`);
   }
   // The first draw of a resource decodes it: loadBig's one drawBitmap of a
   // freshly loaded 233x233 scene, over an ordinary resource drawBitmap.

@@ -293,6 +293,8 @@ export interface ProbeSuite {
 
 const suiteCache = new Map<string, ProbeSuite>();
 
+const LIST_256 = "var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); }";
+
 export function probeSuite(deviceId: string = DEFAULT_DEVICE): ProbeSuite {
   const cached = suiteCache.get(deviceId);
   if (cached) return cached;
@@ -833,6 +835,13 @@ export function probeSuite(deviceId: string = DEFAULT_DEVICE): ProbeSuite {
   { name: "Dc.drawBitmap.pal64c16", op: `dc.drawBitmap(${sc(100)}, ${sc(100)}, mPal64c16);`, kind: "draw", pixels: 4096 },
   { name: "BufferedBitmap.setPalette64", op: "mPal64.setPalette((u & 1) == 0 ? mPalA : mPalB); u++;", setup: "var u = 0;", kind: "sys" },
   { name: "BufferedBitmap.setPalette233", op: "mPal233.setPalette((u & 1) == 0 ? mPalA : mPalB); u++;", setup: "var u = 0;", kind: "sys" },
+  { name: "BufferedBitmap.setPalette256", op: "b.setPalette((u & 1) == 0 ? p : q); u++;", setup: `${LIST_256} var q = p.reverse(); var b = Graphics.createBufferedBitmap({ :width => 64, :height => 64, :palette => p }).get(); var u = 0;`, kind: "sys" },
+  ...[16, 256].flatMap((n) => [
+    { name: `Array.slice${n}`, op: `o = p.slice(0, ${n});`, setup: `${LIST_256} var o = null;`, kind: "sys" as const },
+    { name: `Array.reverse${n}`, op: "o = p.reverse();", setup: `${LIST_256} p = p.slice(0, ${n}); var o = null;`, kind: "sys" as const },
+    { name: `Array.addAll${n}`, op: "o = []; o.addAll(p);", setup: `${LIST_256} p = p.slice(0, ${n}); var o = null;`, kind: "sys" as const },
+  ]),
+  { name: "Array.addAll8x32", op: "o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }", setup: `${LIST_256} p = p.slice(0, 8); var o = null;`, kind: "sys", maxIter: 200 },
   { name: "crypto.sha256_1k", op: "h.update(b);", setup: "var h = new Cryptography.Hash({ :algorithm => Cryptography.HASH_SHA256 }); var b = new [1024]b;", kind: "sys" },
   { name: "crypto.sha256_8k", op: "h.update(b);", setup: "var h = new Cryptography.Hash({ :algorithm => Cryptography.HASH_SHA256 }); var b = new [8192]b;", kind: "sys", maxIter: 200 },
   { name: "crypto.hmac_1k", op: "h.update(b);", setup: "var h = new Cryptography.HashBasedMessageAuthenticationCode({ :algorithm => Cryptography.HASH_SHA256, :key => new [32]b }); var b = new [1024]b;", kind: "sys" },

@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { gvfsRun, gvfsStorage } from "../src/device/gvfs.ts";
 import { connectedWatch, firmwareNotice, readGarminDevice, recordFirmware, seenFirmware } from "../src/device/firmware.ts";
 import { readInstalledApps } from "../src/device/installed.ts";
-import { installNotes, installState, runTool, signerClash, withPush } from "../src/device/mtp.ts";
+import { appCrashes, crashAdvice, installNotes, installState, runTool, signerClash, withPush } from "../src/device/mtp.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 
 const made: string[] = [];
@@ -274,4 +274,29 @@ test("push warns about the combined size of installed apps and a new PRG, counti
   const larger = [...apps, { label: "Third", prg: "THIRD.PRG", appId: "9876", bytes: 5 * mb }];
   expect(installNotes(app, "GAME.PRG", 6 * mb, larger).warning).toBeUndefined();
   expect(installNotes(app, "GAME.PRG", 9 * mb, null).warning).toContain("9.0 MB");
+});
+
+const crashEntry = (time: string, app: string, stack: string) => `---
+Error: Unhandled Exception
+Time: ${time}
+Firmware-Version: '8.26'
+Filename: ${app}
+Appname: My ${app}
+Stack: 
+${stack}`;
+const STACK = `  - pc: 0x10001004
+    File: '/work/source/Kit.mc'
+    Line: 21
+    Function: numbered
+  - pc: 0x3000337e
+    Native: false`;
+
+test("the watch's crash logs give each crash once, with its line, and say to fix mj when it doesn't crash there", () => {
+  const older = crashEntry("2026-12-27T22:31:26Z", "GAME", STACK), newer = crashEntry("2026-12-27T22:32:05Z", "GAME", "  - pc: 0x10037023");
+  const crashes = appCrashes([`${older}\n${newer}`, `${crashEntry("2026-12-26T10:00:00Z", "OTHER", STACK)}\n${older}`]);
+  expect(crashes.map((c) => [c.file, c.at])).toEqual([["OTHER", "Kit.mc:21 in numbered"], ["GAME", "Kit.mc:21 in numbered"], ["GAME", "pc 0x10037023"]]);
+  const advice = crashAdvice(crashes, "game").join("\n");
+  expect(advice).toContain("WATCH CRASHES: 2 of GAME");
+  expect(advice).toContain("Fix mj in the same turn");
+  expect(crashAdvice(crashes, "quiet")).toEqual([]);
 });

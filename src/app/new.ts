@@ -419,7 +419,8 @@ A Garmin Connect IQ ${type}, built and checked with mj (monkeyjump), a headless 
 - Debug build: \`mj build .\`. Release build: \`mj build . --release\` (${splitRelease ? "uses \`release.jungle\`, " : ""}writes \`${prg}\`).
 - Run and look: \`${run}\`.
 - Time it: \`${perf}\`.${perfSuite ? " Keep a gain with \`mj perf-suite perf.json --write\`." : ""}
-${diagnostics ? "- Diagnostics (\`println\`, counters) go inside \`if (DIAGNOSTICS)\`, which the release build compiles out.\n" : ""}`;
+${diagnostics ? "- Diagnostics (\`println\`, counters) go inside \`if (DIAGNOSTICS)\`, which the release build compiles out.\n" : ""}- mj is code that can be corrected. If the app crashes, looks different or runs slower on the watch than in mj, that is a bug in mj: follow "When the watch and mj differ" in the skill's \`watch.md\` before you work round it here.
+`;
 }
 
 export function requireEmpty(dir: string) {

@@ -4,6 +4,7 @@ monkeyjump (`mj`) is a headless fenix 9 Pro simulator for Connect IQ apps. These
 
 ## Rules
 
+- **mj is ours to fix, never a given.** When the watch or Garmin's simulator does something mj doesn't (throws, crashes, refuses, looks different, costs more), that is a bug in mj. Fix it in the same turn, without being asked and before you work round it in the app: read [When the watch and mj differ](skills/monkeyjump/watch.md#when-the-watch-and-mj-differ). "mj allows it" describes the bug, it doesn't excuse it.
 - **Clean room.** Never decompile, disassemble or inspect Garmin's JARs or binaries. Work only from public docs, compiled test output and black-box runs in Garmin's simulator or on a watch.
 - **Keep it public-safe.** No local paths, usernames, credentials, Garmin files or game data in Git.
 - **Other watches have to keep working.** Read screen size, shape, colours, fonts, memory and limits from `Profile`. Never hardcode one watch's numbers.
@@ -11,7 +12,7 @@ monkeyjump (`mj`) is a headless fenix 9 Pro simulator for Connect IQ apps. These
 - **The watch is the user's own.** Read [watch.md](skills/monkeyjump/watch.md) before any `device` command, and ask the user before writing to, pushing to, or deleting from the watch. MJ Risk crashes the watch on purpose, so push it only when the user says a crash is OK. If mj prints `OLD TIMINGS`, tell the user and read [watch-experiments.md](.claude/skills/develop-monkeyjump/watch-experiments.md) while the watch is still plugged in.
 - **No skills.sh.** Never use skills.sh, `npx skills`, `bunx skills` or `convex ai-files`: skills.sh has listed malicious skills.
 - **Mute test browsers.** A page from `mj web` plays the game's sound out loud, even in a headless browser. Launch every browser you test with using `--mute-audio`.
-- Include only the changes the task needs. If you notice other work worth doing, list it at the end and leave it alone.
+- Include only the changes the task needs. If you notice other work worth doing, list it at the end and leave it alone. A difference between mj and the watch is the exception: fix that now.
 
 ## Checks
 

@@ -601,7 +601,7 @@ export class Simulator implements SimHost {
     return l ? `${l.file.split("/").slice(-2).join("/")}:${l.line} ${l.symbol}` : null;
   }
 
-  cost(name: string, extra: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number } = {}): number {
+  cost(name: string, extra: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number; items?: number } = {}): number {
     const c = this.profile.costs[name];
     if (!c) return 0;
     this.frameTrace?.priced(name);

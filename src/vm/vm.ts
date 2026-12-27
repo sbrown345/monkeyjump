@@ -130,7 +130,7 @@ export interface SimHost {
   differs(key: string, text: string): void;
   warn(kind: string, text: string): void;
   charge(name: string, us: number): void;
-  cost(name: string): number;
+  cost(name: string, extra?: { items?: number }): number;
 }
 
 // The fenix 9 Pro's wording for Communications.disableConnection() with its

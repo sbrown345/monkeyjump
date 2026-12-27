@@ -202,7 +202,7 @@ async function runCommand(args: string[]) {
       mkdirSync(outDir, { recursive: true });
       const app = (a[0] ?? "").toUpperCase().replace(/\.PRG$/, "");
       const res: Record<string, unknown> = {};
-      const files = [app ? `GARMIN/Apps/LOGS/${app}.TXT` : null, "GARMIN/Apps/LOGS/CIQ_LOG.YML", "GARMIN/Apps/LOGS/CIQ_LOG.TXT", "GARMIN/Apps/LOGS/ERR_LOG.TXT"].filter(Boolean) as string[];
+      const files = [app ? `GARMIN/Apps/LOGS/${app}.TXT` : null, "GARMIN/Apps/LOGS/CIQ_LOG.YML", "GARMIN/Apps/LOGS/CIQ_LOG.BAK", "GARMIN/Apps/LOGS/CIQ_LOG.TXT", "GARMIN/Apps/LOGS/ERR_LOG.TXT"].filter(Boolean) as string[];
       for (const f of files) {
         const local = join(outDir, basename(f));
         // Never lose an earlier pull: keep a timestamped copy of any
@@ -434,6 +434,36 @@ export function parseErrLog(text: string, file: string): FirmwareCrash[] {
   });
 }
 
+export interface AppCrash { time: string; app: string; file: string; error: string; at: string; firmware: string }
+
+export function appCrashes(crashLogs: string[]): AppCrash[] {
+  const found = new Map<string, AppCrash>();
+  for (const block of crashLogs.flatMap((log) => log.split(/^---\s*$/m))) {
+    const field = (name: string) => new RegExp(`^${name}: *(.*?)\\s*$`, "m").exec(block)?.[1]?.replace(/^'(.*)'$/, "$1") ?? "";
+    const file = field("Filename"), time = field("Time");
+    if (!file || !time) continue;
+    const top = /File: '?([^'\n]*)'?\s+Line: (\d+)\s+Function: (.*)/.exec(block);
+    const pc = /- pc: (0x[0-9a-f]+)/i.exec(block)?.[1];
+    const at = top ? `${basename(top[1]!)}:${top[2]} in ${top[3]!.trim()}` : pc ? `pc ${pc}` : "no stack";
+    found.set(`${time} ${file} ${at}`, { time, app: field("Appname"), file, error: field("Error"), at, firmware: field("Firmware-Version") });
+  }
+  return [...found.values()].sort((a, b) => a.time.localeCompare(b.time));
+}
+
+const CRASHES_SHOWN = 5;
+export function crashAdvice(crashes: AppCrash[], app: string): string[] {
+  const name = app.toUpperCase().replace(/\.PRG$/, "");
+  const mine = crashes.filter((c) => !name || c.file.toUpperCase() === name);
+  if (!mine.length) return [];
+  const older = mine.length - CRASHES_SHOWN;
+  return [
+    "",
+    `WATCH CRASHES: ${mine.length}${name ? ` of ${name}` : ""} in the watch's crash logs${older > 0 ? `, the last ${CRASHES_SHOWN} of them` : ""}`,
+    ...mine.slice(-CRASHES_SHOWN).map((c) => `  ${c.time}  ${c.app || c.file}  ${c.error}  at ${c.at}  (firmware ${c.firmware})`),
+    "Play the same steps on the same build in mj. If mj doesn't stop at the same line, mj has a bug: mj is ordinary code, not a fixed reference. Fix mj in the same turn, with a test, then the app (skills/monkeyjump/watch.md, \"When the watch and mj differ\").",
+  ];
+}
+
 export async function deviceCli(pos: string[], flags: Record<string, string | boolean>) {
   if (pos[0] === "push" && pos[1]) for (const line of lintBeforePush(resolve(pos[1]))) console.error(line);
   const r = await deviceRun(flags["new-signer"] ? [...pos, "--new-signer"] : pos);
@@ -449,6 +479,8 @@ export async function deviceCli(pos: string[], flags: Record<string, string | bo
       console.log(`== ${k}`);
       console.log(typeof v === "string" ? v : (v as any).tail);
     }
+    const crashLogs = Object.entries(r).flatMap(([k, v]) => (k.includes("CIQ_LOG") && v && typeof v === "object" ? [readFileSync((v as { local: string }).local, "utf8")] : []));
+    for (const line of crashAdvice(appCrashes(crashLogs), pos[1] ?? "")) console.log(line);
     return;
   }
   console.log(JSON.stringify(r, null, 2));

@@ -16,6 +16,7 @@ AGENTS.md has the rules for every session. This skill has the rest. Read only th
 | Change the VM or language behaviour | "Language behaviour" below, then [garmin-diff.md](../verify-monkeyjump/features/garmin-diff.md) |
 | Change screen, colour, fonts, input or timings, or support another watch | "Other devices" below |
 | Change a drawing cost, a perf finding or a drawing technique | "Drawing performance" below |
+| Fix something mj allows, draws or times differently from the watch | [When the watch and mj differ](../../../skills/monkeyjump/watch.md#when-the-watch-and-mj-differ), then "Language behaviour" below |
 | Measure the real watch, or react to `OLD TIMINGS` | [watch-experiments.md](watch-experiments.md) |
 | Work on a demo, a fixture or a generated watch app | [the app skill](../../../skills/monkeyjump/SKILL.md). Read its `mj` as `bun src/cli.ts`. App agents read it too, so put rules for apps there. |
 | Prove a change works | [verify-monkeyjump](../verify-monkeyjump/SKILL.md) |

@@ -1,3 +1,8 @@
 <drawables>
     <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="FourPlain" filename="four.png" dithering="none"/>
+    <bitmap id="FourPng" filename="four.png" dithering="none" packingFormat="png"/>
+    <bitmap id="FourListed" filename="four.png" dithering="none">
+        <palette disableTransparency="true"><color>000000</color><color>202040</color><color>602000</color><color>e0e0c0</color></palette>
+    </bitmap>
 </drawables>

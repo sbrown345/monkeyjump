@@ -901,6 +901,7 @@ class SemView extends WatchUi.View {
             try { comparators(); } catch (e) { p("comparators.crash", exName(e) + " " + e.getErrorMessage()); }
             try { ownKeys(); } catch (e) { p("ownKeys.crash", exName(e) + " " + e.getErrorMessage()); }
             try { mixedMaths(); } catch (e) { p("mixedMaths.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { paletteTargets(); } catch (e) { p("paletteTargets.crash", exName(e) + " " + e.getErrorMessage()); }
             try { draw(dc); } catch (e) { p("draw.crash", exName(e) + " " + e.getErrorMessage()); }
         }
     }
@@ -1211,5 +1212,40 @@ function membersByIndex() as Void {
     var wrong = [[o, 0], [o, "a"], [o, null], [m, 0], [IndexedObject, :shared], [o.method(:five), 0]];
     for (var i = 0; i < wrong.size(); i++) {
         try { p("index.wrong" + i, wrong[i][0][wrong[i][1]]); } catch (e) { p("index.wrong" + i, exName(e) + " " + e.getErrorMessage()); }
+    }
+}
+
+function paletteBuffer(colours) as Graphics.BufferedBitmap {
+    var options = { :width => 16, :height => 16 };
+    if (colours != null) { options[:palette] = colours; }
+    return Graphics.createBufferedBitmap(options).get() as Graphics.BufferedBitmap;
+}
+
+function drawnInto(colours, how as Number, bitmap) as String {
+    var on = paletteBuffer(colours).getDc();
+    try {
+        if (how == 0) { on.drawBitmap(0, 0, bitmap); }
+        else if (how == 1) { on.drawBitmap(100, 100, bitmap); }
+        else if (how == 2) { on.drawScaledBitmap(0, 0, 8, 8, bitmap); }
+        else if (how == 3) { on.drawOffsetBitmap(0, 0, 0, 0, 8, 8, bitmap); }
+        else { on.drawBitmap2(0, 0, bitmap, {}); }
+        return "ok";
+    } catch (e) {
+        return (e instanceof Graphics.InvalidPaletteException ? "InvalidPaletteException" : exName(e)) + " " + e.getErrorMessage();
+    }
+}
+
+function paletteTargets() as Void {
+    var same = [0x000000, 0x202040, 0x602000, 0xE0E0C0], more = [0xFF0000, 0x00FF00, 0xE0E0C0, 0x602000, 0x202040, 0x000000];
+    var other = [0x000000, 0x202040, 0x602000, 0xFF00FF], fewer = [0x000000, 0xE0E0C0];
+    var full = [];
+    for (var i = 0; i < 256; i++) { full.add(i < 4 ? same[i] : i); }
+    var from = [WatchUi.loadResource(Rez.Drawables.FourPlain), WatchUi.loadResource(Rez.Drawables.FourPng), WatchUi.loadResource(Rez.Drawables.FourListed), paletteBuffer(null), paletteBuffer(same)];
+    var fromNames = ["plain", "png", "listed", "buffer", "paletteBuffer"], to = [same, more, other, fewer, full], toNames = ["same", "more", "other", "fewer", "256"];
+    var ways = ["draw", "drawOutside", "scaled", "offset", "draw2"];
+    for (var b = 0; b < from.size(); b++) {
+        for (var t = 0; t < to.size(); t++) {
+            for (var how = 0; how < ways.size(); how++) { p("palette." + fromNames[b] + "." + toNames[t] + "." + ways[how], drawnInto(to[t], how, from[b])); }
+        }
     }
 }

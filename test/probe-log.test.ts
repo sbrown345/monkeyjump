@@ -6,7 +6,7 @@ import { expandGridLines, fitAudioWarmth, fitCosts, type LoopResult, parseProbeL
 import { GRID_CASE_NAMES } from "../src/probe/suites.ts";
 import { holdTimeline } from "../src/lab/lab.ts";
 import { fitPool, readPool } from "../src/lab/pool.ts";
-import { savedRun } from "../src/tools/probe.ts";
+import { refusalDifferences, savedRun } from "../src/tools/probe.ts";
 import { ciqHome, DEFAULT_DEVICE, installedDevices, loadProfile } from "../src/sim/profile.ts";
 
 const run = (fw: string, build: string, ms: number) =>
@@ -136,6 +136,20 @@ test("sortGrid fits Array.sort's base and per-compare cost from packed rows less
   const { costs } = fitCosts(log, new Map());
   expect(costs["Array.sort"]?.us).toBeCloseTo(30, -1);
   expect(costs["Array.sort.compare"]?.us).toBeCloseTo(2, 0);
+});
+
+test("setPalette is priced by its colours, and a log without a long list keeps the earlier price", () => {
+  const cost = (rows: string[]) => fitCosts(parseProbeLog(["#I start 1 steps, DUR 150, build abc", ...rows, "#I done"].join("\n")), new Map()).costs["BufferedBitmap.setPalette"];
+  const short = ["#P BufferedBitmap.setPalette64 5000 100", "#P BufferedBitmap.setPalette233 5000 100"];
+  expect(cost([...short, "#P BufferedBitmap.setPalette256 1000 524"])).toMatchObject({ us: 12, perItem: 2 });
+  expect(cost(short)?.source).not.toBe("watch");
+});
+
+test("a call that threw only on the watch is reported as a bug in mj", () => {
+  const old = "#I start 1 steps\n#E surfaceGrid 9 Old rule\n", same = "#I start 1 steps\n#E surfaceGrid 1 Source must not use a color palette\n#Q memory total=5\n";
+  const only = "#E surfaceGrid 2 Bitmap Palette cannot be larger than the target palette";
+  expect(refusalDifferences(old + same, same)).toEqual([]);
+  expect(refusalDifferences(same + only, same).join("\n")).toMatch(/fix mj in the same turn[\s\S]*watch only: #E surfaceGrid 2/);
 });
 
 test("the price of custom-font text agrees with the watch's own loops", () => {

@@ -304,7 +304,7 @@
     "src/toybox/data-object.ts": 1,
     "src/toybox/device.ts": 6,
     "src/toybox/filter.ts": 1,
-    "src/toybox/graphics.ts": 29,
+    "src/toybox/graphics.ts": 30,
     "src/toybox/lang.ts": 25,
     "src/toybox/picker.ts": 1,
     "src/toybox/position.ts": 2,

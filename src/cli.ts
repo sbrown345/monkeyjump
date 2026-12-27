@@ -1151,7 +1151,7 @@ async function main() {
         void fonts;
         console.log("\ncosts (µs):");
         for (const [k, c] of Object.entries(costs)) {
-          const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
+          const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
           console.log(`  ${k.padEnd(30)} ${String(c.us).padStart(7)} ${extra.padEnd(14)} ${c.source.padEnd(8)} ${c.olderFirmware ? `[firmware ${c.olderFirmware}] ` : ""}${c.note ?? ""}`);
         }
       }

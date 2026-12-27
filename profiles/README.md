@@ -28,7 +28,7 @@ The simulator reads only the current profiles. The older ones are the same watch
 - `olderFirmware`: numbers in this file that the current firmware hasn't been measured for, listed under the firmware they come from.
 - `costs`: what each native call or bytecode class takes. `mj profile` prints them all.
   - `us` is microseconds for one call, before the parts that grow with its size.
-  - `perPixel`, `perRow`, `perVertex`, `perChar` and `perByte` are microseconds added for each one. `perPixel` counts the pixels drawn on the destination and stops growing at `maxPixels`.
+  - `perPixel`, `perRow`, `perVertex`, `perChar`, `perByte` and `perItem` (a colour of a palette, or an element of a list) are microseconds added for each one. `perPixel` counts the pixels drawn on the destination and stops growing at `maxPixels`.
   - `perList` is how many of these draws fill one of the GPU's command lists.
   - `curve` replaces `perPixel` where the time isn't a straight line: pairs of [pixels, microseconds].
   - `playingFactor` multiplies the cost while music plays.

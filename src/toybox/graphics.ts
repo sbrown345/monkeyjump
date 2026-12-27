@@ -192,7 +192,7 @@ export interface BitmapNat {
   snappedVersion?: number;
   indices?: Uint8Array;
   indicesVersion?: number;
-  bpp?: number; // resources: stored bit depth
+  bpp?: number; // stored bit depth
   drawnBytes?: number;
   misread?: boolean; // the watch misreads this buffer's 4-bit pixels (Profile.facts.fourBitBuffers)
   dc?: MObj;
@@ -246,6 +246,25 @@ function noteBufferCleared({ sim, bitmap }: DcState) {
   for (const copy of copies.values()) copy.sourceClearedAt ??= sim.vm.where();
 }
 
+const RGB565_MASK = 0xf8fcf8;
+// What Garmin's simulator does, and the fenix 9 Pro too for a picture without a palette: what counts is each list, not the colours the picture uses.
+function refuseForeignColours(st: DcState, b: BitmapNat) {
+  const { sim, bitmap: target } = st;
+  if (!target?.paletted || !target.palette) return;
+  const colours = b.palette ?? sim.res.format.get(b.canvas)?.colours;
+  const refuse = (why: string, fix: string) => {
+    sim.warn("hazard", `a ${b.canvas.w}x${b.canvas.h} bitmap drawn into a buffer of ${target.palette!.length} palette colours (${sim.vm.where()}) throws "${why}" on the watch too. ${fix}`);
+    sim.vm.throwException("Toybox.Graphics.InvalidPaletteException", why);
+  };
+  if (!colours || colours.length > target.palette.length) {
+    refuse("Bitmap Palette cannot be larger than the target palette", `${colours ? `The bitmap has ${colours.length}` : "The bitmap has no palette of its own"}: in the resource file, give it <palette disableTransparency="true"> with the buffer's colours, and no packingFormat or automaticPalette`);
+  }
+  const shown = (c: Argb) => (isArgb2222(sim.profile) ? c : c & RGB565_MASK);
+  const known = new Set(target.palette.map(shown));
+  const missing = colours!.find((c) => c !== 0 && !known.has(shown(c)));
+  if (missing !== undefined) refuse("Bitmap source color cannot be found in the target palette", `The buffer's palette has no 0x${(missing & 0xffffff).toString(16).padStart(6, "0")}: call setPalette with the bitmap's own colours before drawing it, then set the others`);
+}
+
 export function drawResource(st: DcState, b: BitmapNat) {
   noteBufferCopy(st, b);
   if (b.kind !== "resource") return;
@@ -281,7 +300,7 @@ function resourceBytes(sim: Simulator, image: Canvas, format: BitmapFormat | und
 // pixels are kept as colours and snapped to the palette when the bitmap is
 // used (drawn from, or recoloured).
 // The fenix 7X rounds the palette to its own 64 colours first, then picks the entry nearest to the colour drawn (look pages 3-5: all 1,536 swatches fit).
-function paletteColours(sim: Simulator, v: Value): Argb[] | null {
+export function paletteColours(sim: Simulator, v: Value): Argb[] | null {
   if (!Array.isArray(v) || !v.length) return null;
   const colours = v.map((c) => {
     const n = typeof c === "number" ? c : 0;
@@ -784,6 +803,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const b = drawnBitmap(A(a, 2));
+      refuseForeignColours(st, b);
       drawResource(st, b);
       snapPalette(b);
       if (!st.unseen) blit(st.r, b.misread ? misreadFourBit(b.canvas) : b.canvas, N(a, 0), N(a, 1));
@@ -797,6 +817,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const b = drawnBitmap(A(a, 4));
+      refuseForeignColours(st, b);
       drawResource(st, b);
       snapPalette(b);
       const sx = N(a, 2) / b.canvas.w, sy = N(a, 3) / b.canvas.h;
@@ -819,6 +840,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const b = drawnBitmap(A(a, 6));
       const right = Math.trunc(N(a, 2)) + Math.trunc(N(a, 4)), bottom = Math.trunc(N(a, 3)) + Math.trunc(N(a, 5));
       if (right > b.canvas.w || bottom > b.canvas.h) vm.throwException("Toybox.Lang.InvalidValueException", "The offset draw parameters are outside the bitmap dimensions");
+      refuseForeignColours(st, b);
       drawResource(st, b);
       snapPalette(b);
       if (!st.unseen) blit(st.r, b.canvas, N(a, 0) - N(a, 2), N(a, 1) - N(a, 3), { sx: N(a, 2), sy: N(a, 3), sw: N(a, 4), sh: N(a, 5) });
@@ -836,6 +858,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const dict = o instanceof MDict ? o : null;
       const tf = dict ? dict.get(symTransform) : null;
       if (tf !== null && !vm.isA(tf, vm.nativeClass("Toybox.Graphics.AffineTransform"))) vm.throwException("Toybox.Lang.UnexpectedTypeException", "Expected AffineTransform");
+      if (st.bitmap?.bpp !== undefined && st.bitmap.bpp < 8) vm.throwException("Toybox.Lang.InvalidValueException", "Target must be at least 8bpp");
       // The watch refuses a paletted BufferedBitmap here (probe paletteOps).
       if (b.paletted && b.kind === "buffered") {
         sim.warn("hazard", `drawBitmap2 of a paletted BufferedBitmap (${sim.vm.where()}) throws "Source must not use a color palette" on the watch. Use drawBitmap, or drawScaledBitmap to scale it`);
@@ -1029,7 +1052,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       nat.palette = np;
       nat.paletted = true;
       nat.paletteValue = A(a, 0);
-      sim.charge("BufferedBitmap.setPalette", sim.cost("BufferedBitmap.setPalette", { pixels: nat.canvas.w * nat.canvas.h }));
+      sim.charge("BufferedBitmap.setPalette", sim.cost("BufferedBitmap.setPalette", { pixels: nat.canvas.w * nat.canvas.h, items: np.length }));
       return null;
     },
     getPalette: (_vm, self) => {
@@ -1272,6 +1295,7 @@ function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
   if (colors) bits = colors <= 2 ? 1 : colors <= 4 ? 2 : colors <= 16 ? 4 : 8;
   else if (typeof depth === "number" && depth > 0 && alpha !== 0) bits = depth;
   const bytes = surfaceBytes(w, h, bits, bufferPaletteBytes(bits, colors));
+  nat.bpp = bits;
   reserve(vm, sim, bmp, bytes);
   sim.charge("Graphics.createBufferedBitmap", sim.cost("Graphics.createBufferedBitmap", { bytes }));
   return bmp;

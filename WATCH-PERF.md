@@ -437,7 +437,7 @@ Build 91171bce14 repeated every test in this section, and the results hold. Comp
 - A 311×311 one costs 352 scaled.
 - A 156×156 one costs 1,593, oddly. On firmware 7.22 all three cost 1,514 to 1,937.
 
-**Palette animation:** `setPalette` plus drawing a 233×233 paletted buffer costs 397–481 at palette sizes 2–64.
+**Palette animation:** `setPalette` plus drawing a 233×233 paletted buffer costs 397–481 at palette sizes 2–64. `setPalette` alone costs about 13 plus 1.7 per colour: 130 for 64 colours and 454 for 256, the same at 64×64, 233×233 and 466×466 (MJ Palettes, 27 December 2026, firmware 8.26).
 
 **Raycaster walls of `fillRectangle` slices:** about 150 per slice, whatever the width. Across the screen:
 - 16 px slices: 4.6 ms at 233 px tall

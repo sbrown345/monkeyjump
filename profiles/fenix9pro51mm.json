@@ -6740,10 +6740,22 @@
       "olderFirmware": "6.74"
     },
     "BufferedBitmap.setPalette": {
-      "us": 19.74,
-      "perPixel": 0,
+      "us": 12.86,
+      "perItem": 1.72,
       "source": "watch",
-      "note": "64x64 20 µs, 233x233 21 µs; fenix9pro51mm probe 2026-12-21"
+      "note": "per colour: 256 colours 454 µs, 64 colours 130 µs, the same at 64x64, 233x233 and 466x466 (MJ Palettes 2026-12-27, 200 loops a list, two runs); 4 colours 20 µs, fenix9pro51mm probe 2026-12-21"
+    },
+    "Array.slice": {
+      "us": 9.22,
+      "perItem": 0.516,
+      "source": "watch",
+      "note": "256 Numbers 141 µs (MJ Palettes 2026-12-27, 200 loops a list, two runs); the fixed part is nativeCall's"
+    },
+    "Array.reverse": {
+      "us": 9.22,
+      "perItem": 0.508,
+      "source": "watch",
+      "note": "256 Numbers 139 µs (MJ Palettes 2026-12-27, 200 loops a list, two runs); the fixed part is nativeCall's"
     },
     "Dc.bitmapSource": {
       "us": 0,

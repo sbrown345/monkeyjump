@@ -31,6 +31,7 @@ export interface Cost {
   perRow?: number;
   perChar?: number;
   perByte?: number;
+  perItem?: number;
   perList?: number; // how many of these fill one of the GPU's command lists
   playingFactor?: number;
   source: "watch" | "estimate" | "sdk";
@@ -73,7 +74,7 @@ export function costMeasured(p: Profile, key: string): boolean {
   return p.costsFrom === p.id && costBehind(p.costs, key)?.source === "watch";
 }
 
-export function costOf(c: Cost, extra?: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number }): number {
+export function costOf(c: Cost, extra?: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number; items?: number }): number {
   if (!extra) return c.curve ? c.us + curveAt(c.curve, 0) : c.us;
   let total = c.us;
   const px = extra.pixels ?? 0;
@@ -83,6 +84,7 @@ export function costOf(c: Cost, extra?: { vertices?: number; pixels?: number; ro
   if (c.perRow && extra.rows) total += c.perRow * extra.rows;
   if (c.perChar && extra.chars) total += c.perChar * extra.chars;
   if (c.perByte && extra.bytes) total += c.perByte * extra.bytes;
+  if (c.perItem && extra.items) total += c.perItem * extra.items;
   return total;
 }
 

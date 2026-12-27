@@ -18,7 +18,7 @@ const DUR = 150;
 const CARD_MS = 3000;
 const LAUNCH_POOL_BUFS = 20;
 const LAUNCH_POOL_SIDE = 233;
-const BUILD = "58ee372958";
+const BUILD = "36cdc12a3b";
 
 var gProbe = 1; // a global, for the scope tests
 
@@ -79,10 +79,10 @@ class ProbeView extends WatchUi.View {
     var mScale2;
     var mScale3;
     // runner
-    var mKinds = ["L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "C", "C", "C", "C", "C", "C", "C", "C"];
-    var mNames = ["bc.loop", "bc.localAdd", "bc.localMulF", "bc.localAddF", "bc.localAddL", "bc.localAddD", "bc.intDiv", "bc.compare", "bc.ifElse", "bc.field", "bc.objField", "bc.objField2", "bc.objFieldPut", "bc.moduleVar", "bc.arrayGet", "bc.arrayPut", "bc.byteArrayGet", "bc.table.indexOnly", "bc.table.array", "bc.table.byteArray", "bc.table.packedHigh", "bc.table.packedBoth", "bc.table.twoArrays", "bc.branch.ifChain8", "bc.branch.switch8", "bc.dictGet", "bc.dictPut", "bc.callBc", "bc.callArgs", "bc.callModule", "bc.instanceOf", "bc.has", "bc.arraySize", "bc.callNative", "bc.toNumber", "bc.mathSin", "bc.mathSqrt", "bc.newArray", "bc.newArrayLit", "scope.local", "scope.selfField", "scope.globalBare", "scope.globalBling", "scope.moduleVar", "scope.classStatic", "dispatch.switchFirst", "bc.numberEquals", "Dc.drawBitmap2.rayColumn", "dispatch.ifFirst", "dispatch.ifLast", "dispatch.switchLast", "dispatch.dictNum", "dispatch.dictSym", "dispatch.array", "bc.constArray", "bc.newObject", "bc.newDict", "bc.strConcat", "bc.strFormat", "bc.arrayAdd", "bc.floatDiv", "bc.mixedMulAdd", "bc.floatArrayRead", "bc.newArray3f", "bc.floatCompare", "bc.getTimer", "bc.methodInvoke", "Dc.setColor", "Dc.setFill", "Dc.setPenWidth", "Dc.setClip", "Dc.fillRectangle.small", "Dc.fillRectangle.half", "Dc.fillRectangle.alphaHalf", "Dc.fillRectangle.clipped", "Dc.clear", "Dc.drawRectangle", "Dc.fillRoundedRectangle", "Dc.fillPolygon.v3small", "Dc.fillPolygon.v4terrain", "Dc.fillPolygon.v8small", "Dc.fillPolygon.v16small", "Dc.fillPolygon.v4r40", "Dc.fillPolygon.v4r120", "Dc.fillPolygon.v4r160", "Dc.fillPolygon.v4mid", "Dc.fillPolygon.v4big", "Dc.fillPolygon.v4bigAA", "Dc.fillPolygon.v4smallAA", "Dc.fillPolygon.alphaBig", "Dc.fillPolygon.alpha", "Dc.fillPolygon.prebuilt", "Dc.fillCircle.small", "Dc.fillCircle.big", "Dc.fillCircle.smallAA", "Dc.fillEllipse", "Dc.drawCircle", "Dc.drawArc", "Dc.drawArc.aa", "Dc.drawArc.pen1", "Dc.drawLine", "Dc.drawLine.pen4", "Dc.drawLine.aa", "Dc.drawPoint", "Dc.drawText.xtiny", "Dc.drawText.small", "Dc.drawText.large", "Dc.drawText.numberHot", "Dc.drawText.numberHot2", "Dc.drawText.numberHot3", "Dc.drawText.numberHot1111", "Dc.drawText.numberMild", "Dc.drawText.long", "Dc.drawText.twoChars", "Dc.drawText.fiveChars", "Dc.drawText.oneChar", "Dc.drawText.bg", "Dc.drawText.vcenter", "Dc.drawText.textCache", "Dc.getTextWidthInPixels", "Dc.getFontHeight", "Dc.drawBitmap.res32", "Dc.drawBitmap.resAlpha", "Dc.drawBitmap.buf64", "Dc.drawBitmap.buf156", "Dc.drawBitmap.pal32", "Dc.drawBitmap.opaque32", "Buf.drawBitmap.pal32", "Dc.drawBitmap.resWide", "Dc.drawBitmap.resWideHalf", "Buf.drawBitmap.resWide", "Buf.drawBitmap.res32", "Buf.drawBitmap.buf64", "Dc.drawBitmap2.atlasSlice", "Dc.drawBitmap2.atlasPngSlice", "Buf.drawBitmap2.atlasPngSlice", "Dc.drawBitmap.atlasPng", "Dc.drawBitmap2.opaque32", "Dc.drawBitmap2.atlasWhole", "Dc.drawBitmap2.resWide", "Dc.drawBitmap.offscreen", "Dc.drawBitmap2.plain", "Dc.drawBitmap2.rot", "Dc.drawBitmap2.rotBilinear", "Dc.drawBitmap2.tint", "Dc.drawBitmap2.slice", "Dc.drawBitmap2.sliceNoXform", "Dc.drawBitmap2.sliceOpts", "Dc.drawBitmap2.additive", "Dc.drawBitmap2.res", "Dc.drawBitmap2.resRot", "Dc.drawBitmap2.resSlice", "Buf.drawBitmap2.resSliceRot", "Buf.drawBitmap2.bufSliceRot", "Dc.drawBitmap2.multiply", "Dc.drawBitmap.half233", "Dc.drawBitmap2.half233", "Dc.drawBitmap2.sheet256Slice", "Dc.drawBitmap.cut16", "Dc.texture.sheetSprite", "Dc.drawBitmap.pal64", "Dc.drawBitmap.pal233", "Dc.drawBitmap.pal64c16", "BufferedBitmap.setPalette64", "BufferedBitmap.setPalette233", "crypto.sha256_1k", "crypto.sha256_8k", "crypto.hmac_1k", "crypto.hmac_8k", "crypto.aes_1k", "crypto.aes_8k", "math.fir8_64", "math.fir8_256", "math.fir8.byHandSample", "math.firNew3", "math.iir3_64", "crypto.random32", "crypto.keypair256", "crypto.ecdh256", "scancode.qr150", "scancode.qr300", "Dc.drawBitmap.pal233cycle", "Dc.drawScaledBitmap.pal233x2", "Dc.drawBitmap.bufRef", "Dc.drawBitmap2.sceneUp2", "Dc.drawBitmap2.upscale2", "Dc.drawBitmap2.upscale3", "Dc.drawBitmap2.upscale3bilinear", "Dc.drawScaledBitmap.3x", "Dc.texture.small", "Dc.texture.quarter", "Dc.texture.polygonSmall", "Dc.texture.polygon", "Dc.texture.offset", "Dc.texture.tiny8", "Dc.blendAdditive.rect", "Dc.drawBitmap.sq32", "Dc.drawBitmap.sq96", "Dc.drawBitmap.sq128", "Dc.drawBitmap.sq128busy", "Dc.drawBitmap.sq180", "Dc.drawBitmap.wide256x16", "Dc.drawBitmap.tall16x256", "Dc.drawBitmap.half233off", "Dc.drawBitmap2.sq128", "Dc.drawBitmap2.sq128slice", "Dc.texture.sq128", "Dc.drawScaledBitmap.pal64x2", "Dc.drawScaledBitmap.buf64x2", "Dc.fillPolygon.v4r60", "Dc.fillPolygon.v4r100", "Dc.fillPolygon.alphaR40", "Dc.fillPolygon.alphaR120", "Dc.fillPolygon.tri3mesh", "Buf.fillPolygon.r60", "Buf.fillPolygon.edgeHalf", "Buf.fillPolygon.farOut", "Buf.fillPolygon.allOut", "Buf.fillPolygon.negOut", "Dc.fillPolygon.farOut", "Buf.fillPolygon.dst32", "Buf.fillPolygon.dst64", "Buf.fillPolygon.dst96", "Buf.fillPolygon.dst128", "Buf.fillPolygon.dst180", "Buf.fillPolygon.dst233", "Buf.fillPolygon.dst280", "Buf.setColor.dst233", "Buf.fillPolygon.dst233r16", "Buf.fillPolygon.dst233r32", "Buf.fillPolygon.dst233r64", "Buf.fillPolygon.dst233r100", "Buf.fillPolygon.dst233v6", "Buf.fillPolygon.dst233prebuilt", "Buf.fillPolygon.dst233prebuiltRev", "Buf.setColor.dst32", "Buf.setColor.dst96", "Buf.setColor.same233", "Dc.fillPolygon.cornerOut", "Dc.fillPolygon.cornerIn", "Buf.fillRectangle.dst32", "Buf.fillCircle.dst32", "Buf.drawLine.dst32", "Buf.fillRectangle.dst233", "Buf.fillCircle.dst233", "Buf.drawLine.dst233", "Dc.texture.polygonR120", "Buf.getDc", "Buf.fillPolygon", "Buf.clear156", "Buf.drawText", "Buf.drawBitmap2.slice", "Buf.fillRectangle.full156", "Buf.texture.full156", "Graphics.createBufferedBitmap", "Graphics.createColor", "AffineTransform.rotate", "AffineTransform.new", "Sensor.getInfo", "Activity.getActivityInfo", "System.getClockTime", "System.getSystemStats", "System.getDeviceSettings", "Time.now", "Storage.getValue", "Storage.setValue", "Storage.setValue.array", "WatchUi.loadResource", "WatchUi.requestUpdate", "System.println", "Buf.poly.w2h1", "Buf.poly.w2h3", "Buf.poly.w2h10", "Buf.poly.w2h40", "Buf.poly.w2h120", "Buf.poly.w8h1", "Buf.poly.w8h3", "Buf.poly.w8h10", "Buf.poly.w8h40", "Buf.poly.w8h120", "Buf.poly.w32h1", "Buf.poly.w32h3", "Buf.poly.w32h10", "Buf.poly.w32h40", "Buf.poly.w32h120", "Buf.poly.w96h1", "Buf.poly.w96h3", "Buf.poly.w96h10", "Buf.poly.w96h40", "Buf.poly.w96h120", "Buf.poly.w200h1", "Buf.poly.w200h3", "Buf.poly.w200h10", "Buf.poly.w200h40", "Buf.poly.w200h120", "Buf.poly.slant.w32h1", "Buf.poly.slant.w32h3", "Buf.poly.slant.w32h10", "Buf.poly.slant.w32h40", "Buf.poly.slant.w200h1", "Buf.poly.slant.w200h3", "Buf.poly.slant.w200h10", "Buf.poly.slant.w200h40", "Dc.poly.w8h3", "Dc.poly.w8h10", "Dc.poly.w8h120", "Dc.poly.w96h3", "Dc.poly.w96h10", "Dc.poly.w96h120", "Dc.poly.w200h3", "Dc.poly.w200h10", "Dc.poly.w200h120", "Buf.poly.v3", "Buf.poly.v5", "Buf.poly.v8", "Buf.poly.v12", "Buf.poly.out.left", "Buf.poly.out.right", "Buf.poly.out.top", "Buf.poly.out.beyond", "Dc.poly.farX440", "Dc.poly.farX700", "Dc.poly.farX1000", "Dc.poly.farX1400", "Dc.poly.farX3000", "Dc.drawText.num.MILD.1", "Dc.drawText.num.MILD.2", "Dc.drawText.num.MILD.4", "Dc.drawText.num.MILD.6", "Dc.drawText.num.MEDIUM.1", "Dc.drawText.num.MEDIUM.2", "Dc.drawText.num.MEDIUM.4", "Dc.drawText.num.MEDIUM.6", "Dc.drawText.num.HOT.1", "Dc.drawText.num.HOT.2", "Dc.drawText.num.HOT.4", "Dc.drawText.num.HOT.6", "Dc.drawText.num.THAI_HOT.1", "Dc.drawText.num.THAI_HOT.2", "Dc.drawText.num.THAI_HOT.4", "Dc.drawText.num.THAI_HOT.6", "Buf.drawText.dst32", "Buf.drawText.dst96", "Buf.drawText.dst233", "Buf.clear.dst32", "Buf.clear.dst96", "Buf.clear.dst233", "Dc.drawBitmap2.atlasW8", "Dc.drawBitmap2.atlasW16", "Dc.drawBitmap2.atlasW32", "Dc.drawBitmap2.atlasW64", "Dc.drawBitmap2.atlasW128", "Dc.drawBitmap2.atlasW256", "Dc.drawBitmap2.atlasH4", "Dc.drawBitmap2.atlasH16", "Dc.drawBitmap2.atlasH64", "Dc.drawBitmap2.atlasH104", "Dc.drawBitmap.wideX300", "Dc.drawBitmap.wideX420", "Dc.drawBitmap.wideX460", "Dc.rect.w1h1", "Dc.rect.w1h8", "Dc.rect.w1h32", "Dc.rect.w1h128", "Dc.rect.w1h466", "Dc.rect.w8h1", "Dc.rect.w8h8", "Dc.rect.w8h32", "Dc.rect.w8h128", "Dc.rect.w8h466", "Dc.rect.w32h1", "Dc.rect.w32h8", "Dc.rect.w32h32", "Dc.rect.w32h128", "Dc.rect.w32h466", "Dc.rect.w128h1", "Dc.rect.w128h8", "Dc.rect.w128h32", "Dc.rect.w128h128", "Dc.rect.w128h466", "Dc.rect.w466h1", "Dc.rect.w466h8", "Dc.rect.w466h32", "Dc.rect.w466h128", "Dc.rect.w466h466", "Buf.rect.w2h1", "Buf.rect.w2h32", "Buf.rect.w2h200", "Buf.rect.w32h1", "Buf.rect.w32h32", "Buf.rect.w32h200", "Buf.rect.w200h1", "Buf.rect.w200h32", "Buf.rect.w200h200", "Dc.line.h8", "Dc.line.v8", "Dc.line.d8", "Dc.line.h64", "Dc.line.v64", "Dc.line.d64", "Dc.line.h200", "Dc.line.v200", "Dc.line.d200", "Dc.line.h440", "Dc.line.v440", "Dc.line.d440", "Dc.line.d200pen3", "Dc.line.d200pen8", "Dc.line.d64aa", "Dc.line.d440aa", "Buf.line.h8", "Buf.line.v8", "Buf.line.d8", "Buf.line.h200", "Buf.line.v200", "Buf.line.d200", "Dc.circle.fill.r2", "Dc.circle.fill.r8", "Dc.circle.fill.r32", "Dc.circle.fill.r100", "Dc.circle.fill.r230", "Buf.circle.fill.r8", "Buf.circle.fill.r32", "Buf.circle.fill.r100", "Dc.circle.draw.r8", "Dc.circle.draw.r32", "Dc.circle.draw.r100", "Dc.circle.draw.r230", "Dc.ellipse.fill.a8b8", "Dc.ellipse.fill.a8b200", "Dc.ellipse.fill.a200b8", "Dc.ellipse.fill.a200b200", "Dc.roundRect.fill.w32h8", "Dc.roundRect.fill.w32h120", "Dc.roundRect.fill.w200h8", "Dc.roundRect.fill.w200h120", "Dc.roundRect.fill.w466h8", "Dc.roundRect.fill.w466h120", "Dc.rect.draw.w32h8", "Dc.rect.draw.w32h466", "Dc.rect.draw.w466h8", "Dc.rect.draw.w466h466", "Dc.arc.r32span45", "Dc.arc.r32span180", "Dc.arc.r32span359", "Dc.arc.r150span45", "Dc.arc.r150span180", "Dc.arc.r150span359", "Dc.arc.r230span45", "Dc.arc.r230span180", "Dc.arc.r230span359", "Dc.text.small.len1", "Dc.text.small.len4", "Dc.text.small.len12", "Dc.text.small.len30", "Dc.text.XTINY", "Dc.text.TINY", "Dc.text.SMALL", "Dc.text.MEDIUM", "Dc.text.LARGE", "Dc.text.y10", "Dc.text.y233", "Dc.text.y420", "Dc.drawScaledBitmap.w16h16", "Dc.drawScaledBitmap.w64h64", "Dc.drawScaledBitmap.w200h200", "Dc.drawScaledBitmap.w466h466", "Dc.drawScaledBitmap.w400h16", "Dc.drawScaledBitmap.w16h400", "Dc.texture.w16h16", "Dc.texture.w16h128", "Dc.texture.w16h466", "Dc.texture.w128h16", "Dc.texture.w128h128", "Dc.texture.w128h466", "Dc.texture.w466h16", "Dc.texture.w466h128", "Dc.texture.w466h466", "Dc.blendAdditive.w16h16", "Dc.blendAdditive.w128h128", "Dc.blendAdditive.w466h466", "Dc.blendAdditive.w466h16", "Dc.blendAdditive.w16h466", "Buf.colour.none.rect.w32h32", "Buf.colour.none.rect.w200h200", "Buf.colour.none.poly.quad", "Buf.colour.none.poly.w96h40", "Buf.colour.none.line.d200", "Buf.colour.none.text", "Buf.colour.whiteOnBlack.rect.w32h32", "Buf.colour.whiteOnBlack.rect.w200h200", "Buf.colour.whiteOnBlack.poly.quad", "Buf.colour.whiteOnBlack.poly.w96h40", "Buf.colour.whiteOnBlack.line.d200", "Buf.colour.whiteOnBlack.text", "Buf.colour.orangeOnBlack.rect.w32h32", "Buf.colour.orangeOnBlack.rect.w200h200", "Buf.colour.orangeOnBlack.poly.quad", "Buf.colour.orangeOnBlack.poly.w96h40", "Buf.colour.orangeOnBlack.line.d200", "Buf.colour.orangeOnBlack.text", "Buf.colour.orangeOnClear.rect.w32h32", "Buf.colour.orangeOnClear.rect.w200h200", "Buf.colour.orangeOnClear.poly.quad", "Buf.colour.orangeOnClear.poly.w96h40", "Buf.colour.orangeOnClear.line.d200", "Buf.colour.orangeOnClear.text", "Buf.colour.whiteOnClear.rect.w32h32", "Buf.colour.whiteOnClear.rect.w200h200", "Buf.colour.whiteOnClear.poly.quad", "Buf.colour.whiteOnClear.poly.w96h40", "Buf.colour.whiteOnClear.line.d200", "Buf.colour.whiteOnClear.text", "Buf.colour.none.dst32.rect16", "Buf.colour.orangeOnClear.dst32.rect16", "Buf.colour.none.dst64.rect16", "Buf.colour.orangeOnClear.dst64.rect16", "Buf.colour.none.dst96.rect16", "Buf.colour.orangeOnClear.dst96.rect16", "Buf.colour.none.dst233.rect16", "Buf.colour.orangeOnClear.dst233.rect16", "Dc.colour.orangeOnBlack.rect.w128h128", "Dc.colour.orangeOnBlack.poly.w96h40", "Dc.colour.orangeOnBlack.line.d200", "Dc.colour.orangeOnClear.rect.w128h128", "Dc.colour.orangeOnClear.poly.w96h40", "Dc.colour.orangeOnClear.line.d200", "Dc.gradient.bands16h", "Dc.gradient.bands16v", "Dc.gradient.bands64h", "Dc.gradient.lines466h", "Dc.gradient.texture1x64", "Dc.gradient.texture64x1", "Dc.gradient.texture1x64.circle", "Dc.gradient.scaled1x64", "Dc.gradient.scaled64x1", "Dc.pattern.tile8.rect64", "Dc.pattern.tile8.rect466", "Dc.pattern.tile32.rect64", "Dc.pattern.tile32.rect466", "Dc.pattern.tile128.rect64", "Dc.pattern.tile128.rect466", "Dc.pattern.circle.r32", "Dc.pattern.circle.r100", "Dc.pattern.circle.r230", "Buf.pattern.rect200", "Dc.font.Tiles16.row1", "Dc.font.Tiles16.row8", "Dc.font.Tiles16.row29", "Dc.font.Tiles16.row29.checker", "Dc.font.Tiles16.col29", "Dc.font.Tiles16.grid29", "Dc.font.Tiles16.grid29.mixed", "Dc.font.Tiles8.row1", "Dc.font.Tiles8.row8", "Dc.font.Tiles8.row58", "Dc.font.Tiles8.row58.checker", "Dc.font.Tiles8.col58", "Dc.font.Tiles8.grid58", "Dc.font.Tiles8.grid58.mixed", "Buf.font.Tiles16.grid14", "Dc.text.small.lines8", "Dc.baked.full156.blit", "Dc.baked.full156.scaled466", "Dc.baked.full233.blit", "Dc.baked.full233.scaled466", "Dc.baked.full311.blit", "Dc.baked.full311.scaled466", "Dc.baked.pal16x233.blit", "Dc.baked.pal16x233.scaled466", "Dc.baked.pal16x466.blit", "Dc.baked.pal16x466.scaled466", "Dc.palette.cycle2.233", "Dc.palette.cycle4.233", "Dc.palette.cycle16.233", "Dc.palette.cycle64.233", "Dc.walls.slice2.h60", "Dc.walls.slice2.h233", "Dc.walls.slice2.h466", "Dc.walls.slice4.h60", "Dc.walls.slice4.h233", "Dc.walls.slice4.h466", "Dc.walls.slice8.h60", "Dc.walls.slice8.h233", "Dc.walls.slice8.h466", "Dc.walls.slice16.h60", "Dc.walls.slice16.h233", "Dc.walls.slice16.h466", "Dc.polyPts.v4.r20.literal", "Dc.polyPts.v4.r20.prebuilt", "Dc.polyPts.v4.r230.literal", "Dc.polyPts.v4.r230.prebuilt", "Dc.polyPts.v16.r20.literal", "Dc.polyPts.v16.r20.prebuilt", "Dc.polyPts.v16.r230.literal", "Dc.polyPts.v16.r230.prebuilt", "Dc.polyPts.v64.r20.literal", "Dc.polyPts.v64.r20.prebuilt", "Dc.polyPts.v64.r230.literal", "Dc.polyPts.v64.r230.prebuilt", "Dc.polyPts.twoQuads.separate", "Dc.polyPts.twoQuads.merged", "Dc.aa.poly4.r20.off", "Dc.aa.poly4.r20.on", "Dc.aa.poly4.r80.off", "Dc.aa.poly4.r80.on", "Dc.aa.poly4.r230.off", "Dc.aa.poly4.r230.on", "Dc.aa.circle.r20.off", "Dc.aa.circle.r20.on", "Dc.aa.circle.r80.off", "Dc.aa.circle.r80.on", "Dc.aa.circle.r230.off", "Dc.aa.circle.r230.on", "Dc.batch.rects40.colours1", "Buf.batch.rects40.colours1", "Dc.batch.rects40.colours4", "Buf.batch.rects40.colours4", "Dc.batch.rects40.colours40", "Buf.batch.rects40.colours40", "Dc.font.Tiles16.grid29.fill10.clear", "Dc.font.Tiles16.grid29.fill10.opaque", "Dc.font.Tiles16.grid29.fill50.clear", "Dc.font.Tiles16.grid29.fill50.opaque", "Dc.text.small.spaces30", "Dc.blendMode.blend.rect466", "Dc.blendMode.noBlend.rect466", "Dc.blendMode.blend.poly230", "Dc.blendMode.noBlend.poly230", "Dc.blendMode.blend.circle230", "Dc.blendMode.noBlend.circle230", "Dc.drawOffsetBitmap.atlas16", "Dc.drawOffsetBitmap.buf16", "Dc.stroke.texture.lineD200pen8", "Dc.stroke.texture.circleR100pen8", "Dc.stroke.colour.circleR100pen8", "Dc.drawBitmap2.scale2.point", "Dc.drawBitmap2.scale2.bilinear", "Dc.drawBitmap2.scale6.point", "Dc.drawBitmap2.scale6.bilinear", "Dc.drawBitmap2.rotPoint", "Dc.drawBitmap2.tintScaled6", "Dc.vector.radial.s24", "Dc.vector.angled.s24", "Dc.vector.straight.s24", "Dc.vector.radial.s48", "Dc.vector.angled.s48", "Dc.vector.straight.s48", "Graphics.getVectorFont", "Dc.getTextDimensions", "Graphics.fitTextToArea", "Dc.roundRect.draw.w32h8", "Dc.ellipse.draw.a16b4", "Dc.roundRect.draw.w466h466", "Dc.ellipse.draw.a233b233", "Dc.offPoly.floor.inside.plain", "Dc.offPoly.floor.inside.aa", "Dc.offPoly.floor.justOff.plain", "Dc.offPoly.floor.justOff.aa", "Dc.offPoly.floor.farOffX.plain", "Dc.offPoly.floor.farOffX.aa", "Dc.offPoly.floor.farOffXY.plain", "Dc.offPoly.floor.farOffXY.aa", "Dc.offPoly.floor.clipped.plain", "Dc.offPoly.floor.clipped.aa", "Dc.offPoly.floor.clamped.plain", "Dc.offPoly.floor.clamped.aa", "Dc.offPoly.wall.inside.plain", "Dc.offPoly.wall.inside.aa", "Dc.offPoly.wall.justOff.plain", "Dc.offPoly.wall.justOff.aa", "Dc.offPoly.wall.farOffX.plain", "Dc.offPoly.wall.farOffX.aa", "Dc.offPoly.wall.farOffXY.plain", "Dc.offPoly.wall.farOffXY.aa", "Dc.offPoly.wall.clipped.plain", "Dc.offPoly.wall.clipped.aa", "Dc.offPoly.wall.clamped.plain", "Dc.offPoly.wall.clamped.aa", "Dc.clearClip", "Dc.strip8x200.noClip", "Dc.strip8x200.setClipWhole", "Dc.strip8x200.setClipCut40", "Dc.strip8x200.setClipCut40.clearClip", "Dc.clear.clip16", "Dc.statusBar466x80.full", "Dc.statusBar466x80.depth4", "bc.callArgs4", "bc.callArgs8", "bc.callArgs18", "bc.pass18.args", "bc.pass18.fields", "bc.pass18.array", "bc.readLocal", "bc.readField", "bc.toNumber.number", "Dc.argb.setColor.rect466", "Dc.argb.setFill.rect466", "Dc.argb.opaque.rect466", "Dc.argb.a128.scaled4to466", "Dc.argb.a128.bitmap2.4to466", "Dc.argb.a128.texture466", "Dc.argb.a255.scaled4to466", "Dc.argb.a255.bitmap2.4to466", "Dc.argb.a255.texture466", "surfaceKinds", "bitmapFormats", "paletteOps", "loadBig", "reload", "gcPauses", "gcObjects", "memSizes", "memArrays", "memory", "fonts", "timerResolution", "device", "sensors", "tones", "vibrate", "backlight", "storageBig", "langEdges", "timer50", "timer10", "timerOneShot", "timerUnderLoad", "timerWork30", "timerWork70", "lanternClip", "lanternFills", "lanternOne", "updateLatency", "chainedFrames", "cadence", "bareFrames", "harvest", "timersUnderLoad", "timersMany", "oneShotAfterFrame", "chainedFramesBusy10", "chainedFramesBusy30", "chainedFramesDrawing80", "chainedFramesBitmaps20", "chainedFramesDrawing", "sensorListener", "sensorListenerFast", "sensorListenerTwice", "audioEffect", "audioMusic", "playSlowdown", "spriteLoad", "frameBank", "surfaceGrid", "stripGrid", "followGrid", "formatGrid", "xformGrid", "sortGrid", "aa-vs-plain", "alpha", "texture-anchor", "bitmap2", "blend", "fonts", "shapes", "clip-and-justify"];
-    var mIdx2 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543, 544, 545, 546, 547, 548, 549, 550, 551, 552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591, 592, 593, 594, 595, 596, 597, 598, 599, 600, 601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625, 626, 627, 628, 629, 630, 631, 632, 633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649, 650, 651, 652, 653, 654, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 668, 669, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 0, 1, 2, 3, 4, 5, 6, 7];
-    var mTimeouts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4000, 4000, 3000, 5000, 5000, 6000, 20000, 20000, 20000, 4000, 4000, 120000, 30000, 40000, 20000, 15000, 10000, 6000, 8000, 10000, 6000, 6000, 6000, 4000, 2000, 5000, 12000, 20000, 30000, 60000, 990000, 1020000, 382000, 468000, 66000, 86000, 0, 0, 0, 0, 0, 0, 0, 0];
+    var mKinds = ["L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "L", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "Q", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "A", "C", "C", "C", "C", "C", "C", "C", "C"];
+    var mNames = ["bc.loop", "bc.localAdd", "bc.localMulF", "bc.localAddF", "bc.localAddL", "bc.localAddD", "bc.intDiv", "bc.compare", "bc.ifElse", "bc.field", "bc.objField", "bc.objField2", "bc.objFieldPut", "bc.moduleVar", "bc.arrayGet", "bc.arrayPut", "bc.byteArrayGet", "bc.table.indexOnly", "bc.table.array", "bc.table.byteArray", "bc.table.packedHigh", "bc.table.packedBoth", "bc.table.twoArrays", "bc.branch.ifChain8", "bc.branch.switch8", "bc.dictGet", "bc.dictPut", "bc.callBc", "bc.callArgs", "bc.callModule", "bc.instanceOf", "bc.has", "bc.arraySize", "bc.callNative", "bc.toNumber", "bc.mathSin", "bc.mathSqrt", "bc.newArray", "bc.newArrayLit", "scope.local", "scope.selfField", "scope.globalBare", "scope.globalBling", "scope.moduleVar", "scope.classStatic", "dispatch.switchFirst", "bc.numberEquals", "Dc.drawBitmap2.rayColumn", "dispatch.ifFirst", "dispatch.ifLast", "dispatch.switchLast", "dispatch.dictNum", "dispatch.dictSym", "dispatch.array", "bc.constArray", "bc.newObject", "bc.newDict", "bc.strConcat", "bc.strFormat", "bc.arrayAdd", "bc.floatDiv", "bc.mixedMulAdd", "bc.floatArrayRead", "bc.newArray3f", "bc.floatCompare", "bc.getTimer", "bc.methodInvoke", "Dc.setColor", "Dc.setFill", "Dc.setPenWidth", "Dc.setClip", "Dc.fillRectangle.small", "Dc.fillRectangle.half", "Dc.fillRectangle.alphaHalf", "Dc.fillRectangle.clipped", "Dc.clear", "Dc.drawRectangle", "Dc.fillRoundedRectangle", "Dc.fillPolygon.v3small", "Dc.fillPolygon.v4terrain", "Dc.fillPolygon.v8small", "Dc.fillPolygon.v16small", "Dc.fillPolygon.v4r40", "Dc.fillPolygon.v4r120", "Dc.fillPolygon.v4r160", "Dc.fillPolygon.v4mid", "Dc.fillPolygon.v4big", "Dc.fillPolygon.v4bigAA", "Dc.fillPolygon.v4smallAA", "Dc.fillPolygon.alphaBig", "Dc.fillPolygon.alpha", "Dc.fillPolygon.prebuilt", "Dc.fillCircle.small", "Dc.fillCircle.big", "Dc.fillCircle.smallAA", "Dc.fillEllipse", "Dc.drawCircle", "Dc.drawArc", "Dc.drawArc.aa", "Dc.drawArc.pen1", "Dc.drawLine", "Dc.drawLine.pen4", "Dc.drawLine.aa", "Dc.drawPoint", "Dc.drawText.xtiny", "Dc.drawText.small", "Dc.drawText.large", "Dc.drawText.numberHot", "Dc.drawText.numberHot2", "Dc.drawText.numberHot3", "Dc.drawText.numberHot1111", "Dc.drawText.numberMild", "Dc.drawText.long", "Dc.drawText.twoChars", "Dc.drawText.fiveChars", "Dc.drawText.oneChar", "Dc.drawText.bg", "Dc.drawText.vcenter", "Dc.drawText.textCache", "Dc.getTextWidthInPixels", "Dc.getFontHeight", "Dc.drawBitmap.res32", "Dc.drawBitmap.resAlpha", "Dc.drawBitmap.buf64", "Dc.drawBitmap.buf156", "Dc.drawBitmap.pal32", "Dc.drawBitmap.opaque32", "Buf.drawBitmap.pal32", "Dc.drawBitmap.resWide", "Dc.drawBitmap.resWideHalf", "Buf.drawBitmap.resWide", "Buf.drawBitmap.res32", "Buf.drawBitmap.buf64", "Dc.drawBitmap2.atlasSlice", "Dc.drawBitmap2.atlasPngSlice", "Buf.drawBitmap2.atlasPngSlice", "Dc.drawBitmap.atlasPng", "Dc.drawBitmap2.opaque32", "Dc.drawBitmap2.atlasWhole", "Dc.drawBitmap2.resWide", "Dc.drawBitmap.offscreen", "Dc.drawBitmap2.plain", "Dc.drawBitmap2.rot", "Dc.drawBitmap2.rotBilinear", "Dc.drawBitmap2.tint", "Dc.drawBitmap2.slice", "Dc.drawBitmap2.sliceNoXform", "Dc.drawBitmap2.sliceOpts", "Dc.drawBitmap2.additive", "Dc.drawBitmap2.res", "Dc.drawBitmap2.resRot", "Dc.drawBitmap2.resSlice", "Buf.drawBitmap2.resSliceRot", "Buf.drawBitmap2.bufSliceRot", "Dc.drawBitmap2.multiply", "Dc.drawBitmap.half233", "Dc.drawBitmap2.half233", "Dc.drawBitmap2.sheet256Slice", "Dc.drawBitmap.cut16", "Dc.texture.sheetSprite", "Dc.drawBitmap.pal64", "Dc.drawBitmap.pal233", "Dc.drawBitmap.pal64c16", "BufferedBitmap.setPalette64", "BufferedBitmap.setPalette233", "BufferedBitmap.setPalette256", "Array.slice16", "Array.reverse16", "Array.addAll16", "Array.slice256", "Array.reverse256", "Array.addAll256", "Array.addAll8x32", "crypto.sha256_1k", "crypto.sha256_8k", "crypto.hmac_1k", "crypto.hmac_8k", "crypto.aes_1k", "crypto.aes_8k", "math.fir8_64", "math.fir8_256", "math.fir8.byHandSample", "math.firNew3", "math.iir3_64", "crypto.random32", "crypto.keypair256", "crypto.ecdh256", "scancode.qr150", "scancode.qr300", "Dc.drawBitmap.pal233cycle", "Dc.drawScaledBitmap.pal233x2", "Dc.drawBitmap.bufRef", "Dc.drawBitmap2.sceneUp2", "Dc.drawBitmap2.upscale2", "Dc.drawBitmap2.upscale3", "Dc.drawBitmap2.upscale3bilinear", "Dc.drawScaledBitmap.3x", "Dc.texture.small", "Dc.texture.quarter", "Dc.texture.polygonSmall", "Dc.texture.polygon", "Dc.texture.offset", "Dc.texture.tiny8", "Dc.blendAdditive.rect", "Dc.drawBitmap.sq32", "Dc.drawBitmap.sq96", "Dc.drawBitmap.sq128", "Dc.drawBitmap.sq128busy", "Dc.drawBitmap.sq180", "Dc.drawBitmap.wide256x16", "Dc.drawBitmap.tall16x256", "Dc.drawBitmap.half233off", "Dc.drawBitmap2.sq128", "Dc.drawBitmap2.sq128slice", "Dc.texture.sq128", "Dc.drawScaledBitmap.pal64x2", "Dc.drawScaledBitmap.buf64x2", "Dc.fillPolygon.v4r60", "Dc.fillPolygon.v4r100", "Dc.fillPolygon.alphaR40", "Dc.fillPolygon.alphaR120", "Dc.fillPolygon.tri3mesh", "Buf.fillPolygon.r60", "Buf.fillPolygon.edgeHalf", "Buf.fillPolygon.farOut", "Buf.fillPolygon.allOut", "Buf.fillPolygon.negOut", "Dc.fillPolygon.farOut", "Buf.fillPolygon.dst32", "Buf.fillPolygon.dst64", "Buf.fillPolygon.dst96", "Buf.fillPolygon.dst128", "Buf.fillPolygon.dst180", "Buf.fillPolygon.dst233", "Buf.fillPolygon.dst280", "Buf.setColor.dst233", "Buf.fillPolygon.dst233r16", "Buf.fillPolygon.dst233r32", "Buf.fillPolygon.dst233r64", "Buf.fillPolygon.dst233r100", "Buf.fillPolygon.dst233v6", "Buf.fillPolygon.dst233prebuilt", "Buf.fillPolygon.dst233prebuiltRev", "Buf.setColor.dst32", "Buf.setColor.dst96", "Buf.setColor.same233", "Dc.fillPolygon.cornerOut", "Dc.fillPolygon.cornerIn", "Buf.fillRectangle.dst32", "Buf.fillCircle.dst32", "Buf.drawLine.dst32", "Buf.fillRectangle.dst233", "Buf.fillCircle.dst233", "Buf.drawLine.dst233", "Dc.texture.polygonR120", "Buf.getDc", "Buf.fillPolygon", "Buf.clear156", "Buf.drawText", "Buf.drawBitmap2.slice", "Buf.fillRectangle.full156", "Buf.texture.full156", "Graphics.createBufferedBitmap", "Graphics.createColor", "AffineTransform.rotate", "AffineTransform.new", "Sensor.getInfo", "Activity.getActivityInfo", "System.getClockTime", "System.getSystemStats", "System.getDeviceSettings", "Time.now", "Storage.getValue", "Storage.setValue", "Storage.setValue.array", "WatchUi.loadResource", "WatchUi.requestUpdate", "System.println", "Buf.poly.w2h1", "Buf.poly.w2h3", "Buf.poly.w2h10", "Buf.poly.w2h40", "Buf.poly.w2h120", "Buf.poly.w8h1", "Buf.poly.w8h3", "Buf.poly.w8h10", "Buf.poly.w8h40", "Buf.poly.w8h120", "Buf.poly.w32h1", "Buf.poly.w32h3", "Buf.poly.w32h10", "Buf.poly.w32h40", "Buf.poly.w32h120", "Buf.poly.w96h1", "Buf.poly.w96h3", "Buf.poly.w96h10", "Buf.poly.w96h40", "Buf.poly.w96h120", "Buf.poly.w200h1", "Buf.poly.w200h3", "Buf.poly.w200h10", "Buf.poly.w200h40", "Buf.poly.w200h120", "Buf.poly.slant.w32h1", "Buf.poly.slant.w32h3", "Buf.poly.slant.w32h10", "Buf.poly.slant.w32h40", "Buf.poly.slant.w200h1", "Buf.poly.slant.w200h3", "Buf.poly.slant.w200h10", "Buf.poly.slant.w200h40", "Dc.poly.w8h3", "Dc.poly.w8h10", "Dc.poly.w8h120", "Dc.poly.w96h3", "Dc.poly.w96h10", "Dc.poly.w96h120", "Dc.poly.w200h3", "Dc.poly.w200h10", "Dc.poly.w200h120", "Buf.poly.v3", "Buf.poly.v5", "Buf.poly.v8", "Buf.poly.v12", "Buf.poly.out.left", "Buf.poly.out.right", "Buf.poly.out.top", "Buf.poly.out.beyond", "Dc.poly.farX440", "Dc.poly.farX700", "Dc.poly.farX1000", "Dc.poly.farX1400", "Dc.poly.farX3000", "Dc.drawText.num.MILD.1", "Dc.drawText.num.MILD.2", "Dc.drawText.num.MILD.4", "Dc.drawText.num.MILD.6", "Dc.drawText.num.MEDIUM.1", "Dc.drawText.num.MEDIUM.2", "Dc.drawText.num.MEDIUM.4", "Dc.drawText.num.MEDIUM.6", "Dc.drawText.num.HOT.1", "Dc.drawText.num.HOT.2", "Dc.drawText.num.HOT.4", "Dc.drawText.num.HOT.6", "Dc.drawText.num.THAI_HOT.1", "Dc.drawText.num.THAI_HOT.2", "Dc.drawText.num.THAI_HOT.4", "Dc.drawText.num.THAI_HOT.6", "Buf.drawText.dst32", "Buf.drawText.dst96", "Buf.drawText.dst233", "Buf.clear.dst32", "Buf.clear.dst96", "Buf.clear.dst233", "Dc.drawBitmap2.atlasW8", "Dc.drawBitmap2.atlasW16", "Dc.drawBitmap2.atlasW32", "Dc.drawBitmap2.atlasW64", "Dc.drawBitmap2.atlasW128", "Dc.drawBitmap2.atlasW256", "Dc.drawBitmap2.atlasH4", "Dc.drawBitmap2.atlasH16", "Dc.drawBitmap2.atlasH64", "Dc.drawBitmap2.atlasH104", "Dc.drawBitmap.wideX300", "Dc.drawBitmap.wideX420", "Dc.drawBitmap.wideX460", "Dc.rect.w1h1", "Dc.rect.w1h8", "Dc.rect.w1h32", "Dc.rect.w1h128", "Dc.rect.w1h466", "Dc.rect.w8h1", "Dc.rect.w8h8", "Dc.rect.w8h32", "Dc.rect.w8h128", "Dc.rect.w8h466", "Dc.rect.w32h1", "Dc.rect.w32h8", "Dc.rect.w32h32", "Dc.rect.w32h128", "Dc.rect.w32h466", "Dc.rect.w128h1", "Dc.rect.w128h8", "Dc.rect.w128h32", "Dc.rect.w128h128", "Dc.rect.w128h466", "Dc.rect.w466h1", "Dc.rect.w466h8", "Dc.rect.w466h32", "Dc.rect.w466h128", "Dc.rect.w466h466", "Buf.rect.w2h1", "Buf.rect.w2h32", "Buf.rect.w2h200", "Buf.rect.w32h1", "Buf.rect.w32h32", "Buf.rect.w32h200", "Buf.rect.w200h1", "Buf.rect.w200h32", "Buf.rect.w200h200", "Dc.line.h8", "Dc.line.v8", "Dc.line.d8", "Dc.line.h64", "Dc.line.v64", "Dc.line.d64", "Dc.line.h200", "Dc.line.v200", "Dc.line.d200", "Dc.line.h440", "Dc.line.v440", "Dc.line.d440", "Dc.line.d200pen3", "Dc.line.d200pen8", "Dc.line.d64aa", "Dc.line.d440aa", "Buf.line.h8", "Buf.line.v8", "Buf.line.d8", "Buf.line.h200", "Buf.line.v200", "Buf.line.d200", "Dc.circle.fill.r2", "Dc.circle.fill.r8", "Dc.circle.fill.r32", "Dc.circle.fill.r100", "Dc.circle.fill.r230", "Buf.circle.fill.r8", "Buf.circle.fill.r32", "Buf.circle.fill.r100", "Dc.circle.draw.r8", "Dc.circle.draw.r32", "Dc.circle.draw.r100", "Dc.circle.draw.r230", "Dc.ellipse.fill.a8b8", "Dc.ellipse.fill.a8b200", "Dc.ellipse.fill.a200b8", "Dc.ellipse.fill.a200b200", "Dc.roundRect.fill.w32h8", "Dc.roundRect.fill.w32h120", "Dc.roundRect.fill.w200h8", "Dc.roundRect.fill.w200h120", "Dc.roundRect.fill.w466h8", "Dc.roundRect.fill.w466h120", "Dc.rect.draw.w32h8", "Dc.rect.draw.w32h466", "Dc.rect.draw.w466h8", "Dc.rect.draw.w466h466", "Dc.arc.r32span45", "Dc.arc.r32span180", "Dc.arc.r32span359", "Dc.arc.r150span45", "Dc.arc.r150span180", "Dc.arc.r150span359", "Dc.arc.r230span45", "Dc.arc.r230span180", "Dc.arc.r230span359", "Dc.text.small.len1", "Dc.text.small.len4", "Dc.text.small.len12", "Dc.text.small.len30", "Dc.text.XTINY", "Dc.text.TINY", "Dc.text.SMALL", "Dc.text.MEDIUM", "Dc.text.LARGE", "Dc.text.y10", "Dc.text.y233", "Dc.text.y420", "Dc.drawScaledBitmap.w16h16", "Dc.drawScaledBitmap.w64h64", "Dc.drawScaledBitmap.w200h200", "Dc.drawScaledBitmap.w466h466", "Dc.drawScaledBitmap.w400h16", "Dc.drawScaledBitmap.w16h400", "Dc.texture.w16h16", "Dc.texture.w16h128", "Dc.texture.w16h466", "Dc.texture.w128h16", "Dc.texture.w128h128", "Dc.texture.w128h466", "Dc.texture.w466h16", "Dc.texture.w466h128", "Dc.texture.w466h466", "Dc.blendAdditive.w16h16", "Dc.blendAdditive.w128h128", "Dc.blendAdditive.w466h466", "Dc.blendAdditive.w466h16", "Dc.blendAdditive.w16h466", "Buf.colour.none.rect.w32h32", "Buf.colour.none.rect.w200h200", "Buf.colour.none.poly.quad", "Buf.colour.none.poly.w96h40", "Buf.colour.none.line.d200", "Buf.colour.none.text", "Buf.colour.whiteOnBlack.rect.w32h32", "Buf.colour.whiteOnBlack.rect.w200h200", "Buf.colour.whiteOnBlack.poly.quad", "Buf.colour.whiteOnBlack.poly.w96h40", "Buf.colour.whiteOnBlack.line.d200", "Buf.colour.whiteOnBlack.text", "Buf.colour.orangeOnBlack.rect.w32h32", "Buf.colour.orangeOnBlack.rect.w200h200", "Buf.colour.orangeOnBlack.poly.quad", "Buf.colour.orangeOnBlack.poly.w96h40", "Buf.colour.orangeOnBlack.line.d200", "Buf.colour.orangeOnBlack.text", "Buf.colour.orangeOnClear.rect.w32h32", "Buf.colour.orangeOnClear.rect.w200h200", "Buf.colour.orangeOnClear.poly.quad", "Buf.colour.orangeOnClear.poly.w96h40", "Buf.colour.orangeOnClear.line.d200", "Buf.colour.orangeOnClear.text", "Buf.colour.whiteOnClear.rect.w32h32", "Buf.colour.whiteOnClear.rect.w200h200", "Buf.colour.whiteOnClear.poly.quad", "Buf.colour.whiteOnClear.poly.w96h40", "Buf.colour.whiteOnClear.line.d200", "Buf.colour.whiteOnClear.text", "Buf.colour.none.dst32.rect16", "Buf.colour.orangeOnClear.dst32.rect16", "Buf.colour.none.dst64.rect16", "Buf.colour.orangeOnClear.dst64.rect16", "Buf.colour.none.dst96.rect16", "Buf.colour.orangeOnClear.dst96.rect16", "Buf.colour.none.dst233.rect16", "Buf.colour.orangeOnClear.dst233.rect16", "Dc.colour.orangeOnBlack.rect.w128h128", "Dc.colour.orangeOnBlack.poly.w96h40", "Dc.colour.orangeOnBlack.line.d200", "Dc.colour.orangeOnClear.rect.w128h128", "Dc.colour.orangeOnClear.poly.w96h40", "Dc.colour.orangeOnClear.line.d200", "Dc.gradient.bands16h", "Dc.gradient.bands16v", "Dc.gradient.bands64h", "Dc.gradient.lines466h", "Dc.gradient.texture1x64", "Dc.gradient.texture64x1", "Dc.gradient.texture1x64.circle", "Dc.gradient.scaled1x64", "Dc.gradient.scaled64x1", "Dc.pattern.tile8.rect64", "Dc.pattern.tile8.rect466", "Dc.pattern.tile32.rect64", "Dc.pattern.tile32.rect466", "Dc.pattern.tile128.rect64", "Dc.pattern.tile128.rect466", "Dc.pattern.circle.r32", "Dc.pattern.circle.r100", "Dc.pattern.circle.r230", "Buf.pattern.rect200", "Dc.font.Tiles16.row1", "Dc.font.Tiles16.row8", "Dc.font.Tiles16.row29", "Dc.font.Tiles16.row29.checker", "Dc.font.Tiles16.col29", "Dc.font.Tiles16.grid29", "Dc.font.Tiles16.grid29.mixed", "Dc.font.Tiles8.row1", "Dc.font.Tiles8.row8", "Dc.font.Tiles8.row58", "Dc.font.Tiles8.row58.checker", "Dc.font.Tiles8.col58", "Dc.font.Tiles8.grid58", "Dc.font.Tiles8.grid58.mixed", "Buf.font.Tiles16.grid14", "Dc.text.small.lines8", "Dc.baked.full156.blit", "Dc.baked.full156.scaled466", "Dc.baked.full233.blit", "Dc.baked.full233.scaled466", "Dc.baked.full311.blit", "Dc.baked.full311.scaled466", "Dc.baked.pal16x233.blit", "Dc.baked.pal16x233.scaled466", "Dc.baked.pal16x466.blit", "Dc.baked.pal16x466.scaled466", "Dc.palette.cycle2.233", "Dc.palette.cycle4.233", "Dc.palette.cycle16.233", "Dc.palette.cycle64.233", "Dc.walls.slice2.h60", "Dc.walls.slice2.h233", "Dc.walls.slice2.h466", "Dc.walls.slice4.h60", "Dc.walls.slice4.h233", "Dc.walls.slice4.h466", "Dc.walls.slice8.h60", "Dc.walls.slice8.h233", "Dc.walls.slice8.h466", "Dc.walls.slice16.h60", "Dc.walls.slice16.h233", "Dc.walls.slice16.h466", "Dc.polyPts.v4.r20.literal", "Dc.polyPts.v4.r20.prebuilt", "Dc.polyPts.v4.r230.literal", "Dc.polyPts.v4.r230.prebuilt", "Dc.polyPts.v16.r20.literal", "Dc.polyPts.v16.r20.prebuilt", "Dc.polyPts.v16.r230.literal", "Dc.polyPts.v16.r230.prebuilt", "Dc.polyPts.v64.r20.literal", "Dc.polyPts.v64.r20.prebuilt", "Dc.polyPts.v64.r230.literal", "Dc.polyPts.v64.r230.prebuilt", "Dc.polyPts.twoQuads.separate", "Dc.polyPts.twoQuads.merged", "Dc.aa.poly4.r20.off", "Dc.aa.poly4.r20.on", "Dc.aa.poly4.r80.off", "Dc.aa.poly4.r80.on", "Dc.aa.poly4.r230.off", "Dc.aa.poly4.r230.on", "Dc.aa.circle.r20.off", "Dc.aa.circle.r20.on", "Dc.aa.circle.r80.off", "Dc.aa.circle.r80.on", "Dc.aa.circle.r230.off", "Dc.aa.circle.r230.on", "Dc.batch.rects40.colours1", "Buf.batch.rects40.colours1", "Dc.batch.rects40.colours4", "Buf.batch.rects40.colours4", "Dc.batch.rects40.colours40", "Buf.batch.rects40.colours40", "Dc.font.Tiles16.grid29.fill10.clear", "Dc.font.Tiles16.grid29.fill10.opaque", "Dc.font.Tiles16.grid29.fill50.clear", "Dc.font.Tiles16.grid29.fill50.opaque", "Dc.text.small.spaces30", "Dc.blendMode.blend.rect466", "Dc.blendMode.noBlend.rect466", "Dc.blendMode.blend.poly230", "Dc.blendMode.noBlend.poly230", "Dc.blendMode.blend.circle230", "Dc.blendMode.noBlend.circle230", "Dc.drawOffsetBitmap.atlas16", "Dc.drawOffsetBitmap.buf16", "Dc.stroke.texture.lineD200pen8", "Dc.stroke.texture.circleR100pen8", "Dc.stroke.colour.circleR100pen8", "Dc.drawBitmap2.scale2.point", "Dc.drawBitmap2.scale2.bilinear", "Dc.drawBitmap2.scale6.point", "Dc.drawBitmap2.scale6.bilinear", "Dc.drawBitmap2.rotPoint", "Dc.drawBitmap2.tintScaled6", "Dc.vector.radial.s24", "Dc.vector.angled.s24", "Dc.vector.straight.s24", "Dc.vector.radial.s48", "Dc.vector.angled.s48", "Dc.vector.straight.s48", "Graphics.getVectorFont", "Dc.getTextDimensions", "Graphics.fitTextToArea", "Dc.roundRect.draw.w32h8", "Dc.ellipse.draw.a16b4", "Dc.roundRect.draw.w466h466", "Dc.ellipse.draw.a233b233", "Dc.offPoly.floor.inside.plain", "Dc.offPoly.floor.inside.aa", "Dc.offPoly.floor.justOff.plain", "Dc.offPoly.floor.justOff.aa", "Dc.offPoly.floor.farOffX.plain", "Dc.offPoly.floor.farOffX.aa", "Dc.offPoly.floor.farOffXY.plain", "Dc.offPoly.floor.farOffXY.aa", "Dc.offPoly.floor.clipped.plain", "Dc.offPoly.floor.clipped.aa", "Dc.offPoly.floor.clamped.plain", "Dc.offPoly.floor.clamped.aa", "Dc.offPoly.wall.inside.plain", "Dc.offPoly.wall.inside.aa", "Dc.offPoly.wall.justOff.plain", "Dc.offPoly.wall.justOff.aa", "Dc.offPoly.wall.farOffX.plain", "Dc.offPoly.wall.farOffX.aa", "Dc.offPoly.wall.farOffXY.plain", "Dc.offPoly.wall.farOffXY.aa", "Dc.offPoly.wall.clipped.plain", "Dc.offPoly.wall.clipped.aa", "Dc.offPoly.wall.clamped.plain", "Dc.offPoly.wall.clamped.aa", "Dc.clearClip", "Dc.strip8x200.noClip", "Dc.strip8x200.setClipWhole", "Dc.strip8x200.setClipCut40", "Dc.strip8x200.setClipCut40.clearClip", "Dc.clear.clip16", "Dc.statusBar466x80.full", "Dc.statusBar466x80.depth4", "bc.callArgs4", "bc.callArgs8", "bc.callArgs18", "bc.pass18.args", "bc.pass18.fields", "bc.pass18.array", "bc.readLocal", "bc.readField", "bc.toNumber.number", "Dc.argb.setColor.rect466", "Dc.argb.setFill.rect466", "Dc.argb.opaque.rect466", "Dc.argb.a128.scaled4to466", "Dc.argb.a128.bitmap2.4to466", "Dc.argb.a128.texture466", "Dc.argb.a255.scaled4to466", "Dc.argb.a255.bitmap2.4to466", "Dc.argb.a255.texture466", "surfaceKinds", "bitmapFormats", "paletteOps", "loadBig", "reload", "gcPauses", "gcObjects", "memSizes", "memArrays", "memory", "fonts", "timerResolution", "device", "sensors", "tones", "vibrate", "backlight", "storageBig", "langEdges", "timer50", "timer10", "timerOneShot", "timerUnderLoad", "timerWork30", "timerWork70", "lanternClip", "lanternFills", "lanternOne", "updateLatency", "chainedFrames", "cadence", "bareFrames", "harvest", "timersUnderLoad", "timersMany", "oneShotAfterFrame", "chainedFramesBusy10", "chainedFramesBusy30", "chainedFramesDrawing80", "chainedFramesBitmaps20", "chainedFramesDrawing", "sensorListener", "sensorListenerFast", "sensorListenerTwice", "audioEffect", "audioMusic", "playSlowdown", "spriteLoad", "frameBank", "surfaceGrid", "stripGrid", "followGrid", "formatGrid", "xformGrid", "sortGrid", "aa-vs-plain", "alpha", "texture-anchor", "bitmap2", "blend", "fonts", "shapes", "clip-and-justify"];
+    var mIdx2 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374, 375, 376, 377, 378, 379, 380, 381, 382, 383, 384, 385, 386, 387, 388, 389, 390, 391, 392, 393, 394, 395, 396, 397, 398, 399, 400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417, 418, 419, 420, 421, 422, 423, 424, 425, 426, 427, 428, 429, 430, 431, 432, 433, 434, 435, 436, 437, 438, 439, 440, 441, 442, 443, 444, 445, 446, 447, 448, 449, 450, 451, 452, 453, 454, 455, 456, 457, 458, 459, 460, 461, 462, 463, 464, 465, 466, 467, 468, 469, 470, 471, 472, 473, 474, 475, 476, 477, 478, 479, 480, 481, 482, 483, 484, 485, 486, 487, 488, 489, 490, 491, 492, 493, 494, 495, 496, 497, 498, 499, 500, 501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511, 512, 513, 514, 515, 516, 517, 518, 519, 520, 521, 522, 523, 524, 525, 526, 527, 528, 529, 530, 531, 532, 533, 534, 535, 536, 537, 538, 539, 540, 541, 542, 543, 544, 545, 546, 547, 548, 549, 550, 551, 552, 553, 554, 555, 556, 557, 558, 559, 560, 561, 562, 563, 564, 565, 566, 567, 568, 569, 570, 571, 572, 573, 574, 575, 576, 577, 578, 579, 580, 581, 582, 583, 584, 585, 586, 587, 588, 589, 590, 591, 592, 593, 594, 595, 596, 597, 598, 599, 600, 601, 602, 603, 604, 605, 606, 607, 608, 609, 610, 611, 612, 613, 614, 615, 616, 617, 618, 619, 620, 621, 622, 623, 624, 625, 626, 627, 628, 629, 630, 631, 632, 633, 634, 635, 636, 637, 638, 639, 640, 641, 642, 643, 644, 645, 646, 647, 648, 649, 650, 651, 652, 653, 654, 655, 656, 657, 658, 659, 660, 661, 662, 663, 664, 665, 666, 667, 668, 669, 670, 671, 672, 673, 674, 675, 676, 677, 678, 679, 680, 681, 682, 683, 684, 685, 686, 687, 688, 689, 690, 691, 692, 693, 694, 695, 696, 697, 698, 699, 700, 701, 702, 703, 704, 705, 706, 707, 708, 709, 710, 711, 712, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 0, 1, 2, 3, 4, 5, 6, 7];
+    var mTimeouts = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4000, 4000, 3000, 5000, 5000, 6000, 20000, 20000, 20000, 4000, 4000, 120000, 30000, 40000, 20000, 15000, 10000, 6000, 8000, 10000, 6000, 6000, 6000, 4000, 2000, 5000, 12000, 20000, 30000, 60000, 990000, 1020000, 382000, 468000, 66000, 86000, 0, 0, 0, 0, 0, 0, 0, 0];
     var mStep = -1;      // index into the step list; -1 = not started
     var mDone = false;
     var mStarted = false;
@@ -883,6 +883,14 @@ class ProbeView extends WatchUi.View {
         mL.add(method(:l702));
         mL.add(method(:l703));
         mL.add(method(:l704));
+        mL.add(method(:l705));
+        mL.add(method(:l706));
+        mL.add(method(:l707));
+        mL.add(method(:l708));
+        mL.add(method(:l709));
+        mL.add(method(:l710));
+        mL.add(method(:l711));
+        mL.add(method(:l712));
         mQ.add(method(:q0));
         mQ.add(method(:q1));
         mQ.add(method(:q2));
@@ -4772,6 +4780,182 @@ class ProbeView extends WatchUi.View {
     }
 
     function l165(dc as Dc) {
+        var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); } var q = p.reverse(); var b = Graphics.createBufferedBitmap({ :width => 64, :height => 64, :palette => p }).get(); var u = 0;
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 405) {
+            k++;
+            b.setPalette((u & 1) == 0 ? p : q); u++;
+            b.setPalette((u & 1) == 0 ? p : q); u++;
+            b.setPalette((u & 1) == 0 ? p : q); u++;
+            b.setPalette((u & 1) == 0 ? p : q); u++;
+            b.setPalette((u & 1) == 0 ? p : q); u++;
+            b.setPalette((u & 1) == 0 ? p : q); u++;
+            b.setPalette((u & 1) == 0 ? p : q); u++;
+            b.setPalette((u & 1) == 0 ? p : q); u++;
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l166(dc as Dc) {
+        var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); } var o = null;
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 833) {
+            k++;
+            o = p.slice(0, 16);
+            o = p.slice(0, 16);
+            o = p.slice(0, 16);
+            o = p.slice(0, 16);
+            o = p.slice(0, 16);
+            o = p.slice(0, 16);
+            o = p.slice(0, 16);
+            o = p.slice(0, 16);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l167(dc as Dc) {
+        var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); } p = p.slice(0, 16); var o = null;
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l168(dc as Dc) {
+        var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); } p = p.slice(0, 16); var o = null;
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 681) {
+            k++;
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l169(dc as Dc) {
+        var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); } var o = null;
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 833) {
+            k++;
+            o = p.slice(0, 256);
+            o = p.slice(0, 256);
+            o = p.slice(0, 256);
+            o = p.slice(0, 256);
+            o = p.slice(0, 256);
+            o = p.slice(0, 256);
+            o = p.slice(0, 256);
+            o = p.slice(0, 256);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l170(dc as Dc) {
+        var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); } p = p.slice(0, 256); var o = null;
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            o = p.reverse();
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l171(dc as Dc) {
+        var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); } p = p.slice(0, 256); var o = null;
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 681) {
+            k++;
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            o = []; o.addAll(p);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l172(dc as Dc) {
+        var p = []; for (var i = 0; i < 256; i++) { p.add(i * 0x010101); } p = p.slice(0, 8); var o = null;
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 16) {
+            k++;
+            o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }
+            o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }
+            o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }
+            o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }
+            o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }
+            o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }
+            o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }
+            o = []; for (var i = 0; i < 32; i++) { o.addAll(p); }
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l173(dc as Dc) {
         var h = new Cryptography.Hash({ :algorithm => Cryptography.HASH_SHA256 }); var b = new [1024]b;
         var n = 0;
         var t0 = System.getTimer();
@@ -4793,7 +4977,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l166(dc as Dc) {
+    function l174(dc as Dc) {
         var h = new Cryptography.Hash({ :algorithm => Cryptography.HASH_SHA256 }); var b = new [8192]b;
         var n = 0;
         var t0 = System.getTimer();
@@ -4815,7 +4999,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l167(dc as Dc) {
+    function l175(dc as Dc) {
         var h = new Cryptography.HashBasedMessageAuthenticationCode({ :algorithm => Cryptography.HASH_SHA256, :key => new [32]b }); var b = new [1024]b;
         var n = 0;
         var t0 = System.getTimer();
@@ -4837,7 +5021,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l168(dc as Dc) {
+    function l176(dc as Dc) {
         var h = new Cryptography.HashBasedMessageAuthenticationCode({ :algorithm => Cryptography.HASH_SHA256, :key => new [32]b }); var b = new [8192]b;
         var n = 0;
         var t0 = System.getTimer();
@@ -4859,7 +5043,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l169(dc as Dc) {
+    function l177(dc as Dc) {
         var c = new Cryptography.Cipher({ :algorithm => Cryptography.CIPHER_AES256, :mode => Cryptography.MODE_CBC, :key => new [32]b, :iv => new [16]b }); var b = new [1024]b; var o = b;
         var n = 0;
         var t0 = System.getTimer();
@@ -4881,7 +5065,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l170(dc as Dc) {
+    function l178(dc as Dc) {
         var c = new Cryptography.Cipher({ :algorithm => Cryptography.CIPHER_AES256, :mode => Cryptography.MODE_CBC, :key => new [32]b, :iv => new [16]b }); var b = new [8192]b; var o = b;
         var n = 0;
         var t0 = System.getTimer();
@@ -4903,7 +5087,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l171(dc as Dc) {
+    function l179(dc as Dc) {
         var f = new Math.FirFilter({ :coefficients => [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.3], :gain => 1.0 }); var d = new [64]; for (var i = 0; i < 64; i++) { d[i] = i % 7; } var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -4925,7 +5109,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l172(dc as Dc) {
+    function l180(dc as Dc) {
         var f = new Math.FirFilter({ :coefficients => [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.3], :gain => 1.0 }); var d = new [256]; for (var i = 0; i < 256; i++) { d[i] = i % 7; } var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -4947,7 +5131,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l173(dc as Dc) {
+    function l181(dc as Dc) {
         var c = [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.3]; var d = new [71]; for (var i = 0; i < 71; i++) { d[i] = i % 7; } var o = new [64]; var j = 0; var m = 0; var acc = 0.0;
         var n = 0;
         var t0 = System.getTimer();
@@ -4969,7 +5153,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l174(dc as Dc) {
+    function l182(dc as Dc) {
         var c = [0.5, -0.25, 0.75]; var f = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -4991,7 +5175,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l175(dc as Dc) {
+    function l183(dc as Dc) {
         var f = new Math.IirFilter({ :coefficients_a => [1.0, -0.5, 0.1], :coefficients_b => [0.2, 0.3, 0.1], :gain => 1.0 }); var d = new [64]; for (var i = 0; i < 64; i++) { d[i] = i % 7; } var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -5013,7 +5197,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l176(dc as Dc) {
+    function l184(dc as Dc) {
         var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -5035,7 +5219,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l177(dc as Dc) {
+    function l185(dc as Dc) {
         var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -5057,7 +5241,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l178(dc as Dc) {
+    function l186(dc as Dc) {
         var k1 = new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1 }); var k2 = new Cryptography.KeyPair({ :algorithm => Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1 }); var g = null; var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -5079,7 +5263,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l179(dc as Dc) {
+    function l187(dc as Dc) {
         var q = null; var t = "https://example-server.test/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";
         var n = 0;
         var t0 = System.getTimer();
@@ -5101,7 +5285,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l180(dc as Dc) {
+    function l188(dc as Dc) {
         var q = null; var t = "https://example-server.test/pair#k=0123456789abcdef&s=0123456789abcdef0123456789abcdef0123456789a";
         var n = 0;
         var t0 = System.getTimer();
@@ -5123,7 +5307,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l181(dc as Dc) {
+    function l189(dc as Dc) {
         var u = 0;
         var n = 0;
         var t0 = System.getTimer();
@@ -5145,7 +5329,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l182(dc as Dc) {
+    function l190(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5160,7 +5344,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l183(dc as Dc) {
+    function l191(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5182,7 +5366,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l184(dc as Dc) {
+    function l192(dc as Dc) {
         var bm = WatchUi.loadResource(Rez.Drawables.Scene2);
         var n = 0;
         var t0 = System.getTimer();
@@ -5197,7 +5381,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l185(dc as Dc) {
+    function l193(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5212,7 +5396,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l186(dc as Dc) {
+    function l194(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5227,7 +5411,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l187(dc as Dc) {
+    function l195(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5242,7 +5426,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l188(dc as Dc) {
+    function l196(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5257,7 +5441,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l189(dc as Dc) {
+    function l197(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -5279,7 +5463,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l190(dc as Dc) {
+    function l198(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -5294,7 +5478,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l191(dc as Dc) {
+    function l199(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -5316,7 +5500,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l192(dc as Dc) {
+    function l200(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -5338,7 +5522,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l193(dc as Dc) {
+    function l201(dc as Dc) {
         dc.setFill(mTexOff);
         var n = 0;
         var t0 = System.getTimer();
@@ -5360,7 +5544,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l194(dc as Dc) {
+    function l202(dc as Dc) {
         dc.setFill(mTex8);
         var n = 0;
         var t0 = System.getTimer();
@@ -5382,7 +5566,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l195(dc as Dc) {
+    function l203(dc as Dc) {
         dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
         var n = 0;
         var t0 = System.getTimer();
@@ -5404,7 +5588,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l196(dc as Dc) {
+    function l204(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear();
         var n = 0;
         var t0 = System.getTimer();
@@ -5426,7 +5610,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l197(dc as Dc) {
+    function l205(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear();
         var n = 0;
         var t0 = System.getTimer();
@@ -5448,7 +5632,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l198(dc as Dc) {
+    function l206(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear();
         var n = 0;
         var t0 = System.getTimer();
@@ -5470,7 +5654,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l199(dc as Dc) {
+    function l207(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear(); for (var i = 0; i < 16; i++) { for (var j = 0; j < 16; j++) { bd.setColor((i * 16 + j) * 0x010307, -1); bd.fillRectangle(i * 8, j * 8, 8, 8); } }
         var n = 0;
         var t0 = System.getTimer();
@@ -5492,7 +5676,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l200(dc as Dc) {
+    function l208(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 180, :height => 180 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear();
         var n = 0;
         var t0 = System.getTimer();
@@ -5514,7 +5698,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l201(dc as Dc) {
+    function l209(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 256, :height => 16 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear();
         var n = 0;
         var t0 = System.getTimer();
@@ -5536,7 +5720,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l202(dc as Dc) {
+    function l210(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 16, :height => 256 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear();
         var n = 0;
         var t0 = System.getTimer();
@@ -5558,7 +5742,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l203(dc as Dc) {
+    function l211(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5580,7 +5764,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l204(dc as Dc) {
+    function l212(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear();
         var n = 0;
         var t0 = System.getTimer();
@@ -5602,7 +5786,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l205(dc as Dc) {
+    function l213(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear(); var o = { :bitmapX => 16, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 };
         var n = 0;
         var t0 = System.getTimer();
@@ -5624,7 +5808,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l206(dc as Dc) {
+    function l214(dc as Dc) {
         var bm = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get(); var bd = bm.getDc(); bd.setColor(0x204060, 0x204060); bd.clear(); dc.setFill(new Graphics.BitmapTexture({ :bitmap => bm }));
         var n = 0;
         var t0 = System.getTimer();
@@ -5646,7 +5830,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l207(dc as Dc) {
+    function l215(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5668,7 +5852,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l208(dc as Dc) {
+    function l216(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5690,7 +5874,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l209(dc as Dc) {
+    function l217(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5712,7 +5896,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l210(dc as Dc) {
+    function l218(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5734,7 +5918,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l211(dc as Dc) {
+    function l219(dc as Dc) {
         dc.setFill(Graphics.createColor(128, 0, 255, 0));
         var n = 0;
         var t0 = System.getTimer();
@@ -5756,7 +5940,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l212(dc as Dc) {
+    function l220(dc as Dc) {
         dc.setFill(Graphics.createColor(128, 0, 255, 0));
         var n = 0;
         var t0 = System.getTimer();
@@ -5778,7 +5962,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l213(dc as Dc) {
+    function l221(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5800,7 +5984,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l214(dc as Dc) {
+    function l222(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5822,7 +6006,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l215(dc as Dc) {
+    function l223(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5844,7 +6028,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l216(dc as Dc) {
+    function l224(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5866,7 +6050,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l217(dc as Dc) {
+    function l225(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5888,7 +6072,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l218(dc as Dc) {
+    function l226(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5910,7 +6094,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l219(dc as Dc) {
+    function l227(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -5932,7 +6116,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l220(dc as Dc) {
+    function l228(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -5954,7 +6138,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l221(dc as Dc) {
+    function l229(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 64, :height => 64 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -5976,7 +6160,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l222(dc as Dc) {
+    function l230(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -5998,7 +6182,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l223(dc as Dc) {
+    function l231(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6020,7 +6204,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l224(dc as Dc) {
+    function l232(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 180, :height => 180 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6042,7 +6226,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l225(dc as Dc) {
+    function l233(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6064,7 +6248,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l226(dc as Dc) {
+    function l234(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 280, :height => 280 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6086,7 +6270,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l227(dc as Dc) {
+    function l235(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6108,7 +6292,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l228(dc as Dc) {
+    function l236(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6130,7 +6314,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l229(dc as Dc) {
+    function l237(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6152,7 +6336,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l230(dc as Dc) {
+    function l238(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6174,7 +6358,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l231(dc as Dc) {
+    function l239(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6196,7 +6380,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l232(dc as Dc) {
+    function l240(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6218,7 +6402,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l233(dc as Dc) {
+    function l241(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); var pts = [[148, 116], [116, 148], [84, 116], [116, 84]];
         var n = 0;
         var t0 = System.getTimer();
@@ -6240,7 +6424,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l234(dc as Dc) {
+    function l242(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); var pts = [[148, 116], [116, 84], [84, 116], [116, 148]];
         var n = 0;
         var t0 = System.getTimer();
@@ -6262,7 +6446,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l235(dc as Dc) {
+    function l243(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6284,7 +6468,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l236(dc as Dc) {
+    function l244(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get().getDc();
         var n = 0;
         var t0 = System.getTimer();
@@ -6306,7 +6490,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l237(dc as Dc) {
+    function l245(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
@@ -6328,183 +6512,183 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l238(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 340) {
-            k++;
-            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
-            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
-            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
-            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
-            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
-            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
-            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
-            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l239(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 340) {
-            k++;
-            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
-            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
-            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
-            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
-            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
-            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
-            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
-            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l240(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc();
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 681) {
-            k++;
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l241(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc();
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 749) {
-            k++;
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l242(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc();
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 681) {
-            k++;
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l243(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 681) {
-            k++;
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            bd.fillRectangle(2, 2, 10, 10);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l244(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 749) {
-            k++;
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            bd.fillCircle(8, 8, 5);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l245(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 681) {
-            k++;
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            bd.drawLine(2, 2, 12, 9);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l246(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 340) {
+            k++;
+            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
+            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
+            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
+            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
+            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
+            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
+            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
+            dc.fillPolygon([[420, 420], [466, 420], [466, 466], [420, 466]]);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l247(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 340) {
+            k++;
+            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
+            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
+            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
+            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
+            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
+            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
+            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
+            dc.fillPolygon([[210, 210], [256, 210], [256, 256], [210, 256]]);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l248(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc();
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 681) {
+            k++;
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l249(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc();
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 749) {
+            k++;
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l250(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc();
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 681) {
+            k++;
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l251(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 681) {
+            k++;
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            bd.fillRectangle(2, 2, 10, 10);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l252(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 749) {
+            k++;
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            bd.fillCircle(8, 8, 5);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l253(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 681) {
+            k++;
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            bd.drawLine(2, 2, 12, 9);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l254(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -6526,7 +6710,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l247(dc as Dc) {
+    function l255(dc as Dc) {
         var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6548,7 +6732,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l248(dc as Dc) {
+    function l256(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6570,7 +6754,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l249(dc as Dc) {
+    function l257(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6586,7 +6770,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l250(dc as Dc) {
+    function l258(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6608,7 +6792,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l251(dc as Dc) {
+    function l259(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6630,7 +6814,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l252(dc as Dc) {
+    function l260(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6646,7 +6830,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l253(dc as Dc) {
+    function l261(dc as Dc) {
         mBigDc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -6661,7 +6845,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l254(dc as Dc) {
+    function l262(dc as Dc) {
         var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6676,7 +6860,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l255(dc as Dc) {
+    function l263(dc as Dc) {
         var a = 0;
         var n = 0;
         var t0 = System.getTimer();
@@ -6698,7 +6882,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l256(dc as Dc) {
+    function l264(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6720,7 +6904,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l257(dc as Dc) {
+    function l265(dc as Dc) {
         var o = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6742,7 +6926,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l258(dc as Dc) {
+    function l266(dc as Dc) {
         var info = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6757,7 +6941,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l259(dc as Dc) {
+    function l267(dc as Dc) {
         var info = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6772,7 +6956,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l260(dc as Dc) {
+    function l268(dc as Dc) {
         var info = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6788,7 +6972,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l261(dc as Dc) {
+    function l269(dc as Dc) {
         var info = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6804,7 +6988,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l262(dc as Dc) {
+    function l270(dc as Dc) {
         var info = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6819,7 +7003,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l263(dc as Dc) {
+    function l271(dc as Dc) {
         var info = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6835,7 +7019,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l264(dc as Dc) {
+    function l272(dc as Dc) {
         var info = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6851,7 +7035,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l265(dc as Dc) {
+    function l273(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6866,7 +7050,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l266(dc as Dc) {
+    function l274(dc as Dc) {
         var arr = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
         var n = 0;
         var t0 = System.getTimer();
@@ -6881,7 +7065,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l267(dc as Dc) {
+    function l275(dc as Dc) {
         var info = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -6896,7 +7080,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l268(dc as Dc) {
+    function l276(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6918,7 +7102,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l269(dc as Dc) {
+    function l277(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -6933,7 +7117,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l270(dc as Dc) {
+    function l278(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [18, 16], [18, 17], [16, 17]];
         var n = 0;
         var t0 = System.getTimer();
@@ -6955,7 +7139,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l271(dc as Dc) {
+    function l279(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [18, 16], [18, 19], [16, 19]];
         var n = 0;
         var t0 = System.getTimer();
@@ -6977,7 +7161,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l272(dc as Dc) {
+    function l280(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [18, 16], [18, 26], [16, 26]];
         var n = 0;
         var t0 = System.getTimer();
@@ -6999,7 +7183,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l273(dc as Dc) {
+    function l281(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [18, 16], [18, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7021,7 +7205,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l274(dc as Dc) {
+    function l282(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [18, 16], [18, 136], [16, 136]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7043,7 +7227,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l275(dc as Dc) {
+    function l283(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [24, 16], [24, 17], [16, 17]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7065,7 +7249,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l276(dc as Dc) {
+    function l284(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [24, 16], [24, 19], [16, 19]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7087,7 +7271,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l277(dc as Dc) {
+    function l285(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [24, 16], [24, 26], [16, 26]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7109,7 +7293,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l278(dc as Dc) {
+    function l286(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [24, 16], [24, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7131,7 +7315,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l279(dc as Dc) {
+    function l287(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [24, 16], [24, 136], [16, 136]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7153,7 +7337,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l280(dc as Dc) {
+    function l288(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 16], [48, 17], [16, 17]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7175,7 +7359,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l281(dc as Dc) {
+    function l289(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 16], [48, 19], [16, 19]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7197,7 +7381,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l282(dc as Dc) {
+    function l290(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 16], [48, 26], [16, 26]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7219,7 +7403,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l283(dc as Dc) {
+    function l291(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 16], [48, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7241,7 +7425,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l284(dc as Dc) {
+    function l292(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 16], [48, 136], [16, 136]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7263,7 +7447,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l285(dc as Dc) {
+    function l293(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [112, 16], [112, 17], [16, 17]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7285,7 +7469,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l286(dc as Dc) {
+    function l294(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [112, 16], [112, 19], [16, 19]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7307,7 +7491,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l287(dc as Dc) {
+    function l295(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [112, 16], [112, 26], [16, 26]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7329,7 +7513,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l288(dc as Dc) {
+    function l296(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7351,7 +7535,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l289(dc as Dc) {
+    function l297(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [112, 16], [112, 136], [16, 136]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7373,7 +7557,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l290(dc as Dc) {
+    function l298(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 16], [216, 17], [16, 17]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7395,7 +7579,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l291(dc as Dc) {
+    function l299(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 16], [216, 19], [16, 19]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7417,7 +7601,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l292(dc as Dc) {
+    function l300(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 16], [216, 26], [16, 26]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7439,7 +7623,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l293(dc as Dc) {
+    function l301(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 16], [216, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7461,7 +7645,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l294(dc as Dc) {
+    function l302(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 16], [216, 136], [16, 136]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7483,7 +7667,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l295(dc as Dc) {
+    function l303(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 27], [48, 28], [16, 17]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7505,7 +7689,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l296(dc as Dc) {
+    function l304(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 27], [48, 30], [16, 19]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7527,7 +7711,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l297(dc as Dc) {
+    function l305(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 27], [48, 37], [16, 26]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7549,7 +7733,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l298(dc as Dc) {
+    function l306(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [48, 27], [48, 67], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7571,7 +7755,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l299(dc as Dc) {
+    function l307(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 83], [216, 84], [16, 17]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7593,7 +7777,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l300(dc as Dc) {
+    function l308(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 83], [216, 86], [16, 19]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7615,7 +7799,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l301(dc as Dc) {
+    function l309(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 83], [216, 93], [16, 26]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7637,7 +7821,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l302(dc as Dc) {
+    function l310(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[16, 16], [216, 83], [216, 123], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7659,7 +7843,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l303(dc as Dc) {
+    function l311(dc as Dc) {
          var pts = [[133, 133], [141, 133], [141, 136], [133, 136]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7681,7 +7865,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l304(dc as Dc) {
+    function l312(dc as Dc) {
          var pts = [[133, 133], [141, 133], [141, 143], [133, 143]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7703,7 +7887,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l305(dc as Dc) {
+    function l313(dc as Dc) {
          var pts = [[133, 133], [141, 133], [141, 253], [133, 253]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7725,7 +7909,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l306(dc as Dc) {
+    function l314(dc as Dc) {
          var pts = [[133, 133], [229, 133], [229, 136], [133, 136]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7747,7 +7931,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l307(dc as Dc) {
+    function l315(dc as Dc) {
          var pts = [[133, 133], [229, 133], [229, 143], [133, 143]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7769,7 +7953,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l308(dc as Dc) {
+    function l316(dc as Dc) {
          var pts = [[133, 133], [229, 133], [229, 253], [133, 253]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7791,7 +7975,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l309(dc as Dc) {
+    function l317(dc as Dc) {
          var pts = [[133, 133], [333, 133], [333, 136], [133, 136]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7813,7 +7997,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l310(dc as Dc) {
+    function l318(dc as Dc) {
          var pts = [[133, 133], [333, 133], [333, 143], [133, 143]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7835,7 +8019,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l311(dc as Dc) {
+    function l319(dc as Dc) {
          var pts = [[133, 133], [333, 133], [333, 253], [133, 253]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7857,7 +8041,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l312(dc as Dc) {
+    function l320(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[146, 116], [101, 142], [101, 90]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7879,7 +8063,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l313(dc as Dc) {
+    function l321(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[146, 116], [125, 145], [92, 134], [92, 98], [125, 87]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7901,7 +8085,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l314(dc as Dc) {
+    function l322(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[146, 116], [137, 137], [116, 146], [95, 137], [86, 116], [95, 95], [116, 86], [137, 95]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7923,7 +8107,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l315(dc as Dc) {
+    function l323(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[146, 116], [142, 131], [131, 142], [116, 146], [101, 142], [90, 131], [86, 116], [90, 101], [101, 90], [116, 86], [131, 90], [142, 101]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7945,7 +8129,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l316(dc as Dc) {
+    function l324(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[-48, 100], [48, 100], [48, 110], [-48, 110]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7967,7 +8151,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l317(dc as Dc) {
+    function l325(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[185, 100], [281, 100], [281, 110], [185, 110]];
         var n = 0;
         var t0 = System.getTimer();
@@ -7989,7 +8173,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l318(dc as Dc) {
+    function l326(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[60, -5], [156, -5], [156, 5], [60, 5]];
         var n = 0;
         var t0 = System.getTimer();
@@ -8011,7 +8195,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l319(dc as Dc) {
+    function l327(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[300, 100], [396, 100], [396, 110], [300, 110]];
         var n = 0;
         var t0 = System.getTimer();
@@ -8033,7 +8217,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l320(dc as Dc) {
+    function l328(dc as Dc) {
          var pts = [[200, 200], [440, 240], [480, 400], [220, 420]];
         var n = 0;
         var t0 = System.getTimer();
@@ -8055,7 +8239,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l321(dc as Dc) {
+    function l329(dc as Dc) {
          var pts = [[200, 200], [700, 240], [740, 400], [220, 420]];
         var n = 0;
         var t0 = System.getTimer();
@@ -8077,7 +8261,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l322(dc as Dc) {
+    function l330(dc as Dc) {
          var pts = [[200, 200], [1000, 240], [1040, 400], [220, 420]];
         var n = 0;
         var t0 = System.getTimer();
@@ -8099,7 +8283,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l323(dc as Dc) {
+    function l331(dc as Dc) {
          var pts = [[200, 200], [1400, 240], [1440, 400], [220, 420]];
         var n = 0;
         var t0 = System.getTimer();
@@ -8121,7 +8305,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l324(dc as Dc) {
+    function l332(dc as Dc) {
          var pts = [[200, 200], [3000, 240], [3040, 400], [220, 420]];
         var n = 0;
         var t0 = System.getTimer();
@@ -8143,182 +8327,6 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l325(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 624) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l326(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 624) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l327(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l328(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l329(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 624) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l330(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 624) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l331(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l332(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l333(dc as Dc) {
         
         var n = 0;
@@ -8327,14 +8335,14 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 624) {
             k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1", Graphics.TEXT_JUSTIFY_CENTER);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8349,14 +8357,14 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 624) {
             k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "12", Graphics.TEXT_JUSTIFY_CENTER);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8371,14 +8379,14 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 623) {
             k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "1234", Graphics.TEXT_JUSTIFY_CENTER);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8393,14 +8401,14 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 623) {
             k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MILD, "123456", Graphics.TEXT_JUSTIFY_CENTER);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8415,6 +8423,182 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 624) {
             k++;
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l338(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 624) {
+            k++;
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l339(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 623) {
+            k++;
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l340(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 623) {
+            k++;
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_MEDIUM, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l341(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 624) {
+            k++;
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l342(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 624) {
+            k++;
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "12", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l343(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 623) {
+            k++;
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l344(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 623) {
+            k++;
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 8;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l345(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 624) {
+            k++;
             dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
             dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
             dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1", Graphics.TEXT_JUSTIFY_CENTER);
@@ -8429,7 +8613,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l338(dc as Dc) {
+    function l346(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -8451,180 +8635,22 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l339(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l340(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l341(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l342(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l343(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 623) {
-            k++;
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 8;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l344(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.clear();
-            bd.clear();
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l345(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.clear();
-            bd.clear();
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l346(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.clear();
-            bd.clear();
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l347(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 299) {
+        while (t1 - t0 < DUR && k < 623) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "1234", Graphics.TEXT_JUSTIFY_CENTER);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8637,16 +8663,16 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 299) {
+        while (t1 - t0 < DUR && k < 623) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 100, Graphics.FONT_NUMBER_THAI_HOT, "123456", Graphics.TEXT_JUSTIFY_CENTER);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8654,21 +8680,21 @@ class ProbeView extends WatchUi.View {
     }
 
     function l349(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 299) {
+        while (t1 - t0 < DUR && k < 623) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8676,21 +8702,21 @@ class ProbeView extends WatchUi.View {
     }
 
     function l350(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 299) {
+        while (t1 - t0 < DUR && k < 623) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8698,21 +8724,21 @@ class ProbeView extends WatchUi.View {
     }
 
     function l351(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 299) {
+        while (t1 - t0 < DUR && k < 623) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
             n += 8;
             t1 = System.getTimer();
         }
@@ -8720,66 +8746,48 @@ class ProbeView extends WatchUi.View {
     }
 
     function l352(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 299) {
+        while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
-            n += 8;
+            bd.clear();
+            bd.clear();
+            n += 2;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
     }
 
     function l353(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 299) {
+        while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
-            n += 8;
+            bd.clear();
+            bd.clear();
+            n += 2;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
     }
 
     function l354(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 299) {
+        while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
-            n += 8;
+            bd.clear();
+            bd.clear();
+            n += 2;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -8793,14 +8801,14 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 16 });
             n += 8;
             t1 = System.getTimer();
         }
@@ -8815,14 +8823,14 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
-            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 16, :bitmapHeight => 16 });
             n += 8;
             t1 = System.getTimer();
         }
@@ -8835,16 +8843,16 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 748) {
+        while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.drawBitmap(300, 100, mWide);
-            dc.drawBitmap(300, 100, mWide);
-            dc.drawBitmap(300, 100, mWide);
-            dc.drawBitmap(300, 100, mWide);
-            dc.drawBitmap(300, 100, mWide);
-            dc.drawBitmap(300, 100, mWide);
-            dc.drawBitmap(300, 100, mWide);
-            dc.drawBitmap(300, 100, mWide);
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
             n += 8;
             t1 = System.getTimer();
         }
@@ -8857,16 +8865,16 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 748) {
+        while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.drawBitmap(420, 100, mWide);
-            dc.drawBitmap(420, 100, mWide);
-            dc.drawBitmap(420, 100, mWide);
-            dc.drawBitmap(420, 100, mWide);
-            dc.drawBitmap(420, 100, mWide);
-            dc.drawBitmap(420, 100, mWide);
-            dc.drawBitmap(420, 100, mWide);
-            dc.drawBitmap(420, 100, mWide);
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 64, :bitmapHeight => 16 });
             n += 8;
             t1 = System.getTimer();
         }
@@ -8879,16 +8887,16 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 748) {
+        while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.drawBitmap(460, 100, mWide);
-            dc.drawBitmap(460, 100, mWide);
-            dc.drawBitmap(460, 100, mWide);
-            dc.drawBitmap(460, 100, mWide);
-            dc.drawBitmap(460, 100, mWide);
-            dc.drawBitmap(460, 100, mWide);
-            dc.drawBitmap(460, 100, mWide);
-            dc.drawBitmap(460, 100, mWide);
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 128, :bitmapHeight => 16 });
             n += 8;
             t1 = System.getTimer();
         }
@@ -8901,11 +8909,17 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.fillRectangle(0, 0, 1, 1);
-            dc.fillRectangle(0, 0, 1, 1);
-            n += 2;
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 256, :bitmapHeight => 16 });
+            n += 8;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -8917,11 +8931,17 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.fillRectangle(0, 0, 1, 8);
-            dc.fillRectangle(0, 0, 1, 8);
-            n += 2;
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 4 });
+            n += 8;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -8933,11 +8953,17 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.fillRectangle(0, 0, 1, 32);
-            dc.fillRectangle(0, 0, 1, 32);
-            n += 2;
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 16 });
+            n += 8;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -8949,11 +8975,17 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.fillRectangle(0, 0, 1, 128);
-            dc.fillRectangle(0, 0, 1, 128);
-            n += 2;
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 64 });
+            n += 8;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -8965,11 +8997,17 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 299) {
             k++;
-            dc.fillRectangle(0, 0, 1, 466);
-            dc.fillRectangle(0, 0, 1, 466);
-            n += 2;
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            dc.drawBitmap2(100, 100, mAtlas, { :bitmapX => 0, :bitmapY => 0, :bitmapWidth => 32, :bitmapHeight => 104 });
+            n += 8;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -8981,11 +9019,17 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 748) {
             k++;
-            dc.fillRectangle(0, 0, 8, 1);
-            dc.fillRectangle(0, 0, 8, 1);
-            n += 2;
+            dc.drawBitmap(300, 100, mWide);
+            dc.drawBitmap(300, 100, mWide);
+            dc.drawBitmap(300, 100, mWide);
+            dc.drawBitmap(300, 100, mWide);
+            dc.drawBitmap(300, 100, mWide);
+            dc.drawBitmap(300, 100, mWide);
+            dc.drawBitmap(300, 100, mWide);
+            dc.drawBitmap(300, 100, mWide);
+            n += 8;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -8997,11 +9041,17 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 748) {
             k++;
-            dc.fillRectangle(0, 0, 8, 8);
-            dc.fillRectangle(0, 0, 8, 8);
-            n += 2;
+            dc.drawBitmap(420, 100, mWide);
+            dc.drawBitmap(420, 100, mWide);
+            dc.drawBitmap(420, 100, mWide);
+            dc.drawBitmap(420, 100, mWide);
+            dc.drawBitmap(420, 100, mWide);
+            dc.drawBitmap(420, 100, mWide);
+            dc.drawBitmap(420, 100, mWide);
+            dc.drawBitmap(420, 100, mWide);
+            n += 8;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -9013,11 +9063,17 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 748) {
             k++;
-            dc.fillRectangle(0, 0, 8, 32);
-            dc.fillRectangle(0, 0, 8, 32);
-            n += 2;
+            dc.drawBitmap(460, 100, mWide);
+            dc.drawBitmap(460, 100, mWide);
+            dc.drawBitmap(460, 100, mWide);
+            dc.drawBitmap(460, 100, mWide);
+            dc.drawBitmap(460, 100, mWide);
+            dc.drawBitmap(460, 100, mWide);
+            dc.drawBitmap(460, 100, mWide);
+            dc.drawBitmap(460, 100, mWide);
+            n += 8;
             t1 = System.getTimer();
         }
         return [n, t1 - t0];
@@ -9031,8 +9087,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 8, 128);
-            dc.fillRectangle(0, 0, 8, 128);
+            dc.fillRectangle(0, 0, 1, 1);
+            dc.fillRectangle(0, 0, 1, 1);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9047,8 +9103,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 8, 466);
-            dc.fillRectangle(0, 0, 8, 466);
+            dc.fillRectangle(0, 0, 1, 8);
+            dc.fillRectangle(0, 0, 1, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9063,8 +9119,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 32, 1);
-            dc.fillRectangle(0, 0, 32, 1);
+            dc.fillRectangle(0, 0, 1, 32);
+            dc.fillRectangle(0, 0, 1, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9079,8 +9135,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 32, 8);
-            dc.fillRectangle(0, 0, 32, 8);
+            dc.fillRectangle(0, 0, 1, 128);
+            dc.fillRectangle(0, 0, 1, 128);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9095,8 +9151,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 32, 32);
-            dc.fillRectangle(0, 0, 32, 32);
+            dc.fillRectangle(0, 0, 1, 466);
+            dc.fillRectangle(0, 0, 1, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9111,8 +9167,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 32, 128);
-            dc.fillRectangle(0, 0, 32, 128);
+            dc.fillRectangle(0, 0, 8, 1);
+            dc.fillRectangle(0, 0, 8, 1);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9127,8 +9183,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 32, 466);
-            dc.fillRectangle(0, 0, 32, 466);
+            dc.fillRectangle(0, 0, 8, 8);
+            dc.fillRectangle(0, 0, 8, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9143,8 +9199,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 128, 1);
-            dc.fillRectangle(0, 0, 128, 1);
+            dc.fillRectangle(0, 0, 8, 32);
+            dc.fillRectangle(0, 0, 8, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9159,8 +9215,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 128, 8);
-            dc.fillRectangle(0, 0, 128, 8);
+            dc.fillRectangle(0, 0, 8, 128);
+            dc.fillRectangle(0, 0, 8, 128);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9175,8 +9231,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 128, 32);
-            dc.fillRectangle(0, 0, 128, 32);
+            dc.fillRectangle(0, 0, 8, 466);
+            dc.fillRectangle(0, 0, 8, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9191,8 +9247,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 128, 128);
-            dc.fillRectangle(0, 0, 128, 128);
+            dc.fillRectangle(0, 0, 32, 1);
+            dc.fillRectangle(0, 0, 32, 1);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9207,8 +9263,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 128, 466);
-            dc.fillRectangle(0, 0, 128, 466);
+            dc.fillRectangle(0, 0, 32, 8);
+            dc.fillRectangle(0, 0, 32, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9223,8 +9279,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 466, 1);
-            dc.fillRectangle(0, 0, 466, 1);
+            dc.fillRectangle(0, 0, 32, 32);
+            dc.fillRectangle(0, 0, 32, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9239,8 +9295,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 466, 8);
-            dc.fillRectangle(0, 0, 466, 8);
+            dc.fillRectangle(0, 0, 32, 128);
+            dc.fillRectangle(0, 0, 32, 128);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9255,8 +9311,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 466, 32);
-            dc.fillRectangle(0, 0, 466, 32);
+            dc.fillRectangle(0, 0, 32, 466);
+            dc.fillRectangle(0, 0, 32, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9271,8 +9327,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 466, 128);
-            dc.fillRectangle(0, 0, 466, 128);
+            dc.fillRectangle(0, 0, 128, 1);
+            dc.fillRectangle(0, 0, 128, 1);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9287,8 +9343,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 466, 466);
-            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 128, 8);
+            dc.fillRectangle(0, 0, 128, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9296,15 +9352,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l385(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 2, 1);
-            bd.fillRectangle(16, 16, 2, 1);
+            dc.fillRectangle(0, 0, 128, 32);
+            dc.fillRectangle(0, 0, 128, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9312,15 +9368,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l386(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 2, 32);
-            bd.fillRectangle(16, 16, 2, 32);
+            dc.fillRectangle(0, 0, 128, 128);
+            dc.fillRectangle(0, 0, 128, 128);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9328,15 +9384,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l387(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 2, 200);
-            bd.fillRectangle(16, 16, 2, 200);
+            dc.fillRectangle(0, 0, 128, 466);
+            dc.fillRectangle(0, 0, 128, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9344,15 +9400,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l388(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 32, 1);
-            bd.fillRectangle(16, 16, 32, 1);
+            dc.fillRectangle(0, 0, 466, 1);
+            dc.fillRectangle(0, 0, 466, 1);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9360,15 +9416,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l389(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 32, 32);
-            bd.fillRectangle(16, 16, 32, 32);
+            dc.fillRectangle(0, 0, 466, 8);
+            dc.fillRectangle(0, 0, 466, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9376,15 +9432,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l390(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 32, 200);
-            bd.fillRectangle(16, 16, 32, 200);
+            dc.fillRectangle(0, 0, 466, 32);
+            dc.fillRectangle(0, 0, 466, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9392,15 +9448,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l391(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 200, 1);
-            bd.fillRectangle(16, 16, 200, 1);
+            dc.fillRectangle(0, 0, 466, 128);
+            dc.fillRectangle(0, 0, 466, 128);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9408,15 +9464,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l392(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 200, 32);
-            bd.fillRectangle(16, 16, 200, 32);
+            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 466, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9431,8 +9487,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillRectangle(16, 16, 200, 200);
-            bd.fillRectangle(16, 16, 200, 200);
+            bd.fillRectangle(16, 16, 2, 1);
+            bd.fillRectangle(16, 16, 2, 1);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9440,15 +9496,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l394(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(10, 233, 18, 233);
-            dc.drawLine(10, 233, 18, 233);
+            bd.fillRectangle(16, 16, 2, 32);
+            bd.fillRectangle(16, 16, 2, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9456,15 +9512,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l395(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(233, 10, 233, 18);
-            dc.drawLine(233, 10, 233, 18);
+            bd.fillRectangle(16, 16, 2, 200);
+            bd.fillRectangle(16, 16, 2, 200);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9472,15 +9528,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l396(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(10, 10, 16, 16);
-            dc.drawLine(10, 10, 16, 16);
+            bd.fillRectangle(16, 16, 32, 1);
+            bd.fillRectangle(16, 16, 32, 1);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9488,15 +9544,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l397(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(10, 233, 74, 233);
-            dc.drawLine(10, 233, 74, 233);
+            bd.fillRectangle(16, 16, 32, 32);
+            bd.fillRectangle(16, 16, 32, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9504,15 +9560,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l398(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(233, 10, 233, 74);
-            dc.drawLine(233, 10, 233, 74);
+            bd.fillRectangle(16, 16, 32, 200);
+            bd.fillRectangle(16, 16, 32, 200);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9520,15 +9576,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l399(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(10, 10, 55, 55);
-            dc.drawLine(10, 10, 55, 55);
+            bd.fillRectangle(16, 16, 200, 1);
+            bd.fillRectangle(16, 16, 200, 1);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9536,15 +9592,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l400(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(10, 233, 210, 233);
-            dc.drawLine(10, 233, 210, 233);
+            bd.fillRectangle(16, 16, 200, 32);
+            bd.fillRectangle(16, 16, 200, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9552,15 +9608,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l401(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(233, 10, 233, 210);
-            dc.drawLine(233, 10, 233, 210);
+            bd.fillRectangle(16, 16, 200, 200);
+            bd.fillRectangle(16, 16, 200, 200);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9575,8 +9631,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(10, 10, 150, 150);
-            dc.drawLine(10, 10, 150, 150);
+            dc.drawLine(10, 233, 18, 233);
+            dc.drawLine(10, 233, 18, 233);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9591,8 +9647,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawLine(10, 233, 450, 233);
-            dc.drawLine(10, 233, 450, 233);
+            dc.drawLine(233, 10, 233, 18);
+            dc.drawLine(233, 10, 233, 18);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9607,6 +9663,134 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
+            dc.drawLine(10, 10, 16, 16);
+            dc.drawLine(10, 10, 16, 16);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l405(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawLine(10, 233, 74, 233);
+            dc.drawLine(10, 233, 74, 233);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l406(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawLine(233, 10, 233, 74);
+            dc.drawLine(233, 10, 233, 74);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l407(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawLine(10, 10, 55, 55);
+            dc.drawLine(10, 10, 55, 55);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l408(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawLine(10, 233, 210, 233);
+            dc.drawLine(10, 233, 210, 233);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l409(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawLine(233, 10, 233, 210);
+            dc.drawLine(233, 10, 233, 210);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l410(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawLine(10, 10, 150, 150);
+            dc.drawLine(10, 10, 150, 150);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l411(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawLine(10, 233, 450, 233);
+            dc.drawLine(10, 233, 450, 233);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l412(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
             dc.drawLine(233, 10, 233, 450);
             dc.drawLine(233, 10, 233, 450);
             n += 2;
@@ -9615,7 +9799,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l405(dc as Dc) {
+    function l413(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -9631,7 +9815,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l406(dc as Dc) {
+    function l414(dc as Dc) {
         dc.setPenWidth(3);
         var n = 0;
         var t0 = System.getTimer();
@@ -9647,7 +9831,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l407(dc as Dc) {
+    function l415(dc as Dc) {
         dc.setPenWidth(8);
         var n = 0;
         var t0 = System.getTimer();
@@ -9663,144 +9847,16 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l408(dc as Dc) {
-        dc.setAntiAlias(true);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawLine(10, 10, 55, 55);
-            dc.drawLine(10, 10, 55, 55);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l409(dc as Dc) {
-        dc.setAntiAlias(true);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawLine(10, 10, 318, 318);
-            dc.drawLine(10, 10, 318, 318);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l410(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawLine(2, 20, 10, 20);
-            bd.drawLine(2, 20, 10, 20);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l411(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawLine(20, 2, 20, 10);
-            bd.drawLine(20, 2, 20, 10);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l412(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawLine(2, 2, 8, 8);
-            bd.drawLine(2, 2, 8, 8);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l413(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawLine(2, 20, 202, 20);
-            bd.drawLine(2, 20, 202, 20);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l414(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawLine(20, 2, 20, 202);
-            bd.drawLine(20, 2, 20, 202);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l415(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawLine(2, 2, 142, 142);
-            bd.drawLine(2, 2, 142, 142);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l416(dc as Dc) {
-        
+        dc.setAntiAlias(true);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillCircle(233, 233, 2);
-            dc.fillCircle(233, 233, 2);
+            dc.drawLine(10, 10, 55, 55);
+            dc.drawLine(10, 10, 55, 55);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9808,15 +9864,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l417(dc as Dc) {
-        
+        dc.setAntiAlias(true);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillCircle(233, 233, 8);
-            dc.fillCircle(233, 233, 8);
+            dc.drawLine(10, 10, 318, 318);
+            dc.drawLine(10, 10, 318, 318);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9824,15 +9880,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l418(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillCircle(233, 233, 32);
-            dc.fillCircle(233, 233, 32);
+            bd.drawLine(2, 20, 10, 20);
+            bd.drawLine(2, 20, 10, 20);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9840,15 +9896,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l419(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillCircle(233, 233, 100);
-            dc.fillCircle(233, 233, 100);
+            bd.drawLine(20, 2, 20, 10);
+            bd.drawLine(20, 2, 20, 10);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9856,15 +9912,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l420(dc as Dc) {
-        
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillCircle(233, 233, 230);
-            dc.fillCircle(233, 233, 230);
+            bd.drawLine(2, 2, 8, 8);
+            bd.drawLine(2, 2, 8, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9879,8 +9935,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillCircle(116, 116, 8);
-            bd.fillCircle(116, 116, 8);
+            bd.drawLine(2, 20, 202, 20);
+            bd.drawLine(2, 20, 202, 20);
             n += 2;
             t1 = System.getTimer();
         }
@@ -9895,6 +9951,134 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
+            bd.drawLine(20, 2, 20, 202);
+            bd.drawLine(20, 2, 20, 202);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l423(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.drawLine(2, 2, 142, 142);
+            bd.drawLine(2, 2, 142, 142);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l424(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 2);
+            dc.fillCircle(233, 233, 2);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l425(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 8);
+            dc.fillCircle(233, 233, 8);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l426(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 32);
+            dc.fillCircle(233, 233, 32);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l427(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 100);
+            dc.fillCircle(233, 233, 100);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l428(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 230);
+            dc.fillCircle(233, 233, 230);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l429(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillCircle(116, 116, 8);
+            bd.fillCircle(116, 116, 8);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l430(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
             bd.fillCircle(116, 116, 32);
             bd.fillCircle(116, 116, 32);
             n += 2;
@@ -9903,7 +10087,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l423(dc as Dc) {
+    function l431(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
@@ -9919,134 +10103,6 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l424(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawCircle(233, 233, 8);
-            dc.drawCircle(233, 233, 8);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l425(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawCircle(233, 233, 32);
-            dc.drawCircle(233, 233, 32);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l426(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawCircle(233, 233, 100);
-            dc.drawCircle(233, 233, 100);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l427(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawCircle(233, 233, 230);
-            dc.drawCircle(233, 233, 230);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l428(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillEllipse(233, 233, 8, 8);
-            dc.fillEllipse(233, 233, 8, 8);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l429(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillEllipse(233, 233, 8, 200);
-            dc.fillEllipse(233, 233, 8, 200);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l430(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillEllipse(233, 233, 200, 8);
-            dc.fillEllipse(233, 233, 200, 8);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l431(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillEllipse(233, 233, 200, 200);
-            dc.fillEllipse(233, 233, 200, 200);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l432(dc as Dc) {
         
         var n = 0;
@@ -10055,8 +10111,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRoundedRectangle(0, 100, 32, 8, 4);
-            dc.fillRoundedRectangle(0, 100, 32, 8, 4);
+            dc.drawCircle(233, 233, 8);
+            dc.drawCircle(233, 233, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10071,8 +10127,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRoundedRectangle(0, 100, 32, 120, 8);
-            dc.fillRoundedRectangle(0, 100, 32, 120, 8);
+            dc.drawCircle(233, 233, 32);
+            dc.drawCircle(233, 233, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10087,8 +10143,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRoundedRectangle(0, 100, 200, 8, 4);
-            dc.fillRoundedRectangle(0, 100, 200, 8, 4);
+            dc.drawCircle(233, 233, 100);
+            dc.drawCircle(233, 233, 100);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10103,8 +10159,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRoundedRectangle(0, 100, 200, 120, 8);
-            dc.fillRoundedRectangle(0, 100, 200, 120, 8);
+            dc.drawCircle(233, 233, 230);
+            dc.drawCircle(233, 233, 230);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10119,8 +10175,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRoundedRectangle(0, 100, 466, 8, 4);
-            dc.fillRoundedRectangle(0, 100, 466, 8, 4);
+            dc.fillEllipse(233, 233, 8, 8);
+            dc.fillEllipse(233, 233, 8, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10135,8 +10191,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRoundedRectangle(0, 100, 466, 120, 8);
-            dc.fillRoundedRectangle(0, 100, 466, 120, 8);
+            dc.fillEllipse(233, 233, 8, 200);
+            dc.fillEllipse(233, 233, 8, 200);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10151,8 +10207,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawRectangle(0, 0, 32, 8);
-            dc.drawRectangle(0, 0, 32, 8);
+            dc.fillEllipse(233, 233, 200, 8);
+            dc.fillEllipse(233, 233, 200, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10167,8 +10223,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawRectangle(0, 0, 32, 466);
-            dc.drawRectangle(0, 0, 32, 466);
+            dc.fillEllipse(233, 233, 200, 200);
+            dc.fillEllipse(233, 233, 200, 200);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10183,8 +10239,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawRectangle(0, 0, 466, 8);
-            dc.drawRectangle(0, 0, 466, 8);
+            dc.fillRoundedRectangle(0, 100, 32, 8, 4);
+            dc.fillRoundedRectangle(0, 100, 32, 8, 4);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10199,8 +10255,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawRectangle(0, 0, 466, 466);
-            dc.drawRectangle(0, 0, 466, 466);
+            dc.fillRoundedRectangle(0, 100, 32, 120, 8);
+            dc.fillRoundedRectangle(0, 100, 32, 120, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10208,15 +10264,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l442(dc as Dc) {
-        dc.setPenWidth(4);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
-            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
+            dc.fillRoundedRectangle(0, 100, 200, 8, 4);
+            dc.fillRoundedRectangle(0, 100, 200, 8, 4);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10224,15 +10280,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l443(dc as Dc) {
-        dc.setPenWidth(4);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
-            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
+            dc.fillRoundedRectangle(0, 100, 200, 120, 8);
+            dc.fillRoundedRectangle(0, 100, 200, 120, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10240,15 +10296,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l444(dc as Dc) {
-        dc.setPenWidth(4);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
-            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
+            dc.fillRoundedRectangle(0, 100, 466, 8, 4);
+            dc.fillRoundedRectangle(0, 100, 466, 8, 4);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10256,15 +10312,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l445(dc as Dc) {
-        dc.setPenWidth(4);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
-            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
+            dc.fillRoundedRectangle(0, 100, 466, 120, 8);
+            dc.fillRoundedRectangle(0, 100, 466, 120, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10272,15 +10328,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l446(dc as Dc) {
-        dc.setPenWidth(4);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
-            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
+            dc.drawRectangle(0, 0, 32, 8);
+            dc.drawRectangle(0, 0, 32, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10288,15 +10344,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l447(dc as Dc) {
-        dc.setPenWidth(4);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
-            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
+            dc.drawRectangle(0, 0, 32, 466);
+            dc.drawRectangle(0, 0, 32, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10304,15 +10360,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l448(dc as Dc) {
-        dc.setPenWidth(4);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
-            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
+            dc.drawRectangle(0, 0, 466, 8);
+            dc.drawRectangle(0, 0, 466, 8);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10320,15 +10376,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l449(dc as Dc) {
-        dc.setPenWidth(4);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
-            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
+            dc.drawRectangle(0, 0, 466, 466);
+            dc.drawRectangle(0, 0, 466, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10343,8 +10399,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
-            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
+            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
+            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10352,15 +10408,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l451(dc as Dc) {
-        
+        dc.setPenWidth(4);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(10, 233, Graphics.FONT_SMALL, "W", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(10, 233, Graphics.FONT_SMALL, "W", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
+            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10368,15 +10424,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l452(dc as Dc) {
-        
+        dc.setPenWidth(4);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(10, 233, Graphics.FONT_SMALL, "Wxyz", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(10, 233, Graphics.FONT_SMALL, "Wxyz", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
+            dc.drawArc(233, 233, 32, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10384,15 +10440,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l453(dc as Dc) {
-        
+        dc.setPenWidth(4);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(10, 233, Graphics.FONT_SMALL, "Score 12345!", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(10, 233, Graphics.FONT_SMALL, "Score 12345!", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
+            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10400,15 +10456,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l454(dc as Dc) {
-        
+        dc.setPenWidth(4);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(10, 233, Graphics.FONT_SMALL, "The quick brown fox jumps over", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(10, 233, Graphics.FONT_SMALL, "The quick brown fox jumps over", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
+            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10416,15 +10472,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l455(dc as Dc) {
-        
+        dc.setPenWidth(4);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(233, 200, Graphics.FONT_XTINY, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 200, Graphics.FONT_XTINY, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
+            dc.drawArc(233, 233, 150, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10432,15 +10488,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l456(dc as Dc) {
-        
+        dc.setPenWidth(4);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(233, 200, Graphics.FONT_TINY, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 200, Graphics.FONT_TINY, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
+            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 45);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10448,15 +10504,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l457(dc as Dc) {
-        
+        dc.setPenWidth(4);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(233, 200, Graphics.FONT_SMALL, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 200, Graphics.FONT_SMALL, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
+            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 180);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10464,15 +10520,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l458(dc as Dc) {
-        
+        dc.setPenWidth(4);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(233, 200, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 200, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
+            dc.drawArc(233, 233, 230, Graphics.ARC_COUNTER_CLOCKWISE, 0, 359);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10487,8 +10543,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(233, 200, Graphics.FONT_LARGE, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 200, Graphics.FONT_LARGE, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(10, 233, Graphics.FONT_SMALL, "W", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(10, 233, Graphics.FONT_SMALL, "W", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10503,8 +10559,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(233, 10, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 10, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(10, 233, Graphics.FONT_SMALL, "Wxyz", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(10, 233, Graphics.FONT_SMALL, "Wxyz", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10519,8 +10575,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(233, 233, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 233, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(10, 233, Graphics.FONT_SMALL, "Score 12345!", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(10, 233, Graphics.FONT_SMALL, "Score 12345!", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10535,8 +10591,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(233, 420, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(233, 420, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(10, 233, Graphics.FONT_SMALL, "The quick brown fox jumps over", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(10, 233, Graphics.FONT_SMALL, "The quick brown fox jumps over", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10551,8 +10607,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawScaledBitmap(0, 0, 16, 16, mOpaque);
-            dc.drawScaledBitmap(0, 0, 16, 16, mOpaque);
+            dc.drawText(233, 200, Graphics.FONT_XTINY, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 200, Graphics.FONT_XTINY, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10567,8 +10623,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawScaledBitmap(0, 0, 64, 64, mOpaque);
-            dc.drawScaledBitmap(0, 0, 64, 64, mOpaque);
+            dc.drawText(233, 200, Graphics.FONT_TINY, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 200, Graphics.FONT_TINY, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10583,8 +10639,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawScaledBitmap(0, 0, 200, 200, mOpaque);
-            dc.drawScaledBitmap(0, 0, 200, 200, mOpaque);
+            dc.drawText(233, 200, Graphics.FONT_SMALL, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 200, Graphics.FONT_SMALL, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10599,8 +10655,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawScaledBitmap(0, 0, 466, 466, mOpaque);
-            dc.drawScaledBitmap(0, 0, 466, 466, mOpaque);
+            dc.drawText(233, 200, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 200, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10615,6 +10671,134 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
+            dc.drawText(233, 200, Graphics.FONT_LARGE, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 200, Graphics.FONT_LARGE, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l468(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(233, 10, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 10, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l469(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(233, 233, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 233, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l470(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(233, 420, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(233, 420, Graphics.FONT_MEDIUM, "Score 99", Graphics.TEXT_JUSTIFY_CENTER);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l471(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 16, 16, mOpaque);
+            dc.drawScaledBitmap(0, 0, 16, 16, mOpaque);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l472(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 64, 64, mOpaque);
+            dc.drawScaledBitmap(0, 0, 64, 64, mOpaque);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l473(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 200, 200, mOpaque);
+            dc.drawScaledBitmap(0, 0, 200, 200, mOpaque);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l474(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 466, 466, mOpaque);
+            dc.drawScaledBitmap(0, 0, 466, 466, mOpaque);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l475(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
             dc.drawScaledBitmap(0, 0, 400, 16, mOpaque);
             dc.drawScaledBitmap(0, 0, 400, 16, mOpaque);
             n += 2;
@@ -10623,7 +10807,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l468(dc as Dc) {
+    function l476(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -10639,134 +10823,6 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l469(dc as Dc) {
-        dc.setFill(mTex);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 16, 16);
-            dc.fillRectangle(0, 0, 16, 16);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l470(dc as Dc) {
-        dc.setFill(mTex);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 16, 128);
-            dc.fillRectangle(0, 0, 16, 128);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l471(dc as Dc) {
-        dc.setFill(mTex);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 16, 466);
-            dc.fillRectangle(0, 0, 16, 466);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l472(dc as Dc) {
-        dc.setFill(mTex);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 128, 16);
-            dc.fillRectangle(0, 0, 128, 16);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l473(dc as Dc) {
-        dc.setFill(mTex);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 128, 128);
-            dc.fillRectangle(0, 0, 128, 128);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l474(dc as Dc) {
-        dc.setFill(mTex);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 128, 466);
-            dc.fillRectangle(0, 0, 128, 466);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l475(dc as Dc) {
-        dc.setFill(mTex);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 466, 16);
-            dc.fillRectangle(0, 0, 466, 16);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l476(dc as Dc) {
-        dc.setFill(mTex);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 466, 128);
-            dc.fillRectangle(0, 0, 466, 128);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l477(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
@@ -10775,8 +10831,8 @@ class ProbeView extends WatchUi.View {
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 466, 466);
-            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 16, 16);
+            dc.fillRectangle(0, 0, 16, 16);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10784,15 +10840,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l478(dc as Dc) {
-        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
+        dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 16, 16);
-            dc.fillRectangle(0, 0, 16, 16);
+            dc.fillRectangle(0, 0, 16, 128);
+            dc.fillRectangle(0, 0, 16, 128);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10800,15 +10856,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l479(dc as Dc) {
-        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
+        dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 128, 128);
-            dc.fillRectangle(0, 0, 128, 128);
+            dc.fillRectangle(0, 0, 16, 466);
+            dc.fillRectangle(0, 0, 16, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10816,15 +10872,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l480(dc as Dc) {
-        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
+        dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 466, 466);
-            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 128, 16);
+            dc.fillRectangle(0, 0, 128, 16);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10832,15 +10888,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l481(dc as Dc) {
-        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
+        dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 466, 16);
-            dc.fillRectangle(0, 0, 466, 16);
+            dc.fillRectangle(0, 0, 128, 128);
+            dc.fillRectangle(0, 0, 128, 128);
             n += 2;
             t1 = System.getTimer();
         }
@@ -10848,6 +10904,134 @@ class ProbeView extends WatchUi.View {
     }
 
     function l482(dc as Dc) {
+        dc.setFill(mTex);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 128, 466);
+            dc.fillRectangle(0, 0, 128, 466);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l483(dc as Dc) {
+        dc.setFill(mTex);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 466, 16);
+            dc.fillRectangle(0, 0, 466, 16);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l484(dc as Dc) {
+        dc.setFill(mTex);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 466, 128);
+            dc.fillRectangle(0, 0, 466, 128);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l485(dc as Dc) {
+        dc.setFill(mTex);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 466, 466);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l486(dc as Dc) {
+        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 16, 16);
+            dc.fillRectangle(0, 0, 16, 16);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l487(dc as Dc) {
+        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 128, 128);
+            dc.fillRectangle(0, 0, 128, 128);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l488(dc as Dc) {
+        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 466, 466);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l489(dc as Dc) {
+        dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 466, 16);
+            dc.fillRectangle(0, 0, 466, 16);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l490(dc as Dc) {
         dc.setBlendMode(Graphics.BLEND_MODE_ADDITIVE); dc.setFill(Graphics.createColor(255, 40, 40, 40));
         var n = 0;
         var t0 = System.getTimer();
@@ -10863,144 +11047,16 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l483(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillRectangle(16, 16, 32, 32);
-            bd.fillRectangle(16, 16, 32, 32);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l484(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillRectangle(16, 16, 200, 200);
-            bd.fillRectangle(16, 16, 200, 200);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l485(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillPolygon(pts);
-            bd.fillPolygon(pts);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l486(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillPolygon(big);
-            bd.fillPolygon(big);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l487(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawLine(2, 2, 142, 142);
-            bd.drawLine(2, 2, 142, 142);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l488(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l489(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillRectangle(16, 16, 32, 32);
-            bd.fillRectangle(16, 16, 32, 32);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l490(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillRectangle(16, 16, 200, 200);
-            bd.fillRectangle(16, 16, 200, 200);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l491(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillPolygon(pts);
-            bd.fillPolygon(pts);
+            bd.fillRectangle(16, 16, 32, 32);
+            bd.fillRectangle(16, 16, 32, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -11008,15 +11064,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l492(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillPolygon(big);
-            bd.fillPolygon(big);
+            bd.fillRectangle(16, 16, 200, 200);
+            bd.fillRectangle(16, 16, 200, 200);
             n += 2;
             t1 = System.getTimer();
         }
@@ -11024,15 +11080,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l493(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.drawLine(2, 2, 142, 142);
-            bd.drawLine(2, 2, 142, 142);
+            bd.fillPolygon(pts);
+            bd.fillPolygon(pts);
             n += 2;
             t1 = System.getTimer();
         }
@@ -11040,6 +11096,134 @@ class ProbeView extends WatchUi.View {
     }
 
     function l494(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillPolygon(big);
+            bd.fillPolygon(big);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l495(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.drawLine(2, 2, 142, 142);
+            bd.drawLine(2, 2, 142, 142);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l496(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc();  var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l497(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillRectangle(16, 16, 32, 32);
+            bd.fillRectangle(16, 16, 32, 32);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l498(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillRectangle(16, 16, 200, 200);
+            bd.fillRectangle(16, 16, 200, 200);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l499(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillPolygon(pts);
+            bd.fillPolygon(pts);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l500(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillPolygon(big);
+            bd.fillPolygon(big);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l501(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.drawLine(2, 2, 142, 142);
+            bd.drawLine(2, 2, 142, 142);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l502(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11055,144 +11239,16 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l495(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillRectangle(16, 16, 32, 32);
-            bd.fillRectangle(16, 16, 32, 32);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l496(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillRectangle(16, 16, 200, 200);
-            bd.fillRectangle(16, 16, 200, 200);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l497(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillPolygon(pts);
-            bd.fillPolygon(pts);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l498(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillPolygon(big);
-            bd.fillPolygon(big);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l499(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawLine(2, 2, 142, 142);
-            bd.drawLine(2, 2, 142, 142);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l500(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l501(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillRectangle(16, 16, 32, 32);
-            bd.fillRectangle(16, 16, 32, 32);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l502(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            bd.fillRectangle(16, 16, 200, 200);
-            bd.fillRectangle(16, 16, 200, 200);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l503(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillPolygon(pts);
-            bd.fillPolygon(pts);
+            bd.fillRectangle(16, 16, 32, 32);
+            bd.fillRectangle(16, 16, 32, 32);
             n += 2;
             t1 = System.getTimer();
         }
@@ -11200,15 +11256,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l504(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.fillPolygon(big);
-            bd.fillPolygon(big);
+            bd.fillRectangle(16, 16, 200, 200);
+            bd.fillRectangle(16, 16, 200, 200);
             n += 2;
             t1 = System.getTimer();
         }
@@ -11216,15 +11272,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l505(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            bd.drawLine(2, 2, 142, 142);
-            bd.drawLine(2, 2, 142, 142);
+            bd.fillPolygon(pts);
+            bd.fillPolygon(pts);
             n += 2;
             t1 = System.getTimer();
         }
@@ -11232,6 +11288,134 @@ class ProbeView extends WatchUi.View {
     }
 
     function l506(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillPolygon(big);
+            bd.fillPolygon(big);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l507(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.drawLine(2, 2, 142, 142);
+            bd.drawLine(2, 2, 142, 142);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l508(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_BLACK); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l509(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillRectangle(16, 16, 32, 32);
+            bd.fillRectangle(16, 16, 32, 32);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l510(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillRectangle(16, 16, 200, 200);
+            bd.fillRectangle(16, 16, 200, 200);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l511(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillPolygon(pts);
+            bd.fillPolygon(pts);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l512(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.fillPolygon(big);
+            bd.fillPolygon(big);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l513(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            bd.drawLine(2, 2, 142, 142);
+            bd.drawLine(2, 2, 142, 142);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l514(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11247,7 +11431,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l507(dc as Dc) {
+    function l515(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11263,7 +11447,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l508(dc as Dc) {
+    function l516(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11279,7 +11463,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l509(dc as Dc) {
+    function l517(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11295,7 +11479,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l510(dc as Dc) {
+    function l518(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11311,7 +11495,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l511(dc as Dc) {
+    function l519(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11327,7 +11511,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l512(dc as Dc) {
+    function l520(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT); var pts = [[2, 2], [12, 3], [13, 12], [3, 13]]; var big = [[16, 16], [112, 16], [112, 56], [16, 56]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11343,7 +11527,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l513(dc as Dc) {
+    function l521(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc(); 
         var n = 0;
         var t0 = System.getTimer();
@@ -11359,7 +11543,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l514(dc as Dc) {
+    function l522(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
@@ -11375,7 +11559,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l515(dc as Dc) {
+    function l523(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 64, :height => 64 }).get().getDc(); 
         var n = 0;
         var t0 = System.getTimer();
@@ -11391,7 +11575,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l516(dc as Dc) {
+    function l524(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 64, :height => 64 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
@@ -11407,7 +11591,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l517(dc as Dc) {
+    function l525(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get().getDc(); 
         var n = 0;
         var t0 = System.getTimer();
@@ -11423,7 +11607,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l518(dc as Dc) {
+    function l526(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 96, :height => 96 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
@@ -11439,7 +11623,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l519(dc as Dc) {
+    function l527(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); 
         var n = 0;
         var t0 = System.getTimer();
@@ -11455,7 +11639,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l520(dc as Dc) {
+    function l528(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
@@ -11471,7 +11655,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l521(dc as Dc) {
+    function l529(dc as Dc) {
         dc.setColor(0xFF8800, Graphics.COLOR_BLACK);
         var n = 0;
         var t0 = System.getTimer();
@@ -11487,7 +11671,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l522(dc as Dc) {
+    function l530(dc as Dc) {
         dc.setColor(0xFF8800, Graphics.COLOR_BLACK); var big = [[133, 133], [229, 133], [229, 173], [133, 173]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11503,7 +11687,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l523(dc as Dc) {
+    function l531(dc as Dc) {
         dc.setColor(0xFF8800, Graphics.COLOR_BLACK);
         var n = 0;
         var t0 = System.getTimer();
@@ -11519,7 +11703,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l524(dc as Dc) {
+    function l532(dc as Dc) {
         dc.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
@@ -11535,7 +11719,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l525(dc as Dc) {
+    function l533(dc as Dc) {
         dc.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var big = [[133, 133], [229, 133], [229, 173], [133, 173]];
         var n = 0;
         var t0 = System.getTimer();
@@ -11551,7 +11735,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l526(dc as Dc) {
+    function l534(dc as Dc) {
         dc.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
@@ -11567,7 +11751,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l527(dc as Dc) {
+    function l535(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -11583,7 +11767,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l528(dc as Dc) {
+    function l536(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -11599,7 +11783,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l529(dc as Dc) {
+    function l537(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -11615,7 +11799,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l530(dc as Dc) {
+    function l538(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -11631,136 +11815,8 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l531(dc as Dc) {
-        var gb = Graphics.createBufferedBitmap({ :width => 1, :height => 64 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(0, i, 1, 1); } dc.setFill(new Graphics.BitmapTexture({ :bitmap => gb }));
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 466, 466);
-            dc.fillRectangle(0, 0, 466, 466);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l532(dc as Dc) {
-        var gb = Graphics.createBufferedBitmap({ :width => 64, :height => 1 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(i, 0, 1, 1); } dc.setFill(new Graphics.BitmapTexture({ :bitmap => gb }));
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 466, 466);
-            dc.fillRectangle(0, 0, 466, 466);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l533(dc as Dc) {
-        var gb = Graphics.createBufferedBitmap({ :width => 1, :height => 64 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(0, i, 1, 1); } dc.setFill(new Graphics.BitmapTexture({ :bitmap => gb }));
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillCircle(233, 233, 233);
-            dc.fillCircle(233, 233, 233);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l534(dc as Dc) {
-        var gb = Graphics.createBufferedBitmap({ :width => 1, :height => 64 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(0, i, 1, 1); }
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawScaledBitmap(0, 0, 466, 466, gb);
-            dc.drawScaledBitmap(0, 0, 466, 466, gb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l535(dc as Dc) {
-        var gb = Graphics.createBufferedBitmap({ :width => 64, :height => 1 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(i, 0, 1, 1); }
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawScaledBitmap(0, 0, 466, 466, gb);
-            dc.drawScaledBitmap(0, 0, 466, 466, gb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l536(dc as Dc) {
-        var tb = Graphics.createBufferedBitmap({ :width => 8, :height => 8 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 4, 4); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 64, 64);
-            dc.fillRectangle(0, 0, 64, 64);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l537(dc as Dc) {
-        var tb = Graphics.createBufferedBitmap({ :width => 8, :height => 8 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 4, 4); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 466, 466);
-            dc.fillRectangle(0, 0, 466, 466);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l538(dc as Dc) {
-        var tb = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 16, 16); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillRectangle(0, 0, 64, 64);
-            dc.fillRectangle(0, 0, 64, 64);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l539(dc as Dc) {
-        var tb = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 16, 16); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
+        var gb = Graphics.createBufferedBitmap({ :width => 1, :height => 64 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(0, i, 1, 1); } dc.setFill(new Graphics.BitmapTexture({ :bitmap => gb }));
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -11776,15 +11832,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l540(dc as Dc) {
-        var tb = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 64, 64); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
+        var gb = Graphics.createBufferedBitmap({ :width => 64, :height => 1 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(i, 0, 1, 1); } dc.setFill(new Graphics.BitmapTexture({ :bitmap => gb }));
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillRectangle(0, 0, 64, 64);
-            dc.fillRectangle(0, 0, 64, 64);
+            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 466, 466);
             n += 2;
             t1 = System.getTimer();
         }
@@ -11792,6 +11848,134 @@ class ProbeView extends WatchUi.View {
     }
 
     function l541(dc as Dc) {
+        var gb = Graphics.createBufferedBitmap({ :width => 1, :height => 64 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(0, i, 1, 1); } dc.setFill(new Graphics.BitmapTexture({ :bitmap => gb }));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 233);
+            dc.fillCircle(233, 233, 233);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l542(dc as Dc) {
+        var gb = Graphics.createBufferedBitmap({ :width => 1, :height => 64 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(0, i, 1, 1); }
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 466, 466, gb);
+            dc.drawScaledBitmap(0, 0, 466, 466, gb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l543(dc as Dc) {
+        var gb = Graphics.createBufferedBitmap({ :width => 64, :height => 1 }).get(); var gd = gb.getDc(); for (var i = 0; i < 64; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(i, 0, 1, 1); }
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 466, 466, gb);
+            dc.drawScaledBitmap(0, 0, 466, 466, gb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l544(dc as Dc) {
+        var tb = Graphics.createBufferedBitmap({ :width => 8, :height => 8 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 4, 4); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 64, 64);
+            dc.fillRectangle(0, 0, 64, 64);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l545(dc as Dc) {
+        var tb = Graphics.createBufferedBitmap({ :width => 8, :height => 8 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 4, 4); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 466, 466);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l546(dc as Dc) {
+        var tb = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 16, 16); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 64, 64);
+            dc.fillRectangle(0, 0, 64, 64);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l547(dc as Dc) {
+        var tb = Graphics.createBufferedBitmap({ :width => 32, :height => 32 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 16, 16); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 466, 466);
+            dc.fillRectangle(0, 0, 466, 466);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l548(dc as Dc) {
+        var tb = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 64, 64); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillRectangle(0, 0, 64, 64);
+            dc.fillRectangle(0, 0, 64, 64);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l549(dc as Dc) {
         var tb = Graphics.createBufferedBitmap({ :width => 128, :height => 128 }).get(); var td = tb.getDc(); td.setColor(0x2060A0, 0x000000); td.clear(); td.fillRectangle(0, 0, 64, 64); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));
         var n = 0;
         var t0 = System.getTimer();
@@ -11807,7 +11991,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l542(dc as Dc) {
+    function l550(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -11823,7 +12007,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l543(dc as Dc) {
+    function l551(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -11839,7 +12023,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l544(dc as Dc) {
+    function l552(dc as Dc) {
         dc.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -11855,7 +12039,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l545(dc as Dc) {
+    function l553(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); bd.setFill(mTex);
         var n = 0;
         var t0 = System.getTimer();
@@ -11871,144 +12055,16 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l546(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 225, tf, "A", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 225, tf, "A", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l547(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 225, tf, "AAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 225, tf, "AAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l548(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 225, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 225, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l549(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 225, tf, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 225, tf, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l550(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(225, 1, tf, "A\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(225, 1, tf, "A\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l551(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 1, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 1, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l552(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 1, tf, "ABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 1, tf, "ABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l553(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 225, tf, "A", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 225, tf, "A", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l554(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(1, 225, tf, "AAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 225, tf, "AAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "A", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "A", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12016,15 +12072,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l555(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(1, 225, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 225, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "AAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "AAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12032,15 +12088,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l556(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(1, 225, tf, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 225, tf, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12048,15 +12104,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l557(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(225, 1, tf, "A\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(225, 1, tf, "A\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12064,15 +12120,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l558(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.drawText(1, 1, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 1, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(225, 1, tf, "A\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(225, 1, tf, "A\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA", Graphics.TEXT_JUSTIFY_LEFT);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12080,6 +12136,134 @@ class ProbeView extends WatchUi.View {
     }
 
     function l559(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 1, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 1, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l560(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 1, tf, "ABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 1, tf, "ABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA\nBCDABCDABCDABCDABCDABCDABCDAB\nCDABCDABCDABCDABCDABCDABCDABC\nDABCDABCDABCDABCDABCDABCDABCD\nABCDABCDABCDABCDABCDABCDABCDA", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l561(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 225, tf, "A", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "A", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l562(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 225, tf, "AAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "AAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l563(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 225, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l564(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 225, tf, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 225, tf, "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l565(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(225, 1, tf, "A\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(225, 1, tf, "A\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA\nA", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l566(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 1, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 1, tf, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l567(dc as Dc) {
         var tf = WatchUi.loadResource(Rez.Fonts.Tiles8);
         var n = 0;
         var t0 = System.getTimer();
@@ -12095,7 +12279,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l560(dc as Dc) {
+    function l568(dc as Dc) {
         var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT); var tf = WatchUi.loadResource(Rez.Fonts.Tiles16);
         var n = 0;
         var t0 = System.getTimer();
@@ -12111,7 +12295,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l561(dc as Dc) {
+    function l569(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -12127,136 +12311,8 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l562(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 156, :height => 156 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(78, 78, 52);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawBitmap(0, 0, bb);
-            dc.drawBitmap(0, 0, bb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l563(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 156, :height => 156 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(78, 78, 52);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawScaledBitmap(0, 0, 466, 466, bb);
-            dc.drawScaledBitmap(0, 0, 466, 466, bb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l564(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawBitmap(0, 0, bb);
-            dc.drawBitmap(0, 0, bb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l565(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawScaledBitmap(0, 0, 466, 466, bb);
-            dc.drawScaledBitmap(0, 0, 466, 466, bb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l566(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 311, :height => 311 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(155.5, 155.5, 103.66666666666667);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawBitmap(0, 0, bb);
-            dc.drawBitmap(0, 0, bb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l567(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 311, :height => 311 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(155.5, 155.5, 103.66666666666667);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawScaledBitmap(0, 0, 466, 466, bb);
-            dc.drawScaledBitmap(0, 0, 466, 466, bb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l568(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawBitmap(0, 0, bb);
-            dc.drawBitmap(0, 0, bb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l569(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawScaledBitmap(0, 0, 466, 466, bb);
-            dc.drawScaledBitmap(0, 0, 466, 466, bb);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l570(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 466, :height => 466, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(233, 233, 155.33333333333334);
+        var bb = Graphics.createBufferedBitmap({ :width => 156, :height => 156 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(78, 78, 52);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -12272,7 +12328,7 @@ class ProbeView extends WatchUi.View {
     }
 
     function l571(dc as Dc) {
-        var bb = Graphics.createBufferedBitmap({ :width => 466, :height => 466, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(233, 233, 155.33333333333334);
+        var bb = Graphics.createBufferedBitmap({ :width => 156, :height => 156 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(78, 78, 52);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -12288,6 +12344,134 @@ class ProbeView extends WatchUi.View {
     }
 
     function l572(dc as Dc) {
+        var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawBitmap(0, 0, bb);
+            dc.drawBitmap(0, 0, bb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l573(dc as Dc) {
+        var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 466, 466, bb);
+            dc.drawScaledBitmap(0, 0, 466, 466, bb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l574(dc as Dc) {
+        var bb = Graphics.createBufferedBitmap({ :width => 311, :height => 311 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(155.5, 155.5, 103.66666666666667);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawBitmap(0, 0, bb);
+            dc.drawBitmap(0, 0, bb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l575(dc as Dc) {
+        var bb = Graphics.createBufferedBitmap({ :width => 311, :height => 311 }).get(); var bbd = bb.getDc(); bbd.setColor(0x2060A0, -1); bbd.fillCircle(155.5, 155.5, 103.66666666666667);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 466, 466, bb);
+            dc.drawScaledBitmap(0, 0, 466, 466, bb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l576(dc as Dc) {
+        var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawBitmap(0, 0, bb);
+            dc.drawBitmap(0, 0, bb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l577(dc as Dc) {
+        var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 466, 466, bb);
+            dc.drawScaledBitmap(0, 0, 466, 466, bb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l578(dc as Dc) {
+        var bb = Graphics.createBufferedBitmap({ :width => 466, :height => 466, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(233, 233, 155.33333333333334);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawBitmap(0, 0, bb);
+            dc.drawBitmap(0, 0, bb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l579(dc as Dc) {
+        var bb = Graphics.createBufferedBitmap({ :width => 466, :height => 466, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(233, 233, 155.33333333333334);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawScaledBitmap(0, 0, 466, 466, bb);
+            dc.drawScaledBitmap(0, 0, 466, 466, bb);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l580(dc as Dc) {
         var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233, :palette => [0x000000, 0x252525] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667); var pal = [0x000000, 0x252525];
         var n = 0;
         var t0 = System.getTimer();
@@ -12303,7 +12487,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l573(dc as Dc) {
+    function l581(dc as Dc) {
         var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667); var pal = [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f];
         var n = 0;
         var t0 = System.getTimer();
@@ -12319,7 +12503,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l574(dc as Dc) {
+    function l582(dc as Dc) {
         var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667); var pal = [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b];
         var n = 0;
         var t0 = System.getTimer();
@@ -12335,7 +12519,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l575(dc as Dc) {
+    function l583(dc as Dc) {
         var bb = Graphics.createBufferedBitmap({ :width => 233, :height => 233, :palette => [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b, 0x505050, 0x757575, 0x9a9a9a, 0xbfbfbf, 0xe4e4e4, 0x090909, 0x2e2e2e, 0x535353, 0x787878, 0x9d9d9d, 0xc2c2c2, 0xe7e7e7, 0x0c0c0c, 0x313131, 0x565656, 0x7b7b7b, 0xa0a0a0, 0xc5c5c5, 0xeaeaea, 0x0f0f0f, 0x343434, 0x595959, 0x7e7e7e, 0xa3a3a3, 0xc8c8c8, 0xededed, 0x121212, 0x373737, 0x5c5c5c, 0x818181, 0xa6a6a6, 0xcbcbcb, 0xf0f0f0, 0x151515, 0x3a3a3a, 0x5f5f5f, 0x848484, 0xa9a9a9, 0xcecece, 0xf3f3f3, 0x181818, 0x3d3d3d, 0x626262, 0x878787, 0xacacac, 0xd1d1d1, 0xf6f6f6, 0x1b1b1b] }).get(); var bbd = bb.getDc(); bbd.setColor(0x252525, -1); bbd.fillCircle(116.5, 116.5, 77.66666666666667); var pal = [0x000000, 0x252525, 0x4a4a4a, 0x6f6f6f, 0x949494, 0xb9b9b9, 0xdedede, 0x030303, 0x282828, 0x4d4d4d, 0x727272, 0x979797, 0xbcbcbc, 0xe1e1e1, 0x060606, 0x2b2b2b, 0x505050, 0x757575, 0x9a9a9a, 0xbfbfbf, 0xe4e4e4, 0x090909, 0x2e2e2e, 0x535353, 0x787878, 0x9d9d9d, 0xc2c2c2, 0xe7e7e7, 0x0c0c0c, 0x313131, 0x565656, 0x7b7b7b, 0xa0a0a0, 0xc5c5c5, 0xeaeaea, 0x0f0f0f, 0x343434, 0x595959, 0x7e7e7e, 0xa3a3a3, 0xc8c8c8, 0xededed, 0x121212, 0x373737, 0x5c5c5c, 0x818181, 0xa6a6a6, 0xcbcbcb, 0xf0f0f0, 0x151515, 0x3a3a3a, 0x5f5f5f, 0x848484, 0xa9a9a9, 0xcecece, 0xf3f3f3, 0x181818, 0x3d3d3d, 0x626262, 0x878787, 0xacacac, 0xd1d1d1, 0xf6f6f6, 0x1b1b1b];
         var n = 0;
         var t0 = System.getTimer();
@@ -12351,144 +12535,16 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l576(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 6) {
-            k++;
-            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 203, 2, 60); }
-            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 203, 2, 60); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l577(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 6) {
-            k++;
-            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 116.5, 2, 233); }
-            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 116.5, 2, 233); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l578(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 6) {
-            k++;
-            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 0, 2, 466); }
-            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 0, 2, 466); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l579(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 13) {
-            k++;
-            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 203, 4, 60); }
-            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 203, 4, 60); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l580(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 13) {
-            k++;
-            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 116.5, 4, 233); }
-            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 116.5, 4, 233); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l581(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 13) {
-            k++;
-            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 0, 4, 466); }
-            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 0, 4, 466); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l582(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 26) {
-            k++;
-            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 203, 8, 60); }
-            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 203, 8, 60); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l583(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 26) {
-            k++;
-            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 116.5, 8, 233); }
-            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 116.5, 8, 233); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l584(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 26) {
+        while (t1 - t0 < DUR && k < 6) {
             k++;
-            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 0, 8, 466); }
-            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 0, 8, 466); }
+            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 203, 2, 60); }
+            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 203, 2, 60); }
             n += 2;
             t1 = System.getTimer();
         }
@@ -12501,10 +12557,10 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 52) {
+        while (t1 - t0 < DUR && k < 6) {
             k++;
-            for (var i = 0; i < 29; i++) { dc.fillRectangle(i * 16, 203, 16, 60); }
-            for (var i = 0; i < 29; i++) { dc.fillRectangle(i * 16, 203, 16, 60); }
+            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 116.5, 2, 233); }
+            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 116.5, 2, 233); }
             n += 2;
             t1 = System.getTimer();
         }
@@ -12517,6 +12573,134 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
+        while (t1 - t0 < DUR && k < 6) {
+            k++;
+            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 0, 2, 466); }
+            for (var i = 0; i < 233; i++) { dc.fillRectangle(i * 2, 0, 2, 466); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l587(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 13) {
+            k++;
+            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 203, 4, 60); }
+            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 203, 4, 60); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l588(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 13) {
+            k++;
+            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 116.5, 4, 233); }
+            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 116.5, 4, 233); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l589(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 13) {
+            k++;
+            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 0, 4, 466); }
+            for (var i = 0; i < 116; i++) { dc.fillRectangle(i * 4, 0, 4, 466); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l590(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 26) {
+            k++;
+            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 203, 8, 60); }
+            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 203, 8, 60); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l591(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 26) {
+            k++;
+            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 116.5, 8, 233); }
+            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 116.5, 8, 233); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l592(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 26) {
+            k++;
+            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 0, 8, 466); }
+            for (var i = 0; i < 58; i++) { dc.fillRectangle(i * 8, 0, 8, 466); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l593(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 52) {
+            k++;
+            for (var i = 0; i < 29; i++) { dc.fillRectangle(i * 16, 203, 16, 60); }
+            for (var i = 0; i < 29; i++) { dc.fillRectangle(i * 16, 203, 16, 60); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l594(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
         while (t1 - t0 < DUR && k < 52) {
             k++;
             for (var i = 0; i < 29; i++) { dc.fillRectangle(i * 16, 116.5, 16, 233); }
@@ -12527,7 +12711,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l587(dc as Dc) {
+    function l595(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -12543,7 +12727,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l588(dc as Dc) {
+    function l596(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -12559,136 +12743,8 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l589(dc as Dc) {
-        var pp = [[253, 233], [233, 253], [213, 233], [233, 213]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillPolygon(pp);
-            dc.fillPolygon(pp);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l590(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 966) {
-            k++;
-            dc.fillPolygon([[463, 233], [233, 463], [3, 233], [233, 3]]);
-            dc.fillPolygon([[463, 233], [233, 463], [3, 233], [233, 3]]);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l591(dc as Dc) {
-        var pp = [[463, 233], [233, 463], [3, 233], [233, 3]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillPolygon(pp);
-            dc.fillPolygon(pp);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l592(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 447) {
-            k++;
-            dc.fillPolygon([[253, 233], [251, 241], [247, 247], [241, 251], [233, 253], [225, 251], [219, 247], [215, 241], [213, 233], [215, 225], [219, 219], [225, 215], [233, 213], [241, 215], [247, 219], [251, 225]]);
-            dc.fillPolygon([[253, 233], [251, 241], [247, 247], [241, 251], [233, 253], [225, 251], [219, 247], [215, 241], [213, 233], [215, 225], [219, 219], [225, 215], [233, 213], [241, 215], [247, 219], [251, 225]]);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l593(dc as Dc) {
-        var pp = [[253, 233], [251, 241], [247, 247], [241, 251], [233, 253], [225, 251], [219, 247], [215, 241], [213, 233], [215, 225], [219, 219], [225, 215], [233, 213], [241, 215], [247, 219], [251, 225]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillPolygon(pp);
-            dc.fillPolygon(pp);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l594(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 447) {
-            k++;
-            dc.fillPolygon([[463, 233], [445, 321], [396, 396], [321, 445], [233, 463], [145, 445], [70, 396], [21, 321], [3, 233], [21, 145], [70, 70], [145, 21], [233, 3], [321, 21], [396, 70], [445, 145]]);
-            dc.fillPolygon([[463, 233], [445, 321], [396, 396], [321, 445], [233, 463], [145, 445], [70, 396], [21, 321], [3, 233], [21, 145], [70, 70], [145, 21], [233, 3], [321, 21], [396, 70], [445, 145]]);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l595(dc as Dc) {
-        var pp = [[463, 233], [445, 321], [396, 396], [321, 445], [233, 463], [145, 445], [70, 396], [21, 321], [3, 233], [21, 145], [70, 70], [145, 21], [233, 3], [321, 21], [396, 70], [445, 145]];
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.fillPolygon(pp);
-            dc.fillPolygon(pp);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l596(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 142) {
-            k++;
-            dc.fillPolygon([[253, 233], [253, 235], [253, 237], [252, 239], [251, 241], [251, 242], [250, 244], [248, 246], [247, 247], [246, 248], [244, 250], [242, 251], [241, 251], [239, 252], [237, 253], [235, 253], [233, 253], [231, 253], [229, 253], [227, 252], [225, 251], [224, 251], [222, 250], [220, 248], [219, 247], [218, 246], [216, 244], [215, 242], [215, 241], [214, 239], [213, 237], [213, 235], [213, 233], [213, 231], [213, 229], [214, 227], [215, 225], [215, 224], [216, 222], [218, 220], [219, 219], [220, 218], [222, 216], [224, 215], [225, 215], [227, 214], [229, 213], [231, 213], [233, 213], [235, 213], [237, 213], [239, 214], [241, 215], [242, 215], [244, 216], [246, 218], [247, 219], [248, 220], [250, 222], [251, 224], [251, 225], [252, 227], [253, 229], [253, 231]]);
-            dc.fillPolygon([[253, 233], [253, 235], [253, 237], [252, 239], [251, 241], [251, 242], [250, 244], [248, 246], [247, 247], [246, 248], [244, 250], [242, 251], [241, 251], [239, 252], [237, 253], [235, 253], [233, 253], [231, 253], [229, 253], [227, 252], [225, 251], [224, 251], [222, 250], [220, 248], [219, 247], [218, 246], [216, 244], [215, 242], [215, 241], [214, 239], [213, 237], [213, 235], [213, 233], [213, 231], [213, 229], [214, 227], [215, 225], [215, 224], [216, 222], [218, 220], [219, 219], [220, 218], [222, 216], [224, 215], [225, 215], [227, 214], [229, 213], [231, 213], [233, 213], [235, 213], [237, 213], [239, 214], [241, 215], [242, 215], [244, 216], [246, 218], [247, 219], [248, 220], [250, 222], [251, 224], [251, 225], [252, 227], [253, 229], [253, 231]]);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l597(dc as Dc) {
-        var pp = [[253, 233], [253, 235], [253, 237], [252, 239], [251, 241], [251, 242], [250, 244], [248, 246], [247, 247], [246, 248], [244, 250], [242, 251], [241, 251], [239, 252], [237, 253], [235, 253], [233, 253], [231, 253], [229, 253], [227, 252], [225, 251], [224, 251], [222, 250], [220, 248], [219, 247], [218, 246], [216, 244], [215, 242], [215, 241], [214, 239], [213, 237], [213, 235], [213, 233], [213, 231], [213, 229], [214, 227], [215, 225], [215, 224], [216, 222], [218, 220], [219, 219], [220, 218], [222, 216], [224, 215], [225, 215], [227, 214], [229, 213], [231, 213], [233, 213], [235, 213], [237, 213], [239, 214], [241, 215], [242, 215], [244, 216], [246, 218], [247, 219], [248, 220], [250, 222], [251, 224], [251, 225], [252, 227], [253, 229], [253, 231]];
+        var pp = [[253, 233], [233, 253], [213, 233], [233, 213]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -12709,10 +12765,10 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 142) {
+        while (t1 - t0 < DUR && k < 966) {
             k++;
-            dc.fillPolygon([[463, 233], [462, 256], [459, 278], [453, 300], [445, 321], [436, 341], [424, 361], [411, 379], [396, 396], [379, 411], [361, 424], [341, 436], [321, 445], [300, 453], [278, 459], [256, 462], [233, 463], [210, 462], [188, 459], [166, 453], [145, 445], [125, 436], [105, 424], [87, 411], [70, 396], [55, 379], [42, 361], [30, 341], [21, 321], [13, 300], [7, 278], [4, 256], [3, 233], [4, 210], [7, 188], [13, 166], [21, 145], [30, 125], [42, 105], [55, 87], [70, 70], [87, 55], [105, 42], [125, 30], [145, 21], [166, 13], [188, 7], [210, 4], [233, 3], [256, 4], [278, 7], [300, 13], [321, 21], [341, 30], [361, 42], [379, 55], [396, 70], [411, 87], [424, 105], [436, 125], [445, 145], [453, 166], [459, 188], [462, 210]]);
-            dc.fillPolygon([[463, 233], [462, 256], [459, 278], [453, 300], [445, 321], [436, 341], [424, 361], [411, 379], [396, 396], [379, 411], [361, 424], [341, 436], [321, 445], [300, 453], [278, 459], [256, 462], [233, 463], [210, 462], [188, 459], [166, 453], [145, 445], [125, 436], [105, 424], [87, 411], [70, 396], [55, 379], [42, 361], [30, 341], [21, 321], [13, 300], [7, 278], [4, 256], [3, 233], [4, 210], [7, 188], [13, 166], [21, 145], [30, 125], [42, 105], [55, 87], [70, 70], [87, 55], [105, 42], [125, 30], [145, 21], [166, 13], [188, 7], [210, 4], [233, 3], [256, 4], [278, 7], [300, 13], [321, 21], [341, 30], [361, 42], [379, 55], [396, 70], [411, 87], [424, 105], [436, 125], [445, 145], [453, 166], [459, 188], [462, 210]]);
+            dc.fillPolygon([[463, 233], [233, 463], [3, 233], [233, 3]]);
+            dc.fillPolygon([[463, 233], [233, 463], [3, 233], [233, 3]]);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12720,7 +12776,7 @@ class ProbeView extends WatchUi.View {
     }
 
     function l599(dc as Dc) {
-        var pp = [[463, 233], [462, 256], [459, 278], [453, 300], [445, 321], [436, 341], [424, 361], [411, 379], [396, 396], [379, 411], [361, 424], [341, 436], [321, 445], [300, 453], [278, 459], [256, 462], [233, 463], [210, 462], [188, 459], [166, 453], [145, 445], [125, 436], [105, 424], [87, 411], [70, 396], [55, 379], [42, 361], [30, 341], [21, 321], [13, 300], [7, 278], [4, 256], [3, 233], [4, 210], [7, 188], [13, 166], [21, 145], [30, 125], [42, 105], [55, 87], [70, 70], [87, 55], [105, 42], [125, 30], [145, 21], [166, 13], [188, 7], [210, 4], [233, 3], [256, 4], [278, 7], [300, 13], [321, 21], [341, 30], [361, 42], [379, 55], [396, 70], [411, 87], [424, 105], [436, 125], [445, 145], [453, 166], [459, 188], [462, 210]];
+        var pp = [[463, 233], [233, 463], [3, 233], [233, 3]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -12736,15 +12792,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l600(dc as Dc) {
-        var qa = [[60, 60], [140, 60], [140, 140], [60, 140]]; var qb = [[300, 300], [380, 300], [380, 380], [300, 380]];
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 447) {
             k++;
-            dc.fillPolygon(qa); dc.fillPolygon(qb);
-            dc.fillPolygon(qa); dc.fillPolygon(qb);
+            dc.fillPolygon([[253, 233], [251, 241], [247, 247], [241, 251], [233, 253], [225, 251], [219, 247], [215, 241], [213, 233], [215, 225], [219, 219], [225, 215], [233, 213], [241, 215], [247, 219], [251, 225]]);
+            dc.fillPolygon([[253, 233], [251, 241], [247, 247], [241, 251], [233, 253], [225, 251], [219, 247], [215, 241], [213, 233], [215, 225], [219, 219], [225, 215], [233, 213], [241, 215], [247, 219], [251, 225]]);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12752,15 +12808,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l601(dc as Dc) {
-        var qm = [[60, 60], [140, 60], [140, 140], [300, 300], [380, 300], [380, 380], [300, 380], [300, 300], [140, 140], [60, 140]];
+        var pp = [[253, 233], [251, 241], [247, 247], [241, 251], [233, 253], [225, 251], [219, 247], [215, 241], [213, 233], [215, 225], [219, 219], [225, 215], [233, 213], [241, 215], [247, 219], [251, 225]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillPolygon(qm);
-            dc.fillPolygon(qm);
+            dc.fillPolygon(pp);
+            dc.fillPolygon(pp);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12768,15 +12824,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l602(dc as Dc) {
-        dc.setAntiAlias(false); var pp = [[253, 233], [233, 253], [213, 233], [233, 213]];
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 447) {
             k++;
-            dc.fillPolygon(pp);
-            dc.fillPolygon(pp);
+            dc.fillPolygon([[463, 233], [445, 321], [396, 396], [321, 445], [233, 463], [145, 445], [70, 396], [21, 321], [3, 233], [21, 145], [70, 70], [145, 21], [233, 3], [321, 21], [396, 70], [445, 145]]);
+            dc.fillPolygon([[463, 233], [445, 321], [396, 396], [321, 445], [233, 463], [145, 445], [70, 396], [21, 321], [3, 233], [21, 145], [70, 70], [145, 21], [233, 3], [321, 21], [396, 70], [445, 145]]);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12784,7 +12840,7 @@ class ProbeView extends WatchUi.View {
     }
 
     function l603(dc as Dc) {
-        dc.setAntiAlias(true); var pp = [[253, 233], [233, 253], [213, 233], [233, 213]];
+        var pp = [[463, 233], [445, 321], [396, 396], [321, 445], [233, 463], [145, 445], [70, 396], [21, 321], [3, 233], [21, 145], [70, 70], [145, 21], [233, 3], [321, 21], [396, 70], [445, 145]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -12800,15 +12856,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l604(dc as Dc) {
-        dc.setAntiAlias(false); var pp = [[313, 233], [233, 313], [153, 233], [233, 153]];
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 142) {
             k++;
-            dc.fillPolygon(pp);
-            dc.fillPolygon(pp);
+            dc.fillPolygon([[253, 233], [253, 235], [253, 237], [252, 239], [251, 241], [251, 242], [250, 244], [248, 246], [247, 247], [246, 248], [244, 250], [242, 251], [241, 251], [239, 252], [237, 253], [235, 253], [233, 253], [231, 253], [229, 253], [227, 252], [225, 251], [224, 251], [222, 250], [220, 248], [219, 247], [218, 246], [216, 244], [215, 242], [215, 241], [214, 239], [213, 237], [213, 235], [213, 233], [213, 231], [213, 229], [214, 227], [215, 225], [215, 224], [216, 222], [218, 220], [219, 219], [220, 218], [222, 216], [224, 215], [225, 215], [227, 214], [229, 213], [231, 213], [233, 213], [235, 213], [237, 213], [239, 214], [241, 215], [242, 215], [244, 216], [246, 218], [247, 219], [248, 220], [250, 222], [251, 224], [251, 225], [252, 227], [253, 229], [253, 231]]);
+            dc.fillPolygon([[253, 233], [253, 235], [253, 237], [252, 239], [251, 241], [251, 242], [250, 244], [248, 246], [247, 247], [246, 248], [244, 250], [242, 251], [241, 251], [239, 252], [237, 253], [235, 253], [233, 253], [231, 253], [229, 253], [227, 252], [225, 251], [224, 251], [222, 250], [220, 248], [219, 247], [218, 246], [216, 244], [215, 242], [215, 241], [214, 239], [213, 237], [213, 235], [213, 233], [213, 231], [213, 229], [214, 227], [215, 225], [215, 224], [216, 222], [218, 220], [219, 219], [220, 218], [222, 216], [224, 215], [225, 215], [227, 214], [229, 213], [231, 213], [233, 213], [235, 213], [237, 213], [239, 214], [241, 215], [242, 215], [244, 216], [246, 218], [247, 219], [248, 220], [250, 222], [251, 224], [251, 225], [252, 227], [253, 229], [253, 231]]);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12816,7 +12872,7 @@ class ProbeView extends WatchUi.View {
     }
 
     function l605(dc as Dc) {
-        dc.setAntiAlias(true); var pp = [[313, 233], [233, 313], [153, 233], [233, 153]];
+        var pp = [[253, 233], [253, 235], [253, 237], [252, 239], [251, 241], [251, 242], [250, 244], [248, 246], [247, 247], [246, 248], [244, 250], [242, 251], [241, 251], [239, 252], [237, 253], [235, 253], [233, 253], [231, 253], [229, 253], [227, 252], [225, 251], [224, 251], [222, 250], [220, 248], [219, 247], [218, 246], [216, 244], [215, 242], [215, 241], [214, 239], [213, 237], [213, 235], [213, 233], [213, 231], [213, 229], [214, 227], [215, 225], [215, 224], [216, 222], [218, 220], [219, 219], [220, 218], [222, 216], [224, 215], [225, 215], [227, 214], [229, 213], [231, 213], [233, 213], [235, 213], [237, 213], [239, 214], [241, 215], [242, 215], [244, 216], [246, 218], [247, 219], [248, 220], [250, 222], [251, 224], [251, 225], [252, 227], [253, 229], [253, 231]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -12832,15 +12888,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l606(dc as Dc) {
-        dc.setAntiAlias(false); var pp = [[463, 233], [233, 463], [3, 233], [233, 3]];
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 142) {
             k++;
-            dc.fillPolygon(pp);
-            dc.fillPolygon(pp);
+            dc.fillPolygon([[463, 233], [462, 256], [459, 278], [453, 300], [445, 321], [436, 341], [424, 361], [411, 379], [396, 396], [379, 411], [361, 424], [341, 436], [321, 445], [300, 453], [278, 459], [256, 462], [233, 463], [210, 462], [188, 459], [166, 453], [145, 445], [125, 436], [105, 424], [87, 411], [70, 396], [55, 379], [42, 361], [30, 341], [21, 321], [13, 300], [7, 278], [4, 256], [3, 233], [4, 210], [7, 188], [13, 166], [21, 145], [30, 125], [42, 105], [55, 87], [70, 70], [87, 55], [105, 42], [125, 30], [145, 21], [166, 13], [188, 7], [210, 4], [233, 3], [256, 4], [278, 7], [300, 13], [321, 21], [341, 30], [361, 42], [379, 55], [396, 70], [411, 87], [424, 105], [436, 125], [445, 145], [453, 166], [459, 188], [462, 210]]);
+            dc.fillPolygon([[463, 233], [462, 256], [459, 278], [453, 300], [445, 321], [436, 341], [424, 361], [411, 379], [396, 396], [379, 411], [361, 424], [341, 436], [321, 445], [300, 453], [278, 459], [256, 462], [233, 463], [210, 462], [188, 459], [166, 453], [145, 445], [125, 436], [105, 424], [87, 411], [70, 396], [55, 379], [42, 361], [30, 341], [21, 321], [13, 300], [7, 278], [4, 256], [3, 233], [4, 210], [7, 188], [13, 166], [21, 145], [30, 125], [42, 105], [55, 87], [70, 70], [87, 55], [105, 42], [125, 30], [145, 21], [166, 13], [188, 7], [210, 4], [233, 3], [256, 4], [278, 7], [300, 13], [321, 21], [341, 30], [361, 42], [379, 55], [396, 70], [411, 87], [424, 105], [436, 125], [445, 145], [453, 166], [459, 188], [462, 210]]);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12848,7 +12904,7 @@ class ProbeView extends WatchUi.View {
     }
 
     function l607(dc as Dc) {
-        dc.setAntiAlias(true); var pp = [[463, 233], [233, 463], [3, 233], [233, 3]];
+        var pp = [[463, 233], [462, 256], [459, 278], [453, 300], [445, 321], [436, 341], [424, 361], [411, 379], [396, 396], [379, 411], [361, 424], [341, 436], [321, 445], [300, 453], [278, 459], [256, 462], [233, 463], [210, 462], [188, 459], [166, 453], [145, 445], [125, 436], [105, 424], [87, 411], [70, 396], [55, 379], [42, 361], [30, 341], [21, 321], [13, 300], [7, 278], [4, 256], [3, 233], [4, 210], [7, 188], [13, 166], [21, 145], [30, 125], [42, 105], [55, 87], [70, 70], [87, 55], [105, 42], [125, 30], [145, 21], [166, 13], [188, 7], [210, 4], [233, 3], [256, 4], [278, 7], [300, 13], [321, 21], [341, 30], [361, 42], [379, 55], [396, 70], [411, 87], [424, 105], [436, 125], [445, 145], [453, 166], [459, 188], [462, 210]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
@@ -12864,15 +12920,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l608(dc as Dc) {
-        dc.setAntiAlias(false);
+        var qa = [[60, 60], [140, 60], [140, 140], [60, 140]]; var qb = [[300, 300], [380, 300], [380, 380], [300, 380]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillCircle(233, 233, 20);
-            dc.fillCircle(233, 233, 20);
+            dc.fillPolygon(qa); dc.fillPolygon(qb);
+            dc.fillPolygon(qa); dc.fillPolygon(qb);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12880,15 +12936,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l609(dc as Dc) {
-        dc.setAntiAlias(true);
+        var qm = [[60, 60], [140, 60], [140, 140], [300, 300], [380, 300], [380, 380], [300, 380], [300, 300], [140, 140], [60, 140]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillCircle(233, 233, 20);
-            dc.fillCircle(233, 233, 20);
+            dc.fillPolygon(qm);
+            dc.fillPolygon(qm);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12896,15 +12952,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l610(dc as Dc) {
-        dc.setAntiAlias(false);
+        dc.setAntiAlias(false); var pp = [[253, 233], [233, 253], [213, 233], [233, 213]];
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
-            dc.fillCircle(233, 233, 80);
-            dc.fillCircle(233, 233, 80);
+            dc.fillPolygon(pp);
+            dc.fillPolygon(pp);
             n += 2;
             t1 = System.getTimer();
         }
@@ -12912,6 +12968,134 @@ class ProbeView extends WatchUi.View {
     }
 
     function l611(dc as Dc) {
+        dc.setAntiAlias(true); var pp = [[253, 233], [233, 253], [213, 233], [233, 213]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillPolygon(pp);
+            dc.fillPolygon(pp);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l612(dc as Dc) {
+        dc.setAntiAlias(false); var pp = [[313, 233], [233, 313], [153, 233], [233, 153]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillPolygon(pp);
+            dc.fillPolygon(pp);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l613(dc as Dc) {
+        dc.setAntiAlias(true); var pp = [[313, 233], [233, 313], [153, 233], [233, 153]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillPolygon(pp);
+            dc.fillPolygon(pp);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l614(dc as Dc) {
+        dc.setAntiAlias(false); var pp = [[463, 233], [233, 463], [3, 233], [233, 3]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillPolygon(pp);
+            dc.fillPolygon(pp);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l615(dc as Dc) {
+        dc.setAntiAlias(true); var pp = [[463, 233], [233, 463], [3, 233], [233, 3]];
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillPolygon(pp);
+            dc.fillPolygon(pp);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l616(dc as Dc) {
+        dc.setAntiAlias(false);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 20);
+            dc.fillCircle(233, 233, 20);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l617(dc as Dc) {
+        dc.setAntiAlias(true);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 20);
+            dc.fillCircle(233, 233, 20);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l618(dc as Dc) {
+        dc.setAntiAlias(false);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.fillCircle(233, 233, 80);
+            dc.fillCircle(233, 233, 80);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l619(dc as Dc) {
         dc.setAntiAlias(true);
         var n = 0;
         var t0 = System.getTimer();
@@ -12927,7 +13111,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l612(dc as Dc) {
+    function l620(dc as Dc) {
         dc.setAntiAlias(false);
         var n = 0;
         var t0 = System.getTimer();
@@ -12943,7 +13127,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l613(dc as Dc) {
+    function l621(dc as Dc) {
         dc.setAntiAlias(true);
         var n = 0;
         var t0 = System.getTimer();
@@ -12959,144 +13143,16 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l614(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 23) {
-            k++;
-            for (var i = 0; i < 40; i++) { if (i % 40 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
-            for (var i = 0; i < 40; i++) { if (i % 40 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l615(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 23) {
-            k++;
-            for (var i = 0; i < 40; i++) { if (i % 40 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
-            for (var i = 0; i < 40; i++) { if (i % 40 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l616(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 23) {
-            k++;
-            for (var i = 0; i < 40; i++) { if (i % 10 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
-            for (var i = 0; i < 40; i++) { if (i % 10 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l617(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 23) {
-            k++;
-            for (var i = 0; i < 40; i++) { if (i % 10 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
-            for (var i = 0; i < 40; i++) { if (i % 10 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l618(dc as Dc) {
-        
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 18) {
-            k++;
-            for (var i = 0; i < 40; i++) { if (i % 1 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
-            for (var i = 0; i < 40; i++) { if (i % 1 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l619(dc as Dc) {
-        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 18) {
-            k++;
-            for (var i = 0; i < 40; i++) { if (i % 1 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
-            for (var i = 0; i < 40; i++) { if (i % 1 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l620(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16); dc.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 1, tf, "A          A    A            \n   A    A               A    \nA               A    A       \n        A    A          A    \nA               A    A       \n        A    A               \nA    A               A    A  \n        A    A               \nA    A               A    A  \n             A    A          \n     A    A          A    A  \n             A    A          \n     A    A               A  \n  A               A    A     \n     A    A               A  \n  A               A    A     \n          A    A             \n  A    A          A    A     \n          A    A             \n  A    A               A    A\n               A    A        \n  A    A               A    A\n               A    A        \n       A    A               A\n    A          A    A        \n       A    A               A\n    A               A    A   \n            A    A          A\n    A               A    A   ", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 1, tf, "A          A    A            \n   A    A               A    \nA               A    A       \n        A    A          A    \nA               A    A       \n        A    A               \nA    A               A    A  \n        A    A               \nA    A               A    A  \n             A    A          \n     A    A          A    A  \n             A    A          \n     A    A               A  \n  A               A    A     \n     A    A               A  \n  A               A    A     \n          A    A             \n  A    A          A    A     \n          A    A             \n  A    A               A    A\n               A    A        \n  A    A               A    A\n               A    A        \n       A    A               A\n    A          A    A        \n       A    A               A\n    A               A    A   \n            A    A          A\n    A               A    A   ", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
-    function l621(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16); dc.setColor(0xFF8800, 0x000040);
-        var n = 0;
-        var t0 = System.getTimer();
-        var t1 = t0;
-        var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
-            k++;
-            dc.drawText(1, 1, tf, "A          A    A            \n   A    A               A    \nA               A    A       \n        A    A          A    \nA               A    A       \n        A    A               \nA    A               A    A  \n        A    A               \nA    A               A    A  \n             A    A          \n     A    A          A    A  \n             A    A          \n     A    A               A  \n  A               A    A     \n     A    A               A  \n  A               A    A     \n          A    A             \n  A    A          A    A     \n          A    A             \n  A    A               A    A\n               A    A        \n  A    A               A    A\n               A    A        \n       A    A               A\n    A          A    A        \n       A    A               A\n    A               A    A   \n            A    A          A\n    A               A    A   ", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 1, tf, "A          A    A            \n   A    A               A    \nA               A    A       \n        A    A          A    \nA               A    A       \n        A    A               \nA    A               A    A  \n        A    A               \nA    A               A    A  \n             A    A          \n     A    A          A    A  \n             A    A          \n     A    A               A  \n  A               A    A     \n     A    A               A  \n  A               A    A     \n          A    A             \n  A    A          A    A     \n          A    A             \n  A    A               A    A\n               A    A        \n  A    A               A    A\n               A    A        \n       A    A               A\n    A          A    A        \n       A    A               A\n    A               A    A   \n            A    A          A\n    A               A    A   ", Graphics.TEXT_JUSTIFY_LEFT);
-            n += 2;
-            t1 = System.getTimer();
-        }
-        return [n, t1 - t0];
-    }
-
     function l622(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16); dc.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 23) {
             k++;
-            dc.drawText(1, 1, tf, "AAA   AA   AAA  AAA   AA   AA\n   AAA  AAA   AA   AA   AAA  \nAAA   AA   AAA  AAA  AAA   AA\n   AAA  AAA  AAA   AA   AAA  \nAAA   AA   AA   AAA  AAA   AA\n   AA   AAA  AAA   AA   AAA  \nAAA  AAA   AA   AAA  AAA  AAA\n   AA   AAA  AAA   AA   AA   \nAAA  AAA   AA   AA   AAA  AAA\n   AA   AAA  AAA  AAA   AA   \nAAA  AAA  AAA   AA   AAA  AAA\n   AA   AA   AAA  AAA   AA   \nAA   AAA  AAA   AA   AAA  AAA\n  AAA   AA   AAA  AAA  AAA   \nAA   AAA  AAA   AA   AA   AAA\n  AAA   AA   AA   AAA  AAA   \nAA   AAA  AAA  AAA   AA   AAA\n  AAA  AAA   AA   AAA  AAA   \nAA   AA   AAA  AAA   AA   AA \n  AAA  AAA   AA   AAA  AAA  A\nAA   AA   AAA  AAA  AAA   AA \n  AAA  AAA   AA   AA   AAA  A\nAA   AA   AA   AAA  AAA   AA \n  AAA  AAA  AAA   AA   AAA  A\nAA  AAA   AA   AAA  AAA   AA \n  AA   AAA  AAA   AA   AA   A\nAA  AAA   AA   AAA  AAA  AAA \n  AA   AAA  AAA  AAA   AA   A\nAA  AAA   AA   AA   AAA  AAA ", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 1, tf, "AAA   AA   AAA  AAA   AA   AA\n   AAA  AAA   AA   AA   AAA  \nAAA   AA   AAA  AAA  AAA   AA\n   AAA  AAA  AAA   AA   AAA  \nAAA   AA   AA   AAA  AAA   AA\n   AA   AAA  AAA   AA   AAA  \nAAA  AAA   AA   AAA  AAA  AAA\n   AA   AAA  AAA   AA   AA   \nAAA  AAA   AA   AA   AAA  AAA\n   AA   AAA  AAA  AAA   AA   \nAAA  AAA  AAA   AA   AAA  AAA\n   AA   AA   AAA  AAA   AA   \nAA   AAA  AAA   AA   AAA  AAA\n  AAA   AA   AAA  AAA  AAA   \nAA   AAA  AAA   AA   AA   AAA\n  AAA   AA   AA   AAA  AAA   \nAA   AAA  AAA  AAA   AA   AAA\n  AAA  AAA   AA   AAA  AAA   \nAA   AA   AAA  AAA   AA   AA \n  AAA  AAA   AA   AAA  AAA  A\nAA   AA   AAA  AAA  AAA   AA \n  AAA  AAA   AA   AA   AAA  A\nAA   AA   AA   AAA  AAA   AA \n  AAA  AAA  AAA   AA   AAA  A\nAA  AAA   AA   AAA  AAA   AA \n  AA   AAA  AAA   AA   AA   A\nAA  AAA   AA   AAA  AAA  AAA \n  AA   AAA  AAA  AAA   AA   A\nAA  AAA   AA   AA   AAA  AAA ", Graphics.TEXT_JUSTIFY_LEFT);
+            for (var i = 0; i < 40; i++) { if (i % 40 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
+            for (var i = 0; i < 40; i++) { if (i % 40 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
             n += 2;
             t1 = System.getTimer();
         }
@@ -13104,15 +13160,15 @@ class ProbeView extends WatchUi.View {
     }
 
     function l623(dc as Dc) {
-        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16); dc.setColor(0xFF8800, 0x000040);
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
         var n = 0;
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
-        while (t1 - t0 < DUR && k < 1200) {
+        while (t1 - t0 < DUR && k < 23) {
             k++;
-            dc.drawText(1, 1, tf, "AAA   AA   AAA  AAA   AA   AA\n   AAA  AAA   AA   AA   AAA  \nAAA   AA   AAA  AAA  AAA   AA\n   AAA  AAA  AAA   AA   AAA  \nAAA   AA   AA   AAA  AAA   AA\n   AA   AAA  AAA   AA   AAA  \nAAA  AAA   AA   AAA  AAA  AAA\n   AA   AAA  AAA   AA   AA   \nAAA  AAA   AA   AA   AAA  AAA\n   AA   AAA  AAA  AAA   AA   \nAAA  AAA  AAA   AA   AAA  AAA\n   AA   AA   AAA  AAA   AA   \nAA   AAA  AAA   AA   AAA  AAA\n  AAA   AA   AAA  AAA  AAA   \nAA   AAA  AAA   AA   AA   AAA\n  AAA   AA   AA   AAA  AAA   \nAA   AAA  AAA  AAA   AA   AAA\n  AAA  AAA   AA   AAA  AAA   \nAA   AA   AAA  AAA   AA   AA \n  AAA  AAA   AA   AAA  AAA  A\nAA   AA   AAA  AAA  AAA   AA \n  AAA  AAA   AA   AA   AAA  A\nAA   AA   AA   AAA  AAA   AA \n  AAA  AAA  AAA   AA   AAA  A\nAA  AAA   AA   AAA  AAA   AA \n  AA   AAA  AAA   AA   AA   A\nAA  AAA   AA   AAA  AAA  AAA \n  AA   AAA  AAA  AAA   AA   A\nAA  AAA   AA   AA   AAA  AAA ", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(1, 1, tf, "AAA   AA   AAA  AAA   AA   AA\n   AAA  AAA   AA   AA   AAA  \nAAA   AA   AAA  AAA  AAA   AA\n   AAA  AAA  AAA   AA   AAA  \nAAA   AA   AA   AAA  AAA   AA\n   AA   AAA  AAA   AA   AAA  \nAAA  AAA   AA   AAA  AAA  AAA\n   AA   AAA  AAA   AA   AA   \nAAA  AAA   AA   AA   AAA  AAA\n   AA   AAA  AAA  AAA   AA   \nAAA  AAA  AAA   AA   AAA  AAA\n   AA   AA   AAA  AAA   AA   \nAA   AAA  AAA   AA   AAA  AAA\n  AAA   AA   AAA  AAA  AAA   \nAA   AAA  AAA   AA   AA   AAA\n  AAA   AA   AA   AAA  AAA   \nAA   AAA  AAA  AAA   AA   AAA\n  AAA  AAA   AA   AAA  AAA   \nAA   AA   AAA  AAA   AA   AA \n  AAA  AAA   AA   AAA  AAA  A\nAA   AA   AAA  AAA  AAA   AA \n  AAA  AAA   AA   AA   AAA  A\nAA   AA   AA   AAA  AAA   AA \n  AAA  AAA  AAA   AA   AAA  A\nAA  AAA   AA   AAA  AAA   AA \n  AA   AAA  AAA   AA   AA   A\nAA  AAA   AA   AAA  AAA  AAA \n  AA   AAA  AAA  AAA   AA   A\nAA  AAA   AA   AA   AAA  AAA ", Graphics.TEXT_JUSTIFY_LEFT);
+            for (var i = 0; i < 40; i++) { if (i % 40 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
+            for (var i = 0; i < 40; i++) { if (i % 40 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
             n += 2;
             t1 = System.getTimer();
         }
@@ -13125,6 +13181,134 @@ class ProbeView extends WatchUi.View {
         var t0 = System.getTimer();
         var t1 = t0;
         var k = 0;
+        while (t1 - t0 < DUR && k < 23) {
+            k++;
+            for (var i = 0; i < 40; i++) { if (i % 10 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
+            for (var i = 0; i < 40; i++) { if (i % 10 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l625(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 23) {
+            k++;
+            for (var i = 0; i < 40; i++) { if (i % 10 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
+            for (var i = 0; i < 40; i++) { if (i % 10 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l626(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 18) {
+            k++;
+            for (var i = 0; i < 40; i++) { if (i % 1 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
+            for (var i = 0; i < 40; i++) { if (i % 1 == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * 50, (i / 8) * 50, 40, 40); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l627(dc as Dc) {
+        var bd = Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get().getDc(); bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 18) {
+            k++;
+            for (var i = 0; i < 40; i++) { if (i % 1 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
+            for (var i = 0; i < 40; i++) { if (i % 1 == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l628(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16); dc.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 1, tf, "A          A    A            \n   A    A               A    \nA               A    A       \n        A    A          A    \nA               A    A       \n        A    A               \nA    A               A    A  \n        A    A               \nA    A               A    A  \n             A    A          \n     A    A          A    A  \n             A    A          \n     A    A               A  \n  A               A    A     \n     A    A               A  \n  A               A    A     \n          A    A             \n  A    A          A    A     \n          A    A             \n  A    A               A    A\n               A    A        \n  A    A               A    A\n               A    A        \n       A    A               A\n    A          A    A        \n       A    A               A\n    A               A    A   \n            A    A          A\n    A               A    A   ", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 1, tf, "A          A    A            \n   A    A               A    \nA               A    A       \n        A    A          A    \nA               A    A       \n        A    A               \nA    A               A    A  \n        A    A               \nA    A               A    A  \n             A    A          \n     A    A          A    A  \n             A    A          \n     A    A               A  \n  A               A    A     \n     A    A               A  \n  A               A    A     \n          A    A             \n  A    A          A    A     \n          A    A             \n  A    A               A    A\n               A    A        \n  A    A               A    A\n               A    A        \n       A    A               A\n    A          A    A        \n       A    A               A\n    A               A    A   \n            A    A          A\n    A               A    A   ", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l629(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16); dc.setColor(0xFF8800, 0x000040);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 1, tf, "A          A    A            \n   A    A               A    \nA               A    A       \n        A    A          A    \nA               A    A       \n        A    A               \nA    A               A    A  \n        A    A               \nA    A               A    A  \n             A    A          \n     A    A          A    A  \n             A    A          \n     A    A               A  \n  A               A    A     \n     A    A               A  \n  A               A    A     \n          A    A             \n  A    A          A    A     \n          A    A             \n  A    A               A    A\n               A    A        \n  A    A               A    A\n               A    A        \n       A    A               A\n    A          A    A        \n       A    A               A\n    A               A    A   \n            A    A          A\n    A               A    A   ", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 1, tf, "A          A    A            \n   A    A               A    \nA               A    A       \n        A    A          A    \nA               A    A       \n        A    A               \nA    A               A    A  \n        A    A               \nA    A               A    A  \n             A    A          \n     A    A          A    A  \n             A    A          \n     A    A               A  \n  A               A    A     \n     A    A               A  \n  A               A    A     \n          A    A             \n  A    A          A    A     \n          A    A             \n  A    A               A    A\n               A    A        \n  A    A               A    A\n               A    A        \n       A    A               A\n    A          A    A        \n       A    A               A\n    A               A    A   \n            A    A          A\n    A               A    A   ", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l630(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16); dc.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 1, tf, "AAA   AA   AAA  AAA   AA   AA\n   AAA  AAA   AA   AA   AAA  \nAAA   AA   AAA  AAA  AAA   AA\n   AAA  AAA  AAA   AA   AAA  \nAAA   AA   AA   AAA  AAA   AA\n   AA   AAA  AAA   AA   AAA  \nAAA  AAA   AA   AAA  AAA  AAA\n   AA   AAA  AAA   AA   AA   \nAAA  AAA   AA   AA   AAA  AAA\n   AA   AAA  AAA  AAA   AA   \nAAA  AAA  AAA   AA   AAA  AAA\n   AA   AA   AAA  AAA   AA   \nAA   AAA  AAA   AA   AAA  AAA\n  AAA   AA   AAA  AAA  AAA   \nAA   AAA  AAA   AA   AA   AAA\n  AAA   AA   AA   AAA  AAA   \nAA   AAA  AAA  AAA   AA   AAA\n  AAA  AAA   AA   AAA  AAA   \nAA   AA   AAA  AAA   AA   AA \n  AAA  AAA   AA   AAA  AAA  A\nAA   AA   AAA  AAA  AAA   AA \n  AAA  AAA   AA   AA   AAA  A\nAA   AA   AA   AAA  AAA   AA \n  AAA  AAA  AAA   AA   AAA  A\nAA  AAA   AA   AAA  AAA   AA \n  AA   AAA  AAA   AA   AA   A\nAA  AAA   AA   AAA  AAA  AAA \n  AA   AAA  AAA  AAA   AA   A\nAA  AAA   AA   AA   AAA  AAA ", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 1, tf, "AAA   AA   AAA  AAA   AA   AA\n   AAA  AAA   AA   AA   AAA  \nAAA   AA   AAA  AAA  AAA   AA\n   AAA  AAA  AAA   AA   AAA  \nAAA   AA   AA   AAA  AAA   AA\n   AA   AAA  AAA   AA   AAA  \nAAA  AAA   AA   AAA  AAA  AAA\n   AA   AAA  AAA   AA   AA   \nAAA  AAA   AA   AA   AAA  AAA\n   AA   AAA  AAA  AAA   AA   \nAAA  AAA  AAA   AA   AAA  AAA\n   AA   AA   AAA  AAA   AA   \nAA   AAA  AAA   AA   AAA  AAA\n  AAA   AA   AAA  AAA  AAA   \nAA   AAA  AAA   AA   AA   AAA\n  AAA   AA   AA   AAA  AAA   \nAA   AAA  AAA  AAA   AA   AAA\n  AAA  AAA   AA   AAA  AAA   \nAA   AA   AAA  AAA   AA   AA \n  AAA  AAA   AA   AAA  AAA  A\nAA   AA   AAA  AAA  AAA   AA \n  AAA  AAA   AA   AA   AAA  A\nAA   AA   AA   AAA  AAA   AA \n  AAA  AAA  AAA   AA   AAA  A\nAA  AAA   AA   AAA  AAA   AA \n  AA   AAA  AAA   AA   AA   A\nAA  AAA   AA   AAA  AAA  AAA \n  AA   AAA  AAA  AAA   AA   A\nAA  AAA   AA   AA   AAA  AAA ", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l631(dc as Dc) {
+        var tf = WatchUi.loadResource(Rez.Fonts.Tiles16); dc.setColor(0xFF8800, 0x000040);
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
+        while (t1 - t0 < DUR && k < 1200) {
+            k++;
+            dc.drawText(1, 1, tf, "AAA   AA   AAA  AAA   AA   AA\n   AAA  AAA   AA   AA   AAA  \nAAA   AA   AAA  AAA  AAA   AA\n   AAA  AAA  AAA   AA   AAA  \nAAA   AA   AA   AAA  AAA   AA\n   AA   AAA  AAA   AA   AAA  \nAAA  AAA   AA   AAA  AAA  AAA\n   AA   AAA  AAA   AA   AA   \nAAA  AAA   AA   AA   AAA  AAA\n   AA   AAA  AAA  AAA   AA   \nAAA  AAA  AAA   AA   AAA  AAA\n   AA   AA   AAA  AAA   AA   \nAA   AAA  AAA   AA   AAA  AAA\n  AAA   AA   AAA  AAA  AAA   \nAA   AAA  AAA   AA   AA   AAA\n  AAA   AA   AA   AAA  AAA   \nAA   AAA  AAA  AAA   AA   AAA\n  AAA  AAA   AA   AAA  AAA   \nAA   AA   AAA  AAA   AA   AA \n  AAA  AAA   AA   AAA  AAA  A\nAA   AA   AAA  AAA  AAA   AA \n  AAA  AAA   AA   AA   AAA  A\nAA   AA   AA   AAA  AAA   AA \n  AAA  AAA  AAA   AA   AAA  A\nAA  AAA   AA   AAA  AAA   AA \n  AA   AAA  AAA   AA   AA   A\nAA  AAA   AA   AAA  AAA  AAA \n  AA   AAA  AAA  AAA   AA   A\nAA  AAA   AA   AA   AAA  AAA ", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(1, 1, tf, "AAA   AA   AAA  AAA   AA   AA\n   AAA  AAA   AA   AA   AAA  \nAAA   AA   AAA  AAA  AAA   AA\n   AAA  AAA  AAA   AA   AAA  \nAAA   AA   AA   AAA  AAA   AA\n   AA   AAA  AAA   AA   AAA  \nAAA  AAA   AA   AAA  AAA  AAA\n   AA   AAA  AAA   AA   AA   \nAAA  AAA   AA   AA   AAA  AAA\n   AA   AAA  AAA  AAA   AA   \nAAA  AAA  AAA   AA   AAA  AAA\n   AA   AA   AAA  AAA   AA   \nAA   AAA  AAA   AA   AAA  AAA\n  AAA   AA   AAA  AAA  AAA   \nAA   AAA  AAA   AA   AA   AAA\n  AAA   AA   AA   AAA  AAA   \nAA   AAA  AAA  AAA   AA   AAA\n  AAA  AAA   AA   AAA  AAA   \nAA   AA   AAA  AAA   AA   AA \n  AAA  AAA   AA   AAA  AAA  A\nAA   AA   AAA  AAA  AAA   AA \n  AAA  AAA   AA   AA   AAA  A\nAA   AA   AA   AAA  AAA   AA \n  AAA  AAA  AAA   AA   AAA  A\nAA  AAA   AA   AAA  AAA   AA \n  AA   AAA  AAA   AA   AA   A\nAA  AAA   AA   AAA  AAA  AAA \n  AA   AAA  AAA  AAA   AA   A\nAA  AAA   AA   AA   AAA  AAA ", Graphics.TEXT_JUSTIFY_LEFT);
+            n += 2;
+            t1 = System.getTimer();
+        }
+        return [n, t1 - t0];
+    }
+
+    function l632(dc as Dc) {
+        
+        var n = 0;
+        var t0 = System.getTimer();
+        var t1 = t0;
+        var k = 0;
         while (t1 - t0 < DUR && k < 1200) {
             k++;
             dc.drawText(10, 233, Graphics.FONT_SMALL, "W                            W", Graphics.TEXT_JUSTIFY_LEFT);
@@ -13135,7 +13319,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l625(dc as Dc) {
+    function l633(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13151,7 +13335,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l626(dc as Dc) {
+    function l634(dc as Dc) {
         dc.setBlendMode(Graphics.BLEND_MODE_SOURCE);
         var n = 0;
         var t0 = System.getTimer();
@@ -13167,7 +13351,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l627(dc as Dc) {
+    function l635(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13183,7 +13367,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l628(dc as Dc) {
+    function l636(dc as Dc) {
         dc.setBlendMode(Graphics.BLEND_MODE_SOURCE);
         var n = 0;
         var t0 = System.getTimer();
@@ -13199,7 +13383,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l629(dc as Dc) {
+    function l637(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13215,7 +13399,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l630(dc as Dc) {
+    function l638(dc as Dc) {
         dc.setBlendMode(Graphics.BLEND_MODE_SOURCE);
         var n = 0;
         var t0 = System.getTimer();
@@ -13231,7 +13415,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l631(dc as Dc) {
+    function l639(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13247,7 +13431,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l632(dc as Dc) {
+    function l640(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13263,7 +13447,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l633(dc as Dc) {
+    function l641(dc as Dc) {
         dc.setStroke(mTex); dc.setPenWidth(8);
         var n = 0;
         var t0 = System.getTimer();
@@ -13279,7 +13463,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l634(dc as Dc) {
+    function l642(dc as Dc) {
         dc.setStroke(mTex); dc.setPenWidth(8);
         var n = 0;
         var t0 = System.getTimer();
@@ -13295,7 +13479,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l635(dc as Dc) {
+    function l643(dc as Dc) {
         dc.setPenWidth(8);
         var n = 0;
         var t0 = System.getTimer();
@@ -13311,7 +13495,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l636(dc as Dc) {
+    function l644(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.scale(2, 2);
         var n = 0;
         var t0 = System.getTimer();
@@ -13327,7 +13511,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l637(dc as Dc) {
+    function l645(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.scale(2, 2);
         var n = 0;
         var t0 = System.getTimer();
@@ -13343,7 +13527,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l638(dc as Dc) {
+    function l646(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.scale(6, 6);
         var n = 0;
         var t0 = System.getTimer();
@@ -13359,7 +13543,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l639(dc as Dc) {
+    function l647(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.scale(6, 6);
         var n = 0;
         var t0 = System.getTimer();
@@ -13375,7 +13559,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l640(dc as Dc) {
+    function l648(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13391,7 +13575,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l641(dc as Dc) {
+    function l649(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.scale(6, 6);
         var n = 0;
         var t0 = System.getTimer();
@@ -13407,7 +13591,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l642(dc as Dc) {
+    function l650(dc as Dc) {
         var vf = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "Roboto", "NotoSans"], :size => 24 });
         var n = 0;
         var t0 = System.getTimer();
@@ -13423,7 +13607,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l643(dc as Dc) {
+    function l651(dc as Dc) {
         var vf = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "Roboto", "NotoSans"], :size => 24 });
         var n = 0;
         var t0 = System.getTimer();
@@ -13439,7 +13623,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l644(dc as Dc) {
+    function l652(dc as Dc) {
         var vf = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "Roboto", "NotoSans"], :size => 24 });
         var n = 0;
         var t0 = System.getTimer();
@@ -13455,7 +13639,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l645(dc as Dc) {
+    function l653(dc as Dc) {
         var vf = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "Roboto", "NotoSans"], :size => 48 });
         var n = 0;
         var t0 = System.getTimer();
@@ -13471,7 +13655,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l646(dc as Dc) {
+    function l654(dc as Dc) {
         var vf = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "Roboto", "NotoSans"], :size => 48 });
         var n = 0;
         var t0 = System.getTimer();
@@ -13487,7 +13671,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l647(dc as Dc) {
+    function l655(dc as Dc) {
         var vf = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "Roboto", "NotoSans"], :size => 48 });
         var n = 0;
         var t0 = System.getTimer();
@@ -13503,7 +13687,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l648(dc as Dc) {
+    function l656(dc as Dc) {
         var vf = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -13519,7 +13703,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l649(dc as Dc) {
+    function l657(dc as Dc) {
         var td = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -13535,7 +13719,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l650(dc as Dc) {
+    function l658(dc as Dc) {
         var ft = null;
         var n = 0;
         var t0 = System.getTimer();
@@ -13551,7 +13735,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l651(dc as Dc) {
+    function l659(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13567,7 +13751,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l652(dc as Dc) {
+    function l660(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13583,7 +13767,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l653(dc as Dc) {
+    function l661(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13599,7 +13783,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l654(dc as Dc) {
+    function l662(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -13615,7 +13799,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l655(dc as Dc) {
+    function l663(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[120, 300], [346, 300], [446, 440], [20, 440]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13631,7 +13815,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l656(dc as Dc) {
+    function l664(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[120, 300], [346, 300], [446, 440], [20, 440]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13647,7 +13831,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l657(dc as Dc) {
+    function l665(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[120, 300], [346, 300], [516, 480], [-50, 480]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13663,7 +13847,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l658(dc as Dc) {
+    function l666(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[120, 300], [346, 300], [516, 480], [-50, 480]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13679,7 +13863,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l659(dc as Dc) {
+    function l667(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[120, 300], [346, 300], [2466, 440], [-2000, 440]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13695,7 +13879,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l660(dc as Dc) {
+    function l668(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[120, 300], [346, 300], [2466, 440], [-2000, 440]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13711,7 +13895,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l661(dc as Dc) {
+    function l669(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[120, 300], [346, 300], [2466, 2466], [-2000, 2466]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13727,7 +13911,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l662(dc as Dc) {
+    function l670(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[120, 300], [346, 300], [2466, 2466], [-2000, 2466]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13743,7 +13927,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l663(dc as Dc) {
+    function l671(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[0, 465], [0, 423], [120, 300], [346, 300], [465, 422], [465, 465]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13759,7 +13943,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l664(dc as Dc) {
+    function l672(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[0, 465], [0, 423], [120, 300], [346, 300], [465, 422], [465, 465]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13775,7 +13959,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l665(dc as Dc) {
+    function l673(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[120, 300], [346, 300], [465, 465], [0, 465]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13791,7 +13975,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l666(dc as Dc) {
+    function l674(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[120, 300], [346, 300], [465, 465], [0, 465]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13807,7 +13991,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l667(dc as Dc) {
+    function l675(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[180, 100], [286, 130], [286, 330], [180, 360]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13823,7 +14007,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l668(dc as Dc) {
+    function l676(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[180, 100], [286, 130], [286, 330], [180, 360]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13839,7 +14023,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l669(dc as Dc) {
+    function l677(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[-50, 60], [286, 130], [286, 330], [-50, 400]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13855,7 +14039,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l670(dc as Dc) {
+    function l678(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[-50, 60], [286, 130], [286, 330], [-50, 400]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13871,7 +14055,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l671(dc as Dc) {
+    function l679(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[-2000, -1500], [286, 130], [286, 330], [-2000, 2000]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13887,7 +14071,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l672(dc as Dc) {
+    function l680(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[-2000, -1500], [286, 130], [286, 330], [-2000, 2000]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13903,7 +14087,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l673(dc as Dc) {
+    function l681(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[-2000, -2000], [286, 130], [286, 330], [-2000, 2466]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13919,7 +14103,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l674(dc as Dc) {
+    function l682(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[-2000, -2000], [286, 130], [286, 330], [-2000, 2466]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13935,7 +14119,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l675(dc as Dc) {
+    function l683(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[0, 465], [0, 0], [146, 0], [286, 130], [286, 330], [142, 465]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13951,7 +14135,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l676(dc as Dc) {
+    function l684(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[0, 465], [0, 0], [146, 0], [286, 130], [286, 330], [142, 465]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13967,7 +14151,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l677(dc as Dc) {
+    function l685(dc as Dc) {
         dc.setAntiAlias(false); var pp = [[0, 0], [286, 130], [286, 330], [0, 465]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13983,7 +14167,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l678(dc as Dc) {
+    function l686(dc as Dc) {
         dc.setAntiAlias(true); var pp = [[0, 0], [286, 130], [286, 330], [0, 465]];
         var n = 0;
         var t0 = System.getTimer();
@@ -13999,7 +14183,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l679(dc as Dc) {
+    function l687(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -14015,7 +14199,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l680(dc as Dc) {
+    function l688(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.setMatrix([1.0, 0.0, 0.0, 0.0, 200.0 / 64, 0.0]); var opts = { :bitmapX => 8, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 64, :transform => xf };
         var n = 0;
         var t0 = System.getTimer();
@@ -14031,7 +14215,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l681(dc as Dc) {
+    function l689(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.setMatrix([1.0, 0.0, 0.0, 0.0, 200.0 / 64, 0.0]); var opts = { :bitmapX => 8, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 64, :transform => xf };
         var n = 0;
         var t0 = System.getTimer();
@@ -14047,7 +14231,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l682(dc as Dc) {
+    function l690(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.setMatrix([1.0, 0.0, 0.0, 0.0, 200.0 / 64, 0.0]); var opts = { :bitmapX => 8, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 64, :transform => xf };
         var n = 0;
         var t0 = System.getTimer();
@@ -14063,7 +14247,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l683(dc as Dc) {
+    function l691(dc as Dc) {
         var xf = new Graphics.AffineTransform(); xf.setMatrix([1.0, 0.0, 0.0, 0.0, 200.0 / 64, 0.0]); var opts = { :bitmapX => 8, :bitmapY => 0, :bitmapWidth => 8, :bitmapHeight => 64, :transform => xf };
         var n = 0;
         var t0 = System.getTimer();
@@ -14079,7 +14263,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l684(dc as Dc) {
+    function l692(dc as Dc) {
         dc.setClip(200, 200, 16, 16);
         var n = 0;
         var t0 = System.getTimer();
@@ -14095,7 +14279,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l685(dc as Dc) {
+    function l693(dc as Dc) {
         var sb = Graphics.createBufferedBitmap({ :width => 466, :height => 80 }).get(); var sbd = sb.getDc(); sbd.setColor(0x404040, 0x202020); sbd.clear(); sbd.setColor(0xC0A060, -1); sbd.fillRectangle(20, 10, 120, 60); sbd.drawText(233, 20, Graphics.FONT_SMALL, "100%", Graphics.TEXT_JUSTIFY_CENTER);
         var n = 0;
         var t0 = System.getTimer();
@@ -14111,7 +14295,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l686(dc as Dc) {
+    function l694(dc as Dc) {
         var sb = Graphics.createBufferedBitmap({ :width => 466, :height => 80, :colorDepth => 4 }).get(); var sbd = sb.getDc(); sbd.setColor(0x404040, 0x202020); sbd.clear(); sbd.setColor(0xC0A060, -1); sbd.fillRectangle(20, 10, 120, 60); sbd.drawText(233, 20, Graphics.FONT_SMALL, "100%", Graphics.TEXT_JUSTIFY_CENTER);
         var n = 0;
         var t0 = System.getTimer();
@@ -14127,7 +14311,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l687(dc as Dc) {
+    function l695(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -14149,7 +14333,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l688(dc as Dc) {
+    function l696(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -14171,7 +14355,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l689(dc as Dc) {
+    function l697(dc as Dc) {
         
         var n = 0;
         var t0 = System.getTimer();
@@ -14193,7 +14377,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l690(dc as Dc) {
+    function l698(dc as Dc) {
         var a = 0;
         var n = 0;
         var t0 = System.getTimer();
@@ -14209,7 +14393,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l691(dc as Dc) {
+    function l699(dc as Dc) {
         var a = 0;
         var n = 0;
         var t0 = System.getTimer();
@@ -14225,7 +14409,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l692(dc as Dc) {
+    function l700(dc as Dc) {
         var a = 0; var pk = new [18];
         var n = 0;
         var t0 = System.getTimer();
@@ -14241,7 +14425,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l693(dc as Dc) {
+    function l701(dc as Dc) {
         var a = 0; var b = 5;
         var n = 0;
         var t0 = System.getTimer();
@@ -14263,7 +14447,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l694(dc as Dc) {
+    function l702(dc as Dc) {
         var a = 0;
         var n = 0;
         var t0 = System.getTimer();
@@ -14285,7 +14469,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l695(dc as Dc) {
+    function l703(dc as Dc) {
         var a = 0; var whole = 7;
         var n = 0;
         var t0 = System.getTimer();
@@ -14307,7 +14491,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l696(dc as Dc) {
+    function l704(dc as Dc) {
         dc.setColor(Graphics.createColor(128, 255, 0, 0), -1);
         var n = 0;
         var t0 = System.getTimer();
@@ -14323,7 +14507,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l697(dc as Dc) {
+    function l705(dc as Dc) {
         dc.setFill(Graphics.createColor(128, 255, 0, 0));
         var n = 0;
         var t0 = System.getTimer();
@@ -14339,7 +14523,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l698(dc as Dc) {
+    function l706(dc as Dc) {
         dc.setFill(Graphics.createColor(255, 255, 0, 0));
         var n = 0;
         var t0 = System.getTimer();
@@ -14355,7 +14539,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l699(dc as Dc) {
+    function l707(dc as Dc) {
         var ab = Graphics.createBufferedBitmap({ :width => 4, :height => 4 }).get(); var abd = ab.getDc(); abd.setBlendMode(Graphics.BLEND_MODE_SOURCE); abd.setFill(Graphics.createColor(128, 255, 0, 0)); abd.fillRectangle(0, 0, 4, 4);
         var n = 0;
         var t0 = System.getTimer();
@@ -14371,7 +14555,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l700(dc as Dc) {
+    function l708(dc as Dc) {
         var ab = Graphics.createBufferedBitmap({ :width => 4, :height => 4 }).get(); var abd = ab.getDc(); abd.setBlendMode(Graphics.BLEND_MODE_SOURCE); abd.setFill(Graphics.createColor(128, 255, 0, 0)); abd.fillRectangle(0, 0, 4, 4); var xf = new Graphics.AffineTransform(); xf.scale(116.5, 116.5);
         var n = 0;
         var t0 = System.getTimer();
@@ -14387,7 +14571,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l701(dc as Dc) {
+    function l709(dc as Dc) {
         var ab = Graphics.createBufferedBitmap({ :width => 8, :height => 8 }).get(); var abd = ab.getDc(); abd.setBlendMode(Graphics.BLEND_MODE_SOURCE); abd.setFill(Graphics.createColor(128, 255, 0, 0)); abd.fillRectangle(0, 0, 8, 8); dc.setFill(new Graphics.BitmapTexture({ :bitmap => ab }));
         var n = 0;
         var t0 = System.getTimer();
@@ -14403,7 +14587,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l702(dc as Dc) {
+    function l710(dc as Dc) {
         var ab = Graphics.createBufferedBitmap({ :width => 4, :height => 4 }).get(); var abd = ab.getDc(); abd.setBlendMode(Graphics.BLEND_MODE_SOURCE); abd.setFill(Graphics.createColor(255, 255, 0, 0)); abd.fillRectangle(0, 0, 4, 4);
         var n = 0;
         var t0 = System.getTimer();
@@ -14419,7 +14603,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l703(dc as Dc) {
+    function l711(dc as Dc) {
         var ab = Graphics.createBufferedBitmap({ :width => 4, :height => 4 }).get(); var abd = ab.getDc(); abd.setBlendMode(Graphics.BLEND_MODE_SOURCE); abd.setFill(Graphics.createColor(255, 255, 0, 0)); abd.fillRectangle(0, 0, 4, 4); var xf = new Graphics.AffineTransform(); xf.scale(116.5, 116.5);
         var n = 0;
         var t0 = System.getTimer();
@@ -14435,7 +14619,7 @@ class ProbeView extends WatchUi.View {
         return [n, t1 - t0];
     }
 
-    function l704(dc as Dc) {
+    function l712(dc as Dc) {
         var ab = Graphics.createBufferedBitmap({ :width => 8, :height => 8 }).get(); var abd = ab.getDc(); abd.setBlendMode(Graphics.BLEND_MODE_SOURCE); abd.setFill(Graphics.createColor(255, 255, 0, 0)); abd.fillRectangle(0, 0, 8, 8); dc.setFill(new Graphics.BitmapTexture({ :bitmap => ab }));
         var n = 0;
         var t0 = System.getTimer();

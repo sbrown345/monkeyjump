@@ -109,6 +109,16 @@ function runWholeProbe(prg: string, device: string) {
   return s;
 }
 
+const REFUSAL = /threw|exception|invalid|refus|fail|error/i;
+const lastRun = (log: string) => log.slice(Math.max(0, log.lastIndexOf("#I start ")));
+const refusals = (log: string) => new Set(lastRun(log).split("\n").map((l) => l.trim()).filter((l) => l.startsWith("#E ") || (/^#[QA] /.test(l) && REFUSAL.test(l))));
+
+export function refusalDifferences(watchText: string, simText: string): string[] {
+  const watch = refusals(watchText), sim = refusals(simText);
+  const out = [...[...watch].filter((l) => !sim.has(l)).map((l) => `  watch only: ${l}`), ...[...sim].filter((l) => !watch.has(l)).map((l) => `  mj only:    ${l}`)];
+  return out.length ? ["", "REFUSALS DIFFER: these calls threw or failed on one side only. Unless the watch's state explains it, such as a time limit, mj has a bug: fix mj in the same turn, with a test.", ...out] : [];
+}
+
 export function printProbeCompare(watchText: string, simText: string, device: string) {
   const suite = probeSuite(device);
   const log = parseProbeLog(watchText, suite.gridCaseNames);
@@ -373,7 +383,9 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       }
       if (sub === "compare") {
         console.log("# simulating MJ Probe for the compare table");
-        printProbeCompare(readFileSync(logPath, "utf8"), runWholeProbe(prg, device).sim.log.map((l) => l.text).join("\n"), device);
+        const watchText = readFileSync(logPath, "utf8"), simText = runWholeProbe(prg, device).sim.log.map((l) => l.text).join("\n");
+        printProbeCompare(watchText, simText, device);
+        for (const line of refusalDifferences(watchText, simText)) console.log(line);
         return;
       }
       // Older builds have no saved loop list: their log prints every loop in order.
@@ -457,9 +469,11 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       console.log("\nbytecode fit (per loop unit):");
       for (const r of fit.report) console.log(`  ${r}`);
       console.log("\ncosts (µs):");
-      for (const [k, c] of Object.entries(fit.costs)) console.log(`  ${k.padEnd(30)} ${String(c.us).padStart(9)} ${c.perVertex ? `+${c.perVertex}/vertex ` : ""}${c.perPixel ? `+${c.perPixel}/px ` : ""}${c.perChar ? `+${c.perChar}/char` : ""}`);
+      for (const [k, c] of Object.entries(fit.costs)) console.log(`  ${k.padEnd(30)} ${String(c.us).padStart(9)} ${c.perVertex ? `+${c.perVertex}/vertex ` : ""}${c.perPixel ? `+${c.perPixel}/px ` : ""}${c.perChar ? `+${c.perChar}/char ` : ""}${c.perItem ? `+${c.perItem}/item` : ""}`);
       console.log(`\nlimits: ${JSON.stringify(limits)}`);
       console.log(`\nwrote ${outFile}`);
+      console.log("# simulating MJ Probe with the new costs, to find calls that threw on one side only");
+      for (const line of refusalDifferences(readFileSync(logPath, "utf8"), runWholeProbe(prg, device).sim.log.map((l) => l.text).join("\n"))) console.log(line);
       return;
     }
     case "risky": {

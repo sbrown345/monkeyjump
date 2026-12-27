@@ -50,6 +50,7 @@ function scaleCost(c: Cost, f: number): Cost {
   if (c.perRow !== undefined) out.perRow = c.perRow / f;
   if (c.perChar !== undefined) out.perChar = c.perChar / f;
   if (c.perByte !== undefined) out.perByte = c.perByte / f;
+  if (c.perItem !== undefined) out.perItem = c.perItem / f;
   if (c.curve) out.curve = c.curve.map(([x, y]) => [x, y / f]);
   return out;
 }

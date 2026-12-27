@@ -11,7 +11,18 @@
 - **Check the size warning.** `mj device push` warns above 8 MB for one PRG. When `OUT.BIN` is readable, it also checks the installed apps plus this build, counting updates once. mj warns if the total grows beyond 161 MB, the largest total observed on the fenix 9 Pro. The actual limit is unknown. Other PRGs awaiting installation are outside this total.
 - **Push the release build** to play, the debug build only to get its log back, and say which you pushed ([release-build.md](release-build.md)).
 - **Never delete a file on the watch you haven't listed with `mj device ls`**, and always confirm with the user first.
-- **Logs.** `mj device logs <APP>` pulls the app's println log, `mj device crashes` the crash logs. The watch keeps only the last 128 KB of an app's log (about 10 KB on the fenix 7X), so print compactly. The `log-budget` warning in `mj run` and `mj perf` gives the bytes printed when the start would be lost. `--no-log-file` disables the check.
+- **Logs.** `mj device logs <APP>` pulls the app's println log and lists its crashes from the watch's crash logs. `mj device crashes` pulls the firmware's own crash records. The watch keeps only the last 128 KB of an app's log (about 10 KB on the fenix 7X), so print compactly. The `log-budget` warning in `mj run` and `mj perf` gives the bytes printed when the start would be lost. `--no-log-file` disables the check.
 - **Screenshots from the watch.** The user takes a pixel-exact one with BACK + LIGHT. It lands in `GARMIN/ScreenShot/<date-time>.BMP`. Pull it with `mj device pull` rather than asking for a photo, and compare it with mj's screenshot of the same screen.
 - **Plug-ins are slow for the user.** Batch: have the next build ready before asking them to plug in, pull the last log and push the next build in the same plug-in, and never ask them to plug in just to read a log.
 - **Watch timings are noisy**, about 5% between runs. Compare runs of the same build.
+
+## When the watch and mj differ
+
+mj is ordinary TypeScript that people correct as they learn more about the watch. If an app crashes, throws, looks different or runs slower on the watch than in mj, mj is wrong. An app fixed on its own leaves the next app to crash the same way, so fix mj first, in the same turn:
+
+1. **Show the gap.** Play the same steps on the same build in mj (`mj run`). `mj device logs <APP>` lists the watch's crashes with file and line, also the older ones the watch moves to `CIQ_LOG.BAK`.
+2. **Find the whole rule, not the one case.** Write a small app that tries the variations: other calls, sizes, colours and formats. Run `mj diff` on it to see what Garmin's simulator does. If Garmin's simulator allows it too, only the watch can tell: log each case there inside `try`/`catch`.
+3. **Change mj** in the monkeyjump folder (`mj version` prints it), so the build that crashed on the watch stops at the same line in mj. Add the cases to `fixtures/semantics` or a test. A cost goes in `profiles/<device>.json`.
+4. **Then fix the app**, check that it runs in mj, and tell the user both.
+
+If you can't change that monkeyjump folder, or it isn't the user's own, tell the user what differs and offer to report it at https://github.com/sbrown345/monkeyjump/issues.

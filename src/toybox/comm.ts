@@ -9,7 +9,7 @@ import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { VmError, type VM } from "../vm/vm.ts";
 import { f32, isStr, MChar, MDict, MDouble, MFloat, MLong, MObj, MSym, newBytes, newStr, type Value } from "../vm/values.ts";
-import { loadedBitmap } from "./graphics.ts";
+import { loadedBitmap, paletteColours } from "./graphics.ts";
 
 const METHODS: Record<number, HttpMethod> = { 1: "GET", 2: "PUT", 3: "POST", 4: "DELETE" };
 const REQUEST_CONTENT_TYPES: Record<number, string> = { 0: "application/x-www-form-urlencoded", 1: "application/json" };
@@ -553,7 +553,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
       const pal = opt(options, "palette");
       const palette = Array.isArray(pal) ? pal.filter((x): x is number => typeof x === "number") : null;
       c = palette?.length ? toPalette(c, palette, opt(options, "dithering") !== IMAGE_DITHERING_NONE) : c.quantised(sim.profile.channelBits);
-      const o = loadedBitmap(sim, { canvas: c, kind: "resource", paletted: !!palette?.length, bpp: undefined });
+      const o = loadedBitmap(sim, { canvas: c, kind: "resource", paletted: !!palette?.length, palette: palette?.length ? paletteColours(sim, palette) ?? undefined : undefined, bpp: undefined });
       sim.chargeGraphicsPool(o, c.w * c.h * 2);
       return { code: 200, data: o };
     });

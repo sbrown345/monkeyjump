@@ -19,6 +19,7 @@ export interface BitmapFormat {
   packing: Packing;
   bpp: number;
   palette: number;
+  colours?: number[];
   storedBytes: number;
   rawBytes?: number;
 }
@@ -388,6 +389,7 @@ export class Resources {
     for (let i = 0; i < paletteSize; i++) palette.push(dv.getUint32(off + 21 + 4 * i));
     const rows = off + 21 + 4 * paletteSize;
     const colour = this.pixelColour(bpp, flags, palette);
+    if (paletteSize) this.lastFormat.colours = palette.map((_, i) => colour(i));
     const c = new Canvas(w, h, true);
     for (let y = 0; y < h; y++) {
       const row = rows + y * rowBytes;

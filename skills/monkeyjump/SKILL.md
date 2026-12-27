@@ -7,6 +7,8 @@ description: Build, run, see, debug, test and speed up Garmin Connect IQ (Monkey
 
 mj runs the real `.prg` in watch time and charges each call what it cost on a real fenix 9 Pro or fenix 7X, so an app can be built, driven, looked at and timed without a watch. Check every change in mj. Never claim an app works or got faster from reading the code.
 
+mj is code that people correct, not a fixed reference. If the watch or Garmin's simulator does something mj doesn't, mj has a bug: [fix mj in the same turn](watch.md#when-the-watch-and-mj-differ), before you work round it in the app.
+
 ## Read Garmin's guides first
 
 Before designing, changing or troubleshooting a Connect IQ app, read the relevant guides and best practices in the installed SDK. Find the SDK folder on the `sdk` line of `mj doctor`. Open `doc/index.html` or search `doc/docs/` by topic.

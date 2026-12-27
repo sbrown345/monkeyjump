@@ -305,11 +305,13 @@ export function installLang(vm: VM) {
     slice: (vm, self, a) => {
       const s = self as Value[];
       const part = s.slice(...sliceRange(s.length, a));
+      chargeItems(vm, "Array.slice", part.length);
       vm.host?.onAlloc?.(arrayBytes(part.length));
       return part;
     },
     reverse: (vm, self) => {
       const s = self as Value[];
+      chargeItems(vm, "Array.reverse", s.length);
       vm.host?.onAlloc?.(arrayBytes(s.length));
       return [...s].reverse();
     },
@@ -573,6 +575,11 @@ function upperCode(c: number): number {
 }
 
 const eachCode = (s: string, change: (code: number) => number) => Array.from(s, (c) => String.fromCodePoint(change(c.codePointAt(0)!))).join("");
+
+function chargeItems(vm: VM, call: string, items: number) {
+  const us = vm.host?.cost(call, { items }) ?? 0;
+  if (us > 0) vm.host!.charge(call, us);
+}
 
 function sliceRange(length: number, args: Value[]): [number, number] {
   const at = (v: Value, otherwise: number) => {
