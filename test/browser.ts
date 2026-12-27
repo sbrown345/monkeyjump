@@ -58,7 +58,7 @@ export async function openBrowser() {
       throw new Error(`waited ${WAIT_MS / 1000} s for ${what}. The page said:\n${log.join("\n")}`);
     };
     const ready = () => until("the app", () => run<boolean>(`!!window.mj && !document.querySelector(".loading") && document.querySelector(".seat .message").hidden`).catch(() => false));
-    const key = (type: "keyDown" | "keyUp", name: string, code = name) => call("Input.dispatchKeyEvent", { type, key: name, code });
+    const key = (type: "keyDown" | "keyUp", name: string, code = name) => call("Input.dispatchKeyEvent", { type, key: name, code, ...(type === "keyDown" && name.length === 1 && { text: name }) });
     await call("Runtime.enable");
     await call("Page.enable");
     await call("Emulation.setFocusEmulationEnabled", { enabled: true });

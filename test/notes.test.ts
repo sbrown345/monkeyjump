@@ -192,7 +192,7 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
     const picked = (await notes("wait")).out;
     expect(picked).toContain(`The player picked "huge", in ${join(tmp, "huge", "runner-notes")}`);
     expect(picked).toContain("It follows note 2");
-    await notes("reply", "3", "huge it is");
+    expect((await notes("reply", "3", "huge it is")).out).toContain("The player has your reply");
   }, 90_000);
 
   test("a new build doesn't go back over what another tab saved since", async () => {

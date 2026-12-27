@@ -892,7 +892,10 @@ document.addEventListener("keydown", (e) => {
   keyboard.press(key, true);
   if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLElement && e.target.closest("#bar, #row, #simulate")) return;
   const shortcut = own ? undefined : SHORTCUTS[key];
-  if (shortcut) return e.repeat ? undefined : shortcut();
+  if (shortcut) {
+    e.preventDefault();
+    return e.repeat ? undefined : shortcut();
+  }
   if (tiltControl && tilt.key(key, true)) return;
   const step = own ? undefined : VOLUME_STEPS[e.key];
   if (step) return setVolume(volume.valueAsNumber + step);
