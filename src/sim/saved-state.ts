@@ -17,7 +17,7 @@ const ANCHOR = 255;
 const [NUMBER, OTHER, REF, UNDEFINED, NULL, TRUE, FALSE, NO_KEY] = [0, 1, 2, 3, 4, 5, 6, 7];
 // What the page and its DevTools hang on a watch, which is the new page's own after a reload.
 const PAGE_OWNS = new Set(["onPrint", "onVibrate", "onTransmit", "onWeb", "onFrame", "debug"]);
-const TOOLS_OWN = new Set([...PAGE_OWNS, "frameTrace", "perfTrace", "traceCalls", "overdraw", "queueOnGpu", "breaks", "callTrace", "codeProfile", "lines", "locals"]);
+const TOOLS_OWN = new Set([...PAGE_OWNS, "frameTrace", "perfTrace", "traceCalls", "overdraw", "queueOnGpu", "pacer", "breaks", "callTrace", "codeProfile", "lines", "locals"]);
 const DRAWING_AIDS = new Set(["qCache", "owner", "paints", "overscan", "far"]);
 const FRAMES_KEPT = 1000;
 const draws = (o: object) => o instanceof Canvas || o instanceof Raster;

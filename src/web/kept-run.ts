@@ -12,7 +12,7 @@ const RECLAIM_MS = 1000;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 interface Head { run: string; build: string; parts: number; entries: number; end: Moment; selected: number; savedMs: number }
-export interface Left { run: string; tape: Entry[]; end: Moment; selected: number; savedMs: number; behind: boolean }
+export interface Left { run: string; tape: Entry[]; end: Moment; selected: number; savedMs: number; behind: boolean; otherBuild: boolean }
 export type NothingLeft = "another build" | "another tab" | "ended" | "refused" | null;
 export type Refusal = "too long" | "no room" | "by hand";
 
@@ -105,19 +105,21 @@ export class KeptRun {
     this.making = false;
   }
 
+  // Another build can take over a run that has the frame times on its tape.
   read(): Left | NothingLeft {
     if (this.lostPlace) return "another tab";
     try {
       const head = JSON.parse(this.store.getItem(`${this.key}:run`) ?? "null") as Head | null;
       const note = this.store.getItem(`${this.key}:run:note`);
       if (!head) return note === null || note === "ended" ? note : "refused";
-      if (head.build !== this.build) return "another build";
       const tries = Number(this.store.getItem(`${this.key}:run:tries`));
       if (tries >= MOST_TRIES) return "refused";
       const tape = Array.from({ length: head.parts }, (_, i) => JSON.parse(this.store.getItem(`${this.key}:run:${i}`)!) as Entry[]).flat().slice(0, head.entries);
       if (tape.length !== head.entries) return "refused";
+      const otherBuild = head.build !== this.build;
+      if (otherBuild && !tape.some((e) => e[3] === "frames")) return "another build";
       validateTape(tape, head.end, "the kept run", Infinity);
-      return { run: head.run, tape, end: head.end, selected: head.selected, savedMs: head.savedMs, behind: note === "behind" };
+      return { run: head.run, tape, end: head.end, selected: head.selected, savedMs: head.savedMs, behind: note === "behind", otherBuild };
     } catch (e) {
       console.warn(e);
       return "refused";

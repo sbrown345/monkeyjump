@@ -132,7 +132,7 @@ const seats: Seat[] = [];
 const sims = () => seats.map((s) => s.sim).filter(Boolean);
 const said: { atMs: number; text: string }[] = [];
 const travelled = new WeakMap<Simulator, number>();
-const deck = new Deck(player.launch, { opened, ...(info.debug && { back: { restored: sit, also: [said] } }) });
+const deck = new Deck(player.launch, { opened, keepFrameTimes: !!MJ_SERVE_TOKEN, ...(info.debug && { back: { restored: sit, also: [said] } }) });
 let playedAgain = false;
 const act = (seat: Seat, ...action: Action) => {
   if (deck.replaying) return undefined;
@@ -369,16 +369,16 @@ function arrived(tellTools: () => void) {
 }
 
 // Plays what was kept before the page was reloaded, to where it was then.
-async function pickUp({ run, tape, end, selected: chosen, savedMs, behind }: Left): Promise<boolean> {
+async function pickUp({ run, tape, end, selected: chosen, savedMs, behind, otherBuild }: Left): Promise<boolean> {
   pickingUp = "now";
   keptRun!.trying();
-  let kept = await states?.read(run).catch((e: unknown) => void console.warn(e)) ?? null;
+  let kept = otherBuild ? null : await states?.read(run).catch((e: unknown) => void console.warn(e)) ?? null;
   if (kept && kept.saved.entries > tape.length) kept = null;
   let wrong: unknown;
-  const showFar = (far: number) => seats[0]!.show(`Picking up where you left off… ${Math.round(far * 100)}%\n\nTap to start again`);
+  const showFar = (far: number) => seats[0]!.show(`${otherBuild ? "New build. Playing it to where you were" : "Picking up where you left off"}… ${Math.round(far * 100)}%\n\nTap to start again`);
   showFar(0);
   const playAgain = async (start?: Parameters<Deck["replay"]>[5]) => {
-    for (const far of deck.replay(tape, end, () => pickingUp === "skipped", undefined, undefined, start)) {
+    for (const far of deck.replay(tape, end, () => pickingUp === "skipped", undefined, undefined, start, otherBuild)) {
       showFar(far);
       await new Promise((done) => setTimeout(done));
     }
@@ -397,7 +397,7 @@ async function pickUp({ run, tape, end, selected: chosen, savedMs, behind }: Lef
   try {
     if (!kept) await playAgain();
   } catch (e) { wrong = e; }
-  const skipped = pickingUp !== "now", newer = !skipped && !wrong && deck.sims.some((_, i) => seats[i]!.savedIsOther(info.storage));
+  const skipped = pickingUp !== "now", newer = !otherBuild && !skipped && !wrong && deck.sims.some((_, i) => seats[i]!.savedIsOther(info.storage));
   pickingUp = null;
   if (skipped || wrong || newer) {
     if (wrong) console.error(wrong);
@@ -420,7 +420,8 @@ async function pickUp({ run, tape, end, selected: chosen, savedMs, behind }: Lef
   simulate.takeUp(deck.tape, seats[0]!.sim);
   arrived(() => debug?.restarted());
   if (seats[chosen]) select(seats[chosen]);
-  tell(behind ? "Picked up a little before where you left off: this browser had no room for the rest." : "Picked up where you left off.", { label: "Start again", run: () => restartByHand(seats[0]!) });
+  if (seats[0]!.sim.crash) return true;
+  tell(otherBuild ? "This is the new build, where you were. If the edit changes how the game plays, your moves may lead somewhere else." : behind ? "Picked up a little before where you left off: this browser had no room for the rest." : "Picked up where you left off.", { label: "Start again", run: () => restartByHand(seats[0]!) });
   return true;
 }
 
@@ -428,7 +429,10 @@ function keepRun() {
   if (!keptRun || deck.replaying || pickingUp) return;
   keptAtMs = performance.now();
   if (seats[0]!.down) keptRun.forget("ended");
-  else keptRun.keep(deck.tape, deck.now, Date.now(), seats.indexOf(selected));
+  else {
+    deck.flush();
+    keptRun.keep(deck.tape, deck.now, Date.now(), seats.indexOf(selected));
+  }
 }
 
 function saveState() {

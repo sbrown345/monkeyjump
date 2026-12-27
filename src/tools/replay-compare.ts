@@ -2,11 +2,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { Canvas } from "../gfx/canvas.ts";
-import { FramePacer, type PacedFrame } from "../sim/frame-pacer.ts";
+import { FramePacer, type HeldTimes, type PacedFrame } from "../sim/frame-pacer.ts";
 import { frameTimesMs } from "../sim/perf-trace.ts";
 import type { CrashInfo, Simulator } from "../sim/sim.ts";
 import { Session } from "../session.ts";
-import type { Entry } from "../web/tape.ts";
+import { type Entry, frameTimesIn } from "../web/tape.ts";
 import { compareValues, type ValueComparison } from "./compare-values.ts";
 import { otherBuild, player, readReport } from "./replay.ts";
 
@@ -104,15 +104,18 @@ export function compareReplay(path: string, { app, from, atMs, image }: { app: s
   refuseSeveralLaunches(atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs]) => clockUs <= atMs * 1000));
   const prgs = { left: from === undefined ? undefined : Session.resolvePrg(from), right: Session.resolvePrg(app) }, dir = mkdtempSync(join(tmpdir(), "mj-compare-"));
   try {
-    const run = ({ play }: ReturnType<typeof player>, held: Run | null) => {
-      const pacer = new FramePacer(held && held.frames, held?.sim.clock), deck = play((sim) => { sim.pacer = pacer; }), sim = deck.sim(0);
+    const recordedTimes = frameTimesIn(saved.tape);
+    const run = ({ play }: ReturnType<typeof player>, held: HeldTimes | null) => {
+      const pacer = new FramePacer(held && held.times, held?.stoppedUs, held !== null && recordedTimes !== null), deck = play((sim) => { sim.pacer = pacer; }), sim = deck.sim(0);
       if (!sim) throw new Error(`${path} holds no recording`);
       const ranOut = held && pacer.frames.find((f) => f.recorded === null);
       return { sim, frames: pacer.frames, shot: sim.screenshot(), matchesPage: deck.marks.every((m) => m.same), ranOutMs: ranOut ? ranOut.startUs / 1000 : null };
     };
-    const own = player(recorded, saved, join(dir, "own"), atMs), recording = run(own, null);
-    const left = prgs.left ? run(player(otherBuild(recorded, prgs.left), saved, join(dir, "left"), atMs), recording) : recording;
-    const mine = player(otherBuild(recorded, prgs.right), saved, join(dir, "right"), atMs), right = run(mine, recording), free = run(mine, null);
+    const own = player(recorded, saved, join(dir, "own"), atMs), recording = run(own, recordedTimes);
+    Object.assign(recording, { ranOutMs: null, frames: recording.frames.map((f, recorded) => ({ ...f, recorded })) });
+    const held: HeldTimes = { times: recording.frames, stoppedUs: recording.sim.clock };
+    const left = prgs.left ? run(player(otherBuild(recorded, prgs.left), saved, join(dir, "left"), atMs), held) : recording;
+    const mine = player(otherBuild(recorded, prgs.right), saved, join(dir, "right"), atMs), right = run(mine, held), free = run(mine, null);
     const out = resolve(image);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, sideBySide(left.shot, right.shot));

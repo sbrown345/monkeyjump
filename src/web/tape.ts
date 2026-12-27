@@ -10,6 +10,7 @@ import { evaluate, putByHand } from "./debug/values.ts";
 import { travel, turnKnob } from "./knobs.ts";
 import { isWatchDate } from "../sim/watch.ts";
 import type { Launch, Visitor } from "./launch.ts";
+import { FramePacer, type HeldTimes, packFrames, unpackFrames } from "../sim/frame-pacer.ts";
 
 const SLICE_MS = 40;
 const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "state", "storage", "setting"]);
@@ -34,6 +35,7 @@ export function validateTape(tape: unknown, end: unknown, where = "report", most
     if ((entry[3] === "ran" || entry[3] === "elapse closed") && !validTime(entry[4])) throw new Error(`${where} can't be trusted: its recording contains an invalid time`);
     if ((entry[3] === "hold" || entry[3] === "drag") && !validTime(Number(entry[5] ?? NaN) * 1000)) throw new Error(`${where} can't be trusted: its recording contains an invalid time`);
     if ((entry[3] === "epoch" && !isWatchDate(entry[4])) || (entry[3] === "open" && !isWatchDate((entry[4] as Visitor | undefined)?.epochS))) throw new Error(`${where} can't be trusted: its recording contains an invalid date`);
+    if (entry[3] === "frames" && !(Array.isArray(entry[4]) && entry[4].length % 3 === 0 && entry[4].every(validTime))) throw new Error(`${where} can't be trusted: its recording contains invalid frame times`);
     if (entry[3] === "phone") {
       const phone = entry[4] as PhoneOptions | null | undefined;
       if (phone?.routesDir !== undefined || phone?.routes?.some((r) => r.file !== undefined)) {
@@ -45,6 +47,17 @@ export function validateTape(tape: unknown, end: unknown, where = "report", most
     }
   }
   if (!hasPrimaryOpen) throw new Error(`${where} can't be trusted: its recording has no primary watch`);
+}
+
+export function frameTimesIn(tape: Entry[]): HeldTimes | null {
+  const times: HeldTimes["times"] = [];
+  let stoppedUs: number | null = null;
+  for (const [, , clockUs, ...action] of tape) {
+    if (action[0] !== "frames") continue;
+    times.push(...unpackFrames(action[1], times.length));
+    stoppedUs = clockUs;
+  }
+  return stoppedUs === null ? null : { times, stoppedUs };
 }
 
 type Answered = Extract<HttpResult, { ok: true }>;
@@ -66,7 +79,7 @@ export type Action =
   | ["set", key: string, value: string] | ["epoch", seconds: number]
   | ["phone", PhoneOptions | null] | ["reply", id: number, SavedReply]
   | ["storage", Record<string, unknown>] | ["eval", source: string] | ["put", owner: number | string, path: string[], typed: string] | ["redraw"]
-  | ["ran", untilUs: number] | ["mark", frame: number, screen: number] | ["by hand", what: string];
+  | ["ran", untilUs: number] | ["mark", frame: number, screen: number] | ["frames", packed: number[]] | ["by hand", what: string];
 
 // Where the first watch was when it happened: loop turns done and watch time. A slow browser stops a run half-way, so
 // the time alone doesn't say which of the things due then had already run.
@@ -78,6 +91,8 @@ export interface DeckHooks {
   opened?(sim: Simulator, seat: number): void;
   fetch?(req: HttpRequest): Promise<HttpResult>;
   // With this the deck keeps checkpoints. restored() hears each watch that one brought back, and `also` goes back with them.
+  // Notes when each frame was drawn, so another build can play the same recording.
+  keepFrameTimes?: boolean;
   back?: { restored(sim: Simulator, seat: number): void; also: object[] };
 }
 
@@ -105,6 +120,7 @@ export class Deck {
   private watches: Watch[] = [];
   private asked = new Map<number, Asked>();
   private asks = 0;
+  private held: HeldTimes | null = null;
   private opened: { sim: Simulator; opening: number; anchors: Anchors } | null = null;
 
   readonly checkpoints: Checkpoints<Extra> | null;
@@ -123,6 +139,7 @@ export class Deck {
 
   act(seat: number, ...action: Action): unknown {
     if (action[0] === "open" && seat === 0 && this.watches.length <= 1) {
+      this.flush();
       if (this.tape.length) this.before = { tape: this.tape, end: this.now };
       this.rewound();
     }
@@ -143,8 +160,19 @@ export class Deck {
     this.checkpoint(this.tape);
   }
 
+  // Frames that aren't on the tape yet.
+  flush() {
+    const frames = this.watches[0]?.sim.pacer?.frames;
+    if (this.hooks.keepFrameTimes && this.keep && frames?.length) this.tape.push([0, this.now.ticks, this.now.clockUs, "frames", packFrames(frames.splice(0))]);
+  }
+
+  private pace(sim: Simulator) {
+    if (this.held || this.hooks.keepFrameTimes) sim.pacer = new FramePacer(this.held?.times ?? null, this.held?.stoppedUs, true);
+  }
+
   // Null while something is held or on its way that another page couldn't take over, or when another launch came first.
   save(has: (id: string) => boolean): SavedRun | null {
+    this.flush();
     const { opened, watches: [watch], tape, asks } = this;
     if (!opened || !watch || this.watches.length > 1 || opened.sim !== watch.sim || watch.held.size || watch.finger || this.asked.size) return null;
     const { sim } = watch;
@@ -182,14 +210,17 @@ export class Deck {
     this.tape = tape.slice(0, from.entries);
     this.asked = new Map(from.extra.asked);
     this.asks = from.extra.asks;
+    const [first] = this.sims;
+    if (first?.pacer) this.pace(first);
     for (const [seat, sim] of this.sims.entries()) this.hooks.back!.restored(sim, seat);
   }
 
   // Yields now and then with how far it is, from 0 to 1. It starts at the nearest checkpoint that `early` accepts, or
-  // at the first launch without one, or at `start.saved`.
-  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false, early: (at: Moment) => boolean = () => false, playedToUs: () => number = () => Infinity, start?: { saved: SavedRun; restored(): void }): Generator<number, void> {
+  // at the first launch without one, or at `start.saved`. Another build gets the frame times of the one that was recorded.
+  *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false, early: (at: Moment) => boolean = () => false, playedToUs: () => number = () => Infinity, start?: { saved: SavedRun; restored(): void }, otherBuild = false): Generator<number, void> {
     const last = end.clockUs, from = this.checkpoints?.nearest(tape, early);
     this.marks = [];
+    this.held = frameTimesIn(tape);
     if (from) this.restore(tape, from);
     else {
       this.rewound();
@@ -203,6 +234,14 @@ export class Deck {
       if (from && stop()) return;
       for (const entry of tape.slice(from?.entries ?? start?.saved.entries ?? 0)) {
         const [seat, ticks, clockUs, ...action] = entry;
+        if (action[0] === "frames") {
+          if (otherBuild) this.flush();
+          else {
+            if (this.hooks.keepFrameTimes) this.sims[0]?.pacer?.frames.splice(0);
+            this.tape.push(entry);
+          }
+          continue;
+        }
         if (action[0] === "ran") {
           const { sim } = this.watches[seat]!;
           while (playedToUs() < clockUs) yield clockUs / last;
@@ -216,8 +255,12 @@ export class Deck {
         }
         if (this.watches.length < 2) yield* this.reach(ticks, clockUs, last, stop, playedToUs);
         if (stop()) return;
-        this.note(seat, action);
         const sim = this.watches[seat]?.sim;
+        if (otherBuild && action[0] === "mark") {
+          if (seat === 0) this.mark();
+          continue;
+        }
+        this.note(seat, action);
         if (action[0] === "elapse closed") {
           if (sim) yield* this.elapseClosed(sim, Math.min(action[1], last), last, stop, playedToUs);
           continue;
@@ -230,6 +273,7 @@ export class Deck {
       if (this.watches.length < 2) yield* this.reach(end.ticks, end.clockUs, last, stop, playedToUs);
     } finally {
       this.replaying = false;
+      this.held = null;
       if (!this.hooks.fetch) {
         for (const { sim } of this.watches) if (sim.phone) sim.phone.opts = { ...sim.phone.opts, live: false };
       }
@@ -279,6 +323,7 @@ export class Deck {
   }
 
   private note(seat: number, action: Action) {
+    if (!this.replaying && action[0] !== "open") this.flush();
     const { ticks, clockUs } = this.now;
     if (this.keep) this.tape.push([seat, ticks, clockUs, ...action]);
   }
@@ -311,6 +356,8 @@ export class Deck {
       old?.air.leave(old);
       const sim = this.launch(action[1], this.watches.find((_, i) => i !== seat)?.sim);
       this.watches[seat] = { sim, held: new Map(), finger: null };
+      if (this.watches.length > 1) this.watches[0]!.sim.pacer = null;
+      else this.pace(sim);
       this.together();
       return this.hooks.opened?.(sim, seat);
     }
@@ -379,6 +426,7 @@ export class Deck {
         if (this.replaying) this.marks.push({ clockUs: sim.clock, same: action[1] === sim.frameCount && action[2] === screenHash(sim) });
         return;
       case "by hand":
+      case "frames":
       case "ran": return;
       case "start": {
         const started = actOn(sim, action);

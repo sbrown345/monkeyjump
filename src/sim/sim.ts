@@ -1579,7 +1579,7 @@ export class Simulator implements SimHost {
       if (this.hiddenByPushPop) this.differs("pushPop", "requestUpdate while the view stays hidden after pushView + popView: no onUpdate on the watch, one in Garmin's simulator");
       return;
     }
-    this.pacer?.begin(this.clock);
+    if (this.pacer) this.clock = this.pacer.begin(this.clock);
     this.step = this.extraFrames > 0 ? "firstUpdate" : null;
     if (this.step) {
       this.extraFrames--;
@@ -1720,7 +1720,7 @@ export class Simulator implements SimHost {
       if (this.pacer && this.pendingUpdate && this.shown && this.views.at(-1)?.view === this.shown) {
         const beginUs = this.pacer.nextBeginUs(this.clock);
         if (beginUs !== undefined && next && next.at <= beginUs) frameWaits = true;
-        else if (beginUs !== undefined) this.clock = Math.min(beginUs, untilUs);
+        else if (beginUs !== undefined) this.clock = Math.min(beginUs, Math.max(this.clock, untilUs));
       }
       if (this.clock >= untilUs && (!next || next.at > untilUs)) {
         this.pace(this.clock);

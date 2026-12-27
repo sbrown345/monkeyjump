@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { strFromU8, unzipSync } from "fflate";
-import { buildAsync } from "../src/build/build.ts";
 import { Session } from "../src/session.ts";
 import type { PhoneOptions } from "../src/sim/phone.ts";
 import { FramePacer, type PacedFrame } from "../src/sim/frame-pacer.ts";
@@ -18,6 +17,7 @@ import { launcher } from "../src/web/launch.ts";
 import { Deck, type DeckHooks, type Entry, tell } from "../src/web/tape.ts";
 import type { Fn, MModule } from "../src/vm/values.ts";
 import { sharedPrg } from "./fixtures.ts";
+import { buildRunner, type Runner } from "./runner-app.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const CLI = join(ROOT, "src", "cli.ts");
@@ -249,77 +249,6 @@ test("only the first audible tone pays for starting the speaker, though a page e
   expect(charged.filter((key) => key.startsWith("Attention"))).toEqual(["Attention.playTone.audibleFirst", "Attention.playTone.audible", "Attention.playTone.audible"]);
 });
 
-interface Runner { loops?: number; radius?: number; onPickUp?: string; onUpdate?: string; pickUp?: string; field?: string; saves?: string }
-
-const runnerSource = ({ loops = 0, radius = 20, onPickUp = "", onUpdate = "", pickUp = "pickUp", field = "", saves = '"best" => 30' }: Runner) => `import Toybox.Application;
-import Toybox.Graphics;
-import Toybox.Lang;
-import Toybox.System;
-import Toybox.Timer;
-import Toybox.WatchUi;
-
-function waste(loops as Number) as Void { for (var i = 0; i < loops; i++) {} }
-
-class RunnerView extends WatchUi.View {
-    private var mX as Float = 40.0;
-    private var mSpeed as Float = 90.0;
-    private var mLast as Number = 0;
-    private var mTrail as Array<Float> = [] as Array<Float>;
-    private var mTimer as Timer.Timer = new Timer.Timer();
-    private var mSeen as Number = 0;
-    private var mWentBack as Boolean = false;
-    ${field}
-    function initialize() { View.initialize(); }
-    function look() as Void { if (System.getTimer() < mSeen) { mWentBack = true; } mSeen = System.getTimer(); }
-    function onShow() as Void {
-        mTimer.start(method(:${pickUp}), 170, true);
-        waste(${loops * 3});
-        look();
-        Application.Storage.setValue("game", {${saves}});
-    }
-    function ${pickUp}() as Void { waste(${loops * 3}); mTrail.add(mX); ${onPickUp} }
-    function turn() as Void { waste(${loops}); mSpeed = -1.3 * mSpeed; }
-    function onUpdate(dc as Graphics.Dc) as Void {
-        var now = System.getTimer();
-        look();
-        mX += mSpeed * (mLast == 0 ? 0 : now - mLast) / 1000.0;
-        mLast = now;
-        if (mX > 400.0 || mX < 30.0) { mSpeed = -mSpeed; }
-        ${onUpdate}
-        waste(${loops});
-        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
-        dc.clear();
-        dc.fillCircle(mX, 233, ${radius});
-        WatchUi.requestUpdate();
-    }
-}
-
-class RunnerInput extends WatchUi.BehaviorDelegate {
-    private var mView as RunnerView;
-    function initialize(view as RunnerView) { BehaviorDelegate.initialize(); mView = view; }
-    function onKey(evt as WatchUi.KeyEvent) as Boolean { mView.turn(); return true; }
-}
-
-class BasicApp extends Application.AppBase {
-    function initialize() { AppBase.initialize(); }
-    function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        var view = new RunnerView();
-        return [view, new RunnerInput(view)];
-    }
-}
-`;
-
-async function buildRunner(name: string, runner: Runner, device = DEFAULT_DEVICE) {
-  const dir = join(tmp, `runner-${name}`), basic = join(ROOT, "fixtures", "basic");
-  mkdirSync(join(dir, "source"), { recursive: true });
-  for (const part of ["resources", "manifest.xml", "monkey.jungle"]) cpSync(join(basic, part), join(dir, part), { recursive: true });
-  writeFileSync(join(dir, "source", "Runner.mc"), runnerSource(runner));
-  writeFileSync(join(dir, "manifest.xml"), readFileSync(join(basic, "manifest.xml"), "utf8").replace(/<iq:product id="[^"]*"/, `<iq:product id="${device}"`));
-  const built = await buildAsync(dir, { out: join(dir, "bin", "Runner.prg"), device });
-  if (!built.ok) throw new Error(built.raw);
-  return built.prg!;
-}
-
 const AFTER_THREE_S = "if (mTrail.size() > 17)";
 const RUNNERS = {
   recorded: {},
@@ -333,7 +262,7 @@ const runners = {} as Record<keyof typeof RUNNERS, string>;
 const zips = { recorded: "", slow: "" };
 
 beforeAll(async () => {
-  await Promise.all(Object.entries(RUNNERS).map(async ([name, runner]) => { runners[name as keyof typeof RUNNERS] = await buildRunner(name, runner); }));
+  await Promise.all(Object.entries(RUNNERS).map(async ([name, runner]) => { runners[name as keyof typeof RUNNERS] = await buildRunner(tmp, name, runner); }));
   for (const name of ["recorded", "slow"] as const) {
     prgs.runner = runners[name];
     const it = page("runner"), { deck } = it;
@@ -411,7 +340,7 @@ test("a build that crashes or closes early is reported and its values aren't com
 const otherWatch = similarDevices(DEFAULT_DEVICE, 50).matches.map((m) => m.id).find((id) => installedDevices().includes(id) && loadProfile(id).width !== loadProfile(DEFAULT_DEVICE).width);
 
 test.skipIf(!otherWatch)("a recording from another watch is compared on that watch", async () => {
-  const device = otherWatch!, prg = await buildRunner("other-watch", {}, device);
+  const device = otherWatch!, prg = await buildRunner(tmp, "other-watch", {}, device);
   prgs.otherWatch = prg;
   const it = page("otherWatch", {}, true, device);
   it.deck.act(0, "open", VISITOR);
@@ -453,7 +382,7 @@ test("mj replay --compare exits 2 for a crash in the new build, 0 for a differen
 }, 60_000);
 
 test("frames are paired by their place in the recording, up to where other callbacks ran", () => {
-  const frame = (recorded: number | null, ...ran: string[]): PacedFrame => ({ recorded, startUs: (recorded ?? 9) * 1000, endUs: (recorded ?? 9) * 1000 + 500, beginUs: (recorded ?? 9) * 1000, callbacksSinceLastFrame: [...ran, "onUpdate"] });
+  const frame = (recorded: number | null, ...ran: string[]): PacedFrame => ({ recorded, startUs: (recorded ?? 9) * 1000, endUs: (recorded ?? 9) * 1000 + 500, clockAfterUs: (recorded ?? 9) * 1000 + 500, beginUs: (recorded ?? 9) * 1000, callbacksSinceLastFrame: [...ran, "onUpdate"] });
   const left = [frame(0), frame(1), frame(2, "tick"), frame(3), frame(4, "tick")];
   const { pairs, ...rest } = pairFrames(left, [frame(0), frame(2, "tick"), frame(3), frame(4, "onKey"), frame(null)]);
   expect(pairs.map(([l, r]) => [l.recorded, r.recorded])).toEqual([[0, 0], [2, 2], [3, 3]]);
@@ -461,7 +390,7 @@ test("frames are paired by their place in the recording, up to where other callb
 });
 
 test("a held run skips the recorded frames it didn't ask for and runs freely once they end", () => {
-  const recorded = [0, 100, 200].map((us, i): PacedFrame => ({ recorded: i, beginUs: us, startUs: us + 5, endUs: us + 50, callbacksSinceLastFrame: [] })), pacer = new FramePacer(recorded);
+  const recorded = [0, 100, 200].map((us, i): PacedFrame => ({ recorded: i, beginUs: us, startUs: us + 5, endUs: us + 50, clockAfterUs: us + 50, callbacksSinceLastFrame: [] })), pacer = new FramePacer(recorded);
   const draw = (clockUs: number, costUs: number) => { pacer.begin(clockUs); const startUs = pacer.start(clockUs); return [startUs, pacer.drew(startUs, startUs + costUs)]; };
   expect([pacer.nextBeginUs(0), draw(0, 80)]).toEqual([0, [5, 50]]);
   expect([pacer.nextBeginUs(190), pacer.afterWork(190, 230), draw(200, 20)]).toEqual([200, 200, [205, 250]]);
