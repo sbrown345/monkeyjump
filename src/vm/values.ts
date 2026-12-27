@@ -43,6 +43,8 @@ export class MClass {
   hidden = new Map<number, MClass>();
   consts = new Map<number, MClass>();
   staticConsts = new Set<number>();
+  keyHash: Fn | null = null;
+  keyEquals: Fn | null = null;
   notLoadedIn?: string;
   unavailable?: string;
   standIn?: boolean;
@@ -143,8 +145,6 @@ export class MMethod {
   ) {}
 }
 
-// Dictionary keyed by Monkey C equality: numbers/strings/symbols/chars by
-// value, objects by identity.
 // Monkey C Strings are heap objects: == compares references. A string the
 // app makes (a literal run, a concatenation, a native's result) is a boxed
 // JS String, so two of them with the same text are still different objects.
@@ -196,6 +196,12 @@ export function keyHash(k: Value): number {
 const DICT_SIZES = [5, 11, 19, 37, 67, 131, 283, 521, 1033, 2053, 4099, 8219, 16427, 32771, 65581];
 export const EMPTY = Symbol("empty");
 
+export interface KeyMethods {
+  hashOfKey(k: MObj): number;
+  keysEqual(wanted: MObj, stored: MObj): boolean;
+}
+type Entry = [key: Value, value: Value];
+
 // Iteration order is Garmin's: a main table indexed by (hash >>> 0) % size,
 // keys that collide in an overflow area read after it, each in the lowest
 // free spot and chained to its slot in arrival order. Removing a slot's key
@@ -205,11 +211,12 @@ export const EMPTY = Symbol("empty");
 // literal of k entries starts at the first size above k. Found with Garmin's
 // simulator.
 export class MDict {
-  m = new Map<unknown, [Value, Value]>();
+  m = new Map<unknown, Entry>();
   private cap: number;
   private main: unknown[];
   private over: unknown[] = [];
   private chains = new Map<number, unknown[]>();
+  private ownHashes: Map<Entry, number> | null = null;
   constructor(hint = 0) {
     this.cap = DICT_SIZES.find((s) => s > hint) ?? DICT_SIZES[DICT_SIZES.length - 1]!;
     this.main = new Array(this.cap).fill(EMPTY);
@@ -223,17 +230,20 @@ export class MDict {
   growsTo(): number | null {
     return this.m.size + 1 > Math.ceil(0.9 * this.cap) ? DICT_SIZES.find((s) => s > this.cap) ?? this.cap * 2 + 1 : null;
   }
-  entries(): [Value, Value][] {
-    const out: [Value, Value][] = [];
+  get hashesOwnKeys() {
+    return this.ownHashes !== null;
+  }
+  entries(): Entry[] {
+    const out: Entry[] = [];
     for (const id of this.main) if (id !== EMPTY) out.push(this.m.get(id)!);
     for (const id of this.over) if (id !== EMPTY) out.push(this.m.get(id)!);
     return out;
   }
-  private slotOf(k: Value) {
-    return (keyHash(k) >>> 0) % this.cap;
+  private slotOf(e: Entry) {
+    return ((this.ownHashes?.get(e) ?? keyHash(e[0])) >>> 0) % this.cap;
   }
-  private place(id: unknown, k: Value) {
-    const i = this.slotOf(k);
+  private place(id: unknown, e: Entry) {
+    const i = this.slotOf(e);
     if (this.main[i] === EMPTY) { this.main[i] = id; return; }
     const f = this.over.indexOf(EMPTY);
     if (f >= 0) this.over[f] = id;
@@ -242,13 +252,14 @@ export class MDict {
     if (chain) chain.push(id);
     else this.chains.set(i, [id]);
   }
-  private rehash(cap: number) {
-    const old = this.entries();
+  private rehash(cap: number, app?: KeyMethods) {
+    const old = this.entries(), own = this.ownHashes;
+    if (own && app) this.ownHashes = new Map(old.filter((e) => own.has(e)).map((e) => [e, app.hashOfKey(e[0] as MObj)]));
     this.cap = cap;
     this.main = new Array(this.cap).fill(EMPTY);
     this.over = [];
     this.chains.clear();
-    for (const [k] of old) this.place(MDict.keyOf(k), k);
+    for (const e of old) this.place(own?.has(e) ? e : MDict.keyOf(e[0]), e);
   }
   static keyOf(k: Value): unknown {
     if (k === null || typeof k === "number" || typeof k === "boolean") return k;
@@ -259,29 +270,53 @@ export class MDict {
     if (k instanceof MChar) return "c\u0000" + k.c;
     return k;
   }
-  get(k: Value): Value {
-    const e = this.m.get(MDict.keyOf(k));
+  // Garmin asks the wanted key about every key in the slot, also one whose full hash is another.
+  private findOwn(k: MObj, hash: number, app: KeyMethods): Entry | undefined {
+    const i = (hash >>> 0) % this.cap;
+    for (const id of [this.main[i], ...(this.chains.get(i) ?? [])] as Entry[]) if (this.ownHashes?.has(id) && app.keysEqual(k, id[0] as MObj)) return id;
+    return undefined;
+  }
+  // Without the app's methods, as when a debugger looks, a key is found by identity.
+  private idOf(k: Value, app?: KeyMethods): unknown {
+    const id = MDict.keyOf(k);
+    if (!(typeof id === "object" && id instanceof MObj && id.cls.keyHash)) return id;
+    return app ? this.findOwn(id, app.hashOfKey(id), app) : this.entries().find((e) => e[0] === id);
+  }
+  get(k: Value, app?: KeyMethods): Value {
+    const e = this.m.get(this.idOf(k, app));
     return e ? e[1] : null;
   }
-  has(k: Value) {
-    return this.m.has(MDict.keyOf(k));
+  has(k: Value, app?: KeyMethods) {
+    return this.m.has(this.idOf(k, app));
   }
-  put(k: Value, v: Value) {
-    const id = MDict.keyOf(k);
+  put(k: Value, v: Value, app?: KeyMethods) {
     const larger = this.growsTo();
-    if (larger !== null) this.rehash(larger);
-    if (this.m.has(id)) { this.m.set(id, [this.m.get(id)![0], v]); return; }
-    this.m.set(id, [k, v]);
-    this.place(id, k);
-  }
-  remove(k: Value) {
-    const smaller = DICT_SIZES.findLast((s) => s < this.cap);
-    if (smaller && this.m.size <= Math.floor(0.4 * this.cap)) this.rehash(smaller);
+    if (larger !== null) this.rehash(larger, app);
     const id = MDict.keyOf(k);
-    const e = this.m.get(id);
+    if (app && typeof id === "object" && id instanceof MObj && id.cls.keyHash) { this.putOwn(id, v, app); return; }
+    const e = this.m.get(app ? id : this.idOf(k));
+    if (e) { e[1] = v; return; }
+    const added: Entry = [k, v];
+    this.m.set(id, added);
+    this.place(id, added);
+  }
+  private putOwn(k: MObj, v: Value, app: KeyMethods) {
+    const hash = app.hashOfKey(k), found = this.findOwn(k, hash, app), e = found ?? [k, v];
+    e[0] = k;
+    e[1] = v;
+    (this.ownHashes ??= new Map()).set(e, hash);
+    if (found) return;
+    this.m.set(e, e);
+    this.place(e, e);
+  }
+  remove(k: Value, app?: KeyMethods) {
+    const smaller = DICT_SIZES.findLast((s) => s < this.cap);
+    if (smaller && this.m.size <= Math.floor(0.4 * this.cap)) this.rehash(smaller, app);
+    const id = this.idOf(k, app), e = this.m.get(id);
     if (!e) return;
+    const i = this.slotOf(e);
     this.m.delete(id);
-    const i = this.slotOf(e[0]);
+    this.ownHashes?.delete(e);
     const chain = this.chains.get(i) ?? [];
     const moved = this.main[i] === id ? chain.shift() : chain.splice(chain.indexOf(id), 1)[0];
     if (this.main[i] === id) this.main[i] = moved ?? EMPTY;

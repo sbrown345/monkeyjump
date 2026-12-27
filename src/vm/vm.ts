@@ -417,6 +417,8 @@ export class VM {
         c.ownInstanceFields.push({ sym: f.sym, make: () => this.fieldValue(type, flags, value, "") });
       }
     }
+    c.keyHash = this.keyMethod(c, "hashCode", parent?.keyHash);
+    c.keyEquals = this.keyMethod(c, "equals", parent?.keyEquals);
     // Static functions (`static function f()`, called as Class.f()) live in
     // a separate classdef named by staticsSym ("globals/Foo/<statics>"),
     // which the PRG's "statics" table points at.
@@ -435,6 +437,21 @@ export class VM {
       }
     }
     return c;
+  }
+
+  private keyMethod(c: MClass, name: string, inherited: Fn | null = null): Fn | null {
+    const sym = this.idOf(name), own = c.members.get(sym);
+    if (c.hidden.has(sym)) return null;
+    return own === undefined ? inherited : isFn(own) ? own : null;
+  }
+
+  hashOfKey(k: MObj): number {
+    return low32(this, this.call(k.cls.keyHash!, k, []));
+  }
+
+  keysEqual(wanted: MObj, stored: MObj): boolean {
+    const equals = wanted.cls.keyEquals;
+    return equals ? truthy(this.call(equals, wanted, [stored])) : wanted === stored;
   }
 
   private staticsByPath: Map<string, number> | null = null;
@@ -1201,7 +1218,13 @@ export class VM {
             const i = st.pop()!;
             const a = st.pop()!;
             if (Array.isArray(a) && typeof i === "number" && i >= 0 && i < a.length) st.push(a[i]!);
-            else st.push(this.aget(a, i));
+            else if (a instanceof MDict && i instanceof MObj) {
+              fr.pc = pc;
+              this.ops += ops;
+              ops = 0;
+              st.push(a.get(i, this));
+              limit = this.remainingWatchdogOps();
+            } else st.push(this.aget(a, i));
             break;
           }
           case OP.SETINDEX:
@@ -1210,7 +1233,13 @@ export class VM {
             const i = st.pop()!;
             const a = op === OP.SETINDEX ? st.pop()! : st[st.length - 1]!;
             if (Array.isArray(a) && typeof i === "number" && i >= 0 && i < a.length) a[i] = v;
-            else this.aput(a, i, v);
+            else if (a instanceof MDict && (i instanceof MObj || a.hashesOwnKeys)) {
+              fr.pc = pc;
+              this.ops += ops;
+              ops = 0;
+              this.putInDict(a, i, v);
+              limit = this.remainingWatchdogOps();
+            } else this.aput(a, i, v);
             break;
           }
           case OP.GETLOCAL:
@@ -1538,7 +1567,7 @@ export class VM {
   putInDict(d: MDict, k: Value, v: Value) {
     const larger = d.growsTo();
     if (larger !== null) this.host?.onAlloc?.(dictBytes(larger), dictBytes(d.capacity));
-    d.put(k, v);
+    d.put(k, v, this);
   }
 
   // Operators on the wrong types throw a catchable UnexpectedTypeException
@@ -1797,7 +1826,7 @@ export class VM {
     if (v instanceof MSym) return `symbol (${v.id})`;
     if (Array.isArray(v)) return "[" + v.map((x) => this.str(x)).join(", ") + "]";
     if (v instanceof Uint8Array) return "[" + [...v].join(", ") + "]";
-    if (v instanceof MDict) return "{" + v.entries().map(([k, x]) => `${this.str(k)}=>${this.str(x)}`).join(", ") + "}";
+    if (v instanceof MDict) return "{" + v.entries().map(([k, x]) => `${this.str(k)}=>${this.str(k instanceof MObj ? v.get(k, this) : x)}`).join(", ") + "}";
     if (v instanceof MObj) {
       const ts = this.idOf("toString");
       const m = ts >= 0 ? v.cls.lookup(ts) : undefined;

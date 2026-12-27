@@ -306,7 +306,7 @@
     "src/toybox/ui.ts": 13,
     "src/toybox/watchfaceconfig.ts": 1,
     "src/toybox/weather.ts": 2,
-    "src/vm/values.ts": 17,
+    "src/vm/values.ts": 19,
     "src/vm/vm.ts": 53,
     "src/web/agent.ts": 2,
     "src/web/app-facts.ts": 1,

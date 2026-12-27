@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildCold } from "../src/build/build.ts";
 import { Session } from "../src/session.ts";
 import { useFontDir } from "../src/toybox/graphics.ts";
 import { unpackApp } from "../src/web/bundle.ts";
@@ -10,7 +11,9 @@ import { KeptRun, type Left } from "../src/web/kept-run.ts";
 import { launcher } from "../src/web/launch.ts";
 import { type Action, Deck, type Entry, type Moment, type SavedRun, screenHash } from "../src/web/tape.ts";
 import type { Blobs } from "../src/sim/saved-state.ts";
+import { callPath } from "../src/sim/debug.ts";
 import { type Simulator, valueToJson } from "../src/sim/sim.ts";
+import { Snapshots } from "../src/sim/snapshot.ts";
 import { sharedPrg, type SharedApp } from "./fixtures.ts";
 
 const APPS = ["fixtures/basic", "fixtures/zones", "fixtures/sound", "fixtures/voice", "fixtures/web", "fixtures/textpicker", "fixtures/complications", "fixtures/watchdata", "fixtures/processes", "fixtures/leaks", "demos/raycrawl", "demos/steps", "demos/station", "demos/tinker"] as const satisfies readonly SharedApp[];
@@ -19,7 +22,8 @@ const tmp = mkdtempSync(join(tmpdir(), "mj-kept-run-"));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
 const END: Moment = { entries: 0, ticks: 1, clockUs: 1, frame: 1 };
 const OPEN: Entry = [0, 0, 0, "open", VISITOR];
-const pack = (name: SharedApp) => packWebApp(new Session(sharedPrg(name), { logFile: false }).sim, { title: name }).app;
+const packPrg = (prg: string, title: string) => packWebApp(new Session(prg, { logFile: false }).sim, { title }).app;
+const pack = (name: SharedApp) => packPrg(sharedPrg(name), name);
 let packed = "";
 
 beforeAll(() => {
@@ -246,6 +250,48 @@ for (const name of APPS) test(`${name}: another page goes on from a saved state 
     expect(again.marks.filter((m) => !m.same)).toEqual([]);
     expect(stateOf(again)).toEqual(stateOf(deck));
     expect(again.tape).toEqual(deck.tape);
+  }
+}, 30_000);
+
+const KEYS_APP = `
+import Toybox.Application;
+import Toybox.WatchUi;
+class Key {
+    var k, hash;
+    function initialize(key, h) { k = key; hash = h; }
+    function hashCode() { return hash; }
+    function equals(o) { return o instanceof Key && o.k == k; }
+}
+var kept = { new Key(1, 1) => "one", new Key(6, 6) => "six", new Key(3, 3) => "three" };
+function keptKey(k, h) { return kept.get(new Key(k, h)); }
+function keepKey(k, h, v) { kept.put(new Key(k, h), v); return kept.size(); }
+class LeakApp extends Application.AppBase {
+    function initialize() { AppBase.initialize(); }
+    function getInitialView() { return [new WatchUi.View()]; }
+}
+`;
+
+test("a restored Dictionary still finds, replaces and grows keys that have their own equals and hashCode", () => {
+  const project = mkdtempSync(join(tmp, "keys-"));
+  cpSync(join(import.meta.dir, "../fixtures/leaks"), project, { recursive: true, filter: (from) => !/\/(bin|source\/.*)$/.test(from) });
+  writeFileSync(join(project, "source", "Keys.mc"), KEYS_APP);
+  const built = buildCold(project);
+  if (!built.ok) throw new Error(built.raw);
+  const app = packPrg(built.prg, "keys"), deck = newDeck(app), again = newDeck(app);
+  const call = (from: Deck, path: string, args: string) => { const told = callPath(from.sim(0)!, path, args); return "crash" in told ? told.crash : told.result; };
+  deck.act(0, "open", VISITOR);
+  deck.act(0, "start");
+  deck.run(0, 1_000_000);
+  expect(call(deck, "keepKey", '1 1 "uno"')).toBe("3");
+  const saved = deck.save(() => false)!;
+  for (const _ of again.replay(deck.tape, deck.now, undefined, undefined, undefined, { saved, restored() {} }));
+  const snapshots = new Snapshots(), vm = again.sim(0)!.vm, before = snapshots.take([vm.globals]);
+  for (const _ of ["the saved run", "the snapshot"]) {
+    expect(["1 1", "6 6", "6 1", "3 3", "9 1"].map((key) => call(again, "keptKey", key))).toEqual(['"uno"', '"six"', '"six"', '"three"', "null"]);
+    expect(call(again, "keepKey", '6 6 "sei"')).toBe("3");
+    for (const key of [4, 5, 7]) call(again, "keepKey", `${key} ${key} "new"`);
+    expect(["1 1", "6 6", "7 7"].map((key) => call(again, "keptKey", key))).toEqual(['"uno"', '"sei"', '"new"']);
+    snapshots.restore(before);
   }
 }, 30_000);
 

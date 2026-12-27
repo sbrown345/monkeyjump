@@ -170,6 +170,7 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
   - removing a slot's key moves the first key of its chain into the slot
   - sizes 5, 11, 19, 37, 67, 131, 283 and 521: `put` grows to the next size when one more key would pass 90% full, and `remove` shrinks to the one before when the table is at most 40% full, both before looking the key up (so `put` of a key already there, or `remove` of a missing one, can reorder)
   - a literal of k entries starts at the first size above k
+- **Objects as Dictionary keys** are found by identity, unless their class has a public `hashCode` and a public `equals`, its own or inherited. Then Garmin calls `hashCode`, and the key asked for gets `equals` for each such key in the same slot. An equal key replaces the stored one. The two are called again when the table grows or shrinks and when the Dictionary is printed, so a key changed while it is stored gets lost. With `hashCode` alone, keys keep to identity but sit in that hash's order.
 - **Hashes:** a String hashes as `h = h * 997 + byte` over its UTF-8 bytes read as signed chars, then `h + (h >>> 5)`. A Float's hash is its bits. Longs, Doubles, Arrays and Dictionaries hash by heap handle, so their order in a Dictionary isn't reproducible.
 - **Number printing:**
   - `%f` rounds ties to even from the exact binary value (123456.789 as a Float prints `123456.789062`)

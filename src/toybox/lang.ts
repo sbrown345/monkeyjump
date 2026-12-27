@@ -392,10 +392,10 @@ export function installLang(vm: VM) {
       vm.putInDict(self as MDict, arg(a, 0), arg(a, 1));
       return null;
     },
-    get: (_vm, self, a) => (self as MDict).get(arg(a, 0)),
-    hasKey: (_vm, self, a) => (self as MDict).has(arg(a, 0)),
-    remove: (_vm, self, a) => {
-      (self as MDict).remove(arg(a, 0));
+    get: (vm, self, a) => (self as MDict).get(arg(a, 0), vm),
+    hasKey: (vm, self, a) => (self as MDict).has(arg(a, 0), vm),
+    remove: (vm, self, a) => {
+      (self as MDict).remove(arg(a, 0), vm);
       return null;
     },
     keys: (_vm, self) => (self as MDict).entries().map((e) => e[0]),

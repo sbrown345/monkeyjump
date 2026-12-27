@@ -496,6 +496,34 @@ sort.answer12 = UnexpectedTypeException UnexpectedTypeException: Expected Number
 sort.answer13 = UnexpectedTypeException UnexpectedTypeException: Expected Number/Float/Boolean/Long/Double, given Symbol
 sort.floats = [1.900000, 1.200000, 1.500000, 1.100000, 0.200000, 3.000000]
 sort.compareTo = [1.900000, 1.200000, 1.500000, 1.100000]
+key.get = 1 h1 e11 
+key.index = 2 h2 e22 
+key.hasKey = true false h2 e22 h9 
+key.otherHash = null 1 h1 e12 h1 e11 
+key.subclass = 1 h1 e11 
+key.put = {K0=>0, K1=>10, K2=>20} true h1 e11 h2 e22 h0 e00 h1 e11 h2 e22 
+key.remove = {K1=>10, K2=>20} h0 e00 h9 e91 
+key.literal = {K3=>2, K4=>3} h3 h3 e33 h4 
+key.clash = [0, 2, null] h0 e00 h2 e20 e21 e22 h7 e70 e71 e72 e73 
+key.clashRemove = {K1=>1, K3=>3} h0 e00 h2 e21 e22 
+key.grow = {K0=>0, K5=>5, K2=>2, K4=>4, K1=>1, K3=>3} h4 h0 h3 h1 h4 h2 h5 
+key.shrink = {K5=>5, K3=>3, K4=>4} h0 e00 h1 e11 h5 h2 h4 h3 h2 e22 
+key.many = {K0=>0, K16=>16, K11=>11, K6=>6, K1=>1, K17=>17, K12=>12, K7=>7, K2=>2, K18=>18, K13=>13, K8=>8, K3=>3, K19=>19, K14=>14, K9=>9, K4=>4, K15=>15, K10=>10, K5=>5} 
+key.changed = {K1=>null, K4=>4} [1, 4] null h1 h4 h1 h4 e44 h1 
+key.changedTwice = {K1=>2, K1=>2, K4=>4} [1, 2, 4] h1 h1 e11 h1 e11 h4 e44 
+key.besideNumber = null null h1 h1 
+key.numberKept = n h1 
+key.oneMethod = [2, 1, 2, 2, 2]
+key.hashOrder = {H1=>2, H2=>3, H3=>1}
+key.neverEqual = {never=>null, never=>null} [1, 2] false
+key.hash0 = 1
+key.hash1 = 1
+key.hash2 = 1
+key.hash3 = 1
+key.hash4 = 1
+key.hash5 = UnexpectedTypeException UnexpectedTypeException: Expected Number/Float/Boolean/Long/Double, given null
+key.hash6 = UnexpectedTypeException UnexpectedTypeException: Expected Number/Float/Boolean/Long/Double, given String
+key.hash7 = UnexpectedTypeException UnexpectedTypeException: Expected Number/Float/Boolean/Long/Double, given Char
 dbm2.sliceOutside = InvalidValueException
 dbm2.sliceNeg = InvalidValueException
 dbm2.palNull = InvalidValueException

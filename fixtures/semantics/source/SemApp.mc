@@ -876,6 +876,7 @@ class SemView extends WatchUi.View {
             try { calendars(); } catch (e) { p("calendars.crash", exName(e) + " " + e.getErrorMessage()); }
             try { longFields(); } catch (e) { p("longFields.crash", exName(e) + " " + e.getErrorMessage()); }
             try { comparators(); } catch (e) { p("comparators.crash", exName(e) + " " + e.getErrorMessage()); }
+            try { ownKeys(); } catch (e) { p("ownKeys.crash", exName(e) + " " + e.getErrorMessage()); }
             try { draw(dc); } catch (e) { p("draw.crash", exName(e) + " " + e.getErrorMessage()); }
         }
     }
@@ -937,4 +938,106 @@ function comparators() as Void {
     var weighed = [new Weighed(1.9), new Weighed(1.2), new Weighed(1.5), new Weighed(1.1)];
     (weighed as Array<Object>).sort(null);
     p("sort.compareTo", weighed);
+}
+
+var asked = "";
+
+class Key {
+    var k, hash;
+    function initialize(key, h) { k = key; hash = h; }
+    function hashCode() { asked += "h" + k + " "; return hash; }
+    function equals(o) { asked += "e" + k + (o instanceof Key ? o.k : "?") + " "; return o instanceof Key && o.k == k; }
+    function toString() { return "K" + k; }
+}
+
+class SubKey extends Key { function initialize(key, h) { Key.initialize(key, h); } }
+class EqualsOnly { function initialize() {} function equals(o) { return true; } }
+class HashOnly {
+    var hash;
+    function initialize(h) { hash = h; }
+    function hashCode() { return hash; }
+    function toString() { return "H" + hash; }
+}
+class PrivateEquals { function initialize() {} private function equals(o) { return true; } function hashCode() { return 1; } }
+class PrivateHash { function initialize() {} function equals(o) { return true; } private function hashCode() { return 1; } }
+class NeverEqual { function initialize() {} function equals(o) { return false; } function hashCode() { return 1; } function toString() { return "never"; } }
+class AnyHash { var hash; function initialize(h) { hash = h; } function equals(o) { return true; } function hashCode() { return hash; } }
+
+function keyed(count as Number, step as Number) as Dictionary {
+    var d = {};
+    for (var i = 0; i < count; i++) { d.put(new Key(i, i * step), i); }
+    asked = "";
+    return d;
+}
+
+function told(name as String, v) as Void {
+    var calls = asked;
+    p(name, v + " " + calls);
+    asked = "";
+}
+
+function twice(a, b) as Number {
+    var d = {};
+    d.put(a, 1);
+    d.put(b, 2);
+    return d.size();
+}
+
+function ownKeys() as Void {
+    var d = keyed(3, 1);
+    told("key.get", d.get(new Key(1, 1)));
+    told("key.index", d[new Key(2, 2)]);
+    told("key.hasKey", d.hasKey(new Key(2, 2)) + " " + d.hasKey(new Key(9, 9)));
+    told("key.otherHash", d.get(new Key(1, 2)) + " " + d.get(new Key(1, 6)));
+    told("key.subclass", d.get(new SubKey(1, 1)));
+    var second = new Key(1, 1);
+    d.put(second, 10);
+    d[new Key(2, 2)] = 20;
+    told("key.put", d + " " + (d.keys()[1] == second));
+    d.remove(new Key(0, 0));
+    d.remove(new Key(9, 1));
+    told("key.remove", d);
+    told("key.literal", { new Key(3, 3) => 1, new Key(3, 3) => 2, new Key(4, 4) => 3 });
+
+    d = keyed(4, 0);
+    told("key.clash", [d.get(new Key(0, 0)), d.get(new Key(2, 0)), d.get(new Key(7, 0))]);
+    d.remove(new Key(0, 0));
+    d.remove(new Key(2, 0));
+    told("key.clashRemove", d);
+
+    d = keyed(4, 7);
+    d.put(new Key(4, 28), 4);
+    d.put(new Key(5, 35), 5);
+    told("key.grow", d);
+    d.remove(new Key(0, 0));
+    d.remove(new Key(1, 7));
+    d.remove(new Key(2, 14));
+    told("key.shrink", d);
+    told("key.many", keyed(20, 7));
+
+    var moving = new Key(1, 1);
+    d = { moving => 1, new Key(4, 4) => 4 };
+    moving.hash = 2;
+    told("key.changed", d + " " + d.values() + " " + d.get(moving));
+    d.put(moving, 2);
+    told("key.changedTwice", d + " " + d.values());
+
+    d = { 1 => "n", "a" => "s" };
+    asked = "";
+    told("key.besideNumber", d.get(new Key(1, 1)) + " " + d.get(new Key(1, "a".hashCode())));
+    d.put(new Key(1, 1), "k");
+    told("key.numberKept", d.get(1));
+
+    var equalsOnly = new EqualsOnly(), never = new NeverEqual();
+    p("key.oneMethod", [twice(new EqualsOnly(), new EqualsOnly()), twice(equalsOnly, equalsOnly), twice(new HashOnly(1), new HashOnly(1)), twice(new PrivateEquals(), new PrivateEquals()), twice(new PrivateHash(), new PrivateHash())]);
+    p("key.hashOrder", { new HashOnly(3) => 1, new HashOnly(1) => 2, new HashOnly(2) => 3 });
+    d = {};
+    d.put(never, 1);
+    d.put(never, 2);
+    d.remove(never);
+    p("key.neverEqual", d + " " + d.values() + " " + d.hasKey(never));
+    var hashes = [1.9, 1l, 1.5d, true, 4294967297l, null, "1", '1'];
+    for (var i = 0; i < hashes.size(); i++) {
+        try { p("key.hash" + i, twice(new AnyHash(1), new AnyHash(hashes[i]))); } catch (e) { p("key.hash" + i, exName(e) + " " + e.getErrorMessage()); }
+    }
 }
