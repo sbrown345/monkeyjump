@@ -493,7 +493,7 @@ export class DcState {
     this.stroke = { color: 0xffffffff };
     this.pen = 1;
     this.r.aa = false;
-    this.r.blend = 0;
+    this.r.bitmapBlend = 0;
     this.r.clearClip();
   }
 }

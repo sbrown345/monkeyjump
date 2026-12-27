@@ -1537,6 +1537,20 @@ describe("textures, palettes and the Dc's settings", () => {
     expect(faded((into) => paint(into, 0, 10, 0, 10, 10))).toEqual([0, 0, green, blue]);
     expect(faded((into) => sim.invoke(into, "clear", []))).toEqual([0, 0, 0, 0]);
   });
+
+  test("a blend mode lasts until the end of the frame", () => {
+    const bitmap = buffer(10, 10), { dc, at } = screenDc();
+    paint(dcOf(bitmap), blue, 0, 0, 10, 10);
+    const bitmapOverRed = () => {
+      paint(dc, red, 0, 0, 10, 10);
+      sim.invoke(dc, "drawBitmap", [0, 0, bitmap]);
+      return at(5, 5);
+    };
+    sim.invoke(dc, "setBlendMode", [BLEND.ADDITIVE]);
+    expect(bitmapOverRed()).toBe(0xff00ff);
+    ((dc as MObj).nat as DcState).reset();
+    expect(bitmapOverRed()).toBe(blue);
+  });
 });
 
 describe("hazards fixture", () => {
