@@ -443,6 +443,12 @@ export class Raster {
     return t.bmp.px[(v | 0) * w + (u | 0)]!;
   }
 
+  plotTexture(p: Paint, x: number, y: number, bx: number, by: number) {
+    this.copying = this.argb2222;
+    this.plot(x, y, this.paintAt(p, x, y, bx, by));
+    this.copying = false;
+  }
+
   fillRect(x: number, y: number, w: number, h: number, p: Paint) {
     if (this.cv.repeatsDraws) this.repeat((far, by) => far.fillRect(x + by, y + by, w, h, p));
     const c = this.clip;

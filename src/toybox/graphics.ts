@@ -720,7 +720,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const px0 = st.r.pixels;
       const x0 = N(a, 0) + 0.5, y0 = N(a, 1) + 0.5, x1 = N(a, 2) + 0.5, y1 = N(a, 3) + 0.5;
       if (!st.unseenShape(st.stroke)) {
-        if (st.pen <= 1 && !st.r.aa) bresenham(st.r, st.stroke.color, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
+        if (st.pen <= 1 && !st.r.aa) bresenham(st.r, st.stroke, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
         else st.r.fill([thickLine(x0, y0, x1, y1, st.pen)], st.stroke);
       }
       const pad = st.pen / 2;
@@ -1206,14 +1206,18 @@ export function newPlainBuffered(vm: VM, sim: Simulator, w: number, h: number): 
   return { bitmap, canvas };
 }
 
-function bresenham(r: Raster, col: Argb, x0: number, y0: number, x1: number, y1: number) {
-  if (r.cv.repeatsDraws) r.repeat((far, by) => bresenham(far, col, x0 + by, y0 + by, x1 + by, y1 + by));
+function bresenham(r: Raster, paint: Paint, x0: number, y0: number, x1: number, y1: number) {
+  if (r.cv.repeatsDraws) r.repeat((far, by) => bresenham(far, paint, x0 + by, y0 + by, x1 + by, y1 + by));
+  const left = Math.min(x0, x1), top = Math.min(y0, y1);
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
   const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx + dy;
   const c = r.clip;
   for (let i = 0; i < 4096; i++) {
-    if (x0 >= c.x0 && x0 < c.xEnd && y0 >= c.y0 && y0 < c.yEnd) r.plot(x0, y0, col);
+    if (x0 >= c.x0 && x0 < c.xEnd && y0 >= c.y0 && y0 < c.yEnd) {
+      if (paint.tex) r.plotTexture(paint, x0, y0, left, top);
+      else r.plot(x0, y0, paint.color);
+    }
     if (x0 === x1 && y0 === y1) break;
     const e2 = 2 * err;
     if (e2 >= dy) {

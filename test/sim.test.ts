@@ -1538,6 +1538,19 @@ describe("textures, palettes and the Dc's settings", () => {
     expect(faded((into) => sim.invoke(into, "clear", []))).toEqual([0, 0, 0, 0]);
   });
 
+  test("a line one pixel wide shows the texture it is drawn with, as a wider one does", () => {
+    const { dc, at } = screenDc();
+    sim.invoke(dc, "setStroke", [make("BitmapTexture", { bitmap: stripes() })]);
+    const line = (pen: number, y: number) => {
+      sim.invoke(dc, "setPenWidth", [pen]);
+      sim.invoke(dc, "drawLine", [30, y, 10, y]);
+      return Array.from({ length: 20 }, (_, x) => at(10 + x, y));
+    };
+    const pattern = Array.from({ length: 20 }, (_, x) => (x % 8 === 2 ? red : blue));
+    expect(line(2, 20)).toEqual(pattern);
+    expect(line(1, 10)).toEqual(pattern);
+  });
+
   test("a blend mode lasts until the end of the frame", () => {
     const bitmap = buffer(10, 10), { dc, at } = screenDc();
     paint(dcOf(bitmap), blue, 0, 0, 10, 10);
