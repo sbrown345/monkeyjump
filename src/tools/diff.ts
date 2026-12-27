@@ -3,8 +3,9 @@
 // reference for *language/API behaviour* (not timing): a line that differs
 // points at a VM or native bug here.
 
+import { Database } from "bun:sqlite";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { Session } from "../session.ts";
@@ -13,66 +14,79 @@ import type { Simulator } from "../sim/sim.ts";
 import { ensureGarminSim, stopGarminSim } from "./garmin-sim.ts";
 
 // Garmin's simulator runs one app at a time for the whole user, so every
-// checkout of mj shares one lock: a directory holding the holder's pid. A
-// dead holder's lock is taken over by whoever first creates its
-// takeover-<pid> marker, so two waiters can't both take it.
+// checkout of mj shares one lock. It is the operating system's lock on a
+// SQLite file, which goes when its holder dies. The directory beside it names
+// the holder, and keeps out a checkout whose mj knows only that directory.
 const LOCK = process.env.MJ_GARMIN_LOCK ?? join(homedir(), ".monkeyjump", "garmin.lock");
 const LOCK_PID = join(LOCK, "pid");
+const LOCK_SQLITE_PID = join(LOCK, "sqlite-pid");
 const PIDLESS_LOCK_STALE_MS = 10_000;
 
-function writeLockPid() {
-  const tmp = `${LOCK_PID}.${process.pid}`;
-  writeFileSync(tmp, String(process.pid));
-  renameSync(tmp, LOCK_PID);
-}
-
-function lockHolder(): { pid: number; dead: boolean; key: string } | null {
-  let pid = 0;
-  try { pid = Number(readFileSync(LOCK_PID, "utf8")); } catch {}
-  if (pid > 0) {
-    let alive = false;
-    try { process.kill(pid, 0); alive = true; } catch (e) { alive = (e as NodeJS.ErrnoException).code === "EPERM"; }
-    return { pid, dead: !alive, key: String(pid) };
-  }
+function lockFile(): Database | null {
+  const db = new Database(`${LOCK}.sqlite`, { create: true });
   try {
-    const age = Date.now() - statSync(LOCK).mtimeMs;
-    return { pid: 0, dead: age > PIDLESS_LOCK_STALE_MS, key: `nopid-${Math.round(statSync(LOCK).mtimeMs)}` };
-  } catch {
+    db.run("PRAGMA busy_timeout = 0");
+    db.run("BEGIN EXCLUSIVE");
+    return db;
+  } catch (e) {
+    db.close();
+    if ((e as { code?: string }).code !== "SQLITE_BUSY") throw e;
     return null;
   }
 }
 
-function tryLock(): boolean {
+const pidIn = (file: string) => { try { return Number(readFileSync(file, "utf8")) || 0; } catch { return 0; } };
+
+function startedAfter(pid: number, ms: number): boolean {
+  const started = Date.parse(spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } }).stdout ?? "");
+  return started > ms;
+}
+
+function heldByOlderMj(): boolean {
+  const pid = pidIn(LOCK_PID);
+  if (pid && pid === pidIn(LOCK_SQLITE_PID)) return false;
+  let writtenMs: number;
+  try { writtenMs = statSync(pid ? LOCK_PID : LOCK).mtimeMs; } catch { return false; }
+  if (!pid) return Date.now() - writtenMs <= PIDLESS_LOCK_STALE_MS;
+  try { process.kill(pid, 0); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EPERM") return false; }
+  return !startedAfter(pid, writtenMs);
+}
+
+function tryLockDirectory(): boolean {
+  if (heldByOlderMj()) return false;
+  rmSync(LOCK, { recursive: true, force: true });
   try {
     mkdirSync(LOCK);
-    writeLockPid();
-    return true;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-  }
-  const h = lockHolder();
-  if (!h?.dead) return false;
-  try {
-    mkdirSync(join(LOCK, `takeover-${h.key}`));
-  } catch {
     return false;
   }
-  writeLockPid();
+  writeFileSync(LOCK_SQLITE_PID, String(process.pid));
+  writeFileSync(LOCK_PID, String(process.pid));
   return true;
+}
+
+async function untilLocked<T>(tryIt: () => T | null | false): Promise<T> {
+  for (let i = 0; ; i++) {
+    const got = tryIt();
+    if (got) return got;
+    if (i % 50 === 10) console.error(`waiting for Garmin's simulator (in use by pid ${pidIn(LOCK_PID) || "?"})`);
+    await Bun.sleep(200);
+  }
 }
 
 export async function withGarmin<T>(fn: () => Promise<T>): Promise<T> {
   mkdirSync(join(LOCK, ".."), { recursive: true, mode: 0o700 });
-  for (let i = 0; !tryLock(); i++) {
-    if (i % 50 === 10) console.error(`waiting for Garmin's simulator (in use by pid ${lockHolder()?.pid ?? "?"})`);
-    await Bun.sleep(200);
-  }
+  const file = await untilLocked(lockFile);
   try {
-    return await fn();
+    await untilLocked(tryLockDirectory);
+    try {
+      return await fn();
+    } finally {
+      if (pidIn(LOCK_PID) === process.pid) rmSync(LOCK, { recursive: true, force: true });
+    }
   } finally {
-    let mine = false;
-    try { mine = Number(readFileSync(LOCK_PID, "utf8")) === process.pid; } catch {}
-    if (mine) rmSync(LOCK, { recursive: true, force: true });
+    file.close();
   }
 }
 

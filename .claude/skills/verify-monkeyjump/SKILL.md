@@ -19,7 +19,7 @@ Find the changed feature in the [verification map](features/README.md). Each rec
 
 Run `bun src/cli.ts version` and check the commit and folder against this checkout. Then run `bun src/cli.ts run fixtures/basic "wait 1s"`. Look for `DONE` and exit 0. Check again after a failure you didn't expect.
 
-- For live Garmin comparisons, let mj wait for the simulator lock. Never delete `~/.monkeyjump/garmin.lock`.
+- For live Garmin comparisons, let mj wait for the simulator lock. Never delete `~/.monkeyjump/garmin.lock` or `garmin.lock.sqlite`.
 - Only for [watch checks](features/real-watch.md), read [the connection instructions](../../../skills/monkeyjump/watch.md) first. Keep the watch read-only. If it's unavailable, record the command and error and continue with the local checks.
 
 ## Drive
