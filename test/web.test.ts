@@ -168,6 +168,9 @@ class TalkView extends WatchUi.View {
         System.println(code + " " + d["rate"] + " " + d["name"] + " " + d["odd"]);
     }
     function sendOdd() as Void { Communications.transmit(['"', Math.sqrt(-1.0), 2.5, {'"' => 'a'}], null, new Sent()); }
+    function lteOn() as Void { Communications.enableConnection({:type => Communications.CONNECTION_TYPE_LTE, :updateCallback => method(:onLte)}); }
+    function lteOff() as Void { Communications.disableConnection(null); }
+    function onLte(info as {:type as Communications.ConnectionType, :connected as Boolean, :errorCode as Communications.LteConnectionStatus or Null}) as Void { if (info[:connected] == true) { System.println(System.getTimer()); } }
     function press() as Void {}
 }
 `);
@@ -216,6 +219,15 @@ class TalkView extends WatchUi.View {
   test("what transmit sends is always JSON", () => {
     const { sent } = talk("call view.sendOdd; wait 3s");
     expect(sent.map((json) => JSON.parse(json))).toEqual([['"', null, 2.5, { '"': "a" }]]);
+  });
+
+  test("LTE turned off and on while searching starts its search again", () => {
+    const connectedMs = (script: string) => talk(`${script}; wait 20s`, { lte: { routes: [] } }).said.map(Number);
+    const [alone] = connectedMs("call view.lteOn");
+    const again = connectedMs("call view.lteOn; wait 2s; call view.lteOff; call view.lteOn");
+    expect(again.length).toBe(1);
+    expect(again[0]! - alone!).toBeGreaterThanOrEqual(2000);
+    expect(again[0]! - alone!).toBeLessThan(2100);
   });
 });
 

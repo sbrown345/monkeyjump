@@ -253,6 +253,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
 
   const pending = sim.keep(new Set<Pending>());
   const oauth = sim.keep({ cb: null as Value });
+  const lteSearch = sim.keep({ run: 0 });
   const companion = sim.keep({ cb: null as Value, waiting: [] as Value[] });
   sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauth.cb, companion.cb, sim.lte?.onUpdate ?? null]);
   const lostWithPhone = (what: string) => {
@@ -667,10 +668,11 @@ export function installCommunications(vm: VM, sim: Simulator) {
         return null;
       }
       lte.state = "searching";
+      const search = ++lteSearch.run;
       sim.note("[lte] searching");
       lteUpdate();
       sim.schedule(sim.clock + sim.cost("lte.connect"), "lte connected", () => {
-        if (lte.state !== "searching") return;
+        if (lte.state !== "searching" || search !== lteSearch.run) return;
         lte.state = "connected";
         lte.lastUseUs = sim.clock;
         sim.note("[lte] connected");
