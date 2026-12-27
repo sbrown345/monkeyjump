@@ -1,6 +1,9 @@
+import Toybox.Activity;
+import Toybox.ActivityRecording;
 import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.SensorLogging;
 import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
@@ -77,6 +80,9 @@ class Named extends WatchUi.View {
 }
 
 class Asked extends WatchUi.BehaviorDelegate {
+    var mLogger as SensorLogging.SensorLogger?;
+    var mSession as ActivityRecording.Session?;
+
     function initialize() { BehaviorDelegate.initialize(); }
 
     function onNextPage() as Boolean { say("next page"); return true; }
@@ -85,6 +91,15 @@ class Asked extends WatchUi.BehaviorDelegate {
         say("select");
         if (isCase("bad getSize") || isCase("bad getValue")) {
             WatchUi.pushView(new WatchUi.Picker({:pattern => [new Broken()]}), new WatchUi.PickerDelegate(), WatchUi.SLIDE_IMMEDIATE);
+        }
+        if (isCase("elapsed time")) { say("elapsed " + Activity.getActivityInfo().elapsedTime); }
+        if (isCase("record") && mSession == null) {
+            mLogger = new SensorLogging.SensorLogger({:accelerometer => {:enabled => true}});
+            mSession = ActivityRecording.createSession({:name => "Run", :sensorLogger => mLogger});
+            mSession.start();
+        } else if (isCase("record")) {
+            mSession.save();
+            say("samples " + mLogger.getStats().sampleCount);
         }
         if (isCase("old menu")) {
             var menu = new WatchUi.Menu();

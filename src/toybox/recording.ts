@@ -20,6 +20,10 @@ export function installRecording(vm: VM, sim: Simulator) {
   const sessions: SessionState[] = sim.keep([]);
   const recordedUs = (s: SessionState) => s.recordedUs + (s.recording ? sim.now() - s.sinceUs : 0);
   const st = (self: Value) => (self as MObj).nat as SessionState;
+  const stop = (s: SessionState) => {
+    if (s.recording) (s.recordedUs = recordedUs(s)), (s.recording = false);
+    return true;
+  };
   const told = sim.keep({ warned: false });
 
   vm.defFns(M, {
@@ -43,14 +47,10 @@ export function installRecording(vm: VM, sim: Simulator) {
       if (!s.recording) (s.recording = true), (s.sinceUs = sim.now());
       return true;
     },
-    stop: (_vm, self) => {
-      const s = st(self);
-      if (s.recording) (s.recordedUs = recordedUs(s)), (s.recording = false);
-      return true;
-    },
+    stop: (_vm, self) => stop(st(self)),
     isRecording: (_vm, self) => st(self).recording,
-    save: (_vm, self) => ((st(self).recording = false), true),
-    discard: (_vm, self) => ((st(self).recording = false), true),
+    save: (_vm, self) => stop(st(self)),
+    discard: (_vm, self) => stop(st(self)),
     addLap: () => {
       stubWarning(sim, "Toybox.ActivityRecording.Session.addLap");
       return null;

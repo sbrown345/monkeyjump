@@ -172,7 +172,9 @@ test("a closed app opened from its notification is started with the action's dat
 
 test("run alone, a service that never exits is stopped at 30 s and one that exits says how", () => {
   const alone = (storage: Record<string, unknown>, wait: string) => processReport(run([wait], storage, "background").s.sim)!;
-  expect(alone({}, "wait 1s").ended).toBe("Background.exit");
+  const { s, lines } = run(["wait 1s"], {}, "background"), at = (line: string) => s.sim.log[lines.indexOf(line)]!.ms;
+  expect(processReport(s.sim)!.ended).toBe("Background.exit");
+  expect(processReport(s.sim)!.ranMs).toBeGreaterThan(at("stop") - at("service run 1, free true"));
   expect(alone({ mode: "hang" }, "wait 5s").ended).toMatch(/^still running/);
   expect(alone({ mode: "hang" }, "wait 40s")).toMatchObject({ ended: "stopped at the 30 s limit", ranMs: 30000 });
 });

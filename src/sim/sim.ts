@@ -1043,6 +1043,7 @@ export class Simulator implements SimHost {
   activityTimer(action: "start" | "pause" | "resume" | "stop" | "lap" | "reset") {
     const top = this.shown ?? this.views[this.views.length - 1]?.view;
     this.advanceActivity();
+    this.activity.used = true;
     const cbMap: Record<typeof action, string> = {
       start: "onTimerStart",
       pause: "onTimerPause",
@@ -1154,7 +1155,7 @@ export class Simulator implements SimHost {
 
   exitBackground(data: unknown): never {
     this.backgroundExit = { data };
-    this.serviceEndedUs = this.clock - this.serviceStartUs;
+    this.serviceEndedUs = this.now() - this.serviceStartUs;
     return this.exitApp("Background.exit()");
   }
 

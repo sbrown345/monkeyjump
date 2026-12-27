@@ -7,6 +7,7 @@ import { harvestedApiSymbols } from "../src/prg/debugxml.ts";
 import { Session } from "../src/session.ts";
 import { loadApi } from "../src/api/apimir.ts";
 import type { NotificationLaunch } from "../src/toybox/background.ts";
+import { parseActivity, sampleAt } from "../src/sim/activity.ts";
 import { appFacts } from "../src/web/app-facts.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { packWebApp } from "../src/web/export.ts";
@@ -56,6 +57,34 @@ class Field extends WatchUi.SimpleDataField { function initialize() { SimpleData
   expect(sim.crash).toBeNull();
   const lit = (from: number, to: number) => sim.screen.px.subarray(Math.round(sim.screen.h * from) * sim.screen.w, Math.round(sim.screen.h * to) * sim.screen.w).some((c) => (c & 0xffffff) !== 0);
   expect({ label: lit(0.2, 0.35), value: lit(0.5, 0.65), above: lit(0, 0.15) }).toEqual({ label: true, value: true, above: false });
+});
+
+test("a session saved without stop() keeps the samples it logged", () => {
+  const s = new Session(sharedPrg("fixtures/cases"), { storage: { case: "record" } }).start();
+  s.run("wait 500ms; press enter; wait 10s; press enter; wait 100ms");
+  const samples = Number(/samples (\d+)/.exec(s.sim.log.map((l) => l.text).join("\n"))![1]), perSecond = 25;
+  expect(samples).toBeGreaterThanOrEqual(10 * perSecond);
+  expect(samples).toBeLessThan(11 * perSecond);
+});
+
+test("an activity's elapsed time is 0 after a reset, not the time since the app opened", () => {
+  const s = new Session(sharedPrg("fixtures/cases"), { storage: { case: "elapsed time" } }).start();
+  s.run("wait 500ms; timer start; wait 3s; timer reset; press enter; wait 100ms");
+  expect(s.sim.log.map((l) => l.text)).toContain("elapsed 0");
+});
+
+test("a cell of an activity CSV that isn't a number is a gap, and a row with no readable time is left out", () => {
+  const rows = parseActivity("t,hr\n0,140\n1,--\n--,150\n2,142");
+  expect(rows).toEqual([{ t: 0, heartRate: 140 }, { t: 1 }, { t: 2, heartRate: 142 }]);
+  expect(sampleAt(rows, 1.5).heartRate).toBe(142);
+});
+
+test("a GPX point with no time comes a second after the one before it", () => {
+  const times = (...seconds: (number | null)[]) => parseActivity(`<gpx>${seconds.map((s, i) => `<trkpt lat="1" lon="1.00${i}">${s === null ? "" : `<time>2026-01-01T00:00:${String(s).padStart(2, "0")}Z</time>`}</trkpt>`).join("")}</gpx>`).map((p) => p.t);
+  expect(times(10, null, 30)).toEqual([0, 1, 20]);
+  expect(times(10, 15, null, null, 30)).toEqual([0, 5, 6, 7, 20]);
+  expect(times(null, 10, 12)).toEqual([0, 1, 3]);
+  expect(times(null, null)).toEqual([0, 1]);
 });
 
 test("a vibration reaches the page as times on and off", async () => {

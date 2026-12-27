@@ -17,6 +17,7 @@ export type TimerState = "stopped" | "running" | "paused";
 
 export interface ActivityState {
   state: TimerState;
+  used: boolean;
   timerMs: number;
   elapsedMs: number;
   distanceM: number;
@@ -30,6 +31,7 @@ export interface ActivityState {
 export function defaultActivity(samples: ActivitySample[] | null = null): ActivityState {
   return {
     state: samples?.length ? "running" : "stopped",
+    used: !!samples?.length,
     timerMs: 0,
     elapsedMs: 0,
     distanceM: 0,
@@ -61,9 +63,9 @@ function parseGpx(text: string): ActivitySample[] {
     const lon = Number(/\blon=["']([^"']+)["']/i.exec(attrs)?.[1]);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
     const timeStr = /<time>([^<]+)<\/time>/i.exec(body)?.[1]?.trim();
-    const epochS = timeStr ? Date.parse(timeStr) / 1000 : prev ? prev.t + 1 : 0;
-    if (t0 === null) t0 = epochS;
-    const t = Math.max(0, epochS - t0);
+    const epochS = timeStr ? Date.parse(timeStr) / 1000 : NaN, untimedT: number = prev ? prev.t + 1 : 0;
+    if (t0 === null && Number.isFinite(epochS)) t0 = epochS - untimedT;
+    const t: number = Number.isFinite(epochS) ? Math.max(prev?.t ?? 0, epochS - t0!) : untimedT;
     let speed: number | undefined;
     if (prev) {
       const seg = haversineM(prev.lat, prev.lon, lat, lon);
@@ -110,9 +112,9 @@ function parseCsv(text: string): ActivitySample[] {
   const out: ActivitySample[] = [];
   for (let i = 1; i < lines.length; i++) {
     const parts = lines[i]!.split(",").map((p) => p.trim());
-    const num = (k: number) => (k >= 0 && parts[k] !== undefined && parts[k] !== "" ? Number(parts[k]) : undefined);
-    const t = num(iT) ?? i - 1;
-    if (!Number.isFinite(t)) continue;
+    const num = (k: number) => (k >= 0 && parts[k] && Number.isFinite(Number(parts[k])) ? Number(parts[k]) : undefined);
+    const t = num(iT) ?? (parts[iT] ? undefined : i - 1);
+    if (t === undefined) continue;
     const lapRaw = iLap >= 0 ? (parts[iLap] ?? "").toLowerCase() : "";
     out.push({
       t,

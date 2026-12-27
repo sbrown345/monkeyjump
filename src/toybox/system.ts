@@ -564,7 +564,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       set("currentHeading", F(sim.heading));
       set("track", F(sim.heading));
       set("currentHeartRate", sim.watch.heartRate);
-      set("elapsedTime", Math.floor(act.elapsedMs || sim.nowMs()));
+      set("elapsedTime", Math.floor(act.used ? act.elapsedMs : sim.nowMs()));
       set("timerTime", Math.floor(act.timerMs));
       set("timerState", timerState);
       set("elapsedDistance", F(act.distanceM));
