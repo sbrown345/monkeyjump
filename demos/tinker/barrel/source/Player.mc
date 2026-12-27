@@ -33,6 +33,7 @@ module Tinker {
         private var mToastEnds as Number = 0;
         private var mRunning as Boolean = false;
         private var mShown as Boolean = true;
+        private var mDialogs as Number = 0;
         private var mOld as Boolean = (System.getDeviceSettings().monkeyVersion as Array<Number>)[0] < 4;
         private var mSaving as Boolean = false;
         private var mRefreshing as Boolean = false;
@@ -82,15 +83,28 @@ module Tinker {
         function leave() as Void {
             if (!mRunning) { return; }
             stop();
-            // One of its menus or questions may be on top.
-            if (!mShown) { WatchUi.popView(WatchUi.SLIDE_IMMEDIATE); }
+            while (mDialogs > 0) { uncover(WatchUi.SLIDE_IMMEDIATE); }
             WatchUi.popView(WatchUi.SLIDE_RIGHT);
         }
+
+        function cover(view as WatchUi.Views, delegate as WatchUi.InputDelegates) as Void {
+            mDialogs++;
+            WatchUi.pushView(view, delegate, WatchUi.SLIDE_LEFT);
+        }
+        function uncover(slide as WatchUi.SlideType) as Void {
+            uncovered();
+            WatchUi.popView(slide);
+        }
+        // The watch closes a question and the keyboard by itself.
+        function uncovered() as Void { if (mDialogs > 0) { mDialogs--; } }
 
         // While another view covers it, its timers wait.
         function show(on as Boolean) as Void {
             mShown = on;
-            if (on) { arm(); } else { mClock.stop(); }
+            if (on) {
+                mDialogs = 0;
+                arm();
+            } else { mClock.stop(); }
         }
 
         private function handlerOf(own as Dictionary?, name as String) as Func? {

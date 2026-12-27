@@ -157,6 +157,32 @@ describe("Tinker's own functions", () => {
     expect(onWatch().run("speak({ clock: 1440 });")[0]).toContain("from 0 to 1439");
   });
 
+  test("exit() closes the app and not Tinker, whichever of its own screens it is called from", () => {
+    const watch = new Watch(), { sim } = watch.session, leaves = (source: string, script: string) => {
+      const [, ...log] = watch.run(`console.log("on"); ${source}`, script);
+      return { log, open: sim.views.map((v) => v.view.cls.name), closed: watch.heard.at(-1)!.say };
+    };
+    const quit = (log: string) => ({ log: [log], open: ["DesktopView"], closed: "closed" }), start = (body: string) => `function onButton(name) { if (name === "start") { ${body} } }`;
+    const leave = "(v) => { console.log(v); exit(); }";
+    expect(leaves(start(`menu("M", ["Stay", "Quit"], ${leave});`), "press enter; wait 1s; select Quit")).toEqual(quit("1"));
+    expect(leaves(start(`askNumber("N", 5, 0, 9, ${leave});`), "press enter; wait 1s; press enter")).toEqual(quit("5"));
+    expect(leaves(start(`tick("T", ["a"], ${leave});`), "press enter; wait 1s; press enter; press back")).toEqual(quit("true"));
+    expect(leaves(start(`ask("Name", ${leave});`), "press enter; wait 1s; type Bo")).toEqual(quit("Bo"));
+    expect(leaves(start(`menu("M", ["More"], () => menu("N", ["Quit"], ${leave}));`), "press enter; wait 1s; select More; wait 1s; select Quit")).toEqual(quit("0"));
+    expect(leaves(start(`confirm("Quit?", () => { console.log("yes"); exit(); });`), "press enter; wait 1s; select Yes")).toEqual(quit("yes"));
+    expect(leaves(start(`menu("under", ["a"], () => 0); menu("over", ["Quit"], ${leave});`), "press enter; wait 1s; select Quit")).toEqual(quit("0"));
+    expect(leaves(start(`askNumber("N", 5, 0, 9, () => 0); console.log("set"); exit();`), "press enter")).toEqual(quit("set"));
+    expect(leaves(`menu("M", ["Quit"], ${leave});`, "select Quit")).toEqual(quit("0"));
+    expect(leaves(`${start('askNumber("N", 5, 0, 9, () => 0);')} setTimeout(() => { console.log("later"); exit(); }, 3000);`, "press enter; wait 200ms; press back; wait 3s")).toEqual(quit("later"));
+  });
+
+  test("another app sent from the phone takes the place of one with a menu open", () => {
+    const watch = new Watch(), { sim } = watch.session;
+    watch.run('menu("M", ["a", "b"], () => 0);');
+    watch.run("console.log(1);");
+    expect(sim.views.map((v) => v.view.cls.name)).toEqual(["DesktopView", "ProgramView"]);
+  });
+
   test("a program made for another version is refused, and the store has every app", () => {
     const watch = new Watch(), { program } = compile("let a = 1;", "Old");
     watch.heard = [];

@@ -707,7 +707,7 @@ module Tinker {
                     (menu as WatchUi.CheckboxMenu).addItem(boxes[i]);
                 } else { menu.addItem(new WatchUi.MenuItem(text(words), note, i, null)); }
             }
-            if (items.size() > 0) { WatchUi.pushView(menu, ticks ? new TickDelegate(player(), boxes, then) : new PickDelegate(player(), then), WatchUi.SLIDE_LEFT); }
+            if (items.size() > 0) { player().cover(menu, ticks ? new TickDelegate(player(), boxes, then) : new PickDelegate(player(), then)); }
             return null;
         }
         function manyAsk(r as Array, at as Number, n as Number) as Object? {

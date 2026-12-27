@@ -77,10 +77,10 @@ module Tinker {
             mThen = then;
         }
         function onSelect(item as WatchUi.MenuItem) as Void {
-            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            mPlayer.uncover(WatchUi.SLIDE_RIGHT);
             mPlayer.post(mThen, [item.getId(), item.getLabel()]);
         }
-        function onBack() as Void { WatchUi.popView(WatchUi.SLIDE_RIGHT); }
+        function onBack() as Void { mPlayer.uncover(WatchUi.SLIDE_RIGHT); }
     }
 
     class TickDelegate extends WatchUi.Menu2InputDelegate {
@@ -96,7 +96,7 @@ module Tinker {
         // A watch with a Done button on its list calls onDone, and the Back button calls onBack.
         function onDone() as Void { onBack(); }
         function onBack() as Void {
-            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            mPlayer.uncover(WatchUi.SLIDE_RIGHT);
             var done = [];
             for (var i = 0; i < mBoxes.size(); i++) { done.add(mBoxes[i].isChecked()); }
             mPlayer.post(mThen, [done]);
@@ -112,15 +112,19 @@ module Tinker {
             mThen = then;
         }
         function onTextEntered(text as String, changed as Boolean) as Boolean {
+            mPlayer.uncovered();
             mPlayer.post(mThen, [text]);
             return true;
         }
-        function onCancel() as Boolean { return true; }
+        function onCancel() as Boolean {
+            mPlayer.uncovered();
+            return true;
+        }
     }
 
     function showKeyboard(player as Player, start as String, then as Func?) as Boolean {
         if (!(WatchUi has :TextPicker)) { return false; }
-        WatchUi.pushView(new WatchUi.TextPicker(start), new TypedDelegate(player, then), WatchUi.SLIDE_LEFT);
+        player.cover(new WatchUi.TextPicker(start), new TypedDelegate(player, then));
         return true;
     }
 
@@ -133,13 +137,14 @@ module Tinker {
             mThen = then;
         }
         function onResponse(answer as WatchUi.Confirm) as Boolean {
+            mPlayer.uncovered();
             if (answer == WatchUi.CONFIRM_YES) { mPlayer.post(mThen, []); }
             return true;
         }
     }
 
     function showQuestion(player as Player, question as String, then as Func?) as Void {
-        WatchUi.pushView(new WatchUi.Confirmation(question), new AnswerDelegate(player, then), WatchUi.SLIDE_LEFT);
+        player.cover(new WatchUi.Confirmation(question), new AnswerDelegate(player, then));
     }
 
     class NumberView extends WatchUi.View {
@@ -175,7 +180,7 @@ module Tinker {
             WatchUi.requestUpdate();
         }
         function finish() as Void {
-            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+            mPlayer.uncover(WatchUi.SLIDE_RIGHT);
             mPlayer.post(mThen, [mValue]);
         }
 
@@ -228,6 +233,6 @@ module Tinker {
 
     function showNumber(player as Player, title as String, value as Numeric, least as Numeric, most as Numeric, step as Numeric, then as Func?) as Void {
         var view = new NumberView(player, title, value, least, most, step, then);
-        WatchUi.pushView(view, new NumberDelegate(view), WatchUi.SLIDE_LEFT);
+        player.cover(view, new NumberDelegate(view));
     }
 }
