@@ -359,6 +359,7 @@ export function installLang(vm: VM) {
       const bytes: ArrayLike<number> = o instanceof Uint8Array ? o : Array.isArray(o) ? o.map((x) => byteOf(vm, x)) : vm.typeMismatch("Array/ByteArray", o);
       const { length } = self as Uint8Array;
       vm.host?.onAlloc?.(byteArrayBytes(length + bytes.length), byteArrayBytes(length));
+      chargeItems(vm, "ByteArray.addAll", bytes.length);
       if (!growBytes(self as Uint8Array, bytes)) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
       return self;
     },
@@ -720,6 +721,7 @@ function installStringUtil(vm: VM) {
       if (from === to) vm.throwException("Toybox.Lang.InvalidOptionsException", ":toRepresentation option is not a valid REPRESENTATION_* enumeration.");
       const bytes = input instanceof Uint8Array ? input : decoded(vm, String(input), from, to);
       vm.host?.alloc?.(bytes.length + 16);
+      chargeItems(vm, "StringUtil.convertEncodedString", input instanceof Uint8Array ? input.length : String(input).length);
       if (to === REP_BYTES) return newBytes(bytes);
       if (to === REP_BASE64) return Buffer.from(bytes).toString("base64");
       if (to === REP_HEX) return Buffer.from(bytes).toString("hex");

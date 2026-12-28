@@ -6376,9 +6376,9 @@
       "note": "20 reads of one short string in a row 202 ms (MJ Limits 2026-12-28, firmware 8.26)"
     },
     "Attention.vibrate": {
-      "us": 20000,
+      "us": 5800,
       "source": "watch",
-      "note": "the first call 20 ms, a second with three profiles 23 ms (MJ Probe, firmware 8.26); 20 in a row average 5.8 ms (MJ Limits 2026-12-28, firmware 8.26)"
+      "note": "5 to 7 ms for 5 calls 3.5 s apart, and 5.8 on average for 20 in a row, twice (MJ Limits 2026-12-28, firmware 8.26); MJ Probe's two calls took 20 and 23 ms"
     },
     "Storage.setValue": {
       "us": 19208.42,
@@ -6761,6 +6761,18 @@
       "source": "watch",
       "note": "per element added: 256 onto an empty list, 32 lists of 8 onto 0 and onto 256, 4 of 64 (MJ Palettes 2026-12-27, two runs); the fixed part includes nativeCall's"
     },
+    "ByteArray.addAll": {
+      "us": 9.22,
+      "perItem": 0.0526,
+      "source": "watch",
+      "note": "per byte added: four lots of 40,000 onto an empty one 8.5 ms (MJ Limits 2026-12-28, firmware 8.26); only that size was timed, so copying what it already holds is included, and the fixed part is nativeCall's"
+    },
+    "StringUtil.convertEncodedString": {
+      "us": 9.22,
+      "perItem": 0.1138,
+      "source": "watch",
+      "note": "per byte or character given: 40,000 bytes to Base64 4.6 ms (MJ Limits 2026-12-28, firmware 8.26); other conversions weren't timed and borrow it, and the fixed part is nativeCall's"
+    },
     "Array.addAll.held": {
       "us": 0,
       "perItem": 0.085,
@@ -7029,10 +7041,10 @@
       "note": "crypto.aes_1k 297 µs, crypto.aes_8k 814 µs; fenix9pro51mm probe 2026-12-21"
     },
     "Cryptography.Cipher.encrypt.aes-128-ecb": {
-      "us": 223.48,
-      "perByte": 0.0113,
+      "us": 9.22,
+      "perByte": 0.051,
       "source": "watch",
-      "note": "270 µs for 4096 bytes: 10,228 in a row took 3,027 ms, less the loop; only that size was timed, so the fixed part is AES-256-CBC's (MJ Limits 2026-12-28, firmware 8.26)"
+      "note": "218 µs for 4096 bytes: 8,000 in a row 2,532 ms and 10,228 in 3,027 ms, less the loop's bytecodes as mj times them (MJ Limits 2026-12-28, firmware 8.26); only that size was timed, and the fixed part is nativeCall's"
     },
     "Cryptography.Cipher.decrypt": {
       "us": 223.48,

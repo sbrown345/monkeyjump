@@ -616,6 +616,7 @@ export const EXPERIMENTS: Experiment[] = [
     title: "MJ Limits: when the backlight refuses and accepts again, and what trips the watchdog (closes itself a few times)",
     crashes: true,
     requiresApi: ["Toybox.Attention", "backlight"],
+    measuredIn: "2026-12-28",
     minutes: 2,
     watchInstructions: "Open MJ Limits. After about a minute it closes by itself: plug the watch back in.",
     build: (device) => buildDemo(device, writeLimitsApp(device), "MJLimits"),
