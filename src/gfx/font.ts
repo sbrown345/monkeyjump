@@ -344,7 +344,7 @@ export class Font {
 
 type Cmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number };
 
-function flatten(cmds: Cmd[]): number[][] {
+export function flatten(cmds: Cmd[]): number[][] {
   const out: number[][] = [];
   let cur: number[] = [];
   let px = 0, py = 0;

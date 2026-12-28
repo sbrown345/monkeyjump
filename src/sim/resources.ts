@@ -85,6 +85,30 @@ export function stringResource(prg: Prg, sym: number): string | null {
   return r && e && r[e.offset] === RES_TYPE.STRING ? readString(r, e.offset) : null;
 }
 
+/** The see-through pixel in an 8-bit bitmap with no alpha. Its colours stop at 0x3f. */
+const CLEAR_8BIT = 0xff;
+
+/** Unpacks one letter of a font compiled for a watch without enhanced graphics. Every number has its lowest bit first. After the escape symbol, a count of 0 is the escape symbol itself, and any other repeats the last symbol count + 1 times. */
+export function glyphFromRuns(packed: Uint8Array, length: number): Uint8Array {
+  const out = new Uint8Array(length), bits = length * 8;
+  let at = 0, filled = 0, last = 0;
+  const number = (width: number) => {
+    let value = 0;
+    for (let i = 0; i < width; i++, at++) value += ((packed[at >> 3]! >> (at & 7)) & 1) * 2 ** i;
+    return value;
+  };
+  let countBits = 1;
+  while (number(1) === 0) if (++countBits > 32) throw new Error("this isn't a packed letter");
+  const symbolBits = number(5) + 1, escape = number(symbolBits);
+  const put = (symbol: number) => { for (let i = 0; i < symbolBits && filled < bits; i++, filled++) if (Math.floor(symbol / 2 ** i) % 2) out[filled >> 3]! |= 1 << (filled & 7); };
+  while (filled < bits) {
+    const symbol = number(symbolBits), count = symbol === escape ? number(countBits) : 0;
+    if (count) for (let i = 0; i <= count; i++) put(last);
+    else put(last = symbol);
+  }
+  return out;
+}
+
 export class Resources {
   bySymbol = new Map<number, ResEntry>();
   byTable = new Map<string, ResEntry[]>();
@@ -153,7 +177,10 @@ export class Resources {
         widths[i] = this.buf[p + 3]!;
       }
       let rawData: Uint8Array;
-      if (dataStart + 8 <= this.buf.length && this.dv.getUint32(dataStart) === 0xcd00000d) {
+      const runs = dataStart + 4 <= this.buf.length && this.dv.getUint32(dataStart) === 0xd000000d;
+      if (runs) {
+        rawData = this.buf.subarray(dataStart + 4);
+      } else if (dataStart + 8 <= this.buf.length && this.dv.getUint32(dataStart) === 0xcd00000d) {
         const zlen = this.dv.getUint32(dataStart + 4);
         rawData = inflateSync(this.buf.subarray(dataStart + 8, dataStart + 8 + zlen));
       } else if (dataStart + 2 <= this.buf.length && this.buf[dataStart] === 0x78) {
@@ -188,6 +215,12 @@ export class Resources {
           if (g) return g;
           const w = widths[safe] ?? 0;
           const off = offsets[safe] ?? 0;
+          if (runs) {
+            const stride = Math.ceil((w * bpp) / 8);
+            g = { w, h: height, bpp, stride, pixels: glyphFromRuns(rawData.subarray(off), stride * height) };
+            glyphCache.set(safe, g);
+            return g;
+          }
           const stride = Math.ceil((w * bpp) / 64) * 8;
           g = { w, h: height, bpp, stride, pixels: rawData.subarray(off, off + stride * height) };
           glyphCache.set(safe, g);
@@ -438,7 +471,7 @@ export class Resources {
     if (flags & BMP_ALPHA_IN_PIXEL && bpp === 8) return argb2222;
     if (bpp === 16) return (raw) => opaque(rgb565(raw));
     if (bpp === 24) return (raw) => opaque(raw);
-    if (bpp === 8) return (raw) => opaque(rgb222(raw));
+    if (bpp === 8) return (raw) => (raw === CLEAR_8BIT ? 0 : opaque(rgb222(raw)));
     return (raw) => raw;
   }
 
