@@ -178,7 +178,8 @@ export function installCryptography(vm: VM, sim: Simulator) {
     const nat = self.nat as CipherNat;
     const c = encrypt ? createCipheriv(nat.name, nat.key, nat.iv) : createDecipheriv(nat.name, nat.key, nat.iv);
     c.setAutoPadding(false);
-    sim.charge(`Cryptography.Cipher.${encrypt ? "encrypt" : "decrypt"}`, sim.cost(`Cryptography.Cipher.${encrypt ? "encrypt" : "decrypt"}`, { bytes: data.length }));
+    const call = `Cryptography.Cipher.${encrypt ? "encrypt" : "decrypt"}`, own = `${call}.${nat.name}`;
+    sim.charge(call, sim.cost(sim.profile.costs[own] ? own : call, { bytes: data.length }));
     return newBytes(c.update(data));
   }
 }

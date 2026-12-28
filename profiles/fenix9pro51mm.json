@@ -7028,6 +7028,12 @@
       "source": "watch",
       "note": "crypto.aes_1k 297 µs, crypto.aes_8k 814 µs; fenix9pro51mm probe 2026-12-21"
     },
+    "Cryptography.Cipher.encrypt.aes-128-ecb": {
+      "us": 223.48,
+      "perByte": 0.0113,
+      "source": "watch",
+      "note": "270 µs for 4096 bytes: 10,228 in a row took 3,027 ms, less the loop; only that size was timed, so the fixed part is AES-256-CBC's (MJ Limits 2026-12-28, firmware 8.26)"
+    },
     "Cryptography.Cipher.decrypt": {
       "us": 223.48,
       "perByte": 0.0721,

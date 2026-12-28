@@ -4,7 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-28
 
-- **Update:** `Attention.vibrate` now costs 20 ms, where mj guessed 2, and `Storage.getValue` 10 ms instead of 14, as timed on the fenix 9 Pro. A sensor listener that enables no sensor never calls back, as on the watch. [Accuracy](docs/accuracy.md)
+- **Update:** `Attention.vibrate` now costs 20 ms, where mj guessed 2, and `Storage.getValue` 10 ms instead of 14, as timed on the fenix 9 Pro. AES-128 in ECB mode costs about half as much as before. A sensor listener that enables no sensor never calls back, as on the watch. [Accuracy](docs/accuracy.md)
 - **Script the gyroscope and the compass's raw field.** `gyro X Y Z` and `mag X Y Z` set what `Sensor.registerSensorDataListener` gives an app, and `mag` also sets `Sensor.Info.mag`. mj gave `null` and zeros before. [Script steps](docs/scripting.md#script-steps)
 - **Update:** a resource id such as `Rez.Strings.AppName` is a `Lang.ResourceId` and no longer a Number, as in Garmin's simulator. Adding to one, storing one or using one as an index now throws. Math functions given a string or `null` say `Invalid Value`, as Garmin's do. `has` also finds what the module of an object's class holds, so `view has :requestUpdate` is `true`. [What mj matches](docs/accuracy.md)
 - **Try Monkey C without an app.** `mj eval '"a,b".split(",", null)'` runs a few lines and prints the answer and what they take on the watch. `--out` saves what they drew. [Try a few lines](docs/commands.md#try-a-few-lines-mj-eval)
