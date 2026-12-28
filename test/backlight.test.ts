@@ -1,8 +1,9 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Session } from "../src/session.ts";
+import { ciqHome, loadProfile } from "../src/sim/profile.ts";
 import { buildRunner } from "./runner-app.ts";
 
 test("a backlight held on for a minute throws, and a pause lets it on again", async () => {
@@ -21,6 +22,26 @@ test("a backlight held on for a minute throws, and a pause lets it on again", as
     expect(refused[0]).toMatch(/^refused 6\d{4} 1 min limit exceeded$/);
     expect(refused).toHaveLength(2);
     expect(sim.crash).toBeNull();
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}, 60_000);
+
+const INSTALLED = readdirSync(join(ciqHome(), "Devices"));
+test("only an AMOLED watch refuses, letting go starts the minute again, and an uncaught refusal ends the app", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "mj-backlight-"));
+  try {
+    const ask = (light: string) => ({ field: "var mAsked as Number = -4000; var mCalls as Number = 0;", onUpdate: `if (now - mAsked >= 4000) { mAsked = now; mCalls++; Toybox.Attention.backlight(${light}); }` });
+    const [held, letGo] = await Promise.all([buildRunner(join(tmp, "a"), "held", ask("true")), buildRunner(join(tmp, "b"), "letgo", ask("mCalls % 5 != 0"))]);
+    const crashOf = (prg: string, deviceId?: string) => {
+      const { sim } = new Session(prg, { logFile: false, deviceId }).start();
+      sim.runFor(100_000);
+      return sim.crash ? JSON.stringify(sim.crash) : undefined;
+    };
+    const reflective = INSTALLED.find((id) => { const p = loadProfile(id); return p.display !== "amoled" && Number(p.ciqVersion.split(".")[0]) >= 5; });
+    expect(String(crashOf(held!))).toContain("1 min limit exceeded");
+    expect(crashOf(letGo!)).toBeUndefined();
+    if (reflective) expect(crashOf(held!, reflective)).toBeUndefined();
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

@@ -186,6 +186,7 @@ const APP_CALLBACKS: Record<string, { called: boolean; note: string }> = {
 function runtimeFact(api: ApiIndex, vm: VM, q: HasQuery, sdk: HasReport["sdk"]): RuntimeFact {
   if (sdk?.kind === "module" || sdk?.kind === "class") {
     const path = `${sdk.declaredIn}.${q.member}`;
+    if (path === "Toybox.Lang.Rez") return { kind: "constant", owner: "the app's compiled resources" };
     if (!vm.native.has(path)) return { kind: "missing" };
     const functions = Object.entries(api.scopes[path] ?? {}).filter(([, m]) => m.kind === "function");
     return { kind: "namespace", functions: functions.length, natives: functions.filter(([n]) => registered(vm, path, n).kind === "native").length };

@@ -604,6 +604,12 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       return null;
     },
     getMaxSampleRate: () => sim.profile.sensor.maxAccelRate,
+    getMaxSampleRateForSensorType: (vm, _s, a) => {
+      const type: string = a[0] instanceof MSym ? vm.symName(a[0].id) : "";
+      if (type === "accelerometer") return sim.profile.sensor.maxAccelRate;
+      if (type === "gyroscope" || type === "magnetometer") return MAX_RATE_HZ[type];
+      return vm.throwException("Toybox.Lang.InvalidValueException", "getMaxSampleRateForSensorType takes :accelerometer, :gyroscope or :magnetometer");
+    },
   });
   vm.nativeClass("Toybox.Sensor.Info");
   vm.nativeClass("Toybox.Sensor.SensorData");
@@ -765,7 +771,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     },
   });
   void Au;
-  vm.nativeClass("Toybox.Media.AudioResource");
+  vm.defNative(vm.nativeClass("Toybox.Audio.AudioResource"), "getId", (_vm, self) => ((self as MObj).nat as { audio: number }).audio);
 
   const Pos = vm.nativeModule("Toybox.Position");
   const locationEvents = sim.keep({ run: 0 });

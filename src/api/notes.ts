@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { cmpVersion } from "./apimir.ts";
-import { sdkPath } from "../sim/profile.ts";
+import { ciqHome, sdkPath } from "../sim/profile.ts";
+import { searchTerms, withMostTerms, words } from "./words.ts";
 
 export interface Note {
   from: "garmin" | "mj" | "app";
@@ -84,7 +85,8 @@ export function mjAndRepoNotes(cwd: string): Note[] {
   const repo = repoOf(cwd);
   const app = repo && !isMj(repo) ? markdownIn(repo, APP_NOTES_DEPTH).filter((f) => !outdatedCopyOfMj(repo, relative(repo, f))) : [];
   const read = (from: Note["from"], root: string) => (file: string) => markdownNotes(from, relative(root, file), readFileSync(file, "utf8"));
-  return [...app.flatMap(read("app", repo ?? "")), ...mj.flatMap(read("mj", MJ))];
+  const demos = readdirSync(join(MJ, "demos")).map((d) => join(MJ, "demos", d, "README.md")).filter(existsSync);
+  return [...app.flatMap(read("app", repo ?? "")), ...[...mj, ...demos].flatMap(read("mj", MJ))];
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -121,52 +123,64 @@ export function garminGuides(): Note[] {
     readdirSync(join(root, folder)).filter((f) => f.endsWith(".html")).flatMap((f) => guideNotes(`${folder}/${f.slice(0, -".html".length)}`, readFileSync(join(root, folder, f), "utf8"))));
 }
 
-export const words = (text: string) =>
-  text.replace(/([a-z\d])([A-Z])/g, "$1 $2").toLowerCase().split(/[^a-z\d]+/).filter(Boolean).map((w) => (w.length > 3 ? w.replace(/(?<!s)s$/, "") : w));
+const DEMO_WEIGHT = 0.5, SKILL_WEIGHT = 1.3, LEAD_WEIGHT = 4;
+const leadOf = (note: Note) => /^\s*(?:[-*]|\d+\.)?\s*\*\*(.+?)\*\*/.exec(note.text)?.[1] ?? "";
+const pageWeight = (file: string) => (file.startsWith("demos/") ? DEMO_WEIGHT : file.startsWith("skills/") ? SKILL_WEIGHT : 1);
 
 export function searchNotes(notes: Note[], query: string): Note[] {
-  const terms = [...new Set(words(query))];
+  const terms = searchTerms(query);
   const split = notes.map((note) => ({ note, heading: new Set(words(note.heading)), body: words(note.text) }));
-  const rarity = terms.map((t) => Math.log(1 + notes.length / (1 + split.filter((n) => n.heading.has(t) || n.body.includes(t)).length)));
-  return split
-    .map(({ note, heading, body }) => {
+  const found = split.map(({ note, heading, body }) => {
+    const uses = terms.map((names) => body.filter((w) => names.includes(w)).length), named = terms.map((names) => names.some((n) => heading.has(n)));
+    return { note, body, uses, named, matched: terms.filter((_, i) => uses[i] || named[i]).length };
+  });
+  const rarity = terms.map((_, i) => Math.log(1 + notes.length / (1 + found.filter((f) => f.uses[i] || f.named[i]).length)));
+  return withMostTerms(found, terms.length)
+    .map(({ note, body, uses, named }) => {
+      const lead = new Set(words(leadOf(note)));
       let score = 0;
-      for (const [i, t] of terms.entries()) {
-        const uses = body.filter((w) => w === t).length;
-        if (!uses && !heading.has(t)) return { note, score: 0 };
-        score += rarity[i]! * ((heading.has(t) ? 2 : 0) + uses / (uses + 1 + body.length / 100));
-        if (i && body.some((w, at) => w === t && body[at - 1] === terms[i - 1])) score += rarity[i]! * 2;
+      for (const [i, names] of terms.entries()) {
+        score += rarity[i]! * ((named[i] ? 2 : 0) + (names.some((n) => lead.has(n)) ? LEAD_WEIGHT / Math.sqrt(lead.size) : 0) + uses[i]! / (uses[i]! + 1 + body.length / 100));
+        if (i && body.some((w, at) => at && names.includes(w) && terms[i - 1]!.includes(body[at - 1]!))) score += rarity[i]! * 2;
       }
-      return { note, score };
+      return { note, score: score * pageWeight(note.file) };
     })
-    .filter((n) => n.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((n) => n.note);
 }
 
-const PAGE_ORDER = ["skills/", "WATCH-PERF.md", "docs/"];
+const PAGE_ORDER = ["skills/", "WATCH-PERF.md", "docs/", "demos/"];
+const WISHES = "sdk-wishes.md";
+const PASSING_AFTER_CHARS = 150;
+
+export function pagesForOtherWatches(device: string): string[] {
+  const devices = join(ciqHome(), "Devices"), all = existsSync(devices) ? readdirSync(devices) : [];
+  const pages = markdownIn(join(MJ, "skills", "monkeyjump"), 0).map((f) => basename(f, ".md"));
+  return pages.filter((page) => !device.startsWith(page) && all.some((id) => id.startsWith(page))).map((page) => `${page}.md`);
+}
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function newestFirmware(note: Note): string | undefined {
   return [...`${note.heading} ${note.text}`.matchAll(/firmware (\d+\.\d+)/g)].map((m) => m[1]!).sort(cmpVersion).at(-1);
 }
 
-export function notesAbout(notes: Note[], owner: string, member: string, shared: boolean, firmware?: string): Note[] {
+export function notesAbout(notes: Note[], owner: string, member: string, shared: boolean, firmware?: string, otherWatches: string[] = []): Note[] {
   const qualified = new RegExp(`\\b${escaped(owner)}\\.${escaped(member)}\\b`);
   const bare = new RegExp(`(?<![\\w])${escaped(member)}\\b`);
   const ownerNamed = new RegExp(`\\b${escaped(owner)}\\b`);
   return notes
     .map((note, order) => {
-      const code = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]!);
+      const code = (text: string) => [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]!).filter((span) => !span.startsWith("mj "));
       const inHeading = code(note.heading).some((c) => bare.test(c)), spans = code(note.text);
       const first = spans.findIndex((c) => bare.test(c));
       const exact = spans.some((c) => qualified.test(c));
       if (first < 0 && !inHeading) return { note, order, score: 0 };
       if (shared && !exact && !ownerNamed.test(`${note.heading} ${note.text}`)) return { note, order, score: 0 };
-      const lead = /^\s*(?:[-*]|\d+\.)?\s*\*\*(.+?)\*\*/.exec(note.text)?.[1] ?? "";
       const page = note.from === "app" ? 0 : PAGE_ORDER.findIndex((p) => note.file.startsWith(p)) * 0.1;
       const measuredOn = newestFirmware(note), old = firmware && measuredOn && cmpVersion(measuredOn, firmware) < 0 ? 2 : 0;
-      return { note, order, score: 5 + (exact ? 1 : 0) + (inHeading ? 2 : 0) + (bare.test(lead) ? 2 : 0) + (first === 0 ? 1 : 0) - page - old };
+      const passing = !inHeading && note.text.search(bare) > PASSING_AFTER_CHARS ? 2 : 0, aside = /^\s*```/.test(note.text) || basename(note.file) === WISHES || note.file.startsWith("demos/") || /Open questions/i.test(note.heading) ? 3 : 0;
+      const elsewhere = otherWatches.includes(basename(note.file)) ? 4 : 0;
+      return { note, order, score: 10 + (exact ? 1 : 0) + (inHeading ? 2 : 0) + (bare.test(leadOf(note)) ? 2 : 0) + (first === 0 ? 1 : 0) - page - old - passing - aside - elsewhere };
     })
     .filter((n) => n.score > 0)
     .sort((a, b) => b.score - a.score || a.order - b.order)

@@ -168,7 +168,7 @@ Copying one buffer into another of the same size with `drawBitmap`, in ms on the
 | 256-colour palette → same palette | 2.12 (2.05) | 9.15 (9.00) | 30.75 (31.25) |
 | `clear()` of a 16-bit buffer | 0.15 (0.17) | 1.25 (1.30) | 3.25 (3.25) |
 
-- **A copy costs by the bytes it reads and writes**, so `ALPHA_BLENDING_PARTIAL` (16-bit) halves it.
+- **A copy costs by the bytes it reads and writes**, so `ALPHA_BLENDING_PARTIAL` (16-bit) on both buffers nearly halves a full-screen copy. Small copies gain less.
 - **Never copy into a paletted buffer in a frame.** Every pixel's colour is looked up. Do it while loading.
 - **Changing a buffer that this frame has already drawn to the screen waits for the GPU.** Six turns of clear, copy and draw through one 233×233 buffer took 42 to 44 ms. Use one buffer for each picture, or change it before drawing it. mj models the wait but says 36 ms: each turn after the first is about 1.3 ms dearer on the watch, and the logs don't say which call.
 - **The first change to any buffer in a frame costs about 3.4 ms**, on top of the draw. Waiting 8 ms first, taking turns with two buffers or never showing the buffer doesn't avoid it. mj charges it at that first draw. On the watch most of the wait comes at the draw after it.
@@ -248,7 +248,7 @@ The live numbers are the `Gpu.*` costs in `bun src/cli.ts profile`. `mj perf` sh
 ## 8. Limits around a frame
 
 - The SDK lists 240,000 bytecodes per callback. [MJ Risk](docs/accuracy.md#what-the-probe-runs-found) put the watchdog between 195,000 and 260,000 on firmware 6.74.
-- The SDK lists 786,432 bytes (768 KiB) for a watch app. MJ Probe saw 781,976 bytes (about 764 KiB) in `System.getSystemStats().totalMemory`. Bitmap pixels live in a separate graphics pool.
+- The SDK lists 786,432 bytes (768 KiB) for a watch app. MJ Probe saw 781,968 bytes (about 764 KiB) in `System.getSystemStats().totalMemory`. Bitmap pixels live in a separate graphics pool.
 - The minimum interval between updates is 21.7 ms on firmware 8.26 (22.0 on 7.22), about 46 fps. A busy frame takes its callback time, the GPU's time still left when it returns, and a push of 3.2 ms. With one clear that is about 7.4 ms after the callback.
 - The shortest timer period is 50 ms.
 
@@ -310,7 +310,7 @@ None of these is settled. Where a line gives numbers, they are on firmware 7.22 
 
   The total sideload cap is still unknown. On 2026-12-17 the watch listed 25 installed apps with a PRG, 161 MB in all (`mj device installed`). Earlier in December 2026, with a 72 MB app installed, about 25 MB more of pushed apps did not show up until the user deleted some apps. Earlier an 81 MB app had installed beside others. Free space then was not recorded either time. `mj device push` warns if the new build increases the installed total beyond the largest observed total of 161 MB, or if the PRG alone exceeds 8 MB. `mj device installed` checks the installed list and reports whether the log changed.
 - Why do some apps slow down much less than others while a finger drags? Rift Runner (about 11 fps, 90 ms frames) seems to slow less when you steer by dragging left and right than Starwake (40 ms frames) does, and MJ Drag's 22 ms frames went to 40–47 ms on the watch against 67–75 ms in mj. The same touch log in Starwake records the frames and drag events of each touch, so a normal race measures it at 40 ms. MJ Drag's third build (`mj lab push drag`) crosses frame length, draw kind, loop and finger, but it takes 65 prompts in 5 minutes, so it hasn't run and isn't in the default batch.
-- What is the ~13 ms a frame that WristDoom's `onUpdate` spends on the watch outside its own render timing? WristDoom's `#F` line logs `work=` and `game=`, which split it, but no watch run has recorded them.
+- What is the ~13 ms a frame that WristDoom's `onUpdate` spends on the watch outside its own render timing? WristDoom's `#F` line logs `work=` and `game=`, which split it. Over 212 of its lines the game step took about 10 ms a frame on the watch, against about 6 in mj. The rest is still unexplained.
 
 Settled: the screen keeps nothing between updates (build 75bafac48c, firmware 6.74). mj follows the profile's `facts.screenKeptBetweenUpdates`: it shows undrawn pixels as black and warns.
 
@@ -584,7 +584,7 @@ Lines that say 7.22 come from a second run.
 
 ### The audio output goes cold after about 2.3 s of silence
 
-MJ Audio played its 0.4 s effect after silences of 1 to 10 s, each counted from `Audio.Output.stop()`. A play took 17–18 ms after up to 2,049 ms of silence and 218–222 ms after 2,546 ms or more, the same as a first play. So the threshold lies between 2.05 and 2.55 s, and the profile's `facts.audioColdAfterMs` is 2298, the midpoint. WristDoom's log had put it near 2.5 s. mj charges `Audio.play.first` again after that much silence.
+MJ Audio played its 0.4 s effect after silences of 1 to 10 s, each counted from `Audio.Output.stop()`. A play took 17–18 ms after up to 2,049 ms of silence and 218–222 ms after 2,546 ms or more, the same as a first play. So the threshold lies between 2.05 and 2.55 s, and the profile's `facts.audioColdAfterMs` is the midpoint. WristDoom's log had put it near 2.5 s. mj charges `Audio.play.first` again after that much silence.
 
 The output is warm for the whole watch, not per app. MJ Audio's first play took 18 ms, and so did every beep of MJ Mix while the music player played. The likely reason for MJ Audio is the key tone of opening the app (the tones setting was on), but that is a guess. mj still treats each launch as cold.
 
@@ -593,13 +593,13 @@ The output is warm for the whole watch, not per app. MJ Audio's first play took 
 ### Opus resources
 
 - **They play.** The state changes match the WAV's: playing about 12 ms later than WAV, stopped after the clip's length.
-- **Each play costs about 12 ms more than WAV:** 29 ms at 24 kbps and 32 at 32 kbps, against 18–19 warm; 230–231 ms against 218 cold. mj charges `Audio.play.opus` on top of every Opus play. The 90 s track's cold play took 276 ms, 58 ms more than WAV's, which mj doesn't model.
+- **Each play costs about 12 ms more than WAV:** 29 ms at 24 kbps and 32 at 32 kbps, against 18–19 warm; 230–231 ms against 218 cold. mj charges `Audio.play.opus` on top of an Opus play that doesn't cut in. The 90 s track's cold play took 276 ms, 58 ms more than WAV's, which mj doesn't model.
 - **Loading costs the same:** `loadResource` took 9–13 ms and 56–64 bytes of heap for every clip, WAV or Opus, short or 90 s. The heap holds a reference, not the sound.
 - **Bytecode doesn't slow down measurably while the Opus track plays:** 5–6 µs per op playing against 5 silent, the loop's resolution.
 - **`play(res, 30000)` took 8 ms**, but where it resumed is unknown: `getPosition` read 0 one second into the track, both from the start and after the resume.
 - **Size:** the 90 s track is 275 KB at 25 kbps. The same length as 16 kHz WAV would be 2.9 MB.
 
-So Opus is worth it for long tracks, where size matters, and costs about 12 ms a play for short effects.
+So Opus is worth it for long tracks, where size matters, and costs a short effect about 12 ms a play on this firmware, or 21 on 7.22 (below).
 
 **Playing the clip that is playing stops it.** MJ Audio's `audioReplay` (firmware 7.22) played its 8 s WAV and its 90 s Opus track, then called `play()` on the same resource 1.5 s in. Both stopped: the state read stopped 200 ms and 1 s later, and the only state change after the replay was to stopped. mj now does the same when the profile sets `facts.audioReplayStops`, and warns. MJ Audio's `audioRestart` (next batch) tries the alternatives WristDoom needs: `stop()` then `play(same)`, A then B then A, a second resource id made from the same WAV, a second `loadResource` of the same id, and a replay after the clip has ended.
 

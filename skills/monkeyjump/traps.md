@@ -1,0 +1,33 @@
+# Traps in Connect IQ
+
+Mistakes that compile and then stop the app, or do something Garmin's docs don't say. `mj docs <API>` also lists the arguments Garmin's simulator refused for that call. These come from Garmin's simulator (SDK 9.3) unless a watch is named.
+
+## No `catch` helps
+
+- **`Dc.setPenWidth` needs 1 or more.** 0 or a negative width ends the app with `Invalid Value`.
+- **`String.split` never returns when the separator is empty.** Read single letters with `toCharArray()`.
+- **`Math.IirFilter.apply` hangs** when the filter has more `:coefficients_b` than `:coefficients_a`. Pad `:coefficients_a` with zeros.
+- **`Application.Properties.getValue` ends the app** when the app declares no properties at all. With at least one declared, a wrong key throws and can be caught.
+- **`instanceof` needs an object on its left.** A class there, such as `Graphics.BoundingBox instanceof Lang.Object`, ends the app.
+- **`Graphics.createBufferedBitmap` accepts a size of 0 or less**, and the app ends later, when it uses the buffer. Check a computed size first.
+
+## Drawing
+
+- **Keep `Graphics.BitmapTexture` offsets inside the picture.** `:offsetX`, `:offsetY` and `setOffset` throw `InvalidValueException` below 0 or past the picture's size. Tilewind 3D crashed on a fenix 9 Pro (firmware 8.26) this way. Wrap the offset with `%`, and add the size if the result is negative.
+- **Never call `Dc.setAntiAlias` on a buffer with a palette**, not even with `false`. It throws `InvalidPaletteException`, on the fenix 9 Pro (firmware 8.26) too.
+- **Angles come in two units.** `Graphics.AffineTransform.rotate` and `setToRotation` take radians. `Dc.drawArc`, `Dc.drawAngledText` and `Dc.drawRadialText` take degrees, anticlockwise from 3 o'clock.
+
+## Values
+
+- **Garmin's compiler counts an `enum` wrongly after a computed value.** In `enum { A = SIX * 4, B }`, `B` is 0. Give `B` its own value. `mj build` warns.
+- **Memory an app's values take**, rounded up to 8 bytes: an `Array` 23 + 5 per slot, a `ByteArray` 23 + 1 per byte, a `String` 17 + its UTF-8 bytes, a `Dictionary` 34 + 18 per place, a `Long` or `Double` 24. Use a `ByteArray` for big tables of small numbers.
+- **`Weather.getSunrise` and `Weather.getSunset` go by the UTC day.** 00:01 and 23:59 UTC give the same sunrise. For a place far from UTC, pass a `Moment` near local noon.
+
+## Recipes people search for
+
+- **Keep the screen on:** call `Attention.backlight(true)` every few seconds, in a `try`. An AMOLED watch throws `BacklightOnTooLongException` after about a minute, so a game can't hold it on for ever ([timed pictures](perf.md#video-and-other-timed-pictures)).
+- **Sound after silence:** the first `Audio.Output.play`, and any after about 2.3 s of silence, blocks for about 0.2 s on the fenix 9 Pro. Play a silent WAV resource at a quiet moment, such as the title screen, and start effects while it still plays: `Audio.Output.play(Application.loadResource(Rez.Audios.quiet), null)`.
+- **Test web requests with `--web routes.json`:** `{ "routes": [{ "url": "https://api.example.com/items", "json": { "items": [1, 2] }, "delayMs": 500 }] }`. [Every field](https://github.com/sbrown345/monkeyjump/blob/main/docs/scripting.md#web-requests-and-the-phone).
+- **A web callback takes two arguments**, `(code as Number, data as Dictionary or String or Null)`. It takes a third only if the request passed `:context`.
+- **Music that carries on after an effect:** `Audio.Output` plays one sound at a time, so an effect stops the music. In Rift Runner on the watch (firmware not recorded), an Opus loop sometimes stayed silent after one, and a WAV loop didn't.
+- **Clear held buttons in `onHide`.** No event says a button came up while a shortcut or another app had the screen, so the hero walks on for ever.

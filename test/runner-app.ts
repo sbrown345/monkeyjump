@@ -5,7 +5,7 @@ import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 
 const ROOT = join(import.meta.dir, "..");
 
-export interface Runner { loops?: number; radius?: number; onPickUp?: string; onUpdate?: string; pickUp?: string; field?: string; saves?: string }
+export interface Runner { loops?: number; radius?: number; onPickUp?: string; onUpdate?: string; pickUp?: string; field?: string; saves?: string; permissions?: string[] }
 
 const runnerSource = ({ loops = 0, radius = 20, onPickUp = "", onUpdate = "", pickUp = "pickUp", field = "", saves = '"best" => 30' }: Runner) => `import Toybox.Application;
 import Toybox.Graphics;
@@ -70,7 +70,7 @@ export async function buildRunner(tmp: string, name: string, runner: Runner, dev
   mkdirSync(join(dir, "source"), { recursive: true });
   for (const part of ["resources", "manifest.xml", "monkey.jungle"]) cpSync(join(basic, part), join(dir, part), { recursive: true });
   writeFileSync(join(dir, "source", "Runner.mc"), runnerSource(runner));
-  writeFileSync(join(dir, "manifest.xml"), readFileSync(join(basic, "manifest.xml"), "utf8").replace(/<iq:product id="[^"]*"/, `<iq:product id="${device}"`));
+  writeFileSync(join(dir, "manifest.xml"), readFileSync(join(basic, "manifest.xml"), "utf8").replace(/<iq:product id="[^"]*"/, `<iq:product id="${device}"`).replace("<iq:permissions/>", `<iq:permissions>${(runner.permissions ?? []).map((id) => `<iq:uses-permission id="${id}"/>`).join("")}</iq:permissions>`));
   const built = await buildAsync(dir, { out: join(dir, "bin", "Runner.prg"), device });
   if (!built.ok) throw new Error(built.raw);
   return built.prg!;

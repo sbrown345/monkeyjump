@@ -6,6 +6,7 @@
 - The raw magnetometer and the gyroscope. An app's heading can be set, but `Sensor.Info.mag` reads zeros, and a sensor data listener gets no gyroscope or magnetometer samples.
 - Measured costs for watches that aren't in the [list of measured ones](../profiles/README.md). They borrow the fenix 9 Pro's costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), labelled as estimates. You can measure a watch with `mj lab push --device ID`.
 - Values left on the operand stack during a call don't count toward the stack limit (fitted from two recursions that pass only their arguments).
+- `Audio.AudioResource.getFormat`. `getId` gives the id the resource was loaded with, which hasn't been compared with Garmin's simulator.
 - Communications pieces: failed messages from a companion phone app (`registerForPhoneAppMessageErrors`), the old mailbox, starting an app from a phone message, FIT, GPX, audio and HLS downloads, Wi-Fi sync mode, and web requests from `mj test` unit tests. How long a request takes on the watch hasn't been measured.
 - Setting up the SDK without Garmin's SDK Manager. The SDK and device files need the user's Garmin login. `mj` doesn't install libmtp either.
 

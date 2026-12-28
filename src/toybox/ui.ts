@@ -1044,7 +1044,7 @@ export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
     return sim.res.json(id, vm);
   }
   if (t === RES_TYPE.AUDIO) {
-    const o = vm.newObject(vm.nativeClass("Toybox.Media.AudioResource"));
+    const o = vm.newObject(vm.nativeClass("Toybox.Audio.AudioResource"));
     o.nat = { audio: id, bytes: sim.res.audioBytes(id), durUs: sim.res.audioDurationUs(id) };
     return o;
   }

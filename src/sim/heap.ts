@@ -52,7 +52,7 @@ const NATIVE_HEAP: Record<string, NativeHeap> = {
   "Toybox.WatchUi.BitmapResource": { more: 224 },
 };
 const WEAK_REFERENCE = "Toybox.Lang.WeakReference";
-const AUDIO_RESOURCE = "Toybox.Media.AudioResource";
+const AUDIO_RESOURCE = "Toybox.Audio.AudioResource";
 const AUDIO_RESOURCE_BYTES = 32;
 
 interface ClassShape { levels: number; declared: number; native: NativeHeap | undefined }

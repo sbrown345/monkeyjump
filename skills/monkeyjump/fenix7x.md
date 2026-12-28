@@ -19,7 +19,7 @@ Build with `--device fenix7x`, after adding `<iq:product id="fenix7x"/>` to `man
 
 - **Aim for 25 fps at most.** A 30 fps budget can't pass. Move the game by elapsed time, not by frames.
 - **Choose colours from the 64.** Others change to the nearest one, so gradients turn into bands and close shades merge. Dither the art at build time and look at it with `mj shot`.
-- **A full-screen buffer takes 77 KB of the pool.** Load art per level and free it: the 9 Pro's atlases won't fit.
+- **A full-screen 8-bit buffer takes about 88 KB of the pool in mj.** Load art per level and free it: the 9 Pro's atlases won't fit.
 - **Guard newer APIs** with `has`. `mj has --app <app dir> --device fenix7x` lists the ones it lacks.
 - **Leave memory spare.** At launch MJ Probe used 661,912 bytes on the watch and 661,955 in mj. Late in its run it used 705,808 on the watch and 698,323 in mj, so keep at least 10 KB more free than mj says you need.
 

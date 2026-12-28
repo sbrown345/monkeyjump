@@ -50,11 +50,11 @@ mj docs graphics pool                       # any other words: a search
 mj docs Core_Topics/Glances#best-practices  # a section of one of Garmin's guides, or the whole guide without #…
 ```
 
-For an API it prints Garmin's description from the installed SDK's `bin/api.mir`, what each call costs on the watch (as `mj profile` does, with its firmware), and what mj's own pages say about it, each with its file and line. If several classes have the name, it lists them.
+For an API it prints Garmin's description from the installed SDK's `bin/api.mir`, what mj's own pages say about it, each with its file and line, the arguments Garmin's simulator refused when mj was compared with it, and what the call costs on the watch where that is known (as in `mj profile`, with its firmware). If several classes have the name, it lists them.
 
-Other words search API names, mj's pages, Garmin's guides, and the Markdown files in the repository you run it in, so an app's own notes turn up beside mj's. Every word has to match. Findings measured on older firmware than the watch's profile come later in an API's list. `--full` prints every finding whole, `--device ID` uses another watch, and `--json` gives the same as data. Exit 2 when nothing matches.
+Other words search API names, mj's pages, Garmin's guides, and the Markdown files in the repository you run it in, down to three folders deep and outside hidden, build and vendor folders, so an app's own notes turn up beside mj's. Small words such as "how" and "the" don't count, and a few words stand for each other, such as picture and bitmap. If nothing has every word, you get what has the most of them, at least half. In an API's list, findings from older firmware or another watch rank lower. `mj docs User_Experience_Guidelines/` lists a folder of guides. `--full` prints every finding whole, `--device ID` uses another watch, and `--json` gives the same as data. A search that finds nothing exits 2, and an unknown guide or section exits 1.
 
-When a build fails, `mj build` adds a hint under errors it can explain: the signature after a call with the wrong number of arguments, or the nearest SDK names after an undefined symbol.
+When a build fails, `mj build` adds a hint under errors it can explain: the signature after a call with the wrong number of arguments, the nearest name in your app or the SDK after an undefined symbol, where an SDK call lives when it was called on the wrong thing, and the import, permission or resource that is missing.
 
 ## Is it in the SDK, on the watch, in mj? `mj has`
 

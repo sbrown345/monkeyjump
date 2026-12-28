@@ -251,7 +251,7 @@ export class Simulator implements SimHost {
   propertyDefaults = new Map<string, Value>();
   storageFile?: string;
   phone: Phone | null = null;
-  private parkedPhone: Phone | null = null;
+  parkedPhone: Phone | null = null;
   phoneDrops = 0;
   lte: { net: Phone; state: "standby" | "searching" | "connected"; lastUseUs: number; onUpdate: Value } | null = null;
   micFile?: string;

@@ -9,7 +9,7 @@ import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
 import { errorHint } from "../api/hints.ts";
 import { ensureDevKey } from "./keys.ts";
 import { misnumberedEnumsIn } from "./enums.ts";
-import { findBigFunctions, slowBuildWarning } from "./slow.ts";
+import { compiledFiles, findBigFunctions, slowBuildWarning, withoutCommentsAndStrings } from "./slow.ts";
 import { COMPILER_LOCALE, JAVA_FLAGS, monkeycWarm } from "./warm.ts";
 
 export type BuildResult = ({ ok: true; prg: string } | { ok: false; prg?: undefined }) & {
@@ -120,9 +120,16 @@ function prepare(dir: string, o: BuildOptions): Prepared {
   return { dir, jungle, device, out, args, cleanup: overlay?.cleanup };
 }
 
-function addHints(errors: Diag[]) {
+const DECLARED_NAME = /\b(?:function|var|const|class|module|enum)\s+(\w+)|(\w+)\s+as\b/g;
+
+function addHints(errors: Diag[], p: Prepared) {
+  if (!errors.length) return;
   try {
-    for (const e of errors) e.hint = errorHint(e.message);
+    const appNames = new Set(compiledFiles(p.dir, p.jungle).flatMap((file) => [...withoutCommentsAndStrings(readFileSync(file, "utf8")).matchAll(DECLARED_NAME)].map((m) => m[1] ?? m[2]!)));
+    for (const e of errors) {
+      const file = e.file && resolve(p.dir, e.file);
+      e.hint = errorHint(e.message, { appNames, line: file && e.line && existsSync(file) ? readFileSync(file, "utf8").split("\n")[e.line - 1] : undefined });
+    }
   } catch (e) {
     errors[0]!.hint = `mj can't look up hints: ${(e as Error).message}`;
   }
@@ -138,7 +145,7 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
     } else if (/^ERROR: /.test(line)) errors.push({ message: line.replace(/^ERROR: /, "") });
   }
   if (status !== 0 && /A critical error has occurred/.test(raw)) errors.push(...newHasSites(p.dir));
-  addHints(errors);
+  addHints(errors, p);
   const out = p.out;
   const ok = status === 0 && existsSync(out) && statSync(out).mtimeMs >= Date.now() - (performance.now() - t0) - 5000;
   const rest = { ms: Math.round(performance.now() - t0), errors, warnings, raw, warm };

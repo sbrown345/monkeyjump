@@ -33,7 +33,7 @@ const HAZARDS: Record<string, { rule: string; severity: Finding["severity"]; mes
   "Sensor.registerSensorDataListener": {
     rule: "sensor-listener",
     severity: "info",
-    message: "The watch refuses a :period under 1 s, never calls back with period 0, delivers one batch per second, and allows only one listener.",
+    message: "The watch refuses a :period under 1 s, treats period 0 as 1 s (Garmin's simulator never calls back then), delivers one batch per second, and allows only one listener.",
   },
   "Attention.playTone": {
     rule: "sound-start-cost",

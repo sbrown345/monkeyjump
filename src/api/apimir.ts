@@ -23,11 +23,12 @@ export interface ApiIndex {
   scopes: Record<string, Record<string, ApiMember>>;
   // Scope extends (class -> parent class path)
   extends: Record<string, string>;
+  types: Record<string, string>;
   version?: number;
 }
 
 // Bump when the index format changes, so old caches are rebuilt.
-const INDEX_VERSION = 6;
+const INDEX_VERSION = 7;
 
 let cached: ApiIndex | null = null;
 
@@ -63,7 +64,7 @@ export function loadApiComments(): ApiComments {
 
 export function parseApiMir(text: string, comments?: ApiComments): ApiIndex {
   const scopes: ApiIndex["scopes"] = {};
-  const ext: ApiIndex["extends"] = {};
+  const ext: ApiIndex["extends"] = {}, types: ApiIndex["types"] = {};
   const stack: { path: string; kind: string }[] = [];
   let ann: { minSdk?: string; maxSdk?: string; noBackground?: true } = {}, notFor: string[] = [];
   const lines = text.split("\n");
@@ -108,6 +109,8 @@ export function parseApiMir(text: string, comments?: ApiComments): ApiIndex {
       continue;
     }
     if ((m = /^(?:(?:public|protected|private|static|hidden)\s+)*enum (\w+) \{$/.exec(line))) {
+      types[`${cur}.${m[1]}`] = `enum ${m[1]}`;
+      if (described.length) comments?.set(`${cur}.${m[1]}`, described);
       stack.push({ path: cur, kind: "enum" });
       ann = {};
       continue;
@@ -115,6 +118,12 @@ export function parseApiMir(text: string, comments?: ApiComments): ApiIndex {
     if (line === "<init> {" || line === "static" || line === "}" || line === "};") {
       if (line === "<init> {") stack.push({ path: cur, kind: "init" });
       else if (line === "}" || line === "};") stack.pop();
+      continue;
+    }
+    if ((m = /^type (\w+) as .*;$/.exec(line))) {
+      types[`${cur}.${m[1]}`] = line;
+      if (described.length) comments?.set(`${cur}.${m[1]}`, described);
+      ann = {};
       continue;
     }
     const hidden = /^(?:(?:public|static)\s+)*(?:protected|private|hidden)\b/.test(line) && { hidden: true as const };
@@ -134,7 +143,7 @@ export function parseApiMir(text: string, comments?: ApiComments): ApiIndex {
       continue;
     }
   }
-  return { scopes, extends: ext, version: INDEX_VERSION };
+  return { scopes, extends: ext, types, version: INDEX_VERSION };
 }
 
 export function signatureArity(signature: string): number | undefined {

@@ -316,7 +316,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
 
   const noPhone = (what: string, cb: Value, ctx: Pending["ctx"]) => {
     if (sim.lte) warnOnce("lte-down", `Communications.${what}: LTE isn't connected (call Communications.enableConnection({:type => CONNECTION_TYPE_LTE}) and wait for its update), so requests fail with -104 (BLE_CONNECTION_UNAVAILABLE).`);
-    else warnOnce("no-phone", `Communications.${what}: no phone is connected, so requests fail with -104 (BLE_CONNECTION_UNAVAILABLE). Run with --phone to reach the network, --lte for the watch's own LTE, or --web routes.json to answer from a file.`);
+    else if (!sim.parkedPhone) warnOnce("no-phone", `Communications.${what}: no phone is connected, so requests fail with -104 (BLE_CONNECTION_UNAVAILABLE). Run with --phone to reach the network, --lte for the watch's own LTE, or --web routes.json to answer from a file.`);
     later({ cb, ctx, cancelled: false }, NO_PHONE_DELAY_US, () => ({ code: ERR.NO_PHONE, data: null }));
   };
 
