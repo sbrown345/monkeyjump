@@ -294,6 +294,7 @@ export function installAnt(vm: VM, sim: Simulator) {
     };
   };
 
+  sim.nativeHolders.push(() => air().channels.filter((c) => c.sim === sim).flatMap((c) => [c.obj, c.listener, c.burstListener]));
   vm.defFns(Generic, {
     initialize: (_vm, self, a) => {
       sim.requirePermission("Ant", "Ant.GenericChannel");
@@ -328,7 +329,6 @@ export function installAnt(vm: VM, sim: Simulator) {
       (self as MObj).nat = { ant: c };
       sim.keep(c);
       air().channels.push(c);
-      sim.nativeHolders.push(() => [c.obj, c.listener, c.burstListener]);
       return null;
     },
     setDeviceConfig: (_vm, self, a) => {

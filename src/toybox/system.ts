@@ -6,6 +6,7 @@ import type { MotionSensor, Simulator } from "../sim/sim.ts";
 import { TONE_NOTES, type Note } from "../sim/sound.ts";
 import tzLookup from "tz-lookup";
 import { displayModeValue, standardOffsetS, watchNowS, zoneOffsetS } from "../sim/watch.ts";
+import { chargeItems } from "./lang.ts";
 import { singleAtan, singleAtan2 } from "./atan.ts";
 import { CONTAINER, installAudioIo } from "./audio.ts";
 import { locationDegrees, makeLocation } from "./position.ts";
@@ -366,6 +367,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   const unsigned32 = (v: Value) => (v instanceof MLong ? Number(BigInt.asUintN(32, v.v)) : Math.trunc(toNum(v)) >>> 0);
   const info = (vm: VM, a: Value[], medium: boolean, local: boolean) => {
     const nat = (A(a, 0) as MObj).nat as { v: Value; off?: number };
+    if (medium && local) chargeItems(vm, "Gregorian.info.words", 0, "Gregorian.info");
     const at = unsigned32(nat.v);
     const d = new Date(unsigned32(at + (nat.off ?? (local ? zoneOffsetS(sim.watch.timezone, at) : 0))) * 1000);
     const values: Record<string, Value> = {};

@@ -68,7 +68,7 @@ export function installFilters(vm: VM, sim: Simulator) {
     const xs: Sample[] = [...st.xs.map((v) => ({ v: v ?? null, computed: false })), ...data.map((v) => ({ v, computed: false }))];
     const ys: (Sample | undefined)[] = st.ys.map((v) => ({ v: v ?? null, computed: false }));
     const out: Value[] = [];
-    sim.charge("Math.Filter.apply", sim.cost("Math.Filter.apply") + data.length * (st.b.length + st.a.length - 1) * sim.cost("Math.Filter.tap"));
+    sim.charge("Math.Filter.apply", sim.cost("Math.Filter.apply") + data.length * (st.b.length + st.a.length - 1) * sim.cost(st.a.length > 1 && sim.hasCost("Math.IirFilter.tap") ? "Math.IirFilter.tap" : "Math.Filter.tap"));
     for (let i = 0; i < data.length; i++) {
       const n = st.xs.length + i;
       let y: Value;

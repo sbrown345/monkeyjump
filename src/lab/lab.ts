@@ -25,6 +25,7 @@ import { fitJsonLoads } from "./loads.ts";
 import { fitFinger } from "./finger.ts";
 import { MEMORY_LOG, memoryReport, mjMemoryRun, savedGarminMemory, writeMemoryApp } from "./memory.ts";
 import { LIMITS_LOG, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "./limits.ts";
+import { CALLS_BUILD, CALLS_LOG, compareCalls, fitCalls, mjCallsRun, readCalls, TIMED_CALLS, writeCallsApp } from "../probe/calls.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
 import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
 
@@ -260,6 +261,8 @@ function writeCosts(path: string, fit: Record<string, Cost>): string {
   writeFileSync(path, JSON.stringify(profile, null, 2));
   return `wrote ${Object.entries(fit).map(([k, c]) => `${k} = ${c.us} µs`).join(", ")} to ${path}`;
 }
+
+const pulledCrashes = () => appCrashes(["CIQ_LOG.BAK", "CIQ_LOG.YML", "CIQ_LOG.TXT"].map((f) => join(LOG_DIR, f)).filter((f) => existsSync(f)).map((f) => readFileSync(f, "utf8")));
 
 async function buildDemo(device: string, dir: string, name: string, jungle?: string): Promise<LabBuild> {
   const prg = join(dir, "bin", `${name}.prg`);
@@ -612,6 +615,33 @@ export const EXPERIMENTS: Experiment[] = [
     },
   },
   {
+    id: "calls",
+    title: `MJ Calls, MJ Probe's second part: times ${TIMED_CALLS.filter((c) => c.op).length} Toybox functions by size, so mj charges each its own cost`,
+    minutes: 3,
+    watchInstructions: "Open MJ Calls. After about 3 minutes it closes by itself: plug the watch back in.",
+    build: (device) => buildDemo(device, writeCallsApp(device), "MJCalls"),
+    async read(device, offline) {
+      await pullLog(CALLS_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${CALLS_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Calls log yet";
+      const watch = readCalls(readFileSync(log, "utf8"), pulledCrashes());
+      const { prg } = await buildDemo(device, writeCallsApp(device), "MJCalls");
+      const path = join(ROOT, "profiles", `${device}.json`);
+      const profile = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
+      const moved = profile && otherFirmware("MJ Calls", watch.firmware, profile);
+      const head = `MJ Calls on ${device}, firmware ${watch.firmware ?? "unknown"}: ${watch.ended}`;
+      const other = watch.build !== CALLS_BUILD;
+      if (other) return `${head}. The watch ran build ${watch.build ?? "unknown"} and this checkout makes ${CALLS_BUILD}: read it from the commit it was pushed from. Profile not changed`;
+      const why = moved || (!watch.whole ? "the run isn't whole: profile not changed" : !profile || !watch.firmware ? "this watch has no profile yet, or the log no firmware: profile not changed" : null);
+      if (why) return [head, why, ...compareCalls(watch, readCalls(mjCallsRun(prg, device)))].join("\n");
+      const fit = fitCalls(prg, device, watch, `MJ Calls ${watch.ranOn}, firmware ${watch.firmware}`);
+      Object.assign(profile.costs, fit.costs);
+      (profile.facts ??= {}).callsFirmware = watch.firmware;
+      writeFileSync(path, JSON.stringify(profile, null, 2));
+      return [head, `${Object.keys(fit.costs).length} costs written to ${path}`, ...fit.report].join("\n");
+    },
+  },
+  {
     id: "limits",
     title: "MJ Limits: when the backlight refuses and accepts again, and what trips the watchdog (closes itself a few times)",
     crashes: true,
@@ -624,9 +654,8 @@ export const EXPERIMENTS: Experiment[] = [
       await pullLog(LIMITS_LOG, LOG_DIR, offline);
       const log = join(LOG_DIR, `${LIMITS_LOG}.TXT`);
       if (!existsSync(log)) return "no MJ Limits log yet";
-      const crashLogs = ["CIQ_LOG.BAK", "CIQ_LOG.YML", "CIQ_LOG.TXT"].map((f) => join(LOG_DIR, f)).filter((f) => existsSync(f)).map((f) => readFileSync(f, "utf8"));
       const { prg } = await buildDemo(device, writeLimitsApp(device), "MJLimits");
-      return `MJ Limits on ${device}:\n${limitsReport(readFileSync(log, "utf8"), mjLimitsRun(prg, device).log, mjWorkWithoutWatchdog(prg, device).bytecodesPerPass, appCrashes(crashLogs))}`;
+      return `MJ Limits on ${device}:\n${limitsReport(readFileSync(log, "utf8"), mjLimitsRun(prg, device).log, mjWorkWithoutWatchdog(prg, device).bytecodesPerPass, pulledCrashes())}`;
     },
   },
   {

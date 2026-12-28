@@ -14,6 +14,7 @@ import { OP_COUNT } from "../vm/vm.ts";
 import { BENCHES } from "../lab/benches.ts";
 import { SPEED_COSTS } from "../lab/speedfit.ts";
 import { deviceOfPart } from "../device/firmware.ts";
+import { TIMED_CALLS } from "../probe/calls.ts";
 import { DECODE_COST, DEFAULT_DEVICE, WATCH_LOG_KB, keptFromFirmware, loadProfile, olderTimings, type Cost } from "../sim/profile.ts";
 import { isPrimNative, type Simulator } from "../sim/sim.ts";
 
@@ -63,8 +64,8 @@ export function measureLoops(prg: string, names?: string[], device: string = DEF
   let snaps: Snap[] = [];
   const snap = (): Snap => ({ h: sim.vm.opHist.slice(), timers, natives, c: sim.strConcats, a: sim.callArgs, w: sim.wideArith, sw: sim.scopeWalks, am: sim.appModuleGets, px: sim.pixelsDrawn });
   const orig = sim.afterNative.bind(sim);
-  sim.afterNative = (fn) => {
-    orig(fn);
+  sim.afterNative = (fn, ...call) => {
+    orig(fn, ...call);
     if (fn.name === "getTimer") {
       timers++;
       const s = snap();
@@ -241,6 +242,11 @@ export function speedCosts(prev: { costs?: Record<string, Cost>; facts?: { speed
   return Object.fromEntries(Object.entries(prev.costs ?? {}).filter(([k]) => k in SPEED_COSTS));
 }
 
+export function callsCosts(prev: { costs?: Record<string, Cost>; facts?: { callsFirmware?: string } }, firmware: string | undefined): Record<string, Cost> {
+  if (!firmware || prev.facts?.callsFirmware !== firmware) return {};
+  return Object.fromEntries(TIMED_CALLS.flatMap(({ key, checkOnly }) => (prev.costs?.[key] && !checkOnly ? [[key, prev.costs[key]]] : [])));
+}
+
 function refuseOtherWatch(logPath: string, log: ProbeLog, device: string) {
   const build = ranBuild(log), pushed = build && [PRG, PUSHED].find((p) => existsSync(p) && buildIdOf(p) === build);
   const ranOn = (log.partNumber && deviceOfPart(log.partNumber)) || device, madeFor = pushed ? builtFor(pushed) : device;
@@ -409,7 +415,9 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       if (Object.keys(fromFilm).length) console.log(`# kept MJ Film's ${Object.keys(fromFilm).join(", ")}: same firmware, and it measures more sizes and content`);
       const fromSpeed = speedCosts(prev, log.firmware?.firmware);
       if (Object.keys(fromSpeed).length) console.log(`# kept MJ Speed's ${Object.keys(fromSpeed).length} costs: same firmware, and it times whole frames`);
-      Object.assign(fit.costs, fromFilm, fromSpeed);
+      const fromCalls = callsCosts(prev, log.firmware?.firmware);
+      if (Object.keys(fromCalls).length) console.log(`# kept MJ Calls' ${Object.keys(fromCalls).length} costs: same firmware, and it times more sizes`);
+      Object.assign(fit.costs, fromFilm, fromSpeed, fromCalls);
       const costs = { ...(firmwareChanged ? keptFromFirmware(prev.costs ?? {}, prev.measuredOn.firmware) : prev.costs ?? {}), ...fit.costs };
       const carried = carriedOver(prev, { limits }, firmwareChanged);
       const older = [...olderTimings(costs), ...Object.entries(carried ?? {}).flatMap(([fw, secs]) => Object.entries(secs).map(([sec, ks]) => `${sec} ${ks.join(", ")} (firmware ${fw})`))];

@@ -1,6 +1,6 @@
 // Toybox.Lang: methods on the built-in value types, Lang.format, exceptions.
 
-import { arrayBytes, byteArrayBytes } from "../sim/heap.ts";
+import { arrayBytes, byteArrayBytes, ownBytes } from "../sim/heap.ts";
 import { sortStable } from "./sort.ts";
 import { byteOf, describe, dictKey, ENCODABLE, eq, isEncodable, low32, McThrow, to32, toNum, truthy, VmError, type VM, printedChar } from "../vm/vm.ts";
 import { f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MResourceId, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
@@ -258,8 +258,8 @@ export function installLang(vm: VM) {
       const v = named ? (named[2]!.toLowerCase() === "nan" ? NaN : named[1] === "-" ? -Infinity : Infinity) : parseReal(self as string);
       return v === null || (!named && !Number.isFinite(v)) ? null : new MDouble(v);
     },
-    toCharArray: (_vm, self) => [...(self as string)].map((c) => new MChar(c.codePointAt(0)!)),
-    toUtf8Array: (_vm, self) => [...new TextEncoder().encode(self as string)],
+    toCharArray: (vm, self) => made(vm, [...(self as string)].map((c) => new MChar(c.codePointAt(0)!))),
+    toUtf8Array: (vm, self) => made(vm, [...new TextEncoder().encode(self as string)]),
     toString: (_vm: VM, self: Value) => self,
     equals: (_vm, self, a) => isStr(arg(a, 0)) && String(self) === String(arg(a, 0)),
     hashCode: (vm, self) => hashOf(vm, self),
@@ -334,9 +334,9 @@ export function installLang(vm: VM) {
   vm.defFns(ba, {
     size: (_vm, self) => (self as Uint8Array).length,
     toString: (vm: VM, self: Value) => vm.str(self),
-    slice: (_vm, self, a) => {
+    slice: (vm, self, a) => {
       const s = self as Uint8Array;
-      return newBytes(s.subarray(...sliceRange(s.length, a)));
+      return made(vm, newBytes(s.subarray(...sliceRange(s.length, a))));
     },
     indexOf: (vm, self, a) => (self as Uint8Array).indexOf(byteOf(vm, arg(a, 0))),
     remove: (vm, self, a) => {
@@ -360,6 +360,7 @@ export function installLang(vm: VM) {
       const { length } = self as Uint8Array;
       vm.host?.onAlloc?.(byteArrayBytes(length + bytes.length), byteArrayBytes(length));
       chargeItems(vm, "ByteArray.addAll", bytes.length);
+      chargeItems(vm, "ByteArray.addAll.held", length);
       if (!growBytes(self as Uint8Array, bytes)) throw new VmError("System Error", "ByteArray grew past what the simulator reserved for it");
       return self;
     },
@@ -370,7 +371,7 @@ export function installLang(vm: VM) {
       if (found) (b.buffer as ArrayBuffer & { resize(n: number): void }).resize(kept.length);
       return found;
     },
-    reverse: (_vm, self) => newBytes([...(self as Uint8Array)].reverse()),
+    reverse: (vm, self) => made(vm, newBytes([...(self as Uint8Array)].reverse())),
     decodeNumber: (vm, self, a) => {
       const { format, view, little } = numberIn(vm, self as Uint8Array, arg(a, 0), arg(a, 1));
       return format.read(view, little);
@@ -402,8 +403,8 @@ export function installLang(vm: VM) {
       (self as MDict).remove(dictKey(arg(a, 0)), vm);
       return null;
     },
-    keys: (_vm, self) => (self as MDict).entries().map((e) => e[0]),
-    values: (_vm, self) => (self as MDict).entries().map((e) => e[1]),
+    keys: (vm, self) => made(vm, (self as MDict).entries().map((e) => e[0])),
+    values: (vm, self) => made(vm, (self as MDict).entries().map((e) => e[1])),
     isEmpty: (_vm, self) => (self as MDict).size === 0,
     toString: (vm: VM, self: Value) => vm.str(self),
   });
@@ -571,9 +572,14 @@ function upperCode(c: number): number {
 
 const eachCode = (s: string, change: (code: number) => number) => Array.from(s, (c) => String.fromCodePoint(change(c.codePointAt(0)!))).join("");
 
-function chargeItems(vm: VM, call: string, items: number) {
-  const us = vm.host?.cost(call, { items }) ?? 0;
-  if (us > 0) vm.host!.charge(call, us);
+export function made<V extends Value>(vm: VM, v: V): V {
+  vm.host?.onAlloc?.(ownBytes(v));
+  return v;
+}
+
+export function chargeItems(vm: VM, call: string, items: number, untilTimed = call) {
+  const timed = [call, untilTimed].find((key) => vm.host?.hasCost(key));
+  if (timed) vm.host!.charge(timed, vm.host!.cost(timed, { items }));
 }
 
 function sliceRange(length: number, args: Value[]): [number, number] {
@@ -683,6 +689,7 @@ function compareUtf8(a: string, b: string): number {
 
 // Toybox.StringUtil. Representation values from the SDK's api.mir.
 const REP_BASE64 = 0, REP_HEX = 1, REP_PLAIN = 2, REP_BYTES = 3;
+const REP_NAMES = ["base64", "hex", "text", "bytes"];
 function installStringUtil(vm: VM) {
   const su = vm.nativeModule("Toybox.StringUtil");
   const hexErr = vm.nativeClass("Toybox.StringUtil.InvalidHexStringException", "Toybox.Lang.Exception");
@@ -720,9 +727,8 @@ function installStringUtil(vm: VM) {
       if (from === REP_BYTES ? !(input instanceof Uint8Array) : !isStr(input)) vm.typeMismatch(from === REP_BYTES ? "ByteArray" : "String", input);
       if (from === to) vm.throwException("Toybox.Lang.InvalidOptionsException", ":toRepresentation option is not a valid REPRESENTATION_* enumeration.");
       const bytes = input instanceof Uint8Array ? input : decoded(vm, String(input), from, to);
-      vm.host?.alloc?.(bytes.length + 16);
-      chargeItems(vm, from === REP_BYTES && to === REP_BASE64 ? "StringUtil.convertEncodedString.bytesToBase64" : "StringUtil.convertEncodedString", bytes.length);
-      if (to === REP_BYTES) return newBytes(bytes);
+      chargeItems(vm, `StringUtil.convertEncodedString.${REP_NAMES[from]}To${(REP_NAMES[to] ?? "text").replace(/^./, (c) => c.toUpperCase())}`, (input as Uint8Array | string).length, "StringUtil.convertEncodedString");
+      if (to === REP_BYTES) return made(vm, newBytes(bytes));
       if (to === REP_BASE64) return Buffer.from(bytes).toString("base64");
       if (to === REP_HEX) return Buffer.from(bytes).toString("hex");
       return textOf(bytes);

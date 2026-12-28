@@ -59,6 +59,7 @@ const RENDER_ARRAY_WARNING_COUNT = 24;
 const ALLOC_CHECK_BYTES = 32 * 1024;
 // mj counted up to 2.6 KB less than Garmin's simulator in whole apps, and 8.7 KB less in a heap full of holes.
 const LOW_MEMORY = 0.02;
+const MANY_ITEMS = 1000;
 const BIG_COPY_BYTES = 4096;
 // The part of the device's limit that totalMemory leaves out, on every watch tried in Garmin's simulator.
 const APP_LIMIT_NOT_GIVEN = 4552;
@@ -569,7 +570,7 @@ export class Simulator implements SimHost {
   }
 
   charge(name: string, us: number, measuredWithPlayback = false) {
-    this.nativeCharged = true;
+    if (!name.startsWith("op.")) this.nativeCharged = true;
     if (!(us > 0)) us = 0; // never move the clock backwards (or by NaN)
     if (!measuredWithPlayback && this.audio.playing !== null) {
       const slowdown = this.slowdown(name.startsWith("op.") ? "code" : "native");
@@ -625,6 +626,8 @@ export class Simulator implements SimHost {
     return costOf(c, extra);
   }
 
+  hasCost = (name: string) => name in this.profile.costs;
+
   // Natives that charge their own cost set nativeCharged; the rest pay the
   // generic per-call cost the probe measured.
   nativeCharged = false;
@@ -638,7 +641,8 @@ export class Simulator implements SimHost {
   // Counters used by the probe fit.
   nativeCalls = new Map<string, number>();
   strConcats = 0;
-  afterNative(fn: Fn) {
+  itemsHeld = itemsHeld;
+  afterNative(fn: Fn, held: number, args: Value[], result: Value) {
     this.nativeCalls.set(fn.name, (this.nativeCalls.get(fn.name) ?? 0) + 1);
     if (!this.nativeCharged) {
       // A measured entry for this exact call ("Dc.setClip",
@@ -648,7 +652,7 @@ export class Simulator implements SimHost {
       const costs = this.profile.costs;
       const own = key ? costs[key] ?? (ownerKey ? costs[ownerKey] : undefined) : undefined;
       if (own) {
-        this.charge(key, own.us > 0 ? own.us : 0);
+        this.charge(key, Math.max(0, own.perItem ? costOf(own, { items: itemsWorked(key, held, args, result) }) : own.us));
         if (this.frameTrace) this.frameTrace.priced(costs[key] ? key : ownerKey);
       } else if (fn.isPrim ?? isPrimNative(fn)) {
         // A method on a Number, Float, Char... (abs, toNumber, equals): its
@@ -659,9 +663,16 @@ export class Simulator implements SimHost {
           this.charge("nativeCall", c.us);
           this.frameTrace?.priced("nativeCall");
         }
+        if (this.cbActive && !this.warnedUntimed.has(key)) this.checkUntimed(key, itemsWorked(key, held, args, result));
       }
     }
     if (this.frameTrace?.active) this.frameTrace.nativeLeave(fn.costKey ?? fn.name, this.now());
+  }
+  private warnedUntimed = new Set<string>();
+  private checkUntimed(call: string, items: number) {
+    if (items < MANY_ITEMS) return;
+    this.warnedUntimed.add(call);
+    this.warn("untimed", `${call} at ${this.vm.where()} worked through ${items} items, but mj has no time for it from a watch and charged only a plain call. The watch can take much longer: time it there before you rely on this frame or callback time.`);
   }
   callArgs = 0;
   wideArith = 0;
@@ -691,10 +702,14 @@ export class Simulator implements SimHost {
     const c = this.profile.costs["op.wideArith"];
     if (c && c.us > 0) this.charge("op.wideArith", c.us);
   }
-  onStrConcat() {
+  onStrConcat(length: number) {
     this.strConcats++;
-    const c = this.profile.costs["op.strConcat"];
-    if (c && c.us > 0) this.charge("op.strConcat", c.us);
+    const us = this.cost("op.strConcat", { items: length });
+    if (us > 0) this.charge("op.strConcat", us);
+  }
+  chargeOp(op: string, items: number) {
+    const us = this.cost(op, { items });
+    if (us > 0) this.charge(op, us);
   }
 
   // Run app code as one device callback: account its time and catch crashes.
@@ -1898,7 +1913,6 @@ export class Simulator implements SimHost {
   private *held(): Generator<Value> {
     for (const [v] of this.roots()) yield v;
     for (const e of this.events) yield e.holds;
-    for (const holder of this.nativeHolders) yield* holder();
     for (const q of this.queued) if (q.kind !== "pop") yield* [q.view, q.delegate];
     for (const v of this.views) yield* [v.loop ?? null, v.loopDelegate ?? null];
     yield* [this.shown, this.pending?.view ?? null, this.launchState];
@@ -2094,6 +2108,9 @@ export class Simulator implements SimHost {
     }
     yield [this.sensor.listener?.cb ?? null, "sensor"];
     yield [this.audio.handler, "audio"];
+    for (const holder of this.nativeHolders) for (const v of holder()) yield [v, "callbacks"];
+    for (const v of vm.nativeSelves) if (!(v instanceof MMethod) || v.made) yield [v, "stack"];
+    for (const args of vm.nativeArgs) for (const v of args) yield [v, "stack"];
     for (const fr of vm.frames) {
       for (const v of fr.locals) yield [v, "stack"];
       for (const v of fr.st) if (!(v instanceof MMethod) || v.made) yield [v, "stack"];
@@ -2820,6 +2837,16 @@ function round2(x: number) {
 const PRIM_OWNERS = new Set(["Number", "Long", "Float", "Double", "Char", "Boolean"]);
 export function isPrimNative(fn: Fn): boolean {
   return !!fn.owner && PRIM_OWNERS.has(fn.owner.name.split(".").pop()!);
+}
+
+const SIZED_BY_RESULT = new Set(["String.substring", "ByteArray.slice"]);
+const SIZED_BY_ARGUMENT = new Set(["String.join"]);
+const HOLDS_NO_ITEMS = -1;
+const itemsHeld = (v: Value) => (typeof v === "string" || v instanceof String || v instanceof Uint8Array || Array.isArray(v) ? v.length : v instanceof MDict ? v.size : HOLDS_NO_ITEMS);
+function itemsWorked(call: string, held: number, args: Value[], result: Value): number {
+  if (held !== HOLDS_NO_ITEMS && !SIZED_BY_RESULT.has(call) && !SIZED_BY_ARGUMENT.has(call)) return held;
+  const given = SIZED_BY_RESULT.has(call) ? HOLDS_NO_ITEMS : args.reduce<number>((most, v) => Math.max(most, itemsHeld(v)), HOLDS_NO_ITEMS);
+  return Math.max(0, given === HOLDS_NO_ITEMS ? itemsHeld(result) : given);
 }
 
 function isDrawnByFirmware(view: MObj | undefined): boolean {

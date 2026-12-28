@@ -6828,7 +6828,36 @@
     },
     "Dc.clear.byBytes": {
       "us": 0,
-      "curve": [[2048, 5], [4096, 15], [8192, 55], [32768, 370], [108578, 1150], [217156, 1840], [434312, 3150]],
+      "curve": [
+        [
+          2048,
+          5
+        ],
+        [
+          4096,
+          15
+        ],
+        [
+          8192,
+          55
+        ],
+        [
+          32768,
+          370
+        ],
+        [
+          108578,
+          1150
+        ],
+        [
+          217156,
+          1840
+        ],
+        [
+          434312,
+          3150
+        ]
+      ],
       "source": "watch",
       "note": "clearing a buffer, by its bytes and not its pixels: 16-bit 32x32 to 466x466 (MJ Palettes 2026-12-28, firmware 8.26), agrees with MJ Probe's 32-bit 96x96 and 233x233"
     },
@@ -7295,6 +7324,32 @@
       "perByte": 0.6161,
       "source": "watch",
       "note": "Astra Test 2026-12-23: first loads of 24 jsonData arrays of 100 to 8000 Numbers, on top of WatchUi.loadResource. Loading the same one again straight away took a third to two thirds as long, which mj does not model."
+    },
+    "Dc.getTextDimensions": {
+      "us": 278,
+      "source": "watch",
+      "note": "8 characters, one size timed; fenix9pro51mm probe 2026-12-21"
+    },
+    "Graphics.getVectorFont": {
+      "us": 324,
+      "source": "watch",
+      "note": "four faces, size 32; fenix9pro51mm probe 2026-12-21"
+    },
+    "Graphics.fitTextToArea": {
+      "us": 2665,
+      "source": "watch",
+      "note": "43 characters into 200x100, one text timed; fenix9pro51mm probe 2026-12-21"
+    },
+    "Math.IirFilter.tap": {
+      "us": 1.82,
+      "source": "watch",
+      "note": "math.iir3_64 664 µs over 320 taps; fenix9pro51mm probe 2026-12-21"
+    },
+    "op.newArray": {
+      "us": 0,
+      "perItem": 0.21,
+      "source": "watch",
+      "note": "per slot: 20 arrays of 2,000 took 9 ms in 1 ms steps, the fixed part is op.alloc's; fenix9pro51mm probe 2026-12-21"
     }
   },
   "limits": {

@@ -21,6 +21,7 @@ The user's part of a watch test is to open the app once and plug the watch back 
 ## Add an experiment
 
 - Put every new watch experiment in `src/lab/lab.ts`, so one `mj lab push` / `mj lab read` runs the whole batch on any watch (`--device ID`). A probe test is a line in `src/probe/suites.ts`. A whole-app benchmark is an entry in `src/lab/benches.ts`: a View that prints `#B key=value` lines and `#B done`, then calls its `mOnDone`. MJ Probe compiles it in and runs it after its tests, so the whole batch is one app on the watch.
+- A Toybox function you add to mj needs a time from the watch: add a row to `TIMED_CALLS` in `src/probe/calls.ts` (MJ Calls), or say in `src/probe/untimed.ts` why it has none. A test fails until you do.
 - Batch experiments while the watch is unplugged, then ask the user to run `mj lab plan`'s steps in one go.
 
 ## Spend watch minutes, not plug-ins

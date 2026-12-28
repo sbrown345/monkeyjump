@@ -8,7 +8,7 @@ export interface Boost {
 }
 
 // The panel push (framePresent, frameMin) is the display's, not the CPU's.
-const COMPUTE_COSTS = /^(op\.|bytecode$|nativeCall$|Dc\.|Gpu\.|Graphics\.|AffineTransform\.|BufferedBitmap\.|Array\.|Number\.|Method\.|System\.getTimer$|Time\.now$|WatchUi\.loadResource$|WatchUi\.requestUpdate$|Resource\.|Cryptography\.|ScanCode\.|drag\.event$)/;
+const COMPUTE_COSTS = /^(op\.|bytecode$|nativeCall$|Dc\.|Gpu\.|Graphics\.|AffineTransform\.|BufferedBitmap\.|Array\.|ByteArray\.|Dictionary\.|String\.|StringUtil\.|Lang\.|Object\.|Symbol\.|WeakReference\.|Number\.|Long\.|Float\.|Double\.|Char\.|Method\.|Math\.|Moment\.|Duration\.|Gregorian\.|Location\.|BoundingBox\.|Hash\.|System\.getTimer$|Time\.now$|WatchUi\.loadResource$|WatchUi\.requestUpdate$|Resource\.|Cryptography\.|ScanCode\.|drag\.event$)/;
 
 function bytes(v: string, name: string): number {
   const m = /^(\d+(?:\.\d+)?)\s*([kKmM]?)[bB]?$/.exec(v.trim());

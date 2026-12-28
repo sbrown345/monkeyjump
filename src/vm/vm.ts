@@ -114,14 +114,17 @@ export interface VmHooks {
 
 export interface SimHost {
   chargeNative(fn: Fn): void;
-  afterNative(fn: Fn): void;
+  nativeCharged: boolean;
+  itemsHeld(self: Value): number;
+  afterNative(fn: Fn, held: number, args: Value[], result: Value): void;
   onAlloc(bytes: number, replaces?: number): void;
   onNewObject(cls: MClass): void;
   onArrayAlloc(pc: number): void;
   onCallArgs(n: number): void;
   onScopeWalk(): void;
   onAppModuleGet(): void;
-  onStrConcat(): void;
+  onStrConcat(length: number): void;
+  chargeOp(op: "op.newArray" | "op.newBytes" | "op.throwCatch", items: number): void;
   onStringEq(where: string): void;
   onWideArith(): void;
   apiHas(scope: string, name: string): boolean;
@@ -132,6 +135,7 @@ export interface SimHost {
   warn(kind: string, text: string): void;
   charge(name: string, us: number): void;
   cost(name: string, extra?: { items?: number }): number;
+  hasCost(name: string): boolean;
 }
 
 // The fenix 9 Pro's wording for Communications.disableConnection() with its
@@ -166,6 +170,8 @@ export class VM {
   // (arguments included) plus 1 + frameSlots, out of stackSlots in all.
   stackSlots = Infinity;
   frameSlots = DEFAULT_FRAME_SLOTS;
+  nativeSelves: Value[] = [];
+  nativeArgs: Value[][] = [];
   hooks: VmHooks = {};
   host: SimHost | null = null;
   longShift: LongShiftRule = "halves";
@@ -958,10 +964,7 @@ export class VM {
   call(fn: Fn, self: Value, args: Value[]): Value {
     if (fn.native) {
       if (fn.arity !== undefined && args.length !== fn.arity) nativeArgcError(fn, args.length);
-      this.chargeNative(fn);
-      const r = fn.native(this, self, args);
-      this.host?.afterNative?.(fn);
-      return typeof r === "string" ? this.newString(r) : r;
+      return this.runNative(fn, self, args);
     }
     const base = this.frames.length;
     if (base >= this.maxDepth) throw new VmError("Stack Overflow Error", `call depth ${base}`);
@@ -993,6 +996,22 @@ export class VM {
     if (fr.slots > this.stackSlots) throw new VmError("Stack Overflow Error", `call depth ${this.frames.length + 1}, ~${Math.round(fr.slots)} stack slots of ${this.stackSlots}`);
   }
 
+  private runNative(fn: Fn, self: Value, args: Value[]): Value {
+    const { host } = this, callerCharged = host?.nativeCharged ?? false, held = host?.itemsHeld(self) ?? 0;
+    this.chargeNative(fn);
+    this.nativeSelves.push(self);
+    this.nativeArgs.push(args);
+    try {
+      const r = fn.native!(this, self, args) ?? null;
+      host?.afterNative(fn, held, args, r);
+      return typeof r === "string" ? this.newString(r) : r;
+    } finally {
+      this.nativeSelves.pop();
+      this.nativeArgs.pop();
+      if (host) host.nativeCharged = callerCharged;
+    }
+  }
+
   chargeNative(fn: Fn) {
     this.host?.chargeNative?.(fn);
   }
@@ -1010,6 +1029,7 @@ export class VM {
         fr.st.length = 0;
         fr.st.push(e.value);
         fr.pc = best.handler;
+        this.host?.chargeOp?.("op.throwCatch", 0);
         this.hooks.caught?.();
         return true;
       }
@@ -1202,12 +1222,9 @@ export class VM {
               this.ops += ops;
               limit -= ops;
               ops = 0;
-              this.chargeNative(fn);
-              const r = fn.native(this, self, args);
-              this.host?.afterNative?.(fn);
+              const r = this.runNative(fn, self, args);
               limit = this.remainingWatchdogOps();
-              // a string a native makes is a new String
-              st.push(r === undefined ? null : typeof r === "string" ? this.newString(r) : r);
+              st.push(r);
               break;
             }
             if (frames.length >= this.maxDepth) throw new VmError("Stack Overflow Error", `call depth ${frames.length}`);
@@ -1279,12 +1296,14 @@ export class VM {
             const n = this.sizeOf(st.pop()!);
             this.host?.onAlloc?.(arrayBytes(n));
             this.host?.onArrayAlloc(pc - 1);
+            this.host?.chargeOp("op.newArray", n);
             st.push(new Array(n).fill(null));
             break;
           }
           case OP.NEWBYTES: {
             const n = this.sizeOf(st.pop()!);
             this.host?.onAlloc?.(byteArrayBytes(n));
+            this.host?.chargeOp("op.newBytes", n);
             st.push(newBytes(n));
             break;
           }
@@ -1578,8 +1597,9 @@ export class VM {
 
   add(a: Value, b: Value): Value {
     if (isStr(a) || isStr(b)) {
-      this.host?.onStrConcat?.();
-      return this.newString(this.str(a) + this.str(b));
+      const joined = this.str(a) + this.str(b);
+      this.host?.onStrConcat?.(joined.length);
+      return this.newString(joined);
     }
     return this.arith(OP.ADD, a, b);
   }

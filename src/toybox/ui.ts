@@ -9,6 +9,8 @@ import { MChar, MClass, MDict, MDouble, MFloat, MLong, MModule, MObj, MResourceI
 import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, loadedBitmap, textDimensions, wrapTextToArea, argb, type BitmapNat } from "./graphics.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { surfaceBytes } from "../sim/pool.ts";
+import { chargeItems, made } from "./lang.ts";
+import { holdsObject, storedFormBytes } from "./stored-form.ts";
 import { installConfirmation } from "./confirmation.ts";
 import { blit, roundRect, thickLine } from "../gfx/raster.ts";
 
@@ -866,15 +868,18 @@ export function installUi(vm: VM, sim: Simulator) {
   const key = (vm: VM, k: Value): string => storageKey(k) ?? vm.typeMismatch("Number/Float/String/Boolean/Long/Double/Char", k);
   vm.defFns(Storage, {
     getValue: (vm, _self, a) => {
-      sim.charge("Storage.getValue", sim.cost("Storage.getValue"));
-      return storedCopy(sim.storage.get(key(vm, A(a, 0))) ?? null, (o) => fromStorage(sim, o));
+      const stored = sim.storage.get(key(vm, A(a, 0))) ?? null;
+      chargeItems(vm, stored === null ? "Storage.getValue.missing" : "Storage.getValue", roughBytes(stored), "Storage.getValue");
+      return storedCopy(stored, (o) => fromStorage(sim, o), (v) => made(vm, v));
     },
     setValue: (vm, _self, a) => {
       const k = key(vm, A(a, 0)), v = A(a, 1);
       if (v instanceof MSym || v instanceof MResourceId) vm.typeMismatch("null/Number/Float/String/Array/Boolean/Dictionary/Long/Double/Char/ByteArray", v);
       checkStorable(vm, v);
-      sim.charge("Storage.setValue", sim.cost("Storage.setValue"));
       const copy = storedCopy(v, (o) => toStorage(sim, o)), most = sim.profile.facts?.storageLimitBytes;
+      chargeItems(vm, "Storage.setValue", roughBytes(copy));
+      const bytes = holdsObject(copy) ? 0 : storedFormBytes(copy);
+      if (bytes > LARGEST_STORED) throw new VmError("Out Of Memory Error", `Storage.setValue: one value takes up to ${LARGEST_STORED} bytes as stored, and this one ${bytes}. No catch stops it: split it over several keys`);
       if (typeof most === "number" && roughStoredBytes(k, copy) + [...sim.storage].reduce((n, [name, held]) => (name === k || name.startsWith("prop:") ? n : n + roughStoredBytes(name, held)), 0) > most) {
         vm.throwException("Toybox.Lang.StorageFullException", "Toybox.Application.Storage.setValue() storage limit exceeded");
       }
@@ -918,14 +923,14 @@ export function installUi(vm: VM, sim: Simulator) {
 
 // Storage serialises: what it hands back is never the object that was stored, so changing a
 // dictionary read from it changes nothing until it is stored again.
-function storedCopy(v: Value, object: (o: MObj | StoredObject) => Value): Value {
-  if (Array.isArray(v)) return v.map((x) => storedCopy(x, object));
-  if (v instanceof Uint8Array) return newBytes(v);
+function storedCopy(v: Value, object: (o: MObj | StoredObject) => Value, copied: (v: Value) => Value = (v) => v): Value {
+  if (Array.isArray(v)) return copied(v.map((x) => storedCopy(x, object, copied)));
+  if (v instanceof Uint8Array) return copied(newBytes(v));
   if (v instanceof MObj || v instanceof StoredObject) return object(v);
   if (!(v instanceof MDict)) return v;
   const d = new MDict(v.size);
-  for (const [k, x] of v.entries()) d.put(k, storedCopy(x, object));
-  return d;
+  for (const [k, x] of v.entries()) d.put(k, storedCopy(x, object, copied));
+  return copied(d);
 }
 
 const STORABLE_CLASSES = new Set(["Toybox.Graphics.BitmapReference", "Toybox.WatchUi.BitmapResource", "Toybox.Complications.Id", "Toybox.Application.WatchFaceConfig.Id", "Toybox.BluetoothLowEnergy.ScanResult"]);
@@ -971,6 +976,7 @@ export function storedKey(key: string): Value {
   return tag ? rest : key;
 }
 
+const LARGEST_STORED = 32767;
 const heldBytes = new WeakMap<object, number>();
 const textBytes = (s: string) => new TextEncoder().encode(s).length;
 
@@ -1031,8 +1037,8 @@ export function loadResource(vm: VM, sim: Simulator, resource: Value): Value {
   if (typeof resource === "number") throw new VmError("Unexpected ResourceId Type", `${resource} isn't a resource`);
   if (!(resource instanceof MResourceId)) vm.typeMismatch("ResourceId", resource);
   const id = resource.id;
-  sim.charge("WatchUi.loadResource", sim.cost("WatchUi.loadResource"));
   const t = sim.res.type(id);
+  chargeItems(vm, t === RES_TYPE.STRING ? "WatchUi.loadResource.string" : "WatchUi.loadResource", 0, "WatchUi.loadResource");
   if (t < 0) throw new VmError("Unexpected ResourceId Type", `${id} isn't a resource`);
   if (t === RES_TYPE.STRING) return sim.res.string(id);
   if (t === RES_TYPE.BITMAP) {

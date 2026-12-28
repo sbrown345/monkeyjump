@@ -827,9 +827,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
       return null;
     },
     getTextWidthInPixels: (vm, _self, a) => {
-      sim.charge("Dc.getTextWidthInPixels", sim.cost("Dc.getTextWidthInPixels"));
       const text = A(a, 0);
       if (!isStr(text)) vm.typeMismatch("String", text);
+      sim.charge("Dc.getTextWidthInPixels", sim.cost("Dc.getTextWidthInPixels", { items: String(text).length }));
       return textDimensions(sim, vm.str(text), A(a, 1))[0];
     },
     getTextDimensions: (_vm, _self, a) => textDimensions(sim, sim.vm.str(A(a, 0)), A(a, 1)),

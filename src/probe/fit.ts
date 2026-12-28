@@ -542,9 +542,9 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
     // A loop of big shapes times the GPU (Gpu.*), so these are the smallest of each.
     ["Dc.drawRectangle", "Dc.rect.draw.w32h8"], ["Dc.fillRoundedRectangle", "Dc.roundRect.fill.w32h8"], ["Dc.drawRoundedRectangle", "Dc.roundRect.draw.w32h8"],
     ["Dc.fillEllipse", "Dc.ellipse.fill.a8b8"], ["Dc.drawEllipse", "Dc.ellipse.draw.a16b4"], ["Dc.drawCircle", "Dc.circle.draw.r8"], ["Dc.drawArc", "Dc.arc.r32span45"],
-    ["Dc.drawLine", "Dc.line.h8"], ["Dc.clear", "Dc.clear.clip16"], ["Dc.drawPoint", "Dc.drawPoint"], ["Dc.getTextWidthInPixels", "Dc.getTextWidthInPixels"], ["Dc.getFontHeight", "Dc.getFontHeight"],
+    ["Dc.drawLine", "Dc.line.h8"], ["Dc.clear", "Dc.clear.clip16"], ["Dc.drawPoint", "Dc.drawPoint"], ["Dc.getTextWidthInPixels", "Dc.getTextWidthInPixels"], ["Dc.getTextDimensions", "Dc.getTextDimensions"], ["Dc.getFontHeight", "Dc.getFontHeight"],
     ["Dc.drawBitmap.resource", "Dc.drawBitmap.res32"], ["Graphics.createBufferedBitmap", "Graphics.createBufferedBitmap"],
-    ["Graphics.createColor", "Graphics.createColor"], ["AffineTransform.op", "AffineTransform.rotate"], ["AffineTransform.new", "AffineTransform.new"],
+    ["Graphics.createColor", "Graphics.createColor"], ["Graphics.getVectorFont", "Graphics.getVectorFont"], ["Graphics.fitTextToArea", "Graphics.fitTextToArea"], ["AffineTransform.op", "AffineTransform.rotate"], ["AffineTransform.new", "AffineTransform.new"],
     ["BufferedBitmap.getDc", "Buf.getDc"], ["Sensor.getInfo", "Sensor.getInfo"], ["Sensor.getInfo.noAccel", "Activity.getActivityInfo"],
     ["System.getClockTime", "System.getClockTime"], ["System.getSystemStats", "System.getSystemStats"], ["System.getDeviceSettings", "System.getDeviceSettings"],
     ["Time.now", "Time.now"], ["Storage.getValue", "Storage.getValue"], ["Storage.setValue", "Storage.setValue"], ["WatchUi.loadResource", "WatchUi.loadResource"],
@@ -568,6 +568,8 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
       const perTap = Math.max(0, (b - a) / (192 * 8));
       set("Math.Filter.tap", perTap, {}, `math.fir8_64 ${a.toFixed(0)} µs, math.fir8_256 ${b.toFixed(0)} µs`);
       set("Math.Filter.apply", a - perTap * 64 * 8, {}, `math.fir8_64 ${a.toFixed(0)} µs less 512 taps`);
+      const iir = nat("math.iir3_64"), iirTaps = 64 * 5;
+      if (iir !== undefined) set("Math.IirFilter.tap", (iir - a + perTap * 64 * 8) / iirTaps, {}, `math.iir3_64 ${iir.toFixed(0)} µs over ${iirTaps} taps`);
     }
   }
   set("FirFilter.initialize", nat("math.firNew3"), {}, "from math.firNew3");

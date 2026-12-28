@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, createECDH, createHash, createHmac, type Hash, type Hmac } from "node:crypto";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, type VM } from "../vm/vm.ts";
+import { made } from "./lang.ts";
 import { MDict, MObj, newBytes, type Value } from "../vm/values.ts";
 
 const HASHES: Record<number, string> = { 0: "sha1", 1: "sha256", 2: "md5" };
@@ -141,8 +142,9 @@ export function installCryptography(vm: VM, sim: Simulator) {
       },
       update: (_vm, self, a) => {
         const m = bytes(a[0] ?? null);
-        ((self as MObj).nat as HashNat).h.update(m);
-        sim.charge(`Cryptography.${path}.update`, sim.cost(`Cryptography.${path}.update`, { bytes: m.length }));
+        const nat = (self as MObj).nat as HashNat, call = `Cryptography.${path}.update`, own = `${call}.${nat.algorithm}`;
+        nat.h.update(m);
+        sim.charge(call, sim.cost(sim.hasCost(own) ? own : call, { bytes: m.length }));
         return null;
       },
       digest: (_vm, self) => {
@@ -179,7 +181,7 @@ export function installCryptography(vm: VM, sim: Simulator) {
     const c = encrypt ? createCipheriv(nat.name, nat.key, nat.iv) : createDecipheriv(nat.name, nat.key, nat.iv);
     c.setAutoPadding(false);
     const call = `Cryptography.Cipher.${encrypt ? "encrypt" : "decrypt"}`, own = `${call}.${nat.name}`;
-    sim.charge(call, sim.cost(sim.profile.costs[own] ? own : call, { bytes: data.length }));
-    return newBytes(c.update(data));
+    sim.charge(call, sim.cost(sim.hasCost(own) ? own : call, { bytes: data.length }));
+    return made(sim.vm, newBytes(c.update(data)));
   }
 }

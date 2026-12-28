@@ -1,5 +1,6 @@
 import { MIN_TEMPORAL_S, type NotificationMessage, type NotificationRec } from "../sim/processes.ts";
 import { RES_TYPE } from "../sim/resources.ts";
+import { storedFormBytes } from "./stored-form.ts";
 import { valueToJson, jsonToValue, type Simulator } from "../sim/sim.ts";
 import { toNum, type VM } from "../vm/vm.ts";
 import { MDict, MObj, MResourceId, type Value } from "../vm/values.ts";
@@ -94,7 +95,7 @@ export function installBackground(vm: VM, sim: Simulator) {
     exit: (vm, _s, a) => {
       if (sim.process !== "background") return null;
       const data = valueToJson(A(a, 0));
-      if (Buffer.byteLength(JSON.stringify(data)) > EXIT_DATA_LIMIT) vm.throwException("Toybox.Background.ExitDataSizeLimitException", `Background.exit takes about 8 KB of data at most`);
+      if (storedFormBytes(A(a, 0)) > EXIT_DATA_LIMIT) vm.throwException("Toybox.Background.ExitDataSizeLimitException", `Background.exit takes about 8 KB of data at most`);
       return sim.exitBackground(data);
     },
     requestApplicationWake: (vm, _s, a) => {

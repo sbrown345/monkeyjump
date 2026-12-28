@@ -97,3 +97,31 @@ test("the command reads standard input, passes the exit code on, and saves nothi
     rmSync(cwd, { recursive: true, force: true });
   }
 }, 60_000);
+
+const FREE = "var free = System.getSystemStats().freeMemory;";
+test.each([
+  ["a native's own object, kept until it returns", `${FREE} var n = free * 7 / 10; (new [n]b).slice(0, n).size()`],
+  ["reversing into a second copy", `${FREE} var b = new [free * 7 / 10]b; b.reverse().size()`],
+  ["reading back what storage holds", `${FREE} Storage.setValue("v", new [30000]b); var held = new [free - 20000]b; Storage.getValue("v").size() + held.size()`],
+  ["what only a callback holds", `class Keeper { var held; function initialize(n) { held = new [n]b; } function heard(code as Number, data as Null or Dictionary or String) as Void {} }\n${FREE} var n = free * 7 / 10; Communications.makeWebRequest("https://example.com", {}, {}, new Keeper(n).method(:heard)); (new [n]b).size()`],
+])("app memory counts %s", async (_what, source) => {
+  expect((await run(source)).crash).toContain("Out Of Memory");
+}, 60_000);
+
+test("a function no watch has timed says so once it works through a lot", async () => {
+  const warned = async (items: number) => (await run(`var a = new [${items}]; a.removeAll(1); a.removeAll(2);`)).warnings.filter((w) => w.includes("Array.removeAll"));
+  expect(await warned(999)).toEqual([]);
+  expect(await warned(1000)).toHaveLength(1);
+}, 60_000);
+
+const LIST = "function list(n, x) { var a = new [n]; for (var i = 0; i < n; i++) { a[i] = x instanceof String ? x + (i + 1000) : x; } return a; }\n";
+test.each([
+  ["new [32754]b", "new [32755]b"],
+  ["list(6550, 7)", "list(6551, 7)"],
+  ["list(3639, 5l)", "list(3640, 5l)"],
+  ["list(2518, \"s\")", "list(2519, \"s\")"],
+])("Storage takes %s in one value, and %s ends the app, as in Garmin's simulator", async (fits, tooBig) => {
+  const store = (value: string) => run(`${LIST}try { Storage.setValue("v", ${value}); } catch (e) {} 1`);
+  expect((await store(fits)).crash).toBeUndefined();
+  expect((await store(tooBig)).crash).toContain("Out Of Memory");
+}, 60_000);

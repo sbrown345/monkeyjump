@@ -15,8 +15,8 @@ export function tapeLoops(prg: string, namesInPrgOrder: readonly string[], devic
   const byName = new Map(results.map((r) => [r.name, r]));
   let timerUs: number[] = [], passes: Tape[] = [];
   const afterNative = sim.afterNative.bind(sim);
-  sim.afterNative = (fn) => {
-    afterNative(fn);
+  sim.afterNative = (fn, ...call) => {
+    afterNative(fn, ...call);
     if (fn.name !== "getTimer") return;
     const now = sim.now(), was = timerUs.at(-1);
     const pass = recorder.takeSteps(was ?? now, now);
