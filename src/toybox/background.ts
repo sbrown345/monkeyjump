@@ -2,7 +2,7 @@ import { MIN_TEMPORAL_S, type NotificationMessage, type NotificationRec } from "
 import { RES_TYPE } from "../sim/resources.ts";
 import { valueToJson, jsonToValue, type Simulator } from "../sim/sim.ts";
 import { toNum, type VM } from "../vm/vm.ts";
-import { MDict, MObj, type Value } from "../vm/values.ts";
+import { MDict, MObj, MResourceId, type Value } from "../vm/values.ts";
 import { makeMoment } from "./system.ts";
 
 // Background.exit's docs: "approximately 8 KB".
@@ -114,7 +114,7 @@ export function installBackground(vm: VM, sim: Simulator) {
   };
   vm.defFns(Service, { initialize: () => null, ...Object.fromEntries(["onTemporalEvent", "onSleepTime", "onWakeTime", "onSteps"].map((event) => [event, endsTheService(event)])) });
 
-  const textOf = (v: Value): string => (typeof v === "number" && sim.res.type(v) === RES_TYPE.STRING ? vm.str(sim.res.string(v)) : vm.str(v ?? ""));
+  const textOf = (v: Value): string => (v instanceof MResourceId && sim.res.type(v.id) === RES_TYPE.STRING ? vm.str(sim.res.string(v.id)) : vm.str(v ?? ""));
   const opt = (o: Value, name: string): Value | undefined => {
     const id = vm.idOf(name);
     return o instanceof MDict && id >= 0 && o.has(vm.sym(id)) ? o.get(vm.sym(id)) : undefined;

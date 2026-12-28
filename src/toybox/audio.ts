@@ -7,7 +7,7 @@ import { VmError, type VM } from "../vm/vm.ts";
 import { MDict, MObj, newBytes, type Value } from "../vm/values.ts";
 
 const FREQ_HZ = [8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100] as const;
-const CONTAINER = { WAV: 0, OGG: 1 } as const;
+export const CONTAINER = { WAV: 0, OGG: 1 } as const;
 const CODEC = { LPCM: 0, OPUS: 1 } as const;
 const CHANNEL = { MONO: 0, STEREO: 1 } as const;
 const CAPTURE = { UNINITIALIZED: 0, STOPPED: 1, CAPTURING: 2 } as const;

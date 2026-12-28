@@ -11,7 +11,7 @@ import { emOfLineHeight, Font, RESOURCE_FONT, type FontSpec } from "../gfx/font.
 import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
-import { isStr, MDict, MDouble, MFloat, MObj, MSym, type Value } from "../vm/values.ts";
+import { isStr, MDict, MDouble, MFloat, MObj, MResourceId, MSym, type Value } from "../vm/values.ts";
 import { loadResource } from "./ui.ts";
 
 const COLOR_TRANSPARENT = -1;
@@ -1140,7 +1140,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       if (o === null) vm.typeMismatch("Object/Array/Dictionary/ByteArray", o);
       const src = get("bitmap");
       if (src === null) vm.throwException("Toybox.Lang.UnexpectedTypeException", "Expected a bitmap object");
-      const b = bitmapOf(typeof src === "number" ? loadResource(vm, sim, src) : src);
+      const b = bitmapOf(src instanceof MResourceId ? loadResource(vm, sim, src) : src);
       // Paletted sources work here on the fenix 9 Pro: an 8-bit resource and
       // a paletted BufferedBitmap both fill fine (probe bitmapFormats, paletteOps).
       const offset = (key: string, axis: string, side: string, size: number) => {

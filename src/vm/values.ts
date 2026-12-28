@@ -28,6 +28,13 @@ export class MSym {
   ) {}
 }
 
+export class MResourceId {
+  constructor(
+    public id: number,
+    public name: string,
+  ) {}
+}
+
 export type NativeImpl = (vm: any, self: Value, args: Value[]) => Value;
 
 export interface Fn {
@@ -199,7 +206,7 @@ export function keyHash(k: Value): number {
   if (isStr(k)) return strHash(String(k));
   if (typeof k === "boolean") return k ? 1 : 0;
   if (k instanceof MChar) return k.c;
-  if (k instanceof MSym) return k.id;
+  if (k instanceof MSym || k instanceof MResourceId) return k.id | 0;
   if (k instanceof MFloat) { const d = new DataView(new ArrayBuffer(4)); d.setFloat32(0, k.v); return d.getInt32(0); }
   if (k instanceof MLong) return Number(BigInt.asIntN(32, k.v));
   if (k instanceof MDouble) return Math.trunc(k.v) | 0;
@@ -280,6 +287,7 @@ export class MDict {
     if (k === null || typeof k === "number" || typeof k === "boolean") return k;
     if (isStr(k)) return "s\u0000" + k;
     if (k instanceof MSym) return "y\u0000" + k.id;
+    if (k instanceof MResourceId) return "r\u0000" + k.id;
     if (k instanceof MFloat || k instanceof MDouble) return (k instanceof MFloat ? "f\u0000" : "d\u0000") + (Object.is(k.v, -0) ? "-0" : k.v);
     if (k instanceof MLong) return "l\u0000" + k.v;
     if (k instanceof MChar) return "c\u0000" + k.c;
@@ -350,6 +358,7 @@ export type Value =
   | MLong
   | MChar
   | MSym
+  | MResourceId
   | Value[]
   | Uint8Array
   | MDict
@@ -376,6 +385,7 @@ export function typeName(v: Value): string {
   if (v instanceof MLong) return "Long";
   if (v instanceof MChar) return "Char";
   if (v instanceof MSym) return "Symbol";
+  if (v instanceof MResourceId) return "ResourceId";
   if (v instanceof StoredObject) return v.className.split(".").pop()!;
   if (Array.isArray(v)) return "Array";
   if (v instanceof Uint8Array) return "ByteArray";

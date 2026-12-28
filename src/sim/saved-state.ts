@@ -1,4 +1,4 @@
-import { BYTES_MAX, ConstantString, EMPTY, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MSym } from "../vm/values.ts";
+import { BYTES_MAX, ConstantString, EMPTY, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MResourceId, MSym } from "../vm/values.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { CftFont } from "../gfx/cft.ts";
 import { Font, RESOURCE_FONT } from "../gfx/font.ts";
@@ -11,7 +11,7 @@ import type { Simulator } from "./sim.ts";
 type Class = abstract new (...args: never[]) => object;
 
 // The position in this list is written to disk. A page reads only what the same build wrote.
-const CLASSES: Class[] = [Object, Array, Map, Set, MFloat, MDouble, MLong, MChar, MSym, MObj, MDict, MClass, MStaticSelf, MModule, MMethod, Canvas, Raster, DcState, Phone, Font, CftFont, String, ConstantString, Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer, DataView];
+const CLASSES: Class[] = [Object, Array, Map, Set, MFloat, MDouble, MLong, MChar, MSym, MResourceId, MObj, MDict, MClass, MStaticSelf, MModule, MMethod, Canvas, Raster, DcState, Phone, Font, CftFont, String, ConstantString, Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array, ArrayBuffer, DataView];
 const CLASS_IDS = new Map(CLASSES.map((cls, i) => [cls.prototype as object, i]));
 const ANCHOR = 255;
 const [NUMBER, OTHER, REF, UNDEFINED, NULL, TRUE, FALSE, NO_KEY] = [0, 1, 2, 3, 4, 5, 6, 7];

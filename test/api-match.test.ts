@@ -12,9 +12,6 @@ import { Simulator } from "../src/sim/sim.ts";
 import { VM } from "../src/vm/vm.ts";
 import { sharedPrg } from "./fixtures.ts";
 
-// Members Garmin's VM has although api.mir doesn't declare them, each
-// confirmed in Garmin's simulator.
-const UNDECLARED_ON_GARMIN = new Set(["Char", "Boolean", "Symbol", "String", "Array", "Dictionary"].map((c) => `Toybox.Lang.${c}.format`));
 const ANY_ARITY = new Set(["Toybox.Lang.Method.invoke"]);
 
 let prg = "";
@@ -47,12 +44,12 @@ const declaration = (path: string) => {
 
 test("every native mj defines is a function the SDK declares on that class or a parent", () => {
   expect(natives.length).toBeGreaterThan(400);
-  const invented = natives.filter((p) => !UNDECLARED_ON_GARMIN.has(p) && declaration(p)?.kind !== "function");
+  const invented = natives.filter((p) => declaration(p)?.kind !== "function");
   expect(invented).toEqual([]);
 });
 
 test("every declared native gets the SDK's argument count", () => {
-  const unchecked = natives.filter((p) => !UNDECLARED_ON_GARMIN.has(p) && !ANY_ARITY.has(p) && signatureArity(declaration(p)?.signature ?? "") === undefined);
+  const unchecked = natives.filter((p) => !ANY_ARITY.has(p) && signatureArity(declaration(p)?.signature ?? "") === undefined);
   expect(unchecked).toEqual([]);
 });
 

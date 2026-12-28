@@ -45,16 +45,19 @@ interface CarriedOverRelaunch {
   watch: Omit<WatchState, "complications"> & { complications: [number, string][] };
   system: Omit<AppSystem, "published" | "onEvent"> & { published: [number, PublishedComplication][] };
   notification?: { data: unknown };
+  motion?: { gyro: Xyz; mag: Xyz };
 }
+type Xyz = [number, number, number];
 
-function carriedBy({ watch, sys: { onEvent: _, ...system } }: Simulator, notification?: { data: unknown }): CarriedOverRelaunch {
-  return structuredClone({ watch: { ...watch, complications: [...watch.complications] }, system: { ...system, published: [...system.published] }, ...(notification && { notification: { data: notification.data } }) });
+function carriedBy({ watch, sensor, sys: { onEvent: _, ...system } }: Simulator, notification?: { data: unknown }): CarriedOverRelaunch {
+  return structuredClone({ watch: { ...watch, complications: [...watch.complications] }, system: { ...system, published: [...system.published] }, motion: { gyro: sensor.gyro.at(-1)!.xyz, mag: sensor.mag.at(-1)!.xyz }, ...(notification && { notification: { data: notification.data } }) });
 }
 
 function carryInto(sim: Simulator, carried: CarriedOverRelaunch) {
-  const { watch, system, notification } = structuredClone(carried);
+  const { watch, system, notification, motion } = structuredClone(carried);
   sim.watch = { ...watch, complications: new Map(watch.complications) };
   Object.assign(sim.sys, system, { published: new Map(system.published) });
+  if (motion) for (const name of ["gyro", "mag"] as const) sim.setReading(name, motion[name]);
   if (notification) launchFromNotification(sim, notification.data);
 }
 
@@ -80,11 +83,11 @@ function runSettings(o: SimOptions): RunSettings {
 
 // Steps that change the simulation and so go in the journal. The rest only
 // look (shot, perf, inspect...) or set up debugging.
-const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer", "burnin", "glance"]);
+const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "gyro", "mag", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer", "burnin", "glance"]);
 const RESTORABLE = new Set([...JOURNALED].filter((s) => s !== "replay").concat("storage"));
 const SUITE_SAFE = new Set([...RESTORABLE].filter((s) => s !== "glance").concat("relaunch", "open", "expect", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"));
 const MOST_WORDS: Record<string, number> = {
-  wait: 1, suspend: 1, phone: 1, press: 2, hold: 2, tap: 2, swipe: 1, tilt: 3, heading: 1, frames: 2, sheet: 2, overdraw: 2, sleep: 0, wake: 0,
+  wait: 1, suspend: 1, phone: 1, press: 2, hold: 2, tap: 2, swipe: 1, tilt: 3, heading: 1, gyro: 3, mag: 3, frames: 2, sheet: 2, overdraw: 2, sleep: 0, wake: 0,
   timer: 1, burnin: 1, background: 0, glance: 2, close: 0, open: 1, notifications: 0, menu: 0, relaunch: 1, perf: 1, log: 0,
 };
 const AFTER_CRASH = new Set(["relaunch", "open", "restore", "checkpoint", "inspect", "timeline", "expect", "sheet", "notifications"]);
@@ -275,6 +278,7 @@ export class Session {
     if (this.launchedPhoneOff) this.sim.setPhone(false);
     this.sim.storage = new Map(old.storage);
     this.sim.watch = old.watch;
+    for (const name of ["gyro", "mag"] as const) this.sim.setReading(name, old.sensor[name].at(-1)!.xyz);
     this.sim.reportedWarnings = old.reportedWarnings.slice();
     this.sim.onPrint = old.onPrint;
     this.sim.onTransmit = old.onTransmit;
@@ -602,6 +606,10 @@ export class Session {
         return null;
       case "heading":
         this.act("heading", stepNumber(a[0], "heading"));
+        return null;
+      case "gyro":
+      case "mag":
+        this.act(cmd, stepNumber(a[0], `${cmd} x`), stepNumber(a[1], `${cmd} y`), stepNumber(a[2], `${cmd} z`));
         return null;
       case "state": {
         if (!a[0]) return watchJson(sim);

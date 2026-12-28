@@ -4,8 +4,8 @@
 import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { RES_TYPE } from "../sim/resources.ts";
-import { toNum, VmError, type VM } from "../vm/vm.ts";
-import { MChar, MClass, MDict, MDouble, MFloat, MLong, MModule, MObj, MSym, isStr, newBytes, StoredObject, type Value } from "../vm/values.ts";
+import { describe, eq, toNum, VmError, type VM } from "../vm/vm.ts";
+import { MChar, MClass, MDict, MDouble, MFloat, MLong, MModule, MObj, MResourceId, MSym, isStr, newBytes, StoredObject, type Value } from "../vm/values.ts";
 import { clearDc, DcState, drawResource, drawTextAt, fontFor, fontMetricsFor, loadedBitmap, textDimensions, wrapTextToArea, argb, type BitmapNat } from "./graphics.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { surfaceBytes } from "../sim/pool.ts";
@@ -56,7 +56,7 @@ export function installUi(vm: VM, sim: Simulator) {
     findDrawableById: (vm, self, a) => {
       const layout = layoutOf(vm, self as MObj);
       const want = A(a, 0);
-      for (const d of layout) if (d instanceof MObj && vm.str(vm.member(d, vm.idOf("identifier")) ?? null) === vm.str(want)) return d;
+      for (const d of layout) if (d instanceof MObj && sameId(vm, vm.member(d, vm.idOf("identifier")) ?? null, want)) return d;
       return null;
     },
   });
@@ -132,9 +132,9 @@ export function installUi(vm: VM, sim: Simulator) {
   // ---- Menus (Menu2). Drawn as a simple list; selection goes to the
   // Menu2InputDelegate.
   const resText = (v: Value): Value => {
-    if (typeof v !== "number") return v;
-    if (sim.res.type(v) !== RES_TYPE.STRING) throw new VmError("Unexpected ResourceId Type", `${v} isn't a string resource`);
-    return sim.res.string(v);
+    if (typeof v !== "number" && !(v instanceof MResourceId)) return v;
+    if (typeof v === "number" || sim.res.type(v.id) !== RES_TYPE.STRING) throw new VmError("Unexpected ResourceId Type", `${describe(v)} isn't a string resource`);
+    return sim.res.string(v.id);
   };
   const dictOpt = (o: Value, k: string): Value => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
   const MenuItem = vm.nativeClass(W + "MenuItem");
@@ -293,7 +293,7 @@ export function installUi(vm: VM, sim: Simulator) {
       items.splice(idx, 1);
       return true;
     },
-    findItemById: (vm, self, a) => (self as MObj).nat.items.findIndex((it: MObj) => vm.str(it.nat.id) === vm.str(A(a, 0))),
+    findItemById: (vm, self, a) => (self as MObj).nat.items.findIndex((it: MObj) => sameId(vm, it.nat.id, A(a, 0))),
     setFocus: (_vm, self, a) => {
       const f = A(a, 0);
       (self as MObj).nat.focus = f === null ? 0 : toNum(f);
@@ -515,7 +515,7 @@ export function installUi(vm: VM, sim: Simulator) {
     const id = vm.idOf(name);
     return id >= 0 ? (o.f.get(id) ?? null) : null;
   };
-  const textOf = (v: Value): string => (typeof v === "number" && sim.res.type(v) === RES_TYPE.STRING ? vm.str(sim.res.string(v)) : vm.str(v ?? ""));
+  const textOf = (v: Value): string => (v instanceof MResourceId && sim.res.type(v.id) === RES_TYPE.STRING ? vm.str(sim.res.string(v.id)) : vm.str(v ?? ""));
   const optOf = (o: Value, k: string): Value => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
   const initDrawable = (self: MObj, o: Value) => {
     for (const k of ["locX", "locY", "width", "height", "identifier"]) setField(self, k, optOf(o, k) ?? (k === "identifier" ? null : 0));
@@ -562,7 +562,7 @@ export function installUi(vm: VM, sim: Simulator) {
     getDimensions: (_vm, self) => [toNum(getField(self as MObj, "width") ?? 0), toNum(getField(self as MObj, "height") ?? 0)],
     setBitmap: (vm, self, a) => {
       const v = A(a, 0);
-      const bmp = typeof v === "number" ? loadResource(vm, sim, v) : v;
+      const bmp = v instanceof MResourceId ? loadResource(vm, sim, v) : v;
       (self as MObj).nat.bmp = bmp;
       const c = bmp instanceof MObj ? bmp.nat?.canvas : null;
       if (c) {
@@ -871,7 +871,7 @@ export function installUi(vm: VM, sim: Simulator) {
     },
     setValue: (vm, _self, a) => {
       const k = key(vm, A(a, 0)), v = A(a, 1);
-      if (v instanceof MSym) vm.typeMismatch("null/Number/Float/String/Array/Boolean/Dictionary/Long/Double/Char/ByteArray", v);
+      if (v instanceof MSym || v instanceof MResourceId) vm.typeMismatch("null/Number/Float/String/Array/Boolean/Dictionary/Long/Double/Char/ByteArray", v);
       checkStorable(vm, v);
       sim.charge("Storage.setValue", sim.cost("Storage.setValue"));
       const copy = storedCopy(v, (o) => toStorage(sim, o)), most = sim.profile.facts?.storageLimitBytes;
@@ -1013,6 +1013,8 @@ function checkStorable(vm: VM, v: Value, depth = 0) {
   vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Given value cannot be serialized");
 }
 
+const sameId = (vm: VM, a: Value, b: Value) => (a instanceof MResourceId || b instanceof MResourceId ? eq(a, b) : vm.str(a) === vm.str(b));
+
 function fillRez(vm: VM, sim: Simulator, rez: Value, prefix: string): null {
   if (!(rez instanceof MModule)) return null;
   for (const [table, list] of sim.res.byTable) {
@@ -1020,13 +1022,15 @@ function fillRez(vm: VM, sim: Simulator, rez: Value, prefix: string): null {
     const kind = vm.idOf(table.slice(prefix.length));
     const mod = kind >= 0 ? rez.members.get(kind) : undefined;
     if (!(mod instanceof MModule)) continue;
-    for (const e of list) mod.members.set(e.sym, e.sym);
+    for (const e of list) mod.members.set(e.sym, vm.newResourceId(table, e.sym));
   }
   return null;
 }
 
-export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
-  if (typeof id !== "number") throw new VmError("Unexpected Type Error", "loadResource needs a resource id (Rez.*)");
+export function loadResource(vm: VM, sim: Simulator, resource: Value): Value {
+  if (typeof resource === "number") throw new VmError("Unexpected ResourceId Type", `${resource} isn't a resource`);
+  if (!(resource instanceof MResourceId)) vm.typeMismatch("ResourceId", resource);
+  const id = resource.id;
   sim.charge("WatchUi.loadResource", sim.cost("WatchUi.loadResource"));
   const t = sim.res.type(id);
   if (t < 0) throw new VmError("Unexpected ResourceId Type", `${id} isn't a resource`);
@@ -1046,7 +1050,7 @@ export function loadResource(vm: VM, sim: Simulator, id: Value): Value {
   }
   if (t === RES_TYPE.AUDIO) {
     const o = vm.newObject(vm.nativeClass("Toybox.Audio.AudioResource"));
-    o.nat = { audio: id, bytes: sim.res.audioBytes(id), durUs: sim.res.audioDurationUs(id) };
+    o.nat = { audio: id, resource, bytes: sim.res.audioBytes(id), durUs: sim.res.audioDurationUs(id) };
     return o;
   }
   if (t === RES_TYPE.FONT) {

@@ -7,6 +7,7 @@ import { DEFAULT_DEVICE, type Cost } from "../src/sim/profile.ts";
 import { RES_TYPE } from "../src/sim/resources.ts";
 import { loadResource } from "../src/toybox/ui.ts";
 import { sharedPrg } from "./fixtures.ts";
+import { MResourceId } from "../src/vm/values.ts";
 
 const read = (...path: string[]) => JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", ...path), "utf8"));
 const samples = read("samples", `${DEFAULT_DEVICE}-json-loads.json`);
@@ -30,7 +31,7 @@ test("a jsonData load is charged by its size, on top of the load itself", () => 
   expect(tables.length).toBe(2);
   for (const id of tables) {
     sim.profNative.clear();
-    loadResource(sim.vm, sim, id);
+    loadResource(sim.vm, sim, new MResourceId(id, "table"));
     const charged = [...sim.profNative.values()].reduce((sum, { us }) => sum + us, 0);
     expect(charged).toBeCloseTo(load.us + json.us + json.perByte! * sim.res.jsonBytes(id), 3);
   }

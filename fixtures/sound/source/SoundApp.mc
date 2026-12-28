@@ -36,6 +36,7 @@ class SoundView extends WatchUi.View {
         return Audio.Output.getState();
     }
     function knowsItsId() as Boolean { return (Application.loadResource(Rez.Audios.Hum) as Audio.AudioResource).getId() == Rez.Audios.Hum; }
+    function formats() as String { return (Application.loadResource(Rez.Audios.Hum) as Audio.AudioResource).getFormat() + " " + (Application.loadResource(Rez.Audios.OpusA) as Audio.AudioResource).getFormat(); }
     var mStops = 0;
     function listen() as Void { Audio.Output.registerStateChangeHandler(method(:onState)); }
     function onState(state as Audio.Output.PlaybackState) as Void {

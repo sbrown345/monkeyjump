@@ -5,7 +5,7 @@ import { Font } from "../gfx/font.ts";
 import { Raster } from "../gfx/raster.ts";
 import { DcState } from "../toybox/graphics.ts";
 import { AntAir } from "../toybox/ant.ts";
-import { ConstantString, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MSym } from "../vm/values.ts";
+import { ConstantString, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MStaticSelf, MResourceId, MSym } from "../vm/values.ts";
 import { VM } from "../vm/vm.ts";
 import { Gpu } from "./gpu.ts";
 import { LeakFinder } from "./leaks.ts";
@@ -80,7 +80,7 @@ class Page {
 
 export interface Snapshot { objects: object[]; saves: Save[] }
 
-const NEVER_CHANGES: Class[] = [MFloat, MDouble, MLong, MChar, MSym, String, ConstantString, Font, CftFont, DataView, ArrayBuffer, WeakMap, Date];
+const NEVER_CHANGES: Class[] = [MFloat, MDouble, MLong, MChar, MSym, MResourceId, String, ConstantString, Font, CftFont, DataView, ArrayBuffer, WeakMap, Date];
 const TYPED: Class[] = [Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Array, Float32Array, Float64Array];
 
 // What a class holds besides the run's state: the app and device it was given, caches, and what DevTools hangs on it.

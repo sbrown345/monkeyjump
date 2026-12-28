@@ -21,6 +21,7 @@ import {
   MModule,
   MObj,
   MStaticSelf,
+  MResourceId,
   MSym,
   newBytes,
   ConstantString,
@@ -126,7 +127,6 @@ export interface SimHost {
   apiHas(scope: string, name: string): boolean;
   isAlive(v: Value): boolean;
   apiAllowed(scope: string, name: string): boolean;
-  isResource(id: number): boolean;
   refuseModule(name: string): void;
   differs(key: string, text: string): void;
   warn(kind: string, text: string): void;
@@ -599,6 +599,10 @@ export class VM {
 
   resourceId: (table: string, symbol: number) => number = (_table, symbol) => symbol;
 
+  newResourceId(table: string, symbol: number): MResourceId {
+    return new MResourceId(this.resourceId(table, symbol), `Rez.${table.split("/").pop()}.${this.symName(symbol)}`);
+  }
+
   // Garmin sets a module's variables when anything first uses the module, and a class's static variables when a
   // name is first looked for among them. Making an object isn't enough. fixtures/initorder has the cases.
   private initModule(m: MModule) {
@@ -637,7 +641,7 @@ export class VM {
       m.initialized = true;
       if (m.init && m.init.pc >= 0) this.runInitializer(m.init, m);
       const table = rez[1] === undefined ? m.name : `${rez[1]}/${m.name}`;
-      for (const [name, v] of m.members) if (typeof v === "number") m.members.set(name, this.resourceId(table, v));
+      for (const [name, v] of m.members) if (typeof v === "number") m.members.set(name, this.newResourceId(table, v));
     }
     this.initModule(this.globals);
   }
@@ -680,6 +684,14 @@ export class VM {
     return c instanceof MClass ? c : null;
   }
 
+  private fromClassModule(cls: MClass, sym: number): Value | undefined {
+    for (let c: MClass | null = cls; c; c = c.parent) {
+      const m = c.native ? c.module?.members.get(sym) : undefined;
+      if (m !== undefined && (this.host?.apiAllowed?.(c.module!.path, this.symName(sym)) ?? true)) return isFn(m) ? new MMethod(m, c.module!) : (m as Value);
+    }
+    return undefined;
+  }
+
   // Member lookup (obj.sym). Returns undefined if absent.
   member(v: Value, sym: number): Value | undefined {
     if (v instanceof MObj) {
@@ -690,7 +702,7 @@ export class VM {
         if (m !== undefined) return isFn(m) ? new MMethod(m, v) : (m as Value);
       }
       const s = this.lookupStatic(v.cls, sym)?.value;
-      if (s === undefined) return undefined;
+      if (s === undefined) return this.fromClassModule(v.cls, sym);
       return isFn(s) ? new MMethod(s, v) : (s as Value);
     }
     if (v instanceof MModule) {
@@ -726,7 +738,7 @@ export class VM {
     const cls = this.classOf(v);
     if (!cls) return undefined;
     const m = cls.lookup(sym);
-    if (m === undefined) return undefined;
+    if (m === undefined) return this.fromClassModule(cls, sym);
     return isFn(m) ? new MMethod(m, v) : (m as Value);
   }
 
@@ -764,7 +776,7 @@ export class VM {
       const m = c.members.get(sym);
       if (m !== undefined) return isFn(m) ? new MMethod(m, o) : (m as Value);
     }
-    return undefined;
+    return this.fromClassModule(o.cls, sym);
   }
 
   private missingMemberError(v: Value, name: string): VmError {
@@ -1599,7 +1611,7 @@ export class VM {
 
   typeMismatch(want: string, ...given: Value[]): never {
     const kinds = new Map(given.map(typeTag).sort(([x], [y]) => x - y));
-    this.throwException("Toybox.Lang.UnexpectedTypeException", `UnexpectedTypeException: Expected ${want}, given ${[...kinds.values()].join("/")}`);
+    this.throwException("Toybox.Lang.UnexpectedTypeException", `UnexpectedTypeException: Expected ${want}, given ${[...kinds.values()].join("/")}`.slice(0, GARMIN_MESSAGE_MAX));
   }
 
   arith(op: number, a: Value, b: Value): Value {
@@ -1783,7 +1795,6 @@ export class VM {
       const vc = this.classOf(v);
       if (vc && vc.isSubclassOf(c)) return true;
       if (c.path === "Toybox.Lang.Object" && v !== null) return true;
-      if (c.path === "Toybox.Lang.ResourceId" && typeof v === "number") return this.host?.isResource(v) ?? false;
       return false;
     }
     if (c instanceof MModule) return v === c;
@@ -1810,7 +1821,9 @@ export class VM {
     let c = this.classOf(v);
     for (; c && !c.native; c = c.parent) if (c.members.has(sym)) return true;
     if (this.member(v, sym) !== undefined) return c ? this.host?.apiAllowed?.(c.path, this.symName(sym)) ?? true : true;
-    return c ? this.host?.apiHas?.(c.path, this.symName(sym)) ?? false : false;
+    const name = this.symName(sym);
+    for (let own = c; own; own = own.parent) if (this.host?.apiHas?.(own.path, name) || (own.module && this.host?.apiHas?.(own.module.path, name))) return true;
+    return false;
   }
 
   str(v: Value): string {
@@ -1824,6 +1837,7 @@ export class VM {
     if (v instanceof MLong) return v.v.toString();
     if (v instanceof MChar) return printedChar(v.c);
     if (v instanceof MSym) return `symbol (${v.id})`;
+    if (v instanceof MResourceId) return "ResourceId";
     if (Array.isArray(v)) return "[" + v.map((x) => this.str(x)).join(", ") + "]";
     if (v instanceof Uint8Array) return "[" + [...v].join(", ") + "]";
     if (v instanceof MDict) return "{" + v.entries().map(([k, x]) => `${this.str(k)}=>${this.str(k instanceof MObj ? v.get(k, this) : x)}`).join(", ") + "}";
@@ -1925,6 +1939,8 @@ const isToybox = (m: MModule) => m.path === "Toybox" || m.path.startsWith("Toybo
 
 const hasMembersByIndex = (v: Value) => v instanceof MObj || (v instanceof MModule && !isToybox(v)) || v instanceof MMethod;
 
+const GARMIN_MESSAGE_MAX = 127;
+
 // Connect IQ's type numbers and names, as Garmin's error messages use them.
 function typeTag(v: Value): [number, string] {
   if (v === null || v === undefined) return [0, "null"];
@@ -1935,6 +1951,7 @@ function typeTag(v: Value): [number, string] {
   if (v instanceof MMethod) return [6, "Method"];
   if (v instanceof MClass) return [7, "Class definition"];
   if (v instanceof MSym) return [8, "Symbol"];
+  if (v instanceof MResourceId) return [8, "ResourceId"];
   if (typeof v === "boolean") return [9, "Boolean"];
   if (v instanceof MModule) return v.path.startsWith("Toybox") ? [10, "Primitive Module"] : [4, "Object"];
   if (v instanceof MDict) return [11, "Dictionary"];
@@ -2050,6 +2067,7 @@ export function eq(a: Value, b: Value): boolean {
   if (typeof b === "boolean") return Number(b) === rawBits(a);
   if (isStr(a) && isStr(b)) return String(a) === String(b); // by text (equals, indexOf, keys)
   if (a instanceof MSym && b instanceof MSym) return a.id === b.id;
+  if (a instanceof MResourceId && b instanceof MResourceId) return a.id === b.id;
   if (a instanceof MObj && b instanceof MObj) return a.nat?.weakly !== undefined && a.nat.weakly === b.nat?.weakly;
   return false;
 }

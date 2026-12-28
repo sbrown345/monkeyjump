@@ -565,6 +565,7 @@ For speed, --from PART skips earlier parts.`,
   wait 2s | press enter|up|down|back|light [ms] | tap X Y | swipe left|right|up|down
   hold up 1s                      hold a button down; holding UP opens the menu
   drag X0 Y0 X1 Y1 [X2 Y2 …] [ms] | tilt AX AY AZ | heading RAD
+  gyro X Y Z | mag X Y Z          turning speed in degrees a second, and the magnetic field in milligauss
   replay accel.csv                rows of t_ms,ax,ay,az[,heading]
   menu | select LABEL | type TEXT | state KEY VALUE | phone on|off
   frames N | until /regex/ [10s] | shot out.png | perf | log | storage | relaunch [1s] | suspend [5s]

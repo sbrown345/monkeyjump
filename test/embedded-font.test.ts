@@ -10,6 +10,7 @@ import { readManifest } from "../src/app/project.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
 import { fontFor } from "../src/toybox/graphics.ts";
 import { loadResource } from "../src/toybox/ui.ts";
+import { MResourceId } from "../src/vm/values.ts";
 
 test("the compiled brush font draws each glyph and advances over blank spaces", () => {
   const dir = join(import.meta.dir, "../demos/atelier-lab");
@@ -20,7 +21,7 @@ test("the compiled brush font draws each glyph and advances over blank spaces", 
     if (!build.ok) throw new Error(build.raw);
     const { sim } = new Session(prg).start();
     const entry = sim.res.byTable.get("Fonts")![0]!;
-    const font = fontFor(sim, loadResource(sim.vm, sim, entry.sym));
+    const font = fontFor(sim, loadResource(sim.vm, sim, new MResourceId(entry.sym, "font")));
     const atlas = decodePNG(readFileSync(join(dir, "resources/brush.png")));
     const line = "ABCDEFGHIJKLMNOP ".split("").join(" ");
     expect(font.height).toBe(6);

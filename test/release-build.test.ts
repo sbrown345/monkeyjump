@@ -6,6 +6,7 @@ import { buildCold } from "../src/build/build.ts";
 import { buildNote, lintBeforePush } from "../src/device/mtp.ts";
 import { Session } from "../src/session.ts";
 import { sharedPrg } from "./fixtures.ts";
+import { typeName } from "../src/vm/values.ts";
 
 const fixture = join(import.meta.dir, "../fixtures/basic");
 const temp = mkdtempSync(join(tmpdir(), "mj-release-"));
@@ -58,8 +59,8 @@ test("a release PRG on its own fills a constant list of resources, as an exporte
     const session = new Session(prg, {});
     session.start();
     const { vm } = session.sim;
-    return [...vm.globals.members.values()].flatMap((v) => (Array.isArray(v) && v.length ? [v.map((x) => typeof x)] : []));
+    return [...vm.globals.members.values()].flatMap((v) => (Array.isArray(v) && v.length ? [v.map((x) => typeName(x))] : []));
   });
-  expect(named).toEqual([["number"]]);
+  expect(named).toEqual([["ResourceId"]]);
   expect(bare).toEqual(named);
 }, 120_000);

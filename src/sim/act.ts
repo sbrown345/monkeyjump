@@ -5,7 +5,7 @@ import { setWatch } from "./watch.ts";
 
 export type SimAction =
   | ["start"] | ["quit"] | ["elapse closed", untilUs: number] | ["swipe", SwipeDirection] | ["type", text: string] | ["sleep"] | ["wake"]
-  | ["timer", Parameters<Simulator["activityTimer"]>[0]] | ["tilt", x: number, y: number, z: number] | ["heading", radians: number]
+  | ["timer", Parameters<Simulator["activityTimer"]>[0]] | ["tilt", x: number, y: number, z: number] | ["heading", radians: number] | ["gyro" | "mag", x: number, y: number, z: number]
   | ["cover"] | ["uncover"] | ["service"] | ["message", json: string]
   | ["hold", key: string, ms: number] | ["tap", x: number, y: number] | ["drag", points: [number, number][], ms: number]
   | ["choose", item: number] | ["state", key: string, value: string] | ["assign", path: string, value: string] | ["call", path: string, args: string];
@@ -23,6 +23,8 @@ export function actOn(sim: Simulator, action: SimAction, allowFiles = false): un
     case "timer": return sim.activityTimer(action[1]);
     case "tilt": return sim.tiltTo([action[1], action[2], action[3]]);
     case "heading": sim.sensor.heading = action[1]; return;
+    case "gyro":
+    case "mag": return sim.setReading(action[0], [action[1], action[2], action[3]]);
     case "cover": return sim.suspendApp();
     case "uncover": return sim.resumeApp();
     case "service":

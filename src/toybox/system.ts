@@ -2,15 +2,15 @@
 
 import { dataObjects } from "./data-object.ts";
 import { stubWarning } from "../api/stubs.ts";
-import type { Simulator } from "../sim/sim.ts";
+import type { MotionSensor, Simulator } from "../sim/sim.ts";
 import { TONE_NOTES, type Note } from "../sim/sound.ts";
 import tzLookup from "tz-lookup";
 import { displayModeValue, standardOffsetS, watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { singleAtan, singleAtan2 } from "./atan.ts";
-import { installAudioIo } from "./audio.ts";
+import { CONTAINER, installAudioIo } from "./audio.ts";
 import { locationDegrees, makeLocation } from "./position.ts";
-import { OP, toNum, VmError, type VM } from "../vm/vm.ts";
-import { isStr, f32, MDict, MDouble, MFloat, MLong, MObj, MSym, type NativeImpl, type Value } from "../vm/values.ts";
+import { isEncodable, OP, toNum, VmError, type VM } from "../vm/vm.ts";
+import { isStr, f32, MChar, MDict, MDouble, MFloat, MLong, MObj, MSym, type NativeImpl, type Value } from "../vm/values.ts";
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
 const N = (a: Value[], i: number) => toNum(A(a, i));
@@ -193,13 +193,17 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     return xs.reduce((p, q) => p + (q - m) * (q - m), 0) / (xs.length - 1);
   };
   const isWide = (v: Value) => v instanceof MDouble || v instanceof MLong;
+  const asReal = (v: Value): number => {
+    if (!isEncodable(v) && !(v instanceof MChar)) throw new VmError("Invalid Value", "Cannot convert object to Float");
+    return toNum(v);
+  };
   const fl = (double: (x: number) => number, single = double) => (_vm: VM, _s: Value, a: Value[]) => {
     const x = A(a, 0);
-    return isWide(x) ? new MDouble(double(toNum(x))) : F(single(f32(toNum(x))));
+    return isWide(x) ? new MDouble(double(asReal(x))) : F(single(f32(asReal(x))));
   };
   const fl2 = (double: (x: number, y: number) => number, single = double) => (_vm: VM, _s: Value, a: Value[]) => {
     const x = A(a, 0), y = A(a, 1);
-    return isWide(x) || isWide(y) ? new MDouble(double(toNum(x), toNum(y))) : F(single(f32(toNum(x)), f32(toNum(y))));
+    return isWide(x) || isWide(y) ? new MDouble(double(asReal(x), asReal(y))) : F(single(f32(asReal(x)), f32(asReal(y))));
   };
   const toWhole = (double: (x: number) => number, single = double) => {
     const real = fl(double, single);
@@ -518,7 +522,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     const values: Record<string, Value> = {};
     const acc = sim.accelAt(sim.now());
     values.accel = [acc[0], acc[1], acc[2]];
-    values.mag = [...sim.sensor.mag];
+    values.mag = sim.sensor.mag.at(-1)!.xyz.map(Math.round);
     values.heading = F(sim.heading);
     values.heartRate = sim.watch.heartRate;
     values.altitude = F(sim.watch.altitude);
@@ -579,7 +583,8 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
         vm.throwException("Toybox.Lang.InvalidValueException", `period ${period} below ${sim.profile.sensor.minListenerPeriodS}s`);
       }
       if (typeof per !== "number") vm.throwException("Toybox.Lang.InvalidOptionsException", ":period must be a Number");
-      let rate = 25;
+      let rate = 25, accelAsked = false;
+      const rates: { gyroRate?: number; magRate?: number } = {}, timestamps: MotionSensor[] = [];
       for (const name of ["accelerometer", "gyroscope", "magnetometer"] as const) {
         const asked = get(name);
         if (!(asked instanceof MDict) || asked.get(vm.sym(vm.idOf("enabled"))) !== true) continue;
@@ -587,13 +592,14 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
         if (wanted === null) return vm.throwException("Toybox.Lang.InvalidOptionsException", "Missing :sampleRate field in options");
         const fastest = name === "accelerometer" ? sim.profile.sensor.maxAccelRate : MAX_RATE_HZ[name];
         if (toNum(wanted) > fastest) vm.throwException("Toybox.Lang.InvalidOptionsException", `Maximum supported sample rate for ${name} is ${fastest} Hz`);
-        if (name === "accelerometer") rate = toNum(wanted);
-        else sim.warn("sensor", `registerSensorDataListener :${name}: mj has no ${name}, so its data is null`);
+        if (asked.get(vm.sym(vm.idOf("includeTimestamps"))) === true) timestamps.push(name);
+        if (name === "accelerometer") { rate = toNum(wanted); accelAsked = true; }
+        else rates[name === "gyroscope" ? "gyroRate" : "magRate"] = toNum(wanted);
       }
       const hbi = get("heartBeatIntervals");
       const heartBeatIntervals = hbi instanceof MDict && hbi.get(vm.sym(vm.idOf("enabled"))) === true;
       const p = Math.max(1, period);
-      sim.sensor.listener = { cb: A(a, 0), period: p * 1e6, rate, next: sim.now() + p * 1e6, heartBeatIntervals };
+      sim.sensor.listener = { cb: A(a, 0), period: p * 1e6, rate, ...rates, timestamps, noAccel: !accelAsked && (!!rates.gyroRate || !!rates.magRate), next: sim.now() + p * 1e6, heartBeatIntervals };
       return null;
     },
     unregisterSensorDataListener: () => {
@@ -615,7 +621,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   }])));
   vm.nativeClass("Toybox.Sensor.Info");
   vm.nativeClass("Toybox.Sensor.SensorData");
-  vm.nativeClass("Toybox.Sensor.AccelerometerData");
+  for (const name of ["AccelerometerData", "GyroscopeData", "MagnetometerData"]) vm.nativeClass(`Toybox.Sensor.${name}`);
   vm.nativeClass("Toybox.Sensor.HeartRateData");
 
   const Act = vm.nativeModule("Toybox.Activity");
@@ -773,7 +779,8 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     },
   });
   void Au;
-  vm.defNative(vm.nativeClass("Toybox.Audio.AudioResource"), "getId", (_vm, self) => ((self as MObj).nat as { audio: number }).audio);
+  vm.defNative(vm.nativeClass("Toybox.Audio.AudioResource"), "getId", (_vm, self) => ((self as MObj).nat as { resource: Value }).resource);
+  vm.defNative(vm.nativeClass("Toybox.Audio.AudioResource"), "getFormat", (_vm, self) => (sim.res.isOpus((self as MObj).nat!.audio as number) ? CONTAINER.OGG : CONTAINER.WAV));
 
   const Pos = vm.nativeModule("Toybox.Position");
   const locationEvents = sim.keep({ run: 0 });

@@ -3,7 +3,7 @@
 import { arrayBytes, byteArrayBytes } from "../sim/heap.ts";
 import { sortStable } from "./sort.ts";
 import { byteOf, describe, dictKey, ENCODABLE, eq, isEncodable, low32, McThrow, to32, toNum, truthy, VmError, type VM, printedChar } from "../vm/vm.ts";
-import { f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
+import { f32, fmtFloat, growBytes, isCharacter, toFixedEven, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MObj, MResourceId, MSym, newBytes, hashBytes, strHash, isStr, type Value } from "../vm/values.ts";
 
 const arg = (args: Value[], i: number): Value => (i < args.length ? args[i]! : null);
 
@@ -136,7 +136,7 @@ export function installLang(vm: VM) {
     equals: (_vm, self, a) => sameKindAndValue(self, arg(a, 0)),
     hashCode: (vm, self) => (self instanceof MObj ? self.id : hashOf(vm, self)),
     weak: (vm, self) => {
-      if (typeof self === "number" || isStr(self) || typeof self === "boolean" || self instanceof MFloat || self instanceof MDouble || self instanceof MLong || self instanceof MChar || self instanceof MSym) return self;
+      if (typeof self === "number" || isStr(self) || typeof self === "boolean" || self instanceof MFloat || self instanceof MDouble || self instanceof MLong || self instanceof MChar || self instanceof MSym || self instanceof MResourceId) return self;
       if (self instanceof MObj && self.cls === Weak && self.nat) return self;
       const w = vm.newObject(vm.nativeClass(L + "WeakReference"));
       w.nat = { weakly: self };
@@ -473,13 +473,6 @@ export function installLang(vm: VM) {
   vm.defFns(lang, {
     format: (vm, _self, a) => langFormat(vm, a),
   });
-  // Every non-number value has :format on Garmin, taking Lang.format's two
-  // arguments: 'a'.format("%d") is a fatal Not Enough Arguments Error.
-  const objFormat = (vm: VM, _self: Value, a: Value[]) => {
-    if (a.length < 2) throw new VmError("Not Enough Arguments Error", "format(format, params) takes 2 arguments");
-    return langFormat(vm, a);
-  };
-  for (const t of [chr, bool, sym, str, arr, dict]) vm.defFns(t, { format: objFormat });
   function langFormat(vm: VM, a: Value[]) {
     const fmt = arg(a, 0), vals = arg(a, 1) ?? [];
     if (!isStr(fmt)) return vm.typeMismatch("String", fmt);
@@ -611,7 +604,7 @@ function hashOf(vm: VM, v: Value): number {
   if (typeof v === "number") return v;
   if (isStr(v)) return strHash(String(v));
   if (Array.isArray(v) || v instanceof MDict || v instanceof MLong || v instanceof MDouble) return vm.identityHash(v);
-  if (v instanceof MSym) return v.id;
+  if (v instanceof MSym || v instanceof MResourceId) return v.id | 0;
   if (v instanceof MChar) return v.c;
   if (v instanceof MObj) return v.id;
   if (v instanceof MClass) return 7;

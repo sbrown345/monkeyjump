@@ -11,6 +11,7 @@ Run them with `mj run app "<steps>"`, with `--json` for machine output. `;` or a
 wait 2s | press enter|up|down|back|light [ms] | tap X Y | swipe left|right|up|down
 hold up 1s                      hold a button down; holding UP opens the menu
 drag X0 Y0 X1 Y1 [X2 Y2 …] [ms] | tilt AX AY AZ | heading RAD
+gyro X Y Z | mag X Y Z          turning speed in degrees a second, and the magnetic field in milligauss
 replay accel.csv                rows of t_ms,ax,ay,az[,heading]
 menu | select LABEL | type TEXT | state KEY VALUE | phone on|off
 frames N | until /regex/ [10s] | shot out.png | perf | log | storage | relaunch [1s] | suspend [5s]
@@ -46,6 +47,8 @@ A `WatchUi.Confirmation` is answered like a menu with two items: `menu` prints i
 A `tap` or `drag` that lands on a `Selectable` in the view's layout sends `onSelectable` as the finger lands and lifts, and no `onSelect` or `onTap`, as on the watch. After `WatchUi.configureTouchEvents` switches touch off, a finger already down stays unheard until it lands again.
 
 
+
+`gyro X Y Z` sets how fast the watch turns, in degrees a second, and `mag X Y Z` the raw magnetic field in milligauss. Both stay until the next step sets them, also through `relaunch`, and reach the app through `Sensor.registerSensorDataListener` at the rate it asked for. The steps are separate from `tilt` and `heading`: turning the watch with one doesn't move the others. Garmin's simulator sends these listeners nothing, so the shape of the data comes from Garmin's docs and hasn't been compared with a watch. With `:includeTimestamps`, each sample's time is on `System.getTimer`'s clock, which is a guess.
 
 `storage` prints `Application.Storage`, `storage KEY` one value, and `storage set KEY JSON` and `storage delete KEY` change it from outside the app, as a different process of the app would (`storage set mode "dark"`, `storage set last {"at": 12, "ok": true}`): the app isn't told. A `--storage` or `--seed` file is the same JSON, and can be written and read by hand: a dictionary keyed by ordinary strings is a plain object. Other dictionaries (number keys, number-like strings, keys starting with `$`) are `{"$dict": [[key, value], …]}`, and a Float, Double, Long or Char is boxed as `{"$f": 1.5}`, `{"$d": …}`, `{"$l": "…"}` or `{"$c": …}`. An image or an id that the app stored is `{"$object": …}`, which only mj can write.
 

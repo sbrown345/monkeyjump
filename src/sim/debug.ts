@@ -1,7 +1,7 @@
 import type { WebRecord } from "./phone.ts";
 import { lineFor, type LineEntry } from "../prg/reader.ts";
 import { compareNumbers, eq, inOrder, OP, shortPath, type VM } from "../vm/vm.ts";
-import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MSym, newStr, StoredObject, type Fn, type Value } from "../vm/values.ts";
+import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MResourceId, MSym, newStr, StoredObject, type Fn, type Value } from "../vm/values.ts";
 import { storageKey, storedKey } from "../toybox/ui.ts";
 import type { CrashInfo, FrameRec, Simulator } from "./sim.ts";
 
@@ -378,6 +378,7 @@ export function render(vm: VM | null, v: Value, depth = 1, inside: Value[] = [])
   if (v instanceof MLong) return `${v.v}l`;
   if (v instanceof MChar) return `'${String.fromCodePoint(v.c)}'`;
   if (v instanceof MSym) return `:${v.name}`;
+  if (v instanceof MResourceId) return v.name;
   if (typeof v === "object" && inside.includes(v)) return Array.isArray(v) ? "[…]" : "{…}";
   const deeper = [...inside, v];
   if (Array.isArray(v)) return `[${list(v.slice(0, ITEMS).map((x) => render(vm, x, depth, deeper)), v.length)}]`;

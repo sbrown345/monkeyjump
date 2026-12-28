@@ -1,6 +1,6 @@
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
-import { f32, MDict, MDouble, MFloat, MLong, MObj, type Value } from "../vm/values.ts";
+import { f32, MDict, MDouble, MFloat, MLong, MObj, MResourceId, type Value } from "../vm/values.ts";
 import { loadResource } from "./ui.ts";
 
 // Garmin's FirFilter and IirFilter, as fixtures/semantics pins them against
@@ -27,7 +27,7 @@ export function installFilters(vm: VM, sim: Simulator) {
   const coefficients = (o: MDict, k: string, missing: string): number[] => {
     let v = option(o, k);
     if (v === null) return vm.throwException("Toybox.Lang.InvalidOptionsException", missing);
-    if (typeof v === "number" && !Array.isArray(v)) {
+    if (v instanceof MResourceId) {
       v = loadResource(vm, sim, v);
       if (!Array.isArray(v)) return vm.throwException("Toybox.Lang.InvalidOptionsException", ":rezId option did not point to a valid JSON array resource");
     }

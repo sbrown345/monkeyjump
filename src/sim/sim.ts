@@ -116,6 +116,10 @@ export interface CrashInfo {
   during: string;
 }
 
+export type MotionSensor = "accelerometer" | "gyroscope" | "magnetometer";
+interface Reading { atUs: number; xyz: [number, number, number] }
+const readingAt = (readings: Reading[], us: number) => (readings.findLast((r) => r.atUs <= us) ?? readings[0]!).xyz;
+
 export interface LogLine {
   ms: number;
   text: string;
@@ -278,10 +282,11 @@ export class Simulator implements SimHost {
   onBleWrite?: (characteristic: string, bytes: Uint8Array) => void;
   sensor = {
     moves: [{ atUs: 0, accel: [0, 0, -1000] }] as { atUs: number; accel: [number, number, number] }[],
-    mag: [0, 0, 0] as [number, number, number],
+    gyro: [{ atUs: 0, xyz: [0, 0, 0] }] as Reading[],
+    mag: [{ atUs: 0, xyz: [0, 0, 0] }] as Reading[],
     heading: 0,
     replay: null as MotionSample[] | null,
-    listener: null as null | { cb: Value; period: number; rate: number; next: number; heartBeatIntervals?: boolean },
+    listener: null as null | { cb: Value; period: number; rate: number; next: number; gyroRate?: number; magRate?: number; noAccel?: boolean; timestamps?: MotionSensor[]; heartBeatIntervals?: boolean },
     enabled: [] as number[],
   };
   audio = { playing: null as null | { id: number; startedAt: number; lenUs: number; fromMs: number; clip?: object; opus?: boolean }, paused: null as null | { id: number; atMs: number; clip?: object }, handler: null as Value, quietSinceUs: null as number | null };
@@ -823,10 +828,6 @@ export class Simulator implements SimHost {
     if (!this.hasPermission(name)) {
       throw new VmError("Permission Required", `${api} needs <iq:uses-permission id="${MANIFEST_ID[name] ?? name}"/> in manifest.xml`);
     }
-  }
-
-  isResource(id: number): boolean {
-    return this.res.type(id) >= 0;
   }
 
   private get appType(): string | undefined {
@@ -2201,8 +2202,21 @@ export class Simulator implements SimHost {
       vm.setMember(acc, vm.idOf("x"), xs);
       vm.setMember(acc, vm.idOf("y"), ys);
       vm.setMember(acc, vm.idOf("z"), zs);
-      for (const name of ["power", "pitch", "roll", "timestamp"]) if (vm.idOf(name) >= 0) vm.setMember(acc, vm.idOf(name), null);
-      for (const name of ["gyroscopeData", "magnetometerData"]) if (vm.idOf(name) >= 0) vm.setMember(data, vm.idOf(name), null);
+      for (const name of ["power", "pitch", "roll"]) if (vm.idOf(name) >= 0) vm.setMember(acc, vm.idOf(name), null);
+      const stamp = (o: MObj, sensor: MotionSensor, count: number) => {
+        if (vm.idOf("timestamp") >= 0) vm.setMember(o, vm.idOf("timestamp"), l.timestamps?.includes(sensor) ? Array.from({ length: count }, (_, i) => Math.floor((t0 + (i * l.period) / count) / 1000)) : null);
+      };
+      stamp(acc, "accelerometer", n);
+      const sampled = (sensor: "gyroscope" | "magnetometer", cls: string, readings: Reading[], rate: number | undefined, value: (x: number) => Value): Value => {
+        if (!rate) return null;
+        const o = vm.newObject(vm.nativeClass(`Toybox.Sensor.${cls}`)), count = Math.max(1, Math.round((rate * l.period) / 1e6));
+        const taken = Array.from({ length: count }, (_, i) => readingAt(readings, t0 + (i * l.period) / count));
+        ["x", "y", "z"].forEach((axis, i) => vm.setMember(o, vm.idOf(axis), taken.map((xyz) => value(xyz[i]!))));
+        stamp(o, sensor, count);
+        return o;
+      };
+      if (vm.idOf("gyroscopeData") >= 0) vm.setMember(data, vm.idOf("gyroscopeData"), sampled("gyroscope", "GyroscopeData", this.sensor.gyro, l.gyroRate, (x) => new MFloat(Math.fround(x))));
+      if (vm.idOf("magnetometerData") >= 0) vm.setMember(data, vm.idOf("magnetometerData"), sampled("magnetometer", "MagnetometerData", this.sensor.mag, l.magRate, Math.round));
       if (vm.idOf("heartRateData") >= 0) {
         if (l.heartBeatIntervals) {
           const hrd = vm.newObject(vm.nativeClass("Toybox.Sensor.HeartRateData"));
@@ -2221,9 +2235,14 @@ export class Simulator implements SimHost {
           vm.setMember(data, vm.idOf("heartRateData"), null);
         }
       }
-      vm.setMember(data, vm.idOf("accelerometerData"), acc);
+      vm.setMember(data, vm.idOf("accelerometerData"), l.noAccel ? null : acc);
       return vm.callValue(l.cb, [data]);
     });
+  }
+
+  setReading(sensor: "gyro" | "mag", xyz: [number, number, number]) {
+    const batchFrom = Math.min(this.clock, this.sensor.listener?.next ?? this.clock) - (this.sensor.listener?.period ?? 0), known = this.sensor[sensor];
+    this.sensor[sensor] = [...known.slice(Math.max(0, known.findLastIndex((r) => r.atUs <= batchFrom))), { atUs: this.clock, xyz }];
   }
 
   tiltTo(accel: [number, number, number]) {

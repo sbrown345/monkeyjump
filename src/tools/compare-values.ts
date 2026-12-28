@@ -2,7 +2,7 @@ import { Canvas } from "../gfx/canvas.ts";
 import { plain, render } from "../sim/debug.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { storedKey } from "../toybox/ui.ts";
-import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MSym, type Value } from "../vm/values.ts";
+import { isFn, isStr, MChar, MClass, MDict, MDouble, MFloat, MLong, MMethod, MModule, MObj, MResourceId, MSym, type Value } from "../vm/values.ts";
 import type { VM } from "../vm/vm.ts";
 
 export interface ValueChange { path: string; before: string; after: string }
@@ -43,7 +43,7 @@ function nativeState(v: MObj, sim: Simulator): Native {
     met.add(x);
     if (Array.isArray(x)) return `[${x.map((item, i) => read(item, `${path}[${i}]`)).join()}]`;
     if (x.constructor === Object) return Object.entries(x).filter(([k]) => !MJ_IDS.has(k) && k !== "dc").map(([k, item]) => `${k}=${read(item, `${path}.${k}`)}`).join();
-    if (isStr(x as Value) || [MFloat, MDouble, MLong, MChar, MSym].some((c) => x instanceof c)) return render(sim.vm, x as Value, 0);
+    if (isStr(x as Value) || [MFloat, MDouble, MLong, MChar, MSym, MResourceId].some((c) => x instanceof c)) return render(sim.vm, x as Value, 0);
     out.unread.add(`part of ${v.cls.name}`);
     return "";
   };
