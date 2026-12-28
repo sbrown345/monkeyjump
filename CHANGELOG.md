@@ -4,6 +4,8 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-28
 
+- **Try Monkey C without an app.** `mj eval '"a,b".split(",", null)'` runs a few lines and prints the answer and what they take on the watch. `--out` saves what they drew. [Try a few lines](docs/commands.md#try-a-few-lines-mj-eval)
+- **Check an app in one go.** `mj check` builds, lints, launches and tests it, in a few seconds. `--full` adds the release build, `mj verify` and the perf suite. [Check the whole app](docs/commands.md#check-the-whole-app-mj-check)
 - **Update:** `Attention.backlight` now throws `BacklightOnTooLongException` on AMOLED watches after an app has held it on for a minute, as on the fenix 9 Pro. Call it in a `try`. [Timed pictures](skills/monkeyjump/perf.md#video-and-other-timed-pictures)
 - **Update:** every `Sensor` function now needs the `Sensor` permission, and a data field can't call `Sensor` or `WatchUi.animate` at all, as in Garmin's simulator. Both end the app, and no `catch` stops that. [Traps](skills/monkeyjump/traps.md#no-catch-helps)
 - **Know the traps.** A new page lists calls that stop an app without a `catch`, units, memory sizes, and short recipes such as keeping the screen on. [Traps](skills/monkeyjump/traps.md)

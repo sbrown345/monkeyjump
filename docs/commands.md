@@ -25,6 +25,8 @@ With `--json`, invocation errors print one object on stdout. Branch on `code` an
 | `mj replay <report.zip\|recording> [script] [--app dir] [--at 3s] [--compare out.png [--from dir]] [--voice 3:42] [--draws] [--json] [--quiet] [--full]` | play [a report from an `mj web` page](web.md#send-an-agent-what-you-saw-mj-replay) again to the same frame, or [a voice recording](web.md#talk-while-you-play) to what you were talking about, then run steps there. `--app` gives the same inputs to a new build, and `--compare out.png` [compares it](web.md#compare-two-builds-mj-replay---compare) with the old one, or with the one `--from` names |
 | `mj test [dir] [--filter re] [--jobs N] [--device ID,ID\|all] [--prg FILE] [--typecheck 0-3] [--no-log-file] [--json]` | builds with `--unit-test` and runs every `(:test)` function, each in a fresh simulator, spread over all CPU cores. Verdicts as Garmin's runner (`monkeydo -t`): returning false is FAIL; a failed assert or any crash is ERROR, with the assert message, source line, log lines and watch time. Exit 1 on any failure. `--device venu3s,fenix7x` builds and tests on each of those watches, and `--device all` on every watch in the app's manifest: one line per watch, then each failure with the watches it happened on. A watch whose device files aren't downloaded is `NOT RUN` and makes the run fail. Without `--device` it tests one watch. monkey-react's 11 MinApp tests run in 0.7 s |
 | `mj lint <app.prg\|dir> [--ciq X.Y.Z] [--json]` | [release prints, slow frame calls, stack and loop checks](profiling.md#stack-and-loop-checks), API levels and watch hazards |
+| `mj check [dir] [--full] [--spec FILE] [--secs N] [--jobs N] [--device ID] [--json]` | [build, lint, launch and test](#check-the-whole-app-mj-check) an app in one go |
+| `mj eval '<Monkey C>' \| - [--out shot.png] [--for 2s] [--typecheck 0-3] [--device ID] [--json]` | [run a few lines](#try-a-few-lines-mj-eval) without an app, and print the answer and its watch time |
 | `mj docs <API \| words \| Guide/Page[#section]> [--device ID] [--full] [--json]` | [look up an API or topic](#look-it-up-mj-docs) in Garmin's docs, mj's findings and your app's notes |
 | `mj has <Scope.member> \| <Scope> [has] :member \| --app <prg\|dir> [--device ID] [--ciq X.Y.Z] [--json]` | whether a Toybox member (or every Toybox API an app's PRG calls) is in the SDK, on the target watch, and implemented, approximated/stubbed, or missing in mj: [Is it in the SDK, on the watch, in mj?](#is-it-in-the-sdk-on-the-watch-in-mj-mj-has) |
 | `mj verify <app.prg\|dir> [--secs 30] [--depth N] [--walk 40] [--spec FILE] [--actions "a;b"] [--saves a.json,b.json\|DIR] [--full-pool] [--seed N] [--jobs N] [--state K=V] [--web routes.json] [--out FILE] [--json]` | plays the app by itself, looking for an input order that [crashes it or breaks a rule](verify.md#look-for-a-crash-in-every-input-order-mj-verify). Exit 1 when it finds one |
@@ -55,6 +57,25 @@ For an API it prints Garmin's description from the installed SDK's `bin/api.mir`
 Other words search API names, mj's pages, Garmin's guides, and the Markdown files in the repository you run it in, down to three folders deep and outside hidden, build and vendor folders, so an app's own notes turn up beside mj's. Small words such as "how" and "the" don't count, and a few words stand for each other, such as picture and bitmap. If nothing has every word, you get what has the most of them, at least half. In an API's list, findings from older firmware or another watch rank lower. `mj docs User_Experience_Guidelines/` lists a folder of guides. `--full` prints every finding whole, `--device ID` uses another watch, and `--json` gives the same as data. A search that finds nothing exits 2, and an unknown guide or section exits 1.
 
 When a build fails, `mj build` adds a hint under errors it can explain: the signature after a call with the wrong number of arguments, the nearest name in your app or the SDK after an undefined symbol, where an SDK call lives when it was called on the wrong thing, and the import, permission or resource that is missing.
+
+## Try a few lines: `mj eval`
+
+```
+mj eval '"a,b".split(",", null)'                            # = ["a", "b"]
+mj eval 'var a = [3, 1, 2]; a.sort(null); a'                # statements, then what to print
+mj eval 'dc.fillCircle(200, 200, 50);' --out circle.png     # dc is the screen
+mj eval - < snippet.mc                                      # functions and classes first, then the code
+```
+
+It builds a small watch app around the code, runs it once in the first `onUpdate`, and prints what the code printed, then the value of the last expression, or of `return`, and the time the snippet's own lines took on the watch. It needs no app folder and doesn't see your app's code. The modules you name are imported and their permissions granted. Line numbers in errors are the snippet's. `--for 2s` keeps the app open longer than half a second, so timers and callbacks run. `--typecheck` is the compiler's level, as in `mj build`.
+
+A snippet that calls `System.exit()` prints no value and exits 0. Exit 1 means it doesn't compile, 2 that it crashed or didn't finish, and 4 that it needs an API mj doesn't have.
+
+## Check the whole app: `mj check`
+
+`mj check` in an app's folder builds the debug build, lints it, runs it for 5 s of watch time without input (`--secs`), and runs its `(:test)` functions. It prints a line for each step and what went wrong under it, and exits 1 if a step failed. Warnings are listed but don't fail it. `none` marks a step with nothing to check, such as an app without tests. Most apps take a few seconds.
+
+`--full` adds [`mj verify`](verify.md), the release build, and the scenarios in the app's `perf.json` against their baselines, which can take a minute. A scenario without a baseline is `none`, so write one first. An app with an `invariants.ts` needs `--spec invariants.ts`, as in `mj verify`. If both builds have the same file name, the debug one is put back at the end. To press buttons on the way or compare pictures, write a script for [`mj run`](scripting.md).
 
 ## Is it in the SDK, on the watch, in mj? `mj has`
 

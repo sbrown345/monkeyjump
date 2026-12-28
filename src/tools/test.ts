@@ -12,7 +12,7 @@ import { buildAsync, type BuildResult, findJungle } from "../build/build.ts";
 import { Session } from "../session.ts";
 import { WATCHDOG_WARN_SHARE } from "../sim/findings.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../sim/profile.ts";
-import { runTest, type TestResult, testNames } from "./unit-tests.ts";
+import { NoTestsError, runTest, type TestResult, testNames } from "./unit-tests.ts";
 
 export interface TestRun {
   ok: boolean;
@@ -25,6 +25,7 @@ export interface TestRun {
   jobs: number;
   ms: number;
   setupError?: string;
+  noTests?: boolean;
 }
 
 const freshSim = (prg: string, device: string, logFile = true) => new Session(prg, { deviceId: device, logFile }).sim;
@@ -89,7 +90,7 @@ async function runAll(prg: string, device: string, build: TestRun["build"], o: {
   try {
     names = listTests(prg, device);
   } catch (e) {
-    return notRun(t0, (e as Error).message, build, prg);
+    return { ...notRun(t0, (e as Error).message, build, prg), noTests: e instanceof NoTestsError };
   }
   const re = o.filter ? new RegExp(o.filter) : null;
   const todo = names.map((name, index) => ({ name, index })).filter((t) => !re || re.test(t.name));

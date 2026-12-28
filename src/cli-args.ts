@@ -85,6 +85,8 @@ const USES: Record<string, Use> = {
   "replay": { flags: ["voice", "app", "compare", "from", "build", "release", "at", "draws", "json", "quiet", "full", "device"], only: true },
   "test": { flags: ["filter", "jobs", "device", "prg", "typecheck", "no-log-file"], words: 1 },
   "lint": { flags: ["ciq", "device", "stack-report", "perf-baseline", "write-perf-baseline"], words: 1 },
+  "eval": { flags: ["device", "for", "out", "typecheck", "json"], only: true },
+  "check": { flags: ["device", "secs", "jobs", "full", "spec", "json"], only: true, words: 1 },
   "docs": { flags: ["device", "full", "json"], only: true },
   "has": { flags: ["app", "device", "ciq"] },
   "verify": { flags: [...LAUNCH, "build", "release", "device", "secs", "depth", "walk", "spec", "actions", "saves", "full-pool", "jobs", "out"], words: 1 },

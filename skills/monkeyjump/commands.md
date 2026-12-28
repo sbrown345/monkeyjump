@@ -25,6 +25,8 @@ mj perf Trail "wait 2s"
 - `mj help replay`  Replay a web report or voice recording and run steps there
 - `mj help test`  Build and run each (:test) function in a fresh simulator
 - `mj help lint`  Check for watch-only problems
+- `mj help check`  Build, lint, launch and test an app in one go
+- `mj help eval`  Run a few lines of Monkey C and print the answer
 - `mj help docs`  Look up an API or topic in Garmin's docs and mj's findings
 - `mj help has`  Check an API against the SDK, watch and mj
 - `mj help verify`  Search for crashes and broken invariants

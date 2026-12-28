@@ -266,6 +266,28 @@ MJ_NO_UPDATE_CHECK=1 turns that off. A copy of mj inside another repository need
     examples: ["mj lint Trail --stack-report"],
     related: ["has", "perf"],
   },
+  "check": {
+    group: "Check", summary: "Build, lint, launch and test an app in one go",
+    usage: "mj check [dir] [--full] [--spec FILE] [--secs N] [--jobs N] [--device ID] [--json]",
+    details: `Builds the debug build, lints it, runs it for 5 s of watch time without input (--secs)
+and runs its (:test) functions. --full also searches input orders for crashes (mj verify,
+with your rules from --spec), builds the release, and compares the speeds in perf.json
+with their baselines. "none" is a step with nothing to check, such as no tests or no
+baseline. Exit 1 when a step fails. Warnings are listed and don't fail it.`,
+    examples: ["mj check", "mj check Trail --full"],
+    related: ["build", "lint", "test", "verify"],
+  },
+  "eval": {
+    group: "Reference", summary: "Run a few lines of Monkey C and print the answer",
+    usage: "mj eval '<Monkey C>' | - [--out shot.png] [--for 2s] [--typecheck 0-3] [--device ID] [--json]",
+    details: `An expression prints its value. Statements print what they return. Both print what the
+code took on the watch. Functions and classes can come first, imports and permissions
+are added for you, and dc is the screen: --out saves what was drawn. - reads the code
+from standard input. --for keeps the app open longer, for timers and callbacks.
+Exit 1 when it doesn't compile, 2 when it crashes, 4 for an API mj lacks.`,
+    examples: [`mj eval '"a,b".split(",", null)'`, `mj eval 'dc.fillCircle(200, 200, 50);' --out circle.png`],
+    related: ["docs", "has"],
+  },
   "docs": {
     group: "Reference", summary: "Look up an API or topic in Garmin's docs and mj's findings",
     usage: "mj docs <API | words | Guide/Page[#section]> [--device ID] [--full] [--json]",

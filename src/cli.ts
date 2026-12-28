@@ -321,7 +321,7 @@ async function testBuild(target: string, device: string, wanted: boolean, tryDev
   return undefined;
 }
 
-const APP_COMMANDS = new Set(["verify", "build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web", "serve"]);
+const APP_COMMANDS = new Set(["verify", "check", "build", "run", "shot", "record", "perf", "prof", "lint", "disasm", "test", "diff", "web", "serve"]);
 const RUNS_A_PRG = new Set(["verify", "run", "shot", "record", "perf", "prof", "lint", "disasm", "diff", "web"]);
 
 const DEMO_FLAGS = new Set(["demo", "build", "release", "device", "for", "seed", "state", "ciq", "web", "mic", "name", "garmin-fonts", "json", "quiet", "full", "budget", "timeline"]);
@@ -1030,6 +1030,27 @@ async function main() {
       const page = docsFor(pos.join(" "), { device, cwd: process.cwd() });
       console.log(json ? JSON.stringify(page, null, 2) : formatDocs(page, !!flags.full));
       if (page.kind === "search" && !page.apis.length && !page.ours.length && !page.garmin.length) process.exitCode = 2;
+      return;
+    }
+    case "eval": {
+      const source = pos.length === 1 && pos[0] === "-" ? await Bun.stdin.text() : pos.join(" ");
+      if (!source.trim()) throw usage();
+      const forMs = flags.for === undefined ? undefined : parseDuration(String(flags.for));
+      if (forMs !== undefined && !(forMs > 0)) throw new Error(`--for takes a watch duration, such as 2s (got ${flags.for})`);
+      const { evaluate, formatEval } = await import("./tools/eval.ts");
+      const r = await evaluate(source, { device, forMs, out: flags.out as string | undefined, typecheck: typecheckFlag(flags.typecheck) });
+      if (json) console.log(JSON.stringify({ ...r, ...(r.errors.length ? failure("BUILD_FAILED", r.errors[0]!.message) : r.crash ? failure("APP_CRASH", r.crash) : {}) }, null, 2));
+      else if (r.errors.length) for (const e of r.errors) console.log(errorLine(e));
+      else console.log(formatEval(r, device));
+      process.exitCode = r.exitCode;
+      return;
+    }
+    case "check": {
+      const { check, formatCheck } = await import("./tools/check.ts");
+      const count = (name: string) => (flags[name] === undefined ? undefined : wholeFlag(name, flags[name], 1));
+      const r = await check(pos[0] ?? ".", { device, secs: count("secs"), jobs: count("jobs"), full: !!flags.full, spec: flags.spec === undefined ? undefined : String(flags.spec) });
+      console.log(json ? JSON.stringify(r, null, 2) : formatCheck(r, false));
+      process.exitCode = r.ok ? 0 : 1;
       return;
     }
     case "disasm": {

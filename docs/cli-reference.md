@@ -398,6 +398,46 @@ Examples
 See also: mj help has, mj help perf
 ```
 
+## check
+
+```text
+mj check - Build, lint, launch and test an app in one go
+
+Usage: mj check [dir] [--full] [--spec FILE] [--secs N] [--jobs N] [--device ID] [--json]
+
+Builds the debug build, lints it, runs it for 5 s of watch time without input (--secs)
+and runs its (:test) functions. --full also searches input orders for crashes (mj verify,
+with your rules from --spec), builds the release, and compares the speeds in perf.json
+with their baselines. "none" is a step with nothing to check, such as no tests or no
+baseline. Exit 1 when a step fails. Warnings are listed and don't fail it.
+
+Examples
+  mj check
+  mj check Trail --full
+
+See also: mj help build, mj help lint, mj help test, mj help verify
+```
+
+## eval
+
+```text
+mj eval - Run a few lines of Monkey C and print the answer
+
+Usage: mj eval '<Monkey C>' | - [--out shot.png] [--for 2s] [--typecheck 0-3] [--device ID] [--json]
+
+An expression prints its value. Statements print what they return. Both print what the
+code took on the watch. Functions and classes can come first, imports and permissions
+are added for you, and dc is the screen: --out saves what was drawn. - reads the code
+from standard input. --for keeps the app open longer, for timers and callbacks.
+Exit 1 when it doesn't compile, 2 when it crashes, 4 for an API mj lacks.
+
+Examples
+  mj eval '"a,b".split(",", null)'
+  mj eval 'dc.fillCircle(200, 200, 50);' --out circle.png
+
+See also: mj help docs, mj help has
+```
+
 ## docs
 
 ```text

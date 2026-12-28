@@ -369,7 +369,7 @@ function list(items: string[], total: number): string {
 
 // Monkey C-ish text for a value. depth is how many levels of object and
 // module fields to show; arrays and dictionaries don't use it up.
-export function render(vm: VM | null, v: Value, depth = 1): string {
+export function render(vm: VM | null, v: Value, depth = 1, inside: Value[] = []): string {
   if (v === null) return "null";
   if (typeof v === "number" || typeof v === "boolean") return String(v);
   if (isStr(v)) return JSON.stringify(String(v));
@@ -378,11 +378,13 @@ export function render(vm: VM | null, v: Value, depth = 1): string {
   if (v instanceof MLong) return `${v.v}l`;
   if (v instanceof MChar) return `'${String.fromCodePoint(v.c)}'`;
   if (v instanceof MSym) return `:${v.name}`;
-  if (Array.isArray(v)) return `[${list(v.slice(0, ITEMS).map((x) => render(vm, x, depth)), v.length)}]`;
+  if (typeof v === "object" && inside.includes(v)) return Array.isArray(v) ? "[…]" : "{…}";
+  const deeper = [...inside, v];
+  if (Array.isArray(v)) return `[${list(v.slice(0, ITEMS).map((x) => render(vm, x, depth, deeper)), v.length)}]`;
   if (v instanceof Uint8Array) return `[${list([...v.slice(0, ITEMS)].map(String), v.length)}]b`;
   if (v instanceof MDict) {
     const es = v.entries();
-    return `{${list(es.slice(0, ITEMS).map(([k, x]) => `${render(vm, k, 0)}=>${render(vm, x, depth)}`), es.length)}}`;
+    return `{${list(es.slice(0, ITEMS).map(([k, x]) => `${render(vm, k, 0, deeper)}=>${render(vm, x, depth, deeper)}`), es.length)}}`;
   }
   if (v instanceof MMethod) return `method(:${v.fn.name})`;
   if (v instanceof StoredObject) return v.image ? `${v.className}{${v.image.canvas.w}x${v.image.canvas.h}}` : `${v.className}{}`;
@@ -393,13 +395,13 @@ export function render(vm: VM | null, v: Value, depth = 1): string {
     // A native object (KeyEvent, Timer...) shows its plain state: key=4.
     const nat = v.nat?.constructor === Object ? Object.entries(v.nat).filter(([, x]) => ["number", "boolean", "string"].includes(typeof x)) : [];
     if (depth <= 0) return v.f.size || nat.length ? `${v.cls.name}{…}` : `${v.cls.name}{}`;
-    const fields = [...v.f].map(([k, x]) => `${name(k)}=${render(vm, x, depth - 1)}`);
+    const fields = [...v.f].map(([k, x]) => `${name(k)}=${render(vm, x, depth - 1, deeper)}`);
     return `${v.cls.name}{${[...fields, ...nat.map(([k, x]) => `${k}=${JSON.stringify(x)}`)].join(", ")}}`;
   }
   if (v instanceof MModule) {
     if (depth <= 0) return `module ${v.name}`;
     const vars = [...v.members].filter(([, x]) => !isFn(x) && !(x instanceof MClass) && !(x instanceof MModule));
-    return `module ${v.name}{${vars.map(([k, x]) => `${name(k)}=${render(vm, x as Value, depth - 1)}`).join(", ")}}`;
+    return `module ${v.name}{${vars.map(([k, x]) => `${name(k)}=${render(vm, x as Value, depth - 1, deeper)}`).join(", ")}}`;
   }
   return String(v);
 }

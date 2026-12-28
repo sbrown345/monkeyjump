@@ -76,7 +76,7 @@ export function enrichPrg(prg: Prg, prgPath: string | null, deviceId: string, bu
   if (dbg && existsSync(dbg)) {
     const xml = readFileSync(dbg, "utf8");
     for (const [id, name] of readSymbolTable(xml)) add(id, name);
-    if (prg.lines.length === 0) prg.lines = readLines(xml, prg);
+    if (prg.lines.length === 0 || prg.lines.some((l) => /^\?\d+$/.test(l.file))) prg.lines = readLines(xml, prg);
     prg.locals = readLocals(xml, prg);
   }
   for (const [id, name] of bundled ?? apiSymbols(deviceId)) add(id, name);

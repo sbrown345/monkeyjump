@@ -115,7 +115,7 @@ function registered(vm: VM, scope: string, member: string): RuntimeFact {
   return { kind: "constant", owner: scope };
 }
 
-const MODULE_PERMISSION: Record<string, string> = {
+export const MODULE_PERMISSION: Record<string, string> = {
   "Toybox.Sensor": "Sensor",
   "Toybox.SensorHistory": "SensorHistory",
   "Toybox.Position": "Positioning",

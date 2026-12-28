@@ -13,6 +13,8 @@ export interface TestResult {
   log: string[];
 }
 
+export class NoTestsError extends Error {}
+
 // The compiler generates a harness (UnitTests.mcgen): getTestObject()
 // returns a RunNoEvil with getNumberOfTests(), getTestName(i) and runTest(i).
 function harness(sim: Simulator): Value {
@@ -20,7 +22,7 @@ function harness(sim: Simulator): Value {
   if (!sim.startForTests()) return null;
   const id = vm.idOf("getTestObject");
   const fn = id >= 0 ? vm.globals.members.get(id) : undefined;
-  if (!fn || typeof fn !== "object" || !("pc" in fn)) throw new Error("no getTestObject(): build the project with --unit-test (mj test does) and add (:test) functions");
+  if (!fn || typeof fn !== "object" || !("pc" in fn)) throw new NoTestsError("no getTestObject(): build the project with --unit-test (mj test does) and add (:test) functions");
   return sim.callback("getTestObject", () => vm.call(fn as Parameters<typeof vm.call>[0], vm.globals, []));
 }
 

@@ -14,6 +14,7 @@ mj is code that people correct, not a fixed reference. If the watch or Garmin's 
 Before you use an API or design a screen, look it up with `mj docs`. It answers from the installed SDK and mj's own findings in under a second, so don't guess or search the web:
 
 - `mj docs Dc.drawBitmap2` prints Garmin's description, what the call costs on the watch, and what we found that Garmin doesn't say.
+- `mj eval '"a,b".split(",", null)'` runs a few lines without an app, and prints the answer and what they take on the watch. Use it to settle what a call returns or whether it compiles. [More](https://github.com/sbrown345/monkeyjump/blob/main/docs/commands.md#try-a-few-lines-mj-eval).
 - `mj docs partial update` searches mj's pages, Garmin's guides and the Markdown notes in the repository you are in. `mj docs Core_Topics/Glances` prints a whole guide.
 
 - Start with `User_Experience_Guidelines/` for the app type. For watch faces, read `User_Experience_Guidelines/Watch_Faces.html` and the AMOLED advice in `Connect_IQ_FAQ/` for AMOLED watches.
@@ -41,6 +42,7 @@ If `mj doctor` reports a missing system font or other gap on the user's watch, t
 - **A copy of a demo:** `mj new <dir> --from firebridge [--name "Ice Bridge"]` copies a demo out of monkeyjump under a new name, with new app IDs. Pick one from [examples.md](examples.md). An unknown name lists them all.
 - **An existing app:** run mj in its folder. It builds and runs for the manifest's watch (the fenix 9 Pro if listed, else the first) and prints which. `--device ID` picks another installed watch; add `--try` on `mj build` to test an installed watch that isn't in `manifest.xml` yet. If a watch isn't downloaded, `mj similar ID` names the nearest installed one. If an app has one build only, split it before you optimise it or push it ([release-build.md](release-build.md)), not for other edits.
 - **Another watch:** its screen, buttons, fonts (TTF or `.cft`), memory and APIs are its own (`mj profile --device ID` prints them and its timing tier). The fenix 7X has its own measured timings and tight limits: read [fenix7x.md](fenix7x.md) before designing for it. Timings without a measured profile borrow the fenix 9 Pro's costs (scaled by WristBench on CPU/memory/I/O where outside benchmark noise), labelled as borrowed: compare them, don't quote them as that watch's speed.
+- **Is it all right?** `mj check` builds, lints, launches and tests the app in a few seconds, and exits 1 if anything failed. `--full` adds the release build, `mj verify` and the perf suite. It presses nothing without `--full`, so still play what you changed.
 - **Onto the user's watch:** build the release (`mj build . --release`), plug the watch in, and `mj device push bin/release/<App>.prg` ([watch.md](watch.md)). The app appears in the watch's app list after the user unplugs it.
 
 ## The loop
