@@ -22,24 +22,25 @@ const LIGHT_TESTS: LightTest[] = [
 const LIGHT_REST_MS = 15_000;
 
 const FIRST_LADDER = 2;
-const WORK_MS = [250, 500, 1000, 2000, 3000, 4000];
+const WORK_MS = [500, 2000, 4000];
 const PLAIN_PASSES = [11000, 12000, 13000, 14000, 15000, 15500, 16000, 16500, 17000, 17500, 18000, 18500, 19000, 20000, 22000, 24000];
-const CALL_PASSES = [2000, 4000, 6000, 8000, 9000, 10000, 11000, 12000, 13000];
-const TIMED = {
-  draw: "mDc.fillCircle(100, 100, 100);",
-  hash: "mHash.update(mBytes);",
-  cipher: "mCipher.encrypt(mBytes);",
-  join: "mOut = []b; mOut.addAll(mBig); mOut.addAll(mBig); mOut.addAll(mBig); mOut.addAll(mBig);",
-  text: "mOut = StringUtil.convertEncodedString(mBig, mToBase64);",
+const CALL_PASSES = [4000, 9000, 13000];
+interface Timed { run: string; most: number }
+const TIMED: Record<string, Timed> = {
+  draw: { run: "mDc.fillCircle(100, 100, 100);", most: 8000 },
+  hash: { run: "mHash.update(mBytes);", most: 8000 },
+  cipher: { run: "mCipher.encrypt(mBytes);", most: 8000 },
+  join: { run: "mOut = []b; mOut.addAll(mBig); mOut.addAll(mBig); mOut.addAll(mBig); mOut.addAll(mBig);", most: 4000 },
+  text: { run: "mOut = StringUtil.convertEncodedString(mBig, mToBase64);", most: 4000 },
 };
 interface Ladder { name: string; sizes: number[]; run: string }
-const LADDERS: Ladder[] = [
-  { name: "plain", sizes: PLAIN_PASSES, run: "mPasses = n; plain(n);" },
-  { name: "call", sizes: CALL_PASSES, run: "mPasses = n; calls(n);" },
+const STAYS_OPEN: Ladder[] = [
   ...Object.keys(TIMED).map((name) => ({ name, sizes: WORK_MS, run: `${name}(n);` })),
-  { name: "hashThenPlain", sizes: PLAIN_PASSES, run: "hash(1000); plain(n);" },
+  { name: "call", sizes: CALL_PASSES, run: "mPasses = n; calls(n);" },
 ];
-const EXIT = FIRST_LADDER + LADDERS.length, LIGHT = EXIT + 1, OVER = LIGHT + 1;
+const CLOSES: Ladder = { name: "plain", sizes: PLAIN_PASSES, run: "mPasses = n; plain(n);" };
+const LADDERS = [...STAYS_OPEN, CLOSES];
+const EXIT = FIRST_LADDER + STAYS_OPEN.length, LIGHT = EXIT + 2, OVER = LIGHT + 1;
 
 const FORMATS = ["%080.3f", "%080.3e", "%080.3g", "%70.60f", "%f", "%e", "%g"];
 const MOTION = [
@@ -88,11 +89,11 @@ class LimitsView extends WatchUi.View {
     function onHide() as Void { System.println("#L onHide t=" + System.getTimer()); leaving("onHide"); }
     function onShow() as Void {
         if (mTimer != null) { return; }
-        var place = get("placeLightLast", [0, 0, false, 0]);
+        var place = get("placeShortFirst", [0, 0, false, 0]);
         mStage = place[0]; mStep = place[1]; mLaunches = place[3] + 1;
         launched();
         if (place[2]) {
-            keep("closed", mStage - FIRST, mSizes[mStage - FIRST][mStep] + " closed");
+            keep("closed", ladderNow(), mSizes[ladderNow()][mStep] + " closed");
             nextStage();
         } else if (mLaunches > 3 && mStage < OVER) {
             System.println("#L gave up on stage=" + mStage + " step=" + mStep);
@@ -102,7 +103,8 @@ class LimitsView extends WatchUi.View {
         mTimer.start(method(:tick), ${TICK_MS}, true);
     }
     function launched() { System.println("#L launch fw=" + System.getDeviceSettings().firmwareVersion + " stage=" + mStage + " step=" + mStep + " t=" + System.getTimer()); }
-    function save(trying) { put("placeLightLast", [mStage, mStep, trying, mLaunches]); }
+    function ladderNow() { return mStage < EXIT ? mStage - FIRST : mStage - FIRST - 1; }
+    function save(trying) { put("placeShortFirst", [mStage, mStep, trying, mLaunches]); }
     function goTo(stage, step) { mStage = stage; mStep = step; mAt = 0; mLaunches = 0; save(false); }
     function keep(how, ladder, said) {
         System.println("#L work " + mNames[ladder] + " " + said);
@@ -126,8 +128,8 @@ class LimitsView extends WatchUi.View {
         var t = System.getTimer() - mAt;
         if (mStage == 0) { small(); nextStage(); }
         else if (mStage == 1) { motion(t); }
-        else if (mStage < EXIT) { if (t > 1500) { work(); } }
         else if (mStage == EXIT) { leave(); }
+        else if (mStage < LIGHT) { if (t > 500) { work(); } }
         else if (mStage == LIGHT) { light(t); }
         else { mTimer.stop(); remind(); remindOfExit(); System.println("#L done"); }
         WatchUi.requestUpdate();
@@ -158,7 +160,7 @@ ${FORMATS.map((f) => `        try { System.println("#L format ${f.replaceAll("%"
     function told(d) { return d == null ? "null" : d.x == null ? "x=null" : d.x.size() == 0 ? "x=[]" : d.x.size() + kind(d.x[0]) + "[" + d.x[0] + "," + d.y[0] + "," + d.z[0] + "]" + (d has :timestamp ? (d.timestamp == null || d.timestamp.size() == 0 ? " t=null" : " t=" + d.timestamp.size() + ":" + (d.timestamp[0] - System.getTimer())) : ""); }
     function onMotion(d) { System.println("#L heard " + (mStep - 1) + " t=" + System.getTimer()); System.println("#L motion " + (mStep - 1) + " acc " + told(d.accelerometerData) + " gyro " + told(d.gyroscopeData) + " mag " + told(d.magnetometerData)); }
     function motion(t) {
-        mSay = "sensors";
+        mSay = "wait about a minute\\nwhen it closes by itself\\nplug the watch in";
         if (t < mStep * ${MOTION_EACH_MS}) { return; }
         if (mStep > 0) { Sensor.unregisterSensorDataListener(); }
         if (mStep >= ${MOTION.length}) { nextStage(); return; }
@@ -205,15 +207,15 @@ ${FORMATS.map((f) => `        try { System.println("#L format ${f.replaceAll("%"
     }
     function work() {
         if (mBytes == null) { prepare(); }
-        var ladder = mStage - FIRST; var n = mSizes[ladder][mStep];
-        mSay = "watchdog " + mNames[ladder] + " " + n + "\\nif this closes, open it again";
+        var ladder = ladderNow(); var n = mSizes[ladder][mStep];
+        mSay = mStage < EXIT ? "wait about a minute\\nwhen it closes by itself\\nplug the watch in" : "closes by itself\\nopen it again for the rest";
         System.println("#L work " + mNames[ladder] + " " + n + " try");
         var timer = new Timer.Timer();
         mTimer.stop();
         timer.start(method(:step), 100, false);
     }
     function step() as Void {
-        var ladder = mStage - FIRST; var n = mSizes[ladder][mStep];
+        var ladder = ladderNow(); var n = mSizes[ladder][mStep];
         var t0 = System.getTimer();
         save(true);
         System.println("#W begin");
@@ -226,9 +228,9 @@ ${FORMATS.map((f) => `        try { System.println("#L format ${f.replaceAll("%"
     }
     function plain(n) { var a = 0; for (var i = 0; i < n; i++) { a = a + 1; } mSum = a; }
     function calls(n) { for (var i = 0; i < n; i++) { Math.sin(1.0); } }
-${Object.entries(TIMED).map(([name, run]) => `    function ${name}(ms) { var end = System.getTimer() + ms; mPasses = 0; while (System.getTimer() < end) { ${run} mPasses++; } }`).join("\n")}
+${Object.entries(TIMED).map(([name, { run, most }]) => `    function ${name}(ms) { var end = System.getTimer() + ms; mPasses = 0; while (mPasses < ${most} && System.getTimer() < end) { ${run} mPasses++; } }`).join("\n")}
 
-    function leaving(what) { if (mAfterExit != null) { mAfterExit += " " + what; put("exit", mAfterExit); } }
+    function leaving(what) { if (mAfterExit != null) { mAfterExit += " " + what; System.println("#L " + mAfterExit); put("exit", mAfterExit); } }
     function due() as Void { leaving("timer"); }
     function leave() {
         nextStage();
@@ -270,7 +272,7 @@ export const LIMITS_MINUTES = Math.ceil((LIGHT_MS + 120_000) / 60_000);
 
 interface LimitsRun { log: string; bytecodesPerPass: Map<string, number> }
 
-export const mjWorkWithoutWatchdog = (prg: string, device: string) => mjLimitsRun(prg, device, Infinity, { placeLightLast: [FIRST_LADDER, 0, false, 0] });
+export const mjWorkWithoutWatchdog = (prg: string, device: string) => mjLimitsRun(prg, device, Infinity, { placeShortFirst: [FIRST_LADDER, 0, false, 0] });
 
 export function mjLimitsRun(prg: string, device: string, watchdog = loadProfile(device).watchdogCount, storage?: Record<string, unknown>): LimitsRun {
   const lines: string[] = [], bytecodesPerPass = new Map<string, number>();
@@ -281,7 +283,7 @@ export function mjLimitsRun(prg: string, device: string, watchdog = loadProfile(
       lines.push(text);
       if (text === "#W begin") from = s.sim.vm.ops;
       const passed = /^#L work (\w+) \d+ ok ms=\d+ passes=(\d+)/.exec(text);
-      if (from && passed && passed[1] !== "hashThenPlain") bytecodesPerPass.set(passed[1]!, (s.sim.vm.ops - from) / Number(passed[2]));
+      if (from && passed) bytecodesPerPass.set(passed[1]!, (s.sim.vm.ops - from) / Number(passed[2]));
       if (passed) from = 0;
     };
     s.start();
@@ -315,7 +317,6 @@ function lightStory(lines: string[], name: string): string {
 }
 
 function bytecodesOf({ name, sizes }: Ladder, size: number, passes: number, perPass: Map<string, number>): number {
-  if (name === "hashThenPlain") return size * perPass.get("plain")! + passes * perPass.get("hash")!;
   return (sizes === WORK_MS ? passes : size) * perPass.get(name)!;
 }
 
@@ -332,10 +333,21 @@ function workStory(lines: string[], ladder: Ladder, perPass: Map<string, number>
   const about = (size: number, passes: number) => `about ${Math.round(bytecodesOf(ladder, size, passes, perPass) / 1000)}k bytecodes`;
   const ran = ok ? `ran ${ok.size} in ${ok.ms} ms, ${about(ok.size, ok.passes)}` : "ran none";
   if (closed) {
-    const passes = !ok ? NaN : sizes === WORK_MS ? (ok.passes * closed.size) / ok.size : ok.passes, known = ok || name === "plain" || name === "call";
+    const passes = !ok ? NaN : sizes === WORK_MS ? (ok.passes * closed.size) / ok.size : ok.passes, known = ok || sizes !== WORK_MS;
     return `${ran}; closed the app at ${closed.size}${known ? `, ${about(closed.size, passes)}` : ""}`;
   }
   return `${ran}; ${end.how === "ok" && end.size === sizes.at(-1) ? "never closed the app" : `unfinished after ${end.size}`}`;
+}
+
+function howItEnded(lines: string[]): string {
+  const opened = lines.filter((l) => l.startsWith("#L launch")).length, last = lines.findLastIndex((l) => l.startsWith("#L launch"));
+  const since = lines.slice(last), tried = since.findLastIndex((l) => / try$/.test(l)), times = `opened ${opened} time${opened === 1 ? "" : "s"}`;
+  const shortPart = lines.some((l) => l.startsWith("#L exit t=")) ? "The short part finished" : "The short part didn't finish";
+  if (lines.includes("#L done")) return `${times}. Everything finished: it said 'done'`;
+  if (since.some((l) => l.startsWith("#L exit t="))) return `${times}. ${shortPart} and the app closed itself, as planned. Open it again only for the plain loop and the backlight`;
+  if (tried >= 0 && !since.slice(tried).some((l) => /^#L (work \w+ \d+ (ok|threw)|onStop)/.test(l))) return `${times}. ${shortPart}. The last thing logged is the start of '${since[tried]!.slice(8, -4)}', so that closed the app, or the watch lost the lines after it: 'mj device logs MJLIMITS' lists its crashes. Open it again to carry on`;
+  if (since.some((l) => l.startsWith("#L onStop"))) return `${times}. ${shortPart}. Someone or the watch closed it early, without a crash. Open it again to carry on`;
+  return `${times}. ${shortPart}. The log stops while it was still running. Open it again to carry on`;
 }
 
 const isAnswer = (l: string) => /^#L (format|sort|resource|audio|motion|gave up|exit(?! t=))/.test(l);
@@ -346,11 +358,11 @@ export function limitsReport(watch: string, mj: string, bytecodesPerPass: Map<st
   const answers = w.filter(isAnswer), differ = [...answers.filter((l) => !m.includes(l)).map((l) => `  watch: ${l.slice(3)}`), ...m.filter((l) => isAnswer(l) && !w.includes(l)).map((l) => `  mj:    ${l.slice(3)}`)];
   const cost = (lines: string[]) => lines.find((l) => l.startsWith("#L cost"))?.slice(8) ?? "not run";
   return [
+    `The run: ${howItEnded(w)}`,
     "Attention.backlight:", ...LIGHT_TESTS.map((t) => sides(t.name, (lines) => lightStory(lines, t.name))),
     "The watchdog:", ...LADDERS.map((l) => sides(l.name, (lines) => workStory(lines, l, bytecodesPerPass))),
     `Answers: ${answers.filter((l) => m.includes(l)).length} of ${answers.length} the same${differ.length ? ". The others:" : ""}`, ...differ,
     `Milliseconds for 20 calls: watch ${cost(w)}, mj ${cost(m)}`,
-    ...(w.includes("#L done") ? [] : ["The run didn't finish: open MJ Limits again until it says 'done'"]),
     ...(w.some((l) => / closed$/.test(l)) ? ["`mj device logs MJLIMITS` shows the error behind each close"] : []),
   ].join("\n");
 }
