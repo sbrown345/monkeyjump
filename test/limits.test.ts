@@ -22,7 +22,7 @@ test("MJ Limits carries on after each watchdog trip, and its reader reads mj's o
   const report = limitsReport(log, log, perPass);
   expect(log).toContain("#L exit then onStop\n");
   expect(report).not.toContain("gave up");
-  expect(report).toContain("The run: opened 3 times. Everything finished");
+  expect(report).toContain("The run: opened 3 times. The short part finished. It got to 'done'");
   const lostUntilDone = `${log.slice(0, log.indexOf("#L work plain 12000 ok"))}${log.slice(log.lastIndexOf("#L launch"))}`;
   for (const name of ["plain"]) expect(rowOf(lostUntilDone, name)).toBe(rowOf(log, name));
 });
@@ -49,10 +49,25 @@ test("a stage that never gets anywhere is given up after a few launches, so the 
 }, 60_000);
 
 test("the log of one opening says how it ended", () => {
-  const first = log.slice(0, log.indexOf("#L launch", 10)), ended = (text: string) => limitsReport(text, log, perPass).split("\n")[0];
-  expect(first).toContain("#L exit then onStop");
+  const first = log.slice(0, log.indexOf("#L launch", 10)).replace(/ at=\d+/, " at=1000000000");
+  const crash = (time: string, error: string) => ({ time, error, app: "MJ Limits", file: "MJLIMITS", at: "", firmware: "" });
+  const ended = (text: string, ...crashes: ReturnType<typeof crash>[]) => limitsReport(text, log, perPass, crashes).split("\n")[0];
+  const inHash = first.slice(0, first.indexOf("#L work hash 2000 ok"));
   expect(ended(first)).toContain("opened 1 time. The short part finished and the app closed itself");
-  expect(ended(first.slice(0, first.indexOf("#L work hash 2000 ok")))).toContain("The short part didn't finish. The last thing logged is the start of 'hash 2000'");
+  expect(ended(first.slice(0, first.indexOf("#L exit then")))).toContain("what ran after System.exit() isn't known");
+  expect(ended(inHash, crash("2001-09-09T01:47:40Z", "Out Of Memory Error"))).toContain("It crashed during 'hash 2000': Out Of Memory Error");
+  expect(ended(inHash, crash("2001-09-08T00:00:00Z", "Watchdog Tripped Error"))).toContain("The log stops during 'hash 2000', with no crash");
   expect(ended(`${first.slice(0, first.indexOf("#L work hash 2000 try"))}#L onHide t=1\n#L onStop t=2`)).toContain("closed it early, without a crash");
-  expect(ended(first.slice(0, first.indexOf("#L listen 2")))).toContain("still running");
+  expect(ended(first.slice(0, first.indexOf("#L listen 2")))).toContain("The log stops between steps");
+  expect(ended(inHash.replace(/ at=\d+/, ""), crash("2001-09-09T01:47:40Z", "Out Of Memory Error"))).toContain("no start time to match a crash with");
+  expect(ended("")).toContain("hasn't been opened");
 });
+
+test("results an earlier version or run left in Storage don't get into a new one", () => {
+  const again = mjLimitsRun(prg, DEFAULT_DEVICE, undefined, { placeShortFirst: [11, 0, false, 0], closed0: "18500 closed", "closed-draw": "500 closed" }).log;
+  expect(again).toStartWith("#L launch");
+  expect(rowOf(again, "draw")).toMatch(/^ran 4000 .*never closed the app/);
+  expect(limitsReport(again, log, perPass)).toContain("The short part finished. It got to 'done'");
+  const quick = again.replace(/#L work draw 500 ok ms=\d+ passes=\d+/, "#L work draw 500 ok ms=500 passes=6000").replace(/#L work draw 2000 ok.*/, "#L work draw 2000 closed").replace(/#L work draw 4000.*\n/g, "");
+  expect(rowOf(quick, "draw")).toMatch(/closed the app at 2000, about 2[12]\dk bytecodes$/);
+}, 60_000);

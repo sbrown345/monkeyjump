@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { deviceRun } from "../device/mtp.ts";
+import { appCrashes, deviceRun } from "../device/mtp.ts";
 import { buildAsync } from "../build/build.ts";
 import { runInGarmin } from "../tools/diff.ts";
 import { CHUNK, describeCase, expectedLine, readCalibration, readUnsafe, readWatchCases, writeHunt, writeUnsafe, writeWatchBench, writeWatchCases } from "../tools/fuzzwatch.ts";
@@ -623,8 +623,9 @@ export const EXPERIMENTS: Experiment[] = [
       await pullLog(LIMITS_LOG, LOG_DIR, offline);
       const log = join(LOG_DIR, `${LIMITS_LOG}.TXT`);
       if (!existsSync(log)) return "no MJ Limits log yet";
+      const crashLogs = ["CIQ_LOG.BAK", "CIQ_LOG.YML", "CIQ_LOG.TXT"].map((f) => join(LOG_DIR, f)).filter((f) => existsSync(f)).map((f) => readFileSync(f, "utf8"));
       const { prg } = await buildDemo(device, writeLimitsApp(device), "MJLimits");
-      return `MJ Limits on ${device}:\n${limitsReport(readFileSync(log, "utf8"), mjLimitsRun(prg, device).log, mjWorkWithoutWatchdog(prg, device).bytecodesPerPass)}`;
+      return `MJ Limits on ${device}:\n${limitsReport(readFileSync(log, "utf8"), mjLimitsRun(prg, device).log, mjWorkWithoutWatchdog(prg, device).bytecodesPerPass, appCrashes(crashLogs))}`;
     },
   },
   {

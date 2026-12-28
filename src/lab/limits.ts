@@ -1,6 +1,7 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { manifest, ROOT } from "../probe/gen.ts";
+import type { AppCrash } from "../device/mtp.ts";
 import { Session } from "../session.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../sim/profile.ts";
 import { valueToJson } from "../sim/sim.ts";
@@ -54,7 +55,7 @@ const MOTION_EACH_MS = 3500;
 
 const lightRow = (t: LightTest) => `["${t.name}", ${t.askEveryMs}, ${t.offOnAtMs ?? -1}, ${AFTER_REFUSAL[t.then ?? "retryEverySecond"]}, ${t.most}]`;
 
-const source = () => `import Toybox.Application; import Toybox.Attention; import Toybox.Audio; import Toybox.Cryptography; import Toybox.Graphics; import Toybox.Lang; import Toybox.Math; import Toybox.Sensor; import Toybox.StringUtil; import Toybox.System; import Toybox.Timer; import Toybox.WatchUi;
+const source = () => `import Toybox.Application; import Toybox.Attention; import Toybox.Audio; import Toybox.Cryptography; import Toybox.Graphics; import Toybox.Lang; import Toybox.Math; import Toybox.Sensor; import Toybox.StringUtil; import Toybox.System; import Toybox.Time; import Toybox.Timer; import Toybox.WatchUi;
 
 class LimitsApp extends Application.AppBase {
     var mView;
@@ -91,6 +92,7 @@ class LimitsView extends WatchUi.View {
         if (mTimer != null) { return; }
         var place = get("placeShortFirst", [0, 0, false, 0]);
         mStage = place[0]; mStep = place[1]; mLaunches = place[3] + 1;
+        if (mStage >= OVER) { startOver(); }
         launched();
         if (place[2]) {
             keep("closed", ladderNow(), mSizes[ladderNow()][mStep] + " closed");
@@ -102,17 +104,17 @@ class LimitsView extends WatchUi.View {
         mTimer = new Timer.Timer();
         mTimer.start(method(:tick), ${TICK_MS}, true);
     }
-    function launched() { System.println("#L launch fw=" + System.getDeviceSettings().firmwareVersion + " stage=" + mStage + " step=" + mStep + " t=" + System.getTimer()); }
+    function launched() { System.println("#L launch fw=" + System.getDeviceSettings().firmwareVersion + " stage=" + mStage + " step=" + mStep + " t=" + System.getTimer() + " at=" + Time.now().value()); }
     function ladderNow() { return mStage < EXIT ? mStage - FIRST : mStage - FIRST - 1; }
     function save(trying) { put("placeShortFirst", [mStage, mStep, trying, mLaunches]); }
     function goTo(stage, step) { mStage = stage; mStep = step; mAt = 0; mLaunches = 0; save(false); }
     function keep(how, ladder, said) {
         System.println("#L work " + mNames[ladder] + " " + said);
-        put(how + ladder, said);
+        put(how + "-" + mNames[ladder], said);
     }
     function remind() {
         for (var i = 0; i < mNames.size(); i++) {
-            var ok = get("ok" + i, null); var closed = get("closed" + i, null);
+            var ok = get("ok-" + mNames[i], null); var closed = get("closed-" + mNames[i], null);
             if (ok != null) { System.println("#L work " + mNames[i] + " " + ok); }
             if (closed != null) { System.println("#L work " + mNames[i] + " " + closed); }
             var short = closed != null ? closed : ok != null ? ok : "not run";
@@ -121,7 +123,13 @@ class LimitsView extends WatchUi.View {
         }
     }
     function remindOfExit() { var exit = get("exit", null); if (exit != null) { System.println("#L " + exit); mFound += exit + "\\n"; } }
-    function again() { if (mStage >= OVER) { for (var i = 0; i < mNames.size(); i++) { Application.Storage.deleteValue("ok" + i); Application.Storage.deleteValue("closed" + i); } Application.Storage.deleteValue("exit"); mFound = ""; goTo(0, 0); launched(); mTimer.start(method(:tick), ${TICK_MS}, true); } }
+    function startOver() {
+        for (var i = 0; i < mNames.size(); i++) { Application.Storage.deleteValue("ok-" + mNames[i]); Application.Storage.deleteValue("closed-" + mNames[i]); }
+        Application.Storage.deleteValue("exit");
+        mFound = "";
+        goTo(0, 0);
+    }
+    function again() { if (mStage >= OVER) { startOver(); launched(); mTimer.start(method(:tick), ${TICK_MS}, true); } }
     function nextStage() { goTo(mStage + 1, 0); }
     function tick() as Void {
         if (mAt == 0) { mAt = System.getTimer(); }
@@ -331,36 +339,43 @@ function workStory(lines: string[], ladder: Ladder, perPass: Map<string, number>
   const about = (size: number, passes: number) => `about ${Math.round(bytecodesOf(ladder, size, passes, perPass) / 1000)}k bytecodes`;
   const ran = ok ? `ran ${ok.size} in ${ok.ms} ms, ${about(ok.size, ok.passes)}` : "ran none";
   if (closed) {
-    const passes = !ok ? NaN : sizes === WORK_MS ? (ok.passes * closed.size) / ok.size : ok.passes, known = ok || sizes !== WORK_MS;
+    const passes = !ok ? NaN : sizes === WORK_MS ? Math.min(TIMED[name]!.most, (ok.passes * closed.size) / ok.size) : ok.passes, known = ok || sizes !== WORK_MS;
     return `${ran}; closed the app at ${closed.size}${known ? `, ${about(closed.size, passes)}` : ""}`;
   }
   return `${ran}; ${end.how === "ok" && end.size === sizes.at(-1) ? "never closed the app" : `unfinished after ${end.size}`}`;
 }
 
-function howItEnded(lines: string[]): string {
+function howItEnded(lines: string[], crashes: AppCrash[]): string {
   const opened = lines.filter((l) => l.startsWith("#L launch")).length, last = lines.findLastIndex((l) => l.startsWith("#L launch"));
-  const since = lines.slice(last), tried = since.findLastIndex((l) => / try$/.test(l)), times = `opened ${opened} time${opened === 1 ? "" : "s"}`;
-  const shortPart = lines.some((l) => l.startsWith("#L exit t=")) ? "The short part finished" : "The short part didn't finish";
-  if (lines.includes("#L done")) return `${times}. Everything finished: it said 'done'`;
-  if (since.some((l) => l.startsWith("#L exit t="))) return `${times}. ${shortPart} and the app closed itself, as planned. Open it again only for the plain loop and the backlight`;
-  if (tried >= 0 && !since.slice(tried).some((l) => /^#L (work \w+ \d+ (ok|threw)|onStop)/.test(l))) return `${times}. ${shortPart}. The last thing logged is the start of '${since[tried]!.slice(8, -4)}', so that closed the app, or the watch lost the lines after it: 'mj device logs MJLIMITS' lists its crashes. Open it again to carry on`;
-  if (since.some((l) => l.startsWith("#L onStop"))) return `${times}. ${shortPart}. Someone or the watch closed it early, without a crash. Open it again to carry on`;
-  return `${times}. ${shortPart}. The log stops while it was still running. Open it again to carry on`;
+  if (!opened) return "nothing in the log: MJ Limits hasn't been opened";
+  const since = lines.slice(last), startedAt = Number(/ at=(\d+)/.exec(since[0]!)?.[1] ?? NaN) * 1000;
+  const crash = crashes.findLast((c) => c.file.toUpperCase() === LIMITS_LOG && Date.parse(c.time) >= startedAt);
+  const tried = since.findLastIndex((l) => / try$/.test(l)), stopped = since.some((l) => l.startsWith("#L onStop")), exited = (l: string) => /^#L exit then.* onStop/.test(l);
+  const during = tried >= 0 && !since.slice(tried).some((l) => /^#L work \w+ \d+ (ok|threw)/.test(l)) ? ` during '${since[tried]!.slice(8, -4)}'` : "";
+  const gaveUp = lines.filter((l) => l.startsWith("#L gave up")).length;
+  const start = `opened ${opened} time${opened === 1 ? "" : "s"}. The short part ${lines.some(exited) ? "finished" : "didn't finish"}${gaveUp ? `, and ${gaveUp} step${gaveUp === 1 ? " was" : "s were"} given up` : ""}`;
+  const carryOn = "Open it again to carry on";
+  if (crash) return `${start}. It crashed${during}: ${crash.error}, ${crash.time}. ${carryOn}`;
+  if (lines.includes("#L done")) return `${start}. It got to 'done'`;
+  if (since.some(exited)) return `${start} and the app closed itself, as planned. Open it again only for the plain loop and the backlight`;
+  if (since.some((l) => l.startsWith("#L exit t="))) return `${start}. The log stops as the app was closing itself, so what ran after System.exit() isn't known`;
+  if (stopped) return `${start}. Someone or the watch closed it early${during}, without a crash. ${carryOn}`;
+  return `${start}. The log stops${during || " between steps"}, ${startedAt ? "with no crash in the watch's crash log" : "and it has no start time to match a crash with: see the crashes below"}. ${carryOn}`;
 }
 
 const isAnswer = (l: string) => /^#L (format|sort|resource|audio|motion|gave up|exit(?! t=))/.test(l);
 
-export function limitsReport(watch: string, mj: string, bytecodesPerPass: Map<string, number>): string {
+export function limitsReport(watch: string, mj: string, bytecodesPerPass: Map<string, number>, crashes: AppCrash[] = []): string {
   const [w, m] = [lastRun(watch), lastRun(mj)];
   const sides = (name: string, story: (lines: string[]) => string) => `  ${name.padEnd(20)} watch: ${story(w)}\n${" ".repeat(23)}mj:    ${story(m)}`;
   const answers = w.filter(isAnswer), differ = [...answers.filter((l) => !m.includes(l)).map((l) => `  watch: ${l.slice(3)}`), ...m.filter((l) => isAnswer(l) && !w.includes(l)).map((l) => `  mj:    ${l.slice(3)}`)];
   const cost = (lines: string[]) => lines.find((l) => l.startsWith("#L cost"))?.slice(8) ?? "not run";
   return [
-    `The run: ${howItEnded(w)}`,
+    `The run: ${howItEnded(w, crashes)}`,
     "Attention.backlight:", ...LIGHT_TESTS.map((t) => sides(t.name, (lines) => lightStory(lines, t.name))),
     "The watchdog:", ...LADDERS.map((l) => sides(l.name, (lines) => workStory(lines, l, bytecodesPerPass))),
     `Answers: ${answers.filter((l) => m.includes(l)).length} of ${answers.length} the same${differ.length ? ". The others:" : ""}`, ...differ,
     `Milliseconds for 20 calls: watch ${cost(w)}, mj ${cost(m)}`,
-    ...(w.some((l) => / closed$/.test(l)) ? ["`mj device logs MJLIMITS` shows the error behind each close"] : []),
+    ...crashes.filter((c) => c.file.toUpperCase() === LIMITS_LOG).map((c) => `Crash in the watch's log: ${c.time} ${c.error}`),
   ].join("\n");
 }
