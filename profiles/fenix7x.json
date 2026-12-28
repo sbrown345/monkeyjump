@@ -601,14 +601,15 @@
       "note": "paletted source, per source pixel: 233x233 to full screen 748 µs (full colour 156x156: 713), 64x64 doubled 25 µs vs full colour; fenix7x probe 2026-12-25"
     },
     "Dc.texturedFill": {
-      "us": 0,
-      "perPixel": 0.0233,
+      "us": 36.99,
+      "perPixel": -0.0074,
+      "perTextureCopy": 59.41,
       "source": "watch",
       "note": "on top of the plain fill: 64x64 211 µs, 233x233 742 µs; fenix7x probe 2026-12-25"
     },
     "Dc.texturedFill.polygon": {
-      "us": 217.2,
-      "perPixel": 0.0501,
+      "us": 180.21,
+      "perPixel": 0.0292,
       "source": "watch",
       "note": "textured polygon over a textured rectangle's cost: 1152 px +280 µs, 4608 px +665 µs, 10368 px +976 µs over plain; fenix7x probe 2026-12-25"
     },
@@ -671,7 +672,7 @@
     },
     "Dc.texturedFill.offscreen": {
       "us": 0,
-      "perPixel": 0.0002,
+      "perPixel": 0.0089,
       "source": "watch",
       "note": "156x156 textured fill into a BufferedBitmap 1076 µs; fenix7x probe 2026-12-25"
     },
@@ -886,6 +887,33 @@
       "us": 62,
       "source": "estimate",
       "note": "as touch.tap: 36 zones added about 4 ms to such a frame and 144 zones 9 to 11"
+    },
+    "Dc.getTextDimensions": {
+      "us": 399.97,
+      "source": "watch",
+      "note": "fenix7x probe 2026-12-25"
+    },
+    "Graphics.getVectorFont": {
+      "us": 349.4,
+      "source": "watch",
+      "note": "fenix7x probe 2026-12-25"
+    },
+    "Graphics.fitTextToArea": {
+      "us": 8621.77,
+      "source": "watch",
+      "note": "fenix7x probe 2026-12-25"
+    },
+    "Math.IirFilter.tap": {
+      "us": 2.7,
+      "source": "watch",
+      "note": "math.iir3_64 961 µs over 320 taps; fenix7x probe 2026-12-25"
+    },
+    "Dc.drawText.number": {
+      "us": 229.61,
+      "perChar": 74.59,
+      "perGlyphPixel": 0.0829,
+      "source": "watch",
+      "note": "the four number fonts, by digits and the pixels they cover: 18 texts of 1 to 6 digits, off by 13% at most; fenix7x probe 2026-12-25"
     }
   },
   "limits": {

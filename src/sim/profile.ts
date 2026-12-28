@@ -32,6 +32,8 @@ export interface Cost {
   perChar?: number;
   perSpace?: number;
   perMissingChar?: number;
+  perGlyphPixel?: number;
+  perTextureCopy?: number;
   perByte?: number;
   perItem?: number;
   perItemSquared?: number;
@@ -44,7 +46,7 @@ export interface Cost {
 }
 
 export function formatCost(name: string, c: Cost): string {
-  const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perSpace ? `+${c.perSpace}/space` : "", c.perMissingChar ? `+${c.perMissingChar}/missing char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perItemSquared ? `+${c.perItemSquared}/item²` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
+  const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perSpace ? `+${c.perSpace}/space` : "", c.perMissingChar ? `+${c.perMissingChar}/missing char` : "", c.perGlyphPixel ? `+${c.perGlyphPixel}/glyph px` : "", c.perTextureCopy ? `+${c.perTextureCopy}/texture copy` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perItemSquared ? `+${c.perItemSquared}/item²` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
   return `${name.padEnd(30)} ${String(c.us).padStart(7)} ${extra.padEnd(14)} ${c.source.padEnd(8)} ${c.olderFirmware ? `[firmware ${c.olderFirmware}] ` : ""}${c.note ?? ""}`;
 }
 
@@ -83,7 +85,7 @@ export function costMeasured(p: Profile, key: string): boolean {
   return p.costsFrom === p.id && costBehind(p.costs, key)?.source === "watch";
 }
 
-export interface CostSizes { vertices?: number; pixels?: number; rows?: number; chars?: number; spaces?: number; missingChars?: number; bytes?: number; items?: number }
+export interface CostSizes { vertices?: number; pixels?: number; rows?: number; chars?: number; spaces?: number; missingChars?: number; glyphPixels?: number; textureCopies?: number; bytes?: number; items?: number }
 
 export function costOf(c: Cost, extra?: CostSizes): number {
   if (!extra) return c.curve ? c.us + curveAt(c.curve, 0) : c.us;
@@ -96,6 +98,8 @@ export function costOf(c: Cost, extra?: CostSizes): number {
   if (c.perChar && extra.chars) total += c.perChar * extra.chars;
   if (c.perSpace && extra.spaces) total += c.perSpace * extra.spaces;
   if (c.perMissingChar && extra.missingChars) total += c.perMissingChar * extra.missingChars;
+  if (c.perGlyphPixel && extra.glyphPixels) total += c.perGlyphPixel * extra.glyphPixels;
+  if (c.perTextureCopy && extra.textureCopies) total += c.perTextureCopy * extra.textureCopies;
   if (c.perByte && extra.bytes) total += c.perByte * extra.bytes;
   if (c.perItem && extra.items) total += c.perItem * extra.items;
   if (c.perItemSquared && extra.items) total += c.perItemSquared * extra.items ** 2;

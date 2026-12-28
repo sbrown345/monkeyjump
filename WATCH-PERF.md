@@ -246,6 +246,8 @@ The live numbers are the `Gpu.*` costs in `bun src/cli.ts profile`. `mj perf` sh
 | `FONT_NUMBER_THAI_HOT` | 535 | 2,609 |
 <!-- end generated -->
 
+mj charges number text by its digits and the pixels they cover, within 13% of 18 texts on both the fenix 9 Pro (firmware 8.26) and the fenix 7X (firmware 22.06). The same text costs less on the 7X: 923 to 1,393 for 6 digits. How long the GPU takes over big digits isn't measured.
+
 ## 8. Limits around a frame
 
 - The SDK lists 240,000 bytecodes per callback. [MJ Risk](docs/accuracy.md#what-the-probe-runs-found) put the watchdog between 195,000 and 260,000 on firmware 6.74, and MJ Limits between 234,000 and 241,000 on 8.26, for a plain loop.
@@ -465,7 +467,7 @@ Build 91171bce14 repeated every test in this section, and the results hold. Comp
 | 16 vertical bands | 5,233 |
 | One line per row | 84,000 |
 
-**Pattern fills:** a textured rectangle costs about the same as a plain one (1,270–1,740 full screen).
+**Pattern fills:** a textured rectangle costs about the same as a plain one (1,270–1,740 full screen). A fenix 7X (firmware 22.06) draws the texture copy by copy, at about 60 each, so the size of the texture decides the cost: over the full screen an 8 px texture takes 80,500, a 32 px one 5,900 and a 128 px one 1,600.
 
 **Drawing a pre-drawn background:**
 - A 233×233 default buffer scaled to the full screen costs 354.

@@ -38,6 +38,8 @@ Build with `--device fenix7x`, after adding `<iq:product id="fenix7x"/>` to `man
 - **App code takes about 1.4 times as long** as on the 9 Pro, and `drawBitmap` calls about 1.5 times. Polygon and rectangle calls cost about the same or slightly less.
 - **The screen has 36% of the 9 Pro's pixels**, but the GPU takes longer over each one, so scenes with many polygons still run slower.
 - **Avoid `drawScaledBitmap`**: 0.65 ms a call against 0.17 ms. Ship art at its drawn size.
+- **Fill with big textures only.** `setFill` with a `BitmapTexture` draws every copy by itself, at about 0.06 ms each: 80 ms to cover the screen with an 8 px texture, 1.6 ms with a 128 px one. The 9 Pro takes under 2 ms for either.
+- **`Graphics.fitTextToArea` takes 8.7 ms** for 43 characters, against 2.7 ms. Call it once and keep the result.
 - **mj's frame times:** over 240 random scenes the watch averaged 80.5 ms and mj 78.6 ms, with an average error of 5.0% a scene. `mj perf` prints which costs are estimates.
 
 ## One app for both watches

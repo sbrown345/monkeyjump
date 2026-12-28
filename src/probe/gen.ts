@@ -22,6 +22,24 @@ import { AA_COVERAGE_GRID, DOOMLIKE_PALETTE, LOOK_PAGES, AA_COVERAGE_PAGE, DITHE
 export const ROOT = join(import.meta.dir, "..", "..");
 export const TILE_GLYPHS = "ABCD";
 export const TILE_FONTS = [{ id: "Tiles8", file: "tiles8", px: 8 }, { id: "Tiles16", file: "tiles16", px: 16 }];
+export function writeTileFont(dir: string, f: { id: string; file: string; px: number }, glyphs: string) {
+  const n = glyphs.length, page = new Canvas(f.px * n, f.px, true);
+  for (let g = 0; g < n; g++) {
+    if (glyphs[g] === " ") continue;
+    for (let y = 0; y < f.px; y++)
+      for (let x = 0; x < f.px; x++) if (tileGlyphPixel(g, x, y, f.px)) page.px[y * page.w + g * f.px + x] = 0xffffffff;
+  }
+  writeFileSync(join(dir, `${f.file}.png`), page.toPNG());
+  const chars = [...glyphs].map((c, g) => `char id=${c.charCodeAt(0)} x=${g * f.px} y=0 width=${f.px} height=${f.px} xoffset=0 yoffset=0 xadvance=${f.px} page=0 chnl=15`);
+  writeFileSync(join(dir, `${f.file}.fnt`), [
+    `info face="${f.id}" size=${f.px} bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=0,0`,
+    `common lineHeight=${f.px} base=${f.px} scaleW=${page.w} scaleH=${f.px} pages=1 packed=0`,
+    `page id=0 file="${f.file}.png"`,
+    `chars count=${n}`,
+    ...chars,
+    "",
+  ].join("\n"));
+}
 const tileGlyphPixel = (glyph: number, x: number, y: number, px: number) =>
   [true, (x + y) % 2 === 0, x < px / 2 !== y < px / 2, x === 0 || y === 0][glyph]!;
 export const PROBE_DIR = join(ROOT, "probe");
@@ -1247,22 +1265,7 @@ ${TILE_FONTS.map((f) => `        <font id="${f.id}" filename="${f.file}.fnt" ant
 </resources>
 `,
   );
-  for (const f of TILE_FONTS) {
-    const n = TILE_GLYPHS.length, page = new Canvas(f.px * n, f.px, true);
-    for (let g = 0; g < n; g++)
-      for (let y = 0; y < f.px; y++)
-        for (let x = 0; x < f.px; x++) if (tileGlyphPixel(g, x, y, f.px)) page.px[y * page.w + g * f.px + x] = 0xffffffff;
-    writeFileSync(join(dir, "resources", `${f.file}.png`), page.toPNG());
-    const chars = [...TILE_GLYPHS].map((c, g) => `char id=${c.charCodeAt(0)} x=${g * f.px} y=0 width=${f.px} height=${f.px} xoffset=0 yoffset=0 xadvance=${f.px} page=0 chnl=15`);
-    writeFileSync(join(dir, "resources", `${f.file}.fnt`), [
-      `info face="${f.id}" size=${f.px} bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=0 aa=1 padding=0,0,0,0 spacing=0,0`,
-      `common lineHeight=${f.px} base=${f.px} scaleW=${page.w} scaleH=${f.px} pages=1 packed=0`,
-      `page id=0 file="${f.file}.png"`,
-      `chars count=${n}`,
-      ...chars,
-      "",
-    ].join("\n"));
-  }
+  for (const f of TILE_FONTS) writeTileFont(join(dir, "resources"), f, TILE_GLYPHS);
   const spr = new Canvas(32, 32, true);
   const sprA = new Canvas(32, 32, true);
   for (let y = 0; y < 32; y++)

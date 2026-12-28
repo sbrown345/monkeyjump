@@ -60,10 +60,10 @@ export function measureLoops(prg: string, names?: string[], device: string = DEF
   const { sim, view } = openProbe(prg, device);
   // Cheap snapshots (getTimer runs every pass): counters, not maps. Keep
   // only the first and the latest.
-  type Snap = { h: Float64Array; timers: number; natives: number; c: number; a: number; w: number; sw: number; am: number; px: number };
+  type Snap = { h: Float64Array; timers: number; natives: number; c: number; a: number; w: number; sw: number; am: number; px: number; glyphPx: number };
   let timers = 0, natives = 0;
   let snaps: Snap[] = [];
-  const snap = (): Snap => ({ h: sim.vm.opHist.slice(), timers, natives, c: sim.strConcats, a: sim.callArgs, w: sim.wideArith, sw: sim.scopeWalks, am: sim.appModuleGets, px: sim.pixelsDrawn });
+  const snap = (): Snap => ({ h: sim.vm.opHist.slice(), timers, natives, c: sim.strConcats, a: sim.callArgs, w: sim.wideArith, sw: sim.scopeWalks, am: sim.appModuleGets, px: sim.pixelsDrawn, glyphPx: sim.glyphPixelsDrawn });
   const orig = sim.afterNative.bind(sim);
   sim.afterNative = (fn, ...call) => {
     orig(fn, ...call);
@@ -99,7 +99,7 @@ export function measureLoops(prg: string, names?: string[], device: string = DEF
       classes[c] = (classes[c] ?? 0) + d / units;
     }
     const getTimer = (b.timers - a.timers) / units;
-    out.set(t.name, { classes, strConcat: (b.c - c0) / units, natives: (b.natives - a.natives) / units, getTimer, callArgs: (b.a - a.a) / units, wideArith: (b.w - a.w) / units, scopeWalks: (b.sw - a.sw) / units, appModuleGets: (b.am - a.am) / units, pixels: (b.px - a.px) / units, passes, opsPerPass: ops / passes });
+    out.set(t.name, { classes, strConcat: (b.c - c0) / units, natives: (b.natives - a.natives) / units, getTimer, callArgs: (b.a - a.a) / units, wideArith: (b.w - a.w) / units, scopeWalks: (b.sw - a.sw) / units, appModuleGets: (b.am - a.am) / units, pixels: (b.px - a.px) / units, glyphPixels: (b.glyphPx - a.glyphPx) / units, passes, opsPerPass: ops / passes });
   });
   return out;
 }

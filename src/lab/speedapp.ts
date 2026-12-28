@@ -14,6 +14,7 @@ export interface AppSpec {
   imageKb: readonly number[];
   partStarts: readonly number[];
   cellCount: number;
+  tileFonts: readonly string[];
   audio: { seconds: number } | null;
   scenePoolKb: number;
   dots: boolean;
@@ -34,7 +35,8 @@ ${s.audio ? "import Toybox.Audio;\n" : ""}import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
-${s.dots ? "import Toybox.Timer;\n" : ""}import Toybox.WatchUi;
+import Toybox.Timer;
+import Toybox.WatchUi;
 
 const BUILD = "${s.build}";
 const W = ${s.w};
@@ -52,6 +54,7 @@ const ART_LAYER = ${at("Layer0")};
 const ART_FRAMES = [${SPRITE_SIZES.map((z) => at(`S${z}f0`)).join(", ")}];
 const ART_SHEET = [${SPRITE_SIZES.map((z) => at(`Sheet${z}`)).join(", ")}];
 const WARM_FRAMES = 2;
+const LEAVE_MS = 10000;
 const WORDS = "MJ SPEED 0123456789 WATCH";
 const COLORS = [0xffaa00, 0x00aaff, 0xff5555, 0x55ff55, 0xffffff, 0xaa55ff];
 ${constants("K", KIND)}
@@ -314,6 +317,103 @@ class TextIng extends Ing {
     }
 }
 
+class IntoBufferIng extends Ing {
+    var mShape;
+    var mSize;
+    var mBuffer;
+    var mDc;
+    var mPts;
+    var mShown;
+    var mSide;
+    function initialize(g, view) {
+        Ing.initialize(g, view);
+        mShape = g[2];
+        mSize = g[3];
+        mSide = g[4];
+        mShown = (g[5] & F_STACK) != 0;
+        mBuffer = Graphics.createBufferedBitmap({ :width => mSide, :height => mSide }).get();
+        mDc = mBuffer.getDc();
+        mDc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
+        mDc.clear();
+        var c = mSide / 2;
+        mPts = [[c, c - mSize], [c + mSize, c], [c, c + mSize], [c - mSize, c]];
+    }
+    function draw(dc, f) {
+        var d = mDc;
+        var z = mSize;
+        var c = mSide / 2;
+        d.setColor(COLORS[f % COLORS.size()], Graphics.COLOR_TRANSPARENT);
+        if (mShape == 0) { for (var i = 0; i < mN; i++) { d.fillRectangle(i, i, z, z); } }
+        else if (mShape == 1) { for (var i = 0; i < mN; i++) { d.fillCircle(c, c, z); } }
+        else if (mShape == 2) { for (var i = 0; i < mN; i++) { d.fillPolygon(mPts); } }
+        else if (mShape == 3) { for (var i = 0; i < mN; i++) { d.drawLine(i, 0, i + z, z); } }
+        else {
+            var t = "Score 99".substring(0, z);
+            for (var i = 0; i < mN; i++) { d.drawText(0, i, Graphics.FONT_SMALL, t, Graphics.TEXT_JUSTIFY_LEFT); }
+        }
+        if (mShown) { dc.drawBitmap((W - mSide) / 2, (H - mSide) / 2, mBuffer); }
+    }
+}
+
+class DigitsIng extends Ing {
+    var mFont;
+    var mText;
+    function initialize(g, view) {
+        Ing.initialize(g, view);
+        mFont = [Graphics.FONT_NUMBER_MILD, Graphics.FONT_NUMBER_MEDIUM, Graphics.FONT_NUMBER_HOT, Graphics.FONT_NUMBER_THAI_HOT][g[2]];
+        mText = "123456".substring(0, g[3]);
+    }
+    function draw(dc, f) {
+        dc.setColor(mColor, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < mN; i++) { dc.drawText(W / 2, H * (i % 4 + 1) / 6, mFont, mText, Graphics.TEXT_JUSTIFY_CENTER); }
+    }
+}
+
+class SpacesIng extends Ing {
+    var mWhich;
+    var mFont;
+    var mText = "A";
+    function initialize(g, view) {
+        Ing.initialize(g, view);
+        mWhich = g[2];
+        for (var i = 0; i < g[3]; i++) { mText += " "; }
+        mText += "A";
+${s.tileFonts.map((id, i) => `        if (mWhich == ${i}) { mFont = WatchUi.loadResource(Rez.Fonts.${id}); }
+`).join("")}        if (mWhich > 1 && Graphics has :getVectorFont) { mFont = Graphics.getVectorFont({ :face => ["RobotoCondensedBold", "RobotoRegular", "Roboto", "NotoSans"], :size => 20 }); }
+        if (mFont == null) { throw new Lang.InvalidValueException("no font"); }
+    }
+    function draw(dc, f) {
+        dc.setColor(mColor, Graphics.COLOR_TRANSPARENT);
+        if (mWhich == 2) {
+            for (var i = 0; i < mN; i++) { dc.drawAngledText(W / 2, H / 2, mFont, mText, Graphics.TEXT_JUSTIFY_CENTER, 30 * i + f); }
+        } else if (mWhich == 3) {
+            for (var i = 0; i < mN; i++) { dc.drawRadialText(W / 2, H / 2, mFont, mText, Graphics.TEXT_JUSTIFY_CENTER, 90 * i + f, W * 2 / 5, Graphics.RADIAL_TEXT_DIRECTION_CLOCKWISE); }
+        } else {
+            for (var i = 0; i < mN; i++) { dc.drawText(W / 2, H * (i + 1) / 6, mFont, mText, Graphics.TEXT_JUSTIFY_CENTER); }
+        }
+    }
+}
+
+class TextureIng extends Ing {
+    var mSide;
+    var mTexture;
+    function initialize(g, view) {
+        Ing.initialize(g, view);
+        mSide = g[4];
+        var b = Graphics.createBufferedBitmap({ :width => g[3], :height => g[3] }).get();
+        var d = b.getDc();
+        d.setColor(0x2060a0, 0x000000);
+        d.clear();
+        d.fillRectangle(0, 0, g[3] / 2, g[3] / 2);
+        mTexture = new Graphics.BitmapTexture({ :bitmap => b });
+        place(view.mRng, mSide, mSide, false);
+    }
+    function draw(dc, f) {
+        dc.setFill(mTexture);
+        for (var i = 0; i < mN; i++) { dc.fillRectangle(mXs[i], mYs[i], mSide, mSide); }
+    }
+}
+
 class SetterIng extends Ing {
     var mWhich;
     function initialize(g, view) {
@@ -536,7 +636,9 @@ class SpeedView extends WatchUi.View {
     var mMusicT = 0;
 ${s.dots ? `    var mDotsTm;
     function openDots() as Void { Dots.show(null, new Lang.Method($, :speedAgain)); }
-` : ""}
+` : `    var mLeave;
+    function leave() as Void { System.exit(); }
+`}
     function initialize() {
         View.initialize();
         mT0 = System.getTimer();
@@ -552,7 +654,7 @@ ${s.dots ? `    var mDotsTm;
     }
     function start() {
         if (mPhase != DONE) { return; }
-        mAt = 0;
+${s.dots ? "" : "        mLeave.stop();\n"}        mAt = 0;
         mPart = -1;
         mPhase = BEGIN;
         announce();
@@ -636,7 +738,9 @@ ${s.audio ? `        var now = System.getTimer();
             mPhase = DONE;
 ${s.dots ? `            mDotsTm = new Timer.Timer();
             mDotsTm.start(method(:openDots), 500, false);
-` : ""}            return;
+` : `            mLeave = new Timer.Timer();
+            mLeave.start(method(:leave), LEAVE_MS, false);
+`}            return;
         }
         save(false);
         light();
@@ -717,6 +821,10 @@ ${s.dots ? "            Dots.flush();\n" : ""}            mCells = partCells(par
             else if (k == K_XFORM) { mIngs.add(new XformIng(g, self)); }
             else if (k == K_LAYERS) { mIngs.add(new LayersIng(g, self)); }
             else if (k == K_SETTER) { mIngs.add(new SetterIng(g, self)); }
+            else if (k == K_INTO_BUFFER) { mIngs.add(new IntoBufferIng(g, self)); }
+            else if (k == K_DIGITS) { mIngs.add(new DigitsIng(g, self)); }
+            else if (k == K_SPACES) { mIngs.add(new SpacesIng(g, self)); }
+            else if (k == K_TEXTURE) { mIngs.add(new TextureIng(g, self)); }
             else if (k == K_MAKE_BUFFER) { mIngs.add(new MakeBufferIng(g, self)); }
             else { mIngs.add(new TextIng(g, self)); }
         }
@@ -800,7 +908,7 @@ ${s.dots ? "            Dots.flush();\n" : ""}            mCells = partCells(par
         dc.clear();
         if (mPhase == DONE) {
             dc.drawText(W / 2, H * 2 / 5, Graphics.FONT_MEDIUM, "done", Graphics.TEXT_JUSTIFY_CENTER);
-            dc.drawText(W / 2, H * 3 / 5, Graphics.FONT_XTINY, "START runs it again", Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(W / 2, H * 3 / 5, Graphics.FONT_XTINY, ${s.dots ? '"START runs it again"' : '"closing, START runs it again"'}, Graphics.TEXT_JUSTIFY_CENTER);
             return;
         }
         if (mPhase == SETTLE) {

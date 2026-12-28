@@ -1,9 +1,11 @@
+import { apiHas, loadApi } from "../api/apimir.ts";
 import type { Profile } from "../sim/profile.ts";
 import { filmPixels } from "./film.ts";
 
 export const KIND = {
   work: 0, rect: 1, circle: 2, poly: 3, line: 4, text: 5, bitmap: 6, scaled: 7, xform: 8, layers: 9,
   radial: 10, angled: 11, vtext: 12, setter: 13, makeBuffer: 14,
+  intoBuffer: 15, digits: 16, spaces: 17, texture: 18,
 } as const;
 export type KindName = keyof typeof KIND;
 export const KIND_NAMES = Object.keys(KIND) as KindName[];
@@ -111,7 +113,11 @@ export function imagesOf(d: Ingredient): number[] {
 export interface SpeedCell { part: string; frames: number; draws: readonly Ingredient[] | { seed: number }; music: boolean; burst: boolean; stats: boolean; note: string }
 
 export interface PartNeeds { seconds: number; prgKb: number; poolKb: number; audio: boolean }
-interface PartContext { w: number; h: number; bpp: number; image(id: string): number }
+export const BUFFER_SHAPES = ["rect", "circle", "poly", "line", "text"] as const;
+export const SPACED_FONTS = ["tiles without a space", "tiles with a space", "angled", "radial", "vector"] as const;
+const NUMBER_FONTS = ["MILD", "MEDIUM", "HOT", "THAI_HOT"] as const;
+
+interface PartContext { w: number; h: number; bpp: number; vectorFonts: boolean; image(id: string): number }
 export interface SpeedPart {
   id: string;
   title: string;
@@ -136,6 +142,10 @@ const ing = {
   layers: (n: number, image: number, ...f: FlagName[]): Ingredient => [KIND.layers, n, image, 0, n, bits(f)],
   words: (kind: "radial" | "angled" | "vtext", n: number, size: number, chars: number): Ingredient => [KIND[kind], n, 0, size, chars, 0],
   setter: (n: number, which: "setStroke" | "setFill" | "setColor"): Ingredient => [KIND.setter, n, 0, ["setStroke", "setFill", "setColor"].indexOf(which), 0, 0],
+  intoBuffer: (n: number, shape: (typeof BUFFER_SHAPES)[number], size: number, side: number, ...f: FlagName[]): Ingredient => [KIND.intoBuffer, n, BUFFER_SHAPES.indexOf(shape), size, side, bits(f)],
+  digits: (n: number, font: (typeof NUMBER_FONTS)[number], digits: number): Ingredient => [KIND.digits, n, NUMBER_FONTS.indexOf(font), digits, 0, 0],
+  spaces: (n: number, font: (typeof SPACED_FONTS)[number], spaces: number): Ingredient => [KIND.spaces, n, SPACED_FONTS.indexOf(font), spaces, 0, 0],
+  texture: (n: number, tile: number, side: number): Ingredient => [KIND.texture, n, 0, tile, side, 0],
   makeBuffer: (n: number, w: number, h: number, depth: number): Ingredient => [KIND.makeBuffer, n, depth, w, h, 0],
 };
 
@@ -243,11 +253,25 @@ function layerCells(c: PartContext) {
 
 function callCells(c: PartContext) {
   const base = ing.work(BASE_WORK_MS);
-  const words = (["radial", "angled", "vtext"] as const).flatMap((k) => [[1, 20, 5], [4, 20, 5], [4, 20, 20], [4, 40, 5], [4, 40, 12]].map(([n, size, chars]) => sweep(`${k} ${size}px ${chars} chars x${n}`, [base, ing.words(k, n!, size!, chars!)])));
+  const words = (c.vectorFonts ? ["radial", "angled", "vtext"] as const : []).flatMap((k) => [[1, 20, 5], [4, 20, 5], [4, 20, 20], [4, 40, 5], [4, 40, 12]].map(([n, size, chars]) => sweep(`${k} ${size}px ${chars} chars x${n}`, [base, ing.words(k, n!, size!, chars!)])));
   const setters = (["setStroke", "setFill", "setColor"] as const).flatMap((s) => [100, 400].map((n) => sweep(`${s} x${n}`, [base, ing.setter(n, s)])));
   const sizes: [number, number][] = [[16, 16], [64, 64], [128, 128], [256, 128], [half(c.w), half(c.h)], [c.w, c.h]];
   const buffers = sizes.flatMap(([w, h]) => [0, 16, 8].filter((d) => d <= c.bpp).map((d) => sweep(`createBufferedBitmap ${w}x${h} ${d ? `${d}-bit` : "default"} x4`, [base, ing.makeBuffer(4, w, h, d)], { frames: HEAVY_FRAMES })));
   return [...words, ...setters, ...buffers];
+}
+
+function bufferCells(c: PartContext) {
+  const base = ing.work(BASE_WORK_MS), big = half(Math.min(c.w, c.h)), wide = Math.round(big * 0.85), radius = Math.round(big * 0.4);
+  const cell = (note: string, draw: Ingredient) => sweep(note, [base, draw]);
+  const into = ([["rect", wide], ["rect", 24], ["circle", radius], ["poly", radius], ["line", wide], ["text", 8]] as const).flatMap(([shape, size]) => [
+    ...[2, 10].map((n) => cell(`${shape} ${size} into a ${big} px buffer x${n}`, ing.intoBuffer(n, shape, size, big))),
+    cell(`${shape} ${size} into a ${big} px buffer x10, then drawn`, ing.intoBuffer(10, shape, size, big, "stack")),
+  ]);
+  const small = ([["rect", 24], ["text", 2]] as const).map(([shape, size]) => cell(`${shape} ${size} into a 64 px buffer x10`, ing.intoBuffer(10, shape, size, 64)));
+  const digits = NUMBER_FONTS.flatMap((font) => ([[1, 6], [4, 6], [12, 6], [4, 2]] as const).map(([n, chars]) => cell(`${chars} digits in NUMBER_${font} x${n}`, ing.digits(n, font, chars))));
+  const spaces = SPACED_FONTS.filter((_, i) => c.vectorFonts || i < 2).flatMap((font) => [0, 20].map((n) => cell(`2 letters and ${n} spaces, ${font} x4`, ing.spaces(4, font, n))));
+  const textures = ([[1, 8, c.w], [1, 64, c.w], [8, 8, 64]] as const).map(([n, tile, side]) => cell(`${tile} px texture over ${side} px x${n}`, ing.texture(n, tile, side)));
+  return [...into, ...small, ...digits, ...spaces, ...textures];
 }
 
 const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
@@ -270,6 +294,7 @@ export const PARTS: readonly SpeedPart[] = [
     id: "music", title: "Random scenes and the presentation sweep with music playing", needs: { seconds: 150, prgKb: 5000, poolKb: 3000, audio: true },
     cells: (c) => [...SCENE_SEEDS.music.map((s) => scene(s, { music: true })), ...range(0, MUSIC_REPEATS).map((i) => scene(SCENE_SEEDS.first[i * 5]!, { music: true })), ...presentCells(c, true)],
   },
+  { id: "buffers", title: "Shapes and text drawn into a buffer, number fonts, spaces in text, small textures", needs: { seconds: 60, prgKb: 0, poolKb: 350, audio: false }, cells: bufferCells },
 ];
 
 // Scenes without half-size bitmaps, so that the loads part draws its own for the first time.
@@ -277,15 +302,16 @@ export const REFERENCE_SEEDS = [3, 12, 184] as const;
 export const REFERENCE = "reference";
 const REFERENCE_EVERY_FRAMES = 1300;
 
-export function schedule({ width: w, height: h, bpp }: Pick<Profile, "width" | "height" | "bpp">, images: readonly SpeedImage[], parts: readonly SpeedPart[]): SpeedCell[][] {
+export function schedule({ width: w, height: h, bpp, ciqVersion }: Pick<Profile, "width" | "height" | "bpp" | "ciqVersion">, images: readonly SpeedImage[], parts: readonly SpeedPart[]): SpeedCell[][] {
   const image = (id: string) => {
     const i = images.findIndex((x) => x.id === id);
     if (i < 0) throw new Error(`MJ Speed has no image ${id}`);
     return i;
   };
+  const vectorFonts = apiHas(loadApi(), "Toybox.Graphics", "getVectorFont", ciqVersion);
   const references = (music: boolean) => REFERENCE_SEEDS.map((s, i) => ({ ...scene(s, { music, stats: i === 0 }), note: `reference ${i + 1}`, part: REFERENCE }));
   let framesSince = Infinity;
-  const out = parts.map((p) => p.cells({ w, h, bpp, image }).flatMap((cell) => {
+  const out = parts.map((p) => p.cells({ w, h, bpp, vectorFonts, image }).flatMap((cell) => {
     const due = framesSince >= REFERENCE_EVERY_FRAMES;
     framesSince = (due ? 0 : framesSince) + cell.frames;
     return [...(due ? references(cell.music) : []), { ...cell, part: p.id }];

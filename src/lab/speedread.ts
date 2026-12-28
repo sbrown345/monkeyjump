@@ -3,7 +3,7 @@ import { loadProfile, type Profile } from "../sim/profile.ts";
 import type { SpeedPlan } from "./speed.ts";
 import { STORAGE } from "./speedapp.ts";
 import { Recorder, type Tape } from "./speedtape.ts";
-import { FLAG, imagesOf, KIND, KIND_NAMES, REFERENCE, type Ingredient, type SpeedImage } from "./speedparts.ts";
+import { BUFFER_SHAPES, FLAG, imagesOf, KIND, KIND_NAMES, REFERENCE, type Ingredient, type SpeedImage } from "./speedparts.ts";
 
 export interface Spread { median: number; p90: number; max: number }
 export interface SpeedRow { work: Spread & { sum: number }; gap: Spread & { sum: number }; frame: Spread; loadMs: number; firstDraws: number[]; hash: string }
@@ -216,6 +216,7 @@ const KIND_WORDS: Partial<Record<number, (d: Ingredient) => string>> = {
   [KIND.text]: (d) => `${d[1]} texts of ${d[4]}`,
   [KIND.rect]: (d) => `${d[1]} rectangles ${d[3]}x${d[4]}`,
   [KIND.circle]: (d) => `${d[1]} circles r${d[3]}`,
+  [KIND.intoBuffer]: (d) => `${d[1]} ${BUFFER_SHAPES[d[2]]} ${d[3]} into a ${d[4]} px buffer`,
 };
 export function describe(draws: readonly Ingredient[], images: readonly SpeedImage[]): string {
   return draws.map((d) => {
@@ -309,7 +310,7 @@ export function speedReport(plan: SpeedPlan, watch: SpeedLog, replay: Replay): {
     const mine = draws.filter((p) => p.part === part);
     if (!mine.length) continue;
     const rows = mine.sort((a, b) => Math.abs(b.ms.frame.watch - b.ms.frame.mj) - Math.abs(a.ms.frame.watch - a.ms.frame.mj));
-    out.push("", `${part}: ${mine.length} cells, mj off by ${f1(mean(mine.map((p) => Math.abs((100 * (p.ms.frame.mj - p.ms.frame.watch)) / p.ms.frame.watch))))}% a frame on average. Furthest off:`, ...rows.slice(0, 8).map((p) => `  ${gapText(p)}`));
+    out.push("", `${part}: ${mine.length} cells, mj off by ${f1(mean(mine.map((p) => Math.abs((100 * (p.ms.frame.mj - p.ms.frame.watch)) / p.ms.frame.watch))))}% a frame on average. ${plan.parts.length === 1 ? "All" : "Furthest off"}:`, ...rows.slice(0, plan.parts.length === 1 ? undefined : 8).map((p) => `  ${gapText(p)}`));
   }
   const prof = loadProfile(plan.device);
   const seenImages = new Set<number>();

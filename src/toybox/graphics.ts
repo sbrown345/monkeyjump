@@ -464,6 +464,16 @@ function textWork(st: DcState, text: string, glyphPixels: number) {
   return { chars, gpu: st.isScreen ? { key: "Gpu.glyph", pixels: glyphPixels, count: chars } : undefined };
 }
 
+const NUMBER_FONTS = [5, 6, 7, 8, 14, 15, 16, 17];
+const isNumberFont = (sim: Simulator, { spec }: Font) => NUMBER_FONTS.some((i) => sim.profile.fonts[i]?.file === spec.file && sim.profile.fonts[i]?.emPx === spec.emPx);
+
+function digitWork(sim: Simulator, st: DcState, text: string, glyphPixels: number) {
+  const work = textWork(st, text, glyphPixels), perPixel = sim.profile.costs["Gpu.glyph"]?.perPixel;
+  const mostTheProbeLoopsAllow = perPixel ? sim.cost("Dc.drawText.number", { chars: work.chars, glyphPixels }) / perPixel : glyphPixels;
+  if (work.gpu) work.gpu.pixels = Math.min(glyphPixels, mostTheProbeLoopsAllow);
+  return work;
+}
+
 function charsByCost(tiles: BitmapFontLike | null, text: string): CostSizes {
   const shown = [...text.replaceAll("\n", "")];
   if (tiles) {
@@ -494,6 +504,9 @@ const onScreenPrice = (st: DcState, b: BitmapNat) => (st.isScreen && b.kind === 
 
 const seeThrough = (paint: Paint) => (paint.tex ? paint.tex.bmp.hasAlpha && !paint.tex.bmp.quantCache(null).allOpaque : paint.color >>> 24 < 255);
 
+const copiesAcross = (clip0: number, clipEnd: number, start: number, end: number, offset: number, size: number) =>
+  Math.ceil((Math.min(clipEnd, end) - start + offset) / size) - Math.floor((Math.max(clip0, start) - start + offset) / size);
+
 // A shape costs the GPU its whole bounding box, not only the pixels it covers, and a texture is one more image over it.
 function shapeWork(st: DcState, name: string, box: Box, paint?: Paint): GpuDraw {
   const c = st.r.clip;
@@ -501,6 +514,7 @@ function shapeWork(st: DcState, name: string, box: Box, paint?: Paint): GpuDraw 
   const key = `Gpu.${GPU_SHAPE[name.slice(3)] ?? "rect"}`;
   return {
     key: st.r.aa && st.sim.profile.costs[key + ".aa"] ? key + ".aa" : key, pixels: w * rows, rows, count: 1,
+    ...(paint?.tex && w && rows ? { textureCopies: copiesAcross(c.x0, c.xEnd, box.x0, box.xEnd, paint.tex.ox, paint.tex.bmp.w) * copiesAcross(c.y0, c.yEnd, box.y0, box.yEnd, paint.tex.oy, paint.tex.bmp.h) } : {}),
     ...(paint?.tex && st.isScreen ? { image: { key: "Gpu.image.buffer", pixels: w * rows, sine: 0, bilinear: false } } : {}),
   };
 }
@@ -649,11 +663,12 @@ function turnUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: n
 
 function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: Paint | null,
   extra: Partial<Pick<DrawDetails, "vertices" | "source" | "destination" | "sourceRect" | "transform">>
-    & Pick<CostSizes, "chars" | "spaces" | "missingChars">
+    & Pick<CostSizes, "chars" | "spaces" | "missingChars" | "glyphPixels">
     & { extras?: string[]; area?: number; price?: string; gpu?: GpuDraw; offscreenUs?: number } = {}): number {
   const pixels = st.r.pixels - px0;
   if (!st.isScreen) sim.waitToChange(st.cv);
   sim.pixelsDrawn += pixels;
+  sim.glyphPixelsDrawn += extra.glyphPixels ?? 0;
   const { gpu } = extra;
   const shown = { pixels: st.isScreen ? 0 : pixels };
   let us = sim.cost(extra.price ?? name, { ...extra, ...shown });
@@ -675,7 +690,7 @@ function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: P
   if (st.r.aa && paint) us += sim.cost(sim.profile.costs[name + ".aa"] ? name + ".aa" : "Dc.aa", shown);
   for (const x of extra.extras ?? []) us += sim.cost(x, shown);
   if (paint?.tex) {
-    us += sim.cost("Dc.texturedFill", shown);
+    us += sim.cost("Dc.texturedFill", { ...shown, textureCopies: gpu?.textureCopies });
     if (paint.tex.buffered) us += sim.cost("Dc.bitmapSource", { pixels: paint.tex.bmp.w * paint.tex.bmp.h });
     if (name === "Dc.fillPolygon") us += sim.cost("Dc.texturedFill.polygon", shown);
     if (!st.isScreen) us += sim.cost("Dc.texturedFill.offscreen", { pixels });
@@ -1320,9 +1335,11 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
     }
   }
   const custom = font.isResource && !!sim.profile.costs["Dc.drawText.custom"];
-  let us = charge(sim, st, "Dc.drawText", px0, null, { ...textWork(st, text, st.r.pixels - px0 - bgPixels), ...charsByCost(custom && sim.profile.costs["Dc.drawText.custom"]!.perMissingChar ? font.cft : null, text), price: custom ? "Dc.drawText.custom" : undefined });
+  const digits = !custom && !!sim.profile.costs["Dc.drawText.number"] && isNumberFont(sim, font);
+  const glyphPixels = st.r.pixels - px0 - bgPixels;
+  let us = charge(sim, st, "Dc.drawText", px0, null, { ...(digits ? digitWork(sim, st, text, glyphPixels) : textWork(st, text, glyphPixels)), glyphPixels, ...charsByCost(custom && sim.profile.costs["Dc.drawText.custom"]!.perMissingChar ? font.cft : null, text), price: custom ? "Dc.drawText.custom" : digits ? "Dc.drawText.number" : undefined });
   if (lines.length > 1) {
-    const more = sim.cost(custom ? "Dc.drawText.custom.line" : "Dc.drawText") * (lines.length - 1);
+    const more = sim.cost(custom ? "Dc.drawText.custom.line" : digits ? "Dc.drawText.number" : "Dc.drawText") * (lines.length - 1);
     sim.charge("Dc.drawText", more);
     us += more;
   }

@@ -24,6 +24,7 @@ export interface GpuDraw {
   count: number;
   image?: GpuImage;
   discardedPixels?: number;
+  textureCopies?: number;
 }
 
 export interface GpuWork {

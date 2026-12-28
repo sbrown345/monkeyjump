@@ -8,6 +8,9 @@ import { holdTimeline } from "../src/lab/lab.ts";
 import { fitPool, readPool } from "../src/lab/pool.ts";
 import { refusalDifferences, savedRun } from "../src/tools/probe.ts";
 import { ciqHome, costOf, DEFAULT_DEVICE, installedDevices, loadProfile } from "../src/sim/profile.ts";
+import { newApp } from "../src/app/new.ts";
+import { buildCold } from "../src/build/build.ts";
+import { Session } from "../src/session.ts";
 import { otherMeasuredWatches } from "./other-watches.ts";
 
 const run = (fw: string, build: string, ms: number) =>
@@ -191,6 +194,53 @@ test("text is fitted from every watch's loops, and a run without the space loops
     expect(KEYS.filter((key) => noColumns[key])).toEqual([]);
   }
 });
+
+test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("an app's number texts and small textures take what they took on the %s", (device) => {
+  const { width } = loadProfile(device), own = mkdtempSync(join(tmpdir(), "mj-prices-")), at = Math.round((100 * width) / 466);
+  const { raw } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${device}.json`), "utf8")) as { raw: { loops: LoopResult[] } };
+  const numbers = (["MILD", "MEDIUM", "HOT", "THAI_HOT"] as const).flatMap((font) => ["12", "123456"].map((text) => {
+    const name = `Dc.drawText.num.${font}.${text.length}`;
+    return { name, setUp: "", draw: `dc.drawText(${width / 2}, ${at}, Graphics.FONT_NUMBER_${font}, "${text}", Graphics.TEXT_JUSTIFY_CENTER);` };
+  }));
+  const textures = [8, 32].map((tile) => ({
+    name: `Dc.pattern.tile${tile}.rect${width}`,
+    setUp: `var tb = Graphics.createBufferedBitmap({ :width => ${tile}, :height => ${tile} }).get() as BufferedBitmap; tb.getDc().clear(); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));`,
+    draw: `dc.fillRectangle(0, 0, ${width}, ${width});`,
+  }));
+  const cases = [...numbers, ...textures].map((c) => {
+    const { n: draws, ms: watchMs } = raw.loops.find((l) => l.name === c.name)!;
+    return { ...c, watchMs, draws };
+  });
+  try {
+    newApp(own, { name: "Prices", devices: [device] });
+    writeFileSync(join(own, "source", "PricesView.mc"), `import Toybox.Graphics;
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.WatchUi;
+class PricesView extends WatchUi.View {
+    var mCase as Number = 0;
+    function initialize() { View.initialize(); }
+    function press() as Void { mCase++; WatchUi.requestUpdate(); }
+    function onUpdate(dc as Dc) as Void {
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
+        dc.clear();
+        switch (mCase) {
+${cases.map((c, i) => `            case ${i}: { ${c.setUp} var t = System.getTimer(); for (var i = 0; i < ${c.draws}; i++) { ${c.draw} } System.println("took ${c.name} " + (System.getTimer() - t)); break; }`).join("\n")}
+        }
+    }
+}
+`);
+    const built = buildCold(own, { device });
+    expect([built.ok, built.raw]).toEqual([true, built.raw]);
+    const s = new Session(built.prg!, { deviceId: device }).start();
+    s.run(cases.map(() => "wait 3s; press start").join("; "));
+    const took = new Map(s.sim.log.flatMap((l) => { const m = /took (\S+) (\d+)/.exec(l.text); return m ? [[m[1]!, +m[2]!] as const] : []; }));
+    const off = cases.map(({ name, watchMs }) => ({ name, watchMs, mjMs: took.get(name)! })).filter((r) => !(Math.abs(r.mjMs / r.watchMs - 1) < 0.25));
+    expect(off).toEqual([]);
+  } finally {
+    rmSync(own, { recursive: true, force: true });
+  }
+}, 60_000);
 
 test("a run that stopped early replaces only what it measured", () => {
   const prof = loadProfile(DEFAULT_DEVICE);

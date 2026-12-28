@@ -11,7 +11,7 @@ import { BURST_CELL_MS, BURST_CELLS } from "../probe/burst.ts";
 import { mjPagesLines, PAGES_APP_DIR, PAGES_LOG, readPages, writePagesApp } from "./pages.ts";
 import { fitPool, POOL_APP_DIR, POOL_LOG, readPool, writePoolApp } from "./pool.ts";
 import { FILM_APP, FILM_APP_DIR, FILM_LOG, filmReport, fitDecode, parseFilmLog, simFilmLog, storedBitmaps, writeFilmApp } from "./film.ts";
-import { buildSpeedApp, readSpeed, speedIsBuilt, SPEED_LOG, SPEED_PRG } from "./speed.ts";
+import { buildSpeedApp, readSpeed, speedIsBuilt, speedNeedsDots, SPEED_LOG, SPEED_PRG } from "./speed.ts";
 import { parsePrg } from "../prg/reader.ts";
 import { fitAudioWarmth, parseProbeLog } from "../probe/fit.ts";
 import { LOOPS } from "../probe/suites.ts";
@@ -41,7 +41,7 @@ interface Experiment {
   isMeasured?(profile: Pick<Profile, "id" | "costs" | "costsFrom" | "facts">, firmware: string | undefined): boolean;
   requiresApi?: [string, string];
   needsCiq?: string;
-  showsLogAsDots?: boolean;
+  showsLogAsDots?: boolean | ((device: string, from?: string) => boolean);
   minutes: number;
   watchInstructions: string | ((device: string) => string);
   build?(device: string, from?: string): Promise<LabBuild>;
@@ -65,9 +65,10 @@ const screenshotHow = (device: string) =>
   device === DEFAULT_DEVICE
     ? "BACK + LIGHT"
     : "your screenshot Hot Key (assign one once in Settings > System > Hot Keys, e.g. START + DOWN; never hold LIGHT)";
-export const instructionsFor = (e: Experiment, device: string) => {
+export const instructionsFor = (e: Experiment, device: string, from?: string) => {
+  const dots = typeof e.showsLogAsDots === "function" ? e.showsLogAsDots(device, from) : e.showsLogAsDots && !keepsLongLogs(device);
   const how = typeof e.watchInstructions === "function" ? e.watchInstructions(device) : e.watchInstructions;
-  return e.showsLogAsDots && !keepsLongLogs(device) ? `${how} This watch's log is too short for the results, so at the end it draws them as pages of coloured dots. When it says SCREENSHOT, take one of each page with ${screenshotHow(device)}; DOWN turns the page. \`mj lab read\` then finds them on the watch by itself.` : how;
+  return dots ? `${how} This watch's log is too short for the results, so at the end it draws them as pages of coloured dots. When it says SCREENSHOT, take one of each page with ${screenshotHow(device)}; DOWN turns the page. \`mj lab read\` then finds them on the watch by itself.` : how;
 };
 
 // MJ Hold's "#S" lines and MJ Probe's launch, show and hide lines in watch
@@ -466,10 +467,10 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: "speed",
-    showsLogAsDots: true,
-    title: "MJ Speed: times several hundred random scenes and sweeps presentation, transparency, small sprites, layers, first draws and the calls mj guesses",
-    minutes: 17,
-    watchInstructions: "Needs nobody: turn on Do Not Disturb, open MJ Speed, lay the watch face up and leave it until it says 'done' (about 17 minutes, or 3 when built with --from music; a tune plays for the last few). The most useful parts run first, so stopping early with BACK still helps. If it closes by itself, open it again: it carries on after the step that stopped it.",
+    showsLogAsDots: speedNeedsDots,
+    title: "MJ Speed: times several hundred random scenes and sweeps presentation, transparency, small sprites, layers, first draws, drawing into buffers and the calls mj guesses",
+    minutes: 18,
+    watchInstructions: "Needs nobody: turn on Do Not Disturb, open MJ Speed, lay the watch face up and leave it until it says 'done' or closes itself (about 18 minutes, or 1 when built with --from buffers; a tune plays near the end). The most useful parts run first, so stopping early with BACK still helps. If it closes by itself, open it again: it carries on after the step that stopped it.",
     build: async (device, from) => ({ prg: SPEED_PRG, report: speedIsBuilt(device, from) ? "already built and checked" : (await buildSpeedApp(device, from)).report }),
     async read(device, offline) {
       await pullLongLog("MJSPEED", LOG_DIR, device, offline);
@@ -842,7 +843,7 @@ export async function labCli(pos: string[], flags: Record<string, string | boole
     case "plan": {
       const devFlag = device === DEFAULT_DEVICE ? "" : ` --device ${device}`;
       console.log(`On the ${device}, after \`mj lab push${devFlag}${flags.crash ? " --crash" : ""}\`:`);
-      list.forEach((e, i) => console.log(`${i + 1}. ${e.title} (~${e.minutes} min)${e.crashes ? " [crashes the watch]" : ""}\n   ${instructionsFor(e, device)}${state[e.id]?.pushed ? `\n   installed ${state[e.id]!.pushed}` : ""}`));
+      list.forEach((e, i) => console.log(`${i + 1}. ${e.title} (~${e.minutes} min)${e.crashes ? " [crashes the watch]" : ""}\n   ${instructionsFor(e, device, from)}${state[e.id]?.pushed ? `\n   installed ${state[e.id]!.pushed}` : ""}`));
       const others = pos.length > 1 ? [] : onlyMeasuredElsewhere(device);
       if (others.length) console.log(`Left out, as only the ${DEFAULT_DEVICE} has run them: ${others.join(", ")}. Add one with mj lab push <id>${devFlag}`);
       console.log(`Then plug in and run: mj lab read${pos.length > 1 ? " " + pos.slice(1).join(" ") : ""} --device ${device}`);
@@ -883,7 +884,7 @@ export async function labCli(pos: string[], flags: Record<string, string | boole
         return;
       }
       console.log("\nOn the watch:");
-      list.forEach((e, i) => console.log(`${i + 1}. ${e.title}: ${instructionsFor(e, device)}`));
+      list.forEach((e, i) => console.log(`${i + 1}. ${e.title}: ${instructionsFor(e, device, from)}`));
       return;
     }
     case "read": {

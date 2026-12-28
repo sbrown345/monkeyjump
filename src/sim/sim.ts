@@ -690,6 +690,7 @@ export class Simulator implements SimHost {
     const c = this.profile.costs["op.callArg"];
     if (c && c.us > 0) this.charge("op.callArg", c.us * n);
   }
+  glyphPixelsDrawn = 0;
   pixelsDrawn = 0; // every draw call's pixels (the probe fit's pixel counts)
   scopeWalks = 0;
   appModuleGets = 0;

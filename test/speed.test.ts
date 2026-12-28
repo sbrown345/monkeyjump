@@ -1,12 +1,13 @@
 import { beforeAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
-import { partsFrom, speedPlan, writeSpeedApp, type SpeedPlan } from "../src/lab/speed.ts";
+import { partsFrom, speedNeedsDots, speedPlan, writeSpeedApp, type SpeedPlan } from "../src/lab/speed.ts";
 import { STORAGE } from "../src/lab/speedapp.ts";
 import { FLAG, imagesOf, KIND, REFERENCE, REFERENCE_SEEDS, type Ingredient } from "../src/lab/speedparts.ts";
 import { findCauses, parseSpeedLog, replaySpeed, speedReport, type Replay } from "../src/lab/speedread.ts";
 import { Session } from "../src/session.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { otherMeasuredWatches } from "./other-watches.ts";
 
 const dir = join(import.meta.dir, "..", "out", "test", "speed-app");
 const prg = join(dir, "bin", "MJSpeed.prg");
@@ -51,8 +52,8 @@ test("an app made from one part carries only the images that part and the scenes
 
 test("a run can start at a part, and an unknown part names the ones there are", () => {
   const rest = speedPlan(DEFAULT_DEVICE, partsFrom("music"));
-  expect(rest.parts.map((p) => p.id)).toEqual(["music"]);
-  expect(partsFrom("calls")).toEqual(["calls", "scenesAgain", "music"]);
+  expect(rest.parts.map((p) => p.id)).toEqual(["music", "buffers"]);
+  expect(partsFrom("calls")).toEqual(["calls", "scenesAgain", "music", "buffers"]);
   expect(partsFrom()).toBeUndefined();
   expect(() => partsFrom("musik")).toThrow("no MJ Speed part musik (have: present, loads,");
 });
@@ -90,6 +91,23 @@ test("MJ Speed skips the cell that stopped it, repeats one it was closed in, and
   s.relaunch();
   expect(texts(s)[0]).toBe(`#S resume build=${build} at=11 closed`);
 });
+
+test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("the buffers part runs to its end on the %s, times each thing apart, keeps its log short and closes itself", (device) => {
+  const own = join(import.meta.dir, "..", "out", "test", `speed-buffers-${device}`), out = join(own, "bin", "MJSpeed.prg");
+  const buffers = writeSpeedApp(device, { only: ["buffers"], dir: own }), built = buildCold(own, { out, device, release: true });
+  expect([built.ok, built.raw]).toEqual([true, built.raw]);
+  const { log, logBytes, sim } = replaySpeed(out, buffers);
+  expect([sim.crash, log.done, [...log.errors]]).toEqual([null, true, []]);
+  expect(speedNeedsDots(device, "buffers")).toBe(false);
+  expect(logBytes).toBeLessThan(5 * 1024);
+  const work = (note: RegExp) => log.cells.get(buffers.cells.findIndex((c) => note.test(c.note)))!.work.sum;
+  for (const [more, less] of [
+    [/^circle \d+ into .*x10$/, /^circle \d+ into .*x2$/], [/^6 digits in NUMBER_HOT x12/, /^6 digits in NUMBER_HOT x1$/],
+    [/^2 letters and 20 spaces, tiles without/, /^2 letters and 0 spaces, tiles without/], [/^2 letters and 20 spaces, tiles with a/, /^2 letters and 0 spaces, tiles with a/],
+  ] as const) expect(work(more)).toBeGreaterThan(work(less) + 20);
+  sim.runUntil(sim.clock + 15e6, () => sim.exited);
+  expect(sim.exited).toBe(true);
+}, 60_000);
 
 test("touch does nothing, and START starts the run again only once it is done", () => {
   const { build, cells } = callsApp();

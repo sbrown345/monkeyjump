@@ -51,4 +51,5 @@ test("each experiment is offered only from the Connect IQ its app needs", () => 
 
 test.each(otherMeasuredWatches().filter((device) => !keepsLongLogs(device)))("the %s's instructions ask for the screenshots that replace its short log", (device) => {
   for (const e of EXPERIMENTS.filter((e) => e.showsLogAsDots)) expect(instructionsFor(e, device)).toContain("SCREENSHOT");
+  expect(instructionsFor(EXPERIMENTS.find((e) => e.id === "speed")!, device, "buffers")).not.toContain("SCREENSHOT");
 });
