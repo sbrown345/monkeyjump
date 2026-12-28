@@ -194,9 +194,9 @@ const blocks: Record<string, (old: string) => string> = {
     ["`drawScaledBitmap`, 1×64 buffer to 466×466", "Dc.gradient.scaled1x64"],
   ]),
   "gpu-costs": gpuTable,
-  "text-costs": () => table(["Text, without the loop", "Per call", "Per character", "Per further line"], [
-    ["System `FONT_SMALL`", number(cost("Dc.drawText").us), number(cost("Dc.drawText").perChar!), ""],
-    ["Custom font, 8 or 16 px glyphs", number(cost("Dc.drawText.custom").us), number(cost("Dc.drawText.custom").perChar!), number(cost("Dc.drawText.custom.line").us)],
+  "text-costs": () => table(["Text, without the loop", "Per call", "Per character", "Per space", "Per character the font lacks", "Per further line"], [
+    ["System `FONT_SMALL`", number(cost("Dc.drawText").us), number(cost("Dc.drawText").perChar!), number(cost("Dc.drawText").perSpace!), "", ""],
+    ["Custom font, 8 or 16 px glyphs", number(cost("Dc.drawText.custom").us), number(cost("Dc.drawText.custom").perChar!), "", number(cost("Dc.drawText.custom").perMissingChar!), number(cost("Dc.drawText.custom.line").us)],
   ]),
   "digit-costs": () => loopTable(["Number font", "1 digit", "6 digits"], ["MILD", "MEDIUM", "HOT", "THAI_HOT"].map((font) => [`\`FONT_NUMBER_${font}\``, `Dc.drawText.num.${font}.1`, `Dc.drawText.num.${font}.6`])),
 };

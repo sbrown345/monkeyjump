@@ -35,7 +35,7 @@ import { MAX_BORN, McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, ty
 import { handleTableBytes, METHOD_BYTES, newObjectBytes, objectBytes, ownBytes, systemBytes, variablesBytes } from "./heap.ts";
 import { isFn, isStr, MClass, MMethod, MModule, MObj, MSym, newBytes, newStr, StoredObject, type Fn, type Value } from "../vm/values.ts";
 import { isPlainCall } from "./plain-calls.ts";
-import { type Cost, costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, type Profile } from "./profile.ts";
+import { type Cost, costMeasured, costOf, type CostSizes, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
 import { DecodedImages, type FullPool } from "./pool.ts";
@@ -620,7 +620,7 @@ export class Simulator implements SimHost {
     return l ? `${l.file.split("/").slice(-2).join("/")}:${l.line} ${l.symbol}` : null;
   }
 
-  cost(name: string, extra: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number; items?: number } = {}): number {
+  cost(name: string, extra: CostSizes = {}): number {
     const c = this.profile.costs[name];
     if (!c) return 0;
     this.frameTrace?.priced(name);

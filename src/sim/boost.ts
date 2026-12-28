@@ -49,6 +49,8 @@ function scaleCost(c: Cost, f: number): Cost {
   if (c.perPixel !== undefined) out.perPixel = c.perPixel / f;
   if (c.perRow !== undefined) out.perRow = c.perRow / f;
   if (c.perChar !== undefined) out.perChar = c.perChar / f;
+  if (c.perSpace !== undefined) out.perSpace = c.perSpace / f;
+  if (c.perMissingChar !== undefined) out.perMissingChar = c.perMissingChar / f;
   if (c.perByte !== undefined) out.perByte = c.perByte / f;
   if (c.perItem !== undefined) out.perItem = c.perItem / f;
   if (c.perItemSquared !== undefined) out.perItemSquared = c.perItemSquared / f;

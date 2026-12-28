@@ -3,11 +3,11 @@ import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import { clippedArea, type GpuDraw } from "../sim/gpu.ts";
 import { POOL_FULL, surfaceBytes } from "../sim/pool.ts";
-import { ciqHome, costOf, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT } from "../sim/profile.ts";
+import { ciqHome, costOf, type CostSizes, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT } from "../sim/profile.ts";
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
-import { emOfLineHeight, Font, RESOURCE_FONT, type FontSpec } from "../gfx/font.ts";
+import { type BitmapFontLike, emOfLineHeight, Font, RESOURCE_FONT, type FontSpec } from "../gfx/font.ts";
 import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
@@ -464,6 +464,16 @@ function textWork(st: DcState, text: string, glyphPixels: number) {
   return { chars, gpu: st.isScreen ? { key: "Gpu.glyph", pixels: glyphPixels, count: chars } : undefined };
 }
 
+function charsByCost(tiles: BitmapFontLike | null, text: string): CostSizes {
+  const shown = [...text.replaceAll("\n", "")];
+  if (tiles) {
+    const missingChars = shown.filter((ch) => !tiles.has(ch.codePointAt(0)!)).length;
+    return { chars: shown.length - missingChars, missingChars };
+  }
+  const spaces = shown.filter((ch) => /\s/.test(ch)).length;
+  return { chars: shown.length - spaces, spaces };
+}
+
 const numbers = (vm: VM, a: Value[], ...at: number[]) => at.map((i) => (A(a, i) === null ? vm.typeMismatch("Number/Float/Boolean/Long/Double", null) : N(a, i)));
 const textArgument = (vm: VM, v: Value) => (isStr(v) ? vm.str(v) : vm.typeMismatch("String", v));
 
@@ -639,7 +649,8 @@ function turnUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: n
 
 function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: Paint | null,
   extra: Partial<Pick<DrawDetails, "vertices" | "source" | "destination" | "sourceRect" | "transform">>
-    & { chars?: number; extras?: string[]; area?: number; price?: string; gpu?: GpuDraw; offscreenUs?: number } = {}): number {
+    & Pick<CostSizes, "chars" | "spaces" | "missingChars">
+    & { extras?: string[]; area?: number; price?: string; gpu?: GpuDraw; offscreenUs?: number } = {}): number {
   const pixels = st.r.pixels - px0;
   if (!st.isScreen) sim.waitToChange(st.cv);
   sim.pixelsDrawn += pixels;
@@ -1308,9 +1319,8 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
         });
     }
   }
-  // Priced per glyph: spaces cost next to nothing on the watch.
   const custom = font.isResource && !!sim.profile.costs["Dc.drawText.custom"];
-  let us = charge(sim, st, "Dc.drawText", px0, null, { ...textWork(st, text, st.r.pixels - px0 - bgPixels), price: custom ? "Dc.drawText.custom" : undefined });
+  let us = charge(sim, st, "Dc.drawText", px0, null, { ...textWork(st, text, st.r.pixels - px0 - bgPixels), ...charsByCost(custom ? font.cft : null, text), price: custom ? "Dc.drawText.custom" : undefined });
   if (lines.length > 1) {
     const more = sim.cost(custom ? "Dc.drawText.custom.line" : "Dc.drawText") * (lines.length - 1);
     sim.charge("Dc.drawText", more);

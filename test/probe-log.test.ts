@@ -3,11 +3,12 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writ
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expandGridLines, fitAudioWarmth, fitCosts, type LoopResult, parseProbeLog } from "../src/probe/fit.ts";
-import { GRID_CASE_NAMES } from "../src/probe/suites.ts";
+import { GRID_CASE_NAMES, sparseGrid } from "../src/probe/suites.ts";
 import { holdTimeline } from "../src/lab/lab.ts";
 import { fitPool, readPool } from "../src/lab/pool.ts";
 import { refusalDifferences, savedRun } from "../src/tools/probe.ts";
-import { ciqHome, DEFAULT_DEVICE, installedDevices, loadProfile } from "../src/sim/profile.ts";
+import { ciqHome, costOf, DEFAULT_DEVICE, installedDevices, loadProfile } from "../src/sim/profile.ts";
+import { otherMeasuredWatches } from "./other-watches.ts";
 
 const run = (fw: string, build: string, ms: number) =>
   [`#I device 006-B4954-00 fw [${fw}] ciq [6, 0, 3]`, `#I start 2 steps, DUR 150, build ${build}`, `#P bc.loop 1000 ${ms}`, "#I done"].join("\n");
@@ -152,13 +153,25 @@ test("a call that threw only on the watch is reported as a bug in mj", () => {
   expect(refusalDifferences(same + only, same).join("\n")).toMatch(/fix mj in the same turn[\s\S]*watch only: #E surfaceGrid 2/);
 });
 
-test("the price of custom-font text agrees with the watch's own loops", () => {
-  const { costs } = loadProfile(DEFAULT_DEVICE);
-  const { raw } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.json`), "utf8")) as { raw: { loops: { name: string; usPerUnit: number }[] } };
-  const { us, perChar } = costs["Dc.drawText.custom"]!, line = costs["Dc.drawText.custom.line"]!.us;
-  for (const [name, glyphs, lines] of [["Tiles16.row1", 1, 1], ["Tiles16.row29", 29, 1], ["Tiles16.col29", 29, 29], ["Tiles16.grid29", 841, 29], ["Tiles8.row58", 58, 1]] as const) {
-    const watch = raw.loops.find((l) => l.name === `Dc.font.${name}`)!.usPerUnit;
-    expect(Math.abs((us + perChar! * glyphs + line * (lines - 1)) / watch - 1)).toBeLessThan(0.12);
+test("the price of text agrees with each watch's own loops, spaces and characters the font lacks included", () => {
+  for (const id of [DEFAULT_DEVICE, ...otherMeasuredWatches()]) {
+    const { costs } = loadProfile(id);
+    const { raw } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${id}.json`), "utf8")) as { raw: { loops: { name: string; usPerUnit: number }[] } };
+    const off = (us: number, name: string) => Math.abs(us / raw.loops.find((l) => l.name === name)!.usPerUnit - 1);
+    const tiles = raw.loops.flatMap(({ name }) => {
+      const [, shape, digits, filled] = /^Dc\.font\.Tiles\d+\.(row|col|grid)(\d+)(?:\.fill(\d+)\.clear)?$/.exec(name) ?? [];
+      return shape ? [{ name, shape, side: Number(digits), filled }] : [];
+    });
+    expect(tiles.filter((t) => t.filled)).toHaveLength(2);
+    for (const { name, shape, side, filled } of tiles) {
+      const all = shape === "grid" ? side * side : side;
+      const chars = filled ? sparseGrid(side, Number(filled)).join("").replaceAll(" ", "").length : all;
+      const us = costOf(costs["Dc.drawText.custom"]!, { chars, missingChars: all - chars }) + (shape === "row" ? 0 : side - 1) * costs["Dc.drawText.custom.line"]!.us;
+      expect([id, name, off(us, name) < 0.13]).toEqual([id, name, true]);
+    }
+    for (const [name, chars, spaces] of [["Dc.text.small.spaces30", 2, 28], ["Dc.drawText.long", 21, 4], ["Dc.text.small.len30", 25, 5]] as const) {
+      expect([id, name, off(costOf(costs["Dc.drawText"]!, { chars, spaces }), name) < 0.1]).toEqual([id, name, true]);
+    }
   }
 });
 

@@ -83,6 +83,7 @@ const BUF_OPS: [string, string, number][] = [
 ];
 const gradientBuffer = (w: number, h: number) =>
   `var gb = Graphics.createBufferedBitmap({ :width => ${w}, :height => ${h} }).get(); var gd = gb.getDc(); for (var i = 0; i < ${Math.max(w, h)}; i++) { gd.setColor(((i * 4) << 16) | (255 - i * 4), Graphics.COLOR_BLACK); gd.fillRectangle(${w > 1 ? "i" : "0"}, ${h > 1 ? "i" : "0"}, 1, 1); }`;
+export const sparseGrid = (side: number, percent: number) => Array.from({ length: side }, (_, r) => Array.from({ length: side }, (_, c) => (((r * side + c) * 7919) % 100) < percent ? "A" : " ").join(""));
 const tileGrid = (glyph: string, cols: number, rows: number) => Array.from({ length: rows }, () => glyph.repeat(cols)).join("\\n");
 const tileFont = (id: string) => `var tf = WatchUi.loadResource(Rez.Fonts.${id});`;
 const paletteColour = (i: number) => `0x${(((i * 37) & 0xff) * 0x10101).toString(16).padStart(6, "0")}`;
@@ -375,8 +376,8 @@ export function probeSuite(deviceId: string = DEFAULT_DEVICE): ProbeSuite {
       draw(`Dc.batch.rects40.colours${colours}`, `for (var i = 0; i < 40; i++) { if (i % ${40 / colours} == 0) { dc.setColor(0x102030 * (i + 1), -1); } dc.fillRectangle((i % 8) * ${batchStep}, (i / 8) * ${batchStep}, ${batchSz}, ${batchSz}); }`),
       draw(`Buf.batch.rects40.colours${colours}`, `for (var i = 0; i < 40; i++) { if (i % ${40 / colours} == 0) { bd.setColor(0x102030 * (i + 1), -1); } bd.fillRectangle((i % 8) * 28, (i / 8) * 28, 24, 24); }`, undefined, BUF233),
     ]),
-    ...[0.1, 0.5].flatMap((density) => (["clear", "opaque"] as const).map((bg) => draw(`Dc.font.Tiles16.grid${full16}.fill${density * 100}.${bg}`,
-      `dc.drawText(1, 1, tf, "${Array.from({ length: full16 }, (_, r) => Array.from({ length: full16 }, (_, c) => (((r * full16 + c) * 7919) % 100) < density * 100 ? "A" : " ").join("")).join("\\n")}", Graphics.TEXT_JUSTIFY_LEFT);`,
+    ...[10, 50].flatMap((percent) => (["clear", "opaque"] as const).map((bg) => draw(`Dc.font.Tiles16.grid${full16}.fill${percent}.${bg}`,
+      `dc.drawText(1, 1, tf, "${sparseGrid(full16, percent).join("\\n")}", Graphics.TEXT_JUSTIFY_LEFT);`,
       undefined, `${tileFont("Tiles16")} dc.setColor(0xFF8800, ${bg === "clear" ? "Graphics.COLOR_TRANSPARENT" : "0x000040"});`))),
     draw("Dc.text.small.spaces30", `dc.drawText(10, ${CY}, Graphics.FONT_SMALL, "W${" ".repeat(28)}W", Graphics.TEXT_JUSTIFY_LEFT);`),
   ];

@@ -30,6 +30,8 @@ export interface Cost {
   curve?: [number, number][]; // µs by pixels, piecewise linear from (0, 0), flat past the last point; instead of perPixel
   perRow?: number;
   perChar?: number;
+  perSpace?: number;
+  perMissingChar?: number;
   perByte?: number;
   perItem?: number;
   perItemSquared?: number;
@@ -42,7 +44,7 @@ export interface Cost {
 }
 
 export function formatCost(name: string, c: Cost): string {
-  const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perItemSquared ? `+${c.perItemSquared}/item²` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
+  const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perSpace ? `+${c.perSpace}/space` : "", c.perMissingChar ? `+${c.perMissingChar}/missing char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perItemSquared ? `+${c.perItemSquared}/item²` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
   return `${name.padEnd(30)} ${String(c.us).padStart(7)} ${extra.padEnd(14)} ${c.source.padEnd(8)} ${c.olderFirmware ? `[firmware ${c.olderFirmware}] ` : ""}${c.note ?? ""}`;
 }
 
@@ -81,7 +83,9 @@ export function costMeasured(p: Profile, key: string): boolean {
   return p.costsFrom === p.id && costBehind(p.costs, key)?.source === "watch";
 }
 
-export function costOf(c: Cost, extra?: { vertices?: number; pixels?: number; rows?: number; chars?: number; bytes?: number; items?: number }): number {
+export interface CostSizes { vertices?: number; pixels?: number; rows?: number; chars?: number; spaces?: number; missingChars?: number; bytes?: number; items?: number }
+
+export function costOf(c: Cost, extra?: CostSizes): number {
   if (!extra) return c.curve ? c.us + curveAt(c.curve, 0) : c.us;
   let total = c.us;
   const px = extra.pixels ?? 0;
@@ -90,6 +94,8 @@ export function costOf(c: Cost, extra?: { vertices?: number; pixels?: number; ro
   if (c.perVertex && extra.vertices) total += c.perVertex * extra.vertices;
   if (c.perRow && extra.rows) total += c.perRow * extra.rows;
   if (c.perChar && extra.chars) total += c.perChar * extra.chars;
+  if (c.perSpace && extra.spaces) total += c.perSpace * extra.spaces;
+  if (c.perMissingChar && extra.missingChars) total += c.perMissingChar * extra.missingChars;
   if (c.perByte && extra.bytes) total += c.perByte * extra.bytes;
   if (c.perItem && extra.items) total += c.perItem * extra.items;
   if (c.perItemSquared && extra.items) total += c.perItemSquared * extra.items ** 2;

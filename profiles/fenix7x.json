@@ -341,19 +341,21 @@
       "note": "fenix7x probe 2026-12-25"
     },
     "Dc.drawText": {
-      "us": 160.88,
-      "perChar": 225.92,
+      "us": 196.52,
+      "perChar": 202.21,
+      "perSpace": 194.83,
       "source": "watch",
-      "note": "per glyph, spaces free: 1 glyphs 399 µs, 2 glyphs 600 µs, 5 glyphs 1203 µs, 9 glyphs 2231 µs, 21 glyphs 5203 µs; fenix7x probe 2026-12-25"
+      "note": "glyphs+spaces: 1+0 399 µs, 2+0 600 µs, 5+0 1203 µs, 9+1 2231 µs, 21+4 5203 µs, 2+28 6055 µs; fenix7x probe 2026-12-25"
     },
     "Dc.drawText.custom": {
-      "us": 1103.21,
-      "perChar": 88.34,
+      "us": 1140.21,
+      "perChar": 82.8,
+      "perMissingChar": 82.5,
       "source": "watch",
-      "note": "a font from resources, whatever its glyph size: 4 rows, columns and grids of 8 and 16 px tiles, off by 0% at most; fenix7x probe 2026-12-25"
+      "note": "a font from resources, whatever its glyph size: 12 rows, columns and grids of 8 and 16 px tiles, some mostly spaces the font lacks, off by 11% at most; fenix7x probe 2026-12-25"
     },
     "Dc.drawText.custom.line": {
-      "us": 0,
+      "us": 131.32,
       "source": "watch",
       "note": "each further line in one call; fenix7x probe 2026-12-25"
     },

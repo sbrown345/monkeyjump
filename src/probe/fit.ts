@@ -3,7 +3,7 @@
 import type { Cost } from "../sim/profile.ts";
 import { costOf, curveAt } from "../sim/profile.ts";
 import { OP_CLASSES } from "../sim/op-class.ts";
-import { GRID_CASE_NAMES, LOOPS } from "./suites.ts";
+import { GRID_CASE_NAMES, LOOPS, sparseGrid } from "./suites.ts";
 import { DUR_MS } from "./gen.ts";
 import { FRAME_COUNT } from "./frames.ts";
 
@@ -605,26 +605,37 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
     }
   }
 
-  // Text: per call plus per glyph (spaces are nearly free), fit over
-  // FONT_SMALL strings of 1 to 21 glyphs. The font size barely matters.
+  // Text: per call plus per glyph and per space, fit over FONT_SMALL. The font size barely matters.
   {
-    const txt: [string, number][] = [["Dc.drawText.oneChar", 1], ["Dc.drawText.twoChars", 2], ["Dc.drawText.fiveChars", 5], ["Dc.drawText.small", 9], ["Dc.drawText.long", 21]];
-    const pts = txt.map(([t, g]) => [g, nat(t)] as const).filter((p): p is readonly [number, number] => p[1] !== undefined);
+    const texts = [
+      { test: "Dc.drawText.oneChar", glyphs: 1, spaces: 0 },
+      { test: "Dc.drawText.twoChars", glyphs: 2, spaces: 0 },
+      { test: "Dc.drawText.fiveChars", glyphs: 5, spaces: 0 },
+      { test: "Dc.drawText.small", glyphs: 9, spaces: 1 },
+      { test: "Dc.drawText.long", glyphs: 21, spaces: 4 },
+      { test: "Dc.text.small.spaces30", glyphs: 2, spaces: 28 },
+    ];
+    const pts = texts.flatMap((p) => { const us = nat(p.test); return us === undefined ? [] : [{ ...p, us }]; });
     if (pts.length >= 2) {
-      const [base, perGlyph] = nnls(pts.map(([g, y]) => [1 / y, g / y]), pts.map(() => 1)) as [number, number];
-      set("Dc.drawText", base, { perChar: round(perGlyph) }, `per glyph, spaces free: ${pts.map(([g, y]) => `${g} glyphs ${y.toFixed(0)} µs`).join(", ")}`);
+      const timedSpaces = pts.some((p) => p.spaces > p.glyphs);
+      const [base, perGlyph, perSpace] = nnls(pts.map((p) => [1 / p.us, p.glyphs / p.us, ...(timedSpaces ? [p.spaces / p.us] : [])]), pts.map(() => 1)) as [number, number, number?];
+      set("Dc.drawText", base, { perChar: round(perGlyph), ...(perSpace !== undefined && { perSpace: round(perSpace) }) }, `${timedSpaces ? "" : "spaces not timed, "}glyphs+spaces: ${pts.map((p) => `${p.glyphs}+${p.spaces} ${p.us.toFixed(0)} µs`).join(", ")}`);
     }
   }
   {
-    const pts = ([[16, [1, 8, 29], 29], [8, [1, 8, 58], 58]] as const).flatMap(([px, rows, full]) => [
-      ...rows.map((n) => ({ test: `Dc.font.Tiles${px}.row${n}`, glyphs: n, lines: 1 })),
-      { test: `Dc.font.Tiles${px}.col${full}`, glyphs: full, lines: full },
-      { test: `Dc.font.Tiles${px}.grid${full}`, glyphs: full * full, lines: full },
-    ]).flatMap((p) => { const us = nat(p.test); return us === undefined ? [] : [{ ...p, us }]; });
+    const pts = [...by.keys()].flatMap((test) => {
+      const [, shape, digits, filled] = /^Dc\.font\.Tiles\d+\.(row|col|grid)(\d+)(?:\.fill(\d+)\.clear)?$/.exec(test) ?? [];
+      const us = shape && nat(test), side = Number(digits);
+      if (!us) return [];
+      const chars = shape === "grid" ? side * side : side;
+      const glyphs = filled ? sparseGrid(side, Number(filled)).join("").replaceAll(" ", "").length : chars;
+      return [{ us, glyphs, missing: chars - glyphs, lines: shape === "row" ? 1 : side }];
+    });
     if (pts.length >= 4) {
-      const [base, perGlyph, perLine] = nnls(pts.map((p) => [1 / p.us, p.glyphs / p.us, (p.lines - 1) / p.us]), pts.map(() => 1)) as [number, number, number];
-      const off = pts.map((p) => Math.abs((base + perGlyph * p.glyphs + perLine * (p.lines - 1)) / p.us - 1));
-      set("Dc.drawText.custom", base, { perChar: round(perGlyph) }, `a font from resources, whatever its glyph size: ${pts.length} rows, columns and grids of 8 and 16 px tiles, off by ${(100 * Math.max(...off)).toFixed(0)}% at most`);
+      const timedMissing = pts.some((p) => p.missing);
+      const [base, perGlyph, perLine, perMissing = 0] = nnls(pts.map((p) => [1 / p.us, p.glyphs / p.us, (p.lines - 1) / p.us, ...(timedMissing ? [p.missing / p.us] : [])]), pts.map(() => 1)) as [number, number, number, number?];
+      const off = pts.map((p) => Math.abs((base + perGlyph * p.glyphs + perLine * (p.lines - 1) + perMissing * p.missing) / p.us - 1));
+      set("Dc.drawText.custom", base, { perChar: round(perGlyph), ...(timedMissing && { perMissingChar: round(perMissing) }) }, `a font from resources, whatever its glyph size: ${pts.length} rows, columns and grids of 8 and 16 px tiles, ${timedMissing ? "some mostly spaces the font lacks" : "characters the font lacks not timed"}, off by ${(100 * Math.max(...off)).toFixed(0)}% at most`);
       set("Dc.drawText.custom.line", perLine, {}, "each further line in one call");
     }
   }

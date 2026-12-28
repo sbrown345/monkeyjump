@@ -70,6 +70,10 @@ export class CftFont {
     }
   }
 
+  has(cp: number): boolean {
+    return this.ranges.some((r) => cp >= r.first && cp <= r.last);
+  }
+
   glyphIndex(cp: number): number {
     let lo = 0, hi = this.ranges.length - 1;
     while (lo <= hi) {

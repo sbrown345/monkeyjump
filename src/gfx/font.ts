@@ -61,6 +61,7 @@ export interface BitmapFontLike {
   readonly height: number;
   readonly ascent: number;
   readonly descent: number;
+  has(cp: number): boolean;
   glyphWidth(cp: number): number;
   glyph(cp: number): BitmapGlyph;
 }

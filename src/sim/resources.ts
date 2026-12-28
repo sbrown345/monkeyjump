@@ -204,6 +204,7 @@ export class Resources {
         height,
         ascent,
         descent: Math.max(0, height - ascent),
+        has: (cp) => ranges.some((r) => cp >= r.first && cp <= r.last),
         glyphWidth(cp: number) {
           const idx = glyphIndex(cp);
           return widths[idx < glyphCount ? idx : 0] ?? 0;
