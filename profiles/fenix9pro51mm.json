@@ -6769,6 +6769,29 @@
       "source": "watch",
       "note": "per element the list already holds, as Array.addAll.held: 256 adds onto an empty list 11.5 ms (MJ Palettes 2026-12-28, firmware 8.26)"
     },
+    "Dc.drawBitmap2.write": {
+      "us": 0,
+      "perByte": 0.003,
+      "source": "watch",
+      "note": "drawBitmap2 from a buffer into a buffer, per byte written. Fitted with .read and .rowChange to 27 turns of a 504x324 buffer into a 240x186 one, both 16-bit, at 0.38, 1 and 1.7 times, 0, 45 and 90 degrees, clipped to 32, 90 and 186 rows: typically within 0.12 ms, worst 0.28 (MJ Palettes 2026-12-28, firmware 8.26)"
+    },
+    "Dc.drawBitmap2.read": {
+      "us": 0,
+      "perByte": 0.00466,
+      "source": "watch",
+      "note": "per byte of the source passed over along its rows, skipped ones too; see Dc.drawBitmap2.write (MJ Palettes 2026-12-28, firmware 8.26)"
+    },
+    "Dc.drawBitmap2.rowChange": {
+      "us": 0,
+      "perItem": 0.1281,
+      "source": "watch",
+      "note": "each time the next pixel comes from another row of the source; see Dc.drawBitmap2.write (MJ Palettes 2026-12-28, firmware 8.26)"
+    },
+    "Gpu.firstChange": {
+      "us": 1500,
+      "source": "watch",
+      "note": "a frame's first change to a buffer, beyond Gpu.frameStart, which it also waits for: 2.7 to 4.7 ms together in 6 kinds of frame, the same after 8 ms of waiting first (MJ Palettes 2026-12-28, firmware 8.26)"
+    },
     "Dc.drawBitmap.copy": {
       "us": 350,
       "perByte": 0.0051,

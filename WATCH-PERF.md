@@ -170,7 +170,21 @@ Copying one buffer into another of the same size with `drawBitmap`, in ms on the
 
 - **A copy costs by the bytes it reads and writes**, so `ALPHA_BLENDING_PARTIAL` (16-bit) halves it.
 - **Never copy into a paletted buffer in a frame.** Every pixel's colour is looked up. Do it while loading.
-- **Changing a buffer that this frame has already drawn to the screen waits for the GPU.** Six turns of clear, copy and draw through one 233×233 buffer took 42 to 44 ms. Use one buffer for each picture, or change it before drawing it. mj models the wait but still says 34 ms, because the first change in a frame takes about 4 ms longer on the watch than in mj.
+- **Changing a buffer that this frame has already drawn to the screen waits for the GPU.** Six turns of clear, copy and draw through one 233×233 buffer took 42 to 44 ms. Use one buffer for each picture, or change it before drawing it. mj models the wait but says 36 ms: each turn after the first is about 1.3 ms dearer on the watch, and the logs don't say which call.
+- **The first change to any buffer in a frame costs about 3.4 ms**, on top of the draw. Waiting 8 ms first, taking turns with two buffers or never showing the buffer doesn't avoid it. mj charges it at that first draw. On the watch most of the wait comes at the draw after it.
+
+Turning a 504×324 buffer into a 240×186 one with `drawBitmap2`, both 16-bit, in ms on the watch, with mj in brackets (MJ Palettes, 28 December 2026, firmware 8.26, 10 turns each):
+
+| Scale | 0° | 45° | 90° |
+| --- | ---: | ---: | ---: |
+| 0.38 | 2.0 (2.1) | 5.0 (4.8) | 4.7 (4.4) |
+| 1 | 2.1 (2.0) | 5.8 (5.9) | 7.1 (7.3) |
+| 1.7 | 1.8 (1.9) | 4.3 (4.2) | 5.0 (5.0) |
+
+- **Turning costs by how often the next pixel comes from another row of the source.** At full size and 90° that is every pixel, so it takes over three times as long as at 0°.
+- **A clip saves most of it.** 32 rows instead of 186 took 2.4 ms instead of 7.1.
+- **Four turns a frame, as a floor drawn from a map needs, took 16.8 ms** of `onUpdate`. mj says 16.8, and used to say 5.1.
+- mj borrows these rates for 8-bit and 32-bit buffers, by their bytes. Resources turned into a buffer still have a price that hardly depends on size. Neither has been timed at these sizes.
 
 ### The GPU draws behind the app
 

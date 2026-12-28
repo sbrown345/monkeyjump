@@ -40,3 +40,17 @@ test("changing a picture waits for the draws that read it, and changing another 
   expect(gpu.waitToChange(1600, shown)).toBe(0);
   expect(gpu.finish(2000)).toBe(0);
 });
+
+test("a frame's first change to any buffer waits for the draws before it and costs more, once a frame", () => {
+  const gpu = new Gpu(), buffer = new Canvas(8, 8, true);
+  expect(gpu.waitToChange(0, buffer, 700)).toBe(0);
+  gpu.begin(1000);
+  expect(gpu.waitToChange(100, buffer, 700)).toBe(1700);
+  expect(gpu.waitToChange(1800, buffer, 700)).toBe(0);
+  expect(gpu.end(1800)).toBe(0);
+  gpu.begin(1000);
+  gpu.end(0);
+  expect(gpu.waitToChange(0, buffer, 700)).toBe(0);
+  gpu.begin(1000);
+  expect(gpu.waitToChange(0, buffer)).toBe(0);
+});

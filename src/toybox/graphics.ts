@@ -474,8 +474,7 @@ function shapeWork(st: DcState, name: string, box: Box, paint?: Paint): GpuDraw 
 }
 
 // The transparent pixels of a bitmap cost as much as the others.
-function onGpu(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: number, m?: readonly number[], bilinear = false): GpuDraw | undefined {
-  if (!st.isScreen) return undefined;
+function placed(st: DcState, x: number, y: number, w: number, h: number, m?: readonly number[]): { pixels: number; scale: number; sine: number } {
   const cl = st.r.clip;
   let pixels: number;
   let scale: number;
@@ -503,11 +502,17 @@ function onGpu(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: nu
     scale = Math.hypot(a, c);
     sine = scale ? Math.abs(c) / scale : 0;
   }
+  return { pixels, scale, sine };
+}
+
+function onGpu(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: number, m?: readonly number[], bilinear = false): GpuDraw | undefined {
+  if (!st.isScreen) return undefined;
+  const { pixels, scale, sine } = placed(st, x, y, w, h, m);
   const moved = scale !== 1 || sine !== 0;
   return {
     key: "Gpu.image", pixels: 0, count: 1,
     image: {
-      key: b.kind !== "resource" ? "Gpu.image.buffer" : b.paletted ? "Gpu.image.paletted" : "Gpu.image.resource",
+      key: b.paletted ? "Gpu.image.paletted" : b.kind !== "resource" ? "Gpu.image.buffer" : "Gpu.image.resource",
       pixels, sine, bilinear: bilinear && moved && !(b.paletted && b.kind === "buffered"),
     },
   };
@@ -597,6 +602,17 @@ function copyUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: n
   if (into?.paletted && costs["Dc.drawBitmap.toPalette"]) return sim.cost("Dc.drawBitmap.toPalette", { pixels });
   if (b.kind !== "buffered" || !costs["Dc.drawBitmap.copy"]) return undefined;
   return sim.cost("Dc.drawBitmap.copy", { bytes: pixels * (storedBytes(sim, b) + storedBytes(sim, into)) }) + sim.cost("Dc.bufferTarget", { pixels: st.cv.w * st.cv.h });
+}
+
+// What drawBitmap2 from one buffer into another costs beyond the same draw to the screen, or undefined on a watch where only small ones were timed.
+function turnUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: number, m?: readonly number[]): number | undefined {
+  const { sim } = st;
+  if (st.isScreen || b.kind !== "buffered" || !sim.profile.costs["Dc.drawBitmap2.write"]) return undefined;
+  const { pixels, scale, sine } = placed(st, x, y, w, h, m);
+  const step = scale ? 1 / scale : 0;
+  const bytesPassed = pixels * step * Math.sqrt(Math.max(0, 1 - sine * sine)) * storedBytes(sim, b), rowChanges = pixels * Math.min(1, step * sine);
+  return sim.cost("Dc.drawBitmap2.offscreen") + sim.cost("Dc.bufferTarget", { pixels: st.cv.w * st.cv.h })
+    + sim.cost("Dc.drawBitmap2.write", { bytes: pixels * storedBytes(sim, st.bitmap) }) + sim.cost("Dc.drawBitmap2.read", { bytes: bytesPassed }) + sim.cost("Dc.drawBitmap2.rowChange", { items: rowChanges });
 }
 
 function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: Paint | null,
@@ -925,12 +941,12 @@ export function installGraphics(vm: VM, sim: Simulator) {
       if (sliced) extras.push("Dc.drawBitmap2.slice");
       const png = sliced && b.kind === "resource" && sim.res.format.get(b.canvas)?.packing === "png";
       const src = b.canvas.w * b.canvas.h;
-      const price = onScreenPrice(st, b), gpu = onGpu(st, b, dx, dy, sw, sh, m ?? undefined, bilinear);
+      const price = onScreenPrice(st, b), gpu = onGpu(st, b, dx, dy, sw, sh, m ?? undefined, bilinear), offscreenUs = turnUs(st, b, dx, dy, sw, sh, m ?? undefined);
       charge(sim, st, "Dc.drawBitmap2", px0, null, sim.frameTrace?.active ? {
-        extras, price, gpu, source: { width: b.canvas.w, height: b.canvas.h, kind: b.kind },
+        extras, price, gpu, offscreenUs, source: { width: b.canvas.w, height: b.canvas.h, kind: b.kind },
         destination: { x: dx, y: dy }, sourceRect: { x: sx, y: sy, width: sw, height: sh },
         transform: m?.slice(),
-      } : { extras, price, gpu });
+      } : { extras, price, gpu, offscreenUs });
       chargeSource(st, A(a, 2), b);
       const pngUs = png ? Math.max(0, sim.cost("Dc.drawBitmap2.png", { pixels: src })) : 0;
       if (st.isScreen) {

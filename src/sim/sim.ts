@@ -590,7 +590,7 @@ export class Simulator implements SimHost {
 
   waitToChange(picture: Canvas) {
     if (this.inAssumed) return;
-    const waitUs = this.gpu.waitToChange(this.unheldNow(), picture);
+    const waitUs = this.gpu.waitToChange(this.unheldNow(), picture, this.cost("Gpu.firstChange"));
     if (waitUs > 0) this.charge("Gpu.wait", waitUs, true);
   }
 
@@ -1634,7 +1634,7 @@ export class Simulator implements SimHost {
     const nativeUs: Record<string, number> = { ...this.firmwareUs, ...cb.native };
     this.firmwareUs = {};
     const base = this.cost("framePresent");
-    const gpuUs = this.gpu.finish(this.clock);
+    const gpuUs = this.gpu.end(this.clock);
     if (gpuUs > 0) nativeUs["Gpu.afterUpdate"] = gpuUs;
     const present = presentUs(t0, this.clock, gpuUs, this.profile.costs);
     nativeUs.framePresent = base + present.floorWaitUs;

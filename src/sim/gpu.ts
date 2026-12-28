@@ -74,9 +74,11 @@ export class Gpu {
   private listShare = 0;
   private finishing: number[] = [];
   private reading = new Set<Canvas>();
+  private bufferUnchanged = false;
 
   begin(us: number) {
     this.reading.clear();
+    this.bufferUnchanged = true;
     this.frameUs = us;
     this.listUs = us;
     this.listShare = 0;
@@ -96,11 +98,19 @@ export class Gpu {
     this.reading.add(picture);
   }
 
-  // Changing a picture that recorded draws still read makes the watch draw them first. Returns how long the app waits, in µs.
-  waitToChange(nowUs: number, picture: Canvas): number {
-    if (!this.reading.has(picture)) return 0;
+  // Changing a picture that recorded draws still read makes the watch draw them first, and so does a frame's first change
+  // to any buffer, which takes firstUs more (Gpu.firstChange). Returns how long the app waits, in µs.
+  waitToChange(nowUs: number, picture: Canvas, firstUs = 0): number {
+    const first = this.bufferUnchanged && firstUs > 0;
+    if (!first && !this.reading.has(picture)) return 0;
     this.reading.clear();
-    return Math.max(0, this.finish(nowUs));
+    this.bufferUnchanged = false;
+    return Math.max(0, this.finish(nowUs)) + (first ? firstUs : 0);
+  }
+
+  end(nowUs: number): number {
+    this.bufferUnchanged = false;
+    return this.finish(nowUs);
   }
 
   // Returns how long after nowUs the GPU finishes everything recorded.

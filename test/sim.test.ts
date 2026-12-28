@@ -1186,7 +1186,9 @@ test("the GPU's time for what a frame drew, clipped, follows onUpdate and shares
   const { width, height } = sim.profile;
   const blank = sim.cost("framePresent") + sim.cost("Gpu.frameStart") + sim.cost("Gpu.rect", { pixels: width * height, rows: height });
   expect(empty!.presentUs).toBeCloseTo(blank, 7);
-  expect(draw!.presentUs).toBeCloseTo(blank + 5 * call + turned + scaled + 2 * plain, 7);
+  const started = blank - sim.cost("framePresent");
+  expect(draw!.presentUs).toBeCloseTo(blank - started + 5 * call + turned + scaled + 2 * plain, 7);
+  expect(sim.profNative.get("Gpu.wait")!.us).toBeCloseTo(started + sim.cost("Gpu.firstChange"), 7);
   expect(draw!.workUs + draw!.presentUs + draw!.floorWaitUs).toBeCloseTo(sim.cost("frameMin"), 7);
   const slow = loadProfile();
   slow.costs["Gpu.image"] = { ...slow.costs["Gpu.image"]!, us: 10000 };
@@ -1598,6 +1600,34 @@ describe("textures, palettes and the Dc's settings", () => {
     };
     expect(redColumns(false, 10)).toEqual([0, 8]);
     expect(redColumns(true, 30)).toEqual([0, 8]);
+  });
+
+  test("turning a buffer into another costs by its pixels and row changes, and a paletted buffer on the screen by its own rate", () => {
+    const usOf = (name: string, draw: () => unknown) => {
+      const before = sim.profNative.get(name)?.us ?? 0;
+      draw();
+      return sim.profNative.get(name)!.us - before;
+    };
+    const map = buffer(400, 400), into = dcOf(buffer(200, 200));
+    const turned = (degrees: number, scale: number, rows = 200) => {
+      const r = degrees * Math.PI / 180, c = Math.cos(r) * scale, s = Math.sin(r) * scale;
+      const transform = sim.vm.newObject(sim.vm.nativeClass("Toybox.Graphics.AffineTransform"));
+      sim.invoke(transform, "initialize", []);
+      sim.invoke(transform, "setMatrix", [[c, s, 100 - 200 * (c + s), -s, c, 100 + 200 * (s - c)]]);
+      sim.invoke(into, "setClip", [0, 100 - rows / 2, 200, rows]);
+      return usOf("Dc.drawBitmap2", () => sim.invoke(into, "drawBitmap2", [0, 0, map, asDict({ transform })]));
+    };
+    const rowChange = sim.cost("Dc.drawBitmap2.rowChange", { items: 40_000 });
+    expect(turned(90, 1) - turned(90, 1, 100)).toBeGreaterThan(rowChange / 2);
+    expect(turned(90, 2)).toBeLessThan(turned(90, 1));
+    expect(turned(0, 1)).toBeLessThan(turned(90, 1) - rowChange / 2);
+    expect(turned(0, 0.5)).toBeGreaterThan(turned(0, 1));
+    const keys: string[] = [], { queueOnGpu } = sim;
+    sim.queueOnGpu = (draw) => void keys.push(draw.image!.key);
+    const { dc } = screenDc();
+    for (const palette of [null, [0, red]]) sim.invoke(dc, "drawBitmap", [0, 0, buffer(8, 8, palette)]);
+    sim.queueOnGpu = queueOnGpu;
+    expect(keys).toEqual(["Gpu.image.buffer", "Gpu.image.paletted"]);
   });
 
   test("a picture the buffer's palette can't take throws, and the warning says how to change it", () => {

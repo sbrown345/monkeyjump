@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-28
 
+- **Update:** turning or scaling one buffer into another with `drawBitmap2` now costs what the fenix 9 Pro takes, by size and angle: 2 to 7 ms for a 240×186 buffer, where mj said 1. The first change to a buffer in each frame costs about 3.4 ms more, and a buffer with a palette costs the GPU about a third more to show. Apps that draw into buffers while they run look slower in mj, as they are on the watch: run `mj perf` again and rewrite its baselines. [Drawing into buffers](WATCH-PERF.md#drawing-into-buffers)
 - **Update:** drawing one buffer into another now costs what the fenix 9 Pro takes, by its size: about 10 ms full-screen, or 31 ms between two 256-colour palettes, where mj said 1. Clearing a big 16-bit buffer costs less than before. So apps that build pictures at run time time differently: run `mj perf` again and rewrite its baselines. [Drawing into buffers](WATCH-PERF.md#drawing-into-buffers)
 
 ## 2026-12-27
