@@ -2,12 +2,13 @@
 """The computer's end of MJ Link, used by src/device/controller.ts on Linux.
 
 A Bluetooth LE accessory made with BlueZ, because a watch app can only connect out to one. It prints one
-JSON object a line: {"packet": hex} for what the watch sends, or {"news": ...}. It stops when stdin closes.
+JSON object a line: {"packet": hex} for what the watch sends, or {"news": ...}. It stops when stdin closes, and lets go of the watch.
 
   controller.py <path of controller-fast>
 """
 import json
 import os
+import signal
 import subprocess
 import sys
 
@@ -146,7 +147,15 @@ def main(fast):
     entry.write = write
     dbus.Interface(adapter, "org.bluez.GattManager1").RegisterApplication("/mj", {}, reply_handler=lambda: advertise("ready"), error_handler=stop("offer mj's service"))
     GLib.io_add_watch(sys.stdin, GLib.IO_HUP | GLib.IO_IN, lambda *_: loop.quit())
+    for stop_signal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(stop_signal, lambda *_: loop.quit())
     loop.run()
+    # BlueZ keeps the watch connected after this program ends. MJ Link would then go on sending to it, and never find the next mj serve.
+    if entry.device:
+        try:
+            bus.get_object("org.bluez", entry.device).Disconnect(dbus_interface="org.bluez.Device1", timeout=3)
+        except dbus.DBusException:
+            pass
     if failed:
         fail(failed[0])
 
