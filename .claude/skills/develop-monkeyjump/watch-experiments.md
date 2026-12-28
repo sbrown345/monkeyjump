@@ -9,6 +9,15 @@ Connecting, signing and installing work the same for every app, so read [watch.m
 - After a firmware update, run the same probe build as before the update before changing anything. The checkout that last pushed MJ Probe keeps a copy in `out/probe-pushed/`: install it with `mj device push out/probe-pushed/MJProbe.prg`. Without that copy, push the current build and say that the builds differ. `probe read` compares the log's firmware with the profile's `measuredOn`, keeps the old firmware's profile as `profiles/<device>.firmware-<version>.json`, and lists the loop tests that moved. It never merges runs from different firmware. The fuzz stage shows changed language results by itself. Crash hazards aren't rechecked by themselves: ask before re-running MJ Risk.
 - Timings on the watch are noisy (about 5% between runs). Fit from complete probe runs (`probe read` refuses partial ones), and prefer two runs of the same build.
 
+## Ask for one opening
+
+The user's part of a watch test is to open the app once and plug the watch back in when it closes. Build that in before you ask for a run. `test/lab-asks.test.ts` fails an experiment that asks for more without a reason.
+
+- **It starts, runs and closes by itself**, in a minute or two if it can, with the most useful step first. Never ask the user to press, reopen, watch, time or remember anything.
+- **Don't crash on purpose if another test answers it.** Keep each step under the known limits, so that a crash is itself the answer. If a crash can't be avoided, put it last.
+- **The log alone says how it ended.** Print each step before and after it runs, and a last line before closing. The reader's first line says whether the run finished, crashed (and in which step) or was closed by hand. `howItEnded` in `src/lab/limits.ts` does this.
+- **Play every ending in mj first**: finished, crashed halfway, closed early. If you have to ask the user what they saw, the test is at fault.
+
 ## Add an experiment
 
 - Put every new watch experiment in `src/lab/lab.ts`, so one `mj lab push` / `mj lab read` runs the whole batch on any watch (`--device ID`). A probe test is a line in `src/probe/suites.ts`. A whole-app benchmark is an entry in `src/lab/benches.ts`: a View that prints `#B key=value` lines and `#B done`, then calls its `mOnDone`. MJ Probe compiles it in and runs it after its tests, so the whole batch is one app on the watch.

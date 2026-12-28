@@ -15,6 +15,7 @@
 - **Logs.** `mj device logs <APP>` pulls the app's println log and lists its crashes from the watch's crash logs. `mj device crashes` pulls the firmware's own crash records. The watch keeps only the last 128 KB of an app's log (about 10 KB on the fenix 7X), so print compactly. The `log-budget` warning in `mj run` and `mj perf` gives the bytes printed when the start would be lost. `--no-log-file` disables the check.
 - **Screenshots from the watch.** The user takes a pixel-exact one with BACK + LIGHT. It lands in `GARMIN/ScreenShot/<date-time>.BMP`. Pull it with `mj device pull` rather than asking for a photo, and compare it with mj's screenshot of the same screen.
 - **Plug-ins are slow for the user.** Batch: have the next build ready before asking them to plug in, pull the last log and push the next build in the same plug-in, and never ask them to plug in just to read a log.
+- **A test on the watch asks the user for one thing: open the app.** It runs and closes by itself, and prints each step before and after it runs and a line at the end, so the log alone says whether it finished, crashed or was closed early. Try all three in mj before pushing. Never make the user press buttons on cue, reopen the app, or remember what it showed.
 - **Watch timings are noisy**, about 5% between runs. Compare runs of the same build.
 
 ## When the watch and mj differ

@@ -24,7 +24,7 @@ import { fitCadence } from "./cadence.ts";
 import { fitJsonLoads } from "./loads.ts";
 import { fitFinger } from "./finger.ts";
 import { MEMORY_LOG, memoryReport, mjMemoryRun, savedGarminMemory, writeMemoryApp } from "./memory.ts";
-import { LIMITS_LOG, LIMITS_MINUTES, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "./limits.ts";
+import { LIMITS_LOG, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "./limits.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
 import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
 
@@ -60,7 +60,7 @@ const screenshotHow = (device: string) =>
   device === DEFAULT_DEVICE
     ? "BACK + LIGHT"
     : "your screenshot Hot Key (assign one once in Settings > System > Hot Keys, e.g. START + DOWN; never hold LIGHT)";
-const instructionsFor = (e: Experiment, device: string) =>
+export const instructionsFor = (e: Experiment, device: string) =>
   typeof e.watchInstructions === "function" ? e.watchInstructions(device) : e.watchInstructions;
 
 // MJ Hold's "#S" lines and MJ Probe's launch, show and hide lines in watch
@@ -616,8 +616,8 @@ export const EXPERIMENTS: Experiment[] = [
     title: "MJ Limits: when the backlight refuses and accepts again, and what trips the watchdog (closes itself a few times)",
     crashes: true,
     requiresApi: ["Toybox.Attention", "backlight"],
-    minutes: LIMITS_MINUTES,
-    watchInstructions: `Open MJ Limits and wait. After about a minute it closes by itself, with or without an IQ! screen: plug the watch back in. That is the part that matters. To measure the plain loop's limit and the backlight too, open it again after each close, then lay the watch face up for about ${LIMITS_MINUTES - 2} minutes, until it says 'done'.`,
+    minutes: 2,
+    watchInstructions: "Open MJ Limits. After about a minute it closes by itself: plug the watch back in.",
     build: (device) => buildDemo(device, writeLimitsApp(device), "MJLimits"),
     async read(device, offline) {
       await pullLog(LIMITS_LOG, LOG_DIR, offline);

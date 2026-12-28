@@ -268,8 +268,6 @@ export function writeLimitsApp(device: string = DEFAULT_DEVICE): string {
 }
 
 const LIGHT_MS = LIGHT_TESTS.reduce((ms, t) => ms + t.most + LIGHT_REST_MS, 0);
-export const LIMITS_MINUTES = Math.ceil((LIGHT_MS + 120_000) / 60_000);
-
 interface LimitsRun { log: string; bytecodesPerPass: Map<string, number> }
 
 export const mjWorkWithoutWatchdog = (prg: string, device: string) => mjLimitsRun(prg, device, Infinity, { placeShortFirst: [FIRST_LADDER, 0, false, 0] });
