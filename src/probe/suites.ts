@@ -63,8 +63,8 @@ const polyTest = (name: string, target: "bd" | "dc", p: number[][], setup = ""):
   ({ name, setup: `${setup} var pts = ${pts(p)};`, op: `${target}.fillPolygon(pts);`, kind: "draw", vertices: p.length, pixels: Math.abs(signedArea(p)) / 2 });
 const SWEEP_UNROLL = 2;
 const draw = (name: string, op: string, pixels?: number, setup?: string): LoopTest => ({ name, op, kind: "draw", unroll: SWEEP_UNROLL, ...(pixels !== undefined && { pixels }), ...(setup && { setup }) });
-const NUMBER_FONTS = ["MILD", "MEDIUM", "HOT", "THAI_HOT"];
-const NUMBER_TEXTS = ["1", "12", "1234", "123456"];
+export const NUMBER_FONTS = ["MILD", "MEDIUM", "HOT", "THAI_HOT"];
+export const NUMBER_TEXTS = ["1", "12", "1234", "123456"];
 
 const COLOUR_STATES: Record<string, string> = {
   none: "",

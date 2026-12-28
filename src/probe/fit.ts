@@ -3,7 +3,7 @@
 import type { Cost } from "../sim/profile.ts";
 import { costOf, curveAt } from "../sim/profile.ts";
 import { OP_CLASSES } from "../sim/op-class.ts";
-import { GRID_CASE_NAMES, LOOPS, sparseGrid } from "./suites.ts";
+import { GRID_CASE_NAMES, LOOPS, NUMBER_FONTS, NUMBER_TEXTS, sparseGrid } from "./suites.ts";
 import { DUR_MS } from "./gen.ts";
 import { FRAME_COUNT } from "./frames.ts";
 
@@ -465,7 +465,8 @@ function jpegCurve(log: ProbeLog, screenPx: number | undefined): Cost["curve"] {
   return curve;
 }
 
-export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { screenPx?: number; device?: string } = {}): Fit {
+export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { screen?: { width: number; height: number }; device?: string } = {}): Fit {
+  const screenPixels = opts.screen && opts.screen.width * opts.screen.height;
   const by = new Map(log.loops.map((r) => [r.name, r]));
   const costs: Record<string, Cost> = {};
   const report: string[] = [];
@@ -627,9 +628,9 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
     const pts = [...by.keys()].flatMap((test) => {
       const digits = /^Dc\.drawText\.num\.\w+\.(\d)$/.exec(test)?.[1] ?? { "Dc.drawText.numberHot3": 3, "Dc.drawText.numberHot1111": 4 }[test];
       const us = digits && nat(test), glyphPixels = counts.get(test)?.glyphPixels;
-      return us && glyphPixels ? [{ us, digits: Number(digits), glyphPixels }] : [];
+      return us && glyphPixels ? [{ test, us, digits: Number(digits), glyphPixels }] : [];
     });
-    if (new Set(pts.map((p) => p.digits)).size >= 2 && pts.length >= 8) {
+    if (NUMBER_FONTS.every((f) => NUMBER_TEXTS.every((t) => pts.some((p) => p.test === `Dc.drawText.num.${f}.${t.length}`)))) {
       const [base, perDigit, perGlyphPixel] = nnls(pts.map((p) => [1 / p.us, p.digits / p.us, p.glyphPixels / p.us]), pts.map(() => 1)) as [number, number, number];
       const off = pts.map((p) => Math.abs((base + perDigit * p.digits + perGlyphPixel * p.glyphPixels) / p.us - 1));
       set("Dc.drawText.number", base, { perChar: round(perDigit), perGlyphPixel: round4(perGlyphPixel) }, `the four number fonts, by digits and the pixels they cover: ${pts.length} texts of 1 to 6 digits, off by ${(100 * Math.max(...off)).toFixed(0)}% at most`);
@@ -699,7 +700,7 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
   const fr = costs["Dc.fillRectangle"], clippedRect = nat("Dc.fillRectangle.clipped");
   if (fr && clippedRect !== undefined) {
     const painted = fr.us + (fr.perPixel ?? 0) * 400;
-    const screenPx = opts.screenPx ?? 217156;
+    const screenPx = screenPixels ?? 217156;
     set("Dc.clipDiscard", 0, { perPixel: round4(Math.max(0, (clippedRect - painted) / (screenPx - 400))) }, `full-screen rect clipped to 20x20: ${clippedRect.toFixed(0)} µs`);
   }
   const alpha = diff("Dc.fillRectangle.alphaHalf", "Dc.fillRectangle.half");
@@ -848,7 +849,7 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
   // freshly loaded 233x233 scene, over an ordinary resource drawBitmap.
   const SCENE_PX = 233 * 233;
   {
-    const curve = jpegCurve(log, opts.screenPx);
+    const curve = jpegCurve(log, screenPixels);
     if (curve) set("Resource.decodeJpeg", 0, { curve }, `fresh opaque JPEGs at quarter, half and full size, median first draw minus warm draw over ${FRAME_COUNT} frames without music`);
     const lb = log.once["loadBig"]?.[0], dr = costs["Dc.drawBitmap.resource"];
     const ms = lb ? Number(kv(lb).draw) : NaN;
@@ -896,30 +897,30 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
       set("Dc.drawScaledBitmap.paletted", p64 !== undefined ? big - pp * S233 : 0, { perPixel: round4(pp) }, `paletted source, per source pixel: 233x233 to full screen ${dp.toFixed(0)} µs (full colour 156x156: ${ds.toFixed(0)}), 64x64 doubled ${p64?.toFixed(0)} µs vs full colour`, true);
     }
   }
-  let perTextureCopy = 0;
-  {
-    const pts = [...by.keys()].flatMap((test) => {
-      const [, tile, size] = /^Dc\.pattern\.tile(\d+)\.rect(\d+)$/.exec(test) ?? [];
-      const [, tileWidth, tileHeight] = /^Dc\.gradient\.texture(\d+)x(\d+)$/.exec(test) ?? [undefined, tile, tile];
-      const us = tileWidth && nat(test), side = Number(size ?? Math.sqrt(opts.screenPx ?? 0));
-      return us && side ? [{ us, pixels: side ** 2, copies: Math.ceil(side / Number(tileWidth)) * Math.ceil(side / Number(tileHeight)) }] : [];
-    });
-    if (pts.length >= 6) perTextureCopy = round(nnls(pts.map((p) => [1 / p.us, p.pixels / p.us, p.copies / p.us]), pts.map(() => 1))[2]!);
+  const copiesOver = (width: number, height = width, tileWidth = 64, tileHeight = tileWidth) => Math.ceil(width / tileWidth) * Math.ceil(height / tileHeight);
+  let perTextureCopy: number | undefined;
+  if (opts.screen) {
+    const { width, height } = opts.screen;
+    const fills = [
+      ...[8, 32, 128].flatMap((tile) => [64, width].map((side) => ({ test: `Dc.pattern.tile${tile}.rect${side}`, tileWidth: tile, tileHeight: tile, w: side, h: Math.min(side, height) }))),
+      ...[[1, 64], [64, 1]].map(([tileWidth, tileHeight]) => ({ test: `Dc.gradient.texture${tileWidth}x${tileHeight}`, tileWidth: tileWidth!, tileHeight: tileHeight!, w: width, h: height })),
+    ];
+    const pts = fills.flatMap(({ test, w, h, tileWidth, tileHeight }) => { const us = nat(test); return us ? [{ us, pixels: w * h, copies: copiesOver(w, h, tileWidth, tileHeight) }] : []; });
+    if (pts.length === fills.length) perTextureCopy = round(nnls(pts.map((p) => [1 / p.us, p.pixels / p.us, p.copies / p.us]), pts.map(() => 1))[2]!);
   }
-  const copiesOver = (width: number) => Math.ceil(width / Math.sqrt(SRC64)) ** 2;
   const ts = nat("Dc.texture.small"), tq = nat("Dc.texture.quarter");
-  if (ts !== undefined && tq !== undefined) {
+  if (opts.screen && perTextureCopy !== undefined && ts !== undefined && tq !== undefined) {
     // Surcharge over a plain fill of the same size.
     // Per call too: a small textured fill costs more than the per-pixel
     // surcharge explains.
     const fr = costs["Dc.fillRectangle"];
     const plainPP = fr?.perPixel ?? 0;
-    const pS = px("Dc.texture.small", 4096), pQ = px("Dc.texture.quarter", 54289);
-    const copiesQ = copiesOver(Math.sqrt(pQ));
+    const pS = px("Dc.texture.small", 4096), quarter = [Math.floor(opts.screen.width / 2), Math.floor(opts.screen.height / 2)] as const, pQ = quarter[0] * quarter[1];
+    const copiesQ = copiesOver(...quarter);
     const texPP = (tq - ts - perTextureCopy * (copiesQ - 1)) / (pQ - pS) - plainPP;
     // both fill from the 64x64 buffer, which pays its source cost
     const perCall = fr ? ts - (fr.us + plainPP * pS) - texPP * pS - srcCost(SRC64) - perTextureCopy : 0;
-    set("Dc.texturedFill", perCall, { perPixel: round4(texPP), perTextureCopy }, `on top of the plain fill: 64x64 ${ts.toFixed(0)} µs, 233x233 ${tq.toFixed(0)} µs`);
+    set("Dc.texturedFill", perCall, { perPixel: round4(texPP), perTextureCopy }, `on top of the plain fill: 64x64 ${ts.toFixed(0)} µs, ${quarter.join("x")} ${tq.toFixed(0)} µs`);
     // Textured polygons cost far more per pixel than textured rectangles:
     // the extra over a plain polygon plus the rectangle's texture cost.
     const tc = costs["Dc.texturedFill"]!, poly = costs["Dc.fillPolygon"];
@@ -972,7 +973,7 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
     const us = smallRect - costOf(fr2, { pixels: 100 }) - targetStep(SMALL_BUF);
     const pp = (bufRect - costOf(fr2, { pixels: BIG_BUF }) - us - targetStep(BIG_BUF)) / BIG_BUF;
     set("Dc.fillRectangle.offscreen", us, { perPixel: round4(pp) }, `10x10 into 32x32 ${smallRect.toFixed(0)} µs, 156x156 fill ${bufRect.toFixed(0)} µs`, true);
-    if (bufTex !== undefined) {
+    if (bufTex !== undefined && perTextureCopy !== undefined) {
       const texPx = costs["Dc.texturedFill"]?.perPixel ?? 0;
       set("Dc.texturedFill.offscreen", 0, { perPixel: round4(Math.max(0, (bufTex - bufRect - perTextureCopy * copiesOver(156)) / BIG_BUF - texPx)) }, `156x156 textured fill into a BufferedBitmap ${bufTex.toFixed(0)} µs`);
     }

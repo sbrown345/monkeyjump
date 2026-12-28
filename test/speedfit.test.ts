@@ -78,7 +78,7 @@ test("a cost that no scene draws comes from MJ Probe's loops", () => {
 
 test("a log that can't refit this profile says why", () => {
   const plan = { cells: ["present", "loads", "sprites", "alpha", "layers", "calls"].map((part) => ({ part, frames: 1, draws: [], music: false, burst: false, stats: false, note: "" })) };
-  const log = (firmware: string | null): SpeedLog => ({ build: "5beed", firmware, cells: new Map(), errors: new Map(), stats: [], launches: [], done: true, startLost: false });
+  const log = (firmware: string | null): SpeedLog => ({ build: "5beed", firmware, cells: new Map(), errors: new Map(), stats: [], launches: [], closed: false, done: true, startLost: false });
   const prof = { id: DEFAULT_DEVICE, costsFrom: DEFAULT_DEVICE };
   const saved = { measuredOn: { firmware: "9.99", build: "b01d" } };
   expect(whyNotRefit(plan, log("9.99"), prof, null)).toContain("Run and read MJ Probe first");

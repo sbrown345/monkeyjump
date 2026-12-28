@@ -605,10 +605,10 @@
       "perPixel": -0.0074,
       "perTextureCopy": 59.41,
       "source": "watch",
-      "note": "on top of the plain fill: 64x64 211 µs, 233x233 742 µs; fenix7x probe 2026-12-25"
+      "note": "on top of the plain fill: 64x64 211 µs, 140x140 742 µs; fenix7x probe 2026-12-25"
     },
     "Dc.texturedFill.polygon": {
-      "us": 180.21,
+      "us": 180.22,
       "perPixel": 0.0292,
       "source": "watch",
       "note": "textured polygon over a textured rectangle's cost: 1152 px +280 µs, 4608 px +665 µs, 10368 px +976 µs over plain; fenix7x probe 2026-12-25"
@@ -909,7 +909,7 @@
       "note": "math.iir3_64 961 µs over 320 taps; fenix7x probe 2026-12-25"
     },
     "Dc.drawText.number": {
-      "us": 229.61,
+      "us": 229.6,
       "perChar": 74.59,
       "perGlyphPixel": 0.0829,
       "source": "watch",

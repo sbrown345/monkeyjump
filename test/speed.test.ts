@@ -109,6 +109,20 @@ test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("the buffers part runs to
   expect(sim.exited).toBe(true);
 }, 60_000);
 
+test("a log says whether its run finished, was closed or crashed, and an accidental second opening doesn't hide a finished one", () => {
+  const p = speedPlan(DEFAULT_DEVICE, partsFrom("buffers"));
+  const begin = `#S begin build=${p.build} cells=${p.cells.length} fw=[7, 22]`, row = (i: number) => `#C ${i} 40,40,41,42 11,11,12,13 51,52,53 0: ab`;
+  const said = (...lines: string[]) => {
+    const watch = parseSpeedLog(lines.join("\n"));
+    return { watch, text: speedReport(p, watch, { log: watch, draws: new Map(), drawing: new Map(), seconds: new Map(), logBytes: 0 } as unknown as Replay).text };
+  };
+  expect(said(begin, row(0), "#S hide 1", "#S stop 1").text).toContain("it was closed in cell 1");
+  expect(said(begin, row(0), row(1)).text).toContain("the app crashed, or was still running, in cell 2");
+  const again = said(begin, row(0), row(1), "#S done", "#S stop 2", begin, row(0), "#S stop 1");
+  expect([again.watch.done, again.watch.cells.size]).toEqual([true, 2]);
+  expect(again.text).not.toContain("DIDN'T FINISH");
+});
+
 test("touch does nothing, and START starts the run again only once it is done", () => {
   const { build, cells } = callsApp();
   const s = open([build, cells.length - 1, true]);
@@ -157,6 +171,7 @@ test("the report pairs a partial watch log with mj's replay and says what stoppe
   const { text } = speedReport(p, watch, { log: mj, draws, drawing: new Map(), seconds: new Map(), logBytes: 0 } as unknown as Replay);
   expect(text).toContain("firmware 7.22, PARTIAL");
   expect(text).toContain("THE APP STOPPED");
+  expect(text).toContain("THE RUN DIDN'T FINISH: the app crashed");
   expect(text).toContain("threw: Out Of Memory Error");
   expect(text).toContain("1 CELLS DREW SOMETHING ELSE IN MJ");
   expect(text).toContain("51.0|43.0; 40.0|35.0; 11.0|8.0: 3 rectangles 8x8");

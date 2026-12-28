@@ -279,8 +279,8 @@ export async function pullLog(app: string, dir: string, offline: boolean, instea
   if (!got || typeof got !== "object") throw new Error(`could not pull ${app}.TXT from the watch (${typeof got === "string" ? got : r?.error ?? "no result"}); ${instead}`);
 }
 
-export async function pullLongLog(app: DottedApp, dir: string, device: string, offline: boolean, instead?: string): Promise<void> {
-  if (offline || keepsLongLogs(device)) return pullLog(app, dir, offline, instead);
+export async function pullLongLog(app: DottedApp, dir: string, device: string, offline: boolean, instead?: string, showsDots = !keepsLongLogs(device)): Promise<void> {
+  if (offline || !showsDots) return pullLog(app, dir, offline, instead);
   const short = join(dir, "short"), kept = join(dir, `${app}.TXT`);
   await pullLog(app, short, false, instead);
   const log = await wholeLog(app, readFileSync(join(short, `${app}.TXT`), "utf8"));
@@ -409,7 +409,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       if (!loopNamesOf(prg)) console.log(`# no loop list saved with this build: taking the order of the log's ${names.length} loops`);
       const counts = measureLoops(prg, names, device);
       const prof = loadProfile(device);
-      const fit = fitCosts(log, counts, { screenPx: prof.width * prof.height, device });
+      const fit = fitCosts(log, counts, { screen: prof, device });
       const outFile = join(ROOT, "profiles", `${device}.json`);
       const prev = existsSync(outFile) ? JSON.parse(readFileSync(outFile, "utf8")) : {};
       const firmwareChanged = !!(prev.measuredOn && log.firmware && !sameFirmware(prev.measuredOn, log.firmware));

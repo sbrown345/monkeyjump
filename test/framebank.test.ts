@@ -11,7 +11,7 @@ const full = sample(160000, "36,36,35,36,159");
 
 function jpegCost(rows: string[], end = "#I done") {
   const log = parseProbeLog(["#I start build abc", ...rows, end].join("\n"));
-  return fitCosts(log, new Map(), { screenPx: 160000 }).costs["Resource.decodeJpeg"];
+  return fitCosts(log, new Map(), { screen: { width: 400, height: 400 } }).costs["Resource.decodeJpeg"];
 }
 
 test("fresh JPEG cost subtracts the warm draw and ignores music, controls and a single stall", () => {

@@ -146,6 +146,9 @@ const PLAN_FILE = `${SPEED_PRG}.json`;
 const builtPlan = (): SpeedPlan | null => (existsSync(SPEED_PRG) && existsSync(PLAN_FILE) ? (JSON.parse(readFileSync(PLAN_FILE, "utf8")) as SpeedPlan) : null);
 export const speedIsBuilt = (device: string, from?: string) => { const built = builtPlan(); return built?.device === device && built.build === speedPlan(device, partsFrom(from)).build; };
 
+export const builtSpeedNeedsDots = (device: string) => { const built = builtPlan(); return built?.device === device ? needsDots(device, built.cells.length) : !keepsLongLogs(device); };
+export const speedMinutes = (device: string, from?: string) => Math.ceil(partsFor(device, partsFrom(from)).reduce((s, p) => s + p.needs.seconds, 0) / 60);
+
 export interface SpeedReading { text: string; json: Record<string, unknown>; refit: SpeedFit | string }
 
 export function readSpeed(logText: string, device: string, saved: MeasuredProfile | null): SpeedReading {

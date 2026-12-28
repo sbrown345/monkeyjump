@@ -15,6 +15,7 @@ export interface SpeedLog {
   errors: Map<number, string>;
   stats: SpeedStats[];
   launches: string[];
+  closed: boolean;
   done: boolean;
   startLost: boolean;
 }
@@ -27,9 +28,12 @@ const summed = (s: string) => ({ sum: Number(s.split(",")[0]), ...spread(s.slice
 
 export function parseSpeedLog(text: string): SpeedLog {
   const lines = text.split(/\r?\n/).map((l) => l.slice(Math.max(0, l.search(/#[SCRD] /))).trim());
-  const begin = lines.findLastIndex((l) => l.startsWith("#S begin "));
-  const out: SpeedLog = { build: null, firmware: null, cells: new Map(), errors: new Map(), stats: [], launches: [], done: false, startLost: begin < 0 };
-  for (const l of lines.slice(Math.max(0, begin))) {
+  const begins = lines.flatMap((l, i) => (l.startsWith("#S begin ") ? [i] : [])), newest = begins.at(-1) ?? -1;
+  const buildOf = (i: number) => /build=(\w+)/.exec(lines[i] ?? "")?.[1];
+  const finished = begins.findLastIndex((at, k) => buildOf(at) === buildOf(newest) && lines.slice(at, begins[k + 1]).includes("#S done"));
+  const begin = finished < 0 ? newest : begins[finished]!;
+  const out: SpeedLog = { build: null, firmware: null, cells: new Map(), errors: new Map(), stats: [], launches: [], closed: false, done: false, startLost: begin < 0 };
+  for (const l of lines.slice(Math.max(0, begin), finished < 0 ? undefined : begins[finished + 1])) {
     let m: RegExpExecArray | null;
     if ((m = /^#C (\d+) ([\d,]+) ([\d,]+) ([\d,]+) (\d+):([\d,]*) ([0-9a-f]+)$/.exec(l))) {
       out.cells.set(Number(m[1]), { work: summed(m[2]!), gap: summed(m[3]!), frame: spread(m[4]!), loadMs: Number(m[5]), firstDraws: m[6] ? m[6].split(",").map(Number) : [], hash: m[7]! });
@@ -40,7 +44,11 @@ export function parseSpeedLog(text: string): SpeedLog {
       const fw = /fw=\[(\d+), (\d+)\]/.exec(l);
       if (fw) out.firmware = `${fw[1]}.${fw[2]!.padStart(2, "0")}`;
       if (m[1] === "resume") out.launches.push(l.slice(3));
-    } else if (/^#S (hide|stop|music)/.test(l)) out.launches.push(l.slice(3));
+      out.closed = false;
+    } else if (/^#S (hide|stop|music)/.test(l)) {
+      out.launches.push(l.slice(3));
+      if (l.startsWith("#S stop")) out.closed = true;
+    }
     else if (l === "#S done") out.done = true;
   }
   return out;
@@ -251,6 +259,8 @@ export function speedReport(plan: SpeedPlan, watch: SpeedLog, replay: Replay): {
   const image = (i: number) => plan.images[i]!;
   const tail = watch.done ? "" : `, PARTIAL: ${watch.cells.size + watch.errors.size} of ${plan.cells.length} cells`;
   out.push(`MJ Speed build ${watch.build ?? "?"}, firmware ${watch.firmware ?? "?"}${tail}${watch.startLost ? " (the log's start is lost)" : ""}`);
+  const reached = Math.max(-1, ...watch.cells.keys(), ...watch.errors.keys()) + 1;
+  if (!watch.done) out.push(`  THE RUN DIDN'T FINISH: ${watch.closed ? "it was closed" : "the app crashed, or was still running,"} in cell ${reached} (${plan.cells[reached]?.note ?? "the end"}). Open MJ Speed again and it carries on ${watch.closed ? "from there" : "after it"}, then read it again`);
   for (const l of watch.launches) out.push(`  ${l.startsWith("resume") && l.endsWith("stopped") ? "THE APP STOPPED: " : ""}${l}`);
   for (const [i, e] of watch.errors) out.push(`  cell ${i} (${plan.cells[i]?.note}) threw: ${e}`);
   const changed = ps.filter((p) => p.watch.hash !== p.mj.hash);

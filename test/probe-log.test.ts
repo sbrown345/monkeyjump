@@ -242,12 +242,34 @@ ${cases.map((c, i) => `            case ${i}: { ${c.setUp} var t = System.getTim
   }
 }, 60_000);
 
+test("texture and number prices need their whole grids, on a screen of any shape", () => {
+  for (const id of [DEFAULT_DEVICE, ...otherMeasuredWatches()]) {
+    const { width, height, costs } = loadProfile(id);
+    const { raw } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${id}.json`), "utf8")) as { raw: { loops: LoopResult[] } };
+    const glyphs = new Map(raw.loops.filter((l) => l.name.startsWith("Dc.drawText.num")).map((l) => [l.name, { classes: {}, strConcat: 0, natives: 0, getTimer: 0, glyphPixels: 100 }]));
+    const fitted = (loops: LoopResult[], screen = { width, height }) => fitCosts({ ...parseProbeLog(""), loops }, glyphs, { screen }).costs;
+    const KEYS = ["Dc.texturedFill", "Dc.texturedFill.offscreen", "Dc.drawText.number"], all = fitted(raw.loops);
+    expect(KEYS.filter((key) => !all[key])).toEqual([]);
+    expect(Math.abs(all["Dc.texturedFill"]!.perTextureCopy! - costs["Dc.texturedFill"]!.perTextureCopy!)).toBeLessThan(0.5);
+    const early = fitted(raw.loops.filter((l) => !l.name.startsWith("Dc.pattern.tile128") && !l.name.includes("THAI_HOT")));
+    expect(KEYS.filter((key) => early[key])).toEqual([]);
+
+    const tall = { width, height: Math.round(width * 1.5) }, usPerCopy = 50;
+    const loops = raw.loops.map((l) => {
+      const [, w, h] = /^Dc\.gradient\.texture(\d+)x(\d+)$/.exec(l.name) ?? [], [, tile, side] = /^Dc\.pattern\.tile(\d+)\.rect(\d+)$/.exec(l.name) ?? [];
+      const copies = w ? Math.ceil(tall.width / +w) * Math.ceil(tall.height / +h!) : tile ? Math.ceil(+side! / +tile) ** 2 : 0;
+      return copies ? { ...l, usPerUnit: 200 + usPerCopy * copies, ms: ((200 + usPerCopy * copies) * l.n) / 1000 } : l;
+    });
+    expect([id, Math.abs(fitted(loops, tall)["Dc.texturedFill"]!.perTextureCopy! / usPerCopy - 1) < 0.05]).toEqual([id, true]);
+  }
+});
+
 test("a run that stopped early replaces only what it measured", () => {
   const prof = loadProfile(DEFAULT_DEVICE);
   const saved = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.json`), "utf8"));
   const [first, ...others] = saved.raw.loops as LoopResult[];
   const log = parseProbeLog(`#I start 700 steps, DUR 60, build abc\n#P ${first!.name} 1000 60\n#Q lang en\n`);
-  const { facts, raw } = savedRun(saved, log, fitCosts(log, new Map(), { screenPx: prof.width * prof.height }).facts);
+  const { facts, raw } = savedRun(saved, log, fitCosts(log, new Map(), { screen: prof }).facts);
   expect(raw.loops).toEqual([log.loops[0]!, ...others]);
   expect(raw.once).toEqual({ ...saved.raw.once, lang: ["en"] });
   expect(raw.async).toEqual(saved.raw.async);
