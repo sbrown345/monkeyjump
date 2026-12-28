@@ -5,7 +5,7 @@ Connecting, signing and installing work the same for every app, so read [watch.m
 ## mj's own watch apps
 
 - MJ Risk tests crash the watch on purpose. Push and run them only when the user says a crash is OK.
-- mj reads the watch's firmware each time it is plugged in. When it prints `OLD TIMINGS`, the firmware was updated since the profile was measured: tell the user and ask before pushing MJ Probe, MJ Film and MJ Speed (`mj lab push probe film speed`) in that same plug-in. If MJ Speed has no checked build yet, the push spends several minutes making one, so let the user know to keep the watch plugged in.
+- mj reads the watch's firmware each time it is plugged in. When it prints `OLD TIMINGS`, the firmware was updated since the profile was measured: tell the user and ask before pushing MJ Probe, MJ Film, MJ Speed and MJ Calls (`mj lab push probe film speed calls`) in that same plug-in. If MJ Speed has no checked build yet, the push spends several minutes making one, so let the user know to keep the watch plugged in.
 - After a firmware update, run the same probe build as before the update before changing anything. The checkout that last pushed MJ Probe keeps a copy in `out/probe-pushed/`: install it with `mj device push out/probe-pushed/MJProbe.prg`. Without that copy, push the current build and say that the builds differ. `probe read` compares the log's firmware with the profile's `measuredOn`, keeps the old firmware's profile as `profiles/<device>.firmware-<version>.json`, and lists the loop tests that moved. It never merges runs from different firmware. The fuzz stage shows changed language results by itself. Crash hazards aren't rechecked by themselves: ask before re-running MJ Risk.
 - Timings on the watch are noisy (about 5% between runs). Fit from complete probe runs (`probe read` refuses partial ones), and prefer two runs of the same build.
 
@@ -17,6 +17,15 @@ The user's part of a watch test is to open the app once and plug the watch back 
 - **Don't crash on purpose if another test answers it.** Keep each step under the known limits, so that a crash is itself the answer. If a crash can't be avoided, put it last.
 - **The log alone says how it ended.** Print each step before and after it runs, and a last line before closing. The reader's first line says whether the run finished, crashed (and in which step) or was closed by hand. `howItEnded` in `src/lab/limits.ts` does this.
 - **Play every ending in mj first**: finished, crashed halfway, closed early. If you have to ask the user what they saw, the test is at fault.
+
+## Every watch, not only the 9 Pro
+
+Someone with another watch should get its profile from one `mj lab push --device ID` and one `mj lab read --device ID`. So a new experiment:
+
+- **Leaves out what the watch lacks, by itself.** Take it from mj, not from a list kept by hand: `buildCallsApp` tries every row in mj's version of the watch, drops the ones that aren't there, and refuses to build an app that doesn't reach its end. Keep the row numbers, so that one reader reads every watch's log.
+- **Is offered until that watch has run it.** If it writes to the profile, give it `isMeasured`, which looks at that watch's own profile. `measuredIn` is for a question that one watch answered for good: `mj lab plan` still names it on the others.
+- **Keeps its log short.** The fenix 7X keeps 10 KB. Past that, use the dots (below).
+- **Has a test on the other measured watches**, with `otherMeasuredWatches` in `test/other-watches.ts`.
 
 ## Add an experiment
 

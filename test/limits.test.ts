@@ -1,7 +1,10 @@
 import { beforeAll, expect, test } from "bun:test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
 import { limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "../src/lab/limits.ts";
 import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
+import { otherMeasuredWatches } from "./other-watches.ts";
 
 let prg = "", log = "", perPass = new Map<string, number>();
 beforeAll(async () => {
@@ -78,3 +81,9 @@ test("joining and converting big byte arrays take the time they took on the watc
   const knownGap: Record<string, number> = { join: 0.25, cipher: 0.25 };
   for (const [name, us] of Object.entries(watch)) expect(Math.abs(usPerPass(name) / us - 1)).toBeLessThan(knownGap[name] ?? 0.05);
 });
+
+test.each(otherMeasuredWatches())("MJ Limits builds for the %s and gets to its end there", async (device) => {
+  const built = await buildAsync(writeLimitsApp(device), { device, release: true, out: join(tmpdir(), `mj-limits-${device}.prg`), tryDevice: true });
+  if (!built.ok) throw new Error(built.raw);
+  expect(mjLimitsRun(built.prg, device).log).toContain("#L done");
+}, 120_000);

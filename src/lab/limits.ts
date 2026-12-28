@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { apiHas, loadApi } from "../api/apimir.ts";
 import { manifest, ROOT } from "../probe/gen.ts";
 import type { AppCrash } from "../device/mtp.ts";
 import { Session } from "../session.ts";
@@ -55,7 +56,7 @@ const MOTION_EACH_MS = 3500;
 
 const lightRow = (t: LightTest) => `["${t.name}", ${t.askEveryMs}, ${t.offOnAtMs ?? -1}, ${AFTER_REFUSAL[t.then ?? "retryEverySecond"]}, ${t.most}]`;
 
-const source = () => `import Toybox.Application; import Toybox.Attention; import Toybox.Audio; import Toybox.Cryptography; import Toybox.Graphics; import Toybox.Lang; import Toybox.Math; import Toybox.Sensor; import Toybox.StringUtil; import Toybox.System; import Toybox.Time; import Toybox.Timer; import Toybox.WatchUi;
+const source = (audio: boolean) => `import Toybox.Application; import Toybox.Attention; ${audio ? "import Toybox.Audio; " : ""}import Toybox.Cryptography; import Toybox.Graphics; import Toybox.Lang; import Toybox.Math; import Toybox.Sensor; import Toybox.StringUtil; import Toybox.System; import Toybox.Time; import Toybox.Timer; import Toybox.WatchUi;
 
 class LimitsApp extends Application.AppBase {
     var mView;
@@ -151,10 +152,10 @@ ${FORMATS.map((f) => `        try { System.println("#L format ${f.replaceAll("%"
         System.println("#L sort" + w.mOrder);
         var r = Rez.Strings.AppName;
         System.println("#L resource number=" + (r instanceof Lang.Number) + " id=" + (r instanceof Lang.ResourceId) + " text=" + r + " toNumber=" + (r has :toNumber));
-        if (Application.loadResource(Rez.Audios.Ogg) has :getFormat) {
+${audio ? `        if (Application.loadResource(Rez.Audios.Ogg) has :getFormat) {
             System.println("#L audio wav=" + Application.loadResource(Rez.Audios.Wav).getFormat() + " ogg=" + Application.loadResource(Rez.Audios.Ogg).getFormat());
         }
-        put("value", "a short string");
+` : ""}        put("value", "a short string");
         var t0 = System.getTimer();
         for (var i = 0; i < 20; i++) { Application.Storage.getValue("value"); }
         var t1 = System.getTimer();
@@ -263,15 +264,15 @@ ${Object.entries(TIMED).map(([name, { run, most }]) => `    function ${name}(ms)
 `;
 
 export function writeLimitsApp(device: string = DEFAULT_DEVICE): string {
-  const dir = LIMITS_APP_DIR;
+  const dir = LIMITS_APP_DIR, audio = apiHas(loadApi(), "Toybox", "Audio", loadProfile(device).ciqVersion);
   for (const d of ["source", "resources"]) mkdirSync(join(dir, d), { recursive: true });
   writeFileSync(join(dir, "monkey.jungle"), "project.manifest = manifest.xml\nproject.typecheck = 0\n");
   writeFileSync(join(dir, "manifest.xml"), manifest("3e9a51c7d2604f0b9c86a1f4720be8d5", "LimitsApp", ["Sensor"], device));
   copyFileSync(join(ROOT, "lab", "hold", "resources", "drawables", "icon.png"), join(dir, "resources", "icon.png"));
   copyFileSync(join(ROOT, "src", "probe", "audio", "sfx24.ogg"), join(dir, "resources", "tone.ogg"));
   copyFileSync(join(ROOT, "fixtures", "sound", "resources", "audio", "hum.wav"), join(dir, "resources", "tone.wav"));
-  writeFileSync(join(dir, "resources", "resources.xml"), `<resources>\n    <strings><string id="AppName">MJ Limits</string></strings>\n    <drawables><bitmap id="LauncherIcon" filename="icon.png"/></drawables>\n    <audios><audio id="Wav" filename="tone.wav"/><audio id="Ogg" filename="tone.ogg"/></audios>\n</resources>\n`);
-  writeFileSync(join(dir, "source", "Limits.mc"), source());
+  writeFileSync(join(dir, "resources", "resources.xml"), `<resources>\n    <strings><string id="AppName">MJ Limits</string></strings>\n    <drawables><bitmap id="LauncherIcon" filename="icon.png"/></drawables>\n    ${audio ? '<audios><audio id="Wav" filename="tone.wav"/><audio id="Ogg" filename="tone.ogg"/></audios>' : ""}\n</resources>\n`);
+  writeFileSync(join(dir, "source", "Limits.mc"), source(audio));
   return dir;
 }
 

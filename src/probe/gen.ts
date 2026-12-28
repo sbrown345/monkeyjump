@@ -1146,10 +1146,11 @@ let DEVICE = DEFAULT_DEVICE;
 export function setProbeDevice(d: string) {
   DEVICE = d;
 }
+export const LAB_NEEDS_CIQ = "4.0.0";
 export function manifest(id: string, entry: string, perms: string[], device: string = DEVICE) {
   return `<?xml version="1.0"?>
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="${id}" type="watch-app" name="@Strings.AppName" entry="${entry}" launcherIcon="@Drawables.LauncherIcon" minApiLevel="4.0.0">
+    <iq:application id="${id}" type="watch-app" name="@Strings.AppName" entry="${entry}" launcherIcon="@Drawables.LauncherIcon" minApiLevel="${LAB_NEEDS_CIQ}">
         <iq:products>
             <iq:product id="${device}"/>
         </iq:products>

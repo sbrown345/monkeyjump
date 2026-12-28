@@ -49,7 +49,7 @@ export function firmwareNotice(timings: Timings, seen: SeenWatches = seenFirmwar
   const watch = seen[timings.costsFrom];
   if (!watch || !timings.measuredOn || watch.firmware === timings.measuredOn.firmware) return null;
   const flag = timings.costsFrom === DEFAULT_DEVICE ? "" : ` --device ${timings.costsFrom}`;
-  return `OLD TIMINGS: the ${timings.costsFrom} runs firmware ${watch.firmware} (seen ${watch.seen}), but mj's timings were measured on ${timings.measuredOn.firmware}. Measure again: \`mj lab push probe film speed${flag}\`, run those apps on the watch in that order, then \`mj lab read probe film speed${flag}\``;
+  return `OLD TIMINGS: the ${timings.costsFrom} runs firmware ${watch.firmware} (seen ${watch.seen}), but mj's timings were measured on ${timings.measuredOn.firmware}. Measure again: \`mj lab push probe film speed calls${flag}\`, run those apps on the watch in that order, then \`mj lab read probe film speed${flag}\``;
 }
 
 export interface ConnectedWatch { device: string; partNumber: string; firmware: string }

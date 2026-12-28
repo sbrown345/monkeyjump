@@ -1,28 +1,27 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildAsync } from "../src/build/build.ts";
-import { CALLS_BUILD, fitCalls, mjCallsRun, readCalls, TIMED_CALLS, writeCallsApp } from "../src/probe/calls.ts";
+import { buildCallsApp, type CallsApp, fitCalls, mjCallsRun, readCalls, TIMED_CALLS } from "../src/probe/calls.ts";
 import { untimedCalls } from "../src/probe/untimed.ts";
 import { Session } from "../src/session.ts";
-import { type Cost, DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { type Cost, DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
+import { otherMeasuredWatches } from "./other-watches.ts";
 import { buildRunner } from "./runner-app.ts";
 import { MDict, newBytes, type Value } from "../src/vm/values.ts";
 
 const SMALLEST_LOG_BYTES = 10_000;
 const tmp = mkdtempSync(join(tmpdir(), "mj-calls-"));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
-let prg = "", log = "";
+let app: CallsApp, prg = "", log = "";
 const FIXED_PART_SHARED = ["ByteArray.addAll", "ByteArray.addAll.held", "String.substring", "String.substring.start"], SMALL_BESIDE_WHAT_IT_DRAWS = ["Text.draw", "Bitmap.initialize"];
 const FIXED_PART_UNSURE = new Set([...FIXED_PART_SHARED, ...SMALL_BESIDE_WHAT_IT_DRAWS]);
 const pretend: Record<string, Cost> = Object.fromEntries(TIMED_CALLS.filter((c) => c.op && !c.checkOnly).map(({ key, sizes }, i) => [key, { us: 20 + (i % 7) * 40, ...(sizes ? { [key.startsWith("Cryptography.") ? "perByte" : "perItem"]: 0.05 + (i % 5) * 0.3 } : {}), source: "watch" }]));
 const perSize = (c: Cost) => c.perItem ?? c.perByte ?? 0;
 
 beforeAll(async () => {
-  const built = await buildAsync(writeCallsApp(), { release: true });
-  if (!built.ok) throw new Error(built.raw);
-  prg = built.prg;
+  app = await buildCallsApp();
+  prg = app.prg;
   log = mjCallsRun(prg, DEFAULT_DEVICE, pretend);
 }, 120_000);
 
@@ -30,7 +29,8 @@ test("MJ Calls' reader finds the costs a watch had, fixed part and by size", () 
   const watch = readCalls(log);
   expect(watch.ended).toBe("it finished and closed itself");
   expect(watch.whole).toBe(true);
-  expect(watch.build).toBe(CALLS_BUILD);
+  expect(watch.build).toBe(app.build);
+  expect(app.lacking).toEqual([]);
   expect(watch.batches).toHaveLength(31);
   expect(log.length).toBeLessThan(SMALLEST_LOG_BYTES);
   const { costs, report } = fitCalls(prg, DEFAULT_DEVICE, watch, "a pretend watch");
@@ -126,3 +126,16 @@ test("a call is charged for what it held before it ran, and for itself when it c
   expect(charged(new MDict(0), "put", [1, newBytes(40_000)])).toBeLessThan(20);
   expect(charged([newBytes(1)], "indexOf", [newBytes(1)])).toBe(11);
 });
+
+test.each(otherMeasuredWatches())("MJ Calls times what the %s has, leaves out the rest, and its log fits there", async (device) => {
+  const kept = readFileSync(prg);
+  const other = await buildCallsApp(device), theirs = mjCallsRun(other.prg, device, pretend), run = readCalls(theirs);
+  expect(run.whole).toBe(true);
+  expect(run.build).toBe(other.build);
+  expect(theirs.length).toBeLessThan(2 * loadProfile(device).logFileKb * 1024);
+  const { costs } = fitCalls(other.prg, device, run, "a pretend watch");
+  const left = new Set(other.lacking);
+  expect(Object.keys(costs).sort()).toEqual(Object.keys(pretend).filter((key) => !left.has(key)).sort());
+  for (const key of ["Dc.getTextWidthInPixels", "Array.toString", "Storage.setValue"]) expect(Math.abs(costs[key]!.us - pretend[key]!.us)).toBeLessThan(0.15 * pretend[key]!.us + 5);
+  writeFileSync(prg, kept);
+}, 120_000);

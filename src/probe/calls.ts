@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { buildAsync } from "../build/build.ts";
 import { Session } from "../session.ts";
 import type { AppCrash } from "../device/mtp.ts";
 import { type Cost, DEFAULT_DEVICE } from "../sim/profile.ts";
@@ -200,7 +201,9 @@ const BATCHES_FOR_MS = 30_500;
 interface Row { call: TimedCall; size: number }
 const ROWS: readonly Row[] = TIMED_CALLS.flatMap((call) => (call.sizes ?? [1]).map((size) => ({ call, size })));
 
-const sourceText = () => `import Toybox.Activity; import Toybox.ActivityMonitor; import Toybox.Application; import Toybox.Attention; import Toybox.Communications; import Toybox.Cryptography; import Toybox.Graphics; import Toybox.Lang; import Toybox.Math; import Toybox.Position; import Toybox.Sensor; import Toybox.SensorHistory; import Toybox.StringUtil; import Toybox.System; import Toybox.Time; import Toybox.Timer; import Toybox.UserProfile; import Toybox.WatchUi; import Toybox.Weather;
+const NOT_HERE = "not on this watch";
+
+const sourceText = (lacking: ReadonlySet<TimedCall>) => `import Toybox.Activity; import Toybox.ActivityMonitor; import Toybox.Application; import Toybox.Attention; import Toybox.Communications; import Toybox.Cryptography; import Toybox.Graphics; import Toybox.Lang; import Toybox.Math; import Toybox.Position; import Toybox.Sensor; import Toybox.SensorHistory; import Toybox.StringUtil; import Toybox.System; import Toybox.Time; import Toybox.Timer; import Toybox.UserProfile; import Toybox.WatchUi; import Toybox.Weather;
 
 var gSaid = ""; var gFrom = [0, 0]; var gHeld = 0;
 function say() { if (gHeld > 0) { System.println("#K " + gFrom[0] + " " + gFrom[1] + gSaid); } gSaid = ""; gHeld = 0; }
@@ -278,23 +281,51 @@ class CallsView extends WatchUi.View {
     function dict(n) { var d = {}; for (var i = 0; i < n; i++) { d.put(i, i); } return d; }
 
     function run(row, n) { switch (row) {
-${ROWS.map(({ call }, i) => `        case ${i}: return c${TIMED_CALLS.indexOf(call)}(n);`).join("\n")}
+${ROWS.map(({ call }, i) => `        case ${i}: ${lacking.has(call) ? `throw new Lang.InvalidValueException("${NOT_HERE}")` : `return c${TIMED_CALLS.indexOf(call)}(n)`};`).join("\n")}
     } return null; }
-${TIMED_CALLS.map((c, i) => `    function c${i}(n) { var x = null; ${c.setup ?? ""} var k = 0; var t0 = System.getTimer(); var t = t0; while (t - t0 < ${RUNS_FOR_MS} && k < ${MOST_PASSES}) { ${c.op} k++; t = System.getTimer(); } return [k, t - t0]; }`).join("\n")}
+${TIMED_CALLS.map((c, i) => lacking.has(c) ? "" : `    function c${i}(n) { var x = null; ${c.setup ?? ""} var k = 0; var t0 = System.getTimer(); var t = t0; while (t - t0 < ${RUNS_FOR_MS} && k < ${MOST_PASSES}) { ${c.op} k++; t = System.getTimer(); } return [k, t - t0]; }`).join("\n")}
 }
 `;
 
-export const CALLS_BUILD = Bun.hash(sourceText()).toString(16).slice(0, 8);
-const source = () => sourceText().replace(BUILD, CALLS_BUILD);
+const idOf = (source: string) => Bun.hash(source).toString(16).slice(0, 8);
 
-export function writeCallsApp(device: string = DEFAULT_DEVICE): string {
+function writeCallsApp(device: string, lacking: ReadonlySet<TimedCall>): string {
+  const source = sourceText(lacking), build = idOf(source);
   for (const d of ["source", "resources"]) mkdirSync(join(CALLS_APP_DIR, d), { recursive: true });
   writeFileSync(join(CALLS_APP_DIR, "monkey.jungle"), "project.manifest = manifest.xml\nproject.typecheck = 0\n");
   writeFileSync(join(CALLS_APP_DIR, "manifest.xml"), manifest("7b1f0d3a9c2e4f5688d1a4c07e93b2f6", "CallsApp", ["Communications", "Positioning", "Sensor", "SensorHistory", "UserProfile"], device));
   copyFileSync(join(ROOT, "lab", "hold", "resources", "drawables", "icon.png"), join(CALLS_APP_DIR, "resources", "icon.png"));
   writeFileSync(join(CALLS_APP_DIR, "resources", "resources.xml"), `<resources>\n    <strings><string id="AppName">MJ Calls</string></strings>\n    <properties><property id="P" type="number">1</property></properties>\n    <drawables><bitmap id="LauncherIcon" filename="icon.png"/></drawables>\n</resources>\n`);
-  writeFileSync(join(CALLS_APP_DIR, "source", "Calls.mc"), source());
-  return CALLS_APP_DIR;
+  writeFileSync(join(CALLS_APP_DIR, "source", "Calls.mc"), source.replace(BUILD, build));
+  return build;
+}
+
+function callsLackingOn(prg: string, device: string): Set<TimedCall> {
+  const { sim } = new Session(prg, { deviceId: device, logFile: false }).start(), lacking = new Set<TimedCall>();
+  sim.runFor(TICK_MS / 2);
+  const { view } = sim.views.at(-1)!;
+  TIMED_CALLS.forEach((call, i) => {
+    sim.callback("trying", () => sim.invoke(view, `c${i}`, [call.sizes?.[0] ?? 1]));
+    if (sim.crash?.kind === "Symbol Not Found Error") lacking.add(call);
+    sim.crash = null;
+  });
+  return lacking;
+}
+
+export interface CallsApp { prg: string; build: string; lacking: string[] }
+
+export async function buildCallsApp(device: string = DEFAULT_DEVICE): Promise<CallsApp> {
+  const prg = join(CALLS_APP_DIR, "bin", "MJCalls.prg");
+  const compiled = async (lacking: ReadonlySet<TimedCall>) => {
+    const build = writeCallsApp(device, lacking), b = await buildAsync(CALLS_APP_DIR, { device, out: prg, release: true, tryDevice: true });
+    if (!b.ok) throw new Error(`MJ Calls didn't compile for ${device}: ${b.errors.map((e) => e.message).join("; ") || b.raw}`);
+    return build;
+  };
+  const whole = await compiled(new Set()), lacking = callsLackingOn(prg, device);
+  const build = lacking.size ? await compiled(lacking) : whole;
+  const { ended } = readCalls(mjCallsRun(prg, device));
+  if (ended !== FINISHED) throw new Error(`MJ Calls doesn't get to its end on mj's ${device}: ${ended}`);
+  return { prg, build, lacking: [...lacking].map((c) => c.key) };
 }
 
 export function mjCallsRun(prg: string, device: string, priced: Record<string, Cost> = {}): string {
@@ -307,6 +338,8 @@ export function mjCallsRun(prg: string, device: string, priced: Record<string, C
   if (s.sim.crash) throw new Error(`MJ Calls crashed in mj after ${lines.at(-1)}: ${s.sim.crash.kind} ${s.sim.crash.detail}`);
   return lines.join("\n");
 }
+
+const FINISHED = "it finished and closed itself";
 
 export interface CallsRun { usPerCall: (row: number, pass?: number) => number; threw: Map<number, string>; closed: number[]; batches: number[]; firmware?: string; build?: string; ranOn: string; whole: boolean; ended: string }
 
@@ -331,7 +364,7 @@ export function readCalls(log: string, crashes: AppCrash[] = []): CallsRun {
   const ended = !lines.length ? "nothing in the log: MJ Calls hasn't been opened"
     : !launch ? "the log's start is gone: the watch keeps only the end of a long log"
     : crash ? `it crashed after ${next} rows: ${crash.error}, ${crash.time}`
-    : lines.includes("#K done") ? "it finished and closed itself"
+    : lines.includes("#K done") ? FINISHED
     : lines.at(-1) === "#K onStop" ? `closed early after ${next} rows, without a crash`
     : `the log stops after ${next} rows, with no crash in the watch's crash log`;
   const fw = /fw=\[(\d+), (\d+)\]/.exec(launch ?? "");

@@ -4,7 +4,7 @@ import { appCrashes, deviceRun } from "../device/mtp.ts";
 import { buildAsync } from "../build/build.ts";
 import { runInGarmin } from "../tools/diff.ts";
 import { CHUNK, describeCase, expectedLine, readCalibration, readUnsafe, readWatchCases, writeHunt, writeUnsafe, writeWatchBench, writeWatchCases } from "../tools/fuzzwatch.ts";
-import { PROBE_DIR, ROOT } from "../probe/gen.ts";
+import { LAB_NEEDS_CIQ, PROBE_DIR, ROOT } from "../probe/gen.ts";
 import { AUDIO_APP_DIR, writeAudioApp } from "../probe/audioapp.ts";
 import { buildSizeApps, readPrgBytes, readSizeLog, SIZE_APPS, SIZE_DIR, sizeAppName, sizeLogName } from "./size.ts";
 import { BURST_CELL_MS, BURST_CELLS } from "../probe/burst.ts";
@@ -16,8 +16,9 @@ import { parsePrg } from "../prg/reader.ts";
 import { fitAudioWarmth, parseProbeLog } from "../probe/fit.ts";
 import { LOOPS } from "../probe/suites.ts";
 import { Session } from "../session.ts";
-import { apiHas, loadApi } from "../api/apimir.ts";
-import { DEFAULT_DEVICE, loadProfile, MEASURED_DEVICE, type Cost } from "../sim/profile.ts";
+import { seenFirmware } from "../device/firmware.ts";
+import { apiHas, cmpVersion, loadApi } from "../api/apimir.ts";
+import { DEFAULT_DEVICE, keepsLongLogs, loadProfile, MEASURED_DEVICE, type Cost, type Profile } from "../sim/profile.ts";
 import { printProbeCompare, otherFirmware, probeBuild, probeCli, pullLog, withoutOldLabels } from "../tools/probe.ts";
 import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
@@ -25,7 +26,7 @@ import { fitJsonLoads } from "./loads.ts";
 import { fitFinger } from "./finger.ts";
 import { MEMORY_LOG, memoryReport, mjMemoryRun, savedGarminMemory, writeMemoryApp } from "./memory.ts";
 import { LIMITS_LOG, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "./limits.ts";
-import { CALLS_BUILD, CALLS_LOG, compareCalls, fitCalls, mjCallsRun, readCalls, TIMED_CALLS, writeCallsApp } from "../probe/calls.ts";
+import { buildCallsApp, CALLS_LOG, compareCalls, fitCalls, mjCallsRun, readCalls, TIMED_CALLS } from "../probe/calls.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
 import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
 
@@ -35,9 +36,12 @@ interface Experiment {
   id: string;
   title: string;
   crashes?: boolean;
-  /** the probe build or the date of the run that answered it: left out of the default batch */
+  /** the probe build or the date of the DEFAULT_DEVICE run that answered it: left out of the default batch */
   measuredIn?: string;
+  isMeasured?(profile: Pick<Profile, "id" | "costs" | "costsFrom" | "facts">, firmware: string | undefined): boolean;
   requiresApi?: [string, string];
+  needsCiq?: string;
+  showsLogAsDots?: boolean;
   minutes: number;
   watchInstructions: string | ((device: string) => string);
   build?(device: string, from?: string): Promise<LabBuild>;
@@ -61,8 +65,11 @@ const screenshotHow = (device: string) =>
   device === DEFAULT_DEVICE
     ? "BACK + LIGHT"
     : "your screenshot Hot Key (assign one once in Settings > System > Hot Keys, e.g. START + DOWN; never hold LIGHT)";
-export const instructionsFor = (e: Experiment, device: string) =>
-  typeof e.watchInstructions === "function" ? e.watchInstructions(device) : e.watchInstructions;
+export const instructionsFor = (e: Experiment, device: string) => {
+  const how = typeof e.watchInstructions === "function" ? e.watchInstructions(device) : e.watchInstructions;
+  return e.showsLogAsDots && !keepsLongLogs(device) ? `${how} This watch's log is too short for the results, so at the end it draws them as pages of coloured dots. When it says SCREENSHOT, take one of each page with ${screenshotHow(device)}; DOWN turns the page.` : how;
+};
+const dotsHow = (app: string, device: string) => `\nThe ${device} keeps too little log for ${app}, so read it from the screenshots of its dots: pull them from GARMIN/ScreenShot with mj device pull, run bun tools/dots.ts out/device-logs/${app}.TXT SHOT.BMP…, then mj lab read ${app === "MJPROBE" ? "probe" : "speed"} --offline --device ${device}`;
 
 // MJ Hold's "#S" lines and MJ Probe's launch, show and hide lines in watch
 // uptime order: on the fenix 9 Pro System.getTimer() runs from the watch's start
@@ -291,6 +298,7 @@ function stageForWatch(device: string, prg: string): string {
 export const EXPERIMENTS: Experiment[] = [
   {
     id: "fontsheet",
+    needsCiq: "5.0.0",
     title: "FontSheet: system font metrics and 5-page visual sheet (all fonts, justifications, clipping, transparency)",
     minutes: 2,
     watchInstructions: (device) =>
@@ -317,6 +325,7 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: "turned",
+    needsCiq: "5.0.0",
     title: "MJ Turned Text: does the watch put turned and curved letters where Garmin's simulator does?",
     minutes: 2,
     watchInstructions: (device) =>
@@ -458,6 +467,7 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: "speed",
+    showsLogAsDots: true,
     title: "MJ Speed: times several hundred random scenes and sweeps presentation, transparency, small sprites, layers, first draws and the calls mj guesses",
     minutes: 17,
     watchInstructions: "Needs nobody: turn on Do Not Disturb, open MJ Speed, lay the watch face up and leave it until it says 'done' (about 17 minutes, or 3 when built with --from music; a tune plays for the last few). The most useful parts run first, so stopping early with BACK still helps. If it closes by itself, open it again: it carries on after the step that stopped it.",
@@ -486,6 +496,7 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: "pages",
+    needsCiq: "5.1.0",
     title: "MJ Pages: is (:extendedCode) charged to app memory, and what does running from its pages cost?",
     minutes: 1,
     watchInstructions: "Needs nobody: open MJ Pages and leave it until it says 'done' (under a minute).",
@@ -525,7 +536,7 @@ export const EXPERIMENTS: Experiment[] = [
   {
     id: "drag",
     title: "MJ Drag: what a finger dragging on the screen costs an app's frames, by frame length, draw kind, loop style and finger",
-    measuredIn: "2026-12-15",
+    isMeasured: ({ id, costs, costsFrom }) => costsFrom === id && costs["drag.event"]?.source === "watch",
     minutes: 6,
     watchInstructions: "Needs you, about 5 minutes, with the watch on a table. Open MJ Drag and follow the prompt at the top of the screen, with your finger in the lower half; each one changes with a buzz. HANDS OFF: lift your finger. FAST CIRCLES: big fast circles, about two a second. WIGGLE: short quick left-right wiggles, a few times a second, like steering hard. STEER: slow left-right sweeps across the screen, about one a second, like steering a gentle bend. HOLD STILL: rest a finger on the screen without moving it. Keep a moving finger moving for the whole prompt. It shows 'done' after 65 prompts. Press BACK.",
     build: (device) => buildDemo(device, DRAG_DIR, "MJDrag"),
@@ -554,6 +565,8 @@ export const EXPERIMENTS: Experiment[] = [
     id: "finger",
     title: "MJ Finger: can an app read a moving finger, the wrist or a breath without the cost of drag events?",
     measuredIn: "2026-12-18",
+    requiresApi: ["Toybox", "Audio"],
+    needsCiq: "6.0.3",
     minutes: 4,
     watchInstructions: "Needs you, about 3.5 minutes. Open MJ Finger and do the one thing written at the top of the screen; it buzzes when that changes. Keep drawing circles until the first buzz. The green ring shows how far it is.",
     build: (device) => buildDemo(device, FINGER_DIR, "MJFinger"),
@@ -570,6 +583,7 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: "feel",
+    needsCiq: "6.0.3",
     title: "MJ Feel: steering by touch, by compass and by breath, and whether a busy app or music freezes the compass",
     requiresApi: ["Toybox", "Audio"],
     minutes: 3,
@@ -619,20 +633,23 @@ export const EXPERIMENTS: Experiment[] = [
     title: `MJ Calls, MJ Probe's second part: times ${TIMED_CALLS.filter((c) => c.op).length} Toybox functions by size, so mj charges each its own cost`,
     minutes: 3,
     watchInstructions: "Open MJ Calls. After about 3 minutes it closes by itself: plug the watch back in.",
-    measuredIn: "2026-12-28",
-    build: (device) => buildDemo(device, writeCallsApp(device), "MJCalls"),
+    isMeasured: ({ facts }, firmware) => !!firmware && facts?.callsFirmware === firmware,
+    async build(device) {
+      const { prg, lacking } = await buildCallsApp(device);
+      return { prg, report: lacking.length ? `the ${device} doesn't have ${lacking.length} of the functions, so they are left out: ${lacking.join(", ")}` : undefined };
+    },
     async read(device, offline) {
       await pullLog(CALLS_LOG, LOG_DIR, offline);
       const log = join(LOG_DIR, `${CALLS_LOG}.TXT`);
       if (!existsSync(log)) return "no MJ Calls log yet";
       const watch = readCalls(readFileSync(log, "utf8"), pulledCrashes());
-      const { prg } = await buildDemo(device, writeCallsApp(device), "MJCalls");
+      const { prg, build } = await buildCallsApp(device);
       const path = join(ROOT, "profiles", `${device}.json`);
       const profile = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
       const moved = profile && otherFirmware("MJ Calls", watch.firmware, profile);
       const head = `MJ Calls on ${device}, firmware ${watch.firmware ?? "unknown"}: ${watch.ended}`;
-      const other = watch.build !== CALLS_BUILD;
-      if (other) return `${head}. The watch ran build ${watch.build ?? "unknown"} and this checkout makes ${CALLS_BUILD}: read it from the commit it was pushed from. Profile not changed`;
+      const other = watch.build !== build;
+      if (other) return `${head}. The watch ran build ${watch.build ?? "unknown"} and this checkout makes ${build}: read it from the commit it was pushed from. Profile not changed`;
       const why = moved || (!watch.whole ? "the run isn't whole: profile not changed" : !profile || !watch.firmware ? "this watch has no profile yet, or the log no firmware: profile not changed" : null);
       if (why) return [head, why, ...compareCalls(watch, readCalls(mjCallsRun(prg, device)))].join("\n");
       const fit = fitCalls(prg, device, watch, `MJ Calls ${watch.ranOn}, firmware ${watch.firmware}`);
@@ -679,6 +696,7 @@ export const EXPERIMENTS: Experiment[] = [
   },
   {
     id: "probe",
+    showsLogAsDots: true,
     title: `MJ Probe: per-call costs, frames, JPEG playback, sounds, sensors, fonts${BENCHES.length ? `, then ${BENCHES.map((b) => b.id).join(", ")}` : ""}`,
     minutes: probeMinutes + benchMinutes,
     watchInstructions: (device) => `First the part that needs you (about 5 minutes; skip the pages a run already covered): open MJ Probe and press UP within 5 s. That opens the look pages without the run; UP and DOWN turn them, and page 1 comes back round to 22. Take a screenshot of each with ${screenshotHow(device)}: 7 colour charts (drawn directly on top, through one buffer format below), stripes drawn once (do they stay?), anti-aliased floor and ceiling (faint lines?), 3 input pages (press DOWN 5 times on each, about a second apart; the page turns by itself after the fifth; no screenshot needed), 2 pages of 4-bit strips at three widths, 4 pages of see-through red over stripes (pages 15-18), white anti-aliased triangles (page 20, three UPs from page 0), blend modes inside buffers and on bitmap draws (page 21, two UPs from page 0), and colour ramps (page 22, one UP from page 0, for bun tools/dither.ts). Page 19 plays every built-in tone for the Mac's microphone: put the watch next to the Mac, start \`bun tools/tones.ts record --write\` there, then press START on the watch (about a minute, in a quiet room). The watch's tones setting has to be on for it; with it off the page shows 'tones OFF', and a run then checks that playTone stays silent. Press BACK to leave. Then the run, which needs nobody: turn on Do Not Disturb (an alert or the hourly chime lands in the middle of a timing) and open MJ Probe again.${firstBenches.length ? ` It starts with ${firstBenches.map((b) => b.title).join(", ")}: answer its questions on the watch (UP, DOWN or START; about a minute). Then take the watch off and lay it face up, so turning your wrist can't dim or pause it. It` : " Take the watch off and lay it face up, so turning your wrist can't dim or pause it. It"} starts by itself after 5 s, beeps and vibrates, shows test cards and says 'done'${laterBenches.length ? `; then it runs ${laterBenches.map((b) => b.id).join(", ")} by itself until it says 'ALL DONE' in green` : ""}. Don't touch it until then.`,
@@ -775,14 +793,23 @@ export const EXPERIMENTS: Experiment[] = [
   },
 ];
 
-function pick(ids: string[], crash: boolean, device: string): Experiment[] {
+const noteFirmwareNow = () => deviceRun(["installed"]);
+
+export function pick(ids: string[], crash: boolean, device: string): Experiment[] {
   if (ids.length && ids[0] !== "all") {
     const out = ids.map((id) => EXPERIMENTS.find((e) => e.id === id) ?? (() => { throw new Error(`no experiment ${id} (have: ${EXPERIMENTS.map((e) => e.id).join(", ")})`); })());
     return out;
   }
+  const prof = loadProfile(device), firmware = seenFirmware()[device]?.firmware ?? prof.measuredOn?.firmware;
+  return EXPERIMENTS.filter((e) => (crash || !e.crashes) && !e.measuredIn && !e.isMeasured?.(prof, firmware) && runsOn(e, prof));
+}
+
+export const runsOn = (e: Experiment, { ciqVersion }: Pick<Profile, "ciqVersion">) =>
+  cmpVersion(ciqVersion, e.needsCiq ?? LAB_NEEDS_CIQ) >= 0 && (!e.requiresApi || apiHas(loadApi(), e.requiresApi[0], e.requiresApi[1], ciqVersion));
+
+export function onlyMeasuredElsewhere(device: string): string[] {
   const prof = loadProfile(device);
-  const api = loadApi();
-  return EXPERIMENTS.filter((e) => (crash || !e.crashes) && !e.measuredIn && (!e.requiresApi || apiHas(api, e.requiresApi[0], e.requiresApi[1], prof.ciqVersion)));
+  return device === DEFAULT_DEVICE ? [] : EXPERIMENTS.filter((e) => e.measuredIn && runsOn(e, prof)).map((e) => e.id);
 }
 
 export async function labCli(pos: string[], flags: Record<string, string | boolean>) {
@@ -802,6 +829,9 @@ export async function labCli(pos: string[], flags: Record<string, string | boole
     console.log(JSON.stringify(costs, null, 2));
     return;
   }
+  const { name, ciqVersion } = loadProfile(device);
+  if (sub !== "read" && cmpVersion(ciqVersion, LAB_NEEDS_CIQ) < 0) throw new Error(`mj's watch tests need Connect IQ ${LAB_NEEDS_CIQ}, and the ${name} has ${ciqVersion}: it can't be measured yet`);
+  if (sub === "push") await noteFirmwareNow();
   const list = pick(pos.slice(1), !!flags.crash, device);
   const from = typeof flags.from === "string" ? flags.from : undefined;
   if (from !== undefined && list.some((e) => e.id !== "speed")) throw new Error("--from PART is for MJ Speed: mj lab build|push speed --from PART");
@@ -814,6 +844,8 @@ export async function labCli(pos: string[], flags: Record<string, string | boole
       const devFlag = device === DEFAULT_DEVICE ? "" : ` --device ${device}`;
       console.log(`On the ${device}, after \`mj lab push${devFlag}${flags.crash ? " --crash" : ""}\`:`);
       list.forEach((e, i) => console.log(`${i + 1}. ${e.title} (~${e.minutes} min)${e.crashes ? " [crashes the watch]" : ""}\n   ${instructionsFor(e, device)}${state[e.id]?.pushed ? `\n   installed ${state[e.id]!.pushed}` : ""}`));
+      const others = pos.length > 1 ? [] : onlyMeasuredElsewhere(device);
+      if (others.length) console.log(`Left out, as only the ${DEFAULT_DEVICE} has run them: ${others.join(", ")}. Add one with mj lab push <id>${devFlag}`);
       console.log(`Then plug in and run: mj lab read${pos.length > 1 ? " " + pos.slice(1).join(" ") : ""} --device ${device}`);
       return;
     }
@@ -881,7 +913,7 @@ export async function labCli(pos: string[], flags: Record<string, string | boole
           state[e.id] = { ...state[e.id], read: new Date().toISOString() };
           save();
         } catch (err) {
-          console.log(`failed: ${(err as Error).message}`);
+          console.log(`failed: ${(err as Error).message}${e.showsLogAsDots && !keepsLongLogs(device) ? dotsHow(e.id === "probe" ? "MJPROBE" : "MJSPEED", device) : ""}`);
         }
       }
       return;
