@@ -5,9 +5,9 @@ import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 
 const ROOT = join(import.meta.dir, "..");
 
-export interface Runner { loops?: number; radius?: number; onPickUp?: string; onUpdate?: string; pickUp?: string; field?: string; saves?: string; permissions?: string[]; type?: string; typecheck?: number }
+export interface Runner { loops?: number; radius?: number; onPickUp?: string; onUpdate?: string; pickUp?: string; field?: string; outside?: string; saves?: string; permissions?: string[]; type?: string; typecheck?: number }
 
-const runnerSource = ({ loops = 0, radius = 20, onPickUp = "", onUpdate = "", pickUp = "pickUp", field = "", saves = '"best" => 30' }: Runner) => `import Toybox.Application;
+const runnerSource = ({ loops = 0, radius = 20, onPickUp = "", onUpdate = "", pickUp = "pickUp", field = "", outside = "", saves = '"best" => 30' }: Runner) => `import Toybox.Application;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.System;
@@ -16,6 +16,7 @@ import Toybox.WatchUi;
 
 function waste(loops as Number) as Void { for (var i = 0; i < loops; i++) {} }
 
+${outside}
 class RunnerView extends WatchUi.View {
     private var mX as Float = 40.0;
     private var mSpeed as Float = 90.0;

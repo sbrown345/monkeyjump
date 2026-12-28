@@ -27,3 +27,21 @@ test("menu items keep different resource ids apart, and has agrees with the modu
     rmSync(tmp, { recursive: true, force: true });
   }
 }, 60_000);
+
+test("in a view, a plain name is the app's own class before one of Garmin's", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "mj-own-name-"));
+  try {
+    const prg = await buildRunner(tmp, "own-name", {
+      typecheck: 0,
+      outside: "class Menu { function open() { return 7; } }",
+      field: "var mMenu = new Menu(); var mTold = false;",
+      onUpdate: `if (!mTold) { mTold = true; System.println("open " + mMenu.open() + " " + (new Menu()).open() + " " + (new WatchUi.Menu() has :open)); }`,
+    });
+    const { sim } = new Session(prg!, { logFile: false }).start();
+    sim.runFor(200);
+    expect(sim.crash).toBeNull();
+    expect(sim.log.map((l) => l.text)).toContain("open 7 7 false");
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}, 60_000);

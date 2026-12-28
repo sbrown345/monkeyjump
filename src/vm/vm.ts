@@ -701,6 +701,13 @@ export class VM {
 
   // Member lookup (obj.sym). Returns undefined if absent.
   member(v: Value, sym: number): Value | undefined {
+    const own = this.ownMember(v, sym);
+    if (own !== undefined) return own;
+    const cls = v instanceof MObj ? v.cls : v instanceof MModule || v instanceof MClass || v instanceof MStaticSelf ? null : this.classOf(v);
+    return cls ? this.fromClassModule(cls, sym) : undefined;
+  }
+
+  private ownMember(v: Value, sym: number): Value | undefined {
     if (v instanceof MObj) {
       const own = v.f.get(sym);
       if (own !== undefined) return own;
@@ -709,7 +716,7 @@ export class VM {
         if (m !== undefined) return isFn(m) ? new MMethod(m, v) : (m as Value);
       }
       const s = this.lookupStatic(v.cls, sym)?.value;
-      if (s === undefined) return this.fromClassModule(v.cls, sym);
+      if (s === undefined) return undefined;
       return isFn(s) ? new MMethod(s, v) : (s as Value);
     }
     if (v instanceof MModule) {
@@ -745,7 +752,7 @@ export class VM {
     const cls = this.classOf(v);
     if (!cls) return undefined;
     const m = cls.lookup(sym);
-    if (m === undefined) return this.fromClassModule(cls, sym);
+    if (m === undefined) return undefined;
     return isFn(m) ? new MMethod(m, v) : (m as Value);
   }
 
@@ -754,7 +761,7 @@ export class VM {
   // A parent's own version, where there is one, is what that code gets instead.
   private getMemberFrom(o: Value, sym: number, fn: Fn, self: Value): Value {
     if (!this.isHiddenFrom(o, sym, self)) {
-      const own = this.member(o, sym);
+      const own = o === self ? this.ownMember(o, sym) : this.member(o, sym);
       if (own !== undefined) return own;
       // The compiler emits `self.x` for the read in a bare `x += 1`, also when x is a global.
       return o === self && o !== null ? this.lookupScoped(self, fn, sym) : this.getMember(o, sym);
@@ -884,7 +891,7 @@ export class VM {
       const tm = this.toyboxBySym.get(sym);
       if (tm !== undefined) return tm;
     }
-    const own = self === null ? undefined : this.member(self, sym);
+    const own = self === null ? undefined : this.ownMember(self, sym);
     if (own !== undefined) return own;
     // A name found in the function's own module costs like a field; one
     // found further out (globals, an enclosing module) pays the walk.
