@@ -18,7 +18,7 @@ export function nearestApis(api: ApiIndex, name: string, limit = 3): string[] {
   const best = new Map<string, { path: string; score: number }>();
   for (const [scope, members] of Object.entries(api.scopes)) {
     for (const [member, m] of Object.entries(members)) {
-      if (m.hidden || member === name || best.has(member)) continue;
+      if (m.hidden || best.has(member)) continue;
       const score = Math.max(overlap(pairs, letterPairs(member)), overlap(parts, new Set(words(member))) * 0.9);
       if (score >= CLOSE_ENOUGH) best.set(member, { path: `${scope}.${member}`.replace(/^Toybox\./, ""), score });
     }
@@ -34,6 +34,8 @@ export function errorHint(message: string, api = loadApi): string | undefined {
   }
   const missing = /Undefined symbol ':(\w+)'/.exec(message);
   if (missing) {
+    const owners = Object.entries(api().scopes).filter(([, members]) => members[missing[1]!] && !members[missing[1]!]!.hidden).map(([scope]) => scope.replace(/^Toybox\./, ""));
+    if (owners.length) return `the SDK has ${missing[1]} in ${owners.slice(0, 5).join(", ")}${owners.length > 5 ? ` and ${owners.length - 5} more` : ""}: call it there, or import that module. See mj docs ${missing[1]}`;
     const near = nearestApis(api(), missing[1]!);
     return near.length ? `if you meant an SDK call, the nearest are ${near.join(", ")}. See mj docs ${near[0]}` : undefined;
   }

@@ -36,18 +36,21 @@ export interface GuidePage {
 
 export type DocsPage = ApiPage | NamePage | SearchPage | GuidePage;
 
+const EXAMPLE_LINES = /((?:^ {4,}.*(?:\n|$))+)/m;
+
 export function readable(comment: string[]): string {
-  return comment
-    .join("\n")
-    .replace(/\{[\w:#]+\s+([^}]+)\}/g, "$1")
+  return comment.join("\n").split(EXAMPLE_LINES).map((part, i) => (i % 2 ? part : prose(part))).join("").replace(/\n{2,}/g, "\n").trim();
+}
+
+function prose(text: string): string {
+  return text
+    .replace(/\{[A-Z][\w:#]*\s+([^}]+)\}/g, "$1")
     .replace(/\[((?:Toybox::[\w:]+(?:,\s*)?)+)\]/g, (_, types: string) => `(${types.split(/,\s*/).map((t) => t.replace(/^Toybox::/, "").replaceAll("::", ".")).join(" or ")})`)
     .replace(/Toybox::([\w:]+)/g, (_, path: string) => path.replaceAll("::", "."))
     .replace(/(?<!\w)\+([^+\n]+)\+(?!\w)/g, "`$1`")
     .replace(/^@option \w+ /gm, "  option ")
     .replace(/^@since .*\n?/gm, "")
-    .replace(/^@(\w+)/gm, "$1")
-    .replace(/\n{2,}/g, "\n")
-    .trim();
+    .replace(/^@(\w+)/gm, "$1");
 }
 
 const summary = (comments: ApiComments, path: string) => {
@@ -77,9 +80,12 @@ export function pathsNamed(api: ApiIndex, query: string): string[] {
 function apiPage(api: ApiIndex, comments: ApiComments, path: string, device: string, cwd: string): ApiPage {
   const scope = path.slice(0, path.lastIndexOf(".")), member = lastSegment(path), owner = lastSegment(scope);
   const has = hasReport({ scope, member }, { device });
-  const declared = `${has.sdk!.declaredIn}.${member}`, declaredOwner = lastSegment(has.sdk!.declaredIn);
+  const declared = `${has.sdk!.declaredIn}.${member}`;
   const profile = loadProfile(device);
-  const keys = [`${owner}.${member}`, `${declaredOwner}.${member}`];
+  const keys = [path, declared].flatMap((p) => {
+    const parts = p.split(".");
+    return parts.slice(0, -1).map((_, i) => parts.slice(i).join("."));
+  });
   const shared = Object.values(api.scopes).filter((members) => Object.hasOwn(members, member)).length > 1;
   const notes = mjAndRepoNotes(cwd);
   const isScope = has.sdk!.kind === "module" || has.sdk!.kind === "class";
@@ -155,7 +161,8 @@ export function formatDocs(p: DocsPage, full = false): string {
     if (p.ours.length) out.push("What we found", ...noteLines(p.ours, SHOWN.ours, full), "");
     if (p.garmin.length) {
       out.push("Garmin's guides");
-      p.garmin.slice(0, SHOWN.garmin).forEach((n, i) => out.push(`- ${n.heading}  (mj docs ${guideRef(n)})`, `  ${clip(flat(n.text), i ? GUIDE_REST_CHARS : GUIDE_CHARS)}`));
+      p.garmin.slice(0, limit(SHOWN.garmin)).forEach((n, i) => out.push(`- ${n.heading}  (mj docs ${guideRef(n)})`, `  ${clip(flat(n.text), full ? Infinity : i ? GUIDE_REST_CHARS : GUIDE_CHARS)}`));
+      if (p.garmin.length > limit(SHOWN.garmin)) out.push(`  ${p.garmin.length - SHOWN.garmin} more: add --full`);
     }
     if (!out.length) out.push(`nothing found for "${p.query}". Every word has to match, so try fewer words or the API's name.`);
   } else {
@@ -163,7 +170,8 @@ export function formatDocs(p: DocsPage, full = false): string {
     out.push(`${p.path}  (${sdk!.kind}${sdk!.minSdk ? `, since API level ${sdk!.minSdk}` : ""}${sdk!.maxSdk ? `, until ${sdk!.maxSdk}` : ""})`);
     if (sdk!.signature) out.push(sdk!.signature.replaceAll("$.Toybox.", ""));
     if (sdk!.permission) out.push(`permission: ${sdk!.permission}`);
-    if (verdict === "unavailable" || verdict === "not-in-mj") out.push(`NOT AVAILABLE on ${target.name}: ${verdictText(verdict)}. See mj has ${short(p.path)}`);
+    if (verdict === "unavailable") out.push(`NOT AVAILABLE on ${target.name}: ${verdictText(verdict)}. See mj has ${short(p.path)}`);
+    else if (verdict === "not-in-mj") out.push(`in mj: not simulated, though ${target.name} has it. See mj has ${short(p.path)}`);
     else if (runtime.kind === "partial") out.push(`in mj: ${runtimeText(runtime, p.has)}`);
     if (p.description) out.push("", "Garmin says", p.description);
     if (p.members.length) {

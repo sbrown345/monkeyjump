@@ -20,6 +20,17 @@ test("an API's page has Garmin's text, the watch's cost and mj's findings", () =
   expect(out).not.toContain("Toybox::");
 }, 30_000);
 
+test("Garmin's example code stays whole, and a fully named cost key is found", () => {
+  expect(docs(["Gregorian.moment"]).out).toMatch(/Gregorian\.\w+\(\{ ?:/);
+  expect(docs(["Math.Filter.apply"]).out).toContain("Cost in µs");
+}, 30_000);
+
+test("an API only mj lacks isn't called missing from the watch", () => {
+  const { out } = docs(["Media.getCachedContentObj"]);
+  expect(out).toContain("in mj: not simulated");
+  expect(out).not.toContain("NOT AVAILABLE");
+}, 30_000);
+
 test("a shared name lists its classes, an inherited member resolves, and other words search", () => {
   expect(docs(["getInfo"]).out).toMatch(/Position\.getInfo[\s\S]*Sensor\.getInfo/);
   expect(docs(["Menu2.onShow"]).out).toContain("This is called when the View is brought into the foreground");
@@ -42,8 +53,10 @@ test("an app's own notes turn up, and a stale copy of mj's pages doesn't", () =>
     mkdirSync(join(app, ".git"));
     mkdirSync(join(app, "docs"));
     writeFileSync(join(app, "NOTES.md"), "# Notes\n\n- **`Dc.fillCircle` wobbles on Tuesdays.**\n");
-    writeFileSync(join(app, "docs", "accuracy.md"), "- `Dc.fillCircle` stale copy\n");
+    writeFileSync(join(app, "docs", "accuracy.md"), "# Accuracy and measurements\n\n- `Dc.fillCircle` stale copy\n");
+    writeFileSync(join(app, "docs", "web.md"), "# Our website\n\n- `Dc.fillCircle` draws the logo\n");
     const { out } = docs(["Dc.fillCircle", "--full"], app);
+    expect(out).toContain("[this repo] docs/web.md:3");
     expect(out).toContain("[this repo] NOTES.md:3");
     expect(out).not.toContain("stale copy");
   } finally {
@@ -84,6 +97,7 @@ test("a guide splits into its sections as plain text", () => {
 
 test("a compiler error points at the call that was meant", () => {
   expect(errorHint("Undefined symbol ':drawBitmapScaled' detected.")).toContain("Graphics.Dc.drawScaledBitmap");
+  expect(errorHint("Undefined symbol ':drawText' detected.")).toContain("the SDK has drawText in Graphics.Dc:");
   expect(errorHint("Undefined symbol ':mZorblax' detected.")).toBeUndefined();
   expect(errorHint("Trying to call function '$.Toybox.Graphics.Dc.drawText' with wrong number of arguments.")).toMatch(/drawText\(x as .*mj docs Graphics\.Dc\.drawText/);
   expect(errorHint("Something else")).toBeUndefined();

@@ -288,7 +288,8 @@ export class Simulator implements SimHost {
   sounds: SoundEvent[] = [];
   // Sources an app built at run time, by negative clip id (resources are positive).
   dynamicClips = new Map<number, DynamicClip>();
-  backlightOn = true;
+  backlightHeldSinceMs = 0;
+  backlightAskedAtMs = -Infinity;
   profNative = new Map<string, { calls: number; us: number }>();
   peakHeap = 0;
   graphicsPoolPeak = 0;

@@ -68,7 +68,8 @@ function markdownIn(dir: string, depth: number): string[] {
 
 const isMj = (dir: string) => resolve(dir) === MJ || resolve(dir).startsWith(join(MJ, "demos"));
 
-const outdatedCopyOfMj = (file: string) => (file.includes("/") || file === "WATCH-PERF.md") && existsSync(join(MJ, file));
+const title = (file: string) => readFileSync(file, "utf8").split("\n", 1)[0];
+const outdatedCopyOfMj = (repo: string, file: string) => existsSync(join(MJ, file)) && title(join(MJ, file)) === title(join(repo, file));
 
 function repoOf(dir: string): string | null {
   for (let d = resolve(dir); ; d = dirname(d)) {
@@ -81,7 +82,7 @@ function repoOf(dir: string): string | null {
 export function mjAndRepoNotes(cwd: string): Note[] {
   const mj = [join(MJ, "WATCH-PERF.md"), ...["docs", "skills/monkeyjump"].flatMap((d) => markdownIn(join(MJ, d), 0))].filter((f) => !GENERATED.includes(basename(f)));
   const repo = repoOf(cwd);
-  const app = repo && !isMj(repo) ? markdownIn(repo, APP_NOTES_DEPTH).filter((f) => !outdatedCopyOfMj(relative(repo, f))) : [];
+  const app = repo && !isMj(repo) ? markdownIn(repo, APP_NOTES_DEPTH).filter((f) => !outdatedCopyOfMj(repo, relative(repo, f))) : [];
   const read = (from: Note["from"], root: string) => (file: string) => markdownNotes(from, relative(root, file), readFileSync(file, "utf8"));
   return [...app.flatMap(read("app", repo ?? "")), ...mj.flatMap(read("mj", MJ))];
 }
@@ -115,7 +116,8 @@ export function guideNotes(file: string, html: string): Note[] {
 export function garminGuides(): Note[] {
   const root = join(sdkPath(), "doc", "docs");
   if (!existsSync(root)) throw new Error(`the SDK has no guides at ${root}: download the SDK again with Garmin's SDK Manager`);
-  return readdirSync(root).filter((d) => d !== "Device_Reference" && d !== "Readme").flatMap((folder) =>
+  const folders = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== "Device_Reference" && d.name !== "Readme").map((d) => d.name);
+  return folders.flatMap((folder) =>
     readdirSync(join(root, folder)).filter((f) => f.endsWith(".html")).flatMap((f) => guideNotes(`${folder}/${f.slice(0, -".html".length)}`, readFileSync(join(root, folder, f), "utf8"))));
 }
 

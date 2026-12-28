@@ -120,6 +120,14 @@ function prepare(dir: string, o: BuildOptions): Prepared {
   return { dir, jungle, device, out, args, cleanup: overlay?.cleanup };
 }
 
+function addHints(errors: Diag[]) {
+  try {
+    for (const e of errors) e.hint = errorHint(e.message);
+  } catch (e) {
+    errors[0]!.hint = `mj can't look up hints: ${(e as Error).message}`;
+  }
+}
+
 function result(p: Prepared, status: number | null, raw: string, t0: number, warm: boolean): BuildResult {
   const errors: Diag[] = [], warnings: Diag[] = [];
   for (const line of raw.split("\n")) {
@@ -130,7 +138,7 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
     } else if (/^ERROR: /.test(line)) errors.push({ message: line.replace(/^ERROR: /, "") });
   }
   if (status !== 0 && /A critical error has occurred/.test(raw)) errors.push(...newHasSites(p.dir));
-  for (const e of errors) e.hint = errorHint(e.message);
+  addHints(errors);
   const out = p.out;
   const ok = status === 0 && existsSync(out) && statSync(out).mtimeMs >= Date.now() - (performance.now() - t0) - 5000;
   const rest = { ms: Math.round(performance.now() - t0), errors, warnings, raw, warm };

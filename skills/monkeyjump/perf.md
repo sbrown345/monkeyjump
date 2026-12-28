@@ -79,7 +79,7 @@ function onUpdate(dc as Graphics.Dc) as Void {
 - **Check native playback too.** In [MJ Film](https://github.com/sbrown345/monkeyjump/blob/main/WATCH-PERF.md#monkey-motion), a 16-frame, 466 × 466 Monkey Motion clip encoded at 30 fps played at 17.9 fps in silence and 16.7 fps with music.
 - **Don't pile draws into a frame that has time to spare.** The GPU can still be busy after `onUpdate` returns, so the picture comes late.
 - **One heavy job a frame.** `Storage.setValue` takes about 20 ms and each new picture 10 or more. Save on one frame and start the next scene on the following one.
-- **Start with sound off and show a muted speaker** that turns it on. Call `Attention.backlight(true)` every few seconds, in a `try`, or the screen goes dark during a film.
+- **Start with sound off and show a muted speaker** that turns it on. Call `Attention.backlight(true)` every few seconds, or the screen goes dark during a film. **Put it in a `try`:** after about a minute held on, an AMOLED watch throws `BacklightOnTooLongException`, "1 min limit exceeded". On the fenix 9 Pro, an app that then left it alone for 60 s was refused again 109 to 143 s after the last time.
 
 ## Loading bitmaps
 
@@ -108,6 +108,11 @@ The PRG column is that one test image. Flat art packs far smaller in the last fo
 **The graphics pool holds about 8 MB of decoded pixels** (Garmin's simulator gives it 3 MB). Bitmaps you drop stay decoded there and reload in 4-13 ms, until something else needs the room. Bitmaps you hold aren't safe either: past 8 MB the watch evicts them, and the next draw decodes them again. mj does the same and warns (`perf`, "decoded again"). So add up what one scene draws, keep it under 8 MB, and load and draw it once behind a title or loading screen. A `BufferedBitmap` that doesn't fit throws `Graphics.OutOfGraphicsMemoryException`, which you can catch.
 
 **Never fill the pool with locked buffers and then draw a bitmap that isn't decoded yet.** It restarted the watch itself, not only the app (firmware 7.22, once, with 85% of the pool in buffers held with `.get()`). Nothing catches that. mj warns (`hazard`) from 85% on. Drop buffers first, or hold their `BufferedBitmapReference` without `.get()`.
+
+### App memory
+
+- **Leave more than 40 KB free.** A build of Tern that took 724 of its 764 KB in mj ran out of memory in its first level on the fenix 9 Pro (firmware 8.26). The watch's own count wasn't logged, so how much more it needs isn't known. Other apps matched mj closely.
+- **Mark code for one level, a menu or loading `(:extendedCode)`.** It doesn't count as app memory. Leave out code that runs every frame.
 
 ### Graphics memory that never comes back
 

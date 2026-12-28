@@ -18,6 +18,8 @@ const F = (x: number) => new MFloat(f32(x));
 
 const PHONE_OS_NOT_KNOWN = 0;
 const PCM16_MONO_16KHZ_BYTES_PER_SEC = 2 * 16_000;
+const BACKLIGHT_LIMIT_MS = 60_000;
+const BACKLIGHT_LETS_GO_MS = 10_000;
 const PLAYBACK_STOPPED = 0;
 const PLAYBACK_PLAYING = 1;
 const PLAYBACK_PAUSED = 2;
@@ -483,7 +485,11 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       const level = A(a, 0);
       if (typeof level !== "boolean" && !(level instanceof MFloat)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Expected an object of type Lang.Boolean or Lang.Float");
       if (level instanceof MFloat && !(level.v >= 0 && level.v <= 1)) vm.throwException("Toybox.Lang.InvalidOptionsException", "brightness level (float) must be between 0.0 and 1.0");
-      sim.backlightOn = level !== false;
+      const on = level instanceof MFloat ? level.v > 0 : level, now = sim.nowMs();
+      if (now - sim.backlightAskedAtMs > BACKLIGHT_LETS_GO_MS) sim.backlightHeldSinceMs = now;
+      const tooLong = on && sim.profile.display === "amoled" && now - sim.backlightHeldSinceMs > BACKLIGHT_LIMIT_MS;
+      sim.backlightAskedAtMs = on && !tooLong ? now : -Infinity;
+      if (tooLong) vm.throwException("Toybox.Attention.BacklightOnTooLongException", "1 min limit exceeded");
       return null;
     },
   });
