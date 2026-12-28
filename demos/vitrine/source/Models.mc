@@ -152,16 +152,15 @@ class CrystalMesh extends ModelMesh {
         ] as Array<Array<Number>?>;
     }
 
-    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
-                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
-                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
-                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
-        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    function parts() as Array<ModelPart> {
+        return [new CrystalPart0(), new CrystalPart1(), new CrystalPart2()] as Array<ModelPart>;
     }
+}
 
-    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class CrystalPart0 extends CrystalFaces {
+    function initialize() { CrystalFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -382,8 +381,12 @@ class CrystalMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class CrystalPart1 extends CrystalFaces {
+    function initialize() { CrystalFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -632,8 +635,12 @@ class CrystalMesh extends ModelMesh {
             face43(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class CrystalPart2 extends CrystalFaces {
+    function initialize() { CrystalFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -670,8 +677,12 @@ class CrystalMesh extends ModelMesh {
             face11(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function face24(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+class CrystalFaces extends ModelPart {
+    function initialize() { ModelPart.initialize(); }
+
+    protected function face24(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -686,7 +697,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face37(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face37(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -701,7 +712,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face1(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face1(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -716,7 +727,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face6(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face6(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -731,7 +742,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face10(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face10(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -746,7 +757,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face28(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face28(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -761,7 +772,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face33(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face33(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -776,7 +787,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face22(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face22(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -791,7 +802,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face11(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face11(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -806,7 +817,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face31(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face31(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -821,7 +832,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face45(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face45(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -836,7 +847,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face8(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face8(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -851,7 +862,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face43(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face43(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -866,7 +877,7 @@ class CrystalMesh extends ModelMesh {
         }
     }
 
-    private function face5(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face5(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -1013,15 +1024,15 @@ class BarrelMesh extends ModelMesh {
         ] as Array<Array<Number>?>;
     }
 
-    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
-                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
-                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
-                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
-        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    function parts() as Array<ModelPart> {
+        return [new BarrelPart0(), new BarrelPart1()] as Array<ModelPart>;
     }
+}
 
-    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class BarrelPart0 extends BarrelFaces {
+    function initialize() { BarrelFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -1354,8 +1365,12 @@ class BarrelMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class BarrelPart1 extends BarrelFaces {
+    function initialize() { BarrelFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -1608,7 +1623,10 @@ class BarrelMesh extends ModelMesh {
             }
         }
     }
+}
 
+class BarrelFaces extends ModelPart {
+    function initialize() { ModelPart.initialize(); }
 }
 
 class HammerMesh extends ModelMesh {
@@ -1766,17 +1784,15 @@ class HammerMesh extends ModelMesh {
         ] as Array<Array<Number>?>;
     }
 
-    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
-                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
-                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
-                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
-        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    function parts() as Array<ModelPart> {
+        return [new HammerPart0(), new HammerPart1(), new HammerPart2(), new HammerPart3()] as Array<ModelPart>;
     }
+}
 
-    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HammerPart0 extends HammerFaces {
+    function initialize() { HammerFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -2074,8 +2090,12 @@ class HammerMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HammerPart1 extends HammerFaces {
+    function initialize() { HammerFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -2240,8 +2260,12 @@ class HammerMesh extends ModelMesh {
             face9(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HammerPart2 extends HammerFaces {
+    function initialize() { HammerFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -2462,8 +2486,12 @@ class HammerMesh extends ModelMesh {
             face8(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HammerPart3 extends HammerFaces {
+    function initialize() { HammerFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -2494,8 +2522,12 @@ class HammerMesh extends ModelMesh {
             face29(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function face21(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+class HammerFaces extends ModelPart {
+    function initialize() { ModelPart.initialize(); }
+
+    protected function face21(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2510,7 +2542,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face20(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face20(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2525,7 +2557,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face23(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face23(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2540,7 +2572,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face19(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face19(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2555,7 +2587,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face18(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face18(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2570,7 +2602,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face3(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face3(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2585,7 +2617,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face7(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face7(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2600,7 +2632,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face16(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face16(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2615,7 +2647,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face17(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face17(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2630,7 +2662,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face26(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face26(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2645,7 +2677,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face45(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face45(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2660,7 +2692,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face29(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face29(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2675,7 +2707,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face39(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face39(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2690,7 +2722,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face4(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face4(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2705,7 +2737,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face8(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face8(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2720,7 +2752,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face5(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face5(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -2735,7 +2767,7 @@ class HammerMesh extends ModelMesh {
         }
     }
 
-    private function face9(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face9(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -3006,18 +3038,15 @@ class PotionMesh extends ModelMesh {
         ] as Array<Array<Number>?>;
     }
 
-    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
-                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
-                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
-                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
-        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart4(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    function parts() as Array<ModelPart> {
+        return [new PotionPart0(), new PotionPart1(), new PotionPart2(), new PotionPart3(), new PotionPart4()] as Array<ModelPart>;
     }
+}
 
-    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class PotionPart0 extends PotionFaces {
+    function initialize() { PotionFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -3280,8 +3309,12 @@ class PotionMesh extends ModelMesh {
             face80(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class PotionPart1 extends PotionFaces {
+    function initialize() { PotionFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -3446,8 +3479,12 @@ class PotionMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class PotionPart2 extends PotionFaces {
+    function initialize() { PotionFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -3696,8 +3733,12 @@ class PotionMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class PotionPart3 extends PotionFaces {
+    function initialize() { PotionFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -4023,8 +4064,12 @@ class PotionMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart4(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class PotionPart4 extends PotionFaces {
+    function initialize() { PotionFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -4210,8 +4255,12 @@ class PotionMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function face109(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+class PotionFaces extends ModelPart {
+    function initialize() { ModelPart.initialize(); }
+
+    protected function face109(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4226,7 +4275,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face8(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face8(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4241,7 +4290,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face105(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face105(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4256,7 +4305,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face5(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face5(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4271,7 +4320,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face7(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face7(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4286,7 +4335,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face6(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face6(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4301,7 +4350,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face78(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face78(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4316,7 +4365,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face79(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face79(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4331,7 +4380,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face80(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face80(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4346,7 +4395,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face86(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face86(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4361,7 +4410,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face81(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face81(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4376,7 +4425,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face87(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face87(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4391,7 +4440,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face22(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face22(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4406,7 +4455,7 @@ class PotionMesh extends ModelMesh {
         }
     }
 
-    private function face35(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face35(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -4623,17 +4672,15 @@ class AxeMesh extends ModelMesh {
         ] as Array<Array<Number>?>;
     }
 
-    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
-                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
-                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
-                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
-        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    function parts() as Array<ModelPart> {
+        return [new AxePart0(), new AxePart1(), new AxePart2(), new AxePart3()] as Array<ModelPart>;
     }
+}
 
-    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class AxePart0 extends AxeFaces {
+    function initialize() { AxeFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -4910,8 +4957,12 @@ class AxeMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class AxePart1 extends AxeFaces {
+    function initialize() { AxeFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -5167,8 +5218,12 @@ class AxeMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class AxePart2 extends AxeFaces {
+    function initialize() { AxeFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -5452,8 +5507,12 @@ class AxeMesh extends ModelMesh {
             face49(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class AxePart3 extends AxeFaces {
+    function initialize() { AxeFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -5543,8 +5602,12 @@ class AxeMesh extends ModelMesh {
             face35(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function face82(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+class AxeFaces extends ModelPart {
+    function initialize() { ModelPart.initialize(); }
+
+    protected function face82(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5559,7 +5622,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face83(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face83(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5574,7 +5637,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face72(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face72(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5589,7 +5652,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face32(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face32(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5604,7 +5667,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face34(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face34(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5619,7 +5682,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face73(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face73(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5634,7 +5697,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face33(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face33(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5649,7 +5712,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face35(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face35(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5664,7 +5727,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face47(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face47(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5679,7 +5742,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face49(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face49(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5694,7 +5757,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face46(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face46(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5709,7 +5772,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face48(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face48(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5724,7 +5787,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face58(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face58(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5739,7 +5802,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face59(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face59(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5754,7 +5817,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face86(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face86(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -5769,7 +5832,7 @@ class AxeMesh extends ModelMesh {
         }
     }
 
-    private function face87(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face87(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -6054,20 +6117,15 @@ class WellMesh extends ModelMesh {
         ] as Array<Array<Number>?>;
     }
 
-    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
-                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
-                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
-                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
-        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart4(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart5(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart6(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    function parts() as Array<ModelPart> {
+        return [new WellPart0(), new WellPart1(), new WellPart2(), new WellPart3(), new WellPart4(), new WellPart5(), new WellPart6()] as Array<ModelPart>;
     }
+}
 
-    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class WellPart0 extends WellFaces {
+    function initialize() { WellFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -6260,8 +6318,12 @@ class WellMesh extends ModelMesh {
             face52(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class WellPart1 extends WellFaces {
+    function initialize() { WellFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -6412,8 +6474,12 @@ class WellMesh extends ModelMesh {
             face79(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class WellPart2 extends WellFaces {
+    function initialize() { WellFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -6648,8 +6714,12 @@ class WellMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class WellPart3 extends WellFaces {
+    function initialize() { WellFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -6821,8 +6891,12 @@ class WellMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart4(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class WellPart4 extends WellFaces {
+    function initialize() { WellFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -7064,8 +7138,12 @@ class WellMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart5(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class WellPart5 extends WellFaces {
+    function initialize() { WellFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -7251,8 +7329,12 @@ class WellMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart6(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class WellPart6 extends WellFaces {
+    function initialize() { WellFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -7411,8 +7493,12 @@ class WellMesh extends ModelMesh {
             face122(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function face17(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+class WellFaces extends ModelPart {
+    function initialize() { ModelPart.initialize(); }
+
+    protected function face17(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7427,7 +7513,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face16(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face16(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7442,7 +7528,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face123(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face123(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7457,7 +7543,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face99(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face99(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7472,7 +7558,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face122(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face122(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7487,7 +7573,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face103(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face103(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7502,7 +7588,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face30(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face30(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7517,7 +7603,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face35(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face35(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7532,7 +7618,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face52(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face52(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7547,7 +7633,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face44(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face44(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7562,7 +7648,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face48(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face48(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7577,7 +7663,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face49(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face49(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7592,7 +7678,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face50(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face50(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7607,7 +7693,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face80(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face80(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7622,7 +7708,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face82(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face82(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7637,7 +7723,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face34(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face34(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7652,7 +7738,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face78(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face78(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7667,7 +7753,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face84(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face84(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7682,7 +7768,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face93(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face93(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7697,7 +7783,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face79(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face79(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7712,7 +7798,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face53(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face53(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7727,7 +7813,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face98(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face98(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7742,7 +7828,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face97(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face97(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7757,7 +7843,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face45(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face45(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7772,7 +7858,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face70(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face70(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7787,7 +7873,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face95(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face95(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7802,7 +7888,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face28(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face28(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7817,7 +7903,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face63(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face63(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7832,7 +7918,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face26(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face26(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7847,7 +7933,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face41(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face41(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7862,7 +7948,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face107(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face107(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7877,7 +7963,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face86(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face86(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7892,7 +7978,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face108(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face108(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7907,7 +7993,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face71(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face71(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7922,7 +8008,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face43(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face43(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7937,7 +8023,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face88(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face88(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7952,7 +8038,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face81(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face81(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7967,7 +8053,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face65(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face65(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7982,7 +8068,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face106(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face106(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -7997,7 +8083,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face83(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face83(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -8012,7 +8098,7 @@ class WellMesh extends ModelMesh {
         }
     }
 
-    private function face73(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face73(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -8327,22 +8413,15 @@ class HouseMesh extends ModelMesh {
         ] as Array<Array<Number>?>;
     }
 
-    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
-                  bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
-                  ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
-                  outlines as Boolean, clipW as Float, clipH as Float) as Void {
-        drawPart0(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart1(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart2(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart3(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart4(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart5(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart6(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart7(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
-        drawPart8(e, dc, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, ex, ey, ez, lx, lz, bin, mode, outlines, clipW, clipH);
+    function parts() as Array<ModelPart> {
+        return [new HousePart0(), new HousePart1(), new HousePart2(), new HousePart3(), new HousePart4(), new HousePart5(), new HousePart6(), new HousePart7(), new HousePart8()] as Array<ModelPart>;
     }
+}
 
-    private function drawPart0(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart0 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -8514,8 +8593,12 @@ class HouseMesh extends ModelMesh {
             face59(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart1(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart1 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -8659,8 +8742,12 @@ class HouseMesh extends ModelMesh {
             face99(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart2(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart2 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -8825,8 +8912,12 @@ class HouseMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart3(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart3 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -9026,8 +9117,12 @@ class HouseMesh extends ModelMesh {
             face88(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart4(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart4 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -9206,8 +9301,12 @@ class HouseMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart5(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart5 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -9337,8 +9436,12 @@ class HouseMesh extends ModelMesh {
             face112(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart6(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart6 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -9531,8 +9634,12 @@ class HouseMesh extends ModelMesh {
             }
         }
     }
+}
 
-    private function drawPart7(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart7 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -9648,8 +9755,12 @@ class HouseMesh extends ModelMesh {
             face83(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function drawPart8(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
+class HousePart8 extends HouseFaces {
+    function initialize() { HouseFaces.initialize(); }
+
+    function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float) as Void {
@@ -9891,8 +10002,12 @@ class HouseMesh extends ModelMesh {
             face4(e, dc, bitmaps, xf, full, uSlice, vSlice, tints, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, lx, lz, mode, outlines, clipW, clipH);
         }
     }
+}
 
-    private function face98(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+class HouseFaces extends ModelPart {
+    function initialize() { ModelPart.initialize(); }
+
+    protected function face98(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -9907,7 +10022,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face67(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face67(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -9922,7 +10037,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face105(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face105(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -9937,7 +10052,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face52(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face52(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -9952,7 +10067,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face100(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face100(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -9967,7 +10082,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face126(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face126(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -9982,7 +10097,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face96(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face96(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -9997,7 +10112,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face57(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face57(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10012,7 +10127,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face88(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face88(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10027,7 +10142,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face56(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face56(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10042,7 +10157,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face103(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face103(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10057,7 +10172,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face59(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face59(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10072,7 +10187,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face125(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face125(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10087,7 +10202,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face55(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face55(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10102,7 +10217,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face102(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face102(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10117,7 +10232,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face75(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face75(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10132,7 +10247,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face94(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face94(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10147,7 +10262,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face104(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face104(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10162,7 +10277,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face112(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face112(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10177,7 +10292,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face113(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face113(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10192,7 +10307,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face39(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face39(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10207,7 +10322,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face118(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face118(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10222,7 +10337,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face42(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face42(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10237,7 +10352,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face24(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face24(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10252,7 +10367,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face99(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face99(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10267,7 +10382,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face109(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face109(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10282,7 +10397,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face123(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face123(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10297,7 +10412,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face65(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face65(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10312,7 +10427,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face48(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face48(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10327,7 +10442,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face92(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face92(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10342,7 +10457,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face111(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face111(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10357,7 +10472,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face97(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face97(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10372,7 +10487,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face83(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face83(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10387,7 +10502,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face68(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face68(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10402,7 +10517,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face60(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face60(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10417,7 +10532,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face32(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face32(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10432,7 +10547,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face41(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face41(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10447,7 +10562,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face26(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face26(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10462,7 +10577,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face85(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face85(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10477,7 +10592,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face124(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face124(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10492,7 +10607,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face71(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face71(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10507,7 +10622,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face19(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face19(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10522,7 +10637,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face82(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face82(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10537,7 +10652,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face70(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face70(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10552,7 +10667,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face63(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face63(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10567,7 +10682,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face74(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face74(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10582,7 +10697,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face22(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face22(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10597,7 +10712,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face21(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face21(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10612,7 +10727,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face8(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face8(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10627,7 +10742,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face11(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face11(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10642,7 +10757,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face10(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face10(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10657,7 +10772,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face17(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face17(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10672,7 +10787,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face6(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face6(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10687,7 +10802,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face86(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face86(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10702,7 +10817,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face79(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face79(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10717,7 +10832,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face37(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face37(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10732,7 +10847,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face29(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face29(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10747,7 +10862,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face15(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face15(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10762,7 +10877,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face4(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face4(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10777,7 +10892,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face2(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face2(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;
@@ -10792,7 +10907,7 @@ class HouseMesh extends ModelMesh {
         }
     }
 
-    private function face51(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
+    protected function face51(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,
                   full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,
                   ax as Float, ay as Float, az as Float, ad as Float, bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {
         var s;

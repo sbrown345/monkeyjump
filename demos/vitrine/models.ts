@@ -230,7 +230,7 @@ function emitFaces(b: BakedModel, methods: string[]): string[] {
     faces.push(lines.join("\n"));
   }
   methods.push(...[...uses].filter(([, n]) => n > 1).map(([entry]) => [
-    `    private function face${entry}(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,`,
+    `    protected function face${entry}(e as VitrineEngine, dc as Graphics.Dc, bitmaps as Array<Graphics.BufferedBitmap>, xf as Graphics.AffineTransform,`,
     `                  full as Dictionary, uSlice as Dictionary, vSlice as Dictionary, tints as Array<Number>,`,
     `                  ${CAM_PARAMS}, lx as Float, lz as Float, mode as Number, outlines as Boolean, clipW as Float, clipH as Float) as Void {`,
     "        var s;",
@@ -245,7 +245,6 @@ const DRAW_PARAMS = `e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as F
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
                   outlines as Boolean, clipW as Float, clipH as Float`;
-const DRAW_ARGS = [...DRAW_PARAMS.matchAll(/(\w+) as /g)].map((m) => m[1]).join(", ");
 
 const drawFunction = (head: string, faces: string[]) => `    ${head}(${DRAW_PARAMS}) as Void {
         var bitmaps = e.mCells;
@@ -262,14 +261,16 @@ ${faces.join("\n")}
 // monkeyc's time grows with about the square of the branches in one function.
 const MAX_FACES_PER_FUNCTION = 32;
 
-function drawMethods(faces: string[]): string {
-  if (faces.length <= MAX_FACES_PER_FUNCTION) return drawFunction("function draw", faces);
-  const parts = Array.from({ length: Math.ceil(faces.length / MAX_FACES_PER_FUNCTION) }, (_, i) =>
+function partClasses(name: string, faces: string[], methods: string[]): { parts: string; classes: string } {
+  const bodies = Array.from({ length: Math.ceil(faces.length / MAX_FACES_PER_FUNCTION) }, (_, i) =>
     faces.slice(i * MAX_FACES_PER_FUNCTION, (i + 1) * MAX_FACES_PER_FUNCTION));
-  return [
-    `    function draw(${DRAW_PARAMS}) as Void {\n${parts.map((_, i) => `        drawPart${i}(${DRAW_ARGS});`).join("\n")}\n    }`,
-    ...parts.map((part, i) => drawFunction(`private function drawPart${i}`, part)),
-  ].join("\n\n");
+  return {
+    parts: bodies.map((_, i) => `new ${name}Part${i}()`).join(", "),
+    classes: [
+      ...bodies.map((body, i) => `class ${name}Part${i} extends ${name}Faces {\n    function initialize() { ${name}Faces.initialize(); }\n\n${drawFunction("function draw", body)}\n}\n`),
+      `class ${name}Faces extends ModelPart {\n    function initialize() { ModelPart.initialize(); }\n${methods.map((m) => `\n${m}\n`).join("")}}\n`,
+    ].join("\n"),
+  };
 }
 
 const RECT_FILL = 0.995;
@@ -297,6 +298,7 @@ export function modelSource(models: BakedModel[]): string {
     const rows = b.patches.flatMap((pc) => pc.cells).map((c) => `            ${c.atlas}, ${c.x}, ${c.y}, ${c.w}, ${c.h}, ${c.alpha ? 1 : 0},`);
     const ids = b.atlases.map((_, i) => `Rez.Drawables.${b.def.name}Atlas${i}`).join(", ");
     const split = b.order.bins.pitchSplit;
+    const { parts, classes: partSource } = partClasses(b.def.name, faces, methods);
     return `class ${b.className} extends ModelMesh {
     function initialize() {
         ModelMesh.initialize("${b.def.name}", ${rows.length}, ${fmt(b.floorY)}, ${fmt(b.pedestalR)}, ${fmt(b.shadowR)}, ${fmt(b.def.dist ?? DIST_DEFAULT)}, ${b.order.bins.yaw}, ${fmt(split ?? 99)});
@@ -318,10 +320,12 @@ ${flatTriangles(b).join("\n")}
         ] as Array<Array<Number>?>;
     }
 
-${drawMethods(faces)}
-${methods.map((m) => `\n${m}`).join("\n")}
+    function parts() as Array<ModelPart> {
+        return [${parts}] as Array<ModelPart>;
+    }
 }
-`;
+
+${partSource}`;
   });
   return `import Toybox.Graphics;
 import Toybox.Lang;

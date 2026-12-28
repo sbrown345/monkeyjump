@@ -45,7 +45,7 @@ function chest(): Tile[][] {
 }
 
 function models(): [string, Tile[][]][] {
-  return source("Models.mc").split("\nclass ").slice(1).map((part) => {
+  return source("Models.mc").split(/\nclass (?=\w+Mesh )/).slice(1).map((part) => {
     const cells: Tile[][] = [];
     for (const [, numbers, layout] of part.matchAll(/otherModeAt\(dc, mode, ax, ay, az, ad, bx, by, bz, bd, wx, wy, wz, dist, (.*?), 0x([0-9a-f]+), /g)) {
       const n = numbers!.split(",").map(Number);

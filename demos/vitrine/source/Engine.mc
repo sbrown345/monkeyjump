@@ -39,6 +39,14 @@ class ModelMesh {
 
     function polys() as Array<Array<Number>?> { return [] as Array<Array<Number>?>; }
 
+    function parts() as Array<ModelPart> { return [] as Array<ModelPart>; }
+}
+
+// The engine calls each part itself: a function between them holding these arguments again overflows the watch's stack.
+class ModelPart {
+    function initialize() {
+    }
+
     function draw(e as VitrineEngine, dc as Graphics.Dc, ax as Float, ay as Float, az as Float, ad as Float,
                   bx as Float, by as Float, bz as Float, bd as Float, wx as Float, wy as Float, wz as Float, dist as Float,
                   ex as Float, ey as Float, ez as Float, lx as Float, lz as Float, bin as Number, mode as Number,
@@ -58,6 +66,7 @@ class VitrineEngine extends ChestMesh {
     private var mMinEdge2 as Float;
     private var mMesh as ModelMesh?;
     private var mPolys as Array<Array<Number>?>?;
+    private var mParts as Array<ModelPart> = [];
     private var mQuad as Array<[Numeric, Numeric]> = [[0, 0], [0, 0], [0, 0], [0, 0]] as Array<[Numeric, Numeric]>;
     private var mTri as Array<[Numeric, Numeric]> = [[0, 0], [0, 0], [0, 0]] as Array<[Numeric, Numeric]>;
     private var mFloorY as Float = CHEST_FLOOR_Y;
@@ -149,6 +158,7 @@ class VitrineEngine extends ChestMesh {
         mCells = buffers;
         mMesh = mesh;
         mPolys = mesh == null ? null : mesh.polys();
+        mParts = mesh == null ? [] as Array<ModelPart> : mesh.parts();
         return mesh;
     }
 
@@ -203,8 +213,16 @@ class VitrineEngine extends ChestMesh {
         if (yb >= bins) { yb = bins - 1; }
         if (pitch >= mesh.mPitchSplit) { yb += bins; }
         if (mode == MODE_FLAT) { dc.setAntiAlias(true); }
-        mesh.draw(self, dc, ax + cx * wx, cx * wy, az + cx * wz, cx * dist, bx + cy * wx, by + cy * wy, bz + cy * wz, cy * dist, wx, wy, wz, dist,
-                  dist * sy * cp, dist * sp, dist * cyw * cp, lx, lz, 1 << yb, mode, outlines, clip ? mWf : 0.0, clip ? mHf : 0.0);
+        ax += cx * wx;
+        az += cx * wz;
+        bx += cy * wx;
+        by += cy * wy;
+        bz += cy * wz;
+        var parts = mParts;
+        for (var i = 0; i < parts.size(); i++) {
+            parts[i].draw(self, dc, ax, cx * wy, az, cx * dist, bx, by, bz, cy * dist, wx, wy, wz, dist,
+                          dist * sy * cp, dist * sp, dist * cyw * cp, lx, lz, 1 << yb, mode, outlines, clip ? mWf : 0.0, clip ? mHf : 0.0);
+        }
         if (mode == MODE_FLAT) { dc.setAntiAlias(false); }
     }
 
