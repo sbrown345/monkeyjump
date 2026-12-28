@@ -283,6 +283,7 @@
     "src/tools/garmin-sim.ts": 1,
     "src/tools/layers.ts": 1,
     "src/tools/perf-suite.ts": 1,
+    "src/tools/prf.ts": 1,
     "src/tools/probe.ts": 31,
     "src/tools/prof.ts": 1,
     "src/tools/replay.ts": 4,

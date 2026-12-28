@@ -99,6 +99,7 @@ export interface CodeProfile {
   nativeUs: Float64Array;
   functionPc: Int32Array;
   functions: Map<number, Fn>;
+  nativeSites: Map<number, string>;
   opUs: Float64Array;
   scale: number;
   pc: number;

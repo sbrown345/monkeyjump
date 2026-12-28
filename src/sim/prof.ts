@@ -15,6 +15,12 @@ export interface ProfileRow extends ProfileCost {
   key: string;
 }
 
+export function functionName(profile: CodeProfile, entry: number): string | undefined {
+  const fn = profile.functions.get(entry);
+  const owner = fn?.owner?.path.replace(/^globals(?:\/|$)/, "").replaceAll("/", ".");
+  return fn && (owner ? `${owner}.${fn.name}` : fn.name);
+}
+
 export function codeRows(prg: Prg, profile: CodeProfile, by: ProfileGroup, usPerUnit: number): ProfileRow[] {
   const rows = new Map<string, { bytecodeUs: number; nativeUs: number }>();
   for (let pc = 0; pc < profile.bytecodeUs.length; pc++) {
@@ -28,9 +34,7 @@ export function codeRows(prg: Prg, profile: CodeProfile, by: ProfileGroup, usPer
         key = OP_NAMES[op] ?? `op${op}`;
       } else {
         const entry = profile.functionPc[pc]!;
-        const fn = profile.functions.get(entry);
-        const owner = fn?.owner?.path.replace(/^globals(?:\/|$)/, "").replaceAll("/", ".");
-        key = fn ? (owner ? `${owner}.${fn.name}` : fn.name) : `pc ${entry}`;
+        key = functionName(profile, entry) ?? `pc ${entry}`;
         if (by === "line") {
           const line = lineFor(prg, pc);
           key = line && line.pc >= entry ? `${line.file}:${line.line} ${key}` : `(no source line) ${key}`;
@@ -60,6 +64,7 @@ export function mergeCodeProfile(target: CodeProfile, captured: CodeProfile) {
     target.nativeUs[pc]! += nativeUs;
     target.functionPc[pc] = captured.functionPc[pc]!;
   }
+  for (const [pc, name] of captured.nativeSites) target.nativeSites.set(pc, name);
   for (const [pc, fn] of captured.functions) target.functions.set(pc, fn);
   for (const [key, us] of captured.assumedUs) target.assumedUs.set(key, (target.assumedUs.get(key) ?? 0) + us);
 }

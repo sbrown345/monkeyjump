@@ -32,6 +32,22 @@ Every output that reports timing says the run is hypothetical. `perf`, `prof` an
 
 **What-if: `--boost`.** `mj perf app "wait 3s" --boost 'cpu=4,mem=4M,pool=8M'` runs the app on a watch that doesn't exist: the fenix 9 Pro with every compute and drawing cost (opcodes, native calls, `Dc.*`, bitmaps, resource loads) divided by `cpu`, app memory set by `mem`, the graphics pool by `pool`, and the watchdog raised to `watchdog` bytecodes per callback (by default the device's × `cpu`). The panel push and frame floor (`framePresent`, `frameMin`), storage, audio, sensors and the radio keep their measured times. Every command takes it, and so does the `MJ_BOOST` environment variable, which perf-suite workers inherit. It is for apps that ask what a bigger watch would need, such as WristQuake: the run warns that the device is hypothetical, `perf` says so in its heading, and `mj profile` shows the boosted table.
 
+### Function times from the watch
+
+```sh
+mj build app --profile --out App.prg     # then run it on the watch
+mj device logs App                       # copies App.PRF
+mj prof App.prg "frames 300" --watch App.PRF
+```
+
+`--watch` adds a table of what each function took on the watch, per frame, beside mj's time for the same function, and one of the built-in functions. Use the PRG that made the file and a script that draws the same screens. The table averages every whole `onUpdate` in the file, loading screens included, and mj's column averages the script's frames, so the two compare well only when both show the same thing. mj learns a built-in function's name from the calls it makes itself. One that the script never called shows as its address.
+
+What the fenix 9 Pro (firmware 8.26) did with one game, Tern, on 28 December 2026:
+
+- **It stopped recording at 5 MB**, 297,355 calls and returns, 17.2 s of profile. The app ran on.
+- **Recording slowed the app**, by 53 to 58 µs for each call and each return. Its clock leaves nearly all of that out, but about 5 µs a record stays in, so functions that make many small calls look dearer than they are.
+- **Its clock also leaves out waits**, such as for the GPU. Judge a frame's length by the app's own log, from after the recording stopped.
+
 ### Performance suites
 
 `mj perf-suite suite.json` runs every scenario of a suite at once, each in its own simulator on a worker thread (`--jobs N`, all CPU cores by default), and checks each against its own baseline, `<baselines>/<name>.json`. It exits 1 if any function in any scenario grows past the ratchet limits below, a `watchMs` scenario's watch time grows by more than `watchTolerancePct` (5% by default), a scenario's count of `unchangedFrames`, `redrawnBuffers` or `droppedTicks` [findings](debugging.md) grows past its baseline's, a scenario fails, or a baseline is missing. `--write` writes the baselines, `--only REGEX` picks scenarios, `--json` prints the whole result.

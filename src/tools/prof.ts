@@ -3,6 +3,7 @@ import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { z } from "zod";
 import { formatCrash, type Session } from "../session.ts";
 import { codeRows, mergeCodeProfile, NO_BYTECODE_CALLER, PROFILE_GROUPS, type ProfileCost, type ProfileGroup } from "../sim/prof.ts";
+import { watchProfile, type Prf } from "./prf.ts";
 import { repeatedReads } from "../lint/repeats.ts";
 import { possibleSavings } from "../lint/savings.ts";
 import { frameTimesMs } from "../sim/perf-trace.ts";
@@ -76,6 +77,7 @@ export function captureProfile(s: Session, { script, frames, measure }: { script
       };
     };
     return Object.assign(report, {
+      onWatch: (prf: Prf) => watchProfile(prf, current.prg, profile),
       repeatedReads: () => repeatedReads(current.prg, profile, count),
       possibleSavings: () => possibleSavings(current.prg, current.profile, profile, count),
     });

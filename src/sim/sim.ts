@@ -501,6 +501,7 @@ export class Simulator implements SimHost {
       nativeUs: new Float64Array(slots),
       functionPc: new Int32Array(slots),
       functions: new Map(),
+      nativeSites: new Map(),
       opUs: this.opWeight.map((w) => w * this.usPerOp),
       scale: this.slowdown(),
       pc: -1,
@@ -623,6 +624,8 @@ export class Simulator implements SimHost {
   nativeCharged = false;
   chargeNative(fn: Fn) {
     this.nativeCharged = false;
+    const profile = this.vm.codeProfile;
+    if (profile) profile.nativeSites.set(profile.pc, fn.costKey ?? fn.name);
     if (this.frameTrace?.active) this.frameTrace.nativeEnter(this.now());
     if (fn.costUs) this.charge(fn.name, fn.costUs);
   }

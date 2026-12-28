@@ -537,6 +537,11 @@ Usage: mj prof <app.prg|dir> [script] [--by fn|line|op] [--top N] [--frames N | 
 
   [--compare FILE] [--ratchet FILE [--write-ratchet]]
   [--tolerance-pct N] [--tolerance-ms N] [--new-threshold-ms N] [--assume Fn=1ms]
+  [--watch FILE.PRF]
+
+--watch compares with the function times a watch recorded. Make the .prg with
+the --profile flag of mj build, run it on the watch, then copy the file with
+the device logs command. Profile the same .prg here, drawing the same screens.
 
 Examples
   mj prof Trail "wait 2s" --by line --top 10

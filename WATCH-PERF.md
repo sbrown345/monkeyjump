@@ -317,6 +317,7 @@ Settled: the screen keeps nothing between updates (build 75bafac48c, firmware 6.
 ## Where mj still differs from the watch
 
 - **Reading big `(:extendedCode)` tables:** mj charges only the bytecodes, 0.5 ms a frame for three lookups that took 8 ms on the watch ([Astra Test](#settled-by-astra-test-firmware-826-2026-12-23)).
+- **What `setClip` and `drawBitmap2` each cost on a buffer:** in Tern (firmware 8.26, 80 frames), `setClip` took 2.3 ms a frame in the watch's profile, 0.44 ms a call on a buffer, and 0.13 in mj. `drawBitmap2` took 11.0 ms and 21.8 in mj, whose time has the waits for the GPU in it, which the profile leaves out. The frames as a whole agree: over 30 other views the watch averaged 1.5 ms less than mj (rms 2.3, at most 7.5).
 - **Monkey C loops in some apps:** MJ Speed's work loop takes 40 µs a pass on the watch and 36 in mj, so its sweeps come out about 2 ms short in the callback. MJ Probe's own bytecode tests are within 5%.
 - **Big triangles:** MJ Drag's heavy frame (12 of them, 466 px wide) leaves 17 ms after the callback on the watch and 10 in mj, so the 39 to 42 ms frame comes out at 36.
 - **A tiny buffer scaled up with point sampling:** 64×64 drawn six times larger costs the watch's GPU under half of what mj charges per pixel.

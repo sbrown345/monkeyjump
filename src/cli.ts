@@ -20,6 +20,8 @@ import { costBehind, COSTS, formatButtons, formatTier, loadProfile, olderTimings
 import { firmwareNotice, type Timings } from "./device/firmware.ts";
 import type { RepeatedRead } from "./lint/repeats.ts";
 import type { Saving } from "./lint/savings.ts";
+import type { WatchProfile } from "./tools/prf.ts";
+import type { ProfileReport } from "./tools/prof.ts";
 import { PROFILE_GROUPS, type ProfileCost, type ProfileRow } from "./sim/prof.ts";
 import { boostText, parseBoost } from "./sim/boost.ts";
 import { FullPool } from "./sim/pool.ts";
@@ -187,6 +189,19 @@ function printProfileRows({ totals, rows }: { totals: ProfileCost; rows: Profile
   for (const { key, totalMs, bytecodeMs, nativeMs } of [...rows.slice(0, top), { key: "All", ...totals }]) {
     console.log(`${cell(totalMs)}${cell(bytecodeMs)}${cell(nativeMs)}  ${key}`);
   }
+}
+
+function printOnWatch(watch: WatchProfile, mj: ProfileReport, top: number) {
+  console.log(`\nOn the watch (${watch.part}, firmware ${watch.firmware}): ${watch.frames} frames in ${watch.seconds.toFixed(1)} s of profile`);
+  if (watch.full) console.log("The file is full: the watch stopped recording at 5 MB, and the app ran on without it.");
+  console.log("The profile leaves out waits, such as for the GPU, and counts a little of the profiler's own time in every call. mj's native time has the waits in it.");
+  const inMj = new Map(mj.rows.map((row) => [row.key, row.totalMs]));
+  const cells = (...values: string[]) => values.map((value) => value.padStart(10)).join("");
+  console.log(`${cells("Watch", "Code", "Native", "Calls", "mj")}  ms/frame`);
+  for (const row of watch.functions.slice(0, top)) console.log(`${cells(row.totalMs.toFixed(3), row.codeMs.toFixed(3), row.nativeMs.toFixed(3), row.callsPerFrame.toFixed(1), inMj.get(row.key)?.toFixed(3) ?? "-")}  ${row.key}`);
+  console.log(`${cells(watch.totalMs.toFixed(3), "", "", "", mj.totals.totalMs.toFixed(3))}  All`);
+  console.log(`\n${cells("Watch", "Calls", "µs/call")}  built-in functions`);
+  for (const row of watch.natives.slice(0, top)) console.log(`${cells(row.totalMs.toFixed(3), row.callsPerFrame.toFixed(1), row.usPerCall.toFixed(1))}  ${row.key}`);
 }
 
 const WORTH_CACHING_MS = 0.05;
@@ -493,6 +508,9 @@ async function main() {
       const ratchetPath = profFileFlag(flags, "ratchet");
       if (flags["write-ratchet"] && !ratchetPath) throw new Error("--write-ratchet requires --ratchet FILE");
       if (assume && ratchetPath) throw new Error("--assume makes a hypothetical run: it can't be checked against a ratchet or written to one (--compare works)");
+      const watchPath = profFileFlag(flags, "watch");
+      if (watchPath && by !== "fn") throw new Error("--watch compares functions: leave --by out");
+      const prf = watchPath ? (await import("./tools/prf.ts")).readPrf(readFileSync(watchPath)) : undefined;
       const compareBase = comparePath ? readProfile(comparePath, by) : undefined;
       const ratchetBase = ratchetPath && !flags["write-ratchet"] ? readProfile(ratchetPath, "fn") : undefined;
       const limits = {
@@ -518,9 +536,10 @@ async function main() {
         const functionProfile = () => by === "fn" ? profile : report("fn");
         const ratchet = ratchetBase ? checkRatchet(functionProfile(), ratchetBase, limits) : undefined;
         if (ratchetPath && flags["write-ratchet"]) writeRatchet(ratchetPath, functionProfile());
+        const onWatch = prf && report.onWatch(prf);
         const repeats = report.repeatedReads();
         const savings = report.possibleSavings();
-        if (json) console.log(JSON.stringify({ ...profile, comparison, ratchet, repeatedReads: repeats, possibleSavings: savings }, null, 2));
+        if (json) console.log(JSON.stringify({ ...profile, comparison, ratchet, watch: onWatch, repeatedReads: repeats, possibleSavings: savings }, null, 2));
         else {
           console.log(`${profile.frames} frames over ${profile.watchMs.toFixed(2)} ms watch time (timings from ${timingsFrom(s.sim.profile)})`);
           printFirmwareNotice(s.sim.profile);
@@ -528,6 +547,7 @@ async function main() {
           printProfileRows(profile, top);
           printRepeatedReads(repeats);
           printSavings(savings);
+          if (onWatch) printOnWatch(onWatch, profile, top);
           if (comparison) {
             if (compareBase?.timingsFrom !== profile.timingsFrom) console.log(`the baseline's timings are from ${compareBase?.timingsFrom ?? "a profile that didn't record its firmware"}: part of the difference can be mj's timings, not your code`);
             console.log(`\nChange from ${comparePath}`);

@@ -10,7 +10,7 @@ export class CliError extends Error {
 }
 
 export const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "profile", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool", "controller"]);
-export const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "demo", "depth", "device", "episodes", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "port", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "session", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "voice", "walk", "web"]);
+export const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "demo", "depth", "device", "episodes", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "port", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "session", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "voice", "walk", "watch", "web"]);
 
 export function parseArgs(argv: string[]) {
   const pos: string[] = [];
@@ -92,7 +92,7 @@ const USES: Record<string, Use> = {
   "fuzz app": { flags: ["seed", "rounds", "episodes", "device"], words: 0 },
   "fuzz watch": { flags: ["fresh", "rebuild", "device"], words: 0 },
   "disasm": { flags: ["fn", "device"], words: 1 },
-  "prof": { flags: [...LAUNCH, "build", "release", "device", "assume", "by", "top", "frames", "measure", "compare", "ratchet", "write-ratchet", "tolerance-pct", "tolerance-ms", "new-threshold-ms"] },
+  "prof": { flags: [...LAUNCH, "build", "release", "device", "assume", "by", "top", "frames", "measure", "compare", "watch", "ratchet", "write-ratchet", "tolerance-pct", "tolerance-ms", "new-threshold-ms"] },
   "perf-suite": { flags: ["jobs", "only", "write", "device"], words: 1 },
   "profile": { flags: ["device"], words: 0 },
   "similar": { flags: [], words: 1 },
