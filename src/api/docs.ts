@@ -111,7 +111,12 @@ export function pathsNamed(api: ApiIndex, query: string): string[] {
     const inherited = paths.filter((p) => endsWith(p, name.slice(0, dot)) && api.scopes[p] && apiDeclaration(api, p, name.slice(dot + 1)));
     if (inherited.length) return inherited.map((p) => `${p}.${name.slice(dot + 1)}`);
   }
-  return /[A-Z.]/.test(name) ? paths.filter((p) => endsWith(p.toLowerCase(), name.toLowerCase())) : [];
+  return [];
+}
+
+function pathsNamedInAnyCase(api: ApiIndex, query: string): string[] {
+  const name = query.trim().replace(/\(\)$/, "");
+  return /[A-Z.]/.test(name) ? allPaths(api).filter((p) => `.${p}`.toLowerCase().endsWith(`.${name.toLowerCase()}`)) : [];
 }
 
 function typesNamed(api: ApiIndex, query: string): string[] {
@@ -165,8 +170,9 @@ export function docsFor(query: string, o: { device: string; cwd: string }): Docs
     return { kind: "guide", sections: wanted };
   }
   const api = loadApi(), comments = loadApiComments();
-  const paths = pathsNamed(api, query);
-  const types = paths.length ? [] : typesNamed(api, query);
+  const exact = pathsNamed(api, query);
+  const types = exact.length ? [] : typesNamed(api, query);
+  const paths = exact.length || types.length ? exact : pathsNamedInAnyCase(api, query);
   if (types.length === 1) {
     const path = types[0]!, dot = path.lastIndexOf(".");
     return { kind: "type", path, declaration: api.types[path]!, description: readable(comments.get(path) ?? []), notes: notesAbout(mjAndRepoNotes(o.cwd), lastSegment(path.slice(0, dot)), path.slice(dot + 1), true) };

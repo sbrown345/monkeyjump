@@ -73,6 +73,12 @@ function unresolvedType(type: string, api: ApiIndex): string | undefined {
   if (type.includes(".")) {
     const module = type.slice(0, type.indexOf("."));
     if (types.some((t) => t.path === type)) return `add ${imports([module])}`;
+    const named = types.filter((t) => t.name === lastSegment(type) && t.path.includes("."));
+    const meant = nearest(named.map((t) => ({ name: t.path })), type)[0] ?? (named.length === 1 ? { name: named[0]!.path } : undefined);
+    if (meant) return `the SDK's type is ${meant.name}`;
+    const near = nearest(types.filter((t) => t.path.startsWith(`${module}.`)), lastSegment(type))[0];
+    if (near) return `the nearest SDK type is ${near.path}`;
+    return undefined;
   }
   const same = types.filter((t) => t.name === lastSegment(type));
   if (same.length) return `add ${imports(same.slice(0, 3).map((t) => (t.path.includes(".") ? t.path.slice(0, t.path.lastIndexOf(".")) : t.path)))}`;

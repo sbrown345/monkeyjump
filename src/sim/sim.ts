@@ -829,8 +829,16 @@ export class Simulator implements SimHost {
     return this.res.type(id) >= 0;
   }
 
+  private get appType(): string | undefined {
+    return APP_TYPE_NAMES[this.prg.entryPoints[0]?.appType ?? -1];
+  }
+
+  refuseInDataField(api: string) {
+    if (this.appType === "Data Field") throw new VmError("Permission Required", `a data field can't call ${api}`);
+  }
+
   private barredModule(name: string): string | undefined {
-    const appType = APP_TYPE_NAMES[this.prg.entryPoints[0]?.appType ?? -1];
+    const appType = this.appType;
     return appType && apiMember(this.api, "Toybox", name)?.notFor?.includes(appType.replace(" ", "")) ? `Module 'Toybox.${name}' not available to '${appType}'` : undefined;
   }
 

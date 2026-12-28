@@ -5,6 +5,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 ## 2026-12-28
 
 - **Update:** `Attention.backlight` now throws `BacklightOnTooLongException` on AMOLED watches after an app has held it on for a minute, as on the fenix 9 Pro. Call it in a `try`. [Timed pictures](skills/monkeyjump/perf.md#video-and-other-timed-pictures)
+- **Update:** every `Sensor` function now needs the `Sensor` permission, and a data field can't call `Sensor` or `WatchUi.animate` at all, as in Garmin's simulator. Both end the app, and no `catch` stops that. [Traps](skills/monkeyjump/traps.md#no-catch-helps)
 - **Know the traps.** A new page lists calls that stop an app without a `catch`, units, memory sizes, and short recipes such as keeping the screen on. [Traps](skills/monkeyjump/traps.md)
 - **More of the SDK works.** `Sensor.getMaxSampleRateForSensorType` gives each motion sensor's limit, and a loaded sound is an `Audio.AudioResource`, with `getId`. [What's not done](docs/not-done.md)
 - **Look up an API without leaving the terminal.** `mj docs Dc.drawBitmap2` prints Garmin's description, its cost on the watch and what mj has found about it. `mj docs graphics pool` searches Garmin's guides, mj's pages and your app's own notes. It also lists the arguments Garmin's simulator refuses. `mj build` adds a hint to common compiler errors: the SDK call or name of your own you may have meant, the signature, or the missing import or permission. [Look it up](docs/commands.md#look-it-up-mj-docs)

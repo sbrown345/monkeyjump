@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { builtForFile, manifestPath } from "../app/project.ts";
 import { basename, dirname, join, resolve } from "node:path";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
+import { loadApi } from "../api/apimir.ts";
 import { errorHint } from "../api/hints.ts";
 import { ensureDevKey } from "./keys.ts";
 import { misnumberedEnumsIn } from "./enums.ts";
@@ -124,15 +125,21 @@ const DECLARED_NAME = /\b(?:function|var|const|class|module|enum)\s+(\w+)|(\w+)\
 
 function addHints(errors: Diag[], p: Prepared) {
   if (!errors.length) return;
+  let api = loadApi, missing: string | undefined;
   try {
-    const appNames = new Set(compiledFiles(p.dir, p.jungle).flatMap((file) => [...withoutCommentsAndStrings(readFileSync(file, "utf8")).matchAll(DECLARED_NAME)].map((m) => m[1] ?? m[2]!)));
-    for (const e of errors) {
-      const file = e.file && resolve(p.dir, e.file);
-      e.hint = errorHint(e.message, { appNames, line: file && e.line && existsSync(file) ? readFileSync(file, "utf8").split("\n")[e.line - 1] : undefined });
-    }
+    loadApi();
   } catch (e) {
-    errors[0]!.hint = `mj can't look up hints: ${(e as Error).message}`;
+    missing = `mj can't look up the SDK's names: ${(e as Error).message}`;
+    api = () => ({ scopes: {}, extends: {}, types: {} });
   }
+  const text = (file: string) => readFileSync(file, "utf8");
+  const declared = new Map(compiledFiles(p.dir, p.jungle).map((file) => [file, [...withoutCommentsAndStrings(text(file)).matchAll(DECLARED_NAME)].map((m) => m[1] ?? m[2]!)]));
+  for (const e of errors) {
+    const file = e.file && resolve(p.dir, e.file), line = file && e.line && existsSync(file) ? text(file).split("\n")[e.line - 1] : undefined;
+    const appNames = new Set([...(declared.get(file ?? "") ?? []), ...[...declared.values()].flat()]);
+    e.hint = errorHint(e.message, { appNames, line }, api);
+  }
+  if (missing) errors[0]!.hint = [errors[0]!.hint, missing].filter(Boolean).join(". ");
 }
 
 function result(p: Prepared, status: number | null, raw: string, t0: number, warm: boolean): BuildResult {

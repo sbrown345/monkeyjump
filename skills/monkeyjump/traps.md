@@ -8,12 +8,14 @@ Mistakes that compile and then stop the app, or do something Garmin's docs don't
 - **`String.split` never returns when the separator is empty.** Read single letters with `toCharArray()`.
 - **`Math.IirFilter.apply` hangs** when the filter has more `:coefficients_b` than `:coefficients_a`. Pad `:coefficients_a` with zeros.
 - **`Application.Properties.getValue` ends the app** when the app declares no properties at all. With at least one declared, a wrong key throws and can be caught.
+- **A data field can't call `Sensor` or `WatchUi.animate`**, even with the `Sensor` permission: `Permission Required`. Read `Activity.Info` in `compute` instead. In any app, every `Sensor` function needs the permission.
 - **`instanceof` needs an object on its left.** A class there, such as `Graphics.BoundingBox instanceof Lang.Object`, ends the app.
 - **`Graphics.createBufferedBitmap` accepts a size of 0 or less**, and the app ends later, when it uses the buffer. Check a computed size first.
 
 ## Drawing
 
 - **Keep `Graphics.BitmapTexture` offsets inside the picture.** `:offsetX`, `:offsetY` and `setOffset` throw `InvalidValueException` below 0 or past the picture's size. Tilewind 3D crashed on a fenix 9 Pro (firmware 8.26) this way. Wrap the offset with `%`, and add the size if the result is negative.
+- **Don't fill the whole screen with a tiny `BitmapTexture` every frame.** Sprite Lab did, with a 6x3 part-transparent PNG and a wide see-through `drawCircle` ring over it, and it hung a fenix 9 Pro until a reset (Nov 2026, firmware not recorded). Which of the two did it was never tested. Bake the effect into a bitmap.
 - **Never call `Dc.setAntiAlias` on a buffer with a palette**, not even with `false`. It throws `InvalidPaletteException`, on the fenix 9 Pro (firmware 8.26) too.
 - **Angles come in two units.** `Graphics.AffineTransform.rotate` and `setToRotation` take radians. `Dc.drawArc`, `Dc.drawAngledText` and `Dc.drawRadialText` take degrees, anticlockwise from 3 o'clock.
 
@@ -28,6 +30,7 @@ Mistakes that compile and then stop the app, or do something Garmin's docs don't
 - **Keep the screen on:** call `Attention.backlight(true)` every few seconds, in a `try`. An AMOLED watch throws `BacklightOnTooLongException` after about a minute, so a game can't hold it on for ever ([timed pictures](perf.md#video-and-other-timed-pictures)).
 - **Sound after silence:** the first `Audio.Output.play`, and any after about 2.3 s of silence, blocks for about 0.2 s on the fenix 9 Pro. Play a silent WAV resource at a quiet moment, such as the title screen, and start effects while it still plays: `Audio.Output.play(Application.loadResource(Rez.Audios.quiet), null)`.
 - **Test web requests with `--web routes.json`:** `{ "routes": [{ "url": "https://api.example.com/items", "json": { "items": [1, 2] }, "delayMs": 500 }] }`. [Every field](https://github.com/sbrown345/monkeyjump/blob/main/docs/scripting.md#web-requests-and-the-phone).
-- **A web callback takes two arguments**, `(code as Number, data as Dictionary or String or Null)`. It takes a third only if the request passed `:context`.
-- **Music that carries on after an effect:** `Audio.Output` plays one sound at a time, so an effect stops the music. In Rift Runner on the watch (firmware not recorded), an Opus loop sometimes stayed silent after one, and a WAV loop didn't.
-- **Clear held buttons in `onHide`.** No event says a button came up while a shortcut or another app had the screen, so the hero walks on for ever.
+- **A web callback takes two arguments**, `(code as Number, data as Communications.ContentType or Null)`. If the request passed `:context`, it takes the context as a third, though a full queue or a cancelled request can still send two.
+- **Music that carries on after an effect:** `Audio.Output` plays one sound at a time, so an effect stops the music. In Rift Runner on the watch (firmware not recorded), an Opus loop sometimes stayed silent after one until it came round again, and a WAV loop didn't.
+- **Clear held buttons in `onHide`, and whenever play stops.** No event says a button came up while a shortcut or another app had the screen, so the hero walks on for ever. In WristWolf, letting go of BACK after a floor ended or the pause menu opened left the hero strafing.
+- **Act on a button's release only on the screen its press began on.** In WristWolf, letting go of START at the lift skipped the floor's results, and on the last life skipped Game Over. Forget the press when the screen changes, or the next one is ignored.

@@ -812,6 +812,7 @@ export function installUi(vm: VM, sim: Simulator) {
       return d;
     },
     animate: (vm, _self, a) => {
+      sim.refuseInDataField("WatchUi.animate");
       const type = A(a, 2), seconds = A(a, 5);
       if (type === null) vm.typeMismatch("Number/Float/Boolean/Long/Double", type);
       if (!Object.entries(sim.api.scopes["Toybox.WatchUi"] ?? {}).some(([name, m]) => name.startsWith("ANIM_TYPE_") && m.value === type)) throw new VmError("Invalid Value", `animate: ${vm.str(type)} is none of WatchUi.ANIM_TYPE_*`);

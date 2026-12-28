@@ -10,7 +10,7 @@ import { singleAtan, singleAtan2 } from "./atan.ts";
 import { installAudioIo } from "./audio.ts";
 import { locationDegrees, makeLocation } from "./position.ts";
 import { OP, toNum, VmError, type VM } from "../vm/vm.ts";
-import { isStr, f32, MDict, MDouble, MFloat, MLong, MObj, MSym, type Value } from "../vm/values.ts";
+import { isStr, f32, MDict, MDouble, MFloat, MLong, MObj, MSym, type NativeImpl, type Value } from "../vm/values.ts";
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
 const N = (a: Value[], i: number) => toNum(A(a, i));
@@ -530,9 +530,8 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     values.oxygenSaturation = null;
     return dataObject("Toybox.Sensor.Info", values);
   };
-  vm.defFns(S, {
+  const sensorFns: Record<string, NativeImpl> = {
     getInfo: (vm) => {
-      sim.requirePermission("Sensor", "Sensor.getInfo");
       sim.charge("Sensor.getInfo", sim.cost("Sensor.getInfo"));
       return sensorInfo(vm);
     },
@@ -541,7 +540,6 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       return sim.sensor.enabled.filter((type) => onboardSensors.includes(type));
     },
     enableSensorEvents: (vm, _s, a) => {
-      sim.requirePermission("Sensor", "Sensor.enableSensorEvents");
       const listener = A(a, 0), run = ++sensorEvents.run;
       if (listener === null) return null;
       sim.scheduleKind("sensor event", sim.now(), "sensor event", { run, at: sim.now(), listener }, listener);
@@ -556,7 +554,6 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       return true;
     },
     registerSensorDataListener: (vm, _s, a) => {
-      sim.requirePermission("Sensor", "Sensor.registerSensorDataListener");
       const o = A(a, 1) as MDict;
       const get = (k: string) => (o instanceof MDict ? o.get(vm.sym(vm.idOf(k))) : null);
       const per = get("period");
@@ -610,7 +607,12 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       if (type === "gyroscope" || type === "magnetometer") return MAX_RATE_HZ[type];
       return vm.throwException("Toybox.Lang.InvalidValueException", "getMaxSampleRateForSensorType takes :accelerometer, :gyroscope or :magnetometer");
     },
-  });
+  };
+  vm.defFns(S, Object.fromEntries(Object.entries(sensorFns).map(([name, run]): [string, NativeImpl] => [name, (vm, self, args) => {
+    sim.requirePermission("Sensor", `Sensor.${name}`);
+    sim.refuseInDataField(`Sensor.${name}`);
+    return run(vm, self, args);
+  }])));
   vm.nativeClass("Toybox.Sensor.Info");
   vm.nativeClass("Toybox.Sensor.SensorData");
   vm.nativeClass("Toybox.Sensor.AccelerometerData");

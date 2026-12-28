@@ -20,8 +20,15 @@ export function pathsNamedIn(jungle: string, keys = ["sourcePath", "resourcePath
   return [...new Set(paths)].filter(existsSync);
 }
 
+function usesDefaultSource(jungle: string): boolean {
+  if (!existsSync(jungle)) return false;
+  const base = /^\s*base\.sourcePath\s*=\s*(.+)$/m.exec(readFileSync(jungle, "utf8"))?.[1];
+  return base === undefined || base.includes("$(base.sourcePath)");
+}
+
 export function compiledFiles(dir: string, jungle: string): string[] {
-  const paths = pathsNamedIn(jungle, ["sourcePath"]);
+  const paths = pathsNamedIn(jungle, ["sourcePath"]), standard = join(dirname(jungle), "source");
+  if (paths.length && usesDefaultSource(jungle) && existsSync(standard)) paths.unshift(standard);
   const roots = paths.length ? paths : [dir];
   const files = roots.flatMap((root) => statSync(root).isDirectory() ? readdirSync(root, { recursive: true, encoding: "utf8" }).map((f) => join(root, f)) : [root]);
   return [...new Set(files)].filter((f) => f.endsWith(".mc"));
