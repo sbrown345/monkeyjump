@@ -322,7 +322,7 @@ Settled: the screen keeps nothing between updates (build 75bafac48c, firmware 6.
 - **Big triangles:** MJ Drag's heavy frame (12 of them, 466 px wide) leaves 17 ms after the callback on the watch and 10 in mj, so the 39 to 42 ms frame comes out at 36.
 - **A tiny buffer scaled up with point sampling:** 64×64 drawn six times larger costs the watch's GPU under half of what mj charges per pixel.
 - **Partial arcs** cost up to 1.7× too much in mj, which charges the whole box of the circle's outline.
-- **Work that trips the watchdog:** an app that joined, encrypted and hashed three uploads in one callback got `Watchdog Tripped Error` on the fenix 9 Pro (2026-12-06, firmware not recorded). mj let it through. mj counts only bytecodes against `watchdogCount`, so the watch may count the native work too. Not measured yet.
+- **Work that trips the watchdog:** an app that joined, encrypted and hashed three uploads in one callback got `Watchdog Tripped Error` on the fenix 9 Pro (2026-12-06, firmware not recorded). mj let it through. mj counts only bytecodes against `watchdogCount`, so the watch may count the native work too. Not measured yet: `mj lab push limits` asks.
 - **The gap in MJ Film:** 17.8 ms after a cold frame's callback on the watch, 9.6 in mj.
 - **Light frames under a drag**: on the watch a frame shorter than the frame floor leaves idle time, and drag events run in it. mj runs them after the floor, so a 22 ms frame dragging fast comes out at 67–75 ms in mj against 40–47 ms on the watch (MJ Drag's clear rows). Busy frames match ("Settled by MJ Drag").
 - **A slow drag**: mj sends `drag.moveInterval` whenever the point moves, whatever its speed. Slow circles on the watch sent 49–80 events a second, not 92, so a slow drag in mj is the fast case.

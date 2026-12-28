@@ -24,6 +24,7 @@ import { fitCadence } from "./cadence.ts";
 import { fitJsonLoads } from "./loads.ts";
 import { fitFinger } from "./finger.ts";
 import { MEMORY_LOG, memoryReport, mjMemoryRun, savedGarminMemory, writeMemoryApp } from "./memory.ts";
+import { LIMITS_LOG, LIMITS_MINUTES, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "./limits.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
 import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
 
@@ -608,6 +609,22 @@ export const EXPERIMENTS: Experiment[] = [
       if (!watch.includes("#M done")) return "MJ Memory has no finished run in its log";
       const { prg } = await buildDemo(device, writeMemoryApp(device), "MJMemory");
       return `MJ Memory on ${device}: ${memoryReport(watch, savedGarminMemory(), mjMemoryRun(prg, device))}`;
+    },
+  },
+  {
+    id: "limits",
+    title: "MJ Limits: when the backlight refuses and accepts again, and what trips the watchdog (closes itself a few times)",
+    crashes: true,
+    requiresApi: ["Toybox.Attention", "backlight"],
+    minutes: LIMITS_MINUTES,
+    watchInstructions: `Open MJ Limits, take the watch off and lay it face up. For about ${LIMITS_MINUTES - 2} minutes it tests the backlight by itself, with a few short buzzes at the start. Don't touch it. Then it looks for the watchdog limit: each time the app closes (an IQ! screen), open it again and it carries on. That can happen up to 9 times, the last one on purpose without an error. Stop when it says 'done'.`,
+    build: (device) => buildDemo(device, writeLimitsApp(device), "MJLimits"),
+    async read(device, offline) {
+      await pullLog(LIMITS_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${LIMITS_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ Limits log yet";
+      const { prg } = await buildDemo(device, writeLimitsApp(device), "MJLimits");
+      return `MJ Limits on ${device}:\n${limitsReport(readFileSync(log, "utf8"), mjLimitsRun(prg, device).log, mjWorkWithoutWatchdog(prg, device).bytecodesPerPass)}`;
     },
   },
   {
