@@ -2,6 +2,7 @@ import { strFromU8 } from "fflate";
 import { unzipWithin } from "../bundle.ts";
 import { type Entry, type Moment, tell, type Told, validateTape } from "../tape.ts";
 import { button, h } from "./dom.ts";
+import type { Builds } from "../builds.ts";
 import type { SavedTape } from "./report.ts";
 
 const THUMB_PX = 72;
@@ -18,6 +19,7 @@ export interface HistoryHooks {
   isExact(): boolean;
   screen(): HTMLCanvasElement;
   goTo(tape: Entry[], end: Moment, stopAtFrame?: number): Promise<void>;
+  builds: Builds | null;
   freeze(): void;
   keepLater(): void;
   forgetLater(): void;
@@ -178,7 +180,8 @@ export class HistoryTab {
       const app = files["app.zip"]!, mine = this.hooks.packed;
       if (!app || app.length !== mine.length || app.some((b, i) => b !== mine[i])) throw new Error("it is from another build of the app. Use `mj replay` for it");
       validateTape(saved.tape, saved.end, zip.name);
-      await this.open(saved);
+      if (saved.mj > 1 && !this.hooks.builds) throw new Error("it changes builds on the way, which only a page of mj serve can play. Use `mj replay` for it");
+      await this.open({ ...saved, tape: this.hooks.builds?.takeIn(files, saved) ?? saved.tape });
     } catch (e) {
       this.sum.textContent = `Can't open ${zip.name}: ${e instanceof Error ? e.message : String(e)}`;
     }

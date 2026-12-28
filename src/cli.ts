@@ -642,7 +642,7 @@ async function main() {
         return candidates.find((c) => existsSync(join(c, "monkey.jungle")) || existsSync(join(c, "manifest.xml"))) ?? null;
       })();
       const made = await exportWeb(s.sim, pos[1]!, {
-        ...(process.env.MJ_SERVE_TOKEN && { squeeze: 1 as const }),
+        ...(process.env.MJ_SERVE_TOKEN && { squeeze: 1 as const, keepIn: process.env.MJ_KEEP_BUILDS }),
         title: typeof flags.name === "string" ? flags.name : saved.title ?? basename(built ? targetPath : prgPath).replace(/\.prg$/i, ""),
         page: chosen,
         garminFonts: !!flags["garmin-fonts"],
@@ -754,9 +754,10 @@ async function main() {
         log.flush();
       }
       const steps = results.filter((x) => x.output !== null && x.output !== undefined);
-      if (json) console.log(JSON.stringify({ app: r.saved.app, device: r.saved.device, build: r.build, replayed: ended, checks, ...(!failed && s.sim.crash && failure("APP_CRASH", formatCrash(s.sim.crash))), ...(failed && stepFailure(failed)), steps, shots: s.shots, status: s.status(), log: s.sim.log, warnings: s.sim.warnings, ...(r.draws && { draws: r.draws }) }, null, 1));
+      if (json) console.log(JSON.stringify({ app: r.saved.app, device: r.saved.device, build: r.build, builtAgainAtMs: r.builtAgainAtMs, replayed: ended, checks, ...(!failed && s.sim.crash && failure("APP_CRASH", formatCrash(s.sim.crash))), ...(failed && stepFailure(failed)), steps, shots: s.shots, status: s.status(), log: s.sim.log, warnings: s.sim.warnings, ...(r.draws && { draws: r.draws }) }, null, 1));
       else {
         console.log(`replayed ${r.saved.app} on ${newer ? r.build : "the report's own build"}: ${seconds(r.reachedMs)}, frame ${ended.frames}, on ${ended.views.join(" > ") || "no view"}`);
+        for (const ms of r.builtAgainAtMs) console.log(`the app changed to a new build at ${seconds(ms)}, and so did this replay`);
         if (checks?.of) console.log(checks.firstOtherMs === undefined ? `the screen matched the page at all ${checks.of} checks` : `warning: the screen first differs from the page's at ${seconds(checks.firstOtherMs)} (${checks.same} of ${checks.of} checks match), so this may not be the player's frame`);
         if (newer) console.log("the same inputs can lead another build somewhere else. Add --compare out.png to see what differs");
         if (r.reachedMs < r.stoppedAtMs) console.log(`the app stopped before the recording's end at ${seconds(r.stoppedAtMs)}`);

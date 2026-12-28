@@ -10,6 +10,7 @@ export interface Visitor {
   epochS: number;
   timezone: string;
   randomSeed: number;
+  build?: string;
   storage?: Record<string, unknown>;
   notification?: NotificationLaunch;
 }

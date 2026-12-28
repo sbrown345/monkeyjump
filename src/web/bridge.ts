@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import { changeComments, playPage } from "../tools/play.ts";
 import { ControllerFeed } from "./controller-feed.ts";
+import { earlierBuilds, readEarlier } from "./build-store.ts";
 import type { NoteDesk } from "./note-desk.ts";
 import { RECORDINGS, saveRecording } from "./save-recording.ts";
 import { LIVE_TIMEOUT_MS, type LiveRequest, liveStep, shotKey, tokenPath } from "./live.ts";
@@ -26,7 +27,7 @@ const label = (value: unknown) => typeof value === "string" ? value.replace(/[\p
 const fail = (status: number, error: string) => new Response(error, { status });
 const why = (error: unknown) => error instanceof z.ZodError ? error.issues.map((i) => i.message).join(". ") : error instanceof Error ? error.message : String(error);
 
-export function bridge(port: number, page: () => string | Promise<string>, status: object, timeoutMs = LIVE_TIMEOUT_MS, recordings = RECORDINGS, playing?: string, desk?: NoteDesk) {
+export function bridge(port: number, page: () => string | Promise<string>, status: object, timeoutMs = LIVE_TIMEOUT_MS, recordings = RECORDINGS, playing?: string, desk?: NoteDesk, builds?: string) {
   const token = crypto.randomUUID(), browserToken = crypto.randomUUID();
   const played = (name: string) => (name === "" ? playing : /^[\w-]+$/.test(name) ? join(recordings, name) : undefined);
   const tabs = new Map<string, ServerWebSocket<Tab>>();
@@ -98,6 +99,13 @@ export function bridge(port: number, page: () => string | Promise<string>, statu
         if (!path) return fail(404, "There is no such recording");
         try { return Response.json(changeComments(path, await request.json())); }
         catch (error) { return fail(400, String(error)); }
+      }
+      if (builds && /^\/builds(\/|$)/.test(url.pathname)) {
+        if (!origin || url.searchParams.get("token") !== browserToken) return fail(403, "Invalid watch token");
+        if (request.method !== "POST") return fail(405, "POST required");
+        const name = url.pathname.slice("/builds/".length), build = name && readEarlier(builds, name);
+        if (!name) return Response.json(earlierBuilds(builds));
+        return build ? new Response(build) : fail(404, "That build isn't kept any more");
       }
       if (desk && url.pathname === "/notes" && !origin) {
         if (request.headers.get("authorization") !== `Bearer ${token}`) return fail(403, "Invalid live token");

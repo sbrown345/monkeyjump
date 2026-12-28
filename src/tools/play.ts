@@ -18,7 +18,7 @@ const recordingShape = z.object({
 const commentsShape = z.array(z.object({ id: z.string(), at: z.string(), atMs: time, text: z.string(), replay: z.string().optional() }));
 const editShape = z.union([z.object({ add: z.object({ atMs: time, text: z.string().trim().min(1).max(4000) }) }), z.object({ remove: z.string() })]);
 
-interface Playable { recording: Recording; tapes: Record<string, SavedTape>; app: Uint8Array; voice?: Uint8Array; width: number; height: number }
+interface Playable { recording: Recording; tapes: Record<string, SavedTape>; app: Uint8Array; earlier: Record<string, Uint8Array>; voice?: Uint8Array; width: number; height: number }
 
 const MOST_SCREEN_PX = 4096;
 const screenShape = z.object({ width: z.int().min(1).max(MOST_SCREEN_PX), height: z.int().min(1).max(MOST_SCREEN_PX) });
@@ -54,19 +54,21 @@ function sizeOf({ app: { info } }: ReturnType<typeof readReport>) {
   return size.data;
 }
 
+const earlierIn = ({ saved, builds }: ReturnType<typeof readReport>): Record<string, Uint8Array> => builds?.forReport(saved.tape).files ?? {};
+
 export function readPlayable(path: string): Playable {
   if (isFolder(path)) {
     const recording = readRecording(path), names = [...new Set(recording.launches.map((l) => l.report))], voice = readVoice(path);
     const reports = names.map((name) => readReport(ownFile(join(path, name)) ?? join(path, name))), [first] = reports;
     if (reports.some((r) => Buffer.compare(r.app.prg, first!.app.prg) !== 0)) throw new Error(`${path} holds more than one build of the app, and mj play shows one: pass one of its launch-N.zip files`);
-    return { recording, tapes: Object.fromEntries(names.map((name, i) => [name, reports[i]!.saved])), app: first!.packed, ...sizeOf(first!), ...(voice && { voice }) };
+    return { recording, tapes: Object.fromEntries(names.map((name, i) => [name, reports[i]!.saved])), app: first!.packed, earlier: Object.assign({}, ...reports.map(earlierIn)) as Playable["earlier"], ...sizeOf(first!), ...(voice && { voice }) };
   }
   if (!statSync(path, { throwIfNoEntry: false })) throw new Error(`there is no ${path}`);
   const files = readZip(path);
   if (files[RECORDING_FILE]) throw new Error(`${path} is a zipped voice recording: unzip it, then pass its folder`);
   const read = readReport(path, files), { packed, saved } = read, report = "launch-1.zip", endMs = saved.end.clockUs / 1000;
   if (!endMs) throw new Error(`${path} ends before the watch has run at all, so there is nothing to play`);
-  return { recording: { mj: 1, app: saved.app, device: saved.device, voiceMs: endMs, launches: [{ report, clock: [[0, 0], [endMs, endMs]] }] }, tapes: { [report]: saved }, app: packed, ...sizeOf(read) };
+  return { recording: { mj: 1, app: saved.app, device: saved.device, voiceMs: endMs, launches: [{ report, clock: [[0, 0], [endMs, endMs]] }] }, tapes: { [report]: saved }, app: packed, earlier: earlierIn(read), ...sizeOf(read) };
 }
 
 export function readComments(path: string): Comment[] {
@@ -97,10 +99,10 @@ export function changeComments(path: string, edit: unknown): Comment[] {
 let script: Promise<string> | undefined;
 
 export async function playPage(path: string, server?: PlayData["server"]): Promise<string> {
-  const { recording, tapes, app, voice, width, height } = readPlayable(path);
+  const { recording, tapes, app, earlier, voice, width, height } = readPlayable(path);
   script ??= browserScript("play-page.ts");
   const id = createHash("sha256").update(JSON.stringify([recording, tapes])).update(app).update(voice ?? "").digest("hex");
-  const data: PlayData = { id, recording, tapes, comments: readComments(path).map(({ replay: _holdsYourPath, ...comment }) => comment), hasVoice: !!voice, ...(server && { server }) };
+  const data: PlayData = { id, recording, tapes, earlier: Object.fromEntries(Object.entries(earlier).map(([name, bytes]) => [name, Buffer.from(bytes).toString("base64")])), comments: readComments(path).map(({ replay: _holdsYourPath, ...comment }) => comment), hasVoice: !!voice, ...(server && { server }) };
   const values: Record<string, string> = {
     title: escapeHtml(recording.app), width: String(width), height: String(height), connect: server ? "'self'" : "'none'",
     data: JSON.stringify(data).replaceAll("<", "\\u003c"),

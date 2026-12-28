@@ -145,6 +145,8 @@ function nativeArgcError(fn: Fn, got: number): never {
   throw new VmError(got < fn.arity! ? "Not Enough Arguments Error" : "Too Many Arguments Error", `Failed invoking <symbol>: ${fn.name} takes ${fn.arity}, got ${got}`);
 }
 
+export type Worn = Pick<VM, "prg" | "code" | "dv" | "containerCache" | "staticsByPath">;
+
 const NOOP_INIT: Fn = { name: "<init>", owner: null, pc: -1, native: () => null };
 const EMPTY_ARGS: Value[] = [];
 
@@ -211,6 +213,30 @@ export class VM {
     this.native.set("Toybox", this.toybox);
     this.toyboxSym = prg.symbolIds.get("Toybox") ?? -2;
   }
+
+  // Another build's classes and modules, linked as at a launch and with the same Toybox and symbols as this app's.
+  beside(prg: Prg): VM {
+    const vm = new VM(prg);
+    Object.assign(vm, { native: this.native, toybox: this.toybox, syms: this.syms, langMod: this.langMod });
+    vm.host = this.host;
+    vm.link();
+    vm.host = null;
+    return vm;
+  }
+
+  // Runs one piece of straight code with `self` as its self.
+  runPiece(piece: Uint8Array, self: Value) {
+    const { code, dv } = this;
+    this.code = new Uint8Array(piece.length + 1);
+    this.code.set(piece);
+    this.code[piece.length] = OP.RETURN;
+    this.dv = new DataView(this.code.buffer);
+    try { this.call({ name: "<piece>", owner: null, pc: 0 }, self, []); } finally { Object.assign(this, { code, dv }); }
+  }
+
+  wear({ prg, code, dv, containerCache, staticsByPath }: VM | Worn) { Object.assign(this, { prg, code, dv, containerCache, staticsByPath }); }
+
+  get worn(): Worn { return { prg: this.prg, code: this.code, dv: this.dv, containerCache: this.containerCache, staticsByPath: this.staticsByPath }; }
 
   private identities = new Map<object, number>();
   private lastIdentity = 0;
@@ -474,7 +500,7 @@ export class VM {
     return equals ? truthy(this.call(equals, wanted, [stored])) : wanted === stored;
   }
 
-  private staticsByPath: Map<string, number> | null = null;
+  staticsByPath: Map<string, number> | null = null;
   private staticsOffsets(): Map<string, number> {
     if (this.staticsByPath) return this.staticsByPath;
     const m = new Map<string, number>();
@@ -580,7 +606,7 @@ export class VM {
         case VT.LONG: p += 8; return new MLong(dv.getBigInt64(p - 8));
         case VT.DOUBLE: p += 8; return new MDouble(dv.getFloat64(p - 8));
         case VT.CHAR: p += 4; return new MChar(dv.getUint32(p - 4));
-        case VT.SYMBOL: p += 4; return this.sym(dv.getUint32(p - 4));
+        case VT.SYMBOL: p += 4; return this.sym(this.prg.renumbered?.get(dv.getUint32(p - 4)) ?? dv.getUint32(p - 4));
         case VT.ARRAY: case VT.HASH: case VT.BYTEARRAY: p += 4; return open(t, dv.getUint32(p - 4));
         default: throw new VmError("System Error", `container value type ${t}`);
       }

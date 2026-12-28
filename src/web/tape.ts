@@ -10,12 +10,14 @@ import { evaluate, putByHand } from "./debug/values.ts";
 import { travel, turnKnob } from "./knobs.ts";
 import { isWatchDate } from "../sim/watch.ts";
 import type { Launch, Visitor } from "./launch.ts";
+import { type BuildCode, CannotSwap, type CodeImage, imageOf, planSwap, wearImage } from "../sim/swap.ts";
 import { FramePacer, type HeldTimes, packFrames, unpackFrames } from "../sim/frame-pacer.ts";
 
 const SLICE_MS = 40;
 const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "state", "storage", "setting"]);
 const MAX_TAPE_ENTRIES = 2_000_000;
 const MAX_REPLAY_US = 24 * 3600 * 1e6;
+const BUILD_ID = /^[0-9a-f]{1,40}(-[0-9a-f]{1,40})?$/;
 
 export const tooLong = (tape: Entry[], end: Moment) => tape.length > MAX_TAPE_ENTRIES || end.clockUs > MAX_REPLAY_US;
 
@@ -35,6 +37,8 @@ export function validateTape(tape: unknown, end: unknown, where = "report", most
     if ((entry[3] === "ran" || entry[3] === "elapse closed") && !validTime(entry[4])) throw new Error(`${where} can't be trusted: its recording contains an invalid time`);
     if ((entry[3] === "hold" || entry[3] === "drag") && !validTime(Number(entry[5] ?? NaN) * 1000)) throw new Error(`${where} can't be trusted: its recording contains an invalid time`);
     if ((entry[3] === "epoch" && !isWatchDate(entry[4])) || (entry[3] === "open" && !isWatchDate((entry[4] as Visitor | undefined)?.epochS))) throw new Error(`${where} can't be trusted: its recording contains an invalid date`);
+    const build = entry[3] === "swap" ? entry[4] : entry[3] === "open" ? (entry[4] as Visitor).build ?? "0" : "0";
+    if (typeof build !== "string" || !BUILD_ID.test(build)) throw new Error(`${where} can't be trusted: its recording names a build that can't be one`);
     if (entry[3] === "frames" && !(Array.isArray(entry[4]) && entry[4].length % 3 === 0 && entry[4].every(validTime))) throw new Error(`${where} can't be trusted: its recording contains invalid frame times`);
     if (entry[3] === "phone") {
       const phone = entry[4] as PhoneOptions | null | undefined;
@@ -48,6 +52,17 @@ export function validateTape(tape: unknown, end: unknown, where = "report", most
   }
   if (!hasPrimaryOpen) throw new Error(`${where} can't be trusted: its recording has no primary watch`);
 }
+
+export function buildsIn(tape: Entry[]): string[] {
+  return [...new Set(tape.flatMap(([, , , ...action]) => (action[0] === "swap" ? [action[1]] : action[0] === "open" && action[1].build ? [action[1].build] : [])))];
+}
+
+export function lastBuildIn(tape: Entry[]): string | undefined {
+  const last = tape.findLast((e) => e[0] === 0 && (e[3] === "swap" || e[3] === "open"));
+  return last && (last[3] === "swap" ? last[4] : (last[4] as Visitor).build);
+}
+
+export const onOneBuild = (tape: Entry[], build?: string): Entry[] => tape.filter((e) => e[3] !== "swap").map((e) => (e[3] === "open" ? [e[0], e[1], e[2], "open", { ...e[4], build }] : e));
 
 export function frameTimesIn(tape: Entry[]): HeldTimes | null {
   const times: HeldTimes["times"] = [];
@@ -79,6 +94,7 @@ export type Action =
   | ["set", key: string, value: string] | ["epoch", seconds: number]
   | ["phone", PhoneOptions | null] | ["reply", id: number, SavedReply]
   | ["storage", Record<string, unknown>] | ["eval", source: string] | ["put", owner: number | string, path: string[], typed: string] | ["redraw"]
+  | ["swap", build: string]
   | ["ran", untilUs: number] | ["mark", frame: number, screen: number] | ["frames", packed: number[]] | ["by hand", what: string];
 
 // Where the first watch was when it happened: loop turns done and watch time. A slow browser stops a run half-way, so
@@ -87,8 +103,14 @@ export type Entry = [seat: number, ticks: number, clockUs: number, ...Action];
 
 export interface Moment { entries: number; ticks: number; clockUs: number; frame: number }
 
+// Another build of the app. `around` is everything besides its code and resources that a launch gives it.
+export interface AppBuild extends BuildCode { around: string }
+
 export interface DeckHooks {
   opened?(sim: Simulator, seat: number): void;
+  // The builds a tape can name, and the one that `launch` opens when a tape names none.
+  builds?: { own: string; get(id: string): AppBuild };
+  swapped?(sim: Simulator): void;
   fetch?(req: HttpRequest): Promise<HttpResult>;
   // Notes when each frame was drawn, so another build can play the same recording.
   keepFrameTimes?: boolean;
@@ -100,7 +122,8 @@ export interface DeckHooks {
 export interface SavedRun { opening: number; entries: number; asks: number; clockUs: number; screen: number; state: SavedState; blobs: Blobs }
 
 interface Asked { req: HttpRequest; reply(res: HttpResult): void }
-interface Extra { watches: Watch[]; asked: [number, Asked][]; asks: number }
+interface Extra { watches: Watch[]; asked: [number, Asked][]; asks: number; worn: Worn }
+interface Worn { build: string | undefined; image: CodeImage | null }
 
 interface Watch { sim: Simulator; held: Map<string, (atUs?: number) => void>; finger: Finger | null }
 
@@ -121,6 +144,7 @@ export class Deck {
   private asked = new Map<number, Asked>();
   private asks = 0;
   private held: HeldTimes | null = null;
+  private worn: Worn = { build: undefined, image: null };
   private opened: { sim: Simulator; opening: number; anchors: Anchors } | null = null;
 
   readonly checkpoints: Checkpoints<Extra> | null;
@@ -131,6 +155,8 @@ export class Deck {
 
   sim(seat: number): Simulator | undefined { return this.watches[seat]?.sim; }
   get sims(): Simulator[] { return this.watches.map((w) => w.sim); }
+
+  get build(): string | undefined { return this.worn.build; }
 
   get now(): Moment {
     const sim = this.watches[0]?.sim;
@@ -145,6 +171,29 @@ export class Deck {
     }
     this.note(seat, action);
     return this.perform(seat, action);
+  }
+
+  // Puts another build into the running app, or throws CannotSwap with nothing changed.
+  swap(build: string) {
+    const put = this.planSwap(build);
+    this.note(0, ["swap", build]);
+    put();
+  }
+
+  private planSwap(build: string, blank = false): () => void {
+    const { builds } = this.hooks, sim = this.watches[0]?.sim, from = this.worn;
+    if (!builds) throw new Error("this recording changes to another build, and none came with it");
+    if (this.watches.length !== 1 || !sim) throw new CannotSwap("two watches are open");
+    const next = builds.get(build);
+    if (from.build && builds.get(from.build).around !== next.around) throw new CannotSwap("what the page opens the app with changed: the watch, its fonts, the page's settings or the saved data it starts with");
+    const put = planSwap(sim, next, blank);
+    return () => {
+      if (!blank) from.image ??= imageOf(sim);
+      const { opened } = this;
+      put(opened?.sim === sim ? opened.anchors : null);
+      this.worn = { build, image: imageOf(sim) };
+      this.hooks.swapped?.(sim);
+    };
   }
 
   run(seat: number, untilUs: number, stop?: () => boolean) {
@@ -187,6 +236,7 @@ export class Deck {
     }
     const sim = this.watches[0]!.sim;
     try {
+      for (const [, , , ...action] of tape.slice(saved.opening, saved.entries)) if (action[0] === "swap") this.planSwap(action[1], true)();
       restoreState(sim, this.opened!.anchors, saved.state, saved.blobs);
       if (sim.clock !== saved.clockUs || screenHash(sim) !== saved.screen) throw new Error("the saved state didn't come back as it was");
     } catch (e) {
@@ -199,14 +249,17 @@ export class Deck {
   }
 
   private checkpoint(tape: Entry[]) {
-    const { watches, asks, hooks } = this;
+    const { watches, asks, hooks, worn } = this;
     if (!hooks.back || watches.some(({ sim }) => sim.crash)) return;
-    this.checkpoints?.take(watches[0]!.sim, this.now, tape, [watches, ...hooks.back.also], { watches, asks, asked: [...this.asked] });
+    this.checkpoints?.take(watches[0]!.sim, this.now, tape, [watches, ...hooks.back.also], { watches, asks, asked: [...this.asked], worn });
   }
 
   private restore(tape: Entry[], from: Checkpoint<Extra>) {
     this.checkpoints!.restore(from);
     this.watches = from.extra.watches;
+    const { worn } = from.extra;
+    if (worn !== this.worn && worn.image) wearImage(this.watches[0]!.sim, worn.image);
+    this.worn = worn;
     this.tape = tape.slice(0, from.entries);
     this.asked = new Map(from.extra.asked);
     this.asks = from.extra.asks;
@@ -218,6 +271,7 @@ export class Deck {
   // Yields now and then with how far it is, from 0 to 1. It starts at the nearest checkpoint that `early` accepts, or
   // at the first launch without one, or at `start.saved`. Another build gets the frame times of the one that was recorded.
   *replay(tape: Entry[], end: Moment, stop: () => boolean = () => false, early: (at: Moment) => boolean = () => false, playedToUs: () => number = () => Infinity, start?: { saved: SavedRun; restored(): void }, otherBuild = false): Generator<number, void> {
+    if (otherBuild) tape = onOneBuild(tape, this.hooks.builds?.own);
     const last = end.clockUs, from = this.checkpoints?.nearest(tape, early);
     this.marks = [];
     this.held = frameTimesIn(tape);
@@ -360,6 +414,7 @@ export class Deck {
       old?.air.leave(old);
       const sim = this.launch(action[1], this.watches.find((_, i) => i !== seat)?.sim);
       this.watches[seat] = { sim, held: new Map(), finger: null };
+      if (seat === 0) this.worn = { build: action[1].build, image: null };
       if (this.watches.length > 1) this.watches[0]!.sim.pacer = null;
       else this.pace(sim);
       this.together();
@@ -377,6 +432,7 @@ export class Deck {
         sim.air.leave(sim);
         this.watches.splice(seat, 1);
         return this.together();
+      case "swap": return this.planSwap(action[1])();
       case "press": return void held.set(action[1], sim.keyDown(action[1]));
       case "release":
         held.get(action[1])?.(action[2]);
@@ -449,6 +505,7 @@ export class Deck {
 
 const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
   open: () => "the app opens",
+  swap: () => "the app changes to a new build",
   glance: () => "the glance opens",
   close: () => "the second watch goes away",
   press: (key: string) => `press ${key}`,

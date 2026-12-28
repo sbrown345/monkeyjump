@@ -1,5 +1,6 @@
 import { CannotSave } from "../sim/saved-state.ts";
 import type { Simulator } from "../sim/sim.ts";
+import { CannotSwap } from "../sim/swap.ts";
 import type { NotificationLaunch } from "../toybox/background.ts";
 import { agentTools, offerTools } from "./agent.ts";
 import { boldParts } from "./bold.ts";
@@ -17,8 +18,9 @@ import { Keyboard, keyLabels } from "./keyboard.ts";
 import { connectTab } from "./live-tab.ts";
 import { WebLink } from "./link.ts";
 import { FLAT_MG, type Pose, Tilt } from "./motion.ts";
+import { Builds, deltaIn, engineOf, wayTo } from "./builds.ts";
 import { fromBase64 } from "./bundle.ts";
-import { openAside } from "./player.ts";
+import { launchInPage, openAside } from "./player.ts";
 import { recall, remember } from "./remember.ts";
 import { reportZip, type SavedTape } from "./debug/report.ts";
 import { ReportDialog, saveReport } from "./report-dialog.ts";
@@ -27,8 +29,8 @@ import { Seat } from "./seat.ts";
 import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
 import { StateStore } from "./state-store.ts";
-import { type Action, Deck, type Entry, type Moment, tooLong } from "./tape.ts";
-import { fetchMoment, TalkPanel, triedInAddress } from "./talk.ts";
+import { type Action, buildsIn, Deck, type Entry, type Moment, tooLong } from "./tape.ts";
+import { fetchMoment, post, TalkPanel, triedInAddress } from "./talk.ts";
 import { TiltView } from "./tilt-view.ts";
 import { VoiceRecording } from "./voice.ts";
 
@@ -43,6 +45,7 @@ const KEYBOARD_KEY = "mj-keyboard";
 const PAGE_FOR_KEYBOARD_AND_FULL_WATCH = { width: 900, height: 1130 };
 const PAGE_FOR_KEYBOARD = { width: 700, height: 600 };
 const NOTE_MS = 6000;
+const LONG_NOTE_MS = 15_000;
 const OFF_GRID_PX = 0.1;
 const TILT_PX = 104;
 const MARK_EVERY_US = 500_000;
@@ -137,7 +140,9 @@ const seats: Seat[] = [];
 const sims = () => seats.map((s) => s.sim).filter(Boolean);
 const said: { atMs: number; text: string }[] = [];
 const travelled = new WeakMap<Simulator, number>();
-const deck = new Deck(player.launch, { opened, keepFrameTimes: !!MJ_SERVE_TOKEN, ...(info.debug && { back: { restored: sit, also: [said] } }) });
+const ownBuild = build.dataset.build!;
+const earlier = MJ_SERVE_TOKEN ? new Builds(ownBuild, player.files) : null;
+const deck = new Deck(earlier?.launch(player.launch, launchInPage) ?? player.launch, { opened, ...(earlier && { builds: earlier, swapped }), keepFrameTimes: !!MJ_SERVE_TOKEN, ...(info.debug && { back: { restored: sit, also: [said] } }) });
 let playedAgain = false;
 const act = (seat: Seat, ...action: Action) => {
   if (deck.replaying) return undefined;
@@ -171,6 +176,7 @@ const debug = info.debug && new DebugPanel({
     if (MJ_SERVE_TOKEN && !deck.replaying) voice?.startAnotherPart();
     return goTo(...where);
   },
+  builds: earlier,
   network: link?.body,
   sensors: { profile, tilt, reads: info.tilt, readsHeading: info.heading, turn: (deg) => simulate.turn("heading", String(deg)), play: (samples) => act(selected, "motion", samples), screen: () => selected.screen, values: simulate.root },
   freshTest: player.forTests,
@@ -180,7 +186,7 @@ const debug = info.debug && new DebugPanel({
 });
 const report = new ReportDialog({
   opened: () => { speaker.halt(); releaseAll(); },
-  save: (wrong) => saveReport({ info, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot: null, wrong }, packed, screens()),
+  save: (wrong) => saveReport({ info, builds: earlier, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot: null, wrong }, packed, screens()),
   tell,
 });
 document.body.append(report.root);
@@ -192,7 +198,7 @@ const talk = MJ_SERVE_TOKEN ? new TalkPanel(MJ_SERVE_TOKEN, {
   run(text, spot) {
     if (tooLong(deck.tape, deck.now)) throw new Error("The app has been open too long to play again. Restart it first.");
     deck.flush();
-    return reportZip({ info, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot, wrong: text }, "run.zip", packed, []);
+    return reportZip({ info, builds: earlier, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot, wrong: text }, "run.zip", packed, []);
   },
   screen: () => seats[0]!.screen,
   tell,
@@ -215,10 +221,10 @@ let asksForMicrophone = false;
 const voiceButton = MJ_SERVE_TOKEN ? makeVoiceButton() : null;
 if (talk) makeTalkButton();
 const companion = info.companion === undefined ? null : await openCompanion(info.companion);
-const place = info.debug?.tests?.run || trying ? null : await KeptRun.open(info.storageKey, build.dataset.build!);
+const place = info.debug?.tests?.run || trying ? null : await KeptRun.open(info.storageKey, ownBuild);
 const keptRun = place instanceof KeptRun ? place : null;
 const left = keptRun?.read() ?? null;
-const states = keptRun && await StateStore.open(keptRun.key, build.dataset.build!);
+const states = keptRun && await StateStore.open(keptRun.key, engineOf(ownBuild) ?? ownBuild);
 if (keptRun) {
   keptRun.onRefuse = (why) => {
     if (why !== "by hand") tell(`${why === "too long" ? "This has run too long" : "There's no room left in this browser"} to keep your place. If you reload, the app opens again with what it has saved.`);
@@ -297,8 +303,39 @@ function opened(sim: Simulator, number: number) {
   sim.onWeb = (record) => { if (!deck.replaying) link?.hear(record); };
 }
 
+function swapped() {
+  speaker.forgetFiles();
+  debug?.swapped();
+}
+
+function putNewBuildIn(): string | null {
+  try {
+    deck.swap(ownBuild);
+    return null;
+  } catch (e) {
+    if (e instanceof CannotSwap) return e.message;
+    console.error(e);
+    return `putting it in went wrong (${e instanceof Error ? e.message : String(e)})`;
+  }
+}
+
+async function bringBuilds(ids: string[]): Promise<string | null> {
+  if (ids.some((id) => engineOf(id) !== engineOf(ownBuild))) return "mj itself changed too";
+  if (ids.every((id) => earlier!.has(id))) return null;
+  try {
+    const names = await (await post("/builds", MJ_SERVE_TOKEN)).json() as string[], ways = ids.map((id) => wayTo(id, ownBuild, names));
+    if (ways.includes(null)) return "mj serve doesn't have the build you were on any more";
+    const missing = [...new Set(ways.flatMap((way) => way!))].filter((name) => deltaIn(name) && !earlier!.deltas.has(name));
+    await Promise.all(missing.map(async (name) => earlier!.deltas.set(name, new Uint8Array(await (await post(`/builds/${name}`, MJ_SERVE_TOKEN)).arrayBuffer()))));
+    return null;
+  } catch (e) {
+    console.warn(e);
+    return "the build you were on couldn't be fetched from mj serve";
+  }
+}
+
 function visitor(epochS = Date.now() / 1000): Visitor {
-  return { epochS, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, randomSeed: Math.floor(Math.random() * 0x7fffffff) };
+  return { epochS, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, randomSeed: Math.floor(Math.random() * 0x7fffffff), ...(earlier && { build: ownBuild }) };
 }
 
 function sleepingFace(): Simulator {
@@ -330,6 +367,9 @@ function takeHold() {
   deck.letGo();
   const accel = pose?.accel ?? FLAT_MG;
   for (const [seat, sim] of deck.sims.entries()) if (sim.sensor.moves.at(-1)!.accel.some((mg, axis) => mg !== accel[axis])) deck.act(seat, "tilt", ...accel);
+  if (!deck.build || deck.build === ownBuild) return;
+  const why = putNewBuildIn();
+  tell(why ? `From here you play the build that ran at this moment. The newest one can't go in, because ${why}.` : "You went back to before the last edit. The newest build is in again from here.");
 }
 
 function lie(seat: Seat) {
@@ -394,38 +434,55 @@ function arrived(tellTools: () => void) {
   nextTick();
 }
 
-// Plays what was kept before the page was reloaded, to where it was then.
-async function pickUp({ run, tape, end, selected: chosen, savedMs, behind, otherBuild, storage }: Left): Promise<boolean> {
+// Plays what was kept before the page was reloaded, to where it was then. A run on an earlier build is brought back on
+// that build, and then this one goes in. When it can't, this build plays the whole run.
+async function pickUp({ run, tape, end, selected: chosen, savedMs, behind, ranOn, otherBuild, storage }: Left): Promise<boolean> {
   pickingUp = "now";
   keptRun!.trying();
-  let kept = otherBuild ? null : await states?.read(run).catch((e: unknown) => void console.warn(e)) ?? null;
-  if (kept && kept.saved.entries > tape.length) kept = null;
-  let wrong: unknown;
-  const showFar = (far: number) => seats[0]!.show(`${otherBuild ? "New build. Playing it to where you were" : "Picking up where you left off"}… ${Math.round(far * 100)}%\n\nTap to start again`);
-  showFar(0);
+  let kept: Awaited<ReturnType<StateStore["read"]>> = null, wrong: unknown, newer = false, fromStart = false;
+  const showFar = (far: number) => seats[0]!.show(`${fromStart ? "New build. Playing it to where you were" : "Picking up where you left off"}… ${Math.round(far * 100)}%\n\nTap to start again`);
+  const skipped = () => pickingUp === "skipped";
   const playAgain = async (start?: Parameters<Deck["replay"]>[5]) => {
-    for (const far of deck.replay(tape, end, () => pickingUp === "skipped", undefined, undefined, start, otherBuild)) {
+    showFar(0);
+    for (const far of deck.replay(tape, end, skipped, undefined, undefined, start, fromStart)) {
       showFar(far);
       await new Promise((done) => setTimeout(done));
     }
     if (deck.marks.some((m) => !m.same)) throw new Error("the screen isn't the one it was");
   };
-  try {
+  const played = async (start?: Parameters<Deck["replay"]>[5]) => {
+    wrong = undefined;
+    try { await playAgain(start); } catch (e) { wrong = e; }
+    if (wrong) deck.checkpoints?.forget();
+    return !wrong;
+  };
+  showFar(0);
+  const named = buildsIn(tape), builds = named.length ? named : [ranOn];
+  let why = !otherBuild && builds.every((id) => id === ranOn) ? null : earlier ? await bringBuilds(builds) : "this page has only its own build";
+  if (!why) {
+    kept = await states?.read(run).catch((e: unknown) => void console.warn(e)) ?? null;
+    if (kept && kept.saved.entries > tape.length) kept = null;
     if (kept) {
       const { saved, said: before } = kept;
-      await playAgain({ saved, restored: () => { said.splice(0, said.length, ...before); } });
+      if (!await played({ saved, restored: () => { said.splice(0, said.length, ...before); } })) {
+        console.warn("The saved state couldn't be used, so the whole run plays again.", wrong);
+        kept = null;
+      }
     }
-  } catch (e) {
-    console.warn("The saved state couldn't be used, so the whole run plays again.", e);
-    kept = null;
-    deck.checkpoints?.forget();
+    if (!kept) await played();
+    if (otherBuild && !skipped()) why = wrong ? "what you played didn't come out the same on the build you were on" : putNewBuildIn();
   }
-  try {
-    if (!kept) await playAgain();
-  } catch (e) { wrong = e; }
-  const skipped = pickingUp !== "now", newer = !skipped && !wrong && (otherBuild ? storage !== undefined && storage !== textHash(seats[0]!.storedNow) : deck.sims.some((_, i) => seats[i]!.savedIsOther(info.storage)));
+  if (why && !skipped()) {
+    if (wrong) console.warn(wrong);
+    kept = null;
+    fromStart = true;
+    deck.checkpoints?.forget();
+    await played();
+  }
+  if (!skipped() && !wrong) newer = otherBuild ? storage !== undefined && storage !== textHash(seats[0]!.storedNow) : deck.sims.some((_, i) => seats[i]!.savedIsOther(info.storage));
+  const stopped = skipped() || !!wrong || newer;
   pickingUp = null;
-  if (skipped || wrong || newer) {
+  if (stopped) {
     if (wrong) console.error(wrong);
     while (seats.length > 1) {
       if (deck.sims.length > 1) act(seats.at(-1)!, "close");
@@ -447,7 +504,10 @@ async function pickUp({ run, tape, end, selected: chosen, savedMs, behind, other
   arrived(() => debug?.restarted());
   if (seats[chosen]) select(seats[chosen]);
   if (seats[0]!.sim.crash) return true;
-  tell(otherBuild ? "This is the new build, where you were. If the edit changes how the game plays, your moves may lead somewhere else." : behind ? "Picked up a little before where you left off: this browser had no room for the rest." : "Picked up where you left off.", { label: "Start again", run: () => restartByHand(seats[0]!) });
+  tell(fromStart ? `This is the new build. It played your moves again from the start, because ${why}. If the edit changes how the game plays, they may have led somewhere else.`
+    : otherBuild ? "The new build is in, right where you were. What the game had already made keeps the values it had."
+    : behind ? "Picked up a little before where you left off: this browser had no room for the rest." : "Picked up where you left off.", { label: "Start again", run: () => restartByHand(seats[0]!) });
+  if (fromStart) hideNoteAfter(LONG_NOTE_MS);
   return true;
 }
 
@@ -761,7 +821,12 @@ function tell(text: string, ...offers: { label: string; run(): void }[]) {
     note.append(button);
   }
   note.hidden = !text;
-  noted = window.setTimeout(() => { note.hidden = true; }, NOTE_MS);
+  hideNoteAfter(NOTE_MS);
+}
+
+function hideNoteAfter(ms: number) {
+  clearTimeout(noted);
+  noted = window.setTimeout(() => { note.hidden = true; }, ms);
 }
 
 const look: Look = { title: info.title, background: getComputedStyle(document.documentElement).getPropertyValue("--bg"), round: profile.round };
@@ -810,7 +875,7 @@ async function talkAloud() {
     voice = await VoiceRecording.start({
       app: info.title, device: profile.id,
       watchMs: () => seats[0]!.sim.nowMs(),
-      inputs: (file) => ({ name: file, bytes: reportZip({ info, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot: null, wrong: "Recorded with the player's voice. RECORDING.md beside this file has the times." }, file, packed, []) }),
+      inputs: (file) => ({ name: file, bytes: reportZip({ info, builds: earlier, sim: seats[0]!.sim, tape: deck.tape, end: deck.now, said, shot: null, spot: null, wrong: "Recorded with the player's voice. RECORDING.md beside this file has the times." }, file, packed, []) }),
       ended: () => void keepVoice(),
     });
     voiceButton!.ariaPressed = "true";

@@ -337,6 +337,27 @@ export class Simulator implements SimHost {
   notificationCallback: Value = null;
   private service: MObj | null = null;
 
+  get runsFrom(): Uint8Array { return this.prgBytes; }
+
+  readBuild(bytes: Uint8Array): Prg {
+    const prg = parsePrg(bytes);
+    enrichPrg(prg, null, this.profile.id, this.opts.apiSymbols);
+    return prg;
+  }
+
+  runFrom(prg: Prg, bytes: Uint8Array) {
+    this.prg = prg;
+    this.prgBytes = bytes;
+  }
+
+  // Drops what is kept by place in the code, which another build has elsewhere.
+  forgetPlaces() {
+    for (const places of [this.fadesAt, this.unseenFills, this.warnedArraySites, this.cbArrayAllocations]) places.clear();
+    this.heapRoom = 0;
+    if (this.vm.codeProfile) this.startCodeProfile();
+    if (this.assumed) this.assumed = resolveAssumptions(this.prg, this.opts.assume!);
+  }
+
   get prgPath(): string | undefined { return this.opts.prgPath; }
 
   constructor(

@@ -326,7 +326,7 @@ async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string
     const seat = { screen, storageNow: () => ({}), save() {} } as unknown as Seat, sit = (sim: Simulator) => { seat.sim = sim; };
     const deck = new Deck(launcher(unpackApp(packed), mkdtempSync(join(tmp, "fonts-")), writeFileSync), { opened: (sim) => { sit(sim); debug.opened(sim); }, back: { restored: sit, also: [said] } });
     const debug: DebugPanel = new DebugPanel({
-      info, packed: new Uint8Array(), deck, said, seat: () => seat, screens: () => [], act: (...action) => deck.act(0, ...action), restart() {}, halt() {}, network: undefined,
+      info, packed: new Uint8Array(), deck, said, seat: () => seat, screens: () => [], act: (...action) => deck.act(0, ...action), restart() {}, halt() {}, builds: null, network: undefined,
       sensors: { profile, tilt: { now: { pitch: 0, roll: 0 }, accel: [0, 0, -1000] }, reads: false, readsHeading: false, turn() {}, play() {}, screen: () => screen, values: document } as unknown as PageHooks["sensors"],
       freshTest: undefined, sleepingFace: undefined,
       async goTo(tape, end, stopAtFrame = Infinity) {

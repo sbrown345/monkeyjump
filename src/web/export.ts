@@ -15,7 +15,8 @@ import { decodeWav } from "../sim/sound.ts";
 import { appFacts, usesAnt } from "./app-facts.ts";
 import { companionScript } from "./companion.ts";
 import { buildConstants } from "./constants.ts";
-import { type AppInfo, packApp, type Squeeze } from "./bundle.ts";
+import { keepBuild } from "./build-store.ts";
+import { appFiles, type AppInfo, packApp, type Squeeze, type WebApp } from "./bundle.ts";
 import { capOf } from "./keys.ts";
 import { boldParts, withoutBold } from "./bold.ts";
 import { checkSwipeButtons, controlsOn, CURSOR_PX, DEFAULT_THEME, highlightsOn, iconsOn, keysOn, pageLinks, type PageSettings, readableOn, surround, watchShop } from "./settings.ts";
@@ -34,6 +35,7 @@ export interface WebExportOptions {
   debug?: boolean;
   noSource?: boolean;
   split?: boolean;
+  keepIn?: string; // a folder that keeps this build for the pages of the next ones
   tests?: { prg: Prg; run: boolean };
   link?: PhoneOptions;
   garminFonts?: boolean;
@@ -247,7 +249,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
   const micWav = micRecording(sim, o.mic);
   const debug = o.debug ? debugInfo(sim, o) : undefined;
   if (o.companion !== undefined && !facts.phoneMessages) throw new Error('"companion" adds a phone app that sends the watch messages, and this app never calls Communications.registerForPhoneAppMessages');
-  const app = packApp({
+  const packed: WebApp = {
     prg: publicPrg(prg),
     tests: o.debug && o.tests ? publicPrg(o.tests.prg) : undefined,
     micWav,
@@ -274,13 +276,19 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       ...(o.companion !== undefined && { companion: o.companion }),
       ...(debug && { debug }),
     },
-  }, o.squeeze);
-  return { app, watches, usesWeb: facts.web, hasTabs: debug?.tabs !== undefined, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, ...(sim.hasPermission("AudioInput") && { microphone: micWav ? "recording" as const : "silent" as const }), standIns, garminFonts };
+  };
+  return { app: packApp(packed, o.squeeze), packed, watches, usesWeb: facts.web, hasTabs: debug?.tabs !== undefined, sourceFiles: Object.keys(debug?.files ?? {}).length, hiddenTilt: facts.tilt && !tiltControl, ...(sim.hasPermission("AudioInput") && { microphone: micWav ? "recording" as const : "silent" as const }), standIns, garminFonts };
+}
+
+// The app, then the simulator that plays it. mj serve's token changes at each start, and the same two still play a kept
+// run to the same state.
+function buildId(app: string, script: string): string {
+  const token = process.env.MJ_SERVE_TOKEN, hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16);
+  return `${hash(app)}-${hash(token ? script.replaceAll(token, "") : script)}`;
 }
 
 function appScript({ sim: { profile }, app }: { sim: Simulator; app: string }, i: number, script: string, split = false): string {
-  // mj serve's token changes at each start. The same app and simulator still play a kept run to the same state.
-  const token = process.env.MJ_SERVE_TOKEN, build = createHash("sha256").update(app).update(token ? script.replaceAll(token, "") : script).digest("hex").slice(0, 16);
+  const build = buildId(app, script);
   const about = { device: profile.id, name: profile.name, shop: watchShop(profile.name), build };
   return `<script id="mj-app${i ? `-${i + 1}` : ""}" class="mj-app" ${Object.entries(about).map(([key, value]) => `data-${key}="${escapeHtml(value)}"`).join(" ")} type="application/zip;base64">${split ? "" : app}</script>`;
 }
@@ -289,7 +297,7 @@ export async function exportWeb(sim: Simulator, out: string, options: WebExportO
   const { profile } = sim, { page = {} } = options;
   const o = page.companion === undefined ? options : { ...options, companion: await companionScript(page.companion) };
   const path = resolve(out);
-  const { app, ...first } = packWebApp(sim, o);
+  const { app, packed, ...first } = packWebApp(sim, o);
   // Two watches' screens differ, so what an app saved about one may not fit the other.
   const more = others.map(({ sim: other, tests }) => ({ sim: other, ...packWebApp(other, { ...o, tests }, `@${other.profile.id}`) }));
   const builds = [{ sim, app, ...first }, ...more];
@@ -312,6 +320,10 @@ export async function exportWeb(sim: Simulator, out: string, options: WebExportO
   const scriptSrc = hasTabs || o.companion !== undefined ? "'unsafe-inline' data:" : "'unsafe-inline'";
   const csp = `default-src 'none'; script-src ${scriptSrc}; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src blob: data:; worker-src blob:; connect-src ${connectSrc}; object-src 'none'; base-uri 'none'; form-action 'none'`;
   const icon = iconUrl(sim), script = inlineScript(await browserScript("page.ts"));
+  if (o.keepIn) {
+    try { keepBuild(o.keepIn, buildId(app, script), appFiles(packed)); }
+    catch (e) { console.error(`This build can't be kept in ${o.keepIn}, so an open game plays again from the start after the next edit: ${e instanceof Error ? e.message : String(e)}`); }
+  }
   const values: Record<string, string> = {
     csp,
     title: escapeHtml(o.title),

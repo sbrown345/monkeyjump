@@ -1,9 +1,10 @@
 import { strToU8, zipSync } from "fflate";
 import type { Simulator } from "../sim/sim.ts";
+import { Builds } from "./builds.ts";
 import { fromBase64 } from "./bundle.ts";
 import { h } from "./debug/dom.ts";
 import { paintScreen } from "./paint.ts";
-import { openAside } from "./player.ts";
+import { launchInPage, openAside } from "./player.ts";
 import { clockTime, type Comment, type PlayData, watchTimeAt } from "./recording.ts";
 import { recall, remember } from "./remember.ts";
 import { buttonName, fingerAt, shownInputs } from "./shown-inputs.ts";
@@ -27,13 +28,16 @@ function byId<T extends HTMLElement>(id: string, type: new () => T): T {
 }
 const buttonById = (id: string) => byId(id, HTMLButtonElement);
 
-const { recording, tapes, hasVoice, server, ...given } = JSON.parse(byId("mj-recording", HTMLScriptElement).text) as PlayData;
+const { recording, tapes, earlier, hasVoice, server, ...given } = JSON.parse(byId("mj-recording", HTMLScriptElement).text) as PlayData;
 const lengthMs = recording.voiceMs;
 const stage = byId("stage", HTMLElement), state = byId("state", HTMLParagraphElement), seek = byId("seek", HTMLInputElement);
 const cover = buttonById("cover"), playButton = buttonById("play"), speedButton = buttonById("speed"), mute = buttonById("mute"), talkButton = buttonById("talk");
 const text = byId("text", HTMLTextAreaElement), add = buttonById("add"), dots = byId("dots", HTMLDivElement);
 const packed = fromBase64(byId("mj-app", HTMLScriptElement).text);
-const { info, launch } = await openAside(packed);
+const { info, launch: ownLaunch, files } = await openAside(packed);
+const changing = Object.values(tapes).find((t) => t.mj === 2), builds = changing && new Builds(changing.build!, files);
+builds?.takeIn(Object.fromEntries(Object.entries(earlier).map(([name, bytes]) => [name, Uint8Array.from(fromBase64(bytes))])), changing!);
+const launch = builds?.launch(ownLaunch, launchInPage) ?? ownLaunch;
 const inputs = Object.fromEntries(Object.entries(tapes).map(([name, { tape }]) => [name, shownInputs(tape)]));
 const sound = hasVoice ? new Audio(URL.createObjectURL(new Blob([Uint8Array.from(fromBase64(byId("mj-voice", HTMLScriptElement).text))], { type: "audio/wav" }))) : null;
 const speaker = new Speaker();
@@ -53,7 +57,7 @@ function sit(sim: Simulator, seat: number) {
   Object.assign(shown, { sim, drawn: -1 });
 }
 
-const deck = new Deck(launch, { opened: sit, back: { restored: sit, also: [] } });
+const deck = new Deck(launch, { opened: sit, builds, swapped: () => speaker.forgetFiles(), back: { restored: sit, also: [] } });
 let run: Generator<number, void> | null = null;
 let report = "";
 let watchUs = 0;

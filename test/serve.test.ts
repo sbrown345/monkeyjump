@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 
 const root = join(import.meta.dir, "..");
@@ -22,7 +22,7 @@ test("serve rejects invalid ports and non-app folders", () => {
 test("serve keeps the last good debug page until an edit builds again", async () => {
   const app = mkdtempSync(join(tmpdir(), "mj-serve-test-"));
   cpSync(join(root, "fixtures/basic"), app, { recursive: true, filter: (file) => !file.endsWith("/bin") });
-  const proc = Bun.spawn([...cli, app, "--port", "0", "--device", DEFAULT_DEVICE], { stdout: "pipe", stderr: "pipe" });
+  const builds = join(app, "..", `${basename(app)}-builds`), proc = Bun.spawn([...cli, app, "--port", "0", "--device", DEFAULT_DEVICE], { stdout: "pipe", stderr: "pipe", env: { ...process.env, MJ_BUILDS_DIR: builds } });
   try {
     const first = await proc.stdout.getReader().read();
     const url = new TextDecoder().decode(first.value).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0];
@@ -59,6 +59,15 @@ test("serve keeps the last good debug page until an edit builds again", async ()
     writeFileSync(join(app, "web.json"), JSON.stringify({ title: "Fixed" }));
     await waitFor((s) => s.revision === 3);
     expect(await (await fetch(url)).text()).toContain("<title>Fixed</title>");
+    const askFor = (name: string, token: string, headers = { Origin: new URL(url).origin }) => fetch(`${url}builds${name}?token=${token}`, { method: "POST", headers });
+    const uuids = [...new Set(page.match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g))], [token] = await Promise.all(uuids.map(async (id) => ((await askFor("", id)).ok ? [id] : []))).then((ids) => ids.flat() as [string]);
+    const kept = await (await askFor("", token)).json() as string[], [folder] = readdirSync(builds);
+    expect(kept).toEqual(readdirSync(join(builds, folder!)).filter((name) => name.includes(".on-")));
+    expect(kept).toHaveLength(1);
+    expect(new Uint8Array(await (await askFor(`/${kept[0]}`, token)).arrayBuffer())).toEqual(new Uint8Array(readFileSync(join(builds, folder!, kept[0]!))));
+    expect((await askFor(`/${kept[0]}`, "wrong")).status).toBe(403);
+    expect((await askFor("", token, { Origin: "http://elsewhere.example" })).status).toBe(403);
+    expect((await askFor("/..%2F..%2Fpasswd", token)).status).toBe(404);
     const strings = join(app, "resources/strings/strings.xml");
     writeFileSync(strings, readFileSync(strings, "utf8").replace("Basic", "Updated"));
     await waitFor((s) => s.revision === 4);
@@ -68,6 +77,6 @@ test("serve keeps the last good debug page until an edit builds again", async ()
   } finally {
     proc.kill();
     await proc.exited;
-    rmSync(app, { recursive: true, force: true });
+    for (const dir of [app, builds]) rmSync(dir, { recursive: true, force: true });
   }
 }, 240_000);

@@ -105,6 +105,14 @@ test("a kept run is refused when it can't play back the same", () => {
   } finally { warn.mockRestore(); }
 });
 
+test("a kept run says which build it was on when it stopped, not which one the page was", () => {
+  const store = browser(), frames: Entry = [0, 1, 1, "frames", []], keep = (...tape: Entry[]) => { new KeptRun(store, "app", "b2").keep(tape, END); return new KeptRun(store, "app", "b2").read(); };
+  const open = (build?: string): Entry => [0, 0, 0, "open", { ...VISITOR, build }];
+  expect(keep(open("b1"), frames, [0, 1, 1, "swap", "b2"])).toMatchObject({ ranOn: "b2", otherBuild: false });
+  expect(keep(open("b1"), frames)).toMatchObject({ ranOn: "b1", otherBuild: true });
+  expect(keep(open(), frames)).toMatchObject({ ranOn: "b2", otherBuild: false });
+});
+
 test("a run too long for the browser gives its room back to the app", () => {
   const warn = spyOn(console, "warn").mockImplementation(() => {});
   try {

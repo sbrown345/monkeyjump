@@ -1,4 +1,4 @@
-import { type Entry, type Moment, validateTape } from "./tape.ts";
+import { type Entry, lastBuildIn, type Moment, validateTape } from "./tape.ts";
 
 const PART_CHARS = 64_000;
 // A browser gives a site about 5 million characters, and what the app saves has to fit there too.
@@ -12,7 +12,7 @@ const RECLAIM_MS = 1000;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 interface Head { run: string; build: string; parts: number; entries: number; end: Moment; selected: number; savedMs: number; storage?: number }
-export interface Left { run: string; tape: Entry[]; end: Moment; selected: number; savedMs: number; behind: boolean; otherBuild: boolean; storage?: number }
+export interface Left { run: string; tape: Entry[]; end: Moment; selected: number; savedMs: number; behind: boolean; ranOn: string; otherBuild: boolean; storage?: number }
 export type NothingLeft = "another build" | "another tab" | "ended" | "refused" | null;
 export type Refusal = "too long" | "no room" | "by hand";
 
@@ -123,10 +123,10 @@ export class KeptRun {
       if (tries >= MOST_TRIES) return "refused";
       const tape = Array.from({ length: head.parts }, (_, i) => JSON.parse(this.store.getItem(`${this.key}:run:${i}`)!) as Entry[]).flat().slice(0, head.entries);
       if (tape.length !== head.entries) return "refused";
-      const otherBuild = head.build !== this.build;
+      const ranOn = lastBuildIn(tape) ?? head.build, otherBuild = ranOn !== this.build;
       if (otherBuild && !tape.some((e) => e[3] === "frames")) return "another build";
       validateTape(tape, head.end, "the kept run", Infinity);
-      return { run: head.run, tape, end: head.end, selected: head.selected, savedMs: head.savedMs, storage: head.storage, behind: note === "behind", otherBuild };
+      return { run: head.run, tape, end: head.end, selected: head.selected, savedMs: head.savedMs, storage: head.storage, behind: note === "behind", ranOn, otherBuild };
     } catch (e) {
       console.warn(e);
       return "refused";

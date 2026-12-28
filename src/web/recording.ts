@@ -8,7 +8,7 @@ export interface Recording { mj: 1; app: string; device: string; voiceMs: number
 
 export interface Comment { id: string; at: string; atMs: number; text: string; replay?: string }
 
-export interface PlayData { id: string; recording: Recording; tapes: Record<string, SavedTape>; comments: Comment[]; hasVoice: boolean; server?: { token: string; name: string } }
+export interface PlayData { id: string; recording: Recording; tapes: Record<string, SavedTape>; earlier: Record<string, string>; comments: Comment[]; hasVoice: boolean; server?: { token: string; name: string } }
 
 export const VOICE_FILE = "voice.wav";
 export const RECORDING_FILE = "recording.json";

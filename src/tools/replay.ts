@@ -1,17 +1,18 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { strFromU8 } from "fflate";
+import { strFromU8, type Unzipped } from "fflate";
 import { parsePrg } from "../prg/reader.ts";
 import { Session } from "../session.ts";
 import { useFontDir } from "../toybox/graphics.ts";
-import { UNPACKED_AT_MOST, unpackApp, unpackAppBytes, unzipWithin, type WebApp } from "../web/bundle.ts";
+import { Builds } from "../web/builds.ts";
+import { appFiles, UNPACKED_AT_MOST, unpackApp, unpackAppBytes, unzipWithin, type WebApp } from "../web/bundle.ts";
 import { Recorder } from "../web/debug/recorder.ts";
 import { frameText, type SavedTape, type Spot } from "../web/debug/report.ts";
 import { OPEN_FONT, packWebApp } from "../web/export.ts";
 import { bundledApi, launcher } from "../web/launch.ts";
 import { RECORDING_FILE, type Recording, REPORT_NAME, watchTimeAt } from "../web/recording.ts";
-import { Deck, type DeckHooks, type Moment, validateTape } from "../web/tape.ts";
+import { buildsIn, Deck, type DeckHooks, type Moment, onOneBuild, validateTape } from "../web/tape.ts";
 
 const openingStampedByTheLaunchBefore = 0;
 
@@ -28,6 +29,7 @@ export interface Replayed {
   saved: SavedTape;
   build: string;
   checks: { same: number; of: number; firstOtherMs?: number } | null;
+  builtAgainAtMs: number[];
   reachedMs: number;
   stoppedAtMs: number;
   draws?: string;
@@ -44,7 +46,7 @@ export function voiceMoment(folder: string, voiceMs: number): { path: string; at
   return { path: join(folder, report), atMs: watchMs };
 }
 
-export function readZip(path: string): Record<string, Uint8Array> {
+export function readZip(path: string): Unzipped {
   try {
     if (statSync(path).size > UNPACKED_AT_MOST) throw new Error(`it is larger than ${UNPACKED_AT_MOST >> 20} MB`);
     return unzipWithin(new Uint8Array(readFileSync(path)));
@@ -53,13 +55,21 @@ export function readZip(path: string): Record<string, Uint8Array> {
   }
 }
 
-export function readReport(path: string, files = readZip(path)): { app: WebApp; packed: Uint8Array; saved: SavedTape } {
+export interface Report { app: WebApp; packed: Uint8Array; saved: SavedTape; builds?: Builds }
+
+export function readReport(path: string, files = readZip(path)): Report {
   const tape = files["tape.json"], app = files["app.zip"];
   if (!tape || !app) throw new Error(`${path} isn't a report from an mj web page: it has no ${tape ? "app.zip" : "tape.json"}`);
   const saved = JSON.parse(strFromU8(tape)) as SavedTape;
-  if (saved.mj !== 1) throw new Error(`${path} was written by a newer mj`);
-  const report = { app: unpackAppBytes(app), packed: app, saved };
+  if (saved.mj !== 1 && saved.mj !== 2) throw new Error(`${path} was written by a newer mj`);
+  const report: Report = { app: unpackAppBytes(app), packed: app, saved };
   checkNames(path, report);
+  if (saved.mj === 2) {
+    if (typeof saved.build !== "string") throw new Error(`${path} can't be trusted: it doesn't say which build it holds`);
+    report.builds = new Builds(saved.build, appFiles(report.app));
+    report.builds.takeIn(files, saved);
+    for (const id of buildsIn(saved.tape)) if (report.builds.has(id)) checkNames(path, { app: report.builds.app(id), saved });
+  }
   return report;
 }
 
@@ -84,15 +94,19 @@ export function otherBuild(old: WebApp, prgPath: string): WebApp {
   return { ...fresh, micWav: old.micWav, info: { ...fresh.info, profile: { ...info.profile, fonts: fresh.info.profile.fonts } } };
 }
 
-export function player(app: WebApp, saved: SavedTape, dir: string, atMs?: number) {
+export const onBuild = ({ app, packed, saved }: Report, prgPath: string): Report => ({ app: otherBuild(app, prgPath), packed, saved: { ...saved, tape: onOneBuild(saved.tape) } });
+
+export function player({ app, saved, builds }: Report, dir: string, atMs?: number) {
+  const missing = buildsIn(saved.tape).find((id) => !builds?.has(id));
+  if (missing) throw new Error(`the recording was played on a build (${missing}) that isn't in the report, so only another build can play it: pass --app`);
   const fontDir = join(dir, "fonts");
   mkdirSync(fontDir, { recursive: true });
-  const launch = launcher(app, fontDir, writeFileSync);
+  const own = launcher(app, fontDir, writeFileSync), launch = builds?.launch(own, (earlier) => launcher(earlier, fontDir, writeFileSync)) ?? own;
   const end: Moment = atMs === undefined ? saved.end : { entries: 0, ticks: 0, clockUs: atMs * 1000, frame: 0 };
   const tape = atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs], i) => i === openingStampedByTheLaunchBefore || clockUs <= atMs * 1000);
   const play = (opened: DeckHooks["opened"], turn: (deck: Deck) => void = () => {}) => {
     useFontDir(fontDir);
-    const deck = new Deck(launch, { opened }, false);
+    const deck = new Deck(launch, { opened, builds }, false);
     for (const _ of deck.replay(tape, end, () => { turn(deck); return false; }));
     return deck;
   };
@@ -100,13 +114,12 @@ export function player(app: WebApp, saved: SavedTape, dir: string, atMs?: number
 }
 
 export function replayReport(path: string, { app: newer, atMs, draws, spot = null, onPrint }: ReplayOptions = {}): Replayed {
-  const { app: recorded, saved } = readReport(path);
-  const prgPath = newer && Session.resolvePrg(newer), app = prgPath ? otherBuild(recorded, prgPath) : recorded;
+  const recorded = readReport(path), { saved } = recorded;
+  const prgPath = newer && Session.resolvePrg(newer), report = prgPath ? onBuild(recorded, prgPath) : recorded, { app } = report;
   const dir = mkdtempSync(join(tmpdir(), "mj-replay-")), ownPrg = join(dir, "app.prg");
   const dispose = () => rmSync(dir, { recursive: true, force: true });
   try {
-    writeFileSync(ownPrg, app.prg);
-    const { play, end } = player(app, saved, dir, atMs);
+    const { play, end } = player(report, dir, atMs);
     let deck = play((sim, seat) => { sim.onPrint = (l) => onPrint?.(seat, l.ms, l.text); }), recorder: Recorder | undefined;
     const last = deck.sim(0)?.frameCount ?? 0;
     if (draws && last > 0) deck = play(undefined, (now) => {
@@ -118,6 +131,7 @@ export function replayReport(path: string, { app: newer, atMs, draws, spot = nul
     const [sim, ...others] = deck.sims;
     if (!sim) throw new Error(`${path} holds no recording`);
     const options = { profile: sim.profile, ...bundledApi(app.info), ciq: app.info.ciq, logFile: false };
+    writeFileSync(ownPrg, sim.runsFrom);
     const session = new Session(prgPath ?? ownPrg, options, sim);
     for (const other of others) session.peers.push(new Session(prgPath ?? ownPrg, options, other));
     for (const { sim: played } of [session, ...session.peers]) played.onPrint = undefined;
@@ -127,6 +141,7 @@ export function replayReport(path: string, { app: newer, atMs, draws, spot = nul
       session, saved, dispose,
       build: prgPath ? prgPath : "the report's",
       checks: prgPath ? null : { same: marks.filter((m) => m.same).length, of: marks.length, ...(other && { firstOtherMs: other.clockUs / 1000 }) },
+      builtAgainAtMs: prgPath ? [] : saved.tape.flatMap((e) => (e[3] === "swap" && e[2] <= end.clockUs ? [e[2] / 1000] : [])),
       reachedMs: sim.nowMs(), stoppedAtMs: end.clockUs / 1000,
       ...(draws && { draws: shot ? frameText(sim, shot, spot) : "No frame was drawn." }),
     };

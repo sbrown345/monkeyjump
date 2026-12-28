@@ -41,14 +41,18 @@ export interface FontMetrics {
 }
 
 // Each kind of resource (Drawables, Strings, or Lib/Strings for the barrel Lib) and its resources by symbol and offset.
-export function resourceTables(prg: Prg): Map<string, ResEntry[]> {
+export function resourceTables(prg: Prg, starts?: number[]): Map<string, ResEntry[]> {
   const out = new Map<string, ResEntry[]>();
   const r = prg.resources;
   if (!r) return out;
   const dv = new DataView(r.buffer, r.byteOffset, r.byteLength);
   const table = (off: number): ResEntry[] => {
     const list: ResEntry[] = [];
-    for (let i = 0, p = off + 2; i < dv.getUint16(off); i++, p += 8) list.push({ sym: dv.getUint32(p), offset: dv.getUint32(p + 4) });
+    for (let i = 0, p = off + 2; i < dv.getUint16(off); i++, p += 8) {
+      const sym = dv.getUint32(p);
+      list.push({ sym: prg.renumbered?.get(sym) ?? sym, offset: dv.getUint32(p + 4) });
+    }
+    starts?.push(off, ...list.map((e) => e.offset));
     return list;
   };
   const read = (kinds: ResEntry[], prefix: string) => {
@@ -61,6 +65,7 @@ export function resourceTables(prg: Prg): Map<string, ResEntry[]> {
       }
       if (name === "Strings") {
         const langs = list;
+        if (starts) for (const { offset } of langs) table(offset);
         // Language symbols are named in angle brackets: <valyrian> for resources/, <deu> for resources-deu/.
         const lang = langs.find((l) => ["eng", "<eng>"].includes(prg.symbols.get(l.sym) ?? "")) ?? langs[0];
         list = lang ? table(lang.offset) : [];
@@ -109,33 +114,55 @@ export function glyphFromRuns(packed: Uint8Array, length: number): Uint8Array {
   return out;
 }
 
+type IdsByTable = Map<string, Map<number, number>>;
+export type ResourceLayout = Pick<Resources, "buf" | "dv" | "byTable" | "bySymbol" | "idsByTable" | "jsonCache">;
+
+// A resource that `known` has keeps its id.
+export function layOutResources(prg: Prg, known: IdsByTable = new Map()): ResourceLayout {
+  const r = prg.resources, byTable = resourceTables(prg), bySymbol = new Map<number, ResEntry>(), idsByTable: IdsByTable = new Map([...known].map(([name, ids]) => [name, new Map(ids)]));
+  const used = new Set([...known.values()].flatMap((ids) => [...ids.values()]));
+  let tableNumber = 0;
+  for (const [name, list] of byTable) {
+    tableNumber++;
+    const ids = idsByTable.get(name) ?? new Map<number, number>();
+    for (const e of list) {
+      let id = ids.get(e.sym);
+      if (id === undefined) {
+        id = e.sym;
+        for (let n = tableNumber; used.has(id); n++) id = n * SYMBOLS + e.sym;
+        used.add(id);
+        ids.set(e.sym, id);
+      }
+      bySymbol.set(id, e);
+    }
+    idsByTable.set(name, ids);
+  }
+  return { buf: r ?? null, dv: r ? new DataView(r.buffer, r.byteOffset, r.byteLength) : null, byTable, bySymbol, idsByTable, jsonCache: new Map() };
+}
+
+// The constant container of a JSON resource.
+export function jsonPayload({ buf, dv, bySymbol }: Pick<ResourceLayout, "buf" | "dv" | "bySymbol">, id: number): Uint8Array {
+  const { offset } = bySymbol.get(id)!, start = offset + 5;
+  return buf!.subarray(start, start + dv!.getUint32(offset + 1));
+}
+
 export class Resources {
   bySymbol = new Map<number, ResEntry>();
   byTable = new Map<string, ResEntry[]>();
-  private idsByTable = new Map<string, Map<number, number>>();
-  private bitmapCache = new Map<number, Canvas>();
-  private dv: DataView | null = null;
-  private buf: Uint8Array | null = null;
+  idsByTable: IdsByTable = new Map();
+  bitmapCache = new Map<number, Canvas>();
+  readonly loaded = new Set<number>(); // ids the app has read anything of
+  dv: DataView | null = null;
+  buf: Uint8Array | null = null;
 
   constructor(private sim: Simulator) {
-    const r = sim.prg.resources;
-    if (!r) return;
-    this.buf = r;
-    this.dv = new DataView(r.buffer, r.byteOffset, r.byteLength);
-    this.byTable = resourceTables(sim.prg);
-    let tableNumber = 0;
-    for (const [name, list] of this.byTable) {
-      tableNumber++;
-      const ids = new Map<number, number>();
-      for (const e of list) {
-        const id = this.bySymbol.has(e.sym) ? tableNumber * SYMBOLS + e.sym : e.sym;
-        this.bySymbol.set(id, e);
-        ids.set(e.sym, id);
-      }
-      this.idsByTable.set(name, ids);
-    }
+    this.wear(layOutResources(sim.prg));
     sim.vm.resourceId = (table, symbol) => this.idsByTable.get(table)?.get(symbol) ?? symbol;
   }
+
+  wear({ buf, dv, byTable, bySymbol, idsByTable, jsonCache }: ResourceLayout) { Object.assign(this, { buf, dv, byTable, bySymbol, idsByTable, jsonCache }); }
+
+  get worn(): ResourceLayout { return { buf: this.buf, dv: this.dv, byTable: this.byTable, bySymbol: this.bySymbol, idsByTable: this.idsByTable, jsonCache: this.jsonCache }; }
 
   type(sym: number): number {
     const e = this.bySymbol.get(sym);
@@ -145,6 +172,7 @@ export class Resources {
   private fontCache = new Map<number, Font | null>();
 
   font(sym: number): Font | null {
+    this.loaded.add(sym);
     if (!this.fontCache.has(sym)) this.fontCache.set(sym, this.readFont(sym));
     return this.fontCache.get(sym)!;
   }
@@ -243,13 +271,15 @@ export class Resources {
   }
 
   string(sym: number): string | null {
+    this.loaded.add(sym);
     const e = this.bySymbol.get(sym);
     return e && this.buf && this.buf[e.offset] === RES_TYPE.STRING ? readString(this.buf, e.offset) : null;
   }
 
-  private jsonCache = new Map<number, (vm: VM) => Value>();
+  jsonCache = new Map<number, (vm: VM) => Value>();
   json(sym: number, vm: VM): Value {
-    const payload = this.jsonPayload(this.bySymbol.get(sym)!);
+    this.loaded.add(sym);
+    const payload = jsonPayload(this, sym);
     const fileBytes = payload.length;
     // Garmin's simulator needs the file and the finished table in memory at
     // once, and up to JSON_LOAD_SLACK more for some sizes. A serialized
@@ -266,13 +296,7 @@ export class Resources {
   }
 
   jsonBytes(sym: number): number {
-    return this.jsonPayload(this.bySymbol.get(sym)!).length;
-  }
-
-  // The constant container of a JSON resource.
-  private jsonPayload(e: ResEntry): Uint8Array {
-    const start = e.offset + 5;
-    return this.buf!.subarray(start, start + this.dv!.getUint32(e.offset + 1));
+    return jsonPayload(this, sym).length;
   }
 
   // The audio file's length in bytes, or 0.
@@ -282,6 +306,7 @@ export class Resources {
 
   // The original WAV or Ogg Opus file, or null.
   audioFile(sym: number): Uint8Array | null {
+    this.loaded.add(sym);
     const e = this.bySymbol.get(sym);
     if (!e || !this.buf || !this.dv || this.buf[e.offset] !== RES_TYPE.AUDIO) return null;
     let p = e.offset + 1;
@@ -321,6 +346,7 @@ export class Resources {
   }
 
   bitmap(sym: number): Canvas | null {
+    this.loaded.add(sym);
     const hit = this.bitmapCache.get(sym);
     if (hit) return hit;
     const e = this.bySymbol.get(sym);
@@ -336,6 +362,16 @@ export class Resources {
       }
     }
     return c;
+  }
+
+  // The picture another build has under this id.
+  decodeFrom(layout: ResourceLayout, id: number): { canvas: Canvas; format: BitmapFormat | null } | null {
+    const { worn } = this;
+    this.wear(layout);
+    try {
+      const canvas = this.decodeBitmap(this.bySymbol.get(id)!.offset + 1);
+      return canvas && { canvas, format: this.lastFormat };
+    } finally { this.wear(worn); }
   }
 
   // How a decoded bitmap resource is stored: bit depth and palette size,

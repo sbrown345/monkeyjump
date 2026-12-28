@@ -5,6 +5,7 @@ import { findJungle } from "../build/build.ts";
 import { pathsNamedIn } from "../build/slow.ts";
 import { listenForWatch, newsText } from "../device/controller.ts";
 import { bridge } from "./bridge.ts";
+import { buildFolder } from "./build-store.ts";
 import { NoteDesk } from "./note-desk.ts";
 
 const EDITS_SETTLE_MS = 200;
@@ -45,7 +46,8 @@ export function serveApp(app: string, port: number, device: string, withControll
   findJungle(app);
   const status = { session: crypto.randomUUID(), revision: 0, building: false, error: null as string | null };
   const desk = new NoteDesk({ app: realpathSync(app), revision: () => status.revision, settled, build: async (dir) => livePage(await exportPage(dir), NEVER, status.session, server.port!), current: () => (status.revision ? livePage(html, NEVER, status.session, server.port!) : page) });
-  const { server, browserToken, controller, isShot, cleanup } = bridge(port, () => page, status, undefined, undefined, undefined, desk);
+  const keepIn = buildFolder(app, device);
+  const { server, browserToken, controller, isShot, cleanup } = bridge(port, () => page, status, undefined, undefined, undefined, desk, keepIn);
   let html = '<!doctype html><meta charset="utf-8"><title>mj serve</title><body></body></html>';
   let page = livePage(html, 0, status.session, server.port!);
   process.on("exit", cleanup);
@@ -54,10 +56,10 @@ export function serveApp(app: string, port: number, device: string, withControll
   const children = new Set<Bun.Subprocess>();
   let timer: Timer | undefined;
   let pending = false;
-  async function exportPage(dir: string): Promise<string> {
+  async function exportPage(dir: string, keep?: string): Promise<string> {
     const output = join(scratch, `${crypto.randomUUID()}.html`);
     const proc = Bun.spawn([process.execPath, join(import.meta.dir, "../cli.ts"), "web", dir, output, "--build", "--debug", "--webmcp", "--device", device], {
-      env: { ...process.env, MJ_SERVE_TOKEN: browserToken }, stdout: "ignore", stderr: "pipe",
+      env: { ...process.env, MJ_SERVE_TOKEN: browserToken, MJ_KEEP_BUILDS: keep }, stdout: "ignore", stderr: "pipe",
     });
     children.add(proc);
     try {
@@ -85,7 +87,7 @@ export function serveApp(app: string, port: number, device: string, withControll
     status.building = true;
     try {
       watchOutside();
-      html = await exportPage(app);
+      html = await exportPage(app, keepIn);
       page = livePage(html, status.revision + 1, status.session, server.port!);
       status.revision++;
       status.error = null;

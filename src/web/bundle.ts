@@ -50,8 +50,10 @@ export interface WebApp {
 
 export type Squeeze = 0 | 1 | 9;
 
-export function packApp({ info, prg, tests, micWav, fonts }: WebApp, level: Squeeze = 9): string {
-  const files = { "app.json": strToU8(JSON.stringify(info)), "app.prg": prg, ...(tests && { "tests.prg": tests }), ...(micWav && { "mic.wav": micWav }), ...Object.fromEntries(Object.entries(fonts).map(([name, bytes]) => [`fonts/${name}`, bytes])) };
+export const appFiles = ({ info, prg, tests, micWav, fonts }: WebApp): Unzipped => ({ "app.json": strToU8(JSON.stringify(info)), "app.prg": prg, ...(tests && { "tests.prg": tests }), ...(micWav && { "mic.wav": micWav }), ...Object.fromEntries(Object.entries(fonts).map(([name, bytes]) => [`fonts/${name}`, bytes])) }) as Unzipped;
+
+export function packApp(app: WebApp, level: Squeeze = 9): string {
+  const files = appFiles(app);
   return Buffer.from(zipSync(files, { level, mtime: "1980-01-01T00:00:00" })).toString("base64");
 }
 
@@ -93,15 +95,17 @@ export const unpackAppBytes = (zip: Uint8Array): WebApp => appIn(unzipWithin(zip
 export const unpackApp = (base64: string): WebApp => unpackAppBytes(fromBase64(base64));
 
 // Unzips in workers, so the page keeps drawing.
-export function unpackAside(zip: Uint8Array): Promise<WebApp> {
+export function unzipAside(zip: Uint8Array): Promise<Unzipped> {
   if (zip.byteLength > UNPACKED_AT_MOST) return Promise.reject(new Error(`it is larger than ${UNPACKED_AT_MOST >> 20} MB`));
   return new Promise((done, failed) => unzip(zip, withinLimit(), (wrong, files) => {
     if (wrong) return failed(wrong);
-    try { done(appIn(checkUnpacked(files))); } catch (e) { failed(e); }
+    try { done(checkUnpacked(files)); } catch (e) { failed(e); }
   }));
 }
 
-function appIn(files: Unzipped): WebApp {
+export const unpackAside = async (zip: Uint8Array): Promise<WebApp> => appIn(await unzipAside(zip));
+
+export function appIn(files: Unzipped): WebApp {
   const fonts = Object.fromEntries(Object.entries(files).filter(([name]) => name.startsWith("fonts/")).map(([name, bytes]) => [name.slice("fonts/".length), bytes]));
   return { info: JSON.parse(strFromU8(files["app.json"]!)) as AppInfo, prg: files["app.prg"]!, tests: files["tests.prg"], micWav: files["mic.wav"], fonts };
 }

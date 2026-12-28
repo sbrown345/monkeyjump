@@ -21,6 +21,7 @@ import { ApplicationTab, type Changed } from "./objects.ts";
 import { Overlay, renderingMenu } from "./overlay.ts";
 import { ProcessList } from "./processes.ts";
 import { type Edit, Recorder } from "./recorder.ts";
+import type { Builds } from "../builds.ts";
 import { type ReportOf, reportText, type Said } from "./report.ts";
 import { type SensorHooks, SensorsTab } from "./sensors.ts";
 import { SourcesTab } from "./sources.ts";
@@ -58,6 +59,7 @@ export interface PageHooks {
   restart(notification?: NotificationLaunch): void;
   halt(): void;
   goTo(tape: Entry[], end: Moment, stopAtFrame?: number): Promise<void>;
+  builds: Builds | null;
   network: HTMLElement | undefined;
   sensors: SensorHooks;
   freshTest: (() => Simulator) | undefined;
@@ -159,7 +161,7 @@ export class DebugPanel {
     this.tests = new TestsTab(page.freshTest, tools.openSource);
     this.checks = new ChecksTab({ lint, files: Object.keys(files), sleepingFace: page.sleepingFace, openSource: tools.openSource });
     this.history = new HistoryTab({
-      tape: () => deck.tape, before: () => deck.before, now: () => deck.now, packed: page.packed, hasSource: Object.keys(files).length > 0, screen: () => page.seat().screen, goTo: page.goTo, freeze: () => this.freeze(true),
+      tape: () => deck.tape, before: () => deck.before, now: () => deck.now, packed: page.packed, hasSource: Object.keys(files).length > 0, screen: () => page.seat().screen, goTo: page.goTo, builds: page.builds, freeze: () => this.freeze(true),
       keepLater: () => { const first = deck.sim(0); if (first) this.track.keep(first); }, forgetLater: () => this.track.forget(),
       isExact: () => this.recorder?.latest?.frame === sim().frameCount,
       save: (wrong) => this.save(wrong), text: (wrong) => this.report(wrong),
@@ -307,8 +309,8 @@ export class DebugPanel {
   }
 
   private of(wrong: string): ReportOf {
-    const { info, deck, said } = this.page;
-    return { info, sim: this.sim(), tape: deck.tape, end: deck.now, said, shot: this.shot, spot: this.elements.spot, wrong };
+    const { info, deck, said, builds } = this.page;
+    return { info, builds, sim: this.sim(), tape: deck.tape, end: deck.now, said, shot: this.shot, spot: this.elements.spot, wrong };
   }
 
   report(wrong: string) { return reportText(this.of(wrong)); }
@@ -416,6 +418,8 @@ export class DebugPanel {
     this.tools.overlay.follow(screen);
     this.restarted();
   }
+
+  swapped() { if (this.recorder) this.attach(true); }
 
   restarted() {
     this.steps = 0;

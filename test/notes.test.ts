@@ -84,7 +84,7 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
 
   async function start(port: string) {
     printed = "";
-    serve = Bun.spawn([...CLI, "serve", app, "--port", port], { stdout: "pipe", stderr: "inherit", stdin: "ignore" });
+    serve = Bun.spawn([...CLI, "serve", app, "--port", port], { stdout: "pipe", stderr: "inherit", stdin: "ignore", env: { ...process.env, MJ_BUILDS_DIR: join(tmp, "builds") } });
     void (async () => { for await (const chunk of serve.stdout) printed += new TextDecoder().decode(chunk); })();
     await waitFor("the first build", () => printed.includes("revision 1"));
   }
@@ -145,7 +145,7 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
     const playedTo = await atMs();
     expect((await notes("reply", "1", "smaller now")).out).toContain("The player has your reply");
     await shows("smaller now");
-    await tab.until("the new build", async () => (await tab.note().catch(() => "")).includes("This is the new build"));
+    await tab.until("the new build", async () => (await tab.note().catch(() => "")).includes("The new build is in, right where you were"));
     expect(await atMs()).toBeGreaterThanOrEqual(playedTo);
     await evidence("2-reply");
 

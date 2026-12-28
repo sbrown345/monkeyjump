@@ -9,14 +9,18 @@ const NOTE_FILE = "note.json";
 // Each holds the whole app, which can be tens of MB.
 const RUNS_KEPT = 20;
 
+export function appFolder(app: string): string {
+  const path = realpathSync(app), slug = basename(path).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "app";
+  return `${slug}-${Bun.hash(path).toString(36)}`;
+}
+
 export class NoteStore {
   readonly folder: string;
   readonly notes: Note[] = [];
   private last = 0;
 
   constructor(app: string, root = NOTES) {
-    const path = realpathSync(app), slug = basename(path).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "app";
-    this.folder = join(root, `${slug}-${Bun.hash(path).toString(36)}`);
+    this.folder = join(root, appFolder(app));
     if (!existsSync(this.folder)) return;
     for (const id of readdirSync(this.folder).filter((name) => /^\d+$/.test(name)).map(Number).sort((a, b) => a - b)) {
       this.last = id;

@@ -8,7 +8,7 @@ Use `mj serve` when you want to see edits live, watch your agent reproduce a bug
 
 Run `mj serve demos/firebridge` and open the printed URL in a browser. The server listens on `127.0.0.1` only. Use `--port N` to change port 3000, or `--port 0` for a free port. Use `--device ID` to choose one watch. Press Ctrl+C to stop.
 
-Save a source file, a resource or `web.json` in the app folder, or a file in another folder that its jungle names. mj runs `web --build --debug` and reloads the same tab after a successful build. The page then plays everything you did again on the new build, at the frame times you had, so you carry on from where you were. An edit that changes how the game plays can take the same moves somewhere else, and the page says so. Playing a long session again takes a while: press **Start again** to begin afresh, which also makes the next edits quicker to come back. If a build fails, the page shows the error and keeps the last working app running. Fix the error and save again.
+Save a source file, a resource or `web.json` in the app folder, or a file in another folder that its jungle names. mj runs `web --build --debug` and reloads the same tab after a successful build. You carry on from where you were, and the page says [how the edit went in](#how-an-edit-reaches-an-open-game). If a build fails, the page shows the error and keeps the last working app running. Fix the error and save again.
 
 Open the URL once in any local browser, including the T3 Code Browser panel. From a second terminal on the same machine, use `mj live` to share that tab. Each tab runs a separate watch.
 
@@ -31,13 +31,31 @@ The local server authenticates the CLI with a private token for its port. Standa
 
 The debug page includes source and runs the app's companion and DevTools scripts. Inspect those scripts before serving a third-party app.
 
+### How an edit reaches an open game
+
+The page brings your game back on the build you were playing, then puts the new code and resources into it. A 97 MB game was back in about 2.5 s, after 5 minutes of play and after 10. Everything the game holds stays: a changed function runs the next time it is called, and a changed picture, sound or text shows the next time it is used. What the old code already worked out, such as an enemy's speed, keeps its value. A new variable that starts with a plain value, such as `0` or `[1, 2]`, gets that value in every object.
+
+Some edits can't go in without guessing. Then the new build plays all your moves again from the start, and the page says why:
+
+- the code that set up something the game still has changed: an object's `initialize`, `onLayout` or `onShow` of an open view, `onStart`, `getInitialView`, or a function only those call
+- a variable the game can have written to starts with another value, or a new one starts with something only running code can work out
+- the edit removed a class or function the game still uses, or an object's class extends another one
+- the game still holds text, JSON data, a font or a layout that changed, or a picture that changed size or can have been copied into a `BufferedBitmap`
+- the app's permissions or default settings changed, or `web.json` opens the app another way
+- a second watch is open, a glance is showing, or the game crashed or closed
+- mj itself changed, or `mj serve` no longer has the build you were on
+
+Playing it again takes longer the longer you played: 10 minutes of that game took 32 s on a fast computer. Moves can lead somewhere else on a build that plays differently. **Start again** begins afresh.
+
+Going back in DevTools to a moment before an edit shows the build that ran then. Play on, and the newest one goes in again. `mj replay` changes builds at the same moments and says when. `mj serve` keeps up to 16 earlier builds of an app in `~/.monkeyjump/builds`, as what differs from the next one: at most 256 MB of those for one app, and about 1 GB for all apps with the newest build of each. Set `MJ_BUILDS_DIR` to keep them elsewhere.
+
 ### Say something to your agent
 
 While you play an `mj serve` page, press **Say something** in the bar, or N. The game stops. Type what should change, click the watch to point at something, and press Enter. On a Mac you can dictate into the box. The game goes on, and your words wait for the agent with the exact moment.
 
 Tell your agent once: "I'm playing in mj serve. Listen for my notes with `mj notes wait` and answer each one." The page says when no agent is listening.
 
-While the agent works on a note, the page keeps the build you are playing, even if the agent saves half an edit. **Load it now** takes it early. When the agent answers, the new build loads, you are back where you were, and the answer offers:
+From when you send a note until it has an answer, the page keeps the build you are playing, even if the agent saves half an edit. **Load it now** takes it early. When the agent answers, the new build loads, you are back where you were, and the answer offers:
 
 - **Before and after**: the moment of your note on the old and the new build, side by side.
 - **Play this moment**: plays the new build from three seconds before your note.
@@ -319,7 +337,7 @@ A screenshot shows an agent a glitch, but not how it came about. Every page `mj 
 **You** can do more in a `--debug` page: press the flag, which stops the watch and opens **Recorder**. Point at it with the arrow button at the top left of DevTools, write what's wrong and press **Save a report**. Either zip has:
 
 - `REPORT.md`, which an agent can read by itself: what you did, what the app printed, every draw call of the frame with its source line and cost and the draws that painted the spot you pointed at (both only from DevTools), any crash, and the app's objects. **Copy for an agent** copies just this text.
-- `screen.png`, `tape.json` (every input) and `app.zip` (the app).
+- `screen.png`, `tape.json` (every input) and `app.zip` (the app). If an edit went into the game while you played, `builds/` has what the earlier builds had different. An older mj refuses such a report and says a newer one wrote it.
 
 ```sh
 mj replay report.zip "shot out/before.png" --draws          # the same frame, and its draw calls

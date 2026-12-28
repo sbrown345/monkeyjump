@@ -44,7 +44,7 @@ export async function fetchMoment(token: string, note: number): Promise<SavedTap
   return await (await post(`/notes/${note}/tape`, token)).json() as SavedTape;
 }
 
-async function post(path: string, token: string, body?: FormData): Promise<Response> {
+export async function post(path: string, token: string, body?: FormData): Promise<Response> {
   const response = await fetch(`${path}?token=${token}`, { method: "POST", body: body ?? null });
   if (!response.ok) throw new Error(await response.text());
   return response;
@@ -82,7 +82,7 @@ export class TalkPanel {
       if (this.writing) sessionStorage.setItem(draftKey(), JSON.stringify({ text: this.words.value, follows: this.writing.follows }));
     });
     window.mjHoldBuild = (revision) => {
-      const held = !!this.writing || (this.talk.answeredWith <= revision && this.talk.notes.some((n) => n.state === "seen"));
+      const held = !!this.writing || (this.talk.answeredWith <= revision && this.talk.notes.some((n) => n.state !== "answered"));
       if (held !== this.heldBuild) { this.heldBuild = held; this.draw(); }
       return held;
     };

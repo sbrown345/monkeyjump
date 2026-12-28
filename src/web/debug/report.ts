@@ -1,6 +1,7 @@
 import { strToU8, zipSync } from "fflate";
 import { type Simulator, valueToJson } from "../../sim/sim.ts";
 import { MObj, type Value } from "../../vm/values.ts";
+import type { Builds } from "../builds.ts";
 import type { AppInfo } from "../bundle.ts";
 import { type Entry, type Moment, tell } from "../tape.ts";
 import { ms } from "./dom.ts";
@@ -25,9 +26,11 @@ export interface ReportOf {
   shot: Shot | null;
   spot: Spot | null;
   wrong: string;
+  builds?: Builds | null;
 }
 
-export interface SavedTape { mj: 1; app: string; device: string; browser: string; end: Moment; tape: Entry[] }
+// 2 has a recording that changes builds. `build` is then its name for the app in app.zip.
+export interface SavedTape { mj: 1 | 2; build?: string; app: string; device: string; browser: string; end: Moment; tape: Entry[] }
 
 export const paints = (d: Draw, { x, y }: Spot) => x >= d.x && y >= d.y && x < d.x + d.w && y < d.y + d.h && d.px[(y - d.y) * d.w + x - d.x] !== 0;
 
@@ -117,12 +120,13 @@ export function reportText({ info, sim, tape, said, shot, spot, wrong }: ReportO
 }
 
 export function reportZip(of: ReportOf, file: string, packed: Uint8Array, screens: Uint8Array[]): Uint8Array {
-  const { info, tape, end } = of;
-  const saved: SavedTape = { mj: 1, app: info.title, device: info.profile.id, browser: navigator.userAgent, end, tape };
+  const { info, end } = of, { files, ...played } = of.builds?.forReport(of.tape) ?? { mj: 1 as const, tape: of.tape, files: {} };
+  const saved: SavedTape = { ...played, app: info.title, device: info.profile.id, browser: navigator.userAgent, end };
   return zipSync({
     "REPORT.md": strToU8(reportText(of, file)),
     "tape.json": strToU8(JSON.stringify(saved)),
     "app.zip": [packed, { level: 0 }],
+    ...Object.fromEntries(Object.entries(files).map(([name, bytes]) => [name, [bytes, { level: 0 }] as const])),
     ...Object.fromEntries(screens.map((png, i) => [i ? `screen-${i + 1}.png` : "screen.png", [png, { level: 0 }] as const])),
   } as Parameters<typeof zipSync>[0]);
 }

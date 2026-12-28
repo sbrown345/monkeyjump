@@ -44,6 +44,12 @@ export class Anchors {
     this.print = this.describe();
   }
 
+  // What a change of build made, in the order it made it.
+  also(things: object[]) {
+    for (const o of things) this.see(o);
+    this.print += `+${things.length}`;
+  }
+
   // Tells two watches apart that were opened with a different app, storage or settings.
   print = "";
   private describe(): string {

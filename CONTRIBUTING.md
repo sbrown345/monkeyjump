@@ -70,6 +70,7 @@ src/toybox     Lang, System/Math/Timer/Time/Sensor/Audio, Graphics, WatchUi/Appl
 src/gfx        canvas, PNG, rasteriser, TTF text
 src/sim        simulator (clock, events, input, frames), device profile, resources
 src/web        serve.ts and bridge.ts serve local tabs, live.ts and live-tab.ts drive them
+               build-store.ts keeps earlier builds for an open page, and src/sim/swap.ts puts a new one into the running app
                play-page.ts plays a recording (src/tools/play.ts prepares it, demo.ts records a script)
                the page mj web exports, its DevTools (debug/), and stand-ins for Node's modules in it
                theme.ts has mj's colours and its slime

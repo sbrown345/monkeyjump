@@ -66,6 +66,8 @@ export class Speaker {
     this.sources.push(this.start(ctx, buffer, 0, atS));
   }
 
+  forgetFiles() { this.files.clear(); }
+
   private output(ctx: AudioContext): GainNode {
     if (!this.gain) {
       this.gain = new GainNode(ctx, { gain: this.level });

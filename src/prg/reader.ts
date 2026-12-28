@@ -77,6 +77,7 @@ export interface Prg {
   exceptions: ExceptionEntry[];
   symbols: Map<number, string>;
   symbolIds: Map<string, number>;
+  renumbered?: Map<number, number>; // the file's symbol ids -> the ids a running app knows them by
   resources?: Uint8Array;
   watchFaceConfig?: WatchFaceConfigTable;
   complications?: Map<number, DeclaredComplication>;

@@ -8,7 +8,7 @@ import type { CrashInfo, Simulator } from "../sim/sim.ts";
 import { Session } from "../session.ts";
 import { type Entry, frameTimesIn } from "../web/tape.ts";
 import { compareValues, type ValueComparison } from "./compare-values.ts";
-import { otherBuild, player, readReport } from "./replay.ts";
+import { onBuild, player, readReport } from "./replay.ts";
 
 const GAP_PX = 8;
 const LINES_LISTED = 20;
@@ -33,7 +33,7 @@ export interface Comparison {
   askedMs: number;
   left: Ended;
   right: Ended;
-  recording: { matchesPage: boolean; crash: CrashInfo | null };
+  recording: { matchesPage: boolean; builtAgain: number; crash: CrashInfo | null };
   values: ValueComparison | null;
   whyNoValues: "ended" | "no names" | null;
   pixels: PixelChange;
@@ -100,7 +100,7 @@ function refuseSeveralLaunches(tape: Entry[]) {
 }
 
 export function compareReplay(path: string, { app, from, atMs, image }: { app: string; from?: string; atMs?: number; image: string }): Comparison {
-  const { app: recorded, saved } = readReport(path);
+  const recorded = readReport(path), { saved } = recorded;
   refuseSeveralLaunches(atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs]) => clockUs <= atMs * 1000));
   const prgs = { left: from === undefined ? undefined : Session.resolvePrg(from), right: Session.resolvePrg(app) }, dir = mkdtempSync(join(tmpdir(), "mj-compare-"));
   try {
@@ -111,11 +111,11 @@ export function compareReplay(path: string, { app, from, atMs, image }: { app: s
       const ranOut = held && pacer.frames.find((f) => f.recorded === null);
       return { sim, frames: pacer.frames, shot: sim.screenshot(), matchesPage: deck.marks.every((m) => m.same), ranOutMs: ranOut ? ranOut.startUs / 1000 : null };
     };
-    const own = player(recorded, saved, join(dir, "own"), atMs), recording = run(own, recordedTimes);
+    const own = player(recorded, join(dir, "own"), atMs), recording = run(own, recordedTimes);
     Object.assign(recording, { ranOutMs: null, frames: recording.frames.map((f, recorded) => ({ ...f, recorded })) });
     const held: HeldTimes = { times: recording.frames, stoppedUs: recording.sim.clock };
-    const left = prgs.left ? run(player(otherBuild(recorded, prgs.left), saved, join(dir, "left"), atMs), held) : recording;
-    const mine = player(otherBuild(recorded, prgs.right), saved, join(dir, "right"), atMs), right = run(mine, held), free = run(mine, null);
+    const left = prgs.left ? run(player(onBuild(recorded, prgs.left), join(dir, "left"), atMs), held) : recording;
+    const mine = player(onBuild(recorded, prgs.right), join(dir, "right"), atMs), right = run(mine, held), free = run(mine, null);
     const out = resolve(image);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, sideBySide(left.shot, right.shot));
@@ -128,7 +128,7 @@ export function compareReplay(path: string, { app, from, atMs, image }: { app: s
     return {
       app: saved.app, device: saved.device, image: out, askedMs: own.end.clockUs / 1000,
       left: at(left, prgs.left ?? null), right: at(right, prgs.right),
-      recording: { matchesPage: recording.matchesPage, crash: recording.sim.crash },
+      recording: { matchesPage: recording.matchesPage, builtAgain: saved.tape.filter((e) => e[3] === "swap" && e[2] <= own.end.clockUs).length, crash: recording.sim.crash },
       values, whyNoValues: ended ? "ended" : values ? null : "no names",
       pixels: pixelChange(left.shot, right.shot), frames: { paired: pairs.length, ...frames },
       pairedCost: { left: costOf(pairs.map(([l]) => l)), right: costOf(pairs.map(([, r]) => r)) },
@@ -184,6 +184,7 @@ export function comparisonText(c: Comparison): string {
     `${c.app} at ${seconds(left.ms)}, frame ${left.frame}, at the recorded frame times`,
     `  left:  ${left.build ? named(left.build) : "the recording's own build"}`,
     `  right: ${named(right.build!)}${right.frame === left.frame ? "" : ` (at ${seconds(right.ms)}, frame ${right.frame})`}`,
+    ...(recording.builtAgain ? [`The player's app changed builds ${count(recording.builtAgain, "time")} on the way. ${left.build ? "Both sides here" : "The left did the same, and the right"} played one build from the start`] : []),
     ...(recording.matchesPage ? [] : ["warning: the recording's own build doesn't draw what the player's page did, so this may not be the player's moment"]),
     ...(recording.crash && !left.crash ? [`The recording's own build crashed at ${seconds(recording.crash.atMs)}, so it has no frame times after that`] : []),
     box ? `Pixels changed: ${changed}, inside ${box.w}x${box.h} at ${box.x},${box.y}` : "Pixels changed: 0",
