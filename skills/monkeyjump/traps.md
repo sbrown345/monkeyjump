@@ -27,7 +27,7 @@ Mistakes that compile and then stop the app, or do something Garmin's docs don't
 
 ## Recipes people search for
 
-- **Keep the screen on:** call `Attention.backlight(true)` every few seconds, in a `try`. An AMOLED watch throws `BacklightOnTooLongException` after about a minute, so a game can't hold it on for ever ([timed pictures](perf.md#video-and-other-timed-pictures)).
+- **Keep the screen on:** call `Attention.backlight(true)` every few seconds, in a `try`. An AMOLED watch throws `BacklightOnTooLongException` when that would pass a minute (after 45 s on the fenix 9 Pro). In the `catch`, call `backlight(false)` and then `backlight(true)`, and a new minute starts ([timed pictures](perf.md#video-and-other-timed-pictures)).
 - **Sound after silence:** the first `Audio.Output.play`, and any after about 2.3 s of silence, blocks for about 0.2 s on the fenix 9 Pro. Play a silent WAV resource at a quiet moment, such as the title screen, and start effects while it still plays: `Audio.Output.play(Application.loadResource(Rez.Audios.quiet), null)`.
 - **Test web requests with `--web routes.json`:** `{ "routes": [{ "url": "https://api.example.com/items", "json": { "items": [1, 2] }, "delayMs": 500 }] }`. [Every field](https://github.com/sbrown345/monkeyjump/blob/main/docs/scripting.md#web-requests-and-the-phone).
 - **A web callback takes two arguments**, `(code as Number, data as Communications.ContentType or Null)`. If the request passed `:context`, it takes the context as a third, though a full queue or a cancelled request can still send two.

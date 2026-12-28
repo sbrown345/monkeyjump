@@ -6371,10 +6371,14 @@
       "note": "fenix9pro51mm probe 2026-12-21"
     },
     "Storage.getValue": {
-      "us": 13972.16,
+      "us": 10100,
       "source": "watch",
-      "note": "fenix 9 Pro probe 2026-11-22",
-      "olderFirmware": "6.74"
+      "note": "20 reads of one short string in a row 202 ms (MJ Limits 2026-12-28, firmware 8.26)"
+    },
+    "Attention.vibrate": {
+      "us": 20000,
+      "source": "watch",
+      "note": "the first call 20 ms, a second with three profiles 23 ms (MJ Probe, firmware 8.26); 20 in a row average 5.8 ms (MJ Limits 2026-12-28, firmware 8.26)"
     },
     "Storage.setValue": {
       "us": 19208.42,
@@ -7279,6 +7283,8 @@
     "graphicsPool": 8388608
   },
   "facts": {
+    "backlightStaysOnMs": 15000,
+    "backlightStaysOnMsFrom": "MJ Limits 2026-12-28, firmware 8.26: getDisplayMode left high power 15 s after the last accepted Attention.backlight(true)",
     "crashed": [],
     "tonesBackToBack": "19,21,20,20,",
     "musicSlowdown": 1.02,

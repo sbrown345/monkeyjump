@@ -4,11 +4,12 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-28
 
+- **Update:** `Attention.vibrate` now costs 20 ms, where mj guessed 2, and `Storage.getValue` 10 ms instead of 14, as timed on the fenix 9 Pro. A sensor listener that enables no sensor never calls back, as on the watch. [Accuracy](docs/accuracy.md)
 - **Script the gyroscope and the compass's raw field.** `gyro X Y Z` and `mag X Y Z` set what `Sensor.registerSensorDataListener` gives an app, and `mag` also sets `Sensor.Info.mag`. mj gave `null` and zeros before. [Script steps](docs/scripting.md#script-steps)
 - **Update:** a resource id such as `Rez.Strings.AppName` is a `Lang.ResourceId` and no longer a Number, as in Garmin's simulator. Adding to one, storing one or using one as an index now throws. Math functions given a string or `null` say `Invalid Value`, as Garmin's do. `has` also finds what the module of an object's class holds, so `view has :requestUpdate` is `true`. [What mj matches](docs/accuracy.md)
 - **Try Monkey C without an app.** `mj eval '"a,b".split(",", null)'` runs a few lines and prints the answer and what they take on the watch. `--out` saves what they drew. [Try a few lines](docs/commands.md#try-a-few-lines-mj-eval)
 - **Check an app in one go.** `mj check` builds, lints, launches and tests it, in a few seconds. `--full` adds the release build, `mj verify` and the perf suite. [Check the whole app](docs/commands.md#check-the-whole-app-mj-check)
-- **Update:** `Attention.backlight` now throws `BacklightOnTooLongException` on AMOLED watches after an app has held it on for a minute, as on the fenix 9 Pro. Call it in a `try`. [Timed pictures](skills/monkeyjump/perf.md#video-and-other-timed-pictures)
+- **Update:** `Attention.backlight` now throws `BacklightOnTooLongException` on AMOLED watches when a call would keep the light on past a minute, as on the fenix 9 Pro: more than 45 s after the first call. Call it in a `try`, and turn it off and on again when it throws. [Timed pictures](skills/monkeyjump/perf.md#video-and-other-timed-pictures)
 - **Update:** every `Sensor` function now needs the `Sensor` permission, and a data field can't call `Sensor` or `WatchUi.animate` at all, as in Garmin's simulator. Both end the app, and no `catch` stops that. [Traps](skills/monkeyjump/traps.md#no-catch-helps)
 - **Know the traps.** A new page lists calls that stop an app without a `catch`, units, memory sizes, and short recipes such as keeping the screen on. [Traps](skills/monkeyjump/traps.md)
 - **More of the SDK works.** `Sensor.getMaxSampleRateForSensorType` gives each motion sensor's limit, and a loaded sound is an `Audio.AudioResource`, with `getId` and `getFormat`. [What's not done](docs/not-done.md)

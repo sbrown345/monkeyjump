@@ -617,7 +617,7 @@ export const EXPERIMENTS: Experiment[] = [
     crashes: true,
     requiresApi: ["Toybox.Attention", "backlight"],
     minutes: LIMITS_MINUTES,
-    watchInstructions: `Open MJ Limits, take the watch off and lay it face up. For about ${LIMITS_MINUTES - 2} minutes it tests the backlight by itself, with a few short buzzes at the start. Don't touch it. Then it looks for the watchdog limit: each time the app closes (an IQ! screen), open it again and it carries on. That can happen up to 9 times, the last one on purpose without an error. Stop when it says 'done'.`,
+    watchInstructions: `Open MJ Limits, and START if it says 'done'. After a few short buzzes it looks for the watchdog limit, for about 2 minutes: each time the app closes (an IQ! screen), open it again and it carries on. That can happen up to 9 times, the last one on purpose without an error. When it says 'backlight', take the watch off and lay it face up for about ${LIMITS_MINUTES - 2} minutes without touching it. When it says 'done', save the screen with BACK + LIGHT: it lists what closed the app.`,
     build: (device) => buildDemo(device, writeLimitsApp(device), "MJLimits"),
     async read(device, offline) {
       await pullLog(LIMITS_LOG, LOG_DIR, offline);

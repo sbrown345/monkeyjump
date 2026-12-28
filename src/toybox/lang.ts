@@ -31,8 +31,6 @@ export function sprintf(vm: VM, fmt: string, vals: Value[]): string {
     const zeros = flags.includes("0") && /^[0-9a-f]/i.test(body) && !(whole && p !== undefined);
     const text = zeros ? sign + body.padStart(Number(width ?? 0) - sign.length, "0") : (sign + body).padStart(Number(width ?? 0));
     if (text.length <= LONGEST_FORMATTED) return text;
-    const cut = text.slice(0, LONGEST_FORMATTED);
-    if (!whole) return cut;
     vm.host?.differs?.("longFormat", `format "${fmt}" at ${vm.where()}: all ${text.length} characters on the watch, the first ${LONGEST_FORMATTED} in Garmin's simulator`);
     return text;
   });

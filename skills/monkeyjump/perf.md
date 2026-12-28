@@ -79,7 +79,7 @@ function onUpdate(dc as Graphics.Dc) as Void {
 - **Check native playback too.** In [MJ Film](https://github.com/sbrown345/monkeyjump/blob/main/WATCH-PERF.md#monkey-motion), a 16-frame, 466 × 466 Monkey Motion clip encoded at 30 fps played at 17.9 fps in silence and 16.7 fps with music.
 - **Don't pile draws into a frame that has time to spare.** The GPU can still be busy after `onUpdate` returns, so the picture comes late.
 - **One heavy job a frame.** `Storage.setValue` takes about 20 ms and each new picture 10 or more. Save on one frame and start the next scene on the following one.
-- **Start with sound off and show a muted speaker** that turns it on. Call `Attention.backlight(true)` every few seconds, or the screen goes dark during a film. **Put it in a `try`:** after about a minute held on, an AMOLED watch throws `BacklightOnTooLongException`, "1 min limit exceeded". On the fenix 9 Pro, an app that then left it alone for 60 s was refused again 109 to 143 s after the last time.
+- **Start with sound off and show a muted speaker** that turns it on. Call `Attention.backlight(true)` every few seconds, or the screen goes dark during a film. **Put it in a `try`:** an AMOLED watch throws `BacklightOnTooLongException`, "1 min limit exceeded", when a call would keep the light on past a minute. On the fenix 9 Pro that is more than 45 s after the first call, as each call lasts 15 s. **To carry on, call `Attention.backlight(false)` and then `true` when it throws:** the watch accepts that at once, and a new minute starts.
 
 ## Loading bitmaps
 

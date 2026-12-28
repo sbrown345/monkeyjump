@@ -42,8 +42,16 @@ test("timestamps come when asked for, and readings last through a relaunch and a
   expect(new Set(heard(session, "acc"))).toEqual(new Set(["acc null gyro 4:3.000000,2.000000,1.000000 mag 1:7,8,9"]));
   const times = JSON.parse(heard(session, "times")[0]!.slice(6)) as number[];
   expect(times).toHaveLength(4);
+  expect(times[0]).toBe(0);
   expect(times.slice(1).map((t, i) => t - times[i]!)).toEqual([250, 250, 250]);
   const again = new Session(prg, { logFile: false });
   again.restore(session.checkpoint());
   expect(heard(again, "acc")).toEqual(heard(session, "acc"));
+}, 60_000);
+
+test("a listener that turns no sensor on never hears back, as on the watch", async () => {
+  const session = new Session((await listening("nothing", ":gyroscope => {:enabled => false, :sampleRate => 25}"))!, { logFile: false }).start();
+  session.run("wait 3500ms");
+  expect(heard(session, "acc")).toEqual([]);
+  expect(session.sim.crash).toBeNull();
 }, 60_000);

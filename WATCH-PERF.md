@@ -247,7 +247,7 @@ The live numbers are the `Gpu.*` costs in `bun src/cli.ts profile`. `mj perf` sh
 
 ## 8. Limits around a frame
 
-- The SDK lists 240,000 bytecodes per callback. [MJ Risk](docs/accuracy.md#what-the-probe-runs-found) put the watchdog between 195,000 and 260,000 on firmware 6.74.
+- The SDK lists 240,000 bytecodes per callback. [MJ Risk](docs/accuracy.md#what-the-probe-runs-found) put the watchdog between 195,000 and 260,000 on firmware 6.74, and MJ Limits between 234,000 and 241,000 on 8.26, for a plain loop.
 - The SDK lists 786,432 bytes (768 KiB) for a watch app. MJ Probe saw 781,968 bytes (about 764 KiB) in `System.getSystemStats().totalMemory`. Bitmap pixels live in a separate graphics pool.
 - The minimum interval between updates is 21.7 ms on firmware 8.26 (22.0 on 7.22), about 46 fps. A busy frame takes its callback time, the GPU's time still left when it returns, and a push of 3.2 ms. With one clear that is about 7.4 ms after the callback.
 - The shortest timer period is 50 ms.
@@ -322,7 +322,7 @@ Settled: the screen keeps nothing between updates (build 75bafac48c, firmware 6.
 - **Big triangles:** MJ Drag's heavy frame (12 of them, 466 px wide) leaves 17 ms after the callback on the watch and 10 in mj, so the 39 to 42 ms frame comes out at 36.
 - **A tiny buffer scaled up with point sampling:** 64×64 drawn six times larger costs the watch's GPU under half of what mj charges per pixel.
 - **Partial arcs** cost up to 1.7× too much in mj, which charges the whole box of the circle's outline.
-- **Work that trips the watchdog:** an app that joined, encrypted and hashed three uploads in one callback got `Watchdog Tripped Error` on the fenix 9 Pro (2026-12-06, firmware not recorded). mj let it through. mj counts only bytecodes against `watchdogCount`, so the watch may count the native work too. Not measured yet: `mj lab push limits` asks.
+- **Work that trips the watchdog:** an app that joined, encrypted and hashed three uploads in one callback got `Watchdog Tripped Error` on the fenix 9 Pro (2026-12-06, firmware not recorded). mj let it through. mj counts only bytecodes against `watchdogCount`, so the watch may count the native work too. Still open: the first MJ Limits run lost its log after the plain loop's trip.
 - **The gap in MJ Film:** 17.8 ms after a cold frame's callback on the watch, 9.6 in mj.
 - **Light frames under a drag**: on the watch a frame shorter than the frame floor leaves idle time, and drag events run in it. mj runs them after the floor, so a 22 ms frame dragging fast comes out at 67–75 ms in mj against 40–47 ms on the watch (MJ Drag's clear rows). Busy frames match ("Settled by MJ Drag").
 - **A slow drag**: mj sends `drag.moveInterval` whenever the point moves, whatever its speed. Slow circles on the watch sent 49–80 events a second, not 92, so a slow drag in mj is the fast case.
@@ -787,7 +787,7 @@ Can an app read continuous input without paying `drag.event` for every move of a
 | Compass, `Activity.getActivityInfo().currentHeading` | 1.1 ms a read, about 25 new values a second, at most 114 ms between two |
 | Compass, `Position.getInfo().heading` | 0.3 ms a read, about 21 new values a second, at most 111 ms between two |
 | `Sensor.getInfo()`, alone or with the accelerometer, gyroscope or magnetometer listening | 96–102 ms a read |
-| `registerSensorDataListener` | one batch a second, whatever the options, even when registered again every 150 ms (no batch at all) |
+| `registerSensorDataListener` | one batch a second whatever the options, but none when it enables no sensor (firmware 8.26), or when registered again every 150 ms |
 | Microphone, `Audio.Capture` windows of 50 ms | 20 a second, 3.1 ms each to find the level with one sample in 16; first after 268 ms. Mean level 200 in quiet, 9,470 blowing on the watch |
 | A hidden native `CustomMenu` as the slider, 97 rows of 16 px | 202–254 ms a frame |
 | Sampling the finger with `WatchUi.configureTouchEvents` | Switching touch off is free and on costs `touch.switchOn`. A finger still down wasn't heard again |

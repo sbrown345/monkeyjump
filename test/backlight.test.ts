@@ -6,21 +6,23 @@ import { Session } from "../src/session.ts";
 import { ciqHome, loadProfile } from "../src/sim/profile.ts";
 import { buildRunner } from "./runner-app.ts";
 
-test("a backlight held on for a minute throws, and a pause lets it on again", async () => {
+test("a call that would keep the light on past a minute throws, until the light has gone off by itself", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "mj-backlight-"));
   try {
     const prg = await buildRunner(tmp, "lit", {
       field: "var mAsked as Number = -4000; var mRefused as Array<Number> = [] as Array<Number>;",
-      onUpdate: `if (now - mAsked >= (mRefused.size() == 1 && now < 90000 ? 20000 : 4000)) {
+      onUpdate: `if (now - mAsked >= 4000) {
           mAsked = now;
           try { Toybox.Attention.backlight(true); } catch (e instanceof Toybox.Attention.BacklightOnTooLongException) { mRefused.add(now); System.println("refused " + now + " " + e.getErrorMessage()); }
         }`,
     });
     const { sim } = new Session(prg, { logFile: false }).start();
-    sim.runFor(160_000);
+    sim.runFor(180_000);
     const refused = sim.log.map((l) => l.text).filter((t) => t.startsWith("refused"));
-    expect(refused[0]).toMatch(/^refused 6\d{4} 1 min limit exceeded$/);
-    expect(refused).toHaveLength(2);
+    expect(refused[0]).toMatch(/^refused 4[89]\d{3} 1 min limit exceeded$/);
+    const at = refused.map((t) => Number(t.split(" ")[1])), minutes = at.filter((t, i) => !(t - at[i - 1]! < 5000));
+    expect(minutes).toHaveLength(3);
+    expect(at.length / minutes.length).toBeLessThan(4);
     expect(sim.crash).toBeNull();
   } finally {
     rmSync(tmp, { recursive: true, force: true });

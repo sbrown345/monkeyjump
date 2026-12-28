@@ -19,7 +19,7 @@ const F = (x: number) => new MFloat(f32(x));
 const PHONE_OS_NOT_KNOWN = 0;
 const PCM16_MONO_16KHZ_BYTES_PER_SEC = 2 * 16_000;
 const BACKLIGHT_LIMIT_MS = 60_000;
-const BACKLIGHT_LETS_GO_MS = 10_000;
+const BACKLIGHT_STAYS_ON_MS = 15_000;
 const PLAYBACK_STOPPED = 0;
 const PLAYBACK_PLAYING = 1;
 const PLAYBACK_PAUSED = 2;
@@ -490,10 +490,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       if (typeof level !== "boolean" && !(level instanceof MFloat)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Expected an object of type Lang.Boolean or Lang.Float");
       if (level instanceof MFloat && !(level.v >= 0 && level.v <= 1)) vm.throwException("Toybox.Lang.InvalidOptionsException", "brightness level (float) must be between 0.0 and 1.0");
       const on = level instanceof MFloat ? level.v > 0 : level, now = sim.nowMs();
-      if (now - sim.backlightAskedAtMs > BACKLIGHT_LETS_GO_MS) sim.backlightHeldSinceMs = now;
-      const tooLong = on && sim.profile.display === "amoled" && now - sim.backlightHeldSinceMs > BACKLIGHT_LIMIT_MS;
-      sim.backlightAskedAtMs = on && !tooLong ? now : -Infinity;
-      if (tooLong) vm.throwException("Toybox.Attention.BacklightOnTooLongException", "1 min limit exceeded");
+      const litUntil = on ? now + Number(sim.profile.facts?.backlightStaysOnMs ?? BACKLIGHT_STAYS_ON_MS) : now;
+      if (now >= sim.backlightLitUntilMs) sim.backlightHeldSinceMs = now;
+      if (sim.profile.display === "amoled" && litUntil - sim.backlightHeldSinceMs > BACKLIGHT_LIMIT_MS) vm.throwException("Toybox.Attention.BacklightOnTooLongException", "1 min limit exceeded");
+      sim.backlightLitUntilMs = litUntil;
       return null;
     },
   });
@@ -570,7 +570,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       if (period === 0) {
         if (!sim.profile.facts?.listenerPeriod0Delivers) {
           sim.warn("sensor", "registerSensorDataListener :period 0 is accepted but never calls back (Garmin simulator)");
-          sim.sensor.listener = { cb: A(a, 0), period: 0, rate: 25, next: Number.MAX_SAFE_INTEGER };
+          sim.sensor.listener = { cb: A(a, 0), period: 0, rate: 25, since: 0, next: Number.MAX_SAFE_INTEGER };
           return null;
         }
         // Measured on the watch: period 0 delivers like period 1. Garmin's
@@ -598,8 +598,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       }
       const hbi = get("heartBeatIntervals");
       const heartBeatIntervals = hbi instanceof MDict && hbi.get(vm.sym(vm.idOf("enabled"))) === true;
-      const p = Math.max(1, period);
-      sim.sensor.listener = { cb: A(a, 0), period: p * 1e6, rate, ...rates, timestamps, noAccel: !accelAsked && (!!rates.gyroRate || !!rates.magRate), next: sim.now() + p * 1e6, heartBeatIntervals };
+      const p = Math.max(1, period), since = sim.now();
+      const nothingAsked = !accelAsked && !rates.gyroRate && !rates.magRate && !heartBeatIntervals;
+      if (nothingAsked) sim.warn("sensor", "registerSensorDataListener enables no sensor, so it never calls back (measured on the watch): add :accelerometer => {:enabled => true, :sampleRate => 25}");
+      sim.sensor.listener = { cb: A(a, 0), period: p * 1e6, rate, ...rates, timestamps, noAccel: !accelAsked && (!!rates.gyroRate || !!rates.magRate), since, next: nothingAsked ? Number.MAX_SAFE_INTEGER : since + p * 1e6, heartBeatIntervals };
       return null;
     },
     unregisterSensorDataListener: () => {

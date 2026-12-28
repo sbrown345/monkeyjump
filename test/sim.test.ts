@@ -2160,7 +2160,7 @@ describe("audio output warmth", () => {
 
 test("a batch of accelerometer samples holds the tilts of its second, not only the last", () => {
   const { sim } = new Session(prgOf("basic"), { logFile: false }).start(), startUs = sim.clock;
-  sim.sensor.listener = { cb: null, period: 1e6, rate: 25, next: Number.MAX_SAFE_INTEGER };
+  sim.sensor.listener = { cb: null, period: 1e6, rate: 25, since: 0, next: Number.MAX_SAFE_INTEGER };
   const tiltAfter = (ms: number, x: number) => { sim.clock = startUs + ms * 1000; sim.tiltTo([x, 0, -1000]); };
   tiltAfter(200, 100);
   tiltAfter(600, 300);

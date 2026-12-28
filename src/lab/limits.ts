@@ -21,7 +21,7 @@ const LIGHT_TESTS: LightTest[] = [
 ];
 const LIGHT_REST_MS = 15_000;
 
-const FIRST_LADDER = 3;
+const FIRST_LADDER = 2;
 const WORK_MS = [250, 500, 1000, 2000, 3000, 4000];
 const PLAIN_PASSES = [11000, 12000, 13000, 14000, 15000, 15500, 16000, 16500, 17000, 17500, 18000, 18500, 19000, 20000, 22000, 24000];
 const CALL_PASSES = [2000, 4000, 6000, 8000, 9000, 10000, 11000, 12000, 13000];
@@ -39,6 +39,7 @@ const LADDERS: Ladder[] = [
   ...Object.keys(TIMED).map((name) => ({ name, sizes: WORK_MS, run: `${name}(n);` })),
   { name: "hashThenPlain", sizes: PLAIN_PASSES, run: "hash(1000); plain(n);" },
 ];
+const EXIT = FIRST_LADDER + LADDERS.length, LIGHT = EXIT + 1, OVER = LIGHT + 1;
 
 const FORMATS = ["%080.3f", "%080.3e", "%080.3g", "%70.60f", "%f", "%e", "%g"];
 const MOTION = [
@@ -58,7 +59,7 @@ class LimitsApp extends Application.AppBase {
     var mView;
     function initialize() { AppBase.initialize(); }
     function getInitialView() { mView = new LimitsView(); return [mView, new LimitsDelegate(mView)]; }
-    function onStop(state) { System.println("#L onStop t=" + System.getTimer()); }
+    function onStop(state) { System.println("#L onStop t=" + System.getTimer()); if (mView != null) { mView.leaving("onStop"); } }
 }
 
 class LimitsDelegate extends WatchUi.BehaviorDelegate {
@@ -74,8 +75,8 @@ class Watching {
 }
 
 class LimitsView extends WatchUi.View {
-    const OVER = ${LADDERS.length + FIRST_LADDER + 1};
-    var mTimer = null; var mLaunches = 0; var mStage = 0; var mAt = 0; var mStep = 0; var mSay = "";
+    const FIRST = ${FIRST_LADDER}; const EXIT = ${EXIT}; const LIGHT = ${LIGHT}; const OVER = ${OVER};
+    var mTimer = null; var mLaunches = 0; var mStage = 0; var mAt = 0; var mStep = 0; var mSay = ""; var mFound = ""; var mAfterExit = null;
     var mLights = [${LIGHT_TESTS.map(lightRow).join(",\n        ")}];
     var mAsk = 0; var mOffDone = false; var mRefusals = 0; var mRefusing = false; var mMode = null;
     var mSizes = [${LADDERS.map((l) => `[${l.sizes.join(",")}]`).join(",\n        ")}];
@@ -84,14 +85,14 @@ class LimitsView extends WatchUi.View {
     function initialize() { View.initialize(); }
     function get(key, otherwise) { var v = Application.Storage.getValue(key); return v == null ? otherwise : v; }
     function put(key, v) { Application.Storage.setValue(key, v); }
-    function onHide() as Void { System.println("#L onHide t=" + System.getTimer()); }
+    function onHide() as Void { System.println("#L onHide t=" + System.getTimer()); leaving("onHide"); }
     function onShow() as Void {
         if (mTimer != null) { return; }
-        var place = get("place", [0, 0, false, 0]);
+        var place = get("placeLightLast", [0, 0, false, 0]);
         mStage = place[0]; mStep = place[1]; mLaunches = place[3] + 1;
         launched();
         if (place[2]) {
-            System.println("#L work " + mNames[mStage - 3] + " " + mSizes[mStage - 3][mStep] + " closed");
+            keep("closed", mStage - FIRST, mSizes[mStage - FIRST][mStep] + " closed");
             nextStage();
         } else if (mLaunches > 3 && mStage < OVER) {
             System.println("#L gave up on stage=" + mStage + " step=" + mStep);
@@ -101,19 +102,34 @@ class LimitsView extends WatchUi.View {
         mTimer.start(method(:tick), ${TICK_MS}, true);
     }
     function launched() { System.println("#L launch fw=" + System.getDeviceSettings().firmwareVersion + " stage=" + mStage + " step=" + mStep + " t=" + System.getTimer()); }
-    function save(trying) { put("place", [mStage, mStep, trying, mLaunches]); }
+    function save(trying) { put("placeLightLast", [mStage, mStep, trying, mLaunches]); }
     function goTo(stage, step) { mStage = stage; mStep = step; mAt = 0; mLaunches = 0; save(false); }
-    function again() { if (mStage >= OVER) { goTo(0, 0); launched(); mTimer.start(method(:tick), ${TICK_MS}, true); } }
+    function keep(how, ladder, said) {
+        System.println("#L work " + mNames[ladder] + " " + said);
+        put(how + ladder, said);
+    }
+    function remind() {
+        for (var i = 0; i < mNames.size(); i++) {
+            var ok = get("ok" + i, null); var closed = get("closed" + i, null);
+            if (ok != null) { System.println("#L work " + mNames[i] + " " + ok); }
+            if (closed != null) { System.println("#L work " + mNames[i] + " " + closed); }
+            var short = closed != null ? closed : ok != null ? ok : "not run";
+            var costs = short.find(" ms=");
+            mFound += mNames[i] + " " + (costs == null ? short : short.substring(0, costs)) + "\\n";
+        }
+    }
+    function remindOfExit() { var exit = get("exit", null); if (exit != null) { System.println("#L " + exit); mFound += exit + "\\n"; } }
+    function again() { if (mStage >= OVER) { for (var i = 0; i < mNames.size(); i++) { Application.Storage.deleteValue("ok" + i); Application.Storage.deleteValue("closed" + i); } Application.Storage.deleteValue("exit"); mFound = ""; goTo(0, 0); launched(); mTimer.start(method(:tick), ${TICK_MS}, true); } }
     function nextStage() { goTo(mStage + 1, 0); }
     function tick() as Void {
         if (mAt == 0) { mAt = System.getTimer(); }
         var t = System.getTimer() - mAt;
         if (mStage == 0) { small(); nextStage(); }
         else if (mStage == 1) { motion(t); }
-        else if (mStage == 2) { light(t); }
-        else if (mStage < ${LADDERS.length + 3}) { if (t > 1500) { work(); } }
-        else if (mStage == ${LADDERS.length + 3}) { leave(); }
-        else { mTimer.stop(); System.println("#L done"); }
+        else if (mStage < EXIT) { if (t > 1500) { work(); } }
+        else if (mStage == EXIT) { leave(); }
+        else if (mStage == LIGHT) { light(t); }
+        else { mTimer.stop(); remind(); remindOfExit(); System.println("#L done"); }
         WatchUi.requestUpdate();
     }
 
@@ -140,13 +156,16 @@ ${FORMATS.map((f) => `        try { System.println("#L format ${f.replaceAll("%"
     function stamped(rate) { return {:enabled=>true, :sampleRate=>rate, :includeTimestamps=>true}; }
     function kind(v) { return v == null ? "null" : v instanceof Lang.Float ? "Float" : v instanceof Lang.Number ? "Number" : "other"; }
     function told(d) { return d == null ? "null" : d.x == null ? "x=null" : d.x.size() == 0 ? "x=[]" : d.x.size() + kind(d.x[0]) + "[" + d.x[0] + "," + d.y[0] + "," + d.z[0] + "]" + (d has :timestamp ? (d.timestamp == null || d.timestamp.size() == 0 ? " t=null" : " t=" + d.timestamp.size() + ":" + (d.timestamp[0] - System.getTimer())) : ""); }
-    function onMotion(d) { System.println("#L motion " + (mStep - 1) + " acc " + told(d.accelerometerData) + " gyro " + told(d.gyroscopeData) + " mag " + told(d.magnetometerData)); }
+    function onMotion(d) { System.println("#L heard " + (mStep - 1) + " t=" + System.getTimer()); System.println("#L motion " + (mStep - 1) + " acc " + told(d.accelerometerData) + " gyro " + told(d.gyroscopeData) + " mag " + told(d.magnetometerData)); }
     function motion(t) {
         mSay = "sensors";
         if (t < mStep * ${MOTION_EACH_MS}) { return; }
         if (mStep > 0) { Sensor.unregisterSensorDataListener(); }
         if (mStep >= ${MOTION.length}) { nextStage(); return; }
         mStep++;
+        var t0 = System.getTimer();
+        if (Attention has :vibrate) { Attention.vibrate([new Attention.VibeProfile(25, 20)]); }
+        System.println("#L listen " + (mStep - 1) + " vibrate=" + (System.getTimer() - t0) + " t=" + System.getTimer());
         try { Sensor.registerSensorDataListener(method(:onMotion), motionOptions(mStep - 1)); }
         catch (e) { System.println("#L motion " + (mStep - 1) + " refused " + e.getErrorMessage()); }
     }
@@ -186,7 +205,7 @@ ${FORMATS.map((f) => `        try { System.println("#L format ${f.replaceAll("%"
     }
     function work() {
         if (mBytes == null) { prepare(); }
-        var ladder = mStage - 3; var n = mSizes[ladder][mStep];
+        var ladder = mStage - FIRST; var n = mSizes[ladder][mStep];
         mSay = "watchdog " + mNames[ladder] + " " + n + "\\nif this closes, open it again";
         System.println("#L work " + mNames[ladder] + " " + n + " try");
         var timer = new Timer.Timer();
@@ -194,36 +213,41 @@ ${FORMATS.map((f) => `        try { System.println("#L format ${f.replaceAll("%"
         timer.start(method(:step), 100, false);
     }
     function step() as Void {
-        var ladder = mStage - 3; var n = mSizes[ladder][mStep];
+        var ladder = mStage - FIRST; var n = mSizes[ladder][mStep];
         var t0 = System.getTimer();
         save(true);
         System.println("#W begin");
-        try { switch (ladder) { ${LADDERS.map((l, i) => `case ${i}: ${l.run} break;`).join(" ")} } } catch (e) { System.println("#L work " + mNames[ladder] + " " + n + " threw " + e.getErrorMessage()); }
-        System.println("#L work " + mNames[ladder] + " " + n + " ok ms=" + (System.getTimer() - t0) + " passes=" + mPasses);
-        if (mStep + 1 >= mSizes[ladder].size()) { nextStage(); } else { goTo(mStage, mStep + 1); }
+        var threw = null;
+        try { switch (ladder) { ${LADDERS.map((l, i) => `case ${i}: ${l.run} break;`).join(" ")} } } catch (e) { threw = e; }
+        if (threw != null) { keep("closed", ladder, n + " threw " + threw.getErrorMessage()); }
+        else { keep("ok", ladder, n + " ok ms=" + (System.getTimer() - t0) + " passes=" + mPasses); }
+        if (threw != null || mStep + 1 >= mSizes[ladder].size()) { nextStage(); } else { goTo(mStage, mStep + 1); }
         mTimer.start(method(:tick), ${TICK_MS}, true);
     }
     function plain(n) { var a = 0; for (var i = 0; i < n; i++) { a = a + 1; } mSum = a; }
     function calls(n) { for (var i = 0; i < n; i++) { Math.sin(1.0); } }
 ${Object.entries(TIMED).map(([name, run]) => `    function ${name}(ms) { var end = System.getTimer() + ms; mPasses = 0; while (System.getTimer() < end) { ${run} mPasses++; } }`).join("\n")}
 
-    function due() as Void { System.println("#L exit a timer that was due ran"); }
+    function leaving(what) { if (mAfterExit != null) { mAfterExit += " " + what; put("exit", mAfterExit); } }
+    function due() as Void { leaving("timer"); }
     function leave() {
         nextStage();
         mTimer.stop();
         var timer = new Timer.Timer();
         timer.start(method(:due), 50, true);
         System.println("#L exit t=" + System.getTimer());
+        mAfterExit = "exit then";
+        put("exit", mAfterExit);
         System.exit();
-        System.println("#L exit the line after ran");
+        leaving("nextLine");
     }
 
     function onUpdate(dc) as Void {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         var over = mStage >= OVER;
-        dc.drawText(dc.getWidth() / 2, dc.getHeight() * 0.3, Graphics.FONT_MEDIUM, over ? "done" : "MJ Limits", Graphics.TEXT_JUSTIFY_CENTER);
-        dc.drawText(dc.getWidth() / 2, dc.getHeight() * 0.5, Graphics.FONT_XTINY, over ? "START: run it all again" : mSay, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() * (over ? 0.04 : 0.3), over ? Graphics.FONT_XTINY : Graphics.FONT_MEDIUM, over ? "done" : "MJ Limits", Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(dc.getWidth() / 2, dc.getHeight() * (over ? 0.12 : 0.5), Graphics.FONT_XTINY, over ? mFound + "START: again" : mSay, Graphics.TEXT_JUSTIFY_CENTER);
     }
 }
 `;
@@ -246,7 +270,7 @@ export const LIMITS_MINUTES = Math.ceil((LIGHT_MS + 120_000) / 60_000);
 
 interface LimitsRun { log: string; bytecodesPerPass: Map<string, number> }
 
-export const mjWorkWithoutWatchdog = (prg: string, device: string) => mjLimitsRun(prg, device, Infinity, { place: [FIRST_LADDER, 0, false, 0] });
+export const mjWorkWithoutWatchdog = (prg: string, device: string) => mjLimitsRun(prg, device, Infinity, { placeLightLast: [FIRST_LADDER, 0, false, 0] });
 
 export function mjLimitsRun(prg: string, device: string, watchdog = loadProfile(device).watchdogCount, storage?: Record<string, unknown>): LimitsRun {
   const lines: string[] = [], bytecodesPerPass = new Map<string, number>();
@@ -257,7 +281,8 @@ export function mjLimitsRun(prg: string, device: string, watchdog = loadProfile(
       lines.push(text);
       if (text === "#W begin") from = s.sim.vm.ops;
       const passed = /^#L work (\w+) \d+ ok ms=\d+ passes=(\d+)/.exec(text);
-      if (passed && passed[1] !== "hashThenPlain") bytecodesPerPass.set(passed[1]!, (s.sim.vm.ops - from) / Number(passed[2]));
+      if (from && passed && passed[1] !== "hashThenPlain") bytecodesPerPass.set(passed[1]!, (s.sim.vm.ops - from) / Number(passed[2]));
+      if (passed) from = 0;
     };
     s.start();
     s.sim.runUntil(s.sim.clock + (LIGHT_MS + 300_000) * 1000, () => lines.at(-1) === "#L done");
