@@ -1059,6 +1059,8 @@ describe("devices", () => {
     expect(p8.costsScale).toMatchObject({ source: "WristBench", logic: 1.18 });
     expect(timingsFrom(p8)).toContain("WristBench");
     expect(loadProfile(DEFAULT_DEVICE).costsScale).toBeUndefined();
+    const own = loadProfile(DEFAULT_DEVICE).costs;
+    for (const [key, part] of [["Math.mode", "perItem"], ["op.newArray", "perItem"], ["String.join", "perItemSquared"], ["Cryptography.Hash.update.md5", "perByte"]] as const) expect(p8.costs[key]![part]! / own[key]![part]!).toBeCloseTo(1.18, 2);
 
     const app = mkdtempSync(join(tmpdir(), "mj-venu-"));
     try {
@@ -2160,7 +2162,7 @@ describe("audio output warmth", () => {
 
 test("a batch of accelerometer samples holds the tilts of its second, not only the last", () => {
   const { sim } = new Session(prgOf("basic"), { logFile: false }).start(), startUs = sim.clock;
-  sim.sensor.listener = { cb: null, period: 1e6, rate: 25, since: 0, next: Number.MAX_SAFE_INTEGER };
+  sim.sensor.listener = { cb: null, period: 1e6, seconds: 1, rate: 25, since: 0, next: Number.MAX_SAFE_INTEGER };
   const tiltAfter = (ms: number, x: number) => { sim.clock = startUs + ms * 1000; sim.tiltTo([x, 0, -1000]); };
   tiltAfter(200, 100);
   tiltAfter(600, 300);

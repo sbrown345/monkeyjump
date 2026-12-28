@@ -32,7 +32,7 @@ interface Recipe {
 const RECIPES: Recipe[] = [
   { file: "SKILL.md", name: "doctor run", args: () => ["run", "fixtures/basic", "wait 1s"], exit: 0, shows: ["DONE"] },
   { file: "run-and-capture.md", name: "log and input", args: () => ["run", "fixtures/basic", "wait 1s; press enter; wait 500ms"], exit: 0,
-    shows: [/\[\s+133\d\.\d ms\] KEY 4/, "1885 ms watch time, 17 frames"] },
+    shows: [/\[\s+133\d\.\d ms\] KEY 4/, "1890 ms watch time, 17 frames"] },
   { file: "run-and-capture.md", name: "recording", args: () => ["record", "demos/raycrawl", out("walk.png"), "wait 1s; press enter; wait 1s; press down; wait 1s"], exit: 0,
     shows: ["recorded 40 frames (3.5 s watch time)"] },
   { file: "run-and-capture.md", name: "record cap counts every frame", args: () => ["record", "demos/raycrawl", out("cap.png"), "wait 1s; press enter; wait 1s; press down; wait 1s", "--frames", "20"], exit: 0,

@@ -84,6 +84,9 @@ function allPaths(api: ApiIndex): string[] {
 const COSTS_UNDER_OTHER_NAMES: [api: RegExp, costs: RegExp][] = [
   [/^Toybox\.Graphics\.AffineTransform\.initialize$/, /^AffineTransform\.new$/],
   [/^Toybox\.Graphics\.AffineTransform\.(?!initialize)\w+$/, /^AffineTransform\.op$/],
+  [/^Toybox\.Lang\.Object\.toString$/, /^\w+\.toString$/],
+  [/^Toybox\.Lang\.Object\.hashCode$/, /^\w+\.hashCode$/],
+  [/^Toybox\.Graphics\.ResourceReference\.get$/, /^BufferedBitmapReference\.get$/],
   [/^Toybox\.Communications\.make\w+Request$/, /^web\./],
   [/^Toybox\.Communications\.enableConnection$/, /^lte\./],
   [/^Toybox\.(WatchUi|Application)\.loadResource$/, /^(WatchUi\.loadResource|Resource\.\w+)$/],

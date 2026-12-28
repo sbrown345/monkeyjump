@@ -78,6 +78,12 @@ export function loadedBitmap(sim: Simulator, nat: BitmapNat): MObj {
   return o;
 }
 
+function chargeState(sim: Simulator, st: DcState, call: string, items = 0): number {
+  const us = sim.cost(sim.hasCost(call) ? call : "nativeCall", { items }) + (st.isScreen ? 0 : sim.cost("Dc.setColor.offscreen", { pixels: st.cv.w * st.cv.h }));
+  sim.charge(call, us);
+  return us;
+}
+
 export function textDimensions(sim: Simulator, text: string, font: Value): [number, number] {
   if (text === "") return [0, 0];
   const f = fontMetricsFor(sim, font);
@@ -755,8 +761,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
         st.fill = { color: 0 };
         st.stroke = { color: 0 };
       }
-      const us = sim.cost("Dc.setColor") + (!st.isScreen && sim.profile.costs["Dc.setColor.offscreen"] ? sim.cost("Dc.setColor.offscreen", { pixels: st.cv.w * st.cv.h }) : 0);
-      sim.charge("Dc.setColor", us);
+      const us = chargeState(sim, st, "Dc.setColor");
       if (!st.isScreen) sim.perfTrace?.bufferDraw(st.cv, us, false, () => sim.vm.where());
       return null;
     },
@@ -778,6 +783,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     },
     setAntiAlias: (vm, self, a) => {
       if (dc(self).bitmap?.paletted) vm.throwException("Toybox.Graphics.InvalidPaletteException", "Anti aliased primitives cannot be drawn to a paletted buffer");
+      chargeState(sim, dc(self), "Dc.setAntiAlias");
       dc(self).r.aa = A(a, 0) === true;
       return null;
     },
@@ -786,10 +792,12 @@ export function installGraphics(vm: VM, sim: Simulator) {
       return null;
     },
     setClip: (_vm, self, a) => {
+      chargeState(sim, dc(self), "Dc.setClip");
       dc(self).r.setClip(N(a, 0), N(a, 1), N(a, 2), N(a, 3));
       return null;
     },
     clearClip: (_vm, self) => {
+      chargeState(sim, dc(self), "Dc.clearClip");
       dc(self).r.clearClip();
       return null;
     },
@@ -826,13 +834,17 @@ export function installGraphics(vm: VM, sim: Simulator) {
       drawTextAt(sim, dc(self), N(a, 0), N(a, 1), A(a, 2), sim.vm.str(A(a, 3)), justify);
       return null;
     },
-    getTextWidthInPixels: (vm, _self, a) => {
+    getTextWidthInPixels: (vm, self, a) => {
       const text = A(a, 0);
       if (!isStr(text)) vm.typeMismatch("String", text);
-      sim.charge("Dc.getTextWidthInPixels", sim.cost("Dc.getTextWidthInPixels", { items: String(text).length }));
+      chargeState(sim, dc(self), "Dc.getTextWidthInPixels", String(text).length);
       return textDimensions(sim, vm.str(text), A(a, 1))[0];
     },
-    getTextDimensions: (_vm, _self, a) => textDimensions(sim, sim.vm.str(A(a, 0)), A(a, 1)),
+    getTextDimensions: (_vm, self, a) => {
+      const text = sim.vm.str(A(a, 0));
+      chargeState(sim, dc(self), "Dc.getTextDimensions", text.length);
+      return textDimensions(sim, text, A(a, 1));
+    },
     getFontHeight: (_vm, _self, a) => fontMetricsFor(sim, A(a, 0)).height,
     drawLine: (_vm, self, a) => {
       const st = dc(self);

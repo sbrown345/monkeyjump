@@ -6333,9 +6333,10 @@
       "note": "each further line in one call; fenix9pro51mm probe 2026-12-21"
     },
     "Dc.getTextWidthInPixels": {
-      "us": 307.07,
+      "us": 190.45,
+      "perItem": 18.03,
       "source": "watch",
-      "note": "fenix9pro51mm probe 2026-12-21"
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "Dc.drawBitmap": {
       "us": 79.56,
@@ -6371,9 +6372,10 @@
       "note": "fenix9pro51mm probe 2026-12-21"
     },
     "Storage.getValue": {
-      "us": 10100,
+      "us": 10601.28,
+      "perItem": 0.2996,
       "source": "watch",
-      "note": "20 reads of one short string in a row 202 ms (MJ Limits 2026-12-28, firmware 8.26)"
+      "note": "10, 1000, 8000, 30000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "Attention.vibrate": {
       "us": 5800,
@@ -6381,9 +6383,10 @@
       "note": "5 to 7 ms for 5 calls 3.5 s apart, and 5.75 and 5.9 on average for 20 in a row (MJ Limits 2026-12-28, firmware 8.26); MJ Probe's two calls took 20 and 23 ms"
     },
     "Storage.setValue": {
-      "us": 19208.42,
+      "us": 21058.46,
+      "perItem": 0.396,
       "source": "watch",
-      "note": "fenix9pro51mm probe 2026-12-21"
+      "note": "10, 1000, 8000, 30000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "Attention.playTone": {
       "us": 20000,
@@ -6431,9 +6434,10 @@
       "note": "µs per object opcode, fit over 66 bytecode tests; fenix9pro51mm probe 2026-12-21"
     },
     "op.strConcat": {
-      "us": 50.65,
+      "us": 36.76,
+      "perItem": 0.3537,
       "source": "watch",
-      "note": "extra µs per string concatenation; fenix9pro51mm probe 2026-12-21"
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "nativeCall": {
       "us": 9.22,
@@ -6738,10 +6742,9 @@
       "note": "MJ Film, firmware 8.26: 25 silent first draws less a warm draw, off by 3% on average, 13% at most; playingFactor: the median of 18 with music over without"
     },
     "Time.now": {
-      "us": 94.58,
+      "us": 78.98,
       "source": "watch",
-      "note": "fenix 9 Pro probe 2026-11-22",
-      "olderFirmware": "6.74"
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
     },
     "BufferedBitmap.setPalette": {
       "us": 12.86,
@@ -6762,10 +6765,10 @@
       "note": "per element added: 256 onto an empty list, 32 lists of 8 onto 0 and onto 256, 4 of 64 (MJ Palettes 2026-12-27, two runs); the fixed part includes nativeCall's"
     },
     "ByteArray.addAll": {
-      "us": 9.22,
-      "perItem": 0.0526,
+      "us": 7.77,
+      "perItem": 0.008461,
       "source": "watch",
-      "note": "per byte added: four lots of 40,000 onto an empty one 8.5 ms (MJ Limits 2026-12-28, firmware 8.26); only that size was timed, so copying what it already holds is included, and the fixed part is nativeCall's"
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "StringUtil.convertEncodedString": {
       "us": 9.22,
@@ -6774,10 +6777,10 @@
       "note": "per byte converted: not timed, borrowed from .bytesToBase64"
     },
     "StringUtil.convertEncodedString.bytesToBase64": {
-      "us": 9.22,
-      "perItem": 0.1138,
+      "us": 34.71,
+      "perItem": 0.1125,
       "source": "watch",
-      "note": "per byte: 40,000 bytes 4.6 ms (MJ Limits 2026-12-28, firmware 8.26); only that size was timed, and the fixed part is nativeCall's"
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "Array.addAll.held": {
       "us": 0,
@@ -7076,10 +7079,10 @@
       "note": "crypto.aes_1k 297 µs, crypto.aes_8k 814 µs; fenix9pro51mm probe 2026-12-21"
     },
     "Cryptography.Cipher.encrypt.aes-128-ecb": {
-      "us": 9.22,
-      "perByte": 0.051,
+      "us": 223.04,
+      "perByte": 0.01376,
       "source": "watch",
-      "note": "218 µs for 4096 bytes: 8,000 in a row 2,532 ms and 10,228 in 3,027 ms, less the loop's bytecodes as mj times them (MJ Limits 2026-12-28, firmware 8.26); only that size was timed, and the fixed part is nativeCall's"
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "Cryptography.Cipher.decrypt": {
       "us": 223.48,
@@ -7326,19 +7329,21 @@
       "note": "Astra Test 2026-12-23: first loads of 24 jsonData arrays of 100 to 8000 Numbers, on top of WatchUi.loadResource. Loading the same one again straight away took a third to two thirds as long, which mj does not model."
     },
     "Dc.getTextDimensions": {
-      "us": 278,
+      "us": 189.61,
+      "perItem": 18.35,
       "source": "watch",
-      "note": "8 characters, one size timed; fenix9pro51mm probe 2026-12-21"
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "Graphics.getVectorFont": {
-      "us": 324,
+      "us": 157.67,
       "source": "watch",
-      "note": "four faces, size 32; fenix9pro51mm probe 2026-12-21"
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
     },
     "Graphics.fitTextToArea": {
-      "us": 2665,
+      "us": 0,
+      "perItem": 37.52,
       "source": "watch",
-      "note": "43 characters into 200x100, one text timed; fenix9pro51mm probe 2026-12-21"
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
     "Math.IirFilter.tap": {
       "us": 1.82,
@@ -7347,9 +7352,979 @@
     },
     "op.newArray": {
       "us": 0,
-      "perItem": 0.21,
+      "perItem": 0.202,
       "source": "watch",
-      "note": "per slot: 20 arrays of 2,000 took 9 ms in 1 ms steps, the fixed part is op.alloc's; fenix9pro51mm probe 2026-12-21"
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toUpper": {
+      "us": 20.26,
+      "perItem": 4.404,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toLower": {
+      "us": 19.33,
+      "perItem": 4.567,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toCharArray": {
+      "us": 16.68,
+      "perItem": 2.871,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toUtf8Array": {
+      "us": 15.67,
+      "perItem": 1.875,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.hashCode": {
+      "us": 5.26,
+      "perItem": 0.03033,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.length": {
+      "us": 4.09,
+      "perItem": 0.00001769,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toString": {
+      "us": 8.33,
+      "perItem": 0.0006533,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.substring": {
+      "us": 17.49,
+      "perItem": 1.332,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.find": {
+      "us": 7.57,
+      "perItem": 0.03373,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.equals": {
+      "us": 8.57,
+      "perItem": 0.154,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.compareTo": {
+      "us": 23.07,
+      "perItem": 0.01022,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.split": {
+      "us": 46.12,
+      "perItem": 2.093,
+      "source": "watch",
+      "note": "16, 160, 1600 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toNumber": {
+      "us": 4.97,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toFloat": {
+      "us": 6.06,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toLong": {
+      "us": 10.98,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toDouble": {
+      "us": 13.64,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toNumberWithBase": {
+      "us": 1.69,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Number.toString": {
+      "us": 23.76,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Float.toString": {
+      "us": 38.32,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Double.toString": {
+      "us": 83.84,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Long.toString": {
+      "us": 84.84,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Float.format": {
+      "us": 40.22,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Double.format": {
+      "us": 56.22,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Long.format": {
+      "us": 55.61,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Char.toString": {
+      "us": 20.37,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Lang.format": {
+      "us": 276.43,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "StringUtil.utf8ArrayToString": {
+      "us": 17.47,
+      "perItem": 3.332,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "StringUtil.charArrayToString": {
+      "us": 24.99,
+      "perItem": 3.436,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "StringUtil.encodeBase64": {
+      "us": 22.01,
+      "perItem": 0.129,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "StringUtil.convertEncodedString.bytesToHex": {
+      "us": 35.92,
+      "perItem": 0.07014,
+      "source": "watch",
+      "note": "16, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "StringUtil.convertEncodedString.bytesToText": {
+      "us": 37.26,
+      "perItem": 0.01155,
+      "source": "watch",
+      "note": "16, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "StringUtil.convertEncodedString.base64ToBytes": {
+      "us": 34.81,
+      "perItem": 0.2146,
+      "source": "watch",
+      "note": "16, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "StringUtil.convertEncodedString.hexToBytes": {
+      "us": 40.4,
+      "perItem": 2.11,
+      "source": "watch",
+      "note": "16, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "StringUtil.convertEncodedString.textToBytes": {
+      "us": 36.2,
+      "perItem": 0.02381,
+      "source": "watch",
+      "note": "16, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "op.newBytes": {
+      "us": 0,
+      "perItem": 0.01163,
+      "source": "watch",
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.slice": {
+      "us": 13.42,
+      "perItem": 0.03179,
+      "source": "watch",
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.reverse": {
+      "us": 13,
+      "perItem": 0.05545,
+      "source": "watch",
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.indexOf": {
+      "us": 3.05,
+      "perItem": 0.04976,
+      "source": "watch",
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.removeAll": {
+      "us": 0.96,
+      "perItem": 0.0749,
+      "source": "watch",
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.equals": {
+      "us": 3.02,
+      "perItem": 0.0144,
+      "source": "watch",
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.toString": {
+      "us": 44.06,
+      "perItem": 126,
+      "perItemSquared": 1.065,
+      "timedToItems": 1000,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.decodeNumber": {
+      "us": 34.63,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.encodeNumber": {
+      "us": 25.83,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Array.indexOf": {
+      "us": 2.86,
+      "perItem": 4.038,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Array.removeAll": {
+      "us": 2.47,
+      "perItem": 4.094,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Array.remove": {
+      "us": 1.06,
+      "perItem": 4.03,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Array.toString": {
+      "us": 373.84,
+      "perItem": 87.07,
+      "perItemSquared": 1.738,
+      "timedToItems": 1000,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dictionary.get": {
+      "us": 3.76,
+      "perItem": 0.002653,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dictionary.put": {
+      "us": 7.63,
+      "perItem": 0.002049,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dictionary.hasKey": {
+      "us": 3.09,
+      "perItem": 0.001989,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dictionary.size": {
+      "us": 3.29,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.size": {
+      "us": 1.56,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dictionary.keys": {
+      "us": 13.25,
+      "perItem": 2.039,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dictionary.values": {
+      "us": 17.38,
+      "perItem": 2.125,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dictionary.toString": {
+      "us": 565.77,
+      "perItem": 196.6,
+      "perItemSquared": 3.473,
+      "timedToItems": 1000,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.remove": {
+      "us": 0.23,
+      "perItem": 0.06227,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.hashCode": {
+      "us": 2.28,
+      "perItem": 0.02075,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dictionary.remove": {
+      "us": 2.87,
+      "perItem": 0.002008,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Array.hashCode": {
+      "us": 0,
+      "perItem": 0.0008502,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Object.toString": {
+      "us": 41.46,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Object.hashCode": {
+      "us": 13.18,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Object.equals": {
+      "us": 15.24,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Symbol.toString": {
+      "us": 1418.05,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.join": {
+      "us": 369.92,
+      "perItem": 29.9,
+      "perItemSquared": 1.777,
+      "timedToItems": 1000,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.toLongWithBase": {
+      "us": 11.84,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "op.throwCatch": {
+      "us": 20.92,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.sin": {
+      "us": 7.74,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.cos": {
+      "us": 9.67,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.tan": {
+      "us": 7.04,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.asin": {
+      "us": 8.76,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.acos": {
+      "us": 7.31,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.atan": {
+      "us": 6.98,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.sqrt": {
+      "us": 8.76,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.ln": {
+      "us": 8.86,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.floor": {
+      "us": 6.41,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.ceil": {
+      "us": 6.02,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.round": {
+      "us": 7.01,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.toRadians": {
+      "us": 7.33,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.toDegrees": {
+      "us": 10.92,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.log": {
+      "us": 5.94,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.pow": {
+      "us": 7.95,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.atan2": {
+      "us": 10.05,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.max": {
+      "us": 20.93,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.min": {
+      "us": 15.06,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.abs": {
+      "us": 18.4,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.srand": {
+      "us": 5.68,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "IirFilter.initialize": {
+      "us": 85.43,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.rand": {
+      "us": 6.14,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.mean": {
+      "us": 21.11,
+      "perItem": 0.2293,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.mode": {
+      "us": 0,
+      "perItem": 12.48,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.variance": {
+      "us": 20.23,
+      "perItem": 0.5886,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Math.stdev": {
+      "us": 22.03,
+      "perItem": 0.568,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Time.today": {
+      "us": 77.13,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Gregorian.info": {
+      "us": 75.97,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Gregorian.info.words": {
+      "us": 118,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Gregorian.utcInfo": {
+      "us": 71.97,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Gregorian.moment": {
+      "us": 431.96,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Moment.add": {
+      "us": 212.93,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Moment.subtract": {
+      "us": 237.22,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Moment.value": {
+      "us": 19.08,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Moment.compare": {
+      "us": 97.1,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Duration.multiply": {
+      "us": 165.65,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Gregorian.duration": {
+      "us": 231.61,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Gregorian.localMoment": {
+      "us": 888.63,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Location.toDegrees": {
+      "us": 111.81,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Location.toRadians": {
+      "us": 155.47,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Location.toGeoString": {
+      "us": 259.77,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Location.getProjectedLocation": {
+      "us": 79.09,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Weather.getSunrise": {
+      "us": 108.1,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Weather.getSunset": {
+      "us": 105.05,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Storage.getValue.missing": {
+      "us": 94.36,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Storage.deleteValue": {
+      "us": 101.61,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "WatchUi.loadResource.string": {
+      "us": 1892.54,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Properties.getValue": {
+      "us": 117.46,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Properties.setValue": {
+      "us": 119.9,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Application.getApp": {
+      "us": 8.15,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ActivityMonitor.getInfo": {
+      "us": 1680.24,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ActivityMonitor.getHistory": {
+      "us": 3450.24,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ActivityMonitor.getHeartRateHistory": {
+      "us": 466.18,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "UserProfile.getProfile": {
+      "us": 1255.45,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "UserProfile.getHeartRateZones": {
+      "us": 311.16,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistory.getHeartRateHistory": {
+      "us": 559.17,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistory.getStressHistory": {
+      "us": 268.69,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistory.getBodyBatteryHistory": {
+      "us": 354.36,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistory.getTemperatureHistory": {
+      "us": 393.57,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistory.getElevationHistory": {
+      "us": 392.25,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistory.getPressureHistory": {
+      "us": 422.32,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistory.getOxygenSaturationHistory": {
+      "us": 195.4,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "HeartRateIterator.getMax": {
+      "us": 21.02,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistoryIterator.getMax": {
+      "us": 20.33,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "UserProfile.getUserActivityHistory": {
+      "us": 18472.59,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "UserProfile.getCurrentSport": {
+      "us": 6.9,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Activity.getProfileInfo": {
+      "us": 89.97,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "HeartRateIterator.next": {
+      "us": 126.39,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "SensorHistoryIterator.next": {
+      "us": 122.5,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Weather.getCurrentConditions": {
+      "us": 15472.55,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Weather.getHourlyForecast": {
+      "us": 11272.47,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Weather.getDailyForecast": {
+      "us": 8079.7,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Position.getInfo": {
+      "us": 206.24,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "System.getDisplayMode": {
+      "us": 10.69,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Attention.backlight": {
+      "us": 21.77,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Graphics.getFontHeight": {
+      "us": 9.65,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Graphics.getFontAscent": {
+      "us": 10.1,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "BufferedBitmapReference.get": {
+      "us": 74.59,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dc.getWidth": {
+      "us": 15.71,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dc.clearClip": {
+      "us": 41.85,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dc.setAntiAlias": {
+      "us": 28.36,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Dc.setBlendMode": {
+      "us": 15.06,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "BoundingBox.addPoints": {
+      "us": 79.82,
+      "perItem": 9.943,
+      "source": "watch",
+      "note": "4, 40, 400 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "BoundingBox.addPoint": {
+      "us": 41.47,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Text.initialize": {
+      "us": 591.85,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Text.draw": {
+      "us": 1265.38,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "TextArea.initialize": {
+      "us": 824.52,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "TextArea.draw": {
+      "us": 1976.65,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Bitmap.initialize": {
+      "us": 3324.37,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "WatchUi.getCurrentView": {
+      "us": 23.25,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Menu2.initialize": {
+      "us": 719.22,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Menu2.addItem": {
+      "us": 148.75,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Menu2.findItemById": {
+      "us": 0,
+      "perItem": 95.71,
+      "source": "watch",
+      "note": "5, 50 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "MenuItem.setLabel": {
+      "us": 89.48,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "MenuItem.initialize": {
+      "us": 265.53,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Object.method": {
+      "us": 102.38,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Object.weak": {
+      "us": 14.95,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "WeakReference.get": {
+      "us": 2.25,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Communications.encodeURL": {
+      "us": 22.87,
+      "perItem": 0.7019,
+      "source": "watch",
+      "note": "10, 100, 1000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Hash.update.sha1": {
+      "us": 80.72,
+      "perByte": 0.0631,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Hash.update.md5": {
+      "us": 30.07,
+      "perByte": 0.1718,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Hash.update.sha256": {
+      "us": 82.54,
+      "perByte": 0.06019,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Cipher.decrypt.aes-128-ecb": {
+      "us": 218.24,
+      "perByte": 0.008875,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Cipher.encrypt.aes-128-cbc": {
+      "us": 218.19,
+      "perByte": 0.08964,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Cipher.decrypt.aes-128-cbc": {
+      "us": 221.62,
+      "perByte": 0.09036,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Cipher.encrypt.aes-256-ecb": {
+      "us": 238.66,
+      "perByte": 0.01048,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Cipher.decrypt.aes-256-ecb": {
+      "us": 226.86,
+      "perByte": 0.009234,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Cipher.encrypt.aes-256-cbc": {
+      "us": 220.07,
+      "perByte": 0.1017,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Cryptography.Cipher.decrypt.aes-256-cbc": {
+      "us": 225.56,
+      "perByte": 0.08314,
+      "source": "watch",
+      "note": "16, 1024, 8192 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "String.substring.start": {
+      "us": 1.76,
+      "perItem": 0.2134,
+      "source": "watch",
+      "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.add": {
+      "us": 10.46,
+      "perItem": 0.01896,
+      "source": "watch",
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Timer.start": {
+      "us": 20.6,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "Hash.digest": {
+      "us": 203.45,
+      "source": "watch",
+      "note": "MJ Calls 2026-12-28, firmware 8.26"
+    },
+    "ByteArray.addAll.held": {
+      "us": 11.11,
+      "perItem": 0.01979,
+      "source": "watch",
+      "note": "16, 1000, 8000, 40000 items; MJ Calls 2026-12-28, firmware 8.26"
     }
   },
   "limits": {
@@ -7469,7 +8444,9 @@
     "storageLimitBytes": 10450000,
     "storageLimitBytesFrom": "about: 348 ByteArrays of 30,000 bytes fitted and one more didn't, one app, firmware 8.26",
     "longShift": "signedCount",
-    "longShiftFrom": "MJ Probe fuzz stage, build 979894c390, firmware 8.26"
+    "longShiftFrom": "MJ Probe fuzz stage, build 979894c390, firmware 8.26",
+    "sensorBatchMs": 977.9,
+    "callsFirmware": "8.26"
   },
   "risky": {
     "watchdog": {

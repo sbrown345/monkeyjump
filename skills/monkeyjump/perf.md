@@ -36,7 +36,7 @@ Measured on the fenix 9 Pro 51 mm with firmware 8.26. WATCH-PERF.md has the numb
 - **Paletted buffer transparency:** never call `clear()` or `fillRectangle()` with `Graphics.COLOR_TRANSPARENT` on a paletted `BufferedBitmap` — the watch maps `-1` (`0xFFFFFFFF`) to `0xFFFFFF` instead of transparent (firmware 7.22, MJ PalTest). Either keep a fresh buffer without clearing (index 0 starts at `palette[0]`), or clear to an opaque index-0 colour (`0x000000`), draw opaque pixels, and swap index 0 to `COLOR_TRANSPARENT` via `setPalette()` (works up to 256 colours with `drawBitmap` and `drawScaledBitmap`). mj models this and warns (`hazard`).
 - **Scaling and turning aren't free.** The call stays cheap, but the GPU pays for every pixel on the screen, from a resource or a buffer, about two to three times as much with bilinear filtering, and more the further it is turned. Compare point and bilinear filtering in motion.
 - **Repeat with sound enabled.** Opus playback and switching to a different file mid-song can both slow frames. Compare the same route with sound off, with continuous playback and across changes. Include p95, the longest frame and the number of stalls.
-- **Text costs per glyph.** Cache static text in a buffer.
+- **Text costs per glyph, and measuring it costs too**, about 0.4 ms for 10 characters. Cache static text in a buffer, and measure a string once.
 - **Monkey C calls are dear** (a call costs as much as about 30 simple bytecodes), so inline hot paths. A long `switch` costs a method call per case: use an array or dictionary of methods.
 - **`println` costs milliseconds.** Keep it behind the debug-only `DIAGNOSTICS` switch.
 - **A frame has a floor.** Work below it is free, so frame ms alone can hide waste: read the findings.

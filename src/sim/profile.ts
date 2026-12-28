@@ -32,6 +32,8 @@ export interface Cost {
   perChar?: number;
   perByte?: number;
   perItem?: number;
+  perItemSquared?: number;
+  timedToItems?: number;
   perList?: number; // how many of these fill one of the GPU's command lists
   playingFactor?: number;
   source: "watch" | "estimate" | "sdk";
@@ -40,7 +42,7 @@ export interface Cost {
 }
 
 export function formatCost(name: string, c: Cost): string {
-  const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
+  const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perItemSquared ? `+${c.perItemSquared}/item²` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
   return `${name.padEnd(30)} ${String(c.us).padStart(7)} ${extra.padEnd(14)} ${c.source.padEnd(8)} ${c.olderFirmware ? `[firmware ${c.olderFirmware}] ` : ""}${c.note ?? ""}`;
 }
 
@@ -90,6 +92,7 @@ export function costOf(c: Cost, extra?: { vertices?: number; pixels?: number; ro
   if (c.perChar && extra.chars) total += c.perChar * extra.chars;
   if (c.perByte && extra.bytes) total += c.perByte * extra.bytes;
   if (c.perItem && extra.items) total += c.perItem * extra.items;
+  if (c.perItemSquared && extra.items) total += c.perItemSquared * extra.items ** 2;
   return total;
 }
 
@@ -320,13 +323,14 @@ function readScaling(deviceId: string): { source: string; logic?: number; memory
   return entry ? { source: cachedScaling!.source, ...entry } : undefined;
 }
 
+const LOGIC_COSTS = /^(bytecode$|(op|Math|Array|ByteArray|Dictionary|String|StringUtil|Lang|Object|Symbol|Number|Long|Float|Double|Char|Method|Cryptography|FirFilter|IirFilter|ScanCode)\.)/;
+
 function scaleCost(c: Cost, factor: number, source: string): Cost {
-  const r = (n?: number) => (n === undefined ? undefined : Math.round(n * factor * 1000) / 1000);
+  const scaled = Object.fromEntries((["perVertex", "perByte", "perItem", "perItemSquared"] as const).flatMap((part) => (c[part] === undefined ? [] : [[part, Number((c[part] * factor).toPrecision(4))]])));
   return {
     ...c,
     us: Math.round(c.us * factor * 1000) / 1000,
-    ...(c.perVertex !== undefined ? { perVertex: r(c.perVertex) } : {}),
-    ...(c.perByte !== undefined ? { perByte: r(c.perByte) } : {}),
+    ...scaled,
     source: "estimate",
     note: `${c.note ? `${c.note}; ` : ""}scaled ×${factor} from ${source}`,
   };
@@ -590,7 +594,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     if (scale) {
       costsScale = scale;
       for (const [k, c] of Object.entries(costs)) {
-        const isLogic = k === "bytecode" || k.startsWith("op.") || k.startsWith("Math.") || k.startsWith("Array.sort") || k.startsWith("Cryptography.") || k.startsWith("FirFilter.") || k.startsWith("ScanCode.");
+        const isLogic = LOGIC_COSTS.test(k);
         const isMem = k.startsWith("op.alloc");
         const isIo = k.startsWith("Storage.");
         const factor = isMem && scale.memory !== undefined ? scale.memory : isIo && scale.io !== undefined ? scale.io : isLogic && scale.logic !== undefined ? scale.logic : undefined;

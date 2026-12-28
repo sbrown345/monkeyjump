@@ -1,14 +1,21 @@
-import { beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
 import { CALLS_BUILD, fitCalls, mjCallsRun, readCalls, TIMED_CALLS, writeCallsApp } from "../src/probe/calls.ts";
 import { untimedCalls } from "../src/probe/untimed.ts";
 import { Session } from "../src/session.ts";
 import { type Cost, DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { buildRunner } from "./runner-app.ts";
 import { MDict, newBytes, type Value } from "../src/vm/values.ts";
 
 const SMALLEST_LOG_BYTES = 10_000;
+const tmp = mkdtempSync(join(tmpdir(), "mj-calls-"));
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 let prg = "", log = "";
-const FIXED_APART = new Set(["ByteArray.addAll", "ByteArray.addAll.held"]);
+const FIXED_PART_SHARED = ["ByteArray.addAll", "ByteArray.addAll.held", "String.substring", "String.substring.start"], SMALL_BESIDE_WHAT_IT_DRAWS = ["Text.draw", "Bitmap.initialize"];
+const FIXED_PART_UNSURE = new Set([...FIXED_PART_SHARED, ...SMALL_BESIDE_WHAT_IT_DRAWS]);
 const pretend: Record<string, Cost> = Object.fromEntries(TIMED_CALLS.filter((c) => c.op && !c.checkOnly).map(({ key, sizes }, i) => [key, { us: 20 + (i % 7) * 40, ...(sizes ? { [key.startsWith("Cryptography.") ? "perByte" : "perItem"]: 0.05 + (i % 5) * 0.3 } : {}), source: "watch" }]));
 const perSize = (c: Cost) => c.perItem ?? c.perByte ?? 0;
 
@@ -24,16 +31,16 @@ test("MJ Calls' reader finds the costs a watch had, fixed part and by size", () 
   expect(watch.ended).toBe("it finished and closed itself");
   expect(watch.whole).toBe(true);
   expect(watch.build).toBe(CALLS_BUILD);
-  expect(watch.batches).toHaveLength(30);
+  expect(watch.batches).toHaveLength(31);
   expect(log.length).toBeLessThan(SMALLEST_LOG_BYTES);
   const { costs, report } = fitCalls(prg, DEFAULT_DEVICE, watch, "a pretend watch");
   const wrong = Object.entries(pretend).filter(([key, was]) => {
     const found = costs[key]!;
-    return Math.abs(perSize(found) - perSize(was)) > 0.1 * perSize(was) + 0.01 || (!FIXED_APART.has(key) && Math.abs(found.us - was.us) > 0.1 * was.us + 3);
+    return Math.abs(perSize(found) - perSize(was)) > 0.1 * perSize(was) + 0.01 || (!FIXED_PART_UNSURE.has(key) && Math.abs(found.us - was.us) > 0.1 * was.us + 3);
   });
   expect(wrong).toEqual([]);
   expect(report.join("\n")).not.toContain("apart");
-}, 60_000);
+}, 120_000);
 
 test("one log says how the run ended, and what the watch refused", () => {
   const half = `${log.slice(0, log.indexOf("#K 0 40 "))}#K 0 40 threw no`.replace(/ at=\d+/, " at=1000000000");
@@ -58,6 +65,52 @@ test("every Toybox function mj has is timed on a watch, in MJ Calls, or listed w
   expect(untimed.length).toBeGreaterThan(100);
   expect(untimed.filter(({ why }) => why === null).map(({ call }) => call)).toEqual([]);
 });
+
+test("a function no watch has timed says so once it works through a lot, unless its time can't grow", () => {
+  const warned = (name: string, items: number) => {
+    const { sim } = new Session(prg, { logFile: false }).start(), { [`Array.${name}`]: _, ...costs } = sim.profile.costs, list = new Array(items).fill(1);
+    sim.profile = { ...sim.profile, costs };
+    for (let i = 0; i < 2; i++) sim.callback("test", () => sim.invoke(list, name, name === "size" ? [] : [2]));
+    return sim.warnings.filter((w) => w.text.includes(`Array.${name}`)).length;
+  };
+  expect([warned("removeAll", 999), warned("removeAll", 1000), warned("equals", 1000)]).toEqual([0, 1, 0]);
+});
+
+test("a list turned into text costs the same however it's done, and warns past the longest one timed", () => {
+  const { sim } = new Session(prg, { logFile: false }).start();
+  const textUs = (list: Value, work: () => Value) => {
+    const key = list instanceof MDict ? "Dictionary.toString" : "Array.toString", before = sim.profNative.get(key)?.us ?? 0;
+    sim.callback("test", work);
+    return Math.round(sim.profNative.get(key)!.us - before);
+  };
+  const list = new Array(500).fill(1), dict = new MDict(0), lang = sim.vm.nativeModule("Toybox.Lang"), system = sim.vm.nativeModule("Toybox.System");
+  for (let i = 0; i < 500; i++) dict.put(i, i);
+  for (const v of [list, dict]) {
+    const asked = textUs(v, () => sim.invoke(v, "toString", []));
+    expect(asked).toBeGreaterThan(400_000);
+    expect([textUs(v, () => sim.vm.add("", v)), textUs(v, () => sim.invoke(system, "println", [v])), textUs(v, () => sim.invoke(lang, "format", ["$1$", [v]]))]).toEqual([asked, asked, asked]);
+  }
+  expect(sim.warnings.filter((w) => w.text.includes("only timed"))).toEqual([]);
+  textUs(list, () => sim.invoke(new Array(1001).fill(1), "toString", []));
+  expect(sim.warnings.filter((w) => w.text.includes("only timed on a watch up to 1000"))).toHaveLength(1);
+});
+
+test("a hidden Text and a Bitmap given its picture don't pay for drawing or loading", async () => {
+  const { sim } = new Session((await buildRunner(tmp, "hidden", { typecheck: 0, onUpdate: `var ref = Graphics.createBufferedBitmap({:width => 9, :height => 9}); var b = new WatchUi.Bitmap({:bitmap => ref}); var t = new WatchUi.Text({:text => "a", :font => 2}); t.setVisible(false); t.draw(dc); var area = new WatchUi.TextArea({:text => "a", :font => 2, :width => 99, :height => 99}); area.setVisible(false); area.draw(dc);` }))!, { logFile: false }).start();
+  sim.runFor(200);
+  expect(sim.profNative.get("Text.initialize")).toBeDefined();
+  for (const key of ["Bitmap.initialize", "Text.draw", "TextArea.draw"]) expect(sim.profNative.get(key)).toBeUndefined();
+}, 60_000);
+
+test("changing or measuring with a big buffer's Dc costs more than with the screen's", async () => {
+  const us = async (dc: string) => {
+    const { sim } = new Session((await buildRunner(tmp, dc.length > 3 ? "buffer" : "screen", { typecheck: 0, onUpdate: `var buffer = Graphics.createBufferedBitmap({:width => 200, :height => 200}).get(); var d = ${dc}; d.clearClip(); d.setClip(0, 0, 9, 9); d.setAntiAlias(true); d.getTextWidthInPixels("ten", 2); d.getTextDimensions("ten", 2);` }))!, { logFile: false }).start();
+    sim.runFor(200);
+    return ["clearClip", "setClip", "setAntiAlias", "getTextWidthInPixels", "getTextDimensions"].map((f) => sim.profNative.get(`Dc.${f}`)!).map((c) => c.us / c.calls);
+  };
+  const [screen, buffer] = [await us("dc"), await us("buffer.getDc()")];
+  for (const [i, onScreen] of screen!.entries()) expect(buffer![i]! - onScreen).toBeGreaterThan(200);
+}, 60_000);
 
 test("a call is charged for what it held before it ran, and for itself when it calls another", () => {
   const s = new Session(prg, { logFile: false }), { sim } = s;

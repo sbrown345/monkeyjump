@@ -124,6 +124,7 @@ export interface SimHost {
   onScopeWalk(): void;
   onAppModuleGet(): void;
   onStrConcat(length: number): void;
+  onListToText(list: Value[] | Uint8Array | MDict): void;
   chargeOp(op: "op.newArray" | "op.newBytes" | "op.throwCatch", items: number): void;
   onStringEq(where: string): void;
   onWideArith(): void;
@@ -1597,7 +1598,7 @@ export class VM {
 
   add(a: Value, b: Value): Value {
     if (isStr(a) || isStr(b)) {
-      const joined = this.str(a) + this.str(b);
+      const joined = this.strCharged(a) + this.strCharged(b);
       this.host?.onStrConcat?.(joined.length);
       return this.newString(joined);
     }
@@ -1844,6 +1845,11 @@ export class VM {
     const name = this.symName(sym);
     for (let own = c; own; own = own.parent) if (this.host?.apiHas?.(own.path, name) || (own.module && this.host?.apiHas?.(own.module.path, name))) return true;
     return false;
+  }
+
+  strCharged(v: Value): string {
+    if (Array.isArray(v) || v instanceof Uint8Array || v instanceof MDict) this.host?.onListToText?.(v);
+    return this.str(v);
   }
 
   str(v: Value): string {

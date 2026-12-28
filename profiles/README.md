@@ -29,6 +29,7 @@ The simulator reads only the current profiles. The older ones are the same watch
 - `costs`: what each native call or bytecode class takes. `mj profile` prints them all.
   - `us` is microseconds for one call, before the parts that grow with its size.
   - `perPixel`, `perRow`, `perVertex`, `perChar`, `perByte` and `perItem` (a colour of a palette, or an element of a list) are microseconds added for each one. `perPixel` counts the pixels drawn on the destination and stops growing at `maxPixels`.
+  - `perItemSquared` is microseconds added for the square of the number of items, for calls such as `String.join`. `timedToItems` is the longest list it was timed with: past it, mj warns that the cost is a guess.
   - `perList` is how many of these draws fill one of the GPU's command lists.
   - `curve` replaces `perPixel` where the time isn't a straight line: pairs of [pixels, microseconds].
   - `playingFactor` multiplies the cost while music plays.
@@ -39,6 +40,6 @@ The simulator reads only the current profiles. The older ones are the same watch
   - Some costs are negative: they are added to another cost, such as `Dc.fillPolygon.aa` to `Dc.fillPolygon`.
   - `op.*` are bytecode classes. `bytecode` is one average for opcodes without a class: a rough fallback, not the speed of Monkey C.
 - `limits`: bytecodes per callback before the watchdog stops the app, timers, stack slots, heap and graphics pool bytes.
-- `facts`: other behaviour, such as whether the screen keeps its last frame. Three are written by hand from screenshots: `brokenColorDepths` (buffer depths that draw wrongly), `fourBitBuffers: "misread"` (mj draws them as wrongly as the watch does) and `missingLetter: "space"` (the width of a letter a font lacks). `limits.logFileKb` is the size at which the watch starts a new log file.
+- `facts`: other behaviour, such as whether the screen keeps its last frame. Three are written by hand from screenshots: `brokenColorDepths` (buffer depths that draw wrongly), `fourBitBuffers: "misread"` (mj draws them as wrongly as the watch does) and `missingLetter: "space"` (the width of a letter a font lacks). `callsFirmware` is the firmware MJ Calls last ran on, and `sensorBatchMs` how far apart it found the batches of a 1 s sensor listener. `limits.logFileKb` is the size at which the watch starts a new log file.
 - `risky`: the last run of MJ Risk, which finds limits by crossing them.
 - `raw`: the probe's own results that the rest is fitted from. `usPerUnit` is microseconds per pass of that test's loop, the loop itself included.

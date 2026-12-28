@@ -26,7 +26,7 @@ export const TIMED_CALLS: readonly TimedCall[] = [
   { key: "loop", op: "" },
   ...each(["String.toUpper", "String.toLower", "String.toCharArray", "String.toUtf8Array", "String.hashCode", "String.length", "String.toString"], { sizes: TEXT, setup: text }, (f) => `x = s.${f}();`),
   { key: "String.substring", sizes: TEXT, setup: "var s = text(8010);", op: "x = s.substring(5, 5 + n);" },
-  { key: "String.substring.start", sizes: TEXT, setup: "var s = text(8010);", op: "x = s.substring(n, n + 10);", checkOnly: "whether the distance from the start counts" },
+  { key: "String.substring.start", sizes: TEXT, setup: "var s = text(8010);", op: "x = s.substring(n, n + 10);", includes: ["String.substring"] },
   { key: "String.find", sizes: TEXT, setup: text, op: 'x = s.find("zz");' },
   { key: "String.equals", sizes: TEXT, setup: `${text} var q = text(n);`, op: "x = s.equals(q);" },
   { key: "String.compareTo", sizes: TEXT, setup: `${text} var q = text(n);`, op: "x = s.compareTo(q);" },
@@ -168,14 +168,14 @@ export const TIMED_CALLS: readonly TimedCall[] = [
   { key: "BoundingBox.addPoints", sizes: [4, 40, 400], setup: "var o = new Graphics.BoundingBox(); var a = new [n]; for (var i = 0; i < n; i++) { a[i] = [i, i]; }", op: "o.addPoints(a);" },
   { key: "BoundingBox.addPoint", setup: "var o = new Graphics.BoundingBox();", op: "o.addPoint(5, 5);" },
   { key: "Text.initialize", op: 'x = new WatchUi.Text({:text=>"Hello", :color=>Graphics.COLOR_WHITE, :font=>Graphics.FONT_SMALL});' },
-  { key: "Text.draw", setup: 'var o = new WatchUi.Text({:text=>"Hello", :color=>Graphics.COLOR_WHITE, :font=>Graphics.FONT_SMALL});', op: "o.draw(mDc);", checkOnly: "draws, so Dc.drawText is most of it" },
+  { key: "Text.draw", setup: 'var o = new WatchUi.Text({:text=>"Hello", :color=>Graphics.COLOR_WHITE, :font=>Graphics.FONT_SMALL});', op: "o.draw(mDc);" },
   { key: "TextArea.initialize", op: 'x = new WatchUi.TextArea({:text=>"Hello", :color=>Graphics.COLOR_WHITE, :font=>Graphics.FONT_SMALL, :width=>200, :height=>100});' },
-  { key: "TextArea.draw", setup: 'var o = new WatchUi.TextArea({:text=>"The quick brown fox jumps over the lazy dog", :color=>Graphics.COLOR_WHITE, :font=>Graphics.FONT_SMALL, :width=>200, :height=>100});', op: "o.draw(mDc);", checkOnly: "draws, so Dc.drawText is some of it" },
-  { key: "Bitmap.initialize", op: "x = new WatchUi.Bitmap({:rezId=>Rez.Drawables.LauncherIcon});", checkOnly: "loads, so WatchUi.loadResource is most of it" },
+  { key: "TextArea.draw", setup: 'var o = new WatchUi.TextArea({:text=>"The quick brown fox jumps over the lazy dog", :color=>Graphics.COLOR_WHITE, :font=>Graphics.FONT_SMALL, :width=>200, :height=>100});', op: "o.draw(mDc);" },
+  { key: "Bitmap.initialize", op: "x = new WatchUi.Bitmap({:rezId=>Rez.Drawables.LauncherIcon});" },
   { key: "WatchUi.getCurrentView", op: "x = WatchUi.getCurrentView();" },
   { key: "Menu2.initialize", op: 'x = new WatchUi.Menu2({:title=>"Menu"});' },
   { key: "Menu2.addItem", setup: 'var o = new WatchUi.Menu2({:title=>"Menu"}); var i = new WatchUi.MenuItem("One", "two", 1, null);', op: "o.addItem(i);" },
-  { key: "Menu2.findItemById", sizes: [5, 50], setup: 'var o = new WatchUi.Menu2({:title=>"Menu"}); for (var i = 0; i < n; i++) { o.addItem(new WatchUi.MenuItem("One", "two", i, null)); }', op: "x = o.findItemById(n - 1);", checkOnly: "mj can't size a menu yet" },
+  { key: "Menu2.findItemById", sizes: [5, 50], setup: 'var o = new WatchUi.Menu2({:title=>"Menu"}); for (var i = 0; i < n; i++) { o.addItem(new WatchUi.MenuItem("One", "two", i, null)); }', op: "x = o.findItemById(n - 1);" },
   { key: "MenuItem.setLabel", setup: 'var o = new WatchUi.MenuItem("One", "two", 1, null);', op: 'o.setLabel("Two");' },
   { key: "MenuItem.initialize", op: 'x = new WatchUi.MenuItem("One", "two", 1, null);' },
   { key: "Timer.start", setup: "var o = new Timer.Timer();", op: "o.start(method(:never), 60000, false); o.stop();", includes: ["Object.method"] },
@@ -348,17 +348,37 @@ export function readCalls(log: string, crashes: AppCrash[] = []): CallsRun {
 }
 
 const sizeField = (key: string) => (key.startsWith("Cryptography.") ? "perByte" : "perItem");
-const OFF_BY = 0.25;
+const OFF_BY = 0.25, FAR_OFF = 0.5;
 
-function lineThrough(points: { size: number; us: number }[]): { us: number; per: number } {
-  const usable = points.map(({ size, us }) => ({ size, us: Math.max(us, 0.1) }));
-  const miss = (us: number, per: number) => usable.reduce((sum, p) => sum + ((us + per * p.size) / p.us - 1) ** 2, 0);
-  const sum = (f: (p: { size: number; us: number }) => number) => usable.reduce((n, p) => n + f(p), 0);
-  const [w, x, xx, y, xy] = [sum((p) => p.us ** -2), sum((p) => p.size / p.us ** 2), sum((p) => (p.size / p.us) ** 2), sum((p) => 1 / p.us), sum((p) => p.size / p.us)];
-  const det = w * xx - x * x;
-  const lines = [{ us: y / w, per: 0 }, { us: 0, per: xy / xx }];
-  if (det > 0) lines.push({ us: (y * xx - x * xy) / det, per: (w * xy - x * y) / det });
-  return lines.filter((l) => l.us >= 0 && l.per >= 0).sort((a, b) => miss(a.us, a.per) - miss(b.us, b.per))[0]!;
+interface Point { size: number; us: number; whole: number }
+const missed = (curve: readonly number[], points: readonly Point[]) => points.map(({ size, us, whole }) => (curve.reduce((sum, c, power) => sum + c * size ** power, 0) - us) / whole);
+const badness = (curve: readonly number[], points: readonly Point[]) => missed(curve, points).reduce((sum, off) => sum + off * off, 0);
+
+function solve(powers: readonly number[], points: readonly Point[]): number[] | null {
+  const rows = powers.map((p) => [...powers.map((q) => points.reduce((sum, { size, whole }) => sum + size ** (p + q) / whole ** 2, 0)), points.reduce((sum, { size, us, whole }) => sum + (us * size ** p) / whole ** 2, 0)]);
+  for (let i = 0; i < rows.length; i++) {
+    const pivot = rows[i]![i]!;
+    if (!(Math.abs(pivot) > 0)) return null;
+    for (let k = 0; k < rows.length; k++) {
+      if (k === i) continue;
+      const by = rows[k]![i]! / pivot;
+      rows[k] = rows[k]!.map((x, col) => x - by * rows[i]![col]!);
+    }
+  }
+  const curve = [0, 0, 0];
+  powers.forEach((p, i) => { curve[p] = rows[i]!.at(-1)! / rows[i]![i]!; });
+  return curve.every((x) => x >= 0) ? curve : null;
+}
+
+function curveThrough(points: readonly Point[]): number[] {
+  const best = (choices: number[][]) => choices.flatMap((powers) => {
+    const curve = solve(powers, points);
+    return curve ? [curve] : [];
+  }).sort((a, b) => badness(a, points) - badness(b, points))[0] ?? [0, 0, 0];
+  const line = best([[0, 1], [0], [1]]);
+  const bends = points.length > 2 && missed(line, points).some((off) => Math.abs(off) > FAR_OFF);
+  const curve = bends ? best([[0, 1, 2], [1, 2], [0, 2], [2]]) : line;
+  return badness(curve, points) < badness(line, points) ? curve : line;
 }
 
 export function fitCalls(prg: string, device: string, watch: CallsRun, note: string): { costs: Record<string, Cost>; report: string[] } {
@@ -369,11 +389,17 @@ export function fitCalls(prg: string, device: string, watch: CallsRun, note: str
     for (const call of calls) {
       const points = ROWS.flatMap((r, row) => {
         const us = watch.usPerCall(row) - watch.usPerCall(loop) - (mj.usPerCall(row) - mj.usPerCall(loop));
-        return r.call === call && !Number.isNaN(us) ? [{ size: r.size, us }] : [];
+        return r.call === call && !Number.isNaN(us) ? [{ size: call.sizes ? r.size : 0, us, whole: watch.usPerCall(row) }] : [];
       });
       if (!points.length) continue;
-      const { us, per } = call.sizes ? lineThrough(points) : { us: Math.max(0, points[0]!.us), per: 0 };
-      costs[call.key] = { us: Math.round(us * 100) / 100, ...(per > 0 ? { [sizeField(call.key)]: Number(per.toPrecision(4)) } : {}), source: "watch", note: `${call.sizes ? `${points.map((p) => p.size).join(", ")} items; ` : ""}${note}` };
+      const [us, each, squared] = (call.sizes ? curveThrough(points) : [Math.max(0, points[0]!.us), 0, 0]) as [number, number, number];
+      costs[call.key] = {
+        us: Math.round(us * 100) / 100,
+        ...(each > 0 ? { [sizeField(call.key)]: Number(each.toPrecision(4)) } : {}),
+        ...(squared > 0 ? { perItemSquared: Number(squared.toPrecision(4)), timedToItems: Math.max(...points.map((p) => p.size)) } : {}),
+        source: "watch",
+        note: `${call.sizes ? `${points.map((p) => p.size).join(", ")} items; ` : ""}${note}`,
+      };
     }
   };
   for (let left = priced; left.length; ) {

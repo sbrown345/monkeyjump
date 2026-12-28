@@ -83,12 +83,12 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
   vm.defFns(Sys, {
     println: (vm, _self, a) => {
       sim.charge("System.println", sim.cost("System.println"));
-      sim.print(vm.str(A(a, 0)));
+      sim.print(vm.strCharged(A(a, 0)));
       return null;
     },
     print: (vm, _self, a) => {
       sim.charge("System.println", sim.cost("System.println"));
-      sim.print(vm.str(A(a, 0)), false);
+      sim.print(vm.strCharged(A(a, 0)), false);
       return null;
     },
     getTimer: () => {
@@ -572,7 +572,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       if (period === 0) {
         if (!sim.profile.facts?.listenerPeriod0Delivers) {
           sim.warn("sensor", "registerSensorDataListener :period 0 is accepted but never calls back (Garmin simulator)");
-          sim.sensor.listener = { cb: A(a, 0), period: 0, rate: 25, since: 0, next: Number.MAX_SAFE_INTEGER };
+          sim.sensor.listener = { cb: A(a, 0), period: 0, seconds: 0, rate: 25, since: 0, next: Number.MAX_SAFE_INTEGER };
           return null;
         }
         // Measured on the watch: period 0 delivers like period 1. Garmin's
@@ -600,10 +600,10 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       }
       const hbi = get("heartBeatIntervals");
       const heartBeatIntervals = hbi instanceof MDict && hbi.get(vm.sym(vm.idOf("enabled"))) === true;
-      const p = Math.max(1, period), since = sim.now();
+      const p = Math.max(1, period), batchUs = p * 1000 * Number(sim.profile.facts?.sensorBatchMs ?? 1000), since = sim.now();
       const nothingAsked = !accelAsked && !rates.gyroRate && !rates.magRate && !heartBeatIntervals;
       if (nothingAsked) sim.warn("sensor", "registerSensorDataListener enables no sensor, so it never calls back (measured on the watch): add :accelerometer => {:enabled => true, :sampleRate => 25}");
-      sim.sensor.listener = { cb: A(a, 0), period: p * 1e6, rate, ...rates, timestamps, noAccel: !accelAsked && (!!rates.gyroRate || !!rates.magRate), since, next: nothingAsked ? Number.MAX_SAFE_INTEGER : since + p * 1e6, heartBeatIntervals };
+      sim.sensor.listener = { cb: A(a, 0), period: batchUs, seconds: p, rate, ...rates, timestamps, noAccel: !accelAsked && (!!rates.gyroRate || !!rates.magRate), since, next: nothingAsked ? Number.MAX_SAFE_INTEGER : since + batchUs, heartBeatIntervals };
       return null;
     },
     unregisterSensorDataListener: () => {

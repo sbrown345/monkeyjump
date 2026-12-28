@@ -34,7 +34,8 @@ import { installBackground } from "../toybox/background.ts";
 import { MAX_BORN, McThrow, OP_COUNT, OP_NAMES, thrownAt, toNum, VM, VmError, type CodeProfile, type SimHost } from "../vm/vm.ts";
 import { handleTableBytes, METHOD_BYTES, newObjectBytes, objectBytes, ownBytes, systemBytes, variablesBytes } from "./heap.ts";
 import { isFn, isStr, MClass, MMethod, MModule, MObj, MSym, newBytes, newStr, StoredObject, type Fn, type Value } from "../vm/values.ts";
-import { costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, type Profile } from "./profile.ts";
+import { isPlainCall } from "./plain-calls.ts";
+import { type Cost, costMeasured, costOf, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
 import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
 import { DecodedImages, type FullPool } from "./pool.ts";
@@ -287,7 +288,7 @@ export class Simulator implements SimHost {
     mag: [{ atUs: 0, xyz: [0, 0, 0] }] as Reading[],
     heading: 0,
     replay: null as MotionSample[] | null,
-    listener: null as null | { cb: Value; period: number; rate: number; since: number; next: number; gyroRate?: number; magRate?: number; noAccel?: boolean; timestamps?: MotionSensor[]; heartBeatIntervals?: boolean },
+    listener: null as null | { cb: Value; period: number; seconds: number; rate: number; since: number; next: number; gyroRate?: number; magRate?: number; noAccel?: boolean; timestamps?: MotionSensor[]; heartBeatIntervals?: boolean },
     enabled: [] as number[],
   };
   audio = { playing: null as null | { id: number; startedAt: number; lenUs: number; fromMs: number; clip?: object; opus?: boolean }, paused: null as null | { id: number; atMs: number; clip?: object }, handler: null as Value, quietSinceUs: null as number | null };
@@ -623,6 +624,7 @@ export class Simulator implements SimHost {
     const c = this.profile.costs[name];
     if (!c) return 0;
     this.frameTrace?.priced(name);
+    this.checkTimedTo(name, c, extra.items ?? 0);
     return costOf(c, extra);
   }
 
@@ -652,7 +654,9 @@ export class Simulator implements SimHost {
       const costs = this.profile.costs;
       const own = key ? costs[key] ?? (ownerKey ? costs[ownerKey] : undefined) : undefined;
       if (own) {
-        this.charge(key, Math.max(0, own.perItem ? costOf(own, { items: itemsWorked(key, held, args, result) }) : own.us));
+        const items = own.perItem || own.perItemSquared ? itemsWorked(key, held, args, result) : 0;
+        this.checkTimedTo(key, own, items);
+        this.charge(key, Math.max(0, costOf(own, { items })));
         if (this.frameTrace) this.frameTrace.priced(costs[key] ? key : ownerKey);
       } else if (fn.isPrim ?? isPrimNative(fn)) {
         // A method on a Number, Float, Char... (abs, toNumber, equals): its
@@ -663,7 +667,7 @@ export class Simulator implements SimHost {
           this.charge("nativeCall", c.us);
           this.frameTrace?.priced("nativeCall");
         }
-        if (this.cbActive && !this.warnedUntimed.has(key)) this.checkUntimed(key, itemsWorked(key, held, args, result));
+        if (this.cbActive && !this.warnedUntimed.has(key) && !isPlainCall(key)) this.checkUntimed(key, itemsWorked(key, held, args, result));
       }
     }
     if (this.frameTrace?.active) this.frameTrace.nativeLeave(fn.costKey ?? fn.name, this.now());
@@ -673,6 +677,11 @@ export class Simulator implements SimHost {
     if (items < MANY_ITEMS) return;
     this.warnedUntimed.add(call);
     this.warn("untimed", `${call} at ${this.vm.where()} worked through ${items} items, but mj has no time for it from a watch and charged only a plain call. The watch can take much longer: time it there before you rely on this frame or callback time.`);
+  }
+  private checkTimedTo(call: string, cost: Cost, items: number) {
+    if (!this.cbActive || !cost.timedToItems || items <= cost.timedToItems || this.warnedUntimed.has(call)) return;
+    this.warnedUntimed.add(call);
+    this.warn("untimed", `${call} at ${this.vm.where()} worked through ${items} items, but was only timed on a watch up to ${cost.timedToItems}. mj charged ${(costOf(cost, { items }) / 1000).toFixed(0)} ms by the square of the length, which is a guess that far out. Work on shorter pieces.`);
   }
   callArgs = 0;
   wideArith = 0;
@@ -706,6 +715,12 @@ export class Simulator implements SimHost {
     this.strConcats++;
     const us = this.cost("op.strConcat", { items: length });
     if (us > 0) this.charge("op.strConcat", us);
+  }
+  onListToText(list: Value[] | Uint8Array | MDict) {
+    const [call, items] = Array.isArray(list) ? ["Array.toString", list.length] : list instanceof MDict ? ["Dictionary.toString", list.size] : ["ByteArray.toString", list.length];
+    const charged = this.nativeCharged;
+    if (this.hasCost(call)) this.charge(call, this.cost(call, { items }));
+    this.nativeCharged = charged;
   }
   chargeOp(op: string, items: number) {
     const us = this.cost(op, { items });
@@ -2204,7 +2219,7 @@ export class Simulator implements SimHost {
   private deliverSensorBatch() {
     const l = this.sensor.listener!, t0 = l.next - l.period;
     l.next += l.period;
-    const n = Math.max(1, Math.round((l.rate * l.period) / 1e6));
+    const n = Math.max(1, Math.round(l.rate * l.seconds));
     const xs: Value[] = [], ys: Value[] = [], zs: Value[] = [];
     for (let i = 0; i < n; i++) {
       const a = this.accelAt(t0 + (i * l.period) / n);
@@ -2226,7 +2241,7 @@ export class Simulator implements SimHost {
       stamp(acc, "accelerometer", n);
       const sampled = (sensor: "gyroscope" | "magnetometer", cls: string, readings: Reading[], rate: number | undefined, value: (x: number) => Value): Value => {
         if (!rate) return null;
-        const o = vm.newObject(vm.nativeClass(`Toybox.Sensor.${cls}`)), count = Math.max(1, Math.round((rate * l.period) / 1e6));
+        const o = vm.newObject(vm.nativeClass(`Toybox.Sensor.${cls}`)), count = Math.max(1, Math.round(rate * l.seconds));
         const taken = Array.from({ length: count }, (_, i) => readingAt(readings, t0 + (i * l.period) / count));
         ["x", "y", "z"].forEach((axis, i) => vm.setMember(o, vm.idOf(axis), taken.map((xyz) => value(xyz[i]!))));
         stamp(o, sensor, count);
@@ -2839,7 +2854,7 @@ export function isPrimNative(fn: Fn): boolean {
   return !!fn.owner && PRIM_OWNERS.has(fn.owner.name.split(".").pop()!);
 }
 
-const SIZED_BY_RESULT = new Set(["String.substring", "ByteArray.slice"]);
+const SIZED_BY_RESULT = new Set(["ByteArray.slice"]);
 const SIZED_BY_ARGUMENT = new Set(["String.join"]);
 const HOLDS_NO_ITEMS = -1;
 const itemsHeld = (v: Value) => (typeof v === "string" || v instanceof String || v instanceof Uint8Array || Array.isArray(v) ? v.length : v instanceof MDict ? v.size : HOLDS_NO_ITEMS);

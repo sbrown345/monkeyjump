@@ -1,44 +1,10 @@
 import type { Cost } from "../sim/profile.ts";
 import type { VM } from "../vm/vm.ts";
 import { isFn } from "../vm/values.ts";
+import { isPlainCall } from "../sim/plain-calls.ts";
 import { TIMED_CALLS } from "./calls.ts";
 
 const PLAIN = "looks like it only reads or sets a field; charged as a plain call";
-const PLAIN_CALLS: Record<string, string> = {
-  ActionMenuItem: "getId getLabel",
-  Array: "equals",
-  BitmapReference: "get getHeight getWidth",
-  BitmapResource: "getHeight getWidth",
-  BitmapTexture: "setOffset",
-  BoundingBox: "addBoundingBox addCircle addEllipse addRectangle expand includesPoint normalize reset valid",
-  BufferedBitmap: "getHeight getPalette getWidth isCached",
-  BufferedBitmapReference: "getHeight getWidth",
-  CheckboxMenuItem: "getId getLabel getSubLabel isChecked setChecked setLabel setSubLabel",
-  ClickEvent: "getCoordinates getType",
-  Dc: "getHeight",
-  Dictionary: "isEmpty",
-  DragEvent: "getCoordinates getType",
-  Duration: "add compare divide greaterThan lessThan subtract value",
-  FlickEvent: "getDirection",
-  FontReference: "get",
-  Graphics: "getFontDescent",
-  IconMenuItem: "getIcon getId getLabel getSubLabel setIcon setLabel setSubLabel",
-  Id: "equals getType",
-  KeyEvent: "getKey getType",
-  LocalMoment: "add compare getDaylightSavingsTimeOffset getOffset getTimeZoneOffset greaterThan isDaylightSavingsTime lessThan subtract toMoment value",
-  MenuItem: "getIcon getId getLabel getSubLabel setIcon setSubLabel",
-  Method: "toString",
-  Moment: "greaterThan lessThan",
-  SelectableEvent: "getInstance getPreviousState",
-  SensorHistoryIterator: "getNewestSampleTime getOldestSampleTime",
-  SwipeEvent: "getDirection",
-  Symbol: "equals hashCode toNumber",
-  Text: "setBackgroundColor setColor setFont setJustification setText",
-  Time: "getCurrentTime",
-  Timer: "stop",
-  ToggleMenuItem: "getId getLabel getSubLabel isEnabled setEnabled setLabel setSubLabel",
-  WeakReference: "equals stillAlive",
-};
 const OVERRIDDEN = "the app writes this one: Toybox's own does nothing";
 const OUTSIDE = "starts work on a radio, the phone or the watch's own screens, where a loop can't time it";
 const RARE = "called once or on a press, never every frame";
@@ -73,8 +39,7 @@ const isTimed = (call: string, costs: Record<string, Cost>) => {
 };
 
 const whyUntimed = (call: string) => {
-  const [owner, name] = call.split(".") as [string, string];
-  return PLAIN_CALLS[owner]?.split(" ").includes(name) ? PLAIN : UNTIMED.find(([calls]) => calls.test(call))?.[1] ?? null;
+  return isPlainCall(call) ? PLAIN : UNTIMED.find(([calls]) => calls.test(call))?.[1] ?? null;
 };
 
 export function nativeCalls(vm: VM): string[] {

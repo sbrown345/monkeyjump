@@ -43,7 +43,7 @@ test("timestamps come when asked for, and readings last through a relaunch and a
   const times = JSON.parse(heard(session, "times")[0]!.slice(6)) as number[];
   expect(times).toHaveLength(4);
   expect(times[0]).toBe(0);
-  expect(times.slice(1).map((t, i) => t - times[i]!)).toEqual([250, 250, 250]);
+  for (const [i, t] of times.entries()) expect(Math.abs(t - (i * Number(session.sim.profile.facts?.sensorBatchMs)) / 4)).toBeLessThanOrEqual(1);
   const again = new Session(prg, { logFile: false });
   again.restore(session.checkpoint());
   expect(heard(again, "acc")).toEqual(heard(session, "acc"));

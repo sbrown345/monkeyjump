@@ -213,7 +213,7 @@ export function installLang(vm: VM) {
   const str = vm.nativeClass(L + "String");
   vm.defFns(str, {
     length: (_vm, self) => [...(self as string)].length,
-    substring: (_vm, self, a) => {
+    substring: (vm, self, a) => {
       // As Garmin's: negative indices count from the end, out-of-range ones
       // are clamped, and reversed bounds are swapped ("hello".substring(3, 1)
       // is "el").
@@ -225,6 +225,8 @@ export function installLang(vm: VM) {
         return Math.max(0, Math.min(n, i < 0 ? n + i : i));
       };
       const s = ix(arg(a, 0), 0), e = ix(arg(a, 1), n);
+      chargeItems(vm, "String.substring", Math.abs(e - s));
+      chargeItems(vm, "String.substring.start", Math.min(s, e));
       return chars.slice(Math.min(s, e), Math.max(s, e)).join("");
     },
     find: (vm, self, a) => {
@@ -481,7 +483,7 @@ export function installLang(vm: VM) {
       if (!end || !/^\d*$/.test(n)) throw new VmError("Invalid Value", `"${placeholder}" in the format "${fmt}" is no placeholder: write $1$, or $$ for a $`);
       if (n === "") return "$";
       if (Number(n) > vals.length) throw new VmError("Array Out Of Bounds Error", `${placeholder} with ${vals.length} values`);
-      return vm.str(vals[Number(n) - 1] ?? null);
+      return vm.strCharged(vals[Number(n) - 1] ?? null);
     });
   }
 }

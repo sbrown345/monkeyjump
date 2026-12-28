@@ -619,6 +619,7 @@ export const EXPERIMENTS: Experiment[] = [
     title: `MJ Calls, MJ Probe's second part: times ${TIMED_CALLS.filter((c) => c.op).length} Toybox functions by size, so mj charges each its own cost`,
     minutes: 3,
     watchInstructions: "Open MJ Calls. After about 3 minutes it closes by itself: plug the watch back in.",
+    measuredIn: "2026-12-28",
     build: (device) => buildDemo(device, writeCallsApp(device), "MJCalls"),
     async read(device, offline) {
       await pullLog(CALLS_LOG, LOG_DIR, offline);
@@ -637,6 +638,8 @@ export const EXPERIMENTS: Experiment[] = [
       const fit = fitCalls(prg, device, watch, `MJ Calls ${watch.ranOn}, firmware ${watch.firmware}`);
       Object.assign(profile.costs, fit.costs);
       (profile.facts ??= {}).callsFirmware = watch.firmware;
+      const apart = watch.batches.length > 1 ? (watch.batches.at(-1)! - watch.batches[0]!) / (watch.batches.length - 1) : null;
+      if (apart) profile.facts.sensorBatchMs = Math.round(apart * 10) / 10;
       writeFileSync(path, JSON.stringify(profile, null, 2));
       return [head, `${Object.keys(fit.costs).length} costs written to ${path}`, ...fit.report].join("\n");
     },

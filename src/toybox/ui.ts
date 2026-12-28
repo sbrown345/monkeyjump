@@ -295,7 +295,11 @@ export function installUi(vm: VM, sim: Simulator) {
       items.splice(idx, 1);
       return true;
     },
-    findItemById: (vm, self, a) => (self as MObj).nat.items.findIndex((it: MObj) => sameId(vm, it.nat.id, A(a, 0))),
+    findItemById: (vm, self, a) => {
+      const at = (self as MObj).nat.items.findIndex((it: MObj) => sameId(vm, it.nat.id, A(a, 0)));
+      chargeItems(vm, "Menu2.findItemById", at < 0 ? (self as MObj).nat.items.length : at + 1);
+      return at;
+    },
     setFocus: (_vm, self, a) => {
       const f = A(a, 0);
       (self as MObj).nat.focus = f === null ? 0 : toNum(f);
@@ -552,6 +556,7 @@ export function installUi(vm: VM, sim: Simulator) {
       const o = A(a, 0);
       initDrawable(self as MObj, o);
       const rez = optOf(o, "rezId");
+      chargeItems(vm, rez !== null ? "Bitmap.initialize" : "nativeCall", 0);
       const bmp = rez !== null ? loadResource(vm, sim, rez) : optOf(o, "bitmap");
       (self as MObj).nat = { bmp };
       const c = bmp instanceof MObj ? bmp.nat?.canvas : null;
@@ -601,7 +606,9 @@ export function installUi(vm: VM, sim: Simulator) {
     },
     draw: (vm, self, a) => {
       const o = self as MObj, n = o.nat;
-      if (getField(o, "isVisible") === false) return null;
+      const hidden = getField(o, "isVisible") === false;
+      chargeItems(vm, hidden ? "nativeCall" : "Text.draw", 0);
+      if (hidden) return null;
       const st = (A(a, 0) as MObj).nat as DcState;
       const col = argb(n.color ?? 0xffffff) ?? 0xffffffff;
       const [width, height] = textDimensions(sim, textOf(n.text), n.font ?? 2);
@@ -638,7 +645,9 @@ export function installUi(vm: VM, sim: Simulator) {
     },
     draw: (vm, self, a) => {
       const o = self as MObj, n = o.nat;
-      if (getField(o, "isVisible") === false) return null;
+      const hidden = getField(o, "isVisible") === false;
+      chargeItems(vm, hidden ? "nativeCall" : "TextArea.draw", 0);
+      if (hidden) return null;
       const st = (A(a, 0) as MObj).nat as DcState;
       const x = toNum(getField(o, "locX") ?? 0), y = toNum(getField(o, "locY") ?? 0);
       const w = toNum(getField(o, "width") ?? sim.profile.width), h = toNum(getField(o, "height") ?? sim.profile.height);

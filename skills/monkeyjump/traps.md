@@ -23,6 +23,7 @@ Mistakes that compile and then stop the app, or do something Garmin's docs don't
 
 - **Garmin's compiler counts an `enum` wrongly after a computed value.** In `enum { A = SIX * 4, B }`, `B` is 0. Give `B` its own value. `mj build` warns.
 - **Memory an app's values take**, rounded up to 8 bytes: an `Array` 23 + 5 per slot, a `ByteArray` 23 + 1 per byte, a `String` 17 + its UTF-8 bytes, a `Dictionary` 34 + 18 per place, a `Long` or `Double` 24. Use a `ByteArray` for big tables of small numbers.
+- **`String.join` and `toString()` of a long list take seconds.** 1,000 strings join in 1.8 s and 100 in 21 ms, because the time grows with the square of the length. Printing a 1,000-entry dictionary takes 3.7 s, and mj charges a debug `println` of one the same, though that wasn't timed. Join short lists.
 - **`Weather.getSunrise` and `Weather.getSunset` go by the UTC day.** 00:01 and 23:59 UTC give the same sunrise. For a place far from UTC, pass a `Moment` near local noon.
 
 ## Recipes people search for

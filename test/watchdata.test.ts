@@ -92,7 +92,11 @@ test("accelerometer batches carry on from each other after a callback longer tha
   const batches = s.sim.log.map((l) => l.text.split(" ").map(Number)), first = batches[0]![0]!;
   expect(s.sim.log[1]!.ms - s.sim.log[0]!.ms).toBeGreaterThan(1200);
   expect(batches.length).toBeGreaterThan(3);
-  expect(batches).toEqual(batches.map((_, i) => [first + i * 1000, first + i * 1000 + 960]));
+  const batchMs = Number(s.sim.profile.facts?.sensorBatchMs);
+  for (const [i, [from, to]] of batches.entries()) {
+    expect(Math.abs(from! - (first + i * batchMs))).toBeLessThanOrEqual(1);
+    expect(Math.abs(to! - (first + (i + 24 / 25) * batchMs))).toBeLessThanOrEqual(2);
+  }
 });
 
 test("a tilt after a long callback leaves the batch still due as it was", () => {

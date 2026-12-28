@@ -108,12 +108,6 @@ test.each([
   expect((await run(source)).crash).toContain("Out Of Memory");
 }, 60_000);
 
-test("a function no watch has timed says so once it works through a lot", async () => {
-  const warned = async (items: number) => (await run(`var a = new [${items}]; a.removeAll(1); a.removeAll(2);`)).warnings.filter((w) => w.includes("Array.removeAll"));
-  expect(await warned(999)).toEqual([]);
-  expect(await warned(1000)).toHaveLength(1);
-}, 60_000);
-
 const LIST = "function list(n, x) { var a = new [n]; for (var i = 0; i < n; i++) { a[i] = x instanceof String ? x + (i + 1000) : x; } return a; }\n";
 test.each([
   ["new [32754]b", "new [32755]b"],
