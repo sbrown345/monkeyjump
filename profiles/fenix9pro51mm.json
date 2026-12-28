@@ -6763,6 +6763,30 @@
       "source": "watch",
       "note": "per element the list already holds: it is copied to make room (MJ Palettes 2026-12-27, two runs)"
     },
+    "Array.add": {
+      "us": 12.8,
+      "perItem": 0.085,
+      "source": "watch",
+      "note": "per element the list already holds, as Array.addAll.held: 256 adds onto an empty list 11.5 ms (MJ Palettes 2026-12-28, firmware 8.26)"
+    },
+    "Dc.drawBitmap.copy": {
+      "us": 350,
+      "perByte": 0.0051,
+      "source": "watch",
+      "note": "a buffer drawn into a buffer without a palette, per byte read and written: 4 mixes of 8, 16 and 32 bits at 32x32 to 466x466 (MJ Palettes 2026-12-28, firmware 8.26)"
+    },
+    "Dc.drawBitmap.toPalette": {
+      "us": 1350,
+      "perPixel": 0.1344,
+      "source": "watch",
+      "note": "a picture with a 256-colour palette drawn into a buffer with one: 32x32 1.75 ms, 233x233 9.15 ms, 466x466 30.75 ms (MJ Palettes 2026-12-28, firmware 8.26); shorter palettes not timed"
+    },
+    "Dc.clear.byBytes": {
+      "us": 0,
+      "curve": [[2048, 5], [4096, 15], [8192, 55], [32768, 370], [108578, 1150], [217156, 1840], [434312, 3150]],
+      "source": "watch",
+      "note": "clearing a buffer, by its bytes and not its pixels: 16-bit 32x32 to 466x466 (MJ Palettes 2026-12-28, firmware 8.26), agrees with MJ Probe's 32-bit 96x96 and 233x233"
+    },
     "Array.reverse": {
       "us": 9.22,
       "perItem": 0.508,

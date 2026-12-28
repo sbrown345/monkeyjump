@@ -1622,6 +1622,15 @@ describe("textures, palettes and the Dc's settings", () => {
     expect(sliced(256) - sliced(16)).toBeCloseTo(240 * sim.profile.costs["Array.slice"]!.perItem!, 0);
   });
 
+  test("copying a picture into a buffer costs by its size, and most into a palette", () => {
+    const spent = sim as unknown as { cbNative: number };
+    const took = (run: () => void) => { const before = spent.cbNative; run(); return spent.cbNative - before; };
+    const colours = Array.from({ length: 256 }, (_, i) => i * 0x010101);
+    const copy = (side: number, palette: number[] | null) => { const from = buffer(side, side, palette), into = dcOf(buffer(side, side, palette)); return took(() => sim.invoke(into, "drawBitmap", [0, 0, from])) / 1000; };
+    const watchMs = [[64, null, 0.73], [233, null, 2.95], [466, null, 9.75], [233, colours, 9.15], [466, colours, 30.75]] as const;
+    for (const [side, palette, ms] of watchMs) expect(Math.abs(copy(side, palette && [...palette]) / ms - 1)).toBeLessThan(0.12);
+  });
+
   test("a paletted buffer keeps the picture under a palette of one colour, except where it is drawn on", () => {
     const greys = [0x000000, 0x555555, 0xaaaaaa, 0xffffff], colours = [0x000000, red, green, blue];
     const faded = (drawOver: (into: Value) => void) => {

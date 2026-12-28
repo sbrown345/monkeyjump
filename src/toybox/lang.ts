@@ -274,6 +274,7 @@ export function installLang(vm: VM) {
     add: (vm, self, a) => {
       const s = self as Value[];
       vm.host?.onAlloc?.(arrayBytes(s.length + 1), arrayBytes(s.length));
+      chargeItems(vm, "Array.add", s.length);
       s.push(arg(a, 0));
       return self;
     },

@@ -37,6 +37,7 @@ export function parting(file: string, seed: number): string | null {
   watch.open();
   watch.act({ do: "wait", seconds: 2 });
   const both = (what: Do, step: string) => { did.push(step); const was = sim.now(), ours = watch.state.ms; session.run(`${step}; wait 2700ms`); watch.act(what); watch.act({ do: "wait", seconds: Math.max(0, (sim.now() - was) / 1e6 - (watch.state.ms - ours) / 1000) }); };
+  let lookedAgain = false;
   for (let i = 0; i <= PRESSES; i++) {
     const { state } = watch, dialog = state.dialogs.at(-1);
     if (sim.crash) return `${file}: ${sim.crash.detail} after ${did.join("; ")}`;
@@ -52,6 +53,15 @@ export function parting(file: string, seed: number): string | null {
     const { frame, toast } = state, letters = frame.areas.some((a) => a.label === "q"), keys = letters ? frame.areas.map((a) => a.label) : [];
     const ours = [...frame.texts, ...keys, ...(toast ? [toast.words] : [])].map((t) => digits(plain(t))).filter(Boolean);
     const extra = covers(ours, theirs), missing = covers(theirs, ours.filter((t) => t !== digits(plain(toast?.words ?? ""))));
+    // An app with a clock may be changing its words just as the two are compared.
+    if ((extra !== undefined || missing !== undefined) && clocked && !lookedAgain) {
+      lookedAgain = true;
+      session.run("wait 300ms");
+      watch.act({ do: "wait", seconds: 0.3 });
+      i--;
+      continue;
+    }
+    lookedAgain = false;
     if (extra !== undefined || missing !== undefined) return `${file}: mj shows ${JSON.stringify(theirs)}, and the pretend watch ${JSON.stringify(ours)}, after ${did.join("; ")}`;
     const places: { x: number; y: number }[] = frame.areas.map((a) => ({ x: Math.round((a.x + a.right) / 2), y: Math.round((a.y + a.bottom) / 2) })), { board } = frame;
     if (board) for (let c = 0; c < board.count; c++) places.push({ x: Math.round(board.left + (c % board.columns + 0.5) * board.size), y: Math.round(board.top + (Math.floor(c / board.columns) + 0.5) * board.size) });

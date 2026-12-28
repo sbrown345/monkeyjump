@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Canvas } from "../src/gfx/canvas.ts";
 import { clippedArea, Gpu } from "../src/sim/gpu.ts";
 
 test("the GPU starts on a list when it is full or the frame ends, and draws while the app goes on", () => {
@@ -27,4 +28,15 @@ test("clippedArea measures a turned image's part inside the clip", () => {
   expect(clippedArea([[5, -5], [15, 5], [5, 15], [-5, 5]], clip)).toBeCloseTo(100, 9);
   expect(clippedArea([[5, 0], [10, 5], [5, 10], [0, 5]], clip)).toBeCloseTo(50, 9);
   expect(clippedArea([[20, 20], [30, 20], [30, 30], [20, 30]], clip)).toBe(0);
+});
+
+test("changing a picture waits for the draws that read it, and changing another one doesn't", () => {
+  const gpu = new Gpu(), shown = new Canvas(8, 8, true), other = new Canvas(8, 8, true);
+  gpu.begin(1000);
+  gpu.record(0, { us: 500, share: 0.1 });
+  gpu.reads(shown);
+  expect(gpu.waitToChange(100, other)).toBe(0);
+  expect(gpu.waitToChange(100, shown)).toBe(1500);
+  expect(gpu.waitToChange(1600, shown)).toBe(0);
+  expect(gpu.finish(2000)).toBe(0);
 });

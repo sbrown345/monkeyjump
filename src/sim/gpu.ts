@@ -1,3 +1,4 @@
+import type { Canvas } from "../gfx/canvas.ts";
 import { costOf, type Cost } from "./profile.ts";
 
 // The watch records draws to the screen into command lists. The GPU draws a list once it is full or onUpdate has
@@ -72,8 +73,10 @@ export class Gpu {
   private listUs = 0;
   private listShare = 0;
   private finishing: number[] = [];
+  private reading = new Set<Canvas>();
 
   begin(us: number) {
+    this.reading.clear();
     this.frameUs = us;
     this.listUs = us;
     this.listShare = 0;
@@ -87,6 +90,17 @@ export class Gpu {
     this.listUs += us;
     this.listShare += share;
     return waited;
+  }
+
+  reads(picture: Canvas) {
+    this.reading.add(picture);
+  }
+
+  // Changing a picture that recorded draws still read makes the watch draw them first. Returns how long the app waits, in µs.
+  waitToChange(nowUs: number, picture: Canvas): number {
+    if (!this.reading.has(picture)) return 0;
+    this.reading.clear();
+    return Math.max(0, this.finish(nowUs));
   }
 
   // Returns how long after nowUs the GPU finishes everything recorded.

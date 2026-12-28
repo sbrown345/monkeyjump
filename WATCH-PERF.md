@@ -155,6 +155,23 @@ Big polygons are cheaper with it, circles dearer, and lines about the same. Don'
 | `drawScaledBitmap`, 1×64 buffer to 466×466 | 1,107 |
 <!-- end generated -->
 
+### Drawing into buffers
+
+Copying one buffer into another of the same size with `drawBitmap`, in ms on the watch (MJ Palettes, 28 December 2026, firmware 8.26, 8 to 40 copies a row), with mj in brackets:
+
+| From → into | 64×64 | 233×233 | 466×466 |
+| --- | ---: | ---: | ---: |
+| 16-bit → 16-bit | 0.57 (0.60) | 1.95 (1.90) | 5.25 (5.25) |
+| 32-bit → 32-bit | 0.73 (0.68) | 2.95 (3.05) | 9.75 (9.75) |
+| 256-colour palette → 16-bit | 0.62 (0.62) | 1.70 (1.75) | 4.25 (4.50) |
+| 256-colour palette → 32-bit | 0.68 (0.65) | 2.20 (2.30) | 6.00 (6.75) |
+| 256-colour palette → same palette | 2.12 (2.05) | 9.15 (9.00) | 30.75 (31.25) |
+| `clear()` of a 16-bit buffer | 0.15 (0.17) | 1.25 (1.30) | 3.25 (3.25) |
+
+- **A copy costs by the bytes it reads and writes**, so `ALPHA_BLENDING_PARTIAL` (16-bit) halves it.
+- **Never copy into a paletted buffer in a frame.** Every pixel's colour is looked up. Do it while loading.
+- **Changing a buffer that this frame has already drawn to the screen waits for the GPU.** Six turns of clear, copy and draw through one 233×233 buffer took 42 to 44 ms. Use one buffer for each picture, or change it before drawing it. mj models the wait but still says 34 ms, because the first change in a frame takes about 4 ms longer on the watch than in mj.
+
 ### The GPU draws behind the app
 
 A draw to the screen has two prices: the call, which the app pays at once, and the GPU's time, which runs behind it. The watch records draws into command lists. The GPU starts on a list when it is full or `onUpdate` has returned. Two lists can wait or run at once, and an app that fills a third waits for the first. So:

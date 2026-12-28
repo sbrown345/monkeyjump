@@ -2,6 +2,10 @@
 
 The big changes to `mj`, newest first. There are no version numbers: `git pull && bun install` in your clone gets the latest. The [commit history](https://github.com/sbrown345/monkeyjump/commits/main) has everything else. An entry that starts with **Update:** needs you to change something.
 
+## 2026-12-28
+
+- **Update:** drawing one buffer into another now costs what the fenix 9 Pro takes, by its size: about 10 ms full-screen, or 31 ms between two 256-colour palettes, where mj said 1. Clearing a big 16-bit buffer costs less than before. So apps that build pictures at run time time differently: run `mj perf` again and rewrite its baselines. [Drawing into buffers](WATCH-PERF.md#drawing-into-buffers)
+
 ## 2026-12-27
 
 - **Know when mj is old.** Every command prints `OLD MJ` while your clone is behind `main`, and `mj update` brings it up to date. It also updates a copy of mj inside another repository. mj now runs `git fetch` once an hour for this. [Keep mj up to date](docs/using-mj.md#keep-mj-up-to-date)

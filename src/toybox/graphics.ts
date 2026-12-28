@@ -420,6 +420,7 @@ export function bitmapOf(v: Value): BitmapNat {
 // BufferedBitmapReference without .get() costs ~0.8 ms more (probe).
 function chargeSource(st: DcState, v: Value, b: BitmapNat) {
   const sim = st.sim;
+  if (b.kind === "buffered" && st.isScreen) sim.gpuReads(b.canvas);
   if (b.kind === "buffered" || st.isScreen) sim.charge("Dc.bitmapSource", sim.cost("Dc.bitmapSource", { pixels: b.canvas.w * b.canvas.h }));
   if (b.kind === "buffered" && v instanceof MObj && v.nat?.ref) {
     sim.charge("Dc.bitmapRef", sim.cost("Dc.bitmapRef"));
@@ -583,10 +584,24 @@ function polyFrom(vm: VM, v: Value): Contour {
 
 // Charge a draw call: the call's own time, and on the screen the GPU's time for it. A per-pixel cost in a Dc.* entry
 // was timed in a loop of draws, where it is the GPU's: on the screen a Gpu.* entry replaces it.
+const storedBytes = (sim: Simulator, b: BitmapNat | undefined) => (b?.bpp ?? sim.profile.bpp) / 8;
+
+// What copying a picture into a buffer costs beyond the same draw to the screen, or undefined on a watch where only small copies were timed.
+function copyUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: number): number | undefined {
+  const { sim, bitmap: into } = st, { costs } = sim.profile;
+  if (st.isScreen) return undefined;
+  const { x0, y0, xEnd, yEnd } = st.r.clip;
+  const pixels = Math.max(0, Math.min(xEnd, x + w) - Math.max(x0, x)) * Math.max(0, Math.min(yEnd, y + h) - Math.max(y0, y));
+  if (into?.paletted && costs["Dc.drawBitmap.toPalette"]) return sim.cost("Dc.drawBitmap.toPalette", { pixels });
+  if (b.kind !== "buffered" || !costs["Dc.drawBitmap.copy"]) return undefined;
+  return sim.cost("Dc.drawBitmap.copy", { bytes: pixels * (storedBytes(sim, b) + storedBytes(sim, into)) }) + sim.cost("Dc.bufferTarget", { pixels: st.cv.w * st.cv.h });
+}
+
 function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: Paint | null,
   extra: Partial<Pick<DrawDetails, "vertices" | "source" | "destination" | "sourceRect" | "transform">>
-    & { chars?: number; extras?: string[]; area?: number; price?: string; gpu?: GpuDraw } = {}): number {
+    & { chars?: number; extras?: string[]; area?: number; price?: string; gpu?: GpuDraw; offscreenUs?: number } = {}): number {
   const pixels = st.r.pixels - px0;
+  if (!st.isScreen) sim.waitToChange(st.cv);
   sim.pixelsDrawn += pixels;
   const { gpu } = extra;
   const shown = { pixels: st.isScreen ? 0 : pixels };
@@ -601,7 +616,7 @@ function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: P
     if (!st.isScreen) us += sim.cost("Dc.clipDiscard", { pixels: extra.area - pixels });
     else if (gpu) gpu.discardedPixels = extra.area - pixels;
   }
-  if (!st.isScreen) us += sim.profile.costs[name + ".offscreen"] ? sim.cost(name + ".offscreen", { pixels }) : gpu ? sim.gpuWork(gpu).us : 0;
+  if (!st.isScreen) us += extra.offscreenUs !== undefined ? extra.offscreenUs : sim.profile.costs[name + ".offscreen"] ? sim.cost(name + ".offscreen", { pixels }) : gpu ? sim.gpuWork(gpu).us : 0;
   if (!st.isScreen && paint && sim.profile.costs["Dc.bufferTarget"]) us += sim.cost("Dc.bufferTarget", { pixels: st.cv.w * st.cv.h });
   // Anti-aliased shapes cost extra per pixel; bitmap options cost extra per call.
   // Anti-aliasing: a shape-specific entry if measured (big AA polygons are
@@ -808,7 +823,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       snapPalette(b);
       if (!st.unseen) blit(st.r, b.misread ? misreadFourBit(b.canvas) : b.canvas, N(a, 0), N(a, 1));
       charge(sim, st, b.kind === "resource" && sim.profile.costs["Dc.drawBitmap.resource"] ? "Dc.drawBitmap.resource" : "Dc.drawBitmap", px0, null, { extras: b.paletted && b.kind === "buffered" ? ["Dc.drawBitmap.paletted"] : [],
-        gpu: onGpu(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h),
+        gpu: onGpu(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h), offscreenUs: copyUs(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h),
         source: sim.frameTrace?.active ? { width: b.canvas.w, height: b.canvas.h, kind: b.kind } : undefined });
       chargeSource(st, A(a, 2), b);
       return null;
@@ -844,7 +859,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       drawResource(st, b);
       snapPalette(b);
       if (!st.unseen) blit(st.r, b.canvas, N(a, 0) - N(a, 2), N(a, 1) - N(a, 3), { sx: N(a, 2), sy: N(a, 3), sw: N(a, 4), sh: N(a, 5) });
-      charge(sim, st, "Dc.drawBitmap", px0, null, { price: onScreenPrice(st, b), gpu: onGpu(st, b, N(a, 0), N(a, 1), N(a, 4), N(a, 5)) });
+      charge(sim, st, "Dc.drawBitmap", px0, null, { price: onScreenPrice(st, b), gpu: onGpu(st, b, N(a, 0), N(a, 1), N(a, 4), N(a, 5)), offscreenUs: copyUs(st, b, N(a, 0), N(a, 1), N(a, 4), N(a, 5)) });
       chargeSource(st, A(a, 6), b);
       return null;
     },
@@ -1195,7 +1210,8 @@ export function clearDc(sim: Simulator, st: DcState) {
     color = 0xffffffff;
   }
   st.r.clear(color);
-  charge(sim, st, "Dc.clear", px0, null, { gpu: shapeWork(st, "Dc.clear", { x0: 0, y0: 0, xEnd: st.cv.w, yEnd: st.cv.h }) });
+  const offscreenUs = !st.isScreen && sim.profile.costs["Dc.clear.byBytes"] ? sim.cost("Dc.clear.byBytes", { pixels: (st.r.pixels - px0) * storedBytes(sim, st.bitmap) }) : undefined;
+  charge(sim, st, "Dc.clear", px0, null, { offscreenUs, gpu: shapeWork(st, "Dc.clear", { x0: 0, y0: 0, xEnd: st.cv.w, yEnd: st.cv.h }) });
 }
 
 // dc.drawText, also used by the Text/TextArea/Button drawables so they pay

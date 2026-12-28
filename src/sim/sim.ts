@@ -584,6 +584,16 @@ export class Simulator implements SimHost {
     if (waitUs > 0) this.charge("Gpu.wait", waitUs, true);
   }
 
+  gpuReads(picture: Canvas) {
+    if (!this.inAssumed) this.gpu.reads(picture);
+  }
+
+  waitToChange(picture: Canvas) {
+    if (this.inAssumed) return;
+    const waitUs = this.gpu.waitToChange(this.unheldNow(), picture);
+    if (waitUs > 0) this.charge("Gpu.wait", waitUs, true);
+  }
+
   gpuWork(draw: GpuDraw): GpuWork {
     return gpuWork(draw, this.profile.costs, this.frameTrace ? (key, size) => this.cost(key, size) : undefined);
   }
