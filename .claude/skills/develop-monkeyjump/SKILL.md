@@ -16,6 +16,7 @@ AGENTS.md has the rules for every session. This skill has the rest. Read only th
 | Change the VM or language behaviour | "Language behaviour" below, then [garmin-diff.md](../verify-monkeyjump/features/garmin-diff.md) |
 | Change screen, colour, fonts, input or timings, or support another watch | "Other devices" below |
 | Change a drawing cost, a perf finding or a drawing technique | "Drawing performance" below |
+| Write down something you learned about the watch, the SDK or the compiler | "Record a finding once" below |
 | Fix something mj allows, draws or times differently from the watch | [When the watch and mj differ](../../../skills/monkeyjump/watch.md#when-the-watch-and-mj-differ), then "Language behaviour" below |
 | Measure the real watch, or react to `OLD TIMINGS` | [watch-experiments.md](watch-experiments.md) |
 | Work on a demo, a fixture or a generated watch app | [the app skill](../../../skills/monkeyjump/SKILL.md). Read its `mj` as `bun src/cli.ts`. App agents read it too, so put rules for apps there. |
@@ -30,6 +31,16 @@ AGENTS.md has the rules for every session. This skill has the rest. Read only th
 - Use `bun run test` for the full suite, and `bun test --timeout 30000 <file>` for one file. `bun run test` ([test/run.ts](../../../test/run.ts)) runs up to 16 test files at once, so a test must not write to a path another file uses. Get a fixture or demo that several files run from `sharedPrg()` in [test/fixtures.ts](../../../test/fixtures.ts), and write everything else to a temporary folder. Most tests build apps with the Connect IQ SDK and need its `--timeout 30000`, because Bun applies `setDefaultTimeout` from a preload to the first test file only.
 - `test/comments.test.ts` counts comments against `test/comment-baseline.json`. A file that gains one raises its baseline in the same change, and a file that loses one lowers it: `bun tools/comments.ts --write-baseline`.
 - Comments in `src/probe/gen.ts`'s templates and in `src/lab/benches.ts` change the probe's build id. Change them only together with a probe rebuild.
+
+## Record a finding once
+
+`mj docs` finds a finding by the API it names, so it needs no second list. Put it in the strongest place that fits, and only there:
+
+1. **mj does it.** Fix the simulator, or put the measured number in the profile.
+2. **mj warns about it:** a lint rule, a run warning, or a hint on a compiler error (`src/api/hints.ts`).
+3. **A bullet** in the page for its subject, when it needs judgment: `skills/monkeyjump/` for what app authors should do, `WATCH-PERF.md` for what the watch measured, `docs/accuracy.md` for how mj compares. Lead with the finding in bold, write the API as `Class.member` in backticks, and name the firmware. Replace an older bullet instead of adding beside it.
+
+Then run `bun src/cli.ts docs Class.member` and check that it comes up. If it is below older or weaker ones, fix its wording first and the ranking in `src/api/notes.ts` second.
 
 ## Language behaviour
 

@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-28
 
+- **Look up an API without leaving the terminal.** `mj docs Dc.drawBitmap2` prints Garmin's description, its cost on the watch and what mj has found about it. `mj docs graphics pool` searches Garmin's guides, mj's pages and your app's own notes. `mj build` also says which SDK call you may have meant. [Look it up](docs/commands.md#look-it-up-mj-docs)
 - **Update:** drawing a file's picture now ends the app when `BufferedBitmap`s leave the graphics pool no room to decode it, as on the fenix 9 Pro, and no `catch` stops that. mj used to draw it. Call `get()` on what `loadResource` gives and draw that: `get()` throws `OutOfGraphicsMemoryException`, which can be caught. [Graphics memory](skills/monkeyjump/perf.md#graphics-memory-that-never-comes-back)
 - **See what each function takes on your watch.** `mj build --profile` makes a build the watch times, `mj device logs` copies its file, and `mj prof --watch` shows each function's time beside mj's. [Function times from the watch](docs/profiling.md#function-times-from-the-watch)
 - **Custom fonts and see-through pictures on older watches.** On watches without Garmin's newer graphics, such as the fēnix 6 and eTrex Touch, an app's own font drew as noise or stopped the app, and see-through parts of a picture could draw white. Both now draw properly. [Which watches work](docs/watches.md)

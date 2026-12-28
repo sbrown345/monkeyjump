@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { builtForFile, manifestPath } from "../app/project.ts";
 import { basename, dirname, join, resolve } from "node:path";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
+import { errorHint } from "../api/hints.ts";
 import { ensureDevKey } from "./keys.ts";
 import { misnumberedEnumsIn } from "./enums.ts";
 import { findBigFunctions, slowBuildWarning } from "./slow.ts";
@@ -25,6 +26,7 @@ export interface Diag {
   line?: number;
   col?: number;
   message: string;
+  hint?: string;
 }
 
 export interface BuildOptions {
@@ -128,6 +130,7 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
     } else if (/^ERROR: /.test(line)) errors.push({ message: line.replace(/^ERROR: /, "") });
   }
   if (status !== 0 && /A critical error has occurred/.test(raw)) errors.push(...newHasSites(p.dir));
+  for (const e of errors) e.hint = errorHint(e.message);
   const out = p.out;
   const ok = status === 0 && existsSync(out) && statSync(out).mtimeMs >= Date.now() - (performance.now() - t0) - 5000;
   const rest = { ms: Math.round(performance.now() - t0), errors, warnings, raw, warm };

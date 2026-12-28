@@ -266,12 +266,22 @@ MJ_NO_UPDATE_CHECK=1 turns that off. A copy of mj inside another repository need
     examples: ["mj lint Trail --stack-report"],
     related: ["has", "perf"],
   },
+  "docs": {
+    group: "Reference", summary: "Look up an API or topic in Garmin's docs and mj's findings",
+    usage: "mj docs <API | words | Guide/Page[#section]> [--device ID] [--full] [--json]",
+    details: `An API's name prints what Garmin says, its cost on the watch and what we found about it.
+Other words search mj's pages, Garmin's guides in the installed SDK, and the
+Markdown notes in the repository you are in. --full prints every finding whole.
+Exit 2 when nothing matches.`,
+    examples: ["mj docs Dc.drawBitmap2", "mj docs partial update", "mj docs Core_Topics/Glances#best-practices"],
+    related: ["has", "profile"],
+  },
   "has": {
     group: "Check", summary: "Check an API against the SDK, watch and mj",
     usage: "mj has <Scope.member> | <Scope> [has] :member | --app <prg|dir> [--device ID] [--ciq X.Y.Z] [--json]",
     details: `--app checks every Toybox API the PRG calls. Exit 0 for yes or partial, 2 for unknown, 3 for unavailable on target and 4 for missing in mj.`,
     examples: ["mj has Graphics :createBufferedBitmap", "mj has --app Trail"],
-    related: ["lint", "profile"],
+    related: ["docs", "lint", "profile"],
   },
   "verify": {
     group: "Check", summary: "Search for crashes and broken invariants",

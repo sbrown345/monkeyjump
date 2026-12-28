@@ -4,7 +4,7 @@ import { linkOptions } from "./sim/phone.ts";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import { buildAsync } from "./build/build.ts";
+import { buildAsync, type Diag } from "./build/build.ts";
 import { findingLine, lintRelease, lintReport } from "./lint/lint.ts";
 import { checkPerfBaseline, perfBaseline } from "./lint/perf-baseline.ts";
 import { enrichPrg } from "./prg/debugxml.ts";
@@ -16,7 +16,7 @@ import { processReport, readable } from "./sim/processes.ts";
 import { detectFindings, findingCounts, type Finding } from "./sim/findings.ts";
 import { Recorder, videoFps } from "./sim/record.ts";
 import { formatCrash, parseAssumptions, parseClock, parseDuration, Session, splitSteps, StepError, type StepResult, writeTimeline } from "./session.ts";
-import { costBehind, COSTS, formatButtons, formatTier, loadProfile, olderTimings, similarDevices, timingsFrom, type Cost } from "./sim/profile.ts";
+import { costBehind, COSTS, formatButtons, formatCost, formatTier, loadProfile, olderTimings, similarDevices, timingsFrom, type Cost } from "./sim/profile.ts";
 import { firmwareNotice, type Timings } from "./device/firmware.ts";
 import type { RepeatedRead } from "./lint/repeats.ts";
 import type { Saving } from "./lint/savings.ts";
@@ -62,12 +62,14 @@ function stateFlag(v: string | boolean | undefined): [string, string][] | undefi
   });
 }
 
+const errorLine = (e: Diag) => `error ${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}${e.hint ? `\n      ${e.hint}` : ""}`;
+
 async function buildFlag(dir: string, device: string, flags: Record<string, string | boolean>): Promise<string | undefined> {
   if (!flags.build) return undefined;
   const b = await buildAsync(dir, { device, release: !!flags.release });
   if (b.ok) return b.prg;
   if (flags.json) throw new CliError("BUILD_FAILED", b.errors.map((e) => `${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}`).join("\n") || b.raw, `Try mj build ${dir}`);
-  for (const e of b.errors) console.error(`error ${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}`);
+  for (const e of b.errors) console.error(errorLine(e));
   if (!b.errors.length) console.error(b.raw);
   console.error("mj: --build failed");
   process.exit(1);
@@ -477,7 +479,7 @@ async function main() {
       const findings = r.ok && flags.release ? lintRelease(loadPrgFor(r.prg, device).prg) : [];
       if (json) console.log(JSON.stringify({ ...r, raw: undefined, findings, ...(!r.ok && failure("BUILD_FAILED", r.errors[0]?.message ?? "Compilation failed", "Check errors or run mj doctor")) }, null, 2));
       else {
-        for (const e of r.errors) console.log(`error ${e.file ? `${e.file}:${e.line}: ` : ""}${e.message}`);
+        for (const e of r.errors) console.log(errorLine(e));
         for (const w of r.warnings.slice(0, 20)) console.log(`warn  ${w.file}:${w.line}: ${w.message}`);
         for (const f of findings) console.log(`${f.severity.padEnd(5)} ${f.rule} ${f.at}  ${f.message}`);
         console.log(r.ok ? `built ${r.prg} in ${r.ms} ms${r.warm ? " (warm)" : ""}` : `build failed (${r.ms} ms)`);
@@ -1022,6 +1024,14 @@ async function main() {
       process.exitCode = HAS_EXIT[r.verdict];
       return;
     }
+    case "docs": {
+      if (!pos.length) throw usage();
+      const { docsFor, formatDocs } = await import("./api/docs.ts");
+      const page = docsFor(pos.join(" "), { device, cwd: process.cwd() });
+      console.log(json ? JSON.stringify(page, null, 2) : formatDocs(page, !!flags.full));
+      if (page.kind === "search" && !page.apis.length && !page.ours.length && !page.garmin.length) process.exitCode = 2;
+      return;
+    }
     case "disasm": {
       if (!pos[0]) throw usage();
       const { prg } = loadPrgFor(pos[0], device);
@@ -1171,10 +1181,7 @@ async function main() {
         void rest;
         void fonts;
         console.log("\ncosts (µs):");
-        for (const [k, c] of Object.entries(costs)) {
-          const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
-          console.log(`  ${k.padEnd(30)} ${String(c.us).padStart(7)} ${extra.padEnd(14)} ${c.source.padEnd(8)} ${c.olderFirmware ? `[firmware ${c.olderFirmware}] ` : ""}${c.note ?? ""}`);
-        }
+        for (const [k, c] of Object.entries(costs)) console.log(`  ${formatCost(k, c)}`);
       }
       return;
     }

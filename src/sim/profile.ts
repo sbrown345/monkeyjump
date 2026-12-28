@@ -39,6 +39,11 @@ export interface Cost {
   note?: string;
 }
 
+export function formatCost(name: string, c: Cost): string {
+  const extra = [c.perVertex ? `+${c.perVertex}/vertex` : "", c.perChar ? `+${c.perChar}/char` : "", c.perPixel ? `+${c.perPixel}/px` : "", c.perRow ? `+${c.perRow}/row` : "", c.perByte ? `+${c.perByte}/byte` : "", c.perItem ? `+${c.perItem}/item` : "", c.perList ? `${c.perList} a list` : ""].filter(Boolean).join(" ");
+  return `${name.padEnd(30)} ${String(c.us).padStart(7)} ${extra.padEnd(14)} ${c.source.padEnd(8)} ${c.olderFirmware ? `[firmware ${c.olderFirmware}] ` : ""}${c.note ?? ""}`;
+}
+
 export const DECODE_COST: Record<Packing, string> = {
   raw: "Resource.decode",
   zip: "Resource.decodeZip",

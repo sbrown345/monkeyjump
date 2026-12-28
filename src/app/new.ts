@@ -416,6 +416,7 @@ export function agentsMd({ cls, type, prg, splitRelease, diagnostics, run, perf,
 
 A Garmin Connect IQ ${type}, built and checked with mj (monkeyjump), a headless watch simulator. Before changing it, read the monkeyjump skill: \`skills/monkeyjump/SKILL.md\` in the folder \`mj version\` prints (if \`mj\` isn't installed yet, see https://github.com/sbrown345/monkeyjump).
 
+- Look things up instead of guessing: \`mj docs Dc.drawText\` or \`mj docs partial update\` answers from Garmin's docs, mj's findings and the Markdown notes here. Write what you learn about the watch as a bullet that names the API in backticks, and it turns up there too.
 - Debug build: \`mj build .\`. Release build: \`mj build . --release\` (${splitRelease ? "uses \`release.jungle\`, " : ""}writes \`${prg}\`).
 - Run and look: \`${run}\`.
 - Time it: \`${perf}\`.${perfSuite ? " Keep a gain with \`mj perf-suite perf.json --write\`." : ""}

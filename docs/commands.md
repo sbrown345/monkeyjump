@@ -25,6 +25,7 @@ With `--json`, invocation errors print one object on stdout. Branch on `code` an
 | `mj replay <report.zip\|recording> [script] [--app dir] [--at 3s] [--compare out.png [--from dir]] [--voice 3:42] [--draws] [--json] [--quiet] [--full]` | play [a report from an `mj web` page](web.md#send-an-agent-what-you-saw-mj-replay) again to the same frame, or [a voice recording](web.md#talk-while-you-play) to what you were talking about, then run steps there. `--app` gives the same inputs to a new build, and `--compare out.png` [compares it](web.md#compare-two-builds-mj-replay---compare) with the old one, or with the one `--from` names |
 | `mj test [dir] [--filter re] [--jobs N] [--device ID,ID\|all] [--prg FILE] [--typecheck 0-3] [--no-log-file] [--json]` | builds with `--unit-test` and runs every `(:test)` function, each in a fresh simulator, spread over all CPU cores. Verdicts as Garmin's runner (`monkeydo -t`): returning false is FAIL; a failed assert or any crash is ERROR, with the assert message, source line, log lines and watch time. Exit 1 on any failure. `--device venu3s,fenix7x` builds and tests on each of those watches, and `--device all` on every watch in the app's manifest: one line per watch, then each failure with the watches it happened on. A watch whose device files aren't downloaded is `NOT RUN` and makes the run fail. Without `--device` it tests one watch. monkey-react's 11 MinApp tests run in 0.7 s |
 | `mj lint <app.prg\|dir> [--ciq X.Y.Z] [--json]` | [release prints, slow frame calls, stack and loop checks](profiling.md#stack-and-loop-checks), API levels and watch hazards |
+| `mj docs <API \| words \| Guide/Page[#section]> [--device ID] [--full] [--json]` | [look up an API or topic](#look-it-up-mj-docs) in Garmin's docs, mj's findings and your app's notes |
 | `mj has <Scope.member> \| <Scope> [has] :member \| --app <prg\|dir> [--device ID] [--ciq X.Y.Z] [--json]` | whether a Toybox member (or every Toybox API an app's PRG calls) is in the SDK, on the target watch, and implemented, approximated/stubbed, or missing in mj: [Is it in the SDK, on the watch, in mj?](#is-it-in-the-sdk-on-the-watch-in-mj-mj-has) |
 | `mj verify <app.prg\|dir> [--secs 30] [--depth N] [--walk 40] [--spec FILE] [--actions "a;b"] [--saves a.json,b.json\|DIR] [--full-pool] [--seed N] [--jobs N] [--state K=V] [--web routes.json] [--out FILE] [--json]` | plays the app by itself, looking for an input order that [crashes it or breaks a rule](verify.md#look-for-a-crash-in-every-input-order-mj-verify). Exit 1 when it finds one |
 | `mj diff <app.prg\|dir> [script] [--secs 8] [--show] [--garmin-from FILE] [--json]` | same app in Garmin's simulator via `monkeydo` (started as `ConnectIQ.app` on macOS, the SDK's `bin/simulator` on Linux, inside a podman container with no window when the system lacks its old WebKit); compares println output. `--show` prints compared lines even when identical, and `--garmin-from F` re-checks against a saved `--json` or text transcript without relaunching Garmin's simulator. Checks the VM, not timing. Exit 0 identical, 1 a line differs, 3 one side printed more (`prefix-match`), 4 Garmin printed nothing |
@@ -40,6 +41,20 @@ With `--json`, invocation errors print one object on stdout. Branch on `code` an
 | `mj lab plan\|build\|push\|read [ids] [--device ID] [--crash]` | [every watch experiment](accuracy.md#watch-experiments-in-one-place-mj-lab) in one batch. `--crash` adds MJ Risk, which crashes the watch on purpose |
 | `mj help [command [subcommand] \| script \| all]` | show one command, the script steps or the full reference |
 <!-- end generated -->
+
+## Look it up: `mj docs`
+
+```
+mj docs Dc.drawBitmap2                      # an API: Toybox. and the module are optional
+mj docs graphics pool                       # any other words: a search
+mj docs Core_Topics/Glances#best-practices  # a section of one of Garmin's guides, or the whole guide without #…
+```
+
+For an API it prints Garmin's description from the installed SDK's `bin/api.mir`, what each call costs on the watch (as `mj profile` does, with its firmware), and what mj's own pages say about it, each with its file and line. If several classes have the name, it lists them.
+
+Other words search API names, mj's pages, Garmin's guides, and the Markdown files in the repository you run it in, so an app's own notes turn up beside mj's. Every word has to match. Findings measured on older firmware than the watch's profile come later in an API's list. `--full` prints every finding whole, `--device ID` uses another watch, and `--json` gives the same as data. Exit 2 when nothing matches.
+
+When a build fails, `mj build` adds a hint under errors it can explain: the signature after a call with the wrong number of arguments, or the nearest SDK names after an undefined symbol.
 
 ## Is it in the SDK, on the watch, in mj? `mj has`
 

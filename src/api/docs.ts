@@ -1,0 +1,178 @@
+import { apiDeclaration, loadApi, loadApiComments, type ApiComments, type ApiIndex } from "./apimir.ts";
+import { lastSegment } from "./deviceapi.ts";
+import { formatCost, loadProfile, timingsFrom, type Cost } from "../sim/profile.ts";
+import { hasReport, runtimeText, verdictText, type HasReport } from "./lookup.ts";
+import { garminGuides, notesAbout, searchNotes, words, mjAndRepoNotes, type Note } from "./notes.ts";
+
+export interface ApiPage {
+  kind: "api";
+  path: string;
+  has: HasReport;
+  description: string;
+  costs: { name: string; cost: Cost }[];
+  timingsFrom: string;
+  members: { name: string; kind: string; since?: string }[];
+  notes: Note[];
+}
+
+export interface NamePage {
+  kind: "names";
+  query: string;
+  matches: { path: string; summary: string }[];
+}
+
+export interface SearchPage {
+  kind: "search";
+  query: string;
+  apis: { path: string; summary: string }[];
+  ours: Note[];
+  garmin: Note[];
+}
+
+export interface GuidePage {
+  kind: "guide";
+  sections: Note[];
+}
+
+export type DocsPage = ApiPage | NamePage | SearchPage | GuidePage;
+
+export function readable(comment: string[]): string {
+  return comment
+    .join("\n")
+    .replace(/\{[\w:#]+\s+([^}]+)\}/g, "$1")
+    .replace(/\[((?:Toybox::[\w:]+(?:,\s*)?)+)\]/g, (_, types: string) => `(${types.split(/,\s*/).map((t) => t.replace(/^Toybox::/, "").replaceAll("::", ".")).join(" or ")})`)
+    .replace(/Toybox::([\w:]+)/g, (_, path: string) => path.replaceAll("::", "."))
+    .replace(/(?<!\w)\+([^+\n]+)\+(?!\w)/g, "`$1`")
+    .replace(/^@option \w+ /gm, "  option ")
+    .replace(/^@since .*\n?/gm, "")
+    .replace(/^@(\w+)/gm, "$1")
+    .replace(/\n{2,}/g, "\n")
+    .trim();
+}
+
+const summary = (comments: ApiComments, path: string) => {
+  const comment = comments.get(path) ?? [], tags = comment.findIndex((line) => line.startsWith("@"));
+  const text = readable(tags < 0 ? comment : comment.slice(0, tags)).replace(/\s+/g, " ");
+  return (/^.*?[.](?=\s|$)/.exec(text)?.[0] ?? text).slice(0, 160);
+};
+
+function allPaths(api: ApiIndex): string[] {
+  return Object.entries(api.scopes).flatMap(([scope, members]) => Object.entries(members).filter(([, m]) => !m.hidden).map(([name]) => `${scope}.${name}`));
+}
+
+export function pathsNamed(api: ApiIndex, query: string): string[] {
+  const name = query.trim().replace(/\(\)$/, "").replace(/\s*:(?=\w+$)/, ".");
+  if (!/^[\w.]+$/.test(name)) return [];
+  const paths = allPaths(api), endsWith = (p: string, q: string) => p === q || p.endsWith(`.${q}`);
+  const exact = paths.filter((p) => endsWith(p, name));
+  if (exact.length) return exact;
+  const dot = name.lastIndexOf(".");
+  if (dot > 0) {
+    const inherited = paths.filter((p) => endsWith(p, name.slice(0, dot)) && api.scopes[p] && apiDeclaration(api, p, name.slice(dot + 1)));
+    if (inherited.length) return inherited.map((p) => `${p}.${name.slice(dot + 1)}`);
+  }
+  return /[A-Z.]/.test(name) ? paths.filter((p) => endsWith(p.toLowerCase(), name.toLowerCase())) : [];
+}
+
+function apiPage(api: ApiIndex, comments: ApiComments, path: string, device: string, cwd: string): ApiPage {
+  const scope = path.slice(0, path.lastIndexOf(".")), member = lastSegment(path), owner = lastSegment(scope);
+  const has = hasReport({ scope, member }, { device });
+  const declared = `${has.sdk!.declaredIn}.${member}`, declaredOwner = lastSegment(has.sdk!.declaredIn);
+  const profile = loadProfile(device);
+  const keys = [`${owner}.${member}`, `${declaredOwner}.${member}`];
+  const shared = Object.values(api.scopes).filter((members) => Object.hasOwn(members, member)).length > 1;
+  const notes = mjAndRepoNotes(cwd);
+  const isScope = has.sdk!.kind === "module" || has.sdk!.kind === "class";
+  return {
+    kind: "api",
+    path,
+    has,
+    description: readable(comments.get(declared) ?? []),
+    costs: Object.entries(profile.costs).filter(([k]) => keys.some((key) => k === key || k.startsWith(`${key}.`))).map(([name, cost]) => ({ name, cost })),
+    timingsFrom: timingsFrom(profile),
+    members: isScope ? Object.entries(api.scopes[path] ?? {}).filter(([, m]) => !m.hidden).map(([name, m]) => ({ name, kind: m.kind, since: m.minSdk })) : [],
+    notes: notesAbout(notes, owner, member, shared, profile.measuredOn?.firmware),
+  };
+}
+
+function searchPage(api: ApiIndex, comments: ApiComments, query: string, cwd: string): SearchPage {
+  const terms = words(query);
+  const apis = allPaths(api)
+    .map((path) => {
+      const name = words(lastSegment(path)), text = new Set([...words(path), ...words((comments.get(path) ?? []).join(" "))]);
+      const named = terms.filter((t) => name.includes(t)).length;
+      const constant = /^[A-Z][A-Z\d_]+$/.test(lastSegment(path)) ? 1 : 0;
+      return { path, score: named && terms.every((t) => text.has(t)) ? 1 + named / name.length + named - constant : 0 };
+    })
+    .filter((p) => p.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(({ path }) => ({ path, summary: summary(comments, path) }));
+  return { kind: "search", query, apis, ours: searchNotes(mjAndRepoNotes(cwd), query), garmin: searchNotes(garminGuides(), query) };
+}
+
+export function docsFor(query: string, o: { device: string; cwd: string }): DocsPage {
+  const [page, anchor] = query.split("#");
+  if (page!.includes("/")) {
+    const sections = garminGuides().filter((n) => n.file.toLowerCase() === page!.toLowerCase());
+    const wanted = anchor === undefined ? sections : sections.filter((n) => n.anchor === anchor);
+    if (!wanted.length) throw new Error(`no Garmin guide section ${query}. ${sections.length ? `${page} has ${sections.flatMap((n) => (n.anchor ? [`#${n.anchor}`] : [])).join(", ")}` : "Search for its topic to see the names, such as: mj docs partial update"}`);
+    return { kind: "guide", sections: wanted };
+  }
+  const api = loadApi(), comments = loadApiComments();
+  const paths = pathsNamed(api, query);
+  if (paths.length === 1) return apiPage(api, comments, paths[0]!, o.device, o.cwd);
+  if (paths.length) return { kind: "names", query, matches: paths.map((path) => ({ path, summary: summary(comments, path) })) };
+  return searchPage(api, comments, query, o.cwd);
+}
+
+const SHOWN = { notes: 6, names: 30, members: 80, apis: 5, ours: 6, garmin: 4 };
+const NOTE_CHARS = 420, GUIDE_CHARS = 1100, GUIDE_REST_CHARS = 160;
+
+const short = (path: string) => path.replace(/^Toybox\./, "");
+const clip = (text: string, max: number) => (text.length <= max ? text : `${text.slice(0, max).replace(/\s+\S*$/, "")} …`);
+const flat = (text: string) => text.replace(/\s+/g, " ").replace(/^\s*[-*] /, "").replace(/\]\([^)]*\)/g, "]").trim();
+const guideRef = (n: Note) => `${n.file}${n.anchor ? `#${n.anchor}` : ""}`;
+
+function noteLines(notes: Note[], limit: number, full: boolean): string[] {
+  const shown = full ? notes : notes.slice(0, limit);
+  const out = shown.flatMap((n) => [`- ${clip(flat(n.text), full ? Infinity : NOTE_CHARS)}`, `  [${n.from === "app" ? "this repo" : "mj"}] ${n.file}:${n.line}  ${n.heading}`]);
+  if (shown.length < notes.length) out.push(`  ${notes.length - shown.length} more: add --full`);
+  return out;
+}
+
+const named = (list: { path: string; summary: string }[]) => list.map((m) => `  ${short(m.path)}${m.summary ? `  ${m.summary}` : ""}`);
+
+export function formatDocs(p: DocsPage, full = false): string {
+  const out: string[] = [];
+  const limit = (n: number) => (full ? Infinity : n);
+  if (p.kind === "guide") {
+    for (const n of p.sections) out.push(`## ${n.heading}  (${guideRef(n)})`, n.text, "");
+  } else if (p.kind === "names") {
+    out.push(`${p.matches.length} APIs are called ${p.query}. Ask for one with its class:`, ...named(p.matches.slice(0, limit(SHOWN.names))));
+    if (p.matches.length > limit(SHOWN.names)) out.push(`  ${p.matches.length - SHOWN.names} more: add --full`);
+  } else if (p.kind === "search") {
+    if (p.apis.length) out.push("APIs", ...named(p.apis.slice(0, limit(SHOWN.apis))), "");
+    if (p.ours.length) out.push("What we found", ...noteLines(p.ours, SHOWN.ours, full), "");
+    if (p.garmin.length) {
+      out.push("Garmin's guides");
+      p.garmin.slice(0, SHOWN.garmin).forEach((n, i) => out.push(`- ${n.heading}  (mj docs ${guideRef(n)})`, `  ${clip(flat(n.text), i ? GUIDE_REST_CHARS : GUIDE_CHARS)}`));
+    }
+    if (!out.length) out.push(`nothing found for "${p.query}". Every word has to match, so try fewer words or the API's name.`);
+  } else {
+    const { sdk, target, verdict, runtime } = p.has;
+    out.push(`${p.path}  (${sdk!.kind}${sdk!.minSdk ? `, since API level ${sdk!.minSdk}` : ""}${sdk!.maxSdk ? `, until ${sdk!.maxSdk}` : ""})`);
+    if (sdk!.signature) out.push(sdk!.signature.replaceAll("$.Toybox.", ""));
+    if (sdk!.permission) out.push(`permission: ${sdk!.permission}`);
+    if (verdict === "unavailable" || verdict === "not-in-mj") out.push(`NOT AVAILABLE on ${target.name}: ${verdictText(verdict)}. See mj has ${short(p.path)}`);
+    else if (runtime.kind === "partial") out.push(`in mj: ${runtimeText(runtime, p.has)}`);
+    if (p.description) out.push("", "Garmin says", p.description);
+    if (p.members.length) {
+      out.push("", "Members");
+      for (const m of p.members.slice(0, limit(SHOWN.members))) out.push(`  ${m.name}  ${m.kind}${m.since ? `, ${m.since}` : ""}`);
+      if (p.members.length > limit(SHOWN.members)) out.push(`  ${p.members.length - SHOWN.members} more: add --full`);
+    }
+    if (p.costs.length) out.push("", `Cost in µs, from ${p.timingsFrom}`, ...p.costs.map(({ name, cost }) => `  ${formatCost(name, cost)}`));
+    if (p.notes.length) out.push("", "What we found", ...noteLines(p.notes, SHOWN.notes, full));
+  }
+  return out.join("\n").trimEnd();
+}

@@ -398,6 +398,26 @@ Examples
 See also: mj help has, mj help perf
 ```
 
+## docs
+
+```text
+mj docs - Look up an API or topic in Garmin's docs and mj's findings
+
+Usage: mj docs <API | words | Guide/Page[#section]> [--device ID] [--full] [--json]
+
+An API's name prints what Garmin says, its cost on the watch and what we found about it.
+Other words search mj's pages, Garmin's guides in the installed SDK, and the
+Markdown notes in the repository you are in. --full prints every finding whole.
+Exit 2 when nothing matches.
+
+Examples
+  mj docs Dc.drawBitmap2
+  mj docs partial update
+  mj docs Core_Topics/Glances#best-practices
+
+See also: mj help has, mj help profile
+```
+
 ## has
 
 ```text
@@ -411,7 +431,7 @@ Examples
   mj has Graphics :createBufferedBitmap
   mj has --app Trail
 
-See also: mj help lint, mj help profile
+See also: mj help docs, mj help lint, mj help profile
 ```
 
 ## verify

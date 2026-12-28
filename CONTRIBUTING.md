@@ -64,7 +64,7 @@ src/session.ts script steps
 src/app        mj new, mj doctor, an app's manifest and watch
 src/prg        PRG reader, debug-xml symbols, disassembler
 src/vm         values and the bytecode interpreter
-src/api        what the SDK declares, and which APIs mj stubs
+src/api        what the SDK declares, which APIs mj stubs, and `mj docs`
 src/build      runs monkeyc and keeps it warm, signing key
 src/toybox     Lang, System/Math/Timer/Time/Sensor/Audio, Graphics, WatchUi/Application
 src/gfx        canvas, PNG, rasteriser, TTF text

@@ -385,7 +385,7 @@ function deviceText(d: DeviceFact, sdk: NonNullable<HasReport["sdk"]>, q: HasQue
   }
 }
 
-function runtimeText(rt: RuntimeFact, r: HasReport): string {
+export function runtimeText(rt: RuntimeFact, r: HasReport): string {
   switch (rt.kind) {
     case "native":
       return `registered: a native on ${rt.owner} (registration only, not a fidelity check)`;
@@ -413,6 +413,8 @@ const RESULT: Record<HasVerdict, string> = {
   "unknown-member": "unknown member",
   "unknown-scope": "unknown scope",
 };
+
+export const verdictText = (v: HasVerdict) => RESULT[v];
 
 export function formatHasReport(r: HasReport): string {
   const { query: q, target: t } = r;

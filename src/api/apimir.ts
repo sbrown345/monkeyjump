@@ -53,18 +53,32 @@ export function loadApi(): ApiIndex {
   return cached;
 }
 
-export function parseApiMir(text: string): ApiIndex {
+export type ApiComments = Map<string, string[]>;
+
+export function loadApiComments(): ApiComments {
+  const comments: ApiComments = new Map();
+  parseApiMir(readFileSync(join(sdkPath(), "bin", "api.mir"), "utf8"), comments);
+  return comments;
+}
+
+export function parseApiMir(text: string, comments?: ApiComments): ApiIndex {
   const scopes: ApiIndex["scopes"] = {};
   const ext: ApiIndex["extends"] = {};
   const stack: { path: string; kind: string }[] = [];
   let ann: { minSdk?: string; maxSdk?: string; noBackground?: true } = {}, notFor: string[] = [];
   const lines = text.split("\n");
+  let comment: string[] = [], described: string[] = [];
   const add = (scope: string, name: string, m: ApiMember) => {
     (scopes[scope] ??= {})[name] = m;
+    if (described.length) comments?.set(`${scope}.${name}`, described);
   };
   for (const raw of lines) {
     const line = raw.trim();
-    if (!line || line.startsWith("//")) continue;
+    if (!line) continue;
+    if (line.startsWith("//")) {
+      if (comments) comment.push(raw.replace(/^\s*\/\/!? ?/, ""));
+      continue;
+    }
     if (line.startsWith("[")) {
       const mn = /minSdk = "([^"]+)"/.exec(line);
       const mx = /maxSdk = "([^"]+)"/.exec(line);
@@ -72,6 +86,8 @@ export function parseApiMir(text: string): ApiIndex {
       ann = { minSdk: mn?.[1], maxSdk: mx?.[1], ...(/disableBackground = true/.test(line) && { noBackground: true as const }) };
       continue;
     }
+    described = comment;
+    comment = [];
     const cur = stack.length ? stack[stack.length - 1]!.path : "";
     let m: RegExpExecArray | null;
     if ((m = /^module (\w+) \{$/.exec(line))) {
