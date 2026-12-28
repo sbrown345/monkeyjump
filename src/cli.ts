@@ -453,6 +453,7 @@ async function main() {
         device,
         release: !!flags.release,
         cold: !!flags.cold,
+        profile: !!flags.profile,
         tryDevice: !!flags.try,
         typecheck: tc,
         jungle: typeof flags.jungle === "string" ? resolve(flags.jungle) : undefined,

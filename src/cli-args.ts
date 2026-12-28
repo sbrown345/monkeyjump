@@ -9,7 +9,7 @@ export class CliError extends Error {
   }
 }
 
-export const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool", "controller"]);
+export const BOOLEAN_FLAGS = new Set(["json", "quiet", "full", "audio", "release", "profile", "help", "cold", "no-log-file", "phone", "lte", "wall-clock", "allow-http", "offline", "crash", "rebuild", "fresh", "stack-report", "write-perf-baseline", "write-ratchet", "build", "glance", "background", "write", "partial", "new-signer", "try", "show", "garmin-fonts", "debug", "no-source", "split", "tests", "tilt", "webmcp", "no-webmcp", "draws", "full-pool", "controller"]);
 export const VALUE_FLAGS = new Set(["at", "watches", "actions", "activity", "app", "assume", "ble", "boost", "budget", "by", "cases", "ciq", "compare", "controls", "demo", "depth", "device", "episodes", "fatal", "filter", "fn", "for", "fps", "frames", "from", "full-pool-at", "garmin-from", "get", "jobs", "jungle", "layers", "margin", "name", "measure", "mic", "new-threshold-ms", "only", "out", "page", "peer", "port", "perf-baseline", "prg", "ratchet", "rounds", "saves", "secs", "seed", "session", "sheet", "spec", "state", "storage", "timeline", "tolerance-ms", "tolerance-pct", "top", "trace", "trace-frames", "trace-from", "type", "typecheck", "url", "values", "voice", "walk", "web"]);
 
 export function parseArgs(argv: string[]) {
@@ -70,7 +70,7 @@ interface Use {
 const USES: Record<string, Use> = {
   "doctor": { flags: [], words: 1 },
   "new": { flags: ["name", "type", "device", "from"], words: 1 },
-  "build": { flags: ["release", "device", "try", "cold", "typecheck", "jungle", "out"], words: 1 },
+  "build": { flags: ["release", "profile", "device", "try", "cold", "typecheck", "jungle", "out"], words: 1 },
   "version": { flags: [], words: 0 },
   "update": { flags: [], only: true, words: 0 },
   "run": { flags: [...RUN, "demo", "name", "garmin-fonts"] },

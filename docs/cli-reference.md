@@ -45,9 +45,11 @@ See also: mj help build, mj help shot
 ```text
 mj build - Compile a project with monkeyc
 
-Usage: mj build [dir] [--release] [--device ID] [--try] [--cold] [--typecheck 0-3] [--jungle F.jungle] [--out F.prg] [--json]
+Usage: mj build [dir] [--release] [--profile] [--device ID] [--try] [--cold] [--typecheck 0-3] [--jungle F.jungle] [--out F.prg] [--json]
 
 --cold starts a fresh compiler. Otherwise mj reuses a warm JVM.
+--profile has the watch itself time every function while the app runs.
+mj device logs then copies what it wrote, <APP>.PRF.
 --try builds for an installed device missing from manifest.xml.
 --typecheck 0 accepts older projects that fail strict checks.
 

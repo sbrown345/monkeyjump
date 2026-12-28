@@ -78,8 +78,10 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
   },
   "build": {
     group: "Start", summary: "Compile a project with monkeyc",
-    usage: "mj build [dir] [--release] [--device ID] [--try] [--cold] [--typecheck 0-3] [--jungle F.jungle] [--out F.prg] [--json]",
+    usage: "mj build [dir] [--release] [--profile] [--device ID] [--try] [--cold] [--typecheck 0-3] [--jungle F.jungle] [--out F.prg] [--json]",
     details: `--cold starts a fresh compiler. Otherwise mj reuses a warm JVM.
+--profile has the watch itself time every function while the app runs.
+mj device logs then copies what it wrote, <APP>.PRF.
 --try builds for an installed device missing from manifest.xml.
 --typecheck 0 accepts older projects that fail strict checks.`,
     examples: ["mj build Trail"],

@@ -214,6 +214,17 @@ async function runCommand(args: string[]) {
         const r = mtp("get", f, local);
         res[f] = r.ok ? { local, size: r.size, tail: readFileSync(local, "utf8").split("\n").slice(-40).join("\n") } : r.error;
       }
+      if (app) {
+        const from = `GARMIN/Apps/LOGS/${app}.PRF`, fresh = join(outDir, `${app}.PRF.new`), local = join(outDir, `${app}.PRF`);
+        const r = mtp("get", from, fresh);
+        if (r.ok) {
+          if (existsSync(local) && !readFileSync(local).equals(readFileSync(fresh))) {
+            renameSync(local, join(outDir, `${app}.${statSync(local).mtime.toISOString().replace(/[:.]/g, "-")}.PRF`));
+          }
+          renameSync(fresh, local);
+          res[from] = { local, size: r.size, tail: "the watch's own times for each function (mj build --profile)" };
+        }
+      }
       // The watch rotates an app's log mid-run: <APP>.TXT becomes
       // <APP>.BAK and a new .TXT starts. The .BAK holds the
       // lines just before the .TXT, so put them back in front.

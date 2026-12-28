@@ -30,6 +30,7 @@ export interface Diag {
 export interface BuildOptions {
   device?: string;
   release?: boolean;
+  profile?: boolean;
   out?: string;
   jungle?: string;
   typecheck?: number;
@@ -110,6 +111,7 @@ function prepare(dir: string, o: BuildOptions): Prepared {
   if (overlay) jungle = overlay.jungle;
   const args = ["-f", jungle, "-d", device, "-o", out, "-y", key, "-w"];
   if (o.release) args.push("-r");
+  if (o.profile) args.push("-k");
   if (o.optimize) args.push("-O", o.optimize);
   if (o.typecheck !== undefined) args.push("-l", String(o.typecheck));
   if (o.extraArgs) args.push(...o.extraArgs);
