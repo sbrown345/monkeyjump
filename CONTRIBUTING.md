@@ -60,7 +60,7 @@ There is no plugin system, so both are edits to core files.
 
 ```
 src/cli.ts     commands and flags    src/cli-help.ts   help topics
-src/session.ts script steps
+src/session.ts script steps          src/scripting.ts  public TypeScript API ("monkeyjump")
 src/app        mj new, mj doctor, an app's manifest and watch
 src/prg        PRG reader, debug-xml symbols, disassembler
 src/vm         values and the bytecode interpreter

@@ -2,6 +2,10 @@
 
 The big changes to `mj`, newest first. There are no version numbers: `git pull && bun install` in your clone gets the latest. The [commit history](https://github.com/sbrown345/monkeyjump/commits/main) has everything else. An entry that starts with **Update:** needs you to change something.
 
+## 2026-12-29
+
+- **Script the simulator from TypeScript in external repos.** After `bun link` in monkeyjump and `"monkeyjump": "link:monkeyjump"` in an app's `package.json`, playtests and tools can import `Session`, `resolvePath`, `setPath`, `render`, `valueToJson`, `codeRows`, `encodeWav`, `Canvas`, `Overdraw`, `liveApp`, `readAppTabs` and VM value types from `"monkeyjump"` instead of keeping a copy of `mj`. [Scripting from TypeScript](docs/scripting.md#scripting-from-typescript)
+
 ## 2026-12-28
 
 - **Update:** three costs now follow the watch. On a fenix 7X, filling with a small `BitmapTexture` takes about 0.06 ms for each copy of it, so an 8 px texture over the screen takes 80 ms where mj said 1, and `Graphics.fitTextToArea` takes 8.7 ms where mj said 0.06. Big number fonts cost by the size of their digits: six of the largest take 2.6 ms on a fenix 9 Pro and 1.4 ms on a 7X, where mj said 1.5 and 4.2. [Making an app for the fenix 7X](skills/monkeyjump/fenix7x.md#speed)

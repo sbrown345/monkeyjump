@@ -11,6 +11,9 @@
   "homepage": "https://github.com/sbrown345/monkeyjump#readme",
   "bugs": "https://github.com/sbrown345/monkeyjump/issues",
   "type": "module",
+  "exports": {
+    ".": "./src/scripting.ts"
+  },
   "bin": {
     "mj": "./src/cli.ts"
   },

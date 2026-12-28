@@ -89,6 +89,8 @@ docker run --rm --network=none -v "$PWD":/app -w /app mj-ciq sh -c 'mj build . &
 
 An old `mj` can pass an app that the watch refuses. So `mj` fetches `main` from its own repository once an hour, in the background, and every command prints `OLD MJ` with the number of commits while it is behind. `mj update` brings it up to `main` and installs its packages. It stops if you have uncommitted changes or commits of your own. Set `MJ_NO_UPDATE_CHECK=1` to turn the check and the fetch off.
 
+If an external app has TypeScript playtests or build scripts that drive the simulator directly, link your installed `monkeyjump` package (`bun link` in `~/.monkeyjump/repo`) and depend on `"monkeyjump": "link:monkeyjump"` in the app's `package.json`. Scripts then import from `"monkeyjump"` ([Scripting from TypeScript](scripting.md#scripting-from-typescript)), so `mj update` updates both the CLI and those scripts with no copy of `mj` inside the app repository.
+
 If a repository holds a copy of mj instead of a clone, put an `mj-copy.json` beside its `package.json`:
 
 ```json

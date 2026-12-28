@@ -305,7 +305,7 @@ export class Simulator implements SimHost {
   private peakBuffers = new Map<string, { count: number; bytes: number }>();
   private frameImages = new Set<Canvas>();
   private frameImageBytes = 0;
-  private decodedImages = new DecodedImages();
+  readonly decodedImages = new DecodedImages();
   private buffersAtMost = 0; // pool bytes of every buffer the app has or can get back: only a new buffer raises it
   onPrint?: (l: LogLine) => void;
   onVibrate?: (onOffMs: number[]) => void;

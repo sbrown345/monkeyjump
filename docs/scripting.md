@@ -240,3 +240,30 @@ The watches take turns running 5 ms of watch time, always in the same order, so 
 On a real watch, airplane mode switches ANT off without telling the app: `open()` still returned true on a fenix 9 Pro (firmware 8.26), and then no event came, not even `EVENT_TX` or a search timeout. The simulator doesn't have airplane mode.
 
 Without `--peer`, a channel reaches no one, and the simulator warns once. Real sensors, encryption and shared channels aren't simulated, and `relaunch`, `open`, `checkpoint` and `restore` don't work on any watch in a run with peers. Nor does answering a notification while its app is closed.
+
+## Scripting from TypeScript
+
+An app in its own repository can drive the simulator from TypeScript without keeping a copy of `mj`. Run `bun link` once in your `monkeyjump` checkout, add `"monkeyjump": "link:monkeyjump"` to `devDependencies` in your app's `package.json`, and run `bun install`.
+
+```json
+{
+  "devDependencies": {
+    "monkeyjump": "link:monkeyjump"
+  }
+}
+```
+
+Then import `Session`, `resolvePath`, `setPath`, `valueToJson`, `render`, `codeRows`, `encodeWav`, `Canvas`, `Overdraw`, `liveApp`, `readAppTabs` and VM value wrappers (`MFloat`, `MDouble`, `MObj`, `MDict`) directly from `"monkeyjump"`:
+
+```ts
+import { MFloat, Session, resolvePath, setPath, valueToJson } from "monkeyjump";
+
+const session = new Session("bin/App.prg", { randomSeed: 7 }).start();
+session.run("wait 1s; press enter; wait 500ms");
+const raw = resolvePath(session.sim, "view.mScore");
+const score = raw instanceof MFloat ? raw.v : Number(valueToJson(raw));
+setPath(session.sim, "view.mPaused", "true");
+session.shot("out/after.png");
+```
+
+`bun.lock` records `monkeyjump@link:monkeyjump` with no local paths, and `mj update` updates the CLI and every script together.
