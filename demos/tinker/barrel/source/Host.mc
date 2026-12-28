@@ -68,6 +68,7 @@ module Tinker {
         function sense(name as String, values as Array) as Object? { return :none; }
         // Says the words of speak() (companion/voice.ts lists them), or returns why it can't.
         function speak(words as Array<String>) as String? { return "speak(): the app around this one has no voice"; }
+        function touched() as Void {}
         // Draws over the program, such as a switch for the voice, and takes the taps that are for it.
         function drawOver(dc as Graphics.Dc) as Void {}
         function tapped(x as Number, y as Number) as Boolean { return false; }

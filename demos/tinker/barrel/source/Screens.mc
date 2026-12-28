@@ -52,7 +52,7 @@ module Tinker {
             mPlayer.back();
             return true;
         }
-        function onMenu() as Boolean { return mPlayer.send("onMenu", []); }
+        function onMenu() as Boolean { return mPlayer.menu(); }
 
         function onKey(event as WatchUi.KeyEvent) as Boolean {
             var key = event.getKey(), name = key == WatchUi.KEY_ENTER ? "start" : key == WatchUi.KEY_UP ? "up" : key == WatchUi.KEY_DOWN ? "down" : null;

@@ -99,7 +99,10 @@ module Tinker {
             WatchUi.popView(slide);
         }
         // The watch closes a question and the keyboard by itself.
-        function uncovered() as Void { if (mDialogs > 0) { mDialogs--; } }
+        function uncovered() as Void {
+            host.touched();
+            if (mDialogs > 0) { mDialogs--; }
+        }
 
         // While another view covers it, its timers wait.
         function show(on as Boolean) as Void {
@@ -147,6 +150,7 @@ module Tinker {
         }
         function key(name as String) as Boolean {
             if (error != null) { return false; }
+            host.touched();
             var widgets = mNatives.widgets;
             if ("start".equals(name) ? answer(widgets.start()) : widgets.scroll("up".equals(name) ? -1 : 1, true)) {
                 WatchUi.requestUpdate();
@@ -155,6 +159,7 @@ module Tinker {
             return send("onButton", [name]) || answer(widgets.focusKey(name));
         }
         function swipe(way as String) as Boolean {
+            host.touched();
             var up = "up".equals(way);
             if (error == null && (up || "down".equals(way)) && mNatives.widgets.scroll(up ? 3 : -3, false)) {
                 WatchUi.requestUpdate();
@@ -176,6 +181,7 @@ module Tinker {
         }
 
         function back() as Void {
+            host.touched();
             var f = handler("onBack");
             if (f == null && error == null && !mVm.busy && mNatives.widgets.closeScreen()) {
                 WatchUi.requestUpdate();
@@ -184,6 +190,11 @@ module Tinker {
             if (f == null || error != null || mVm.busy) { leave(); return; }
             mThen = method(:afterBack);
             post(f, []);
+        }
+
+        function menu() as Boolean {
+            host.touched();
+            return send("onMenu", []);
         }
 
         function afterBack(answer as Object?) as Void {
@@ -308,6 +319,7 @@ module Tinker {
 
         function tap(x as Number, y as Number) as Boolean {
             if (error != null) { return false; }
+            host.touched();
             if (host.tapped(x, y)) { WatchUi.requestUpdate(); return true; }
             if (answer(mNatives.widgets.tap(x, y)) || answer(mNatives.tapCell(x, y))) { return true; }
             return send("onTap", [x, y]);
