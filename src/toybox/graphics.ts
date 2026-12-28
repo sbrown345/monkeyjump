@@ -247,6 +247,8 @@ function noteBufferCleared({ sim, bitmap }: DcState) {
 }
 
 const RGB565_MASK = 0xf8fcf8;
+const WHITE_565 = 0xf8fcf8, WHITE_AS_COMPILED_565 = 0xf8f8f8;
+const listed565 = (c: Argb) => ((c & RGB565_MASK) === WHITE_565 ? WHITE_AS_COMPILED_565 : c & RGB565_MASK);
 // What Garmin's simulator does, and the fenix 9 Pro too for a picture without a palette: what counts is each list, not the colours the picture uses.
 function refuseForeignColours(st: DcState, b: BitmapNat) {
   const { sim, bitmap: target } = st;
@@ -259,7 +261,7 @@ function refuseForeignColours(st: DcState, b: BitmapNat) {
   if (!colours || colours.length > target.palette.length) {
     refuse("Bitmap Palette cannot be larger than the target palette", `${colours ? `The bitmap has ${colours.length}` : "The bitmap has no palette of its own"}: in the resource file, give it <palette disableTransparency="true"> with the buffer's colours, and no packingFormat or automaticPalette`);
   }
-  const shown = (c: Argb) => (isArgb2222(sim.profile) ? c : c & RGB565_MASK);
+  const shown = (c: Argb) => (isArgb2222(sim.profile) ? c : listed565(c));
   const known = new Set(target.palette.map(shown));
   const missing = colours!.find((c) => c !== 0 && !known.has(shown(c)));
   if (missing !== undefined) refuse("Bitmap source color cannot be found in the target palette", `The buffer's palette has no 0x${(missing & 0xffffff).toString(16).padStart(6, "0")}: call setPalette with the bitmap's own colours before drawing it, then set the others`);

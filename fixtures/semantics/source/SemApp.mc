@@ -1248,4 +1248,9 @@ function paletteTargets() as Void {
             for (var how = 0; how < ways.size(); how++) { p("palette." + fromNames[b] + "." + toNames[t] + "." + ways[how], drawnInto(to[t], how, from[b])); }
         }
     }
+    var whites = [WatchUi.loadResource(Rez.Drawables.WhiteListed), WatchUi.loadResource(Rez.Drawables.NearWhiteListed), paletteBuffer([0x000000, 0xFFFFFF]), paletteBuffer([0x000000, 0xF8F8F8])];
+    var whiteNames = ["white", "nearWhite", "whiteBuffer", "nearWhiteBuffer"], into = [0xFFFFFF, 0xF8F8F8, 0xF8FCF8, 0xF8F4F8, 0xF0FCF8], intoNames = ["white", "nearWhite", "white565", "lessGreen", "lessRed"];
+    for (var b = 0; b < whites.size(); b++) {
+        for (var t = 0; t < into.size(); t++) { p("palette." + whiteNames[b] + ".in." + intoNames[t], drawnInto([0x000000, into[t]], 0, whites[b])); }
+    }
 }
