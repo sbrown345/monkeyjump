@@ -26,10 +26,14 @@ export class DecodedImages {
     return evicted ? "evicted" : "new";
   }
 
-  shrinkTo(room: number, keep?: Canvas): void {
+  has(image: Canvas): boolean {
+    return this.images.has(image);
+  }
+
+  shrinkTo(room: number, locked: ReadonlyMap<object, number>, drawn?: Canvas): void {
     for (const [image, bytes] of this.images) {
       if (this.bytes <= room) return;
-      if (image === keep) continue;
+      if (image === drawn || locked.has(image)) continue;
       this.images.delete(image);
       this.bytes -= bytes;
       image.evictedFromPool = true;

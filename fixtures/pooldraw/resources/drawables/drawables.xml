@@ -1,0 +1,4 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="Wide" filename="wide.png" packingFormat="default" automaticPalette="false" dithering="none"/>
+</drawables>

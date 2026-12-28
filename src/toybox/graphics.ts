@@ -194,6 +194,7 @@ export interface BitmapNat {
   indicesVersion?: number;
   bpp?: number; // stored bit depth
   drawnBytes?: number;
+  lockedBytes?: number; // of a resource's bitmap that get() gave: it stays decoded while the app holds it
   misread?: boolean; // the watch misreads this buffer's 4-bit pixels (Profile.facts.fourBitBuffers)
   dc?: MObj;
   resource?: MObj;
@@ -270,13 +271,27 @@ function refuseForeignColours(st: DcState, b: BitmapNat) {
 export function drawResource(st: DcState, b: BitmapNat) {
   noteBufferCopy(st, b);
   if (b.kind !== "resource") return;
-  const sim = st.sim;
-  const image = b.canvas;
+  const { sim } = st, { canvas } = b;
+  const bytes = bytesOf(sim, b);
+  const locked = sim.lockedAgainst(canvas, bytes);
+  if (locked !== undefined) {
+    sim.warn("hazard", `a ${canvas.w}x${canvas.h} bitmap drawn at ${sim.vm.where()} needs ${bytes} bytes of the graphics pool, where the app has locked ${locked} of ${sim.profile.graphicsPool}. This ends the app and no catch stops it. Call get() on the loaded reference first and draw what it gives: get() throws OutOfGraphicsMemoryException, which can be caught, and the bitmap then stays decoded`);
+    throw new VmError("Unhandled Exception", `Exception: ${POOL_FULL}`);
+  }
+  sim.chargeImageDraw(canvas, bytes, st.isScreen);
+  decode(sim, b, bytes);
+}
+
+const bytesOf = (sim: Simulator, b: BitmapNat) => b.drawnBytes ?? resourceBytes(sim, b.canvas, sim.res.format.get(b.canvas));
+
+function needRoom(sim: Simulator, b: BitmapNat) {
+  if (b.kind === "resource" && sim.lockedAgainst(b.canvas, bytesOf(sim, b)) !== undefined) sim.vm.throwException("Toybox.Graphics.OutOfGraphicsMemoryException", POOL_FULL);
+}
+
+function decode(sim: Simulator, b: BitmapNat, bytes: number) {
+  const image = b.canvas, prior = b.drawnBytes;
   const format = sim.res.format.get(image);
-  const prior = b.drawnBytes;
-  const bytes = prior ?? resourceBytes(sim, image, format);
   b.drawnBytes = bytes;
-  sim.chargeImageDraw(image, bytes, st.isScreen);
   const state = sim.drawImage(image, bytes);
   if (state === "cached" && prior !== undefined) return;
   const packing = format?.packing ?? "raw";
@@ -1103,13 +1118,16 @@ export function installGraphics(vm: VM, sim: Simulator) {
   vm.defFns(BRef, {
     get: (vm, self) => {
       const nat = (self as MObj).nat as BitmapNat;
+      needRoom(sim, nat);
+      const bytes = bytesOf(sim, nat);
+      if (nat.kind === "resource") decode(sim, nat, bytes);
       if (nat.resource) return nat.resource;
       const resource = (nat.resource = vm.newObject(BR));
-      resource.nat = nat;
+      resource.nat = nat.kind === "resource" ? { ...nat, lockedBytes: bytes } : nat;
       return resource;
     },
-    getWidth: (_vm, self) => (self as MObj).nat.canvas.w,
-    getHeight: (_vm, self) => (self as MObj).nat.canvas.h,
+    getWidth: (_vm, self) => (needRoom(sim, (self as MObj).nat), (self as MObj).nat.canvas.w),
+    getHeight: (_vm, self) => (needRoom(sim, (self as MObj).nat), (self as MObj).nat.canvas.h),
   });
 
   vm.defFns(vm.nativeClass("Toybox.Graphics.FontReference", "Toybox.Graphics.ResourceReference"), { get: (_vm, self) => (self as MObj).nat.resource });

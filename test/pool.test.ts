@@ -16,11 +16,11 @@ test("decoded bitmaps leave the pool least recently drawn first, but never the o
   const [a, b, c] = [new Canvas(1, 1), new Canvas(1, 1), new Canvas(1, 1)];
   expect([a, b, c].map((x) => pool.draw(x, 100))).toEqual(["new", "new", "new"]);
   expect(pool.draw(a, 100)).toBe("cached");
-  pool.shrinkTo(200);
+  pool.shrinkTo(200, new Map());
   expect(pool.bytes).toBe(200);
   expect(pool.draw(a, 100)).toBe("cached");
   expect(pool.draw(b, 100)).toBe("evicted");
-  pool.shrinkTo(0, b);
+  pool.shrinkTo(0, new Map(), b);
   expect(pool.bytes).toBe(100);
   expect(pool.draw(b, 100)).toBe("cached");
 });
@@ -100,6 +100,21 @@ test("layers that only their view holds fill the pool until the view lets them g
   expect(s.sim.log.map((l) => l.text)).toContain("no room for another layer");
   expect(s.sim.graphicsPoolPeak).toBeGreaterThan(s.sim.profile.graphicsPool * 0.9);
   expect(s.sim.graphicsPoolLive()).toBe(0);
+});
+
+test("a file's picture with no room to decode ends the app when it is drawn, but get() and getWidth() throw, and one that get() gave stays decoded", () => {
+  const launch = (way: number) => {
+    const s = new Session(sharedPrg("fixtures/pooldraw"), { storage: { way } }).start();
+    s.run("wait 1s");
+    return s;
+  };
+  const printed = (way: number) => launch(way).sim.log.map((l) => l.text);
+  expect([0, 1, 8].map(printed)).toEqual([["way 0: OutOfGraphicsMemoryException"], ["way 1: OutOfGraphicsMemoryException"], ["way 8: drew"]]);
+  for (const way of [2, 3, 4, 5, 6, 7]) {
+    const s = launch(way);
+    expect([way, s.sim.crash?.kind, s.sim.crash?.detail]).toEqual([way, "Unhandled Exception", `Exception: ${POOL_FULL}`]);
+    expect(said(s, "hazard").join("\n")).toContain("no catch stops it");
+  }
 });
 
 test("bitmaps only a reference reaches never fill the pool", () => {

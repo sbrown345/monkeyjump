@@ -29,6 +29,7 @@ const SHARED = {
   "fixtures/leaks": "Leak",
   "fixtures/packing": "Packing",
   "fixtures/pageinput": "PageInput",
+  "fixtures/pooldraw": "PoolDraw",
   "fixtures/processes": "Proc",
   "fixtures/semantics": "Sem",
   "fixtures/sound": "Sound",

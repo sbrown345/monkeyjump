@@ -688,6 +688,7 @@ The last two columns compare the fit with the cells it was fitted on, the mean a
 - **A dropped bitmap stays decoded.** Loaded again while it is there, its first draw takes 4–13 ms whatever its size.
 - **A held bitmap isn't safe.** Locked buffers took all 8 MB while the app held 2 MB of bitmaps, and those then took 74–88 ms each to draw. A held loop of 24 half-screen bands (5 MB) drew in 1–5 ms each the second time round. With 48 (10 MB), every draw decoded again.
 - **The buffer that doesn't fit throws** `Graphics.OutOfGraphicsMemoryException`, "The requested memory could not be allocated from the graphics memory pool". It can be caught. 24 unlocked `BufferedBitmapReference`s of 512×256 (12.6 MB) all stayed alive without one.
+- **A file's bitmap that can't be decoded ends the app when it is drawn**, and no `catch` helps (MJ Tern, firmware 8.26, 2026-12-28). mj puts its locked buffers at 7,797,976 bytes just then, and the 504×324 bitmap at 663,688, which is 73,056 more than the pool holds. Three pictures before it, whose draws mj has at up to 99.4% of the pool, were fine. Garmin's simulator does the same, and `get()` first gives an exception that can be caught (`fixtures/pooldraw`).
 
 mj follows this: the profile's `limits.graphicsPool` is the size, buffers evict decoded bitmaps, an evicted one pays its decode again at the next draw and a `perf` warning says so.
 

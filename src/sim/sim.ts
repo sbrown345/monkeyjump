@@ -1978,13 +1978,13 @@ export class Simulator implements SimHost {
       this.leakCheckDue = true;
       return true;
     }
-    const { pool, referenceOnly, held, poolAtMost } = this.walk(undefined, [bitmap]);
-    if (pool - referenceOnly > this.poolCapacity()) {
+    const { pool, locked, held, lockedImages, poolAtMost } = this.walk(undefined, [bitmap]);
+    if (locked > this.poolCapacity()) {
       nat.poolBytes = 0;
       this.buffersAtMost -= bytes;
       return false;
     }
-    this.decodedImages.shrinkTo(this.poolCapacity() - pool);
+    this.decodedImages.shrinkTo(this.poolCapacity() - pool, lockedImages);
     if (pool > this.bufferedPeak) {
       this.bufferedPeak = pool;
       this.peakBuffers.clear();
@@ -1996,7 +1996,6 @@ export class Simulator implements SimHost {
     }
     this.buffersAtMost = poolAtMost();
     this.leakCheckDue = true;
-    const locked = pool - referenceOnly;
     if (locked >= this.poolCapacity() * LOCKED_POOL_RISK && !this.warnedPoolNearlyFull) {
       this.warnedPoolNearlyFull = true;
       this.warn("hazard", `BufferedBitmaps hold ${megabytes(locked)} of the ${megabytes(this.poolCapacity())} MB graphics pool at ${this.vm.where()}. A real fenix 9 Pro restarted, the watch and not only the app, drawing bitmaps with 85% of it held (once, firmware 7.22). Free buffers before making new ones, or make them smaller.`);
@@ -2010,17 +2009,28 @@ export class Simulator implements SimHost {
     return buffers + this.frameImageBytes <= this.graphicsPoolPeak && buffers + this.decodedImages.bytes <= capacity && buffers < capacity * LOCKED_POOL_RISK;
   }
 
+  lockedGraphics(): number {
+    return this.walk(undefined, []).locked;
+  }
+
+  // What the app has locked, if that leaves too little of the pool to decode this image even with every other image evicted.
+  lockedAgainst(image: Canvas, bytes: number): number | undefined {
+    if (this.decodedImages.has(image) || this.buffersAtMost + this.decodedImages.bytes + bytes <= this.poolCapacity()) return undefined;
+    const { locked, poolAtMost } = this.walk(undefined, []);
+    this.buffersAtMost = poolAtMost();
+    return locked + bytes > this.poolCapacity() ? locked : undefined;
+  }
+
   drawImage(image: Canvas, bytes: number): ReturnType<DecodedImages["draw"]> {
     const state = this.decodedImages.draw(image, bytes);
     if (state !== "cached" && this.decodedImages.bytes + this.buffersAtMost > this.poolCapacity()) {
-      const buffers = this.buffersAtMost ? this.walk(undefined, []) : undefined;
-      this.decodedImages.shrinkTo(this.poolCapacity() - (buffers?.pool ?? 0), image);
-      this.buffersAtMost = buffers?.poolAtMost() ?? 0;
+      const { pool, lockedImages, poolAtMost } = this.walk(undefined, []);
+      this.decodedImages.shrinkTo(this.poolCapacity() - pool, lockedImages, image);
+      this.buffersAtMost = poolAtMost();
     }
     const nearlyFull = this.poolCapacity() * LOCKED_POOL_RISK;
     if (state !== "cached" && this.buffersAtMost >= nearlyFull && !this.warnedLockedDraw) {
-      const { pool, referenceOnly } = this.walk(undefined, []);
-      const locked = pool - referenceOnly;
+      const { locked } = this.walk(undefined, []);
       this.warnedLockedDraw = locked >= nearlyFull;
       if (this.warnedLockedDraw) this.warn("hazard", `a ${image.w}x${image.h} bitmap drawn at ${this.vm.where()} decodes into a graphics pool where locked BufferedBitmaps hold ${locked} of ${this.poolCapacity()} bytes: a real fenix 9 Pro (firmware 7.22) restarted, the watch and not only the app, when MJ Speed drew three resource bitmaps with 85% of the pool locked. It happened once and nothing between that and an empty pool was tested. Drop buffers (or keep only their BufferedBitmapReference) before drawing a bitmap that isn't decoded yet.`);
     }
@@ -2078,10 +2088,10 @@ export class Simulator implements SimHost {
   }
 
   // Breadth first, so a visitor hears of each value under its shortest path.
-  private walk(each: HeapVisitor | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number; held: Map<object, number>; poolAtMost: () => number } {
+  private walk(each: HeapVisitor | undefined, extraRoots: MObj[], leaked: Set<object> = this.leaks.kept): { heap: number; pool: number; referenceOnly: number; locked: number; held: Map<object, number>; lockedImages: Map<object, number>; poolAtMost: () => number } {
     const { vm } = this;
     const seen = new Set<object>();
-    const held = new Map<object, number>(), referenced = new Map<object, number>();
+    const held = new Map<object, number>(), referenced = new Map<object, number>(), lockedImages = new Map<object, number>();
     const charge = (n: { canvas?: object; poolBytes?: number } | undefined, by: Map<object, number>) => {
       if (n?.poolBytes && n.canvas) by.set(n.canvas, n.poolBytes);
     };
@@ -2107,6 +2117,7 @@ export class Simulator implements SimHost {
         for (const [k, x] of v.f) push(x, named ? `${holder}.${vm.symName(k)}` : holder);
         const n = v.nat;
         charge(n, held);
+        if (n?.lockedBytes) lockedImages.set(n.canvas, n.lockedBytes);
         // A BufferedBitmapReference's bitmap: its pixels, not its heap (the reference's own size covers that).
         if (n?.ref instanceof MObj) charge(n.ref.nat, referenced);
         // Resource bitmaps' pixels live in the graphics pool, not the heap.
@@ -2157,7 +2168,7 @@ export class Simulator implements SimHost {
       visitQueue();
       return total(new Map([...referenced, ...held]));
     };
-    return { heap, pool: total(held) + referenceOnly, referenceOnly, held, poolAtMost };
+    return { heap, pool: total(held) + referenceOnly, referenceOnly, locked: total(held) + total(lockedImages), held, lockedImages, poolAtMost };
   }
 
   private deliverSensorBatch() {
