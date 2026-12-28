@@ -238,9 +238,9 @@ export class Font {
     }
   }
 
-  // Garmin's simulator drops the line breaks of turned and curved text.
+  // The fenix 9 Pro leaves a space for a line break in turned and curved text (firmware 8.26, MJ Turned Text).
   private turnedGlyphs(text: string): Glyph[] {
-    return Array.from(text.replaceAll("\n", ""), (c) => this.glyph(c.codePointAt(0)!));
+    return Array.from(text.replaceAll("\n", " "), (c) => this.glyph(c.codePointAt(0)!));
   }
 
   private get middleAboveBaseline(): number {
@@ -269,11 +269,18 @@ export class Font {
     }
   }
 
+  baselineRadius(radius: number, centred: boolean, clockwise: boolean): number {
+    return Math.trunc(radius) + (centred ? (clockwise ? -1 : 1) * this.middleAboveBaseline : 0);
+  }
+
   // Each letter starts on the circle and is turned as the circle is at the letter's middle.
   drawCurved(r: Raster, x: number, y: number, text: string, before: number, centred: boolean, degrees: number, radius: number, clockwise: boolean, color: Argb) {
+    const baseline = this.baselineRadius(radius, centred, clockwise);
+    if (baseline < 0) return;
+    // The watch and Garmin's simulator draw a circle of no size as straight text, the same in both directions.
+    if (baseline === 0) return this.drawAngled(r, x, y, text, before, false, Math.trunc(degrees) - 90, color);
     const glyphs = this.turnedGlyphs(text), way = clockwise ? -1 : 1;
-    const baseline = Math.trunc(radius) + (centred ? way * this.middleAboveBaseline : 0);
-    const span = (g: Glyph) => (baseline === 0 ? 0 : (way * g.adv) / baseline);
+    const span = (g: Glyph) => (way * g.adv) / baseline;
     const cx = Math.trunc(x) + 0.5, cy = Math.trunc(y) + 0.5;
     let at = Math.trunc(degrees) * RADIANS - before * glyphs.reduce((w, g) => w + span(g), 0);
     for (const g of glyphs) {

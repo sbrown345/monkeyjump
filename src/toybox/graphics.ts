@@ -453,6 +453,7 @@ function justification(flags: number, call: string) {
 
 function drawTurned(sim: Simulator, st: DcState, call: string, text: string, draw: (r: Raster, text: string, color: Argb) => void): null {
   const px0 = st.r.pixels;
+  if (text.includes("\n")) sim.differs("turned-line-break", `${call.slice(3)} with a line break (${sim.vm.where()}): the watch leaves a space for it, and Garmin's simulator doesn't`);
   if (st.fg !== null) draw(st.r, text, st.fg);
   charge(sim, st, call, px0, null, textWork(st, text, st.r.pixels - px0));
   return null;
@@ -974,10 +975,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
       needVectorFont(vm, A(a, 2), "drawRadialText");
       const [x, y, flags, degrees, radius, direction] = numbers(vm, a, 0, 1, 4, 5, 6, 7), { before, centred } = justification(flags!, "drawRadialText");
       if (!radialDirections.includes(direction!)) throw new VmError("Invalid Value", `drawRadialText: ${direction} is not a direction`);
-      if (radius! < 0) sim.warn("hazard", `drawRadialText with a radius of ${radius} (${vm.where()}) draws nothing in Garmin's simulator`);
-      return drawTurned(sim, dc(self), "Dc.drawRadialText", textArgument(vm, A(a, 3)), (r, text, color) => {
-        if (radius! >= 0) fontFor(sim, A(a, 2)).drawCurved(r, x!, y!, text, before, centred, degrees!, radius!, direction === clockwise, color);
-      });
+      const font = fontFor(sim, A(a, 2));
+      if (font.baselineRadius(radius!, centred, direction === clockwise) < 0) sim.warn("hazard", `drawRadialText with a radius of ${radius}${centred ? " and VCENTER" : ""} (${vm.where()}) draws nothing`);
+      return drawTurned(sim, dc(self), "Dc.drawRadialText", textArgument(vm, A(a, 3)), (r, text, color) => font.drawCurved(r, x!, y!, text, before, centred, degrees!, radius!, direction === clockwise, color));
     },
   });
 

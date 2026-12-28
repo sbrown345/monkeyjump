@@ -5,10 +5,32 @@ import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
 
-// Each page draws turned or curved text, prints PAGE n and waits for tools/turned-text.ts to save it.
+// Each page draws turned or curved text and prints PAGE n. monkey.jungle turns the pages by itself, for
+// tools/fontdiff.ts. watch.jungle waits for DOWN, so someone can take a screenshot of each.
 class TurnedTextApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
-    function getInitialView() { return [new TurnedTextView()]; }
+    function getInitialView() {
+        var view = new TurnedTextView();
+        return [view, new TurnedTextDelegate(view)];
+    }
+}
+
+module TurnedTextMode {
+    (:auto) const PAGE_MS = 2500;
+    (:manual) const PAGE_MS = 0;
+    (:auto) const PAGES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    (:manual) const PAGES = [2, 3, 4, 7, 8, 9, 12];
+}
+
+class TurnedTextDelegate extends WatchUi.BehaviorDelegate {
+    var mView;
+    function initialize(view) {
+        BehaviorDelegate.initialize();
+        mView = view;
+    }
+    function onNextPage() { return mView.turn(1); }
+    function onPreviousPage() { return mView.turn(-1); }
+    function onSelect() { return mView.turn(1); }
 }
 
 class TurnedTextView extends WatchUi.View {
@@ -18,8 +40,7 @@ class TurnedTextView extends WatchUi.View {
     const V = Graphics.TEXT_JUSTIFY_VCENTER;
     const CW = Graphics.RADIAL_TEXT_DIRECTION_CLOCKWISE;
     const CCW = Graphics.RADIAL_TEXT_DIRECTION_COUNTER_CLOCKWISE;
-    const PAGES = 12;
-    const PAGE_MS = 2500;
+    var mAt = 0;
     var mPage = 0;
     var mTimer;
     var mFonts = {};
@@ -27,16 +48,37 @@ class TurnedTextView extends WatchUi.View {
 
     function initialize() { View.initialize(); }
     function onShow() {
-        mTimer = new Timer.Timer();
-        mTimer.start(method(:next), PAGE_MS, true);
+        if (TurnedTextMode.PAGE_MS > 0) {
+            mTimer = new Timer.Timer();
+            mTimer.start(method(:next), TurnedTextMode.PAGE_MS, true);
+        } else {
+            logFonts();
+        }
     }
     function next() as Void {
-        mPage++;
-        if (mPage == PAGES) { System.exit(); }
+        if (mAt == TurnedTextMode.PAGES.size() - 1) { System.exit(); }
+        turn(1);
+    }
+    function turn(by) {
+        mAt += by;
+        if (mAt < 0) { mAt = 0; }
+        if (mAt > TurnedTextMode.PAGES.size()) { mAt = TurnedTextMode.PAGES.size(); }
         WatchUi.requestUpdate();
+        return true;
+    }
+    function logFonts() {
+        var faces = ["RobotoRegular", "RobotoCondensedRegular", "RobotoCondensedBold", "RobotoBlack", "RobotoItalic", "BionicBold", "Swiss721Regular", "Swiss721Bold", "TomorrowBold", "ExoSemiBold", "KosugiRegular", "NotoSansSCMedium"];
+        for (var i = 0; i < faces.size(); i++) {
+            System.println("FACE " + faces[i] + " " + (Graphics.getVectorFont({ :face => faces[i], :size => 40 }) != null));
+        }
+        var sizes = [14, 24, 25, 30, 40, 50, 60, 90];
+        for (var i = 0; i < sizes.size(); i++) {
+            var f = font(sizes[i]);
+            System.println("VECTOR " + sizes[i] + " h=" + Graphics.getFontHeight(f) + " asc=" + Graphics.getFontAscent(f) + " desc=" + Graphics.getFontDescent(f));
+        }
     }
     function font(size) {
-        if (!mFonts.hasKey(size)) { mFonts.put(size, Graphics.getVectorFont({ :face => "RobotoRegular", :size => size })); }
+        if (!mFonts.hasKey(size)) { mFonts.put(size, Graphics.getVectorFont({ :face => ["RobotoRegular", "RobotoCondensedRegular", "RobotoCondensedBold"], :size => size })); }
         return mFonts.get(size);
     }
     function turned(x, y, size, text, justify, angle) { mDc.drawAngledText(x, y, font(size), text, justify, angle); }
@@ -47,6 +89,12 @@ class TurnedTextView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        if (mAt == TurnedTextMode.PAGES.size()) {
+            dc.drawText(dc.getWidth() / 2, dc.getHeight() / 2, Graphics.FONT_MEDIUM, "All done", C | V);
+            System.println("ALL DONE");
+            return;
+        }
+        mPage = TurnedTextMode.PAGES[mAt];
         var a = mPage < 3 ? [0, 90, 30][mPage] : 0;
         if (mPage < 3) {
             turned(120, 150, 40, "Fly7", L, a);
@@ -94,11 +142,19 @@ class TurnedTextView extends WatchUi.View {
         } else if (mPage == 10) {
             curved(90, "Wide", C, 90, 130, CW);
             curved(50, "onetwo", C, 270, 150, CCW);
+        } else if (mPage == 12) {
+            curved(40, "one\ntwo", C, 90, 170, CW);
+            curved(40, "one\ntwo", C, 270, 170, CCW);
+            curved(40, "Fly7", C, 180, -120, CW);
+            curved(40, "Fly7", C, 90, 0, CW);
         } else {
             curved(40, "Fly7", C, 90, -120, CW);
             curved(40, "Fly7", C, 450, 60, CW);
             curved(40, "Fly7", C, -45, 180, CW);
         }
         System.println("PAGE " + mPage);
+        if (TurnedTextMode.PAGE_MS == 0) {
+            System.println("WIDTH " + dc.getTextWidthInPixels("Fly7 AV", font(40)) + " " + dc.getTextWidthInPixels("AVATAR il.", font(30)) + " " + dc.getTextWidthInPixels("a longer line of small words around the edge", font(24)));
+        }
     }
 }

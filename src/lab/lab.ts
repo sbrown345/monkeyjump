@@ -53,6 +53,7 @@ const FEEL_LOG = "MJFEEL";
 const HOLD_DIR = join(ROOT, "lab", "hold");
 const MIX_DIR = join(ROOT, "lab", "mix");
 const FONTSHEET_DIR = join(ROOT, "fixtures", "fontsheet");
+const TURNED_DIR = join(ROOT, "fixtures", "turnedtext");
 const LOG_DIR = join(ROOT, "out", "device-logs");
 const screenshotHow = (device: string) =>
   device === DEFAULT_DEVICE
@@ -259,9 +260,9 @@ function writeCosts(path: string, fit: Record<string, Cost>): string {
   return `wrote ${Object.entries(fit).map(([k, c]) => `${k} = ${c.us} µs`).join(", ")} to ${path}`;
 }
 
-async function buildDemo(device: string, dir: string, name: string): Promise<LabBuild> {
+async function buildDemo(device: string, dir: string, name: string, jungle?: string): Promise<LabBuild> {
   const prg = join(dir, "bin", `${name}.prg`);
-  const b = await buildAsync(dir, { device, out: prg, release: true, tryDevice: true });
+  const b = await buildAsync(dir, { device, jungle, out: prg, release: true, tryDevice: true });
   if (!b.ok) throw new Error(`${name} didn't compile: ${b.errors.map((e) => e.message).join("; ") || b.raw}`);
   return { prg };
 }
@@ -308,6 +309,20 @@ export const EXPERIMENTS: Experiment[] = [
       for (const w of diffs) out.push(`  watch: ${w}\n  mj:    ${sim.get(w.split(" ")[1]!) ?? "-"}`);
       out.push("Pull screenshots from GARMIN/SCRNSHOT (or GARMIN/ScreenShot) with `mj device ls GARMIN` and `mj device pull` to compare all 5 pages.");
       return out.join("\n");
+    },
+  },
+  {
+    id: "turned",
+    title: "MJ Turned Text: does the watch put turned and curved letters where Garmin's simulator does?",
+    minutes: 2,
+    watchInstructions: (device) =>
+      `Needs you, about 2 minutes. Open MJ Turned Text and take a screenshot with ${screenshotHow(device)}. Press DOWN for the next page and screenshot that too, until it says All done (7 pages). Press BACK.`,
+    build: (device) => buildDemo(device, TURNED_DIR, "TurnedText", join(TURNED_DIR, "watch.jungle")),
+    async read(_device, offline) {
+      await pullLog("TURNEDTEXT", LOG_DIR, offline);
+      const file = join(LOG_DIR, "TURNEDTEXT.TXT");
+      if (!existsSync(file)) return "no MJ Turned Text log yet";
+      return `${readFileSync(file, "utf8").trim()}\nThe letters are in the screenshots: pull them with \`mj device pull\`.`;
     },
   },
   {

@@ -216,7 +216,7 @@
     "src/device/mtp.ts": 14,
     "src/gfx/canvas.ts": 5,
     "src/gfx/cft.ts": 1,
-    "src/gfx/font.ts": 10,
+    "src/gfx/font.ts": 11,
     "src/gfx/raster.ts": 22,
     "src/lab/benches.ts": 11,
     "src/lab/dots.ts": 3,
