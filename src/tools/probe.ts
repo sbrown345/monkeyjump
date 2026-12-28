@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { buildCold } from "../build/build.ts";
 import { deviceRun } from "../device/mtp.ts";
@@ -12,10 +12,11 @@ import { probeSuite } from "../probe/suites.ts";
 import { Session } from "../session.ts";
 import { OP_COUNT } from "../vm/vm.ts";
 import { BENCHES } from "../lab/benches.ts";
+import { type DottedApp, wholeLog } from "../lab/shots.ts";
 import { SPEED_COSTS } from "../lab/speedfit.ts";
 import { deviceOfPart } from "../device/firmware.ts";
 import { TIMED_CALLS } from "../probe/calls.ts";
-import { DECODE_COST, DEFAULT_DEVICE, WATCH_LOG_KB, keptFromFirmware, loadProfile, olderTimings, type Cost } from "../sim/profile.ts";
+import { DECODE_COST, DEFAULT_DEVICE, WATCH_LOG_KB, keepsLongLogs, keptFromFirmware, loadProfile, olderTimings, type Cost } from "../sim/profile.ts";
 import { isPrimNative, type Simulator } from "../sim/sim.ts";
 
 const PRG = join(PROBE_DIR, "bin", "MJProbe.prg");
@@ -278,6 +279,15 @@ export async function pullLog(app: string, dir: string, offline: boolean, instea
   if (!got || typeof got !== "object") throw new Error(`could not pull ${app}.TXT from the watch (${typeof got === "string" ? got : r?.error ?? "no result"}); ${instead}`);
 }
 
+export async function pullLongLog(app: DottedApp, dir: string, device: string, offline: boolean, instead?: string): Promise<void> {
+  if (offline || keepsLongLogs(device)) return pullLog(app, dir, offline, instead);
+  const short = join(dir, "short"), kept = join(dir, `${app}.TXT`);
+  await pullLog(app, short, false, instead);
+  const log = await wholeLog(app, readFileSync(join(short, `${app}.TXT`), "utf8"));
+  if (existsSync(kept)) renameSync(kept, join(dir, `${app}.${statSync(kept).mtime.toISOString().replace(/[:.]/g, "-")}.TXT`));
+  writeFileSync(kept, log);
+}
+
 export function otherFirmware(app: string, ran: string | undefined, profile: { measuredOn?: WatchFirmware }): string | null {
   const have = profile.measuredOn?.firmware;
   return ran && ran !== have ? `${app} ran on firmware ${ran}, the profile is from ${have ?? "no watch"}: profile not changed. Run and read MJ Probe first, then read this again` : null;
@@ -352,7 +362,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
     case "compare": {
       let logPath = pos[1];
       if (!logPath) {
-        await pullLog("MJPROBE", "out/device-logs", false, PASS_A_PATH);
+        await pullLongLog("MJPROBE", "out/device-logs", device, false, PASS_A_PATH);
         logPath = resolve("out/device-logs/MJPROBE.TXT");
       }
       if (!existsSync(logPath)) throw new Error(`no probe log at ${logPath}`);

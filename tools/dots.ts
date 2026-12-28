@@ -1,6 +1,6 @@
 import { writeFileSync, readFileSync } from "node:fs";
 import { joinDots, readDots, type Dotted } from "../src/lab/dots.ts";
-import { readBmp } from "./bmp.ts";
+import { readBmp } from "../src/gfx/bmp.ts";
 
 const [out, ...files] = process.argv.slice(2);
 if (!out || !files.length) {

@@ -1,14 +1,15 @@
 // An app's whole log as coloured dots, for a watch whose log file is too short: the app draws it page by page after its
 // run, the user takes a screenshot of each page, and the screenshots turn back into the log here.
-const FOOTER_BYTES = 18;
+const FOOTER_BYTES = 21;
 const FOOTER_PIXELS = (FOOTER_BYTES / 3) * 8;
-const MAGIC = "MJD1";
+const MAGIC = "MJD2";
+export const RUN_LINE = "#D run ";
 const ADLER = 65521;
 const COLORS = [0x000000, 0x0000ff, 0x00ff00, 0x00ffff, 0xff0000, 0xff00ff, 0xffff00, 0xffffff];
 const TRIPLES_A_FRAME = 72;
 const SAVE_CHARS = 3000;
 
-export interface Dotted { page: number; pages: number; total: number; app: string; bytes: Uint8Array }
+export interface Dotted { page: number; pages: number; total: number; app: string; run: number; bytes: Uint8Array }
 export interface Pixels { w: number; h: number; px: Uint32Array }
 
 const EDGE = 2;
@@ -34,6 +35,7 @@ import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
 import Toybox.System;
+import Toybox.Time;
 import Toybox.WatchUi;
 
 module Dots {
@@ -43,7 +45,13 @@ module Dots {
     var sFrozen = false;
     var sDone = false;
     var sKept = false;
+    var sRun = 0;
 
+    function sayRun() { System.println("${RUN_LINE}" + sRun); }
+    function keptRun() {
+        var run = Application.Storage.getValue("mjd_run");
+        sRun = run == null ? 0 : run;
+    }
     function log(line) {
         System.println(line);
         if (sFrozen) { return; }
@@ -52,6 +60,8 @@ module Dots {
             var n = Application.Storage.getValue("mjd_n");
             sStored = n == null ? 0 : n;
             Application.Storage.deleteValue("mjd_page");
+            keptRun();
+            sayRun();
             sRunning = true;
         }
         sNow.add(line + "\n");
@@ -61,6 +71,9 @@ module Dots {
         Application.Storage.deleteValue("mjd_ok");
         Application.Storage.deleteValue("mjd_n");
         Application.Storage.deleteValue("mjd_page");
+        sRun = Time.now().value() & 0xffffff;
+        try { Application.Storage.setValue("mjd_run", sRun); } catch (e) { sRun = 0; }
+        sayRun();
         sStored = 0;
         sDone = false;
         sRunning = true;
@@ -68,6 +81,8 @@ module Dots {
     function restore() {
         if (Application.Storage.getValue("mjd_ok") != true) { return false; }
         sStored = Application.Storage.getValue("mjd_n");
+        keptRun();
+        sayRun();
         sFrozen = true;
         sKept = true;
         return true;
@@ -100,6 +115,7 @@ module Dots {
     }
     function show(after, again) {
         flush();
+        sayRun();
         sFrozen = true;
         var v = new DotsView(after, again);
         WatchUi.switchToView(v, new DotsDelegate(v), WatchUi.SLIDE_IMMEDIATE);
@@ -264,6 +280,7 @@ class DotsView extends WatchUi.View {
         put((mLen >> 8) & 255, mLen & 255, (mB >> 8) & 255);
         put(mB & 255, (mA >> 8) & 255, mA & 255);
         put((mTotal >> 16) & 255, (mTotal >> 8) & 255, mTotal & 255);
+        put((Dots.sRun >> 16) & 255, (Dots.sRun >> 8) & 255, Dots.sRun & 255);
         plot();
         if (mStarts.size() == mPage + 1) { mStarts.add([mPiece, mAt]); }
         mDrawing = false;
@@ -323,7 +340,7 @@ export function readDots(shot: Pixels): Dotted | null {
   let a = 1, b = 0;
   for (const x of bytes) { a = (a + x) % ADLER; b = (b + a) % ADLER; }
   if (bad || a !== number(13, 2) || b !== number(11, 2)) throw new Error(`page ${page + 1}/${pages}: the screenshot doesn't match its checksum${bad ? ` (${bad} dots in unexpected colours)` : ""}: take it again`);
-  return { page, pages, total: number(15, 3), app: String.fromCharCode(f[4]!), bytes };
+  return { page, pages, total: number(15, 3), run: number(18, 3), app: String.fromCharCode(f[4]!), bytes };
 }
 
 export function joinDots(shots: Dotted[]): string {

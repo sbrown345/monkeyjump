@@ -1,6 +1,6 @@
 import { AA_COVERAGE_PAGE, AA_COVERAGE_TRIS, LOOK_PAGES } from "../src/probe/suites.ts";
 import { Session } from "../src/session.ts";
-import { readBmp } from "./bmp.ts";
+import { readBmp } from "../src/gfx/bmp.ts";
 
 type Pt = [number, number];
 type Constraint = { x: number; y: number; a: Pt; b: Pt; insideLeft: boolean; k: number };

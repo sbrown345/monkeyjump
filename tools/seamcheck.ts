@@ -1,5 +1,5 @@
 import { Session } from "../src/session.ts";
-import { readBmp } from "./bmp.ts";
+import { readBmp } from "../src/gfx/bmp.ts";
 
 const [prg = "out/probe-pushed/MJProbe.prg", bmpPath = "out/device-logs/screenshots/2026-11-22-16-01-36.BMP"] = process.argv.slice(2);
 const watch = readBmp(new Uint8Array(await Bun.file(bmpPath).arrayBuffer()));

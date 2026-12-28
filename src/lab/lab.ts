@@ -19,7 +19,7 @@ import { Session } from "../session.ts";
 import { seenFirmware } from "../device/firmware.ts";
 import { apiHas, cmpVersion, loadApi } from "../api/apimir.ts";
 import { DEFAULT_DEVICE, keepsLongLogs, loadProfile, MEASURED_DEVICE, type Cost, type Profile } from "../sim/profile.ts";
-import { printProbeCompare, otherFirmware, probeBuild, probeCli, pullLog, withoutOldLabels } from "../tools/probe.ts";
+import { printProbeCompare, otherFirmware, probeBuild, probeCli, pullLog, pullLongLog, withoutOldLabels } from "../tools/probe.ts";
 import { BENCHES, type Bench } from "./benches.ts";
 import { fitCadence } from "./cadence.ts";
 import { fitJsonLoads } from "./loads.ts";
@@ -67,9 +67,8 @@ const screenshotHow = (device: string) =>
     : "your screenshot Hot Key (assign one once in Settings > System > Hot Keys, e.g. START + DOWN; never hold LIGHT)";
 export const instructionsFor = (e: Experiment, device: string) => {
   const how = typeof e.watchInstructions === "function" ? e.watchInstructions(device) : e.watchInstructions;
-  return e.showsLogAsDots && !keepsLongLogs(device) ? `${how} This watch's log is too short for the results, so at the end it draws them as pages of coloured dots. When it says SCREENSHOT, take one of each page with ${screenshotHow(device)}; DOWN turns the page.` : how;
+  return e.showsLogAsDots && !keepsLongLogs(device) ? `${how} This watch's log is too short for the results, so at the end it draws them as pages of coloured dots. When it says SCREENSHOT, take one of each page with ${screenshotHow(device)}; DOWN turns the page. \`mj lab read\` then finds them on the watch by itself.` : how;
 };
-const dotsHow = (app: string, device: string) => `\nThe ${device} keeps too little log for ${app}, so read it from the screenshots of its dots: pull them from GARMIN/ScreenShot with mj device pull, run bun tools/dots.ts out/device-logs/${app}.TXT SHOT.BMP…, then mj lab read ${app === "MJPROBE" ? "probe" : "speed"} --offline --device ${device}`;
 
 // MJ Hold's "#S" lines and MJ Probe's launch, show and hide lines in watch
 // uptime order: on the fenix 9 Pro System.getTimer() runs from the watch's start
@@ -473,7 +472,7 @@ export const EXPERIMENTS: Experiment[] = [
     watchInstructions: "Needs nobody: turn on Do Not Disturb, open MJ Speed, lay the watch face up and leave it until it says 'done' (about 17 minutes, or 3 when built with --from music; a tune plays for the last few). The most useful parts run first, so stopping early with BACK still helps. If it closes by itself, open it again: it carries on after the step that stopped it.",
     build: async (device, from) => ({ prg: SPEED_PRG, report: speedIsBuilt(device, from) ? "already built and checked" : (await buildSpeedApp(device, from)).report }),
     async read(device, offline) {
-      await pullLog(SPEED_LOG, LOG_DIR, offline);
+      await pullLongLog("MJSPEED", LOG_DIR, device, offline);
       const log = join(LOG_DIR, `${SPEED_LOG}.TXT`);
       if (!existsSync(log)) return "no MJ Speed log yet";
       const path = join(ROOT, "profiles", `${device}.json`);
@@ -710,7 +709,7 @@ export const EXPERIMENTS: Experiment[] = [
       return `MJ Probe build ${build} is on the watch${BENCHES.length ? `, with ${BENCHES.map((b) => b.id).join(", ")}` : ""}`;
     },
     async read(device, offline) {
-      await pullLog("MJPROBE", join(ROOT, "out", "device-logs"), offline);
+      await pullLongLog("MJPROBE", LOG_DIR, device, offline);
       if (!existsSync(PROBE_LOG)) return `no probe log at ${PROBE_LOG}`;
       const out: string[] = [];
       let fitError: Error | undefined;
@@ -913,7 +912,7 @@ export async function labCli(pos: string[], flags: Record<string, string | boole
           state[e.id] = { ...state[e.id], read: new Date().toISOString() };
           save();
         } catch (err) {
-          console.log(`failed: ${(err as Error).message}${e.showsLogAsDots && !keepsLongLogs(device) ? dotsHow(e.id === "probe" ? "MJPROBE" : "MJSPEED", device) : ""}`);
+          console.log(`failed: ${(err as Error).message}`);
         }
       }
       return;

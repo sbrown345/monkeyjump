@@ -2,7 +2,7 @@ import { decodePNG } from "../src/gfx/canvas.ts";
 import { RAMPS, rampLayout } from "../src/probe/dither.ts";
 import { DITHER_PAGE, LOOK_PAGES } from "../src/probe/suites.ts";
 import { Session } from "../src/session.ts";
-import { readBmp } from "./bmp.ts";
+import { readBmp } from "../src/gfx/bmp.ts";
 
 type Picture = { w: number; h: number; px: Uint32Array };
 
