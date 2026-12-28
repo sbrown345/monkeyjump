@@ -616,10 +616,10 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
       { test: "Dc.text.small.spaces30", glyphs: 2, spaces: 28 },
     ];
     const pts = texts.flatMap((p) => { const us = nat(p.test); return us === undefined ? [] : [{ ...p, us }]; });
-    if (pts.length >= 2) {
-      const timedSpaces = pts.some((p) => p.spaces > p.glyphs);
-      const [base, perGlyph, perSpace] = nnls(pts.map((p) => [1 / p.us, p.glyphs / p.us, ...(timedSpaces ? [p.spaces / p.us] : [])]), pts.map(() => 1)) as [number, number, number?];
-      set("Dc.drawText", base, { perChar: round(perGlyph), ...(perSpace !== undefined && { perSpace: round(perSpace) }) }, `${timedSpaces ? "" : "spaces not timed, "}glyphs+spaces: ${pts.map((p) => `${p.glyphs}+${p.spaces} ${p.us.toFixed(0)} µs`).join(", ")}`);
+    const timedSpaces = pts.some((p) => p.spaces > p.glyphs), lengths = new Set(pts.filter((p) => !p.spaces).map((p) => p.glyphs));
+    if (timedSpaces && lengths.size >= 2) {
+      const [base, perGlyph, perSpace] = nnls(pts.map((p) => [1 / p.us, p.glyphs / p.us, p.spaces / p.us]), pts.map(() => 1)) as [number, number, number];
+      set("Dc.drawText", base, { perChar: round(perGlyph), perSpace: round(perSpace) }, `glyphs+spaces: ${pts.map((p) => `${p.glyphs}+${p.spaces} ${p.us.toFixed(0)} µs`).join(", ")}`);
     }
   }
   {
@@ -631,11 +631,11 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
       const glyphs = filled ? sparseGrid(side, Number(filled)).join("").replaceAll(" ", "").length : chars;
       return [{ us, glyphs, missing: chars - glyphs, lines: shape === "row" ? 1 : side }];
     });
-    if (pts.length >= 4) {
-      const timedMissing = pts.some((p) => p.missing);
-      const [base, perGlyph, perLine, perMissing = 0] = nnls(pts.map((p) => [1 / p.us, p.glyphs / p.us, (p.lines - 1) / p.us, ...(timedMissing ? [p.missing / p.us] : [])]), pts.map(() => 1)) as [number, number, number, number?];
+    const rowLengths = new Set(pts.filter((p) => p.lines === 1).map((p) => p.glyphs));
+    if (rowLengths.size >= 2 && pts.some((p) => p.lines > 1 && !p.missing) && pts.some((p) => p.missing)) {
+      const [base, perGlyph, perLine, perMissing] = nnls(pts.map((p) => [1 / p.us, p.glyphs / p.us, (p.lines - 1) / p.us, p.missing / p.us]), pts.map(() => 1)) as [number, number, number, number];
       const off = pts.map((p) => Math.abs((base + perGlyph * p.glyphs + perLine * (p.lines - 1) + perMissing * p.missing) / p.us - 1));
-      set("Dc.drawText.custom", base, { perChar: round(perGlyph), ...(timedMissing && { perMissingChar: round(perMissing) }) }, `a font from resources, whatever its glyph size: ${pts.length} rows, columns and grids of 8 and 16 px tiles, ${timedMissing ? "some mostly spaces the font lacks" : "characters the font lacks not timed"}, off by ${(100 * Math.max(...off)).toFixed(0)}% at most`);
+      set("Dc.drawText.custom", base, { perChar: round(perGlyph), perMissingChar: round(perMissing) }, `a font from resources, whatever its glyph size: ${pts.length} rows, columns and grids of 8 and 16 px tiles, some mostly spaces the font lacks, off by ${(100 * Math.max(...off)).toFixed(0)}% at most`);
       set("Dc.drawText.custom.line", perLine, {}, "each further line in one call");
     }
   }

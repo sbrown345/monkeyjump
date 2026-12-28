@@ -1320,7 +1320,7 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
     }
   }
   const custom = font.isResource && !!sim.profile.costs["Dc.drawText.custom"];
-  let us = charge(sim, st, "Dc.drawText", px0, null, { ...textWork(st, text, st.r.pixels - px0 - bgPixels), ...charsByCost(custom ? font.cft : null, text), price: custom ? "Dc.drawText.custom" : undefined });
+  let us = charge(sim, st, "Dc.drawText", px0, null, { ...textWork(st, text, st.r.pixels - px0 - bgPixels), ...charsByCost(custom && sim.profile.costs["Dc.drawText.custom"]!.perMissingChar ? font.cft : null, text), price: custom ? "Dc.drawText.custom" : undefined });
   if (lines.length > 1) {
     const more = sim.cost(custom ? "Dc.drawText.custom.line" : "Dc.drawText") * (lines.length - 1);
     sim.charge("Dc.drawText", more);

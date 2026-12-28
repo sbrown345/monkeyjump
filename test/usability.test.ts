@@ -193,11 +193,12 @@ class CustomFontView extends WatchUi.View {
     var mWidth as Number = 0;
     var mTileMs as Number = 0;
     var mGapsMs as Number = 0;
+    var mSystemGapsMs as Number = 0;
 
-    function timed(dc as Dc, text as String) as Number {
+    function timed(dc as Dc, font as Graphics.FontType, text as String) as Number {
         var before = System.getTimer();
         for (var i = 0; i < 50; i++) {
-            dc.drawText(100, 100, mFont, text, Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(100, 200, font, text, Graphics.TEXT_JUSTIFY_LEFT);
         }
         return System.getTimer() - before;
     }
@@ -213,8 +214,9 @@ class CustomFontView extends WatchUi.View {
         mWidth = dc.getTextWidthInPixels("AA", mFont);
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
         dc.drawText(100, 100, mFont, "A", Graphics.TEXT_JUSTIFY_LEFT);
-        mTileMs = timed(dc, "A");
-        mGapsMs = timed(dc, "A                   ") - mTileMs;
+        mTileMs = timed(dc, mFont, "A");
+        mGapsMs = timed(dc, mFont, "A                   ") - mTileMs;
+        mSystemGapsMs = timed(dc, Graphics.FONT_SMALL, "A                   ") - timed(dc, Graphics.FONT_SMALL, "A");
     }
 }
 `,
@@ -223,8 +225,11 @@ class CustomFontView extends WatchUi.View {
   expect(b.ok).toBe(true);
   const s = new Session(b.prg!).start();
   s.run("wait 200ms; expect view.mHeight == 40; expect view.mWidth == 72");
-  const spacesTheFontLacks = 50 * 19, ms = Math.round((spacesTheFontLacks * s.sim.profile.costs["Dc.drawText.custom"]!.perMissingChar!) / 1000);
-  s.run(`expect view.mGapsMs >= ${ms - 5}; expect view.mGapsMs <= ${ms + 5}`);
+  const { costs } = s.sim.profile, spaces = 50 * 19;
+  for (const [field, us] of [["mGapsMs", costs["Dc.drawText.custom"]!.perMissingChar!], ["mSystemGapsMs", costs["Dc.drawText"]!.perSpace!]] as const) {
+    const ms = Math.round((spaces * us) / 1000);
+    s.run(`expect view.${field} >= ${ms - 5}; expect view.${field} <= ${ms + 5}`);
+  }
   expect(s.sim.warnings.some((x) => x.kind === "font")).toBe(false);
   const shot = s.sim.screenshot();
   let lit = 0;

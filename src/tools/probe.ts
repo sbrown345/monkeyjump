@@ -16,7 +16,7 @@ import { type DottedApp, wholeLog } from "../lab/shots.ts";
 import { SPEED_COSTS } from "../lab/speedfit.ts";
 import { deviceOfPart } from "../device/firmware.ts";
 import { TIMED_CALLS } from "../probe/calls.ts";
-import { DECODE_COST, DEFAULT_DEVICE, WATCH_LOG_KB, keepsLongLogs, keptFromFirmware, loadProfile, olderTimings, type Cost } from "../sim/profile.ts";
+import { DECODE_COST, DEFAULT_DEVICE, WATCH_LOG_KB, keepsLongLogs, formatCost, keptFromFirmware, loadProfile, olderTimings, type Cost } from "../sim/profile.ts";
 import { isPrimNative, type Simulator } from "../sim/sim.ts";
 
 const PRG = join(PROBE_DIR, "bin", "MJProbe.prg");
@@ -487,7 +487,7 @@ export async function probeCli(pos: string[], flags: Record<string, string | boo
       console.log("\nbytecode fit (per loop unit):");
       for (const r of fit.report) console.log(`  ${r}`);
       console.log("\ncosts (µs):");
-      for (const [k, c] of Object.entries(fit.costs)) console.log(`  ${k.padEnd(30)} ${String(c.us).padStart(9)} ${c.perVertex ? `+${c.perVertex}/vertex ` : ""}${c.perPixel ? `+${c.perPixel}/px ` : ""}${c.perChar ? `+${c.perChar}/char ` : ""}${c.perItem ? `+${c.perItem}/item` : ""}`);
+      for (const [k, c] of Object.entries(fit.costs)) console.log(`  ${formatCost(k, c)}`);
       console.log(`\nlimits: ${JSON.stringify(limits)}`);
       console.log(`\nwrote ${outFile}`);
       console.log("# simulating MJ Probe with the new costs, to find calls that threw on one side only");

@@ -175,6 +175,23 @@ test("the price of text agrees with each watch's own loops, spaces and character
   }
 });
 
+test("text is fitted from every watch's loops, and a run without the space loops leaves its prices alone", () => {
+  const KEYS = ["Dc.drawText", "Dc.drawText.custom", "Dc.drawText.custom.line"];
+  for (const id of [DEFAULT_DEVICE, ...otherMeasuredWatches()]) {
+    const { costs } = loadProfile(id);
+    const { raw } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${id}.json`), "utf8")) as { raw: { loops: LoopResult[] } };
+    const fitted = (loops: LoopResult[]) => fitCosts({ ...parseProbeLog(""), loops }, new Map()).costs;
+    const all = fitted(raw.loops);
+    for (const [key, part] of [["Dc.drawText", "perChar"], ["Dc.drawText", "perSpace"], ["Dc.drawText.custom", "perChar"], ["Dc.drawText.custom", "perMissingChar"], ["Dc.drawText.custom.line", "us"]] as const) {
+      expect([id, key, part, Math.abs(all[key]![part]! / costs[key]![part]! - 1) < 0.05]).toEqual([id, key, part, true]);
+    }
+    const early = fitted(raw.loops.filter((l) => !/fill\d+|spaces30/.test(l.name)));
+    expect(KEYS.filter((key) => early[key])).toEqual([]);
+    const noColumns = fitted(raw.loops.filter((l) => !/\.(col|grid)\d+$|oneChar|fiveChars/.test(l.name)));
+    expect(KEYS.filter((key) => noColumns[key])).toEqual([]);
+  }
+});
+
 test("a run that stopped early replaces only what it measured", () => {
   const prof = loadProfile(DEFAULT_DEVICE);
   const saved = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${DEFAULT_DEVICE}.json`), "utf8"));
