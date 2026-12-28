@@ -721,7 +721,7 @@ function installStringUtil(vm: VM) {
       if (from === to) vm.throwException("Toybox.Lang.InvalidOptionsException", ":toRepresentation option is not a valid REPRESENTATION_* enumeration.");
       const bytes = input instanceof Uint8Array ? input : decoded(vm, String(input), from, to);
       vm.host?.alloc?.(bytes.length + 16);
-      chargeItems(vm, "StringUtil.convertEncodedString", input instanceof Uint8Array ? input.length : String(input).length);
+      chargeItems(vm, from === REP_BYTES && to === REP_BASE64 ? "StringUtil.convertEncodedString.bytesToBase64" : "StringUtil.convertEncodedString", bytes.length);
       if (to === REP_BYTES) return newBytes(bytes);
       if (to === REP_BASE64) return Buffer.from(bytes).toString("base64");
       if (to === REP_HEX) return Buffer.from(bytes).toString("hex");

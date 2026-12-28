@@ -6378,7 +6378,7 @@
     "Attention.vibrate": {
       "us": 5800,
       "source": "watch",
-      "note": "5 to 7 ms for 5 calls 3.5 s apart, and 5.8 on average for 20 in a row, twice (MJ Limits 2026-12-28, firmware 8.26); MJ Probe's two calls took 20 and 23 ms"
+      "note": "5 to 7 ms for 5 calls 3.5 s apart, and 5.75 and 5.9 on average for 20 in a row (MJ Limits 2026-12-28, firmware 8.26); MJ Probe's two calls took 20 and 23 ms"
     },
     "Storage.setValue": {
       "us": 19208.42,
@@ -6770,8 +6770,14 @@
     "StringUtil.convertEncodedString": {
       "us": 9.22,
       "perItem": 0.1138,
+      "source": "estimate",
+      "note": "per byte converted: not timed, borrowed from .bytesToBase64"
+    },
+    "StringUtil.convertEncodedString.bytesToBase64": {
+      "us": 9.22,
+      "perItem": 0.1138,
       "source": "watch",
-      "note": "per byte or character given: 40,000 bytes to Base64 4.6 ms (MJ Limits 2026-12-28, firmware 8.26); other conversions weren't timed and borrow it, and the fixed part is nativeCall's"
+      "note": "per byte: 40,000 bytes 4.6 ms (MJ Limits 2026-12-28, firmware 8.26); only that size was timed, and the fixed part is nativeCall's"
     },
     "Array.addAll.held": {
       "us": 0,
