@@ -1,4 +1,4 @@
-import { runBackground } from "./processes.ts";
+import { type ServiceEvent, startService } from "./processes.ts";
 import { callPath, setPath } from "./debug.ts";
 import type { Simulator, SwipeDirection } from "./sim.ts";
 import { setWatch } from "./watch.ts";
@@ -6,7 +6,7 @@ import { setWatch } from "./watch.ts";
 export type SimAction =
   | ["start"] | ["quit"] | ["elapse closed", untilUs: number] | ["swipe", SwipeDirection] | ["type", text: string] | ["sleep"] | ["wake"]
   | ["timer", Parameters<Simulator["activityTimer"]>[0]] | ["tilt", x: number, y: number, z: number] | ["heading", radians: number] | ["gyro" | "mag", x: number, y: number, z: number]
-  | ["cover"] | ["uncover"] | ["service"] | ["message", json: string]
+  | ["cover"] | ["uncover"] | ["service", event?: ServiceEvent] | ["message", json: string]
   | ["hold", key: string, ms: number] | ["tap", x: number, y: number] | ["drag", points: [number, number][], ms: number]
   | ["choose", item: number] | ["state", key: string, value: string] | ["assign", path: string, value: string] | ["call", path: string, args: string];
 
@@ -27,9 +27,7 @@ export function actOn(sim: Simulator, action: SimAction, allowFiles = false): un
     case "mag": return sim.setReading(action[0], [action[1], action[2], action[3]]);
     case "cover": return sim.suspendApp();
     case "uncover": return sim.resumeApp();
-    case "service":
-      sim.sys.lastTemporalS = sim.timeS();
-      return runBackground(sim);
+    case "service": return startService(sim, action[1] ?? { name: "temporal" });
     case "message": return sim.sendFromPhone(action[1]);
     case "hold": return sim.pressKey(action[1], action[2]);
     case "tap": return sim.tap(action[1], action[2]);

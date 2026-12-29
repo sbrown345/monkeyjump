@@ -34,6 +34,7 @@ const SHARED = {
   "fixtures/pooldraw": "PoolDraw",
   "fixtures/processes": "Proc",
   "fixtures/recording": "Rec",
+  "fixtures/service": "Service",
   "fixtures/semantics": "Sem",
   "fixtures/sound": "Sound",
   "fixtures/textpicker": "Text",

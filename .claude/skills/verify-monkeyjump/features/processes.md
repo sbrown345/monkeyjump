@@ -5,6 +5,7 @@ A watch app runs as up to three processes: the app, a background service and a g
 ## Sub-features
 
 - `background-temporal` fires a registered temporal event in watch time, with the app open or closed.
+- `background-events` starts it for steps, bedtime, wake time, a saved activity and a phone message.
 - `background-step` runs the service on demand and reports how it ended, its data and its memory.
 - `background-data` delivers `Background.exit` data to the open app or queues it for the next launch. Only the open app receives the storage change callback.
 - `glance-step` runs the glance and saves what it drew in the device's glance box.
@@ -22,6 +23,7 @@ A watch app runs as up to three processes: the app, a background service and a g
 Preconditions: the doctor passes, and `bun src/cli.ts build fixtures/processes` has run. The fixture's storage key `mode` selects a scenario. Options include `unmarked`, `hang`, `big`, `short`, `timer`, `alias` or `noglance`.
 
 - **Temporal event, app open and closed.** Run `bun src/cli.ts run fixtures/processes "wait 2s; close; wait 10m; open; expect /^data \{runs=>2\}/"`. The log shows `[background] service run 1`, then `storage changed, runs 1` and `data {runs=>1}` in the app, a second service run at 600 s with the app closed, and `data {runs=>2}` straight after the second `start`. Exit 0.
+- **The other events.** Build `fixtures/service`, then run `bun src/cli.ts run fixtures/service "wait 1s; state steps 1000; call app.record; wait 1s; close; message {\"n\": 2}; open" --phone`. The app logs `data steps` and `data activity 1 3`, the `message` step reports a `service` that ended with `Background.exit`, and the second launch logs `data message {n=>2}`.
 - **Notification and wake request.** The same run prints `notification "Proc": run 1 [Open | Later]` and `wake request "open me"`. Add `notification select later` after `wait 2s`: the app logs `message 2 later 1`.
 - **Glance.** Run `bun src/cli.ts run fixtures/processes "wait 1s; glance out/visuals/glance.png"`. The step reports `"size":"359x130"` and the log `[glance] glance 359x130`. Open the picture: white `runs 1` on black.
 - **Unmarked code.** Put `{"mode":"unmarked"}` in a file and run with `--seed file.json "wait 1s"`. The output has `In the app's background process:` with `Illegal Access (Out of Bounds)` and `Unmarked isn't loaded in the background process (mark it (:background))`, and the exit code is 2 although the app itself ran on.

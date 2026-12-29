@@ -4,6 +4,7 @@ import { complicationType } from "../toybox/complications.ts";
 import { defaultHistory, HEART_RATE_ZONES, HISTORY_NAMES, PROFILE, type HistoryName } from "../toybox/device.ts";
 import { CURRENT, DAILY, HOURLY } from "../toybox/weather.ts";
 import type { WatchFaceSettings } from "../toybox/watchfaceconfig.ts";
+import { serviceEvent } from "./processes.ts";
 import type { Simulator } from "./sim.ts";
 
 const DISPLAY_MODES = ["high", "low", "off"] as const;
@@ -47,6 +48,8 @@ export function defaultWatch() {
 }
 export type WatchState = ReturnType<typeof defaultWatch>;
 
+// ServiceDelegate.onSteps' docs.
+const STEPS_PER_EVENT = 1000;
 const NUMBER_KEYS = ["battery", "batteryInDays", "heartRate", "altitude", "pressure", "temperature", "speed", "steps", "calories", "floorsClimbed", "stress", "respirationRate", "notifications", "bodyBattery"] as const;
 const BOOLEAN_KEYS = ["gps", "charging", "is24Hour"] as const;
 export const WATCH_KEYS = ["time", "timezone", "location", "display", ...BOOLEAN_KEYS, ...NUMBER_KEYS, "weather", "weather.<field>", "hourly.[<hour>.]<field>", "daily.[<day>.]<field>", "profile.<field>", "heartRateZones", "history.<sensor>", "complication.<name>", "watchFace.<setting>"];
@@ -105,7 +108,7 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
     const timeS = parseTime(sim, raw);
     if (!isWatchDate(timeS)) throw new Error(`state time: expected a date from 1970 to 5000, got ${JSON.stringify(raw)}`);
     sim.epochS = timeS - sim.nowMs() / 1000;
-    sim.armTemporal();
+    sim.armClockEvents();
     return { time: new Date(watchNowS(sim) * 1000).toISOString() };
   } else if (key === "timezone") {
     try {
@@ -114,12 +117,14 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
       throw new Error(`state timezone: unknown zone ${JSON.stringify(raw)} (an IANA name like Europe/London, or UTC)`);
     }
     w.timezone = raw;
+    sim.armClockEvents();
   } else if (key === "location") {
     const m = /^\s*(-?[\d.]+)\s*[, ]\s*(-?[\d.]+)\s*$/.exec(raw);
     const lat = Number(m?.[1]), lon = Number(m?.[2]);
     if (!m || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) throw new Error(`state location: expected lat,lon in degrees, got ${JSON.stringify(raw)}`);
     w.location = [lat, lon];
     w.timezone = tzLookup(lat, lon);
+    sim.armClockEvents();
     sim.watchListeners.forEach((f) => f());
     return { location: w.location, timezone: w.timezone };
   } else if (key === "display") {
@@ -132,7 +137,9 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
   } else if ((BOOLEAN_KEYS as readonly string[]).includes(key)) {
     w[key as (typeof BOOLEAN_KEYS)[number]] = onOff(key, raw);
   } else if ((NUMBER_KEYS as readonly string[]).includes(key)) {
+    const before = w.steps;
     w[key as (typeof NUMBER_KEYS)[number]] = number(key, raw);
+    if (Math.floor(w.steps / STEPS_PER_EVENT) > Math.floor(before / STEPS_PER_EVENT)) serviceEvent(sim, { name: "steps" });
   } else if (key === "weather") {
     w.weatherOn = onOff(key, raw);
   } else if (key.startsWith("weather.")) {
@@ -147,6 +154,7 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
     const field = key.slice(8);
     const clock = /^(\d\d?):(\d\d)$/.exec(raw);
     setField(key, [w.profile], field, clock && (field === "sleepTime" || field === "wakeTime") ? String(Number(clock[1]) * 3600 + Number(clock[2]) * 60) : raw);
+    sim.armClockEvents();
   } else if (key.startsWith("watchFace.")) {
     if (!sim.editWatchFace) throw new Error("state watchFace: WatchFaceConfig isn't installed");
     sim.editWatchFace(key.slice(10), raw.trim());

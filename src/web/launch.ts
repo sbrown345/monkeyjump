@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { Prg } from "../prg/reader.ts";
+import type { AppSystem } from "../sim/processes.ts";
 import { ciqHome } from "../sim/profile.ts";
 import { Simulator } from "../sim/sim.ts";
 import { setWatch } from "../sim/watch.ts";
@@ -13,7 +14,13 @@ export interface Visitor {
   build?: string;
   storage?: Record<string, unknown>;
   notification?: NotificationLaunch;
+  // What the watch still holds for the app from the time before.
+  left?: LeftOnWatch;
 }
+
+export type LeftOnWatch = Pick<AppSystem, "registered" | "phoneMessages" | "pendingData">;
+
+export const leftBy = ({ sys: { registered, phoneMessages, pendingData } }: Simulator): LeftOnWatch => structuredClone({ registered, phoneMessages, pendingData });
 
 export type Launch = (visitor: Visitor, beside?: Simulator) => Simulator;
 
@@ -28,7 +35,7 @@ export function launcher({ info, prg, micWav, fonts }: WebApp, fontDir: string, 
   const mic = micWav && join(fontDir, "mic.wav");
   if (mic) keepFile(mic, micWav);
   for (const font of profile.fonts) font.file = join(fontDir, font.file);
-  return ({ epochS, timezone, randomSeed, storage = info.storage, notification }, beside) => {
+  return ({ epochS, timezone, randomSeed, storage = info.storage, notification, left }, beside) => {
     const sim = new Simulator(prg, { profile, ...api, ciq: info.ciq, storage, mic, randomSeed, logFile: false });
     if (debug) Object.assign(sim.prg, { lines: debug.lines, locals: debug.locals });
     sim.randomSalt = String(randomSeed);
@@ -36,6 +43,7 @@ export function launcher({ info, prg, micWav, fonts }: WebApp, fontDir: string, 
     if (beside) Object.assign(sim, { air: beside.air, clock: beside.clock, epochS: beside.epochS });
     setWatch(sim, "timezone", timezone, false);
     for (const [key, value] of info.watch ?? []) setWatch(sim, key, value, false);
+    if (left) Object.assign(sim.sys, structuredClone(left));
     if (notification) {
       launchFromNotification(sim, notification.data);
       sim.sys.messages.push(notification.message);

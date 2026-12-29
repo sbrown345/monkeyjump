@@ -500,7 +500,17 @@
       {"call":"Background.exit(5)","garmin":"= null"},
       {"call":"Background.requestApplicationWake(\"x\")","garmin":"= null"},
       {"call":"Background.getSleepEventRegistered()","garmin":"= falseB"},
-      {"call":"Background.getStepsEventRegistered()","garmin":"= falseB"}
+      {"call":"Background.getStepsEventRegistered()","garmin":"= falseB"},
+      {"call":"Background.registerForSleepEvent(); return d(Background.getSleepEventRegistered())","garmin":"= trueB"},
+      {"call":"Background.deleteSleepEvent(); return d(Background.getSleepEventRegistered())","garmin":"= falseB"},
+      {"call":"Background.registerForWakeEvent(); return d(Background.getWakeEventRegistered())","garmin":"= trueB"},
+      {"call":"Background.deleteWakeEvent(); return d(Background.getWakeEventRegistered())","garmin":"= falseB"},
+      {"call":"Background.registerForStepsEvent(); return d(Background.getStepsEventRegistered())","garmin":"= trueB"},
+      {"call":"Background.deleteStepsEvent(); return d(Background.getStepsEventRegistered())","garmin":"= falseB"},
+      {"call":"Background.registerForActivityCompletedEvent(); return d(Background.getActivityCompletedEventRegistered())","garmin":"= trueB"},
+      {"call":"Background.deleteActivityCompletedEvent(); return d(Background.getActivityCompletedEventRegistered())","garmin":"= falseB"},
+      {"call":"Background.registerForPhoneAppMessageEvent(); return d(Background.getPhoneAppMessageEventRegistered())","garmin":"= trueB"},
+      {"call":"Background.deletePhoneAppMessageEvent(); return d(Background.getPhoneAppMessageEventRegistered())","garmin":"= falseB"}
     ],
     "application": [
       {"call":"Application.getApp() != null","garmin":"= trueB"},
@@ -1933,6 +1943,10 @@
       {"call":"1.toChar().toString().toUtf8Array()","garmin":"= [1N]"},
       {"call":"0.toChar().toString().toUtf8Array()","garmin":"= []"},
       {"call":"65535.toChar().toUpper().toNumber()","garmin":"= 65535N"}
+    ],
+    "baseServiceEvents": [
+      {"call":"(new System.ServiceDelegate()).onActivityCompleted({})","garmin":"no answer"},
+      {"call":"(new System.ServiceDelegate()).onPhoneAppMessage(new Communications.PhoneAppMessage())","garmin":"no answer"}
     ],
     "baseCallbacks": [
       {"call":"(new System.ServiceDelegate()).onTemporalEvent()","garmin":"no answer"},

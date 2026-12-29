@@ -9,12 +9,13 @@ import { processReport, readable } from "../src/sim/processes.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
-let PRG = "", BASIC = "";
+let PRG = "", BASIC = "", SERVICE = "";
 const tmp = mkdtempSync(join(tmpdir(), "mj-processes-"));
 
 beforeAll(() => {
   PRG = sharedPrg("fixtures/processes");
   BASIC = sharedPrg("fixtures/basic");
+  SERVICE = sharedPrg("fixtures/service");
 }, 240_000);
 
 function run(steps: string[], storage: Record<string, unknown> = {}, process: "app" | "glance" | "background" = "app") {
@@ -191,4 +192,73 @@ test("a glance reads what the watch measures now, not what it measured when the 
     return Bun.hash(readFileSync(png));
   };
   expect(glanceAfter("wait 1s", "state steps 6420")).not.toBe(glanceAfter("wait 1s"));
+});
+
+function serve(steps: string[], storage: Record<string, unknown> = {}) {
+  const s = new Session(SERVICE, { storage, phone: {} });
+  s.start();
+  for (const step of steps) s.step(step);
+  const ran = () => s.sim.sys.runs.map((r) => r.data);
+  return { s, ran, lines: () => s.sim.log.map((l) => l.text), warned: () => s.sim.warnings.filter((w) => w.kind === "background").map((w) => w.text) };
+}
+
+test("a script can start the service for each thing that starts one on a watch", () => {
+  const { ran, lines, warned } = serve(["background steps", "background sleep", "background wake", "background activity 1 3", 'background message {"a": "x  y"}', "wait 1s"]);
+  expect(ran()).toEqual(["steps", "sleep", "wake", "activity 1 3", "message {a=>x  y}"]);
+  expect(lines()).toContain("data message {a=>x  y}");
+  expect(warned()).toEqual([]);
+});
+
+test("a service started for something the app didn't ask for runs with a warning, and a wrong name is an error", () => {
+  const { s, ran, warned } = serve(["background steps"], { ask: false });
+  expect(ran()).toEqual(["steps"]);
+  expect(warned()).toEqual([expect.stringContaining("hasn't called Background.registerForStepsEvent()")]);
+  expect(() => s.step("background walk")).toThrow('expected one of temporal, steps, sleep, wake, activity, message, got "walk"');
+  expect(() => s.step("background message {")).toThrow("expected JSON");
+  expect(() => s.step("background activity run")).toThrow("SPORT_*");
+  expect(() => s.step("background steps 5")).toThrow('got "steps 5"');
+});
+
+test("steps, a saved activity and the user's bedtime start the service by themselves, with the app open or closed", () => {
+  const open = serve(["state steps 999", "wait 1s"]);
+  expect(open.ran()).toEqual([]);
+  for (const step of ["state steps 1000", "state steps 1900", "call app.record", "wait 1s", "state profile.sleepTime 10:01", "state profile.wakeTime 10:02", "wait 5m"]) open.s.step(step);
+  expect(open.ran()).toEqual(["steps", "activity 1 3", "sleep", "wake"]);
+  expect(open.lines().filter((l) => l.startsWith("data"))).toEqual(["data steps", "data activity 1 3", "data sleep", "data wake"]);
+
+  const closed = serve(["wait 1s", "close", "state steps 1000", "wait 24h"]);
+  expect(closed.ran()).toEqual(["steps", "sleep", "wake"]);
+  closed.s.step("open");
+  closed.s.step("state steps 2000");
+  closed.s.step("wait 1s");
+  expect(closed.ran()).toEqual(["steps", "sleep", "wake", "steps"]);
+  expect(closed.lines()[0]).toBe("data wake");
+
+  expect(serve(["state steps 5000", "call app.record", "wait 24h"], { ask: false }).ran()).toEqual([]);
+});
+
+test("an app that stops asking gets no more events", () => {
+  const { ran, lines } = serve(["call app.forget", "state steps 5000", "wait 1s"]);
+  expect(lines()).toEqual(["steps false, wake true"]);
+  expect(ran()).toEqual([]);
+});
+
+test("a phone app's message starts the service when the app is closed, and waits for the app when it has none", () => {
+  const asks = serve(['message {"n": 1}', "wait 1s", "close"]);
+  expect(asks.s.step('message {"n": 2}')).toMatchObject({ service: { ended: "Background.exit", data: "message {n=>2}" } });
+  expect(asks.lines()).toEqual(["message {n=>1}"]);
+  asks.s.step("open");
+  expect(asks.lines()).toEqual(["data message {n=>2}"]);
+
+  const without = serve(["wait 1s", "close"], { ask: false });
+  expect(without.s.step('message {"n": 3}')).toMatchObject({ waiting: 1 });
+  without.s.step("open");
+  expect(without.lines()).toEqual(["message {n=>3}"]);
+  expect(without.ran()).toEqual([]);
+});
+
+test("what the app asked for survives a checkpoint", () => {
+  const { s, ran } = serve(["wait 1s", "close", "open", "checkpoint asked", "close", "restore asked", "state steps 1000", "wait 1s"]);
+  expect(s.sim.exited).toBe(false);
+  expect(ran()).toEqual(["steps"]);
 });

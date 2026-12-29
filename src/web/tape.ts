@@ -2,6 +2,7 @@ import type { ActivitySample } from "../sim/activity.ts";
 import type { MotionSample } from "../sim/motion-file.ts";
 import { type HttpRequest, type HttpResult, Phone, type PhoneOptions } from "../sim/phone.ts";
 import { actOn, type SimAction } from "../sim/act.ts";
+import { SERVICE_EVENTS, type ServiceEvent } from "../sim/processes.ts";
 import { Anchors, type Blobs, restoreState, type SavedState, saveState } from "../sim/saved-state.ts";
 import { type Finger, jsonToValue, type Simulator } from "../sim/sim.ts";
 import { answerNotification } from "../toybox/background.ts";
@@ -14,7 +15,7 @@ import { type BuildCode, CannotSwap, type CodeImage, imageOf, planSwap, wearImag
 import { FramePacer, type HeldTimes, packFrames, unpackFrames } from "../sim/frame-pacer.ts";
 
 const SLICE_MS = 40;
-const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "state", "storage", "setting"]);
+const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "message", "state", "storage", "setting"]);
 const MAX_TAPE_ENTRIES = 2_000_000;
 const MAX_REPLAY_US = 24 * 3600 * 1e6;
 const BUILD_ID = /^[0-9a-f]{1,40}(-[0-9a-f]{1,40})?$/;
@@ -457,7 +458,7 @@ export class Deck {
       case "travel": return travel(sim, action[1]);
       case "epoch":
         sim.epochS = action[1];
-        sim.armTemporal();
+        sim.armClockEvents();
         return;
       case "phone": return this.connect(sim, action[1]);
       case "reply": {
@@ -529,7 +530,7 @@ const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
   activity: () => "a recorded activity plays",
   cover: () => "another app covers it",
   uncover: () => "back from the other app",
-  service: () => "the background service runs",
+  service: (event?: ServiceEvent) => `the background service runs${event ? ` ${SERVICE_EVENTS[event.name].calls}()` : ""}`,
   notification: (_: number, choice: string | number) => (choice === "dismiss" ? "the notification is dismissed" : "the notification is opened"),
   setting: (name: string, value?: unknown) => (value === undefined ? `setting ${name} back to its default` : `setting ${name} = ${JSON.stringify(value)}`),
   set: (key: string, value: string) => `${key} = ${value}`,

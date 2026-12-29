@@ -130,7 +130,7 @@ The test suite checks every line (356 in December 2026).
   - `Drawable.isVisible`, `Bitmap.getDimensions`, `DeviceSettings.inputButtons`
   - stand-in classes for unsimulated APIs, so subclasses can call `Super.initialize()`
   - ActivityMonitor, UserProfile and SensorHistory with made-up data (warned) that a run can set ([watch state](scripting.md#watch-state))
-- **Background** runs its temporal background service when scheduled.
+- **Background** runs its service for temporal events, steps, bedtime, wake time, finished activities and phone messages.
   - Communications, with no phone unless `--phone` or `--web` connects one, and LTE with `--lte` (see "Web requests and the phone")
   - Audio.Capture from a WAV file, StreamingAudioSource and DynamicAudioSource (see "Microphone and streamed audio")
   - Cryptography's `Hash`, `HashBasedMessageAuthenticationCode`, AES `Cipher` (ECB and CBC) and `randomBytes`, matched line for line against Garmin's simulator in `fixtures/semantics`. A CBC `Cipher` starts from its IV on every `encrypt` and `decrypt` call. `Cipher` and `HashBasedMessageAuthenticationCode` copy their key and IV, and the second takes SHA-256 only. `randomBytes` is deterministic, so replays and checkpoints see the same bytes, except that each `--wall-clock` run gets its own random seed, so two such runs never repeat nonces. `KeyPair`, `createPublicKey` and `KeyAgreement` do ECDH on secp256r1 and secp224r1 with Garmin's byte order: every key and secret is little-endian, and a public key is X then Y. Their costs are estimates until MJ Probe's `crypto.*` tests run on the watch.

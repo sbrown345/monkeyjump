@@ -6,6 +6,7 @@ import { decode as decodeJPEG } from "jpeg-js";
 import { Canvas, decodePNG } from "../gfx/canvas.ts";
 import type { HttpMethod, HttpRequest, HttpResult, Phone } from "../sim/phone.ts";
 import { stubWarning } from "../api/stubs.ts";
+import { startService } from "../sim/processes.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { VmError, type VM } from "../vm/vm.ts";
 import { f32, isStr, MChar, MDict, MDouble, MFloat, MLong, MObj, MSym, newBytes, newStr, type Value } from "../vm/values.ts";
@@ -256,31 +257,42 @@ export function installCommunications(vm: VM, sim: Simulator) {
   const pending = sim.keep(new Set<Pending>());
   const oauth = sim.keep({ cb: null as Value });
   const lteSearch = sim.keep({ run: 0 });
-  const companion = sim.keep({ cb: null as Value, waiting: [] as Value[] });
+  const companion = sim.keep({ cb: null as Value });
   sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauth.cb, companion.cb, sim.lte?.onUpdate ?? null]);
   const lostWithPhone = (what: string, drops: number) => {
     if (sim.phoneDrops === drops) return false;
     sim.warn("web", `${what} was on its way when the phone disconnected, so it is lost`);
     return true;
   };
-  // The watch keeps messages that no callback has asked for yet.
-  const deliverMessage = (data: Value) => {
-    const msg = vm.newObject(vm.nativeClass("Toybox.Communications.PhoneAppMessage"));
-    if (vm.idOf("data") >= 0) msg.f.set(vm.idOf("data"), data);
+  const PhoneAppMessage = vm.nativeClass("Toybox.Communications.PhoneAppMessage");
+  sim.phoneAppMessage = (json) => {
+    const msg = vm.newObject(PhoneAppMessage);
+    if (vm.idOf("data") >= 0) msg.f.set(vm.idOf("data"), jsonToMonkey(parseJson(json), "classic"));
+    return msg;
+  };
+  const deliverMessage = (json: string) => {
+    const msg = sim.phoneAppMessage(json);
     sim.schedule(sim.clock, "phone message", () => {
-      if (companion.cb === null) companion.waiting.push(data);
+      if (companion.cb === null) sim.sys.phoneMessages.push(json);
       else sim.callback("phone message", () => vm.callValue(companion.cb, [msg]));
     }, msg);
   };
   sim.sendFromPhone = (json) => {
     if (!sim.phone) throw new Error("no phone is connected, so its app can't send a message: start with --phone or --web routes.json");
     if (!sim.hasPermission("Communications")) throw new Error("this app doesn't have the Communications permission, so a phone app can't send it messages");
-    const data = jsonToMonkey(parseJson(json), "classic"), drops = sim.phoneDrops;
+    parseJson(json);
+    if (sim.exited || sim.crash) {
+      if (sim.sys.registered.includes("message")) return startService(sim, { name: "message", json });
+      sim.sys.phoneMessages.push(json);
+      return null;
+    }
+    const drops = sim.phoneDrops;
     sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, json.length, 0) / 2, "phone message", () => {
       if (lostWithPhone("a message from the phone app", drops)) return;
-      if (companion.cb === null) companion.waiting.push(data);
-      else deliverMessage(data);
-    }, data);
+      if (companion.cb === null) sim.sys.phoneMessages.push(json);
+      else deliverMessage(json);
+    });
+    return null;
   };
   const deliver = (p: Pending, o: Outcome) => {
     pending.delete(p);
@@ -612,7 +624,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
     },
     registerForPhoneAppMessages: (_vm, _s, a) => {
       companion.cb = a[0] ?? null;
-      while (companion.cb !== null && companion.waiting.length) deliverMessage(companion.waiting.shift()!);
+      if (companion.cb !== null) sim.sys.phoneMessages.splice(0).forEach(deliverMessage);
       return null;
     },
     registerForPhoneAppMessageErrors: (_vm, _s, a) => {

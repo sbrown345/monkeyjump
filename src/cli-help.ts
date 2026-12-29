@@ -584,9 +584,10 @@ For speed, --from PART skips earlier parts.`,
                                   stop the run (exit 1) unless it holds: expect view.mScore == 3
 
 the app's other processes (each loads only the code marked for it, in its own memory limit):
-  background                      run the background service now: ServiceDelegate.onTemporalEvent
-                                  until Background.exit or 30 s. A registered temporal event also
-                                  fires by itself as watch time passes, with the app open or closed
+  background [EVENT]              run the background service now, until Background.exit or 30 s.
+                                  EVENT: temporal (the default), steps, sleep, wake,
+                                  activity [SPORT [SUBSPORT]] or message {"do": "list"}. Events the
+                                  app registered for also start it by themselves, open or closed
   glance [out.png] [1s]           run the glance for that long and save what it drew
   close | open [1s]               leave the app (onHide, onStop) and stay out; launch it again
   notifications                   what the app showed with Notifications, and its wake requests

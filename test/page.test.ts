@@ -36,6 +36,7 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     for (const [name, options] of Object.entries(PAGES)) await save(name, options);
     await exportWeb(new Session(sharedPrg("fixtures/web"), { logFile: false }).sim, join(dir, "phone.html"), { title: "Phone", link: { routes: [] }, page: { webmcp: true } });
     await exportWeb(new Session(sharedPrg("fixtures/recording"), { logFile: false }).sim, join(dir, "recording.html"), { title: "Recording", page: { webmcp: true } });
+    await exportWeb(new Session(sharedPrg("fixtures/service"), { logFile: false }).sim, join(dir, "service.html"), { title: "Service", link: { routes: [] }, page: { webmcp: true } });
     const token = process.env.MJ_SERVE_TOKEN;
     process.env.MJ_SERVE_TOKEN = TOKEN;
     try { await save("serve", PAGES.debug); } finally { if (token === undefined) delete process.env.MJ_SERVE_TOKEN; else process.env.MJ_SERVE_TOKEN = token; }
@@ -165,6 +166,27 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     expect(file!.name).toMatch(/^\d{4}(-\d\d){5}-jumping\.fit$/);
     expect(await tab.note()).toContain(file!.name);
     expect(new Decoder(Stream.fromByteArray(file!.bytes)).checkIntegrity()).toBe(true);
+  });
+
+  test.concurrent("the page starts the background service, also for a phone message to a closed app", async () => {
+    const tab = await browser.tab(`${server.url}service.html`), press = (label: string) => tab.run(`[...document.querySelectorAll("#simulate button")].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
+    const send = async (json: string) => { await tab.run(`document.querySelector("#simulate input[placeholder*=list]").value = ${JSON.stringify(json)}`); await press("Send"); };
+    await tab.run(`document.querySelector("#simulated").click()`);
+    await press("1,000 steps walked");
+    await tab.hears("data steps");
+    expect(await tab.note()).toBe('The background service ran onSteps() and handed the app "steps"');
+    await send('{"n": 1}');
+    await tab.hears("message {n=>1}");
+    await send("{");
+    expect(await tab.run<string>(`document.querySelector("#simulate .wrong:not([hidden])").textContent`)).toContain("Type JSON");
+    await tab.key("keyDown", "Escape", "Escape");
+    await tab.key("keyUp", "Escape", "Escape");
+    await tab.until("the app to close", () => tab.run<boolean>(isClosed));
+    await send('{"n": 2}');
+    expect(await tab.note()).toContain("onPhoneAppMessage()");
+    expect(await tab.run<boolean>(isClosed)).toBe(true);
+    await tab.run(`mj.restart()`);
+    await tab.hears("data message {n=>2}");
   });
 
   test.concurrent("a key ends an agent's wait, and the watch plays on in real time", async () => {

@@ -18,14 +18,14 @@ export class SimulatePanel {
   private activity: ActivitySample[] | null = null;
   private settings: Record<string, Setting>;
 
-  constructor(keys: string[], face: WatchFaceConfigTable | undefined, takesActivity: boolean, private sims: () => Simulator[], private act: (...action: Action) => void, link: HTMLElement | undefined, private toggled: ((open: boolean) => void) | null) {
+  constructor(keys: string[], face: WatchFaceConfigTable | undefined, takesActivity: boolean, private sims: () => Simulator[], private act: (...action: Action) => void, more: (HTMLElement | null | undefined)[], private toggled: ((open: boolean) => void) | null) {
     this.settings = Object.fromEntries(keys.map((key) => [key, settingOf(key, face)]));
     const groups = Object.groupBy(keys, (key) => this.settings[key]!.group);
     this.root = h("aside", { id: "simulate", className: toggled ? "values floating" : "values", hidden: !!toggled, ariaLabel: "Simulate" },
       ...(toggled ? [h("header", {}, h("h2", { textContent: "Simulate" }), iconButton("close", "Close", () => this.toggle())), h("p", { textContent: "Set what the watch would measure." })] : []),
       ...Object.entries(groups).map(([name, inside]) => h("section", {}, h("h3", { textContent: name }), ...inside.map((key) => this.row(key)))),
       takesActivity && this.activityFile(),
-      link);
+      ...more);
     setInterval(() => { if (this.root.offsetParent) this.refresh(); }, REFRESH_MS);
   }
 

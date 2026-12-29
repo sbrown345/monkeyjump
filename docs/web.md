@@ -267,7 +267,7 @@ A page written to a file needs no server and reaches no network. Its comments st
   - A **watch face** is redrawn every second, with a button to put it to sleep. Asleep, it is redrawn every minute until you wake it with the button, a key or a tap.
   - For a **data field**, START runs and pauses the activity and BACK marks a lap, as in an activity on the watch. If no speed is set, starting turns GPS on and sets 2.8 m/s, a slow run, so distance grows.
   - An app with a **glance** gets a Glance button. START or a tap opens the app from it.
-  - A **background service** runs when its temporal event falls due, while the page is open and the app hasn't closed.
+  - A **background service** runs when its temporal event falls due, while the page is open and the app hasn't closed. **Simulate** has a button for each other thing the app asks to be started for: 1,000 steps walked, bedtime, time to get up, an activity finished. It can also send a message from the phone app. These work with the app closed too, and the page says what the service handed back.
 
 ## Put the app's phone app in the page
 
@@ -289,7 +289,7 @@ export default {
 ```
 
 - `root` is an empty element with styles of its own: the page's don't reach in, except for its colours (`var(--bg)`, `--fg`, `--muted`, `--raised`, `--hover`, `--accent`, `--on-accent`).
-- `watch.send(value)` sends JSON to the callback the app gave `registerForPhoneAppMessages`, and opens the app first if it is closed. It throws when the phone is switched off. `receive(value)` gets what the app sends with `transmit`.
+- `watch.send(value)` sends JSON to the callback the app gave `registerForPhoneAppMessages`. A closed app is opened first, unless it called `Background.registerForPhoneAppMessageEvent`: then its background service gets the message. It throws when the phone is switched off. `receive(value)` gets what the app sends with `transmit`.
 - `watch` also has `name`, `width`, `height` and `round`, `saved()` and `save(value)` for what the companion remembers in this browser, `lookAtWatch()` to put the watch in front on a small screen, and `run(ms)`, which waits while the watch runs on.
 - `open` can also return `tools`, a list of `{ name, description, inputSchema, execute(input) }`. With `"webmcp": true` an agent gets them beside the page's own.
 - It is a `.js` or `.ts` file and may import others from the app's folder (`.ts`, `.js`, `.json`, `.css`, `.txt`, `.md`; add `with { type: "text" }` to get a script as text). It can't import packages or files outside the folder, and the page lets it load nothing from the web.

@@ -54,7 +54,7 @@ import { activityFileName, addRecord, encodeRecording, endLap, type Lap, newReco
 import { type ActivitySample, defaultActivity, loadActivityFile, sampleAt, type ActivityState } from "./activity.ts";
 import { defaultWatch, setWatch, zoneOffsetS } from "./watch.ts";
 import { ASSUMED_PREFIX, resolveAssumptions, type AssumedFn, type Assumption } from "./assume.ts";
-import { fireTemporal, newAppSystem, SERVICE_LIMIT_US, type AppSystem, type NotificationMessage, type Process } from "./processes.ts";
+import { fireByClock, newAppSystem, nextByClock, runDue, SERVICE_EVENTS, SERVICE_LIMIT_US, serviceEvent, type AppSystem, type BackgroundRun, type NotificationMessage, type Process, type ServiceEvent } from "./processes.ts";
 
 // Advisory threshold for spotting allocation loops, independent of the device profile.
 const RENDER_ARRAY_WARNING_COUNT = 24;
@@ -183,6 +183,8 @@ export interface SimOptions {
   // Nobody will look at the screen: leave out the draws that change nothing but its pixels.
   screenUnseen?: boolean;
   process?: Process;
+  // What a background process was started for.
+  event?: ServiceEvent;
   system?: AppSystem;
 }
 
@@ -282,7 +284,8 @@ export class Simulator implements SimHost {
   onWeb?: (r: WebRecord) => void;
   // What the app sends its companion phone app, as JSON, and how a message from that phone app comes in.
   onTransmit?: (json: string) => void;
-  sendFromPhone!: (json: string) => void;
+  sendFromPhone!: (json: string) => BackgroundRun | null;
+  phoneAppMessage!: (json: string) => MObj;
   onBleWrite?: (characteristic: string, bytes: Uint8Array) => void;
   sensor = {
     moves: [{ atUs: 0, accel: [0, 0, -1000] }] as { atUs: number; accel: [number, number, number] }[],
@@ -400,8 +403,12 @@ export class Simulator implements SimHost {
     this.defineEvent("datafield tick", () => this.dataFieldTick());
     this.defineEvent("activity record", () => this.recordActivity());
     this.defineEvent("temporal event", ({ registration, at }: { registration: number; at: number }) => {
-      if (this.sys.registration === registration && this.sys.nextTemporalS === at) fireTemporal(this);
+      if (this.sys.registration === registration && this.sys.nextTemporalS === at) fireByClock(this, "temporal");
     });
+    this.defineEvent("bedtime event", ({ name }: { name: "sleep" | "wake" }) => {
+      if (this.sys.registered.includes(name)) fireByClock(this, name);
+    });
+    this.defineEvent("service event", () => runDue(this));
     // Opcode costs: measured per-class µs (op.simple, op.field, ...) once the
     // probe has run, else the estimated weights times bytecode.us.
     const cls = (n: string) => OP_CLASS_OF[n] ?? "simple";
@@ -1048,7 +1055,8 @@ export class Simulator implements SimHost {
       const delegate = Array.isArray(sd) ? sd[0] : null;
       if (!(delegate instanceof MObj)) return this.badReturn("getServiceDelegate() must return [delegate]", "getServiceDelegate");
       this.service = delegate;
-      this.callback("onTemporalEvent", () => this.invoke(delegate, "onTemporalEvent", []));
+      const event = this.opts.event ?? { name: "temporal" }, { calls } = SERVICE_EVENTS[event.name];
+      this.callback(calls, () => this.invoke(delegate, calls, this.serviceArguments(event)));
       return;
     }
     // AppBase.onBackgroundData's docs: saved data is passed after onStart completes.
@@ -1066,7 +1074,7 @@ export class Simulator implements SimHost {
     }
     this.pushView(iv[0] as MObj, (iv[1] as MObj) ?? null);
     if (this.process === "app") {
-      this.armTemporal();
+      this.armClockEvents();
       const top = this.views[this.views.length - 1]?.view;
       if (top && this.isDataField(top)) {
         if (this.activity.samples?.length) {
@@ -1077,6 +1085,17 @@ export class Simulator implements SimHost {
         this.runDataFieldCompute(top);
       }
     }
+  }
+
+  private serviceArguments(event: ServiceEvent): Value[] {
+    if (event.name === "message") return [this.phoneAppMessage(event.json)];
+    if (event.name !== "activity") return [];
+    const about = new MDict();
+    for (const [key, value] of [["sport", event.sport], ["subSport", event.subSport]] as const) {
+      const id = this.vm.idOf(key);
+      if (id >= 0) about.put(this.vm.sym(id), value);
+    }
+    return [about];
   }
 
   isWatchFace(v: MObj): boolean {
@@ -1237,6 +1256,7 @@ export class Simulator implements SimHost {
     if (!save || recording.startS === null) return;
     if (act.state === "running") timerChanged(recording, atS, false, true);
     endLap(recording, atS, timesOf(act), false, false);
+    serviceEvent(this, { name: "activity", sport: recording.sport, subSport: recording.subSport });
     const utcOffsetS = zoneOffsetS(this.watch.timezone, atS);
     this.onActivitySaved?.({
       name: activityFileName(recording, utcOffsetS),
@@ -1343,12 +1363,12 @@ export class Simulator implements SimHost {
     return Math.floor(this.epochS + this.clock / 1e6);
   }
 
-  spawn(process: Exclude<Process, "app">): Simulator {
+  spawn(process: Exclude<Process, "app">, event?: ServiceEvent): Simulator {
     const h = this.prg.header;
     if (!(process === "background" ? h.backgroundData : h.glanceData)) {
       throw new Error(`this app has no (:${process}) code: mark its AppBase class and everything the ${process} uses with (:${process})`);
     }
-    const child = new Simulator(this.prgBytes, { ...this.opts, child: true, process, system: this.sys, profile: this.profile, storage: undefined, storageFile: undefined, phone: undefined, lte: undefined, wallClock: false, frameTrace: undefined, perfTrace: undefined, profileCode: false, assume: undefined, screenUnseen: false });
+    const child = new Simulator(this.prgBytes, { ...this.opts, child: true, process, event, system: this.sys, profile: this.profile, storage: undefined, storageFile: undefined, phone: undefined, lte: undefined, wallClock: false, frameTrace: undefined, perfTrace: undefined, profileCode: false, assume: undefined, screenUnseen: false });
     child.storage = this.storage;
     child.watch = this.watch;
     child.storageFile = this.storageFile;
@@ -1381,25 +1401,25 @@ export class Simulator implements SimHost {
     throw new VmError("Exit", by);
   }
 
-  private deliverBackgroundData() {
-    const p = this.sys.pendingData;
+  private deliverBackgroundData(p = this.sys.pendingData) {
     if (!p || !this.app) return;
-    this.sys.pendingData = null;
+    if (this.sys.pendingData === p) this.sys.pendingData = null;
     this.callback("onBackgroundData", () => this.invoke(this.app!, "onBackgroundData", [jsonToValue(p.data)]));
   }
 
-  afterBackground(storageChanged: boolean) {
+  afterBackground(storageChanged: boolean, handed: AppSystem["pendingData"]) {
     if (this.exited || !this.app) return;
     if (storageChanged) this.callback("onStorageChanged", () => this.invoke(this.app!, "onStorageChanged", []));
-    this.deliverBackgroundData();
+    this.deliverBackgroundData(handed);
   }
 
-  armTemporal() {
-    const at = this.sys.nextTemporalS;
-    this.events = this.events.filter((e) => e.kind !== "temporal event");
-    if (at === null || this.process !== "app" || this.exited) return;
-    const registration = this.sys.registration;
-    this.scheduleKind("temporal event", Math.max(this.clock, (at - this.epochS) * 1e6), "temporal event", { registration, at });
+  armClockEvents() {
+    this.events = this.events.filter((e) => e.kind !== "temporal event" && e.kind !== "bedtime event");
+    const next = nextByClock(this);
+    if (!next || this.process !== "app" || this.exited) return;
+    const { name, atS: at } = next, atUs = Math.max(this.clock, (at - this.epochS) * 1e6);
+    if (name === "temporal") this.scheduleKind("temporal event", atUs, "temporal event", { registration: this.sys.registration, at });
+    else this.scheduleKind("bedtime event", atUs, "bedtime event", { name });
   }
 
   systemEvent(text: string) {
@@ -1423,12 +1443,11 @@ export class Simulator implements SimHost {
 
   private runClosed(untilUs: number) {
     for (;;) {
-      const at = this.sys.nextTemporalS;
-      const atUs = at === null ? Infinity : (at - this.epochS) * 1e6;
-      if (atUs > untilUs) break;
+      const next = nextByClock(this), atUs = next ? (next.atS - this.epochS) * 1e6 : Infinity;
+      if (!next || atUs > untilUs) break;
       this.pace(atUs);
       this.clock = Math.max(this.clock, atUs);
-      fireTemporal(this);
+      fireByClock(this, next.name);
     }
     this.pace(untilUs);
     this.clock = Math.max(this.clock, untilUs);
@@ -1598,6 +1617,7 @@ export class Simulator implements SimHost {
     if (this.recording && this.recording.startS !== null && !this.recording.byWatch) this.warn("recording", "the app closed without saving or discarding the activity it was recording, so there is no file. Garmin's simulator leaves one that can't be read. Call save() or discard() in onStop");
     this.exited = true;
     this.saveStorage();
+    if (this.process === "app") runDue(this);
   }
 
   finishExit() {

@@ -1,4 +1,5 @@
 import { scanPrgApis } from "../api/lookup.ts";
+import { SERVICE_EVENTS, type AppSystem } from "../sim/processes.ts";
 import type { Simulator } from "../sim/sim.ts";
 import type { WatchFaceConfigTable } from "../prg/watchface-config.ts";
 import { faceKnobs, knobsFor } from "./knobs.ts";
@@ -22,6 +23,8 @@ export interface AppFacts {
   heading: boolean;
   face?: WatchFaceConfigTable;
   service: boolean;
+  // What the app asks its background service to be started for, besides the time.
+  events: AppSystem["registered"];
   notifies: boolean;
 }
 
@@ -32,6 +35,8 @@ export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
   if (kind === "field") calls.push("Activity.getActivityInfo");
   const reads = (...names: string[]) => names.some((name) => scan.fields.has(name));
   const handlers = new Set([...prg.classdefs.values()].flatMap((c) => c.fields.map((f) => vm.symName(f.sym))));
+  const events = (["steps", "sleep", "wake", "activity", "message"] as const).filter((event) => calls.includes(`Background.registerFor${SERVICE_EVENTS[event].named}`));
+  const phoneMessages = events.includes("message") || calls.includes("Communications.registerForPhoneAppMessages");
   const web = calls.some((c) => /^Communications\.(make\w+Request|transmit|openWebPage)$/.test(c));
   return {
     kind,
@@ -40,12 +45,13 @@ export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
     glance: prg.header.glanceData > 0 && !!profile.glance,
     tilt: calls.some((c) => c.startsWith("Sensor.")) && reads("accel", "accelerometerData"),
     web,
-    phoneMessages: calls.includes("Communications.registerForPhoneAppMessages"),
-    phone: web || reads("phoneConnected", "connectionInfo", "connectionAvailable"),
+    phoneMessages,
+    phone: web || phoneMessages || reads("phoneConnected", "connectionInfo", "connectionAvailable"),
     knobs: [...faceKnobs(prg.watchFaceConfig), ...knobsFor(calls, scan.fields)],
     heading: knobsFor(calls, scan.fields).includes("heading"),
     face: prg.watchFaceConfig,
     service: prg.header.backgroundData > 0,
+    events,
     notifies: calls.some((c) => c.startsWith("Notifications.")),
   };
 }

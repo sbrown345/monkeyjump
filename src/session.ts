@@ -7,7 +7,7 @@ import { blit, Raster, sideBySide } from "./gfx/raster.ts";
 import { fontFor } from "./toybox/graphics.ts";
 import { answerNotification, launchFromNotification } from "./toybox/background.ts";
 import { actOn, type SimAction } from "./sim/act.ts";
-import { type AppSystem, type PublishedComplication, readable, runGlance, type BackgroundRun } from "./sim/processes.ts";
+import { type AppSystem, type PublishedComplication, readable, runGlance, SERVICE_EVENTS, type BackgroundRun, type ServiceEvent } from "./sim/processes.ts";
 import { jsonToValue, Simulator, valueToJson, type SimOptions } from "./sim/sim.ts";
 import { savesFieldsOf, Snapshots, type Snapshot } from "./sim/snapshot.ts";
 import { parseMotion } from "./sim/motion-file.ts";
@@ -107,7 +107,7 @@ const RESTORABLE = new Set([...JOURNALED].filter((s) => s !== "replay").concat("
 const SUITE_SAFE = new Set([...RESTORABLE].filter((s) => s !== "glance").concat("relaunch", "open", "expect", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"));
 const MOST_WORDS: Record<string, number> = {
   wait: 1, suspend: 1, phone: 1, press: 2, hold: 2, tap: 2, swipe: 1, tilt: 3, heading: 1, gyro: 3, mag: 3, frames: 2, sheet: 2, overdraw: 2, sleep: 0, wake: 0,
-  timer: 1, burnin: 1, background: 0, glance: 2, close: 0, open: 1, notifications: 0, menu: 0, relaunch: 1, perf: 1, log: 0,
+  timer: 1, burnin: 1, glance: 2, close: 0, open: 1, notifications: 0, menu: 0, relaunch: 1, perf: 1, log: 0,
 };
 const AFTER_CRASH = new Set(["relaunch", "open", "restore", "checkpoint", "inspect", "timeline", "expect", "sheet", "notifications"]);
 
@@ -128,6 +128,23 @@ export function assertSuiteSafeSteps(script: string, where: string): void {
 
 const kb = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`;
 const crashText = (c: Simulator["crash"]) => (c ? `${c.kind}: ${c.detail}` : null);
+
+// What a `background` step names: steps, sleep, wake, activity [sport [subSport]] or message JSON.
+function serviceEventOf(step: string): ServiceEvent {
+  const [name, ...rest] = step.split(/\s+/);
+  if (name === "message") {
+    const json = step.slice(name.length).trim();
+    try { JSON.parse(json); } catch { throw new Error('background message: expected JSON, such as background message {"do":"list"}'); }
+    return { name, json };
+  }
+  if (name === "activity") {
+    const [sport = 0, subSport = 0, ...extra] = rest.map(Number);
+    if (extra.length || ![sport, subSport].every((n) => Number.isInteger(n) && n >= 0)) throw new Error("background activity: expected at most two numbers, the Activity.SPORT_* and SUB_SPORT_* values");
+    return { name, sport, subSport };
+  }
+  if ((name !== "temporal" && name !== "steps" && name !== "sleep" && name !== "wake") || rest.length) throw new Error(`background: expected one of ${Object.keys(SERVICE_EVENTS).join(", ")}, got "${step}"`);
+  return { name };
+}
 
 function backgroundReport(run: BackgroundRun, notifications: number) {
   return {
@@ -631,8 +648,8 @@ export class Session {
       case "message": {
         if (!rest) throw new Error("message: expected a .json file, or JSON such as message {\"do\":\"list\"}");
         const text = isJsonFile(rest) ? readFileSync(rest, "utf8") : rest;
-        this.act("message", text);
-        return { bytes: text.length };
+        const before = sim.sys.notifications.length, run = this.act("message", text) as BackgroundRun | null;
+        return { bytes: text.length, ...(run ? { service: backgroundReport(run, sim.sys.notifications.length - before) } : sim.exited && { waiting: sim.sys.phoneMessages.length }) };
       }
       case "type":
         this.act("type", a.join(" ").replace(/^"(.*)"$/, "$1"));
@@ -764,7 +781,7 @@ export class Session {
       case "background": {
         if (sim.process !== "app") throw new Error("background: this run is the app's background or glance process already");
         const before = sim.sys.notifications.length;
-        const run = this.act("service") as BackgroundRun;
+        const run = (rest ? this.act("service", serviceEventOf(rest)) : this.act("service")) as BackgroundRun;
         sim.runFor(0);
         return backgroundReport(run, sim.sys.notifications.length - before);
       }

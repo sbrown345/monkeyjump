@@ -11,7 +11,7 @@ export interface CompanionWatch {
   width: number;
   height: number;
   round: boolean;
-  // Sends a message as a phone app does. It opens the watch app first if that is closed.
+  // Sends a message as a phone app does. A closed watch app is opened first, or its background service gets the message if it asked for that.
   send(message: unknown): void;
   // Lets the watch run on, also while an agent plays it and its clock stands still.
   run(ms: number): Promise<void>;

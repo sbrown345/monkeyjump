@@ -1,9 +1,26 @@
 import type { Canvas } from "../gfx/canvas.ts";
 import type { CrashInfo, Simulator } from "./sim.ts";
+import { zoneOffsetS } from "./watch.ts";
 
 // An app runs as up to three processes on the watch, each its own VM with its
 // own memory limit: the app on screen, its background service and its glance.
 export type Process = "app" | "background" | "glance";
+
+// What starts the background service: the ServiceDelegate method it calls, and the end of the Background functions' names.
+export const SERVICE_EVENTS = {
+  temporal: { calls: "onTemporalEvent", named: "TemporalEvent" },
+  steps: { calls: "onSteps", named: "StepsEvent" },
+  sleep: { calls: "onSleepTime", named: "SleepEvent" },
+  wake: { calls: "onWakeTime", named: "WakeEvent" },
+  activity: { calls: "onActivityCompleted", named: "ActivityCompletedEvent" },
+  message: { calls: "onPhoneAppMessage", named: "PhoneAppMessageEvent" },
+} as const;
+export type ServiceEventName = keyof typeof SERVICE_EVENTS;
+export type ServiceEvent =
+  | { name: "temporal" }
+  | { name: "steps" | "sleep" | "wake" }
+  | { name: "activity"; sport: number; subSport: number }
+  | { name: "message"; json: string };
 
 export interface NotificationRec {
   ms: number;
@@ -18,6 +35,7 @@ export interface NotificationRec {
 }
 
 export interface BackgroundRun {
+  event: ServiceEventName;
   atMs: number;
   ranMs: number;
   ended: "exit" | "timeout" | "crash";
@@ -49,6 +67,12 @@ export interface AppSystem {
   nextTemporalS: number | null;
   lastTemporalS: number | null;
   registration: number;
+  // Registered events besides the temporal one.
+  registered: Exclude<ServiceEventName, "temporal">[];
+  // Events that have happened and whose service hasn't run yet.
+  due: ServiceEvent[];
+  // Messages from the phone app, as JSON, that nothing in the app has asked for yet.
+  phoneMessages: string[];
   pendingData: { data: unknown } | null;
   notifications: NotificationRec[];
   messages: NotificationMessage[];
@@ -62,7 +86,7 @@ export interface AppSystem {
 }
 
 export function newAppSystem(): AppSystem {
-  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, pendingData: null, notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], crashes: [], momentFreeSinceStart: false };
+  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, registered: [], due: [], phoneMessages: [], pendingData: null, notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], crashes: [], momentFreeSinceStart: false };
 }
 
 // valueToJson's dictionaries as plain objects, for a report.
@@ -103,9 +127,9 @@ function forward(parent: Simulator, child: Simulator) {
   for (const w of child.warnings) if (w.kind !== "device") parent.warn(w.kind, `[${child.process}] ${w.text}`);
 }
 
-export function runBackground(parent: Simulator): BackgroundRun {
+export function runBackground(parent: Simulator, event: ServiceEvent = { name: "temporal" }): BackgroundRun {
   const sys = parent.sys;
-  const child = parent.spawn("background");
+  const child = parent.spawn("background", event);
   const t0 = child.clock;
   const writes0 = child.storageWrites;
   child.start();
@@ -115,19 +139,61 @@ export function runBackground(parent: Simulator): BackgroundRun {
   if (ended === "timeout") parent.warn("background", "the service ran 30 s without calling Background.exit() and was stopped: the watch ends a service that long");
   forward(parent, child);
   const data = child.backgroundExit?.data ?? null;
-  if (data !== null) sys.pendingData = { data };
+  const handed = data === null ? null : { data };
+  if (handed) sys.pendingData = handed;
   const ranUs = child.clock - t0;
   const changed = child.storageWrites > writes0;
   parent.storageWrites += child.storageWrites - writes0;
   if (!parent.exited && !parent.crash && parent.process === "app") {
-    parent.schedule(parent.clock + ranUs, "background ended", () => parent.afterBackground(changed));
+    parent.schedule(parent.clock + ranUs, "background ended", () => parent.afterBackground(changed, handed));
   }
-  const run: BackgroundRun = { atMs: Math.round(t0 / 100) / 10, ranMs: Math.round(ranUs / 100) / 10, ended, data, crash: child.crash, peakBytes: Math.max(child.peakHeap, child.memoryUsed()), limitBytes: child.memoryLimit() };
+  const run: BackgroundRun = { event: event.name, atMs: Math.round(t0 / 100) / 10, ranMs: Math.round(ranUs / 100) / 10, ended, data, crash: child.crash, peakBytes: Math.max(child.peakHeap, child.memoryUsed()), limitBytes: child.memoryLimit() };
   sys.runs.push(run);
   return run;
 }
 
-export function fireTemporal(sim: Simulator): BackgroundRun {
+// Something a script or the player makes happen, whether the app asked for it or not.
+export function startService(sim: Simulator, event: ServiceEvent): BackgroundRun {
+  if (event.name === "temporal") sim.sys.lastTemporalS = sim.timeS();
+  else if (!sim.sys.registered.includes(event.name)) sim.warn("background", `the app hasn't called Background.registerFor${SERVICE_EVENTS[event.name].named}(), so a watch wouldn't start its service for this`);
+  return runBackground(sim, event);
+}
+
+// Something that happened on the watch. Only an app that registered for it hears.
+export function serviceEvent(sim: Simulator, event: Exclude<ServiceEvent, { name: "temporal" }>) {
+  if (sim.process !== "app" || !sim.sys.registered.includes(event.name)) return;
+  sim.sys.due.push(event);
+  if (sim.exited) runDue(sim);
+  else sim.scheduleKind("service event", sim.now(), "service event", {});
+}
+
+export function runDue(sim: Simulator) {
+  for (let event = sim.sys.due.shift(); event; event = sim.sys.due.shift()) runBackground(sim, event);
+}
+
+const DAY_S = 86_400;
+const BEDTIMES = { sleep: "sleepTime", wake: "wakeTime" } as const;
+type Bedtime = keyof typeof BEDTIMES;
+
+// The next time the service is due by the clock: its temporal event, or the bedtime or wake time in the user's profile.
+export function nextByClock(sim: Simulator): { name: "temporal" | Bedtime; atS: number } | null {
+  const { sys, watch } = sim, nowS = sim.timeS(), localS = nowS + zoneOffsetS(watch.timezone, nowS);
+  const due: { name: "temporal" | Bedtime; atS: number }[] = sys.nextTemporalS === null ? [] : [{ name: "temporal", atS: sys.nextTemporalS }];
+  for (const name of ["sleep", "wake"] as const) {
+    if (!sys.registered.includes(name)) continue;
+    const untilS = (((watch.profile[BEDTIMES[name]]! - localS) % DAY_S) + DAY_S) % DAY_S;
+    due.push({ name, atS: nowS + (untilS || DAY_S) });
+  }
+  return due.reduce<(typeof due)[number] | null>((first, next) => (first && first.atS <= next.atS ? first : next), null);
+}
+
+export function fireByClock(sim: Simulator, name: "temporal" | Bedtime) {
+  if (name === "temporal") return void fireTemporal(sim);
+  runBackground(sim, { name });
+  sim.armClockEvents();
+}
+
+function fireTemporal(sim: Simulator): BackgroundRun {
   const sys = sim.sys;
   const now = sim.timeS();
   sys.lastTemporalS = now;
@@ -138,7 +204,7 @@ export function fireTemporal(sim: Simulator): BackgroundRun {
     sys.nextTemporalS = null;
   }
   const run = runBackground(sim);
-  sim.armTemporal();
+  sim.armClockEvents();
   return run;
 }
 

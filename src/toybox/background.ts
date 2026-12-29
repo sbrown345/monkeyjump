@@ -1,4 +1,4 @@
-import { MIN_TEMPORAL_S, type NotificationMessage, type NotificationRec } from "../sim/processes.ts";
+import { MIN_TEMPORAL_S, SERVICE_EVENTS, type NotificationMessage, type NotificationRec } from "../sim/processes.ts";
 import { RES_TYPE } from "../sim/resources.ts";
 import { storedFormBytes } from "./stored-form.ts";
 import { valueToJson, jsonToValue, type Simulator } from "../sim/sim.ts";
@@ -24,20 +24,6 @@ export function installBackground(vm: VM, sim: Simulator) {
   exception("Toybox.Background.InvalidBackgroundTimeException");
   exception("Toybox.Background.ExitDataSizeLimitException");
 
-  const once = sim.keep(new Set<string>());
-  const notRun = (what: string) => () => {
-    if (!once.has(what)) {
-      once.add(what);
-      sim.warn("api", `Background.${what}: only temporal events run in the simulator (this registration is kept and never fires)`);
-    }
-    registered.add(what);
-    return null;
-  };
-  const registered = sim.keep(new Set<string>());
-  const forget = (what: string) => () => {
-    registered.delete(what);
-    return null;
-  };
   const badTime = (why: string) => vm.throwException("Toybox.Background.InvalidBackgroundTimeException", why);
 
   const BG = vm.nativeModule("Toybox.Background");
@@ -62,7 +48,7 @@ export function installBackground(vm: VM, sim: Simulator) {
         sys.nextTemporalS = Math.max(now, secs, from);
       } else badTime("registerForTemporalEvent takes a Time.Moment or a Time.Duration");
       sys.registration++;
-      sim.armTemporal();
+      sim.armClockEvents();
       return null;
     },
     deleteTemporalEvent: () => {
@@ -80,18 +66,22 @@ export function installBackground(vm: VM, sim: Simulator) {
       return d;
     },
     getLastTemporalEventTime: (vm) => (sys.lastTemporalS === null ? null : makeMoment(vm, sys.lastTemporalS)),
-    registerForSleepEvent: notRun("registerForSleepEvent"),
-    registerForWakeEvent: notRun("registerForWakeEvent"),
-    registerForStepsEvent: notRun("registerForStepsEvent"),
-    registerForActivityCompletedEvent: notRun("registerForActivityCompletedEvent"),
-    registerForPhoneAppMessageEvent: notRun("registerForPhoneAppMessageEvent"),
-    getSleepEventRegistered: () => registered.has("registerForSleepEvent"),
-    getStepsEventRegistered: () => registered.has("registerForStepsEvent"),
-    deleteSleepEvent: forget("registerForSleepEvent"),
-    deleteWakeEvent: () => null,
-    deleteStepsEvent: forget("registerForStepsEvent"),
-    deleteActivityCompletedEvent: () => null,
-    deletePhoneAppMessageEvent: () => null,
+    ...Object.fromEntries((["steps", "sleep", "wake", "activity", "message"] as const).flatMap((event) => {
+      const { named } = SERVICE_EVENTS[event], without = () => sys.registered.filter((e) => e !== event);
+      const register = (events: typeof sys.registered) => {
+        sys.registered = events;
+        sim.armClockEvents();
+        return null;
+      };
+      return [
+        [`registerFor${named}`, () => {
+          sim.requirePermission("Background", `Background.registerFor${named}`);
+          return register([...without(), event]);
+        }],
+        [`delete${named}`, () => register(without())],
+        [`get${named}Registered`, () => sys.registered.includes(event)],
+      ];
+    })),
     exit: (vm, _s, a) => {
       if (sim.process !== "background") return null;
       const data = valueToJson(A(a, 0));
@@ -113,7 +103,7 @@ export function installBackground(vm: VM, sim: Simulator) {
     sim.warn("background", `ServiceDelegate.${event}() isn't overridden: Garmin's own ends the app. Return your own ServiceDelegate from getServiceDelegate()`);
     return sim.process === "background" ? sim.exitBackground(null) : sim.exitApp(`ServiceDelegate.${event}()`);
   };
-  vm.defFns(Service, { initialize: () => null, ...Object.fromEntries(["onTemporalEvent", "onSleepTime", "onWakeTime", "onSteps"].map((event) => [event, endsTheService(event)])) });
+  vm.defFns(Service, { initialize: () => null, ...Object.fromEntries(Object.values(SERVICE_EVENTS).map(({ calls: event }) => [event, endsTheService(event)])) });
 
   const textOf = (v: Value): string => (v instanceof MResourceId && sim.res.type(v.id) === RES_TYPE.STRING ? vm.str(sim.res.string(v.id)) : vm.str(v ?? ""));
   const opt = (o: Value, name: string): Value | undefined => {

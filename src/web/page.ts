@@ -1,3 +1,4 @@
+import type { BackgroundRun, ServiceEvent } from "../sim/processes.ts";
 import { CannotSave } from "../sim/saved-state.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { CannotSwap } from "../sim/swap.ts";
@@ -11,7 +12,7 @@ import { DebugPanel } from "./debug/debugger.ts";
 import { h } from "./debug/dom.ts";
 import { Gamepads } from "./gamepad.ts";
 import { readKnob } from "./knobs.ts";
-import type { Visitor } from "./launch.ts";
+import { leftBy, type Visitor } from "./launch.ts";
 import { capOf, isSwipe, type KeyTarget, pageKeys, SIDES } from "./keys.ts";
 import { KeptRun, type Left, textHash } from "./kept-run.ts";
 import { Keyboard, keyLabels } from "./keyboard.ts";
@@ -26,6 +27,7 @@ import { reportZip, type SavedTape } from "./debug/report.ts";
 import { ReportDialog, saveReport } from "./report-dialog.ts";
 import { ScreenLight } from "./screen-light.ts";
 import { Seat } from "./seat.ts";
+import { howItWent, serviceButtons } from "./service-buttons.ts";
 import { SimulatePanel } from "./simulate.ts";
 import { Speaker } from "./speaker.ts";
 import { StateStore } from "./state-store.ts";
@@ -155,7 +157,7 @@ const run = (sim: Simulator, untilUs: number, stop: () => boolean) => {
 };
 const actOnAll = (...action: Action) => { for (const seat of seats) if (seat.sim) act(seat, ...action); };
 const link = info.phone ? new WebLink(info.link, `${info.storageKey}:web`, info.web, info.companion !== undefined, (phone) => actOnAll("phone", phone)) : null;
-const simulate = new SimulatePanel(info.debug ? info.knobs.filter((key) => key !== "heading") : info.knobs, info.face, kind === "field", sims, actOnAll, info.debug ? undefined : link?.body, info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
+const simulate = new SimulatePanel(info.debug ? info.knobs.filter((key) => key !== "heading") : info.knobs, info.face, kind === "field", sims, actOnAll, [serviceButtons(info, { start: startService, send: sendFromPhone }), info.debug ? undefined : link?.body], info.debug ? null : (open) => { byId("simulated", HTMLButtonElement).ariaPressed = String(open); });
 let pose: Pose | null = null;
 const tilt = new Tilt((next) => { pose = next; lie(selected); });
 const tiltControl = info.tiltControl ? new TiltView(TILT_PX, profile.round, profile.width / profile.height, { turn: (by) => tilt.dragBy(by), end: () => tilt.letGo() }) : null;
@@ -242,15 +244,32 @@ byId("debug", HTMLButtonElement).addEventListener("click", () => { debug?.toggle
 // DevTools at the right and a companion at the left would leave the watch no room.
 function toolsBeside() { return parseFloat(document.documentElement.style.getPropertyValue("--dock-right")) > 0; }
 
+const REPLAYING = "the watch is playing its recording again: wait until it is done";
+
+function startService(event: ServiceEvent) {
+  if (deck.replaying) throw new Error(REPLAYING);
+  serviceRan(act(selected, "service", event) as BackgroundRun);
+}
+
+function sendFromPhone(message: unknown) {
+  if (deck.replaying) throw new Error(REPLAYING);
+  if (!link?.phone) throw new Error("the watch has no phone connected: turn it on under Simulate");
+  if (selected.down && !selected.sim.sys.registered.includes("message")) restart(selected);
+  const run = act(selected, "message", JSON.stringify(message)) as BackgroundRun | null;
+  if (run) serviceRan(run);
+}
+
+function serviceRan(run: BackgroundRun) {
+  selected.saveIfWritten();
+  tell(howItWent(run));
+}
+
 async function openCompanion(source: string): Promise<CompanionPanel | null> {
   try {
     return new CompanionPanel(await readCompanion(source), {
       name: profile.name, width: profile.width, height: profile.height, round: profile.round,
       send(message) {
-        if (deck.replaying) throw new Error("the watch is playing its recording again: wait until it is done");
-        if (!link?.phone) throw new Error("the watch has no phone connected: turn it on under Simulate");
-        if (selected.down) restart(selected);
-        act(selected, "message", JSON.stringify(message));
+        sendFromPhone(message);
       },
       run: (ms) => (agentPlays ? advance(ms) : new Promise((done) => setTimeout(done, ms))),
     }, () => { if (toolsBeside()) debug?.toggle(); }, info.storageKey, byId("code", HTMLButtonElement));
@@ -357,10 +376,10 @@ function sleepingFace(): Simulator {
   return sim;
 }
 
-function launch(seat: Seat, storage = seat.stored(info.storage), notification?: NotificationLaunch) {
+function launch(seat: Seat, storage = seat.stored(info.storage), notification?: NotificationLaunch, left = seat.sim ? leftBy(seat.sim) : null) {
   const again = !!seat.sim;
   if (MJ_SERVE_TOKEN && again) voice?.startAnotherPart();
-  act(seat, "open", { ...visitor(), ...(storage && { storage }), ...(notification && { notification }) });
+  act(seat, "open", { ...visitor(), ...(storage && { storage }), ...(notification && { notification }), ...(left && { left }) });
   if (again) debug?.startedAgain(seats.indexOf(seat) ? "2: " : "");
   simulate.apply(seat.sim, (...action) => act(seat, ...action));
   if (link) act(seat, "phone", link.phone);
@@ -578,11 +597,11 @@ function dropSecond() {
   other.root.remove();
 }
 
-function restart(seat: Seat, notification?: NotificationLaunch, storage = seat.storageNow()) {
+function restart(seat: Seat, notification?: NotificationLaunch, storage = seat.storageNow(), left?: null) {
   if (pickingUp) pickingUp = "skipped";
   if (deck.replaying) return;
   speaker.halt();
-  launch(seat, storage, notification);
+  launch(seat, storage, notification, left);
   if (seat === selected) debug?.restarted();
   nextTick();
 }
@@ -595,7 +614,7 @@ function restartByHand(seat: Seat) {
   else restart(seat);
   if (!seat.sim.storage.size) return tell(`${which} restarted.`);
   tell(`${which} restarted. What it saved is still there.`, { label: "Erase and start over", run: () => {
-    restart(seat, undefined, info.storage ?? {});
+    restart(seat, undefined, info.storage ?? {}, null);
     seat.save();
     tell(`${which} started over.`);
   } });
@@ -815,7 +834,7 @@ motion.addEventListener("click", async () => {
 });
 
 if (!debug) byId("page", HTMLDivElement).append(simulate.root);
-byId("simulated", HTMLButtonElement).hidden = !!debug || (!info.knobs.length && !link && kind !== "field");
+byId("simulated", HTMLButtonElement).hidden = !!debug || (!info.knobs.length && !link && !info.events.length && kind !== "field");
 byId("simulated", HTMLButtonElement).addEventListener("click", () => simulate.toggle());
 
 let noted = 0;
