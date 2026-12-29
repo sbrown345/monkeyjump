@@ -11,6 +11,8 @@ const DISPLAY_MODES = ["high", "low", "off"] as const;
 export type DisplayMode = (typeof DISPLAY_MODES)[number];
 export const displayModeValue = (mode: DisplayMode) => DISPLAY_MODES.indexOf(mode);
 
+export interface PastActivity { sport: number | null; distanceM: number | null; durationS: number | null; startS: number | null }
+
 // Garmin's simulator's values (its weather position, complications and
 // sensors), so a run matches it until a script changes them.
 export function defaultWatch() {
@@ -42,6 +44,8 @@ export function defaultWatch() {
     profile: { ...PROFILE },
     heartRateZones: [...HEART_RATE_ZONES],
     history: defaultHistory(),
+    activityHistory: [] as PastActivity[],
+    installedApps: [] as string[],
     watchFace: null as WatchFaceSettings | null,
     complications: new Map<number, string>(),
   };
@@ -52,7 +56,7 @@ export type WatchState = ReturnType<typeof defaultWatch>;
 const STEPS_PER_EVENT = 1000;
 const NUMBER_KEYS = ["battery", "batteryInDays", "heartRate", "altitude", "pressure", "temperature", "speed", "steps", "calories", "floorsClimbed", "stress", "respirationRate", "notifications", "bodyBattery"] as const;
 const BOOLEAN_KEYS = ["gps", "charging", "is24Hour"] as const;
-export const WATCH_KEYS = ["time", "timezone", "location", "display", ...BOOLEAN_KEYS, ...NUMBER_KEYS, "weather", "weather.<field>", "hourly.[<hour>.]<field>", "daily.[<day>.]<field>", "profile.<field>", "heartRateZones", "history.<sensor>", "complication.<name>", "watchFace.<setting>"];
+export const WATCH_KEYS = ["time", "timezone", "location", "display", ...BOOLEAN_KEYS, ...NUMBER_KEYS, "weather", "weather.<field>", "hourly.[<hour>.]<field>", "daily.[<day>.]<field>", "profile.<field>", "heartRateZones", "history.<sensor>", "activityHistory", "installedApps", "complication.<name>", "watchFace.<setting>"];
 
 const offsetFormats = new Map<string, Intl.DateTimeFormat>();
 export function zoneOffsetS(zone: string, secs: number): number {
@@ -91,6 +95,35 @@ function setField(key: string, rows: Record<string, number>[], field: string, ra
   const v = number(key, raw);
   for (const r of rows) r[field] = v;
 }
+
+const listed = (raw: string) => (raw.trim() === "none" ? [] : raw.split(",").map((one) => one.trim()).filter(Boolean));
+
+const sports = (sim: Simulator) => Object.entries(sim.api.scopes["Toybox.Activity"] ?? {}).flatMap(([name, m]): [string, number][] => (name.startsWith("SPORT_") && typeof m.value === "number" ? [[name.slice(6).toLowerCase(), m.value]] : []));
+
+const UNKNOWN = "-";
+function pastActivity(sim: Simulator, raw: string): PastActivity {
+  const words = raw.split(/\s+/), [sport, distance, duration, start] = words as [string, string, string, string];
+  if (words.length !== 4) throw new Error(`state activityHistory: expected SPORT METRES SECONDS START, like running 5000 1800 2026-12-20T07:00 (${UNKNOWN} for a value the watch doesn't know), got ${JSON.stringify(raw)}`);
+  const unless = <T>(word: string, read: (word: string) => T) => (word === UNKNOWN ? null : read(word));
+  return {
+    sport: unless(sport, (s) => sports(sim).find(([name, n]) => name === s.toLowerCase() || String(n) === s)?.[1] ?? fail(`state activityHistory: no Activity.SPORT_${s.toUpperCase()}`)),
+    distanceM: unless(distance, (s) => Math.round(number("activityHistory", s))),
+    durationS: unless(duration, (s) => Math.round(number("activityHistory", s))),
+    startS: unless(start, (s) => parseTime(sim, s)),
+  };
+}
+function fail(why: string): never { throw new Error(why); }
+
+export function activityHistoryText(sim: Simulator): string {
+  const { activityHistory, timezone } = sim.watch, local = (s: number) => new Date((s + zoneOffsetS(timezone, s)) * 1000).toISOString().slice(0, 19);
+  return activityHistory.map(({ sport, distanceM, durationS, startS }) =>
+    [sports(sim).find(([, n]) => n === sport)?.[0] ?? sport ?? UNKNOWN, distanceM ?? UNKNOWN, durationS ?? UNKNOWN, startS === null ? UNKNOWN : local(startS)].join(" ")).join(", ") || "none";
+}
+
+const APP_URI = /^(manifest-id|store-id):\/\/([\da-f-]{32,36})$/i;
+const appKey = (uri: string) => uri.toLowerCase().replaceAll("-", "");
+export const appInstalled = ({ prg, watch }: Simulator, uri: string) =>
+  [`manifest-id://${prg.entryPoints[0]?.uuid}`, ...watch.installedApps].some((app) => appKey(app) === appKey(uri));
 
 function parseTime(sim: Simulator, raw: string): number {
   if (/^-?\d+(\.\d+)?$/.test(raw)) return Number(raw);
@@ -167,6 +200,12 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
     if (isFile && !allowFiles) throw new Error(`state ${key}: reading a file isn't allowed here`);
     const list = isFile ? readFileSync(trimmed, "utf8") : raw;
     w.history[name] = trimmed === "none" ? [] : list.split(/[,\s]+/).filter(Boolean).map((v) => number(key, v));
+  } else if (key === "activityHistory") {
+    w.activityHistory = listed(raw).map((one) => pastActivity(sim, one));
+  } else if (key === "installedApps") {
+    const apps = listed(raw), wrong = apps.find((app) => !APP_URI.test(app));
+    if (wrong) throw new Error(`state installedApps: expected manifest-id://ID or store-id://ID, got ${JSON.stringify(wrong)}`);
+    w.installedApps = apps;
   } else if (key === "heartRateZones") {
     const zones = raw.split(/[,\s]+/).map((z) => number(key, z));
     if (zones.length !== 6) throw new Error(`state heartRateZones: expected six numbers (the minimum of zone 1, then the maximum of zones 1 to 5), got ${zones.length}`);
@@ -183,5 +222,5 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
 export function watchJson(sim: Simulator) {
   const { complications, history, ...rest } = sim.watch;
   const span = (v: number[]) => (v.length ? `${v.length} samples, newest ${+v[0]!.toFixed(2)}, min ${+Math.min(...v).toFixed(2)}, max ${+Math.max(...v).toFixed(2)}` : "none");
-  return { time: new Date(watchNowS(sim) * 1000).toISOString(), ...rest, history: Object.fromEntries(Object.entries(history).map(([k, v]) => [k, span(v)])), complications: Object.fromEntries(complications) };
+  return { time: new Date(watchNowS(sim) * 1000).toISOString(), ...rest, activityHistory: activityHistoryText(sim), history: Object.fromEntries(Object.entries(history).map(([k, v]) => [k, span(v)])), complications: Object.fromEntries(complications) };
 }

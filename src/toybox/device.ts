@@ -3,11 +3,10 @@
 // Each warns once so an agent knows the data is made up.
 
 import { dataObjects } from "./data-object.ts";
-import { stubWarning } from "../api/stubs.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { MDict, MDouble, MFloat, MObj, type Value } from "../vm/values.ts";
-import { watchNowS, zoneOffsetS } from "../sim/watch.ts";
+import { type PastActivity, watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { makeMoment } from "./system.ts";
 
 const GENDER_MALE = 1;
@@ -163,12 +162,23 @@ export function installDevice(vm: VM, sim: Simulator) {
     },
     getCurrentSport: () => sim.watch.profile.currentSport!,
     getUserActivityHistory: () => {
-      stubWarning(sim, "Toybox.UserProfile.getUserActivityHistory");
-      return vm.newObject(vm.nativeClass("Toybox.UserProfile.UserActivityHistoryIterator"));
+      const it = vm.newObject(vm.nativeClass("Toybox.UserProfile.UserActivityHistoryIterator"));
+      it.nat = { left: [...sim.watch.activityHistory] };
+      return it;
     },
   });
 
-  vm.defFns(vm.nativeClass("Toybox.UserProfile.UserActivityHistoryIterator"), { next: () => null });
+  vm.defFns(vm.nativeClass("Toybox.UserProfile.UserActivityHistoryIterator"), {
+    next: (_vm, self) => {
+      const past = ((self as MObj).nat.left as PastActivity[]).shift();
+      return past ? obj("Toybox.UserProfile.UserActivity", {
+        type: past.sport,
+        distance: past.distanceM,
+        duration: past.durationS === null ? null : dur(past.durationS),
+        startTime: past.startS === null ? null : makeMoment(vm, past.startS),
+      }) : null;
+    },
+  });
 
   const SH = vm.nativeModule("Toybox.SensorHistory");
   const series = (name: HistoryName) => (_vm: VM, _self: Value, a: Value[]) => {

@@ -7,12 +7,10 @@ export const STUBBED_APIS: Record<string, StubEntry> = {
   "Toybox.Ant.GenericChannel.enableEncryption": { mode: "stub", note: "returns false; ANT encryption isn't simulated" },
   "Toybox.Complications.Complication.getIcon": { mode: "stub", note: "returns null; system complication icons aren't bundled" },
   "Toybox.Complications.updateComplication": { mode: "approx", note: "recorded for `expect complication`; no watch face receives it" },
-  "Toybox.UserProfile.getUserActivityHistory": { mode: "stub", note: "returns null; user activity history isn't simulated" },
   "Toybox.WatchUi.Menu2.setIcon": { mode: "stub", note: "ignored; the menu's own icon isn't drawn, but its items' icons are" },
   "Toybox.Communications.registerForPhoneAppMessageErrors": { mode: "stub", note: "no companion phone app runs in mj" },
   "Toybox.Communications.setMailboxListener": { mode: "stub", note: "deprecated mailbox API isn't simulated" },
   "Toybox.Communications.getMailbox": { mode: "stub", note: "returns an empty iterator; deprecated mailbox API isn't simulated" },
-  "Toybox.System.isAppInstalled": { mode: "stub", note: "always returns false" },
 };
 
 export function stubWarning(sim: { warn(kind: string, text: string): void }, path: string): void {

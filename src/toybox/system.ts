@@ -1,11 +1,10 @@
 // Toybox.System, Math, Timer, Time, Attention, Sensor, Activity, Audio.
 
 import { dataObjects } from "./data-object.ts";
-import { stubWarning } from "../api/stubs.ts";
 import type { MotionSensor, Simulator } from "../sim/sim.ts";
 import { TONE_NOTES, type Note } from "../sim/sound.ts";
 import tzLookup from "tz-lookup";
-import { displayModeValue, standardOffsetS, watchNowS, zoneOffsetS } from "../sim/watch.ts";
+import { appInstalled, displayModeValue, standardOffsetS, watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { chargeItems } from "./lang.ts";
 import { singleAtan, singleAtan2 } from "./atan.ts";
 import { CONTAINER, installAudioIo } from "./audio.ts";
@@ -177,8 +176,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     },
     isAppInstalled: (vm, _self, a) => {
       if (!/^[\w-]+:\/\/./.test(vm.str(A(a, 0)))) vm.throwException("Toybox.Lang.InvalidValueException", "Invalid URI format provided");
-      stubWarning(sim, "Toybox.System.isAppInstalled");
-      return false;
+      return appInstalled(sim, vm.str(A(a, 0)));
     },
     error: (vm, _self, a) => {
       throw new VmError("System.error()", vm.str(A(a, 0)));

@@ -1295,6 +1295,8 @@ export class Simulator implements SimHost {
     if (act.state === "running") timerChanged(recording, atS, false, true);
     endLap(recording, atS, timesOf(act), false, false);
     serviceEvent(this, { name: "activity", sport: recording.sport, subSport: recording.subSport });
+    const { distanceM, timerMs } = timesOf(act);
+    this.watch.activityHistory.unshift({ sport: recording.sport, distanceM: Math.round(distanceM), durationS: Math.round(timerMs / 1000), startS: Math.floor(recording.startS) });
     const utcOffsetS = zoneOffsetS(this.watch.timezone, atS);
     this.onActivitySaved?.({
       name: activityFileName(recording, utcOffsetS),

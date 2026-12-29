@@ -21,7 +21,5 @@ mj warns the first time an app calls one of these. `mj has --app <prg|dir>` list
 | `Communications.setMailboxListener` | stub | deprecated mailbox API isn't simulated |
 | `Complications.Complication.getIcon` | stub | returns null; system complication icons aren't bundled |
 | `Complications.updateComplication` | approximate | recorded for `expect complication`; no watch face receives it |
-| `System.isAppInstalled` | stub | always returns false |
-| `UserProfile.getUserActivityHistory` | stub | returns null; user activity history isn't simulated |
 | `WatchUi.Menu2.setIcon` | stub | ignored; the menu's own icon isn't drawn, but its items' icons are |
 <!-- end generated -->

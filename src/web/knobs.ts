@@ -1,6 +1,6 @@
 import type { WatchFaceConfigTable } from "../prg/watchface-config.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { setWatch, watchNowS, zoneOffsetS } from "../sim/watch.ts";
+import { activityHistoryText, setWatch, watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { COMPLICATION_TYPES, complicationKey, complicationName } from "../toybox/complications.ts";
 import { HISTORY_NAMES, type HistoryName } from "../toybox/device.ts";
 import { defaultFace } from "../toybox/watchfaceconfig.ts";
@@ -69,6 +69,8 @@ export const KNOBS: Record<string, Knob> = {
   "profile.vo2maxCycling": { ...profile("VO2 max, cycling", range(20, 90), "vo2maxCycling"), complication: true },
   heartRateZones: { group: "User profile", label: "Heart rate zones", control: text("90, 110, 130, 150, 170, 185"), calls: /^UserProfile\.getHeartRateZones$/ },
   ...histories,
+  activityHistory: { group: "User profile", label: "Past activities", control: text("running 5000 1800 2026-12-20T07:00:00, or none"), calls: /^UserProfile\.getUserActivityHistory$/ },
+  installedApps: { group: "Watch", label: "Other installed apps", control: text("manifest-id://2c8f3d4e-5a6b-47c8-b9d0-e1f2a3b4c5d6, or none"), calls: /^System\.isAppInstalled$/ },
   gps: { group: "Position", label: "GPS", control: on, calls: MOVING, fields: ["position", "currentLocation", "accuracy", "currentLocationAccuracy"] },
   location: { group: "Position", label: "Location", control: { kind: "place" }, calls: MOVING, fields: ["position", "currentLocation"] },
   speed: { group: "Position", label: "Speed", control: range(0, 20, "m/s", 0.1), calls: MOVING, fields: ["speed", "currentSpeed", "averageSpeed", "maxSpeed", "elapsedDistance"] },
@@ -145,6 +147,8 @@ export function readKnob(sim: Simulator, key: string): string {
   if (group === "profile") return String(watch.profile[field]);
   if (group === "history") return listOf(watch.history[field as HistoryName]);
   if (key === "heartRateZones") return listOf(watch.heartRateZones);
+  if (key === "activityHistory") return activityHistoryText(sim);
+  if (key === "installedApps") return watch.installedApps.join(", ") || "none";
   if (key === "complications") return [...watch.complications].map(([type, value]) => `${complicationKey(type)} ${value}`).join(", ");
   if (key.startsWith("weather.")) return String(watch.weather[key.slice("weather.".length)]);
   return String(watch[key as "battery"]);

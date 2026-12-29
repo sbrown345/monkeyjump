@@ -236,6 +236,26 @@ test("a notification opens a closed app with its data", () => {
   expect(printed).toContain("message 2 null 1");
 });
 
+test("past activities and other apps are the ones `state` names", () => {
+  const s = new Session(prgs.watchdata!).start();
+  const said = (step: string) => { const from = s.sim.log.length; s.step(step); return s.sim.log.slice(from).map((l) => l.text).filter((l) => !l.startsWith("sensor")); };
+  const ID = "2c8f3d4e-5a6b-47c8-b9d0-e1f2a3b4c5d6", own = s.sim.prg.entryPoints[0]!.uuid;
+  expect(said("call app.past")).toEqual(["no more"]);
+  s.step("state timezone Europe/Paris");
+  s.step("state activityHistory running 5000 1800 2026-12-20T07:00, cycling - 3600 -");
+  expect(said("call app.past")).toEqual(["past 1 5000 1800 20 at 7", "past 2 null 3600 null", "no more"]);
+  s.step("state activityHistory none");
+  expect(said("call app.past")).toEqual(["no more"]);
+  expect(() => s.step("state activityHistory jogging 1 1 -")).toThrow("no Activity.SPORT_JOGGING");
+  expect(() => s.step("state activityHistory running 5000")).toThrow("SPORT METRES SECONDS START");
+  expect(said(`call app.installed "manifest-id://${ID}"`)).toEqual(["not installed"]);
+  expect(said(`call app.installed "manifest-id://${own}"`)).toEqual(["installed"]);
+  s.step(`state installedApps manifest-id://${ID}`);
+  expect(said(`call app.installed "manifest-id://${ID.replaceAll("-", "")}"`)).toEqual(["installed"]);
+  expect(said(`call app.installed "store-id://${ID}"`)).toEqual(["not installed"]);
+  expect(() => s.step("state installedApps Tern")).toThrow("manifest-id://ID");
+});
+
 test("DevTools knows what an app can be given", () => {
   const facts = (name: string) => { const { heading, service, notifies, knobs } = appFacts(new Session(prgs[name]!, { logFile: false }).sim); return { heading, service, notifies, knobs }; };
   expect(facts("processes")).toMatchObject({ heading: false, service: true, notifies: true });

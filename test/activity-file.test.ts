@@ -65,7 +65,7 @@ test("a session prints what Garmin's simulator prints, laps and timer events inc
 });
 
 test("the saved file has the activity, its laps and the app's own fields", () => {
-  const { saved } = run(sharedPrg("fixtures/recording"), "wait 12s", { watch: [["speed", "3"], ["location", "51.5,-0.12"], ["gps", "on"], ["heartRate", "144"]] });
+  const { saved, session } = run(sharedPrg("fixtures/recording"), "wait 12s", { watch: [["speed", "3"], ["location", "51.5,-0.12"], ["gps", "on"], ["heartRate", "144"]] });
   expect(saved.map((s) => s.name)).toEqual(["2026-11-17-10-00-00-jumping.fit"]);
   const { sportMesgs, eventMesgs, recordMesgs, lapMesgs, sessionMesgs, activityMesgs, own } = read(saved[0]!);
   expect(sportMesgs![0]).toMatchObject({ name: "Jumping", sport: "training", subSport: "cardioTraining" });
@@ -81,6 +81,7 @@ test("the saved file has the activity, its laps and the app's own fields", () =>
   expect(sessionMesgs![0]!.totalDistance).toBeCloseTo(21, 0);
   expect(own(sessionMesgs![0])).toEqual({ total: -9 });
   expect(activityMesgs![0]).toMatchObject({ numSessions: 1, type: "manual" });
+  expect(session.step("state")).toMatchObject({ activityHistory: expect.stringMatching(/^training 21 \d+ 20/) });
 }, 30_000);
 
 test("numbers that don't fit their field wrap and lose their fraction, as in Garmin's simulator", () => {

@@ -5,6 +5,8 @@ import Toybox.Math;
 import Toybox.Sensor;
 import Toybox.SensorHistory;
 import Toybox.System;
+import Toybox.Time;
+import Toybox.Time.Gregorian;
 import Toybox.Timer;
 import Toybox.UserProfile;
 import Toybox.WatchUi;
@@ -23,6 +25,17 @@ class WatchDataApp extends Application.AppBase {
     }
 
     function getInitialView() { return [mView, new WatchDataDelegate()]; }
+
+    function past() as Void {
+        var history = UserProfile.getUserActivityHistory();
+        for (var one = history.next(); one != null; one = history.next()) {
+            var day = one.startTime == null ? null : Gregorian.info(one.startTime, Time.FORMAT_SHORT);
+            System.println("past " + one.type + " " + one.distance + " " + (one.duration == null ? null : one.duration.value()) + " " + (day == null ? null : day.day + " at " + day.hour));
+        }
+        System.println("no more");
+    }
+
+    function installed(uri as String) as Void { System.println(System.isAppInstalled(uri) ? "installed" : "not installed"); }
 
     function onSettingsChanged() {
         System.println("settings " + Application.Properties.getValue("units") + " " + Application.Properties.getValue("goal"));
