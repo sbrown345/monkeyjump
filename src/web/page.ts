@@ -810,8 +810,8 @@ motion.addEventListener("click", async () => {
 });
 
 if (!debug) byId("page", HTMLDivElement).append(simulate.root);
-byId("simulated", HTMLButtonElement).hidden = !info.knobs.length && !link && kind !== "field";
-byId("simulated", HTMLButtonElement).addEventListener("click", () => { if (debug) debug.open("sensors"); else simulate.toggle(); });
+byId("simulated", HTMLButtonElement).hidden = !!debug || (!info.knobs.length && !link && kind !== "field");
+byId("simulated", HTMLButtonElement).addEventListener("click", () => simulate.toggle());
 
 let noted = 0;
 

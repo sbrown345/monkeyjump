@@ -170,6 +170,11 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     expect(playedMs).toBeLessThan((performance.now() - started) * 1.5);
   });
 
+  test.concurrent("a page with DevTools has the Simulate panel there, and no button for it", async () => {
+    const offered = async (page: keyof typeof PAGES) => (await browser.tab(url(page))).run<boolean>(`!document.querySelector("#simulated").hidden`);
+    expect([await offered("plain"), await offered("debug")]).toEqual([true, false]);
+  });
+
   test.concurrent("simulated values stay after a reload and a restart", async () => {
     const tab = await browser.tab(url("plain")), simulated = async () => (await tab.run<{ simulated: Record<string, string> }>(`mj.watch_status()`)).simulated;
     await tab.run(`mj.simulate({ what: "heartRate", value: "150" })`);
