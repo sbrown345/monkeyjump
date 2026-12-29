@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { type ApiIndex, signatureArity } from "../api/apimir.ts";
 import { Canvas } from "../gfx/canvas.ts";
 import { Font } from "../gfx/font.ts";
-import { blit, Raster, ring } from "../gfx/raster.ts";
+import { blit, ellipseRing, Raster } from "../gfx/raster.ts";
 import { lint } from "../lint/lint.ts";
 import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
 import { containerStrings, isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
@@ -204,7 +204,7 @@ function cardImage(sim: Simulator, hex: string): Canvas {
     }
   }
   blit(raster, shot, x, y);
-  if (sim.profile.round) raster.fill(ring(width / 2, height / 2, (shot.w + bezelPx) / 2, bezelPx), { color: bezel });
+  if (sim.profile.round) raster.fill(ellipseRing(width / 2, height / 2, (shot.w + bezelPx) / 2, (shot.w + bezelPx) / 2, bezelPx), { color: bezel });
   return card;
 }
 

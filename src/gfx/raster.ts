@@ -825,12 +825,12 @@ function crossings(contours: Contour[], y: number, out: number[]) {
   sortXs(out);
 }
 
-// A curve's corners cut to 64ths: the fenix 9 Pro's circles of radius 10 and 14 fit that, with 32 sides (firmware 8.26, MJ Fractions).
+// The fenix 9 Pro cuts a curve into straight sides with corners on 64ths of a pixel (firmware 8.26, 27 circles in MJ Edges).
 const in64ths = (v: number) => Math.floor(v * 64 + 1e-6) / 64;
-const CURVE_SIDES = 32;
+const SIDES_UP_TO_RADIUS = [[7, 16], [28, 32], [40, 48], [130, 64], [180, 96]] as const;
+const sidesOfCircle = (r: number) => SIDES_UP_TO_RADIUS.find(([radius]) => r <= radius)?.[1] ?? (Math.min(256, Math.max(112, Math.ceil(r * 0.4))) || 16);
 
-export function ellipse(cx: number, cy: number, rx: number, ry: number): Contour {
-  const n = Math.max(CURVE_SIDES, Math.min(256, Math.ceil(Math.max(rx, ry) * 1.2) || 0));
+export function ellipse(cx: number, cy: number, rx: number, ry: number, n: number = sidesOfCircle(Math.max(rx, ry))): Contour {
   const out = new Array<number>(n * 2);
   const step = (Math.PI * 2) / n;
   for (let i = 0; i < n; i++) {
@@ -841,10 +841,9 @@ export function ellipse(cx: number, cy: number, rx: number, ry: number): Contour
   return out;
 }
 
-export function ring(cx: number, cy: number, r: number, w: number): Contour[] {
-  const ro = r + w / 2, ri = Math.max(0, r - w / 2);
-  const out = [ellipse(cx, cy, ro, ro)];
-  if (ri > 0) out.push(ellipse(cx, cy, ri, ri));
+export function ellipseRing(cx: number, cy: number, rx: number, ry: number, pen: number): Contour[] {
+  const n = sidesOfCircle(Math.max(rx, ry)), half = pen / 2, out = [ellipse(cx, cy, rx + half, ry + half, n)];
+  if (rx > half && ry > half) out.push(ellipse(cx, cy, rx - half, ry - half, n));
   return out;
 }
 
@@ -866,7 +865,7 @@ export function squarePenLine(x0: number, y0: number, x1: number, y1: number, pe
 }
 
 export function roundPenLine(x0: number, y0: number, x1: number, y1: number, pen: number): Contour {
-  const along = Math.atan2(y1 - y0, x1 - x0), sides = Math.max(CURVE_SIDES / 2, Math.ceil(pen / 2));
+  const along = Math.atan2(y1 - y0, x1 - x0), sides = sidesOfCircle(pen / 2) / 2;
   const out: number[] = [];
   for (const [x, y, from] of [[x1, y1, along - Math.PI / 2], [x0, y0, along + Math.PI / 2]] as const)
     for (let i = 0; i <= sides; i++) {
@@ -883,15 +882,15 @@ export function arcBand(cx: number, cy: number, r: number, w: number, a0: number
   while (end <= start) end += 360;
   const sweep = Math.min(360, end - start);
   const ro = r + w / 2, ri = Math.max(0, r - w / 2);
-  const n = Math.max(4, Math.ceil((sweep / 360) * Math.max(24, ro * 1.2)));
+  const n = Math.max(4, Math.ceil((sweep / 360) * sidesOfCircle(r)));
   const out: number[] = [];
   for (let i = 0; i <= n; i++) {
     const t = ((start + (sweep * i) / n) * Math.PI) / 180;
-    out.push(cx + Math.cos(t) * ro, cy - Math.sin(t) * ro);
+    out.push(in64ths(cx + Math.cos(t) * ro), in64ths(cy - Math.sin(t) * ro));
   }
   for (let i = n; i >= 0; i--) {
     const t = ((start + (sweep * i) / n) * Math.PI) / 180;
-    out.push(cx + Math.cos(t) * ri, cy - Math.sin(t) * ri);
+    out.push(in64ths(cx + Math.cos(t) * ri), in64ths(cy - Math.sin(t) * ri));
   }
   return out;
 }
@@ -900,11 +899,11 @@ export function roundRect(x: number, y: number, w: number, h: number, r: number)
   r = Math.max(0, Math.min(r, w / 2, h / 2));
   if (r === 0) return [x, y, x + w, y, x + w, y + h, x, y + h];
   const out: number[] = [];
-  const seg = Math.max(4, Math.ceil(r / 2));
+  const seg = sidesOfCircle(r) / 4;
   const corner = (cx: number, cy: number, a0: number) => {
     for (let i = 0; i <= seg; i++) {
       const t = ((a0 + (90 * i) / seg) * Math.PI) / 180;
-      out.push(cx + Math.cos(t) * r, cy + Math.sin(t) * r);
+      out.push(in64ths(cx + Math.cos(t) * r), in64ths(cy + Math.sin(t) * r));
     }
   };
   corner(x + w - r, y + r, -90);

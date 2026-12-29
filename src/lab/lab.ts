@@ -312,6 +312,8 @@ export function mjFractionPages(prg: string, device: string) {
   return pages;
 }
 
+export const edgePicture = (device: string, page: number) => join(EDGES_DIR, "watch", `${device}-page${page + 1}.png`);
+
 export function mjEdges(prg: string, device: string) {
   const s = new Session(prg, { deviceId: device }).start(), pages: Pixels[] = [];
   for (s.sim.runFor(1000); !s.sim.exited; s.run("press enter; wait 1s")) {
@@ -396,6 +398,7 @@ export const EXPERIMENTS: Experiment[] = [
   {
     id: "edges",
     needsCiq: "4.0.0",
+    isMeasured: ({ id }) => existsSync(edgePicture(id, 0)),
     title: "MJ Edges: which pixels does the watch paint for circles of every size, thick and slanted lines, see-through and textured shapes, and small text?",
     minutes: 1,
     watchInstructions: (device) =>
@@ -407,13 +410,11 @@ export const EXPERIMENTS: Experiment[] = [
       if (!existsSync(join(LOG_DIR, `${EDGES_LOG}.TXT`))) return "MJ Edges hasn't run on the watch yet";
       const { prg } = await buildDemo(device, EDGES_DIR, "Edges"), { pages, cases } = mjEdges(prg, device), watch = await newestPages(pages, (shot) => edgePage(shot, pages.length));
       if (!watch.size) return `none of the newest ${PICTURES_TO_TRY} screenshots shows MJ Edges`;
-      mkdirSync(labDir(device), { recursive: true });
-      const saved = [...watch].map(([page, { w, h, px }]) => {
-        const file = join(labDir(device), `edges-page${page + 1}.png`);
-        writeFileSync(file, encodePNG(w, h, px, false));
-        return file;
-      });
-      return `${edgesReport(watch, pages, cases)}\nsaved ${saved.join(", ")}`;
+      const report = edgesReport(watch, pages, cases);
+      if (watch.size < pages.length) return report;
+      mkdirSync(join(EDGES_DIR, "watch"), { recursive: true });
+      for (const [page, { w, h, px }] of watch) writeFileSync(edgePicture(device, page), encodePNG(w, h, px, false));
+      return `${report}\nkept this watch's pictures in fixtures/edges/watch: test/edges.test.ts now holds mj to them`;
     },
   },
   {

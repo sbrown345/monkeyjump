@@ -32,10 +32,8 @@ export function edgePage({ w, px }: Pixels, pages: number): number | undefined {
 // A 16-bit screenshot spreads white to 0xFFFFFF, and mj's screen keeps it at 0xF8FCF8.
 const SAME_SHADE = 8;
 
-export function edgesReport(watch: Map<number, Pixels>, mj: Pixels[], cases: EdgeCase[]): string {
-  const missing = mj.map((_, page) => page).filter((page) => !watch.has(page)).map((page) => page + 1);
-  const seen = cases.filter((c) => watch.has(c.page)), apart: string[] = [];
-  for (const { page, x, y, name } of seen) {
+export function edgesApart(watch: Map<number, Pixels>, mj: Pixels[], cases: EdgeCase[]): { name: string; pixels: number; worst: number }[] {
+  return cases.filter((c) => watch.has(c.page)).flatMap(({ page, x, y, name }) => {
     const theirs = watch.get(page)!, ours = mj[page]!;
     let pixels = 0, worst = 0;
     for (let at = 0; at < SHOWN * SHOWN; at++) {
@@ -44,11 +42,16 @@ export function edgesReport(watch: Map<number, Pixels>, mj: Pixels[], cases: Edg
       if (by > SAME_SHADE) pixels++;
       worst = Math.max(worst, by);
     }
-    if (pixels) apart.push(`  ${name}: ${pixels} pixels, by up to ${worst} of 255`);
-  }
+    return pixels ? [{ name, pixels, worst }] : [];
+  });
+}
+
+export function edgesReport(watch: Map<number, Pixels>, mj: Pixels[], cases: EdgeCase[]): string {
+  const missing = mj.map((_, page) => page).filter((page) => !watch.has(page)).map((page) => page + 1);
+  const seen = cases.filter((c) => watch.has(c.page)), apart = edgesApart(watch, mj, cases);
   return [
     `MJ Edges: ${watch.size} of ${mj.length} pages${missing.length ? `; no screenshot of page ${missing.join(", ")}` : ""}`,
     `${seen.length - apart.length} of ${seen.length} shapes are the same in mj`,
-    ...apart,
+    ...apart.map(({ name, pixels, worst }) => `  ${name}: ${pixels} pixels, by up to ${worst} of 255`),
   ].join("\n");
 }

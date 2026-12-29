@@ -8,7 +8,7 @@ import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
 import { type BitmapFontLike, emOfLineHeight, Font, RESOURCE_FONT, type FontSpec } from "../gfx/font.ts";
-import { arcBand, blit, ellipse, Raster, ring, roundPenLine, roundRect, squarePenLine, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
+import { arcBand, blit, ellipse, ellipseRing, Raster, roundPenLine, roundRect, squarePenLine, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { isStr, MDict, MDouble, MFloat, MObj, MResourceId, MSym, type Value } from "../vm/values.ts";
@@ -782,15 +782,19 @@ export function installGraphics(vm: VM, sim: Simulator) {
   const symBlendMode = sym(vm, "blendMode");
   const symFilterMode = sym(vm, "filterMode");
 
-  const shape = (name: string, f: (st: DcState, a: Value[]) => { contours: Contour[]; paint: Paint; vertices?: number; outline?: Contour; drawn?: Contour[] }) =>
+  const shape = (name: string, f: (st: DcState, a: Value[]) => { contours: Contour[]; paint: Paint; vertices?: number; path?: Contour; thenDraw?: () => void }) =>
     vm.defNative(Dc, name, (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      const { contours, paint, vertices, outline, drawn = contours } = f(st, a);
+      const { contours, paint, vertices, path, thenDraw } = f(st, a);
       snapTexture(paint);
       if (!st.unseenShape(paint)) {
-        st.r.fill(drawn, paint, st.smoothsShapes);
-        if (outline) outlinePolygon(st, outline, paint);
+        st.r.fill(contours, path ? anchoredTo([path], contours, paint) : paint, st.smoothsShapes);
+        if (thenDraw) {
+          const { pixels } = st.r;
+          thenDraw();
+          st.r.pixels = pixels;
+        }
       }
       const box = bounds(contours);
       charge(sim, st, `Dc.${name}`, px0, paint, { vertices, area: boxArea(box), gpu: shapeWork(st, `Dc.${name}`, box, paint) });
@@ -906,10 +910,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
       if (!st.unseenShape(st.stroke)) {
         if (st.pen <= 1 && !st.smoothsShapes) bresenham(st.r, st.stroke, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
         else {
-          // Thick round ends are Garmin's simulator's; a 1 px line's flat ends fit the fenix 9 Pro better (MJ Fractions).
-          const pen = !st.r.aa ? squarePenLine : st.pen > 1 ? roundPenLine : thickLine;
-          const onWholePixels = !st.r.aa && st.pen % 2 === 1 && (x0 === x1 || y0 === y1);
-          st.r.fill([pen(x0, y0, x1, y1, st.pen)], st.stroke, st.smoothsShapes && !onWholePixels);
+          const onWholePixels = !st.r.aa && st.pen % 2 === 1 && (x0 === x1 || y0 === y1), line = penLine(st, st.stroke, x0, y0, x1, y1, st.pen);
+          if (line) st.r.fill([line], anchoredTo([[x0, y0, x1, y1]], [line], st.stroke), st.smoothsShapes && !onWholePixels);
         }
       }
       const pad = st.pen / 2;
@@ -1072,19 +1074,16 @@ export function installGraphics(vm: VM, sim: Simulator) {
     // Anti-aliased, the fenix 9 Pro puts the corners on pixel corners: polygons
     // sharing a horizontal edge leave no seam and a top edge is hard (MJ Probe
     // 97807b5287, AA seam page screenshot; tools/seamcheck.ts).
-    return { contours: [st.smoothsShapes ? c : c.map((v) => v + 0.5)], paint: st.fill, vertices: c.length / 2, outline: !st.r.aa && (!st.r.argb2222 || seeThrough(st.fill)) ? c : undefined };
+    return { contours: [st.smoothsShapes ? c : c.map((v) => v + 0.5)], paint: st.fill, vertices: c.length / 2, thenDraw: !st.r.aa && (!st.r.argb2222 || seeThrough(st.fill)) ? () => outlinePolygon(st, c, st.fill) : undefined };
   });
   shape("fillCircle", (st, a) => {
-    const x = px(a, 0) + 0.5, y = px(a, 1) + 0.5, r = px(a, 2), contours = [ellipse(x, y, r, r)];
-    // Anti-aliased, the fenix 9 Pro's circle is a pixel bigger all round (firmware 8.26, radius 10 and 14).
-    return { contours, paint: st.fill, drawn: st.r.aa && !st.r.argb2222 ? [ellipse(x, y, r + 1, r + 1)] : contours };
+    const x = px(a, 0) + 0.5, y = px(a, 1) + 0.5, r = px(a, 2), path = ellipse(x, y, r, r), rim = ellipseRing(x, y, r, r, 2);
+    // Anti-aliased, the fenix 9 Pro draws a 2 px outline over the circle (firmware 8.26): it is a pixel bigger, and a see-through one has a brighter rim.
+    return { contours: [path], paint: st.fill, thenDraw: st.r.aa && !st.r.argb2222 ? () => st.r.fill(rim, anchoredTo([path], rim, st.fill)) : undefined };
   });
-  shape("drawCircle", (st, a) => ({ contours: ring(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), st.pen), paint: st.stroke }));
+  shape("drawCircle", (st, a) => ellipseOutline(st, px(a, 0), px(a, 1), px(a, 2), px(a, 2)));
   shape("fillEllipse", (st, a) => ({ contours: [ellipse(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), px(a, 3))], paint: st.fill }));
-  shape("drawEllipse", (st, a) => {
-    const x = px(a, 0) + 0.5, y = px(a, 1) + 0.5, rx = px(a, 2), ry = px(a, 3), w = st.pen / 2;
-    return { contours: [ellipse(x, y, rx + w, ry + w), ellipse(x, y, Math.max(0, rx - w), Math.max(0, ry - w))], paint: st.stroke };
-  });
+  shape("drawEllipse", (st, a) => ellipseOutline(st, px(a, 0), px(a, 1), px(a, 2), px(a, 3)));
   // The pen runs along the middle of the edge pixels, so half of a thick one falls outside, as in Garmin's simulator.
   const rectOutline = (x: number, y: number, w: number, h: number, r: number, pen: number) => {
     const out = (pen - 1) / 2, inside = (pen + 1) / 2, innerW = w - 2 * inside, innerH = h - 2 * inside;
@@ -1095,9 +1094,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
   shape("fillRoundedRectangle", (st, a) => ({ contours: [roundRect(px(a, 0), px(a, 1), px(a, 2), px(a, 3), px(a, 4))], paint: st.fill }));
   shape("drawRoundedRectangle", (st, a) => ({ contours: rectOutline(px(a, 0), px(a, 1), px(a, 2), px(a, 3), px(a, 4), st.pen), paint: st.stroke }));
   shape("drawArc", (st, a) => {
-    // Without anti-aliasing the fenix 9 Pro's 1 px arc runs half a pixel further in (firmware 8.26); thicker ones aren't measured.
-    const inwards = st.pen === 1 && !st.r.aa && !st.r.argb2222 ? 0.5 : 0;
-    return { contours: [arcBand(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2) - inwards, st.pen, N(a, 4), N(a, 5), N(a, 3) === 1)], paint: st.stroke };
+    // Without anti-aliasing the fenix 9 Pro's arcs with an odd pen run half a pixel further in (firmware 8.26, pens 1 to 8).
+    const inwards = !st.r.aa && !st.r.argb2222 && st.pen % 2 === 1 ? 0.5 : 0, band = (pen: number) => arcBand(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2) - inwards, pen, N(a, 4), N(a, 5), N(a, 3) === 1);
+    return { contours: [band(st.pen)], paint: st.stroke, path: band(0) };
   });
 
   vm.defFns(G, {
@@ -1443,16 +1442,31 @@ export function newPlainBuffered(vm: VM, sim: Simulator, w: number, h: number): 
   return { bitmap, canvas };
 }
 
-// The watch paints a polygon's edges over its fill: one more column and row than the corners span, and a see-through fill blends twice where they overlap.
+const ellipseOutline = (st: DcState, x: number, y: number, rx: number, ry: number) =>
+  ({ contours: ellipseRing(x + 0.5, y + 0.5, rx, ry, st.pen), paint: st.stroke, path: ellipse(x + 0.5, y + 0.5, rx, ry) });
+
+// A texture starts at the path the pen follows, not at the pen's edge (fenix 9 Pro, firmware 8.26, MJ Edges).
+function anchoredTo(path: Contour[], drawn: Contour[], paint: Paint): Paint {
+  if (!paint.tex) return paint;
+  const from = bounds(path), at = bounds(drawn);
+  return { ...paint, tex: { ...paint.tex, ox: paint.tex.ox + Math.floor(at.x0) - Math.floor(from.x0), oy: paint.tex.oy + Math.floor(at.y0) - Math.floor(from.y0) } };
+}
+
+// The fenix 9 Pro's pens (firmware 8.26, MJ Edges): square for a plain colour, flat ends for a see-through colour or a texture, round ends when anti-aliased.
+function penLine(st: DcState, paint: Paint, x0: number, y0: number, x1: number, y1: number, pen: number): Contour | null {
+  if (!st.r.aa && !paint.tex && !seeThrough(paint)) return squarePenLine(x0, y0, x1, y1, pen);
+  if (x0 === x1 && y0 === y1) return null;
+  return st.r.aa && pen > 1 ? roundPenLine(x0, y0, x1, y1, pen) : thickLine(x0, y0, x1, y1, pen);
+}
+
 function outlinePolygon(st: DcState, c: Contour, paint: Paint) {
   if (st.r.argb2222) return st.r.outline2222(c, paint);
-  const { pixels } = st.r, edges: Contour[] = [];
+  const edges: Contour[] = [];
   for (let i = 0; i < c.length; i += 2) {
-    const next = (i + 2) % c.length;
-    edges.push(squarePenLine(c[i]! + 0.5, c[i + 1]! + 0.5, c[next]! + 0.5, c[next + 1]! + 0.5, 1));
+    const next = (i + 2) % c.length, edge = penLine(st, paint, c[i]! + 0.5, c[i + 1]! + 0.5, c[next]! + 0.5, c[next + 1]! + 0.5, 1);
+    if (edge) edges.push(edge);
   }
-  st.r.fill(edges, paint, true, "non-zero");
-  st.r.pixels = pixels;
+  if (edges.length) st.r.fill(edges, anchoredTo([c], edges, paint), true, "non-zero");
 }
 
 function bresenham(r: Raster, paint: Paint, x0: number, y0: number, x1: number, y1: number) {

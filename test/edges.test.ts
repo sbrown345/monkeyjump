@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
-import { edgePage, edgesReport } from "../src/lab/edges.ts";
-import { mjEdges } from "../src/lab/lab.ts";
+import { decodePNG } from "../src/gfx/canvas.ts";
+import { edgePage, edgesApart, edgesReport } from "../src/lab/edges.ts";
+import { edgePicture, mjEdges } from "../src/lab/lab.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { sharedPrg } from "./fixtures.ts";
 import { otherMeasuredWatches } from "./other-watches.ts";
@@ -22,6 +23,13 @@ test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("on the %s MJ Edges shows
   expect(new Set(cases.map((c) => c.name)).size).toBe(cases.length);
   expect(new Set(cases.map((c) => c.page)).size).toBe(pages.length);
   expect(edgesReport(new Map(pages.entries()), pages, cases)).toBe(`MJ Edges: ${pages.length} of ${pages.length} pages\n${cases.length} of ${cases.length} shapes are the same in mj`);
+}, 60_000);
+
+test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()].filter((device) => existsSync(edgePicture(device, 0))))("on the %s mj's shapes have the edges in the watch's own pictures, to a few shades", (device) => {
+  const { pages, cases } = mjEdges(prgFor(device), device), watch = new Map(pages.map((_, page) => [page, decodePNG(readFileSync(edgePicture(device, page)))]));
+  const shapes = edgesApart(watch, pages, cases).filter((c) => !c.name.startsWith("drawText"));
+  expect(shapes.filter((c) => c.pixels > 60 || c.worst > 170)).toEqual([]);
+  expect(shapes.reduce((sum, c) => sum + c.pixels, 0)).toBeLessThan(2000);
 }, 60_000);
 
 test("the report names a shape the watch draws differently, and a page without a screenshot", () => {

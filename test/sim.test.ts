@@ -1719,9 +1719,9 @@ describe("textures, palettes and the Dc's settings", () => {
       sim.invoke(dc, "drawLine", [30, y, 10, y]);
       return Array.from({ length: 20 }, (_, x) => at(10 + x, y));
     };
-    const patternFrom = (left: number) => Array.from({ length: 20 }, (_, x) => ((10 + x - left) % 8 === 2 ? red : blue));
-    expect(line(3, 20)).toEqual(patternFrom(9));
-    expect(line(1, 10)).toEqual(patternFrom(10));
+    const pattern = Array.from({ length: 20 }, (_, x) => (x % 8 === 2 ? red : blue));
+    expect(line(3, 20)).toEqual(pattern);
+    expect(line(1, 10)).toEqual(pattern);
   });
 
   test("a blend mode lasts until the end of the frame", () => {
