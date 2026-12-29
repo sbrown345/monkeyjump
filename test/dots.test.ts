@@ -144,4 +144,4 @@ test("a log comes back whole from screenshots of its dots, a damaged or missing 
     delete process.env.MJ_GVFS_ROOT;
     rmSync(dir, { recursive: true, force: true });
   }
-}, 60_000);
+});

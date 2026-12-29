@@ -49,7 +49,7 @@ test("mj new --type watchface builds, ticks minutes, sleeps/wakes, checks burnin
   s.run("wake");
   expect(s.sim.watch.is24Hour).toBe(false);
   expect(s.sim.sleeping).toBe(false);
-}, 60_000);
+});
 
 test("mj new --type datafield runs 1 Hz compute, timer steps, and --activity CSV and GPX", () => {
   const dir = join(tmp, "df");
@@ -78,7 +78,7 @@ test("mj new --type datafield runs 1 Hz compute, timer steps, and --activity CSV
   const sGpx = new Session(b.prg!, { activityFile: gpx }).start();
   sGpx.run("wait 5s; expect view.mDistance > 40");
   expect(sGpx.sim.watch.heartRate).toBe(160);
-}, 60_000);
+});
 
 test("a lap or a pause between two seconds keeps the activity's time and distance", () => {
   const dir = join(tmp, "laps");
@@ -95,7 +95,7 @@ test("a lap or a pause between two seconds keeps the activity's time and distanc
   const paused = activityAfter("wait 850ms; timer pause; wait 5s; timer resume; wait 850ms; timer pause");
   expect(Math.abs(paused.timerMs - 1700)).toBeLessThan(300);
   expect(Math.abs(paused.elapsedMs - 6700)).toBeLessThan(300);
-}, 60_000);
+});
 
 test("a watch face and a data field keep updating after another app covered them", async () => {
   const updatesAfter = async (type: "watchface" | "datafield", script: string) => {
@@ -110,7 +110,7 @@ test("a watch face and a data field keep updating after another app covered them
   };
   const covered = "wait 5s; suspend 3s; wait 1s";
   expect(await Promise.all([updatesAfter("watchface", covered), updatesAfter("datafield", covered)])).toEqual([5, 5]);
-}, 60_000);
+});
 
 test("mj new --type glance builds and runs glance and background service", () => {
   const dir = join(tmp, "gl");
@@ -122,7 +122,7 @@ test("mj new --type glance builds and runs glance and background service", () =>
   s.run(`wait 500ms; background; glance ${outPng}; close; open 500ms; expect view.mRuns >= 1`);
   expect(existsSync(outPng)).toBe(true);
   expect(s.totalWatchMs()).toBeGreaterThan(900);
-}, 60_000);
+});
 
 test("Graphics.fitTextToArea wraps, truncates, and returns null when overflowing with truncate=false", () => {
   const dir = join(tmp, "fit");
@@ -165,7 +165,7 @@ class FitTestView extends WatchUi.View {
   expect(w).toContain("\\n");
   expect(t).toContain("\u2026");
   expect(n).toBe("null");
-}, 60_000);
+});
 
 test("custom .fnt bitmap font resources decode metrics and render real glyphs with no FONT_SMALL warning", () => {
   const dir = join(tmp, "customfont");
@@ -235,7 +235,7 @@ class CustomFontView extends WatchUi.View {
   let lit = 0;
   for (let y = 100; y < 142; y++) for (let x = 100; x < 136; x++) if ((shot.px[y * shot.w + x]! & 0xffffff) !== 0) lit++;
   expect(lit).toBe(24 * 32);
-}, 60_000);
+});
 
 test("stubbed Toybox APIs warn once at runtime, and mj has flags partials and scans --app PRGs", () => {
   const dir = join(tmp, "stubs");
@@ -282,7 +282,7 @@ class StubTestView extends WatchUi.View {
   expect(report.partial.map((x) => x.api)).toContain("Toybox.Communications.setMailboxListener");
   expect(report.partial.map((x) => x.api)).toContain("Toybox.Communications.getMailbox");
   expect(report.missingInMj).toEqual([]);
-}, 60_000);
+});
 
 test("unimplemented Toybox API reports Not Implemented in mj and exits 4", () => {
   const dir = join(tmp, "unimpl");
@@ -316,7 +316,7 @@ class UnimplTestView extends WatchUi.View {
   expect(r.code).toBe(4);
   expect(r.out).toContain("Not Implemented in mj");
   expect(r.out).toContain("Toybox.PersistedContent");
-}, 60_000);
+});
 
 test("BLE peripheral simulation scans, pairs, subscribes via CCCD, and delivers notifications", () => {
   const dir = join(tmp, "ble");
@@ -416,7 +416,7 @@ class BleTestView extends WatchUi.View {
 
   const linted = mj("lint", b.prg!);
   expect(linted.out).toContain("--ble");
-}, 60_000);
+});
 
 describe("Bluetooth", () => {
   let prg = "";
@@ -469,7 +469,7 @@ class StrapTestView extends WatchUi.View {
     if (!built.ok) throw new Error(built.raw);
     prg = built.prg;
     writeFileSync(spec, JSON.stringify({ name: "Strap", services: [{ uuid: "180d", characteristics: [{ uuid: "2a37", notifications: [{ everyMs: 500, bytes: [0, 72] }] }] }] }));
-  }, 120_000);
+  });
 
   const PAIRED = "wait 200ms; call view.pair; wait 200ms; call view.notify 1; wait 100ms";
   const notesIn2s = (script: string) => {
@@ -533,7 +533,7 @@ test("mj diff --garmin-from --show and mj record --sheet work offline", () => {
   expect(existsSync(recOut)).toBe(true);
   expect(existsSync(sheetOut)).toBe(true);
   expect(rec.out).toContain("contact sheet");
-}, 60_000);
+});
 
 const WITH_ACTION_MENU_INDICATOR: string[] = [];
 test("CheckboxMenu, ActionMenu, and CustomMenu render and handle input", () => {
@@ -817,7 +817,7 @@ class MenusTestApp extends Application.AppBase {
   s.run("swipe up; wait 150ms");
   expect(s.sim.menuState()?.focus).toBe(1);
   expect(s.sim.crash).toBeNull();
-}, 60_000);
+});
 
 test("a paletted buffer keeps its numbers while two of them share a colour, as in Garmin's simulator", () => {
   const dir = join(tmp, "palshare");
@@ -868,7 +868,7 @@ class PalShareDelegate extends WatchUi.BehaviorDelegate {
   expect(row(165)).toEqual([0xffff00, 0xffff00, 0xffff00]);
   expect(row(215)).toEqual([0x212021, 0x212021, 0x0000ff]);
   expect(row(265)).toEqual([0xff0000, 0x00ff00, 0x0000ff]);
-}, 60_000);
+});
 
 test("paletted BufferedBitmap matches watch COLOR_TRANSPARENT quirk, warns, and 0x000001 does not trigger undrawn warning", () => {
   const dir = join(tmp, "paltrans");
@@ -952,4 +952,4 @@ class PalAlphaDelegate extends WatchUi.BehaviorDelegate {
   expect(hazards.some((t) => t.startsWith("clear with COLOR_TRANSPARENT on a paletted BufferedBitmap"))).toBe(true);
   expect(hazards.some((t) => t.startsWith("fillRectangle with COLOR_TRANSPARENT on a paletted BufferedBitmap"))).toBe(true);
   expect(s.sim.warnings.some((w) => w.text.includes("never drew"))).toBe(false);
-}, 60_000);
+});

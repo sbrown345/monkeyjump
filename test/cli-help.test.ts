@@ -31,7 +31,7 @@ test("the compact root lists commands by task and shows a runnable workflow", ()
       expect(r.out).toContain("fps n/a (need two frames)");
     }
   }
-}, 120_000);
+});
 
 test("help resolves nested paths and skips execution even with invalid flags", () => {
   expect(mj("help", "lab", "read", "loads").out).toContain("mj lab read loads --from FILE");
@@ -95,7 +95,7 @@ test("log and trace limits preserve the tail, files, JSON and --full output", ()
   expect(full).not.toContain("omitted");
   expect(full.match(/^  frame .*\.png$/gm)).toHaveLength(files.length);
   expect(full.match(/^\[.* ms\]/gm)).toHaveLength(json.log.length);
-}, 120_000);
+});
 
 test("perf keeps every finding in JSON and --full", () => {
   const args = ["perf", sharedPrg("fixtures/findings"), "set view.spin 10000; wait 500ms; press enter; wait 500ms; set view.spin 15000; set view.label true; set view.buffer 1; wait 3s"];
@@ -103,4 +103,4 @@ test("perf keeps every finding in JSON and --full", () => {
   expect(findings.length).toBeGreaterThan(5);
   expect(mj(...args).out).toContain("1 finding omitted");
   expect(mj(...args, "--full").out.match(/^ +fix:/gm)).toHaveLength(findings.length);
-}, 120_000);
+});

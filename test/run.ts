@@ -4,6 +4,7 @@ import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { ensureDevKey } from "../src/build/keys.ts";
 import { isBuilt, SHARED_APPS } from "./fixtures.ts";
+import { HUNG_TEST_MS } from "./hung.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const CORES = availableParallelism();
@@ -21,9 +22,7 @@ await Promise.all(Array.from({ length: BUILDERS }, async () => {
   }
 }));
 
-// Only to stop a hung test: a build that takes 3 s alone can take 30 s on a busy machine.
-const TEST_TIMEOUT_MS = 120_000;
 const cache = join(ROOT, ".cache");
 mkdirSync(cache, { recursive: true });
-const tests = Bun.spawn([process.execPath, "test", `--timeout=${TEST_TIMEOUT_MS}`, `--parallel=${TEST_WORKERS}`, `--timings=${join(cache, "test-timings.json")}`, "--update-timings", ...process.argv.slice(2)], { cwd: ROOT, stdio: ["inherit", "inherit", "inherit"] });
+const tests = Bun.spawn([process.execPath, "test", `--timeout=${HUNG_TEST_MS}`, `--parallel=${TEST_WORKERS}`, `--timings=${join(cache, "test-timings.json")}`, "--update-timings", ...process.argv.slice(2)], { cwd: ROOT, stdio: ["inherit", "inherit", "inherit"] });
 process.exit(await tests.exited);

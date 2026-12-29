@@ -16,7 +16,7 @@ function mj(...args: string[]) {
 beforeAll(() => {
   sharedPrg("fixtures/basic");
   sharedPrg("fixtures/processes");
-}, 120_000);
+});
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -67,28 +67,28 @@ test("build --jungle and --out pick the jungle file and where the PRG goes", () 
   const r = mj("build", "fixtures/basic", "--release", "--jungle", "fixtures/basic/monkey.jungle", "--out", out);
   expect(r.code).toBe(0);
   expect(existsSync(out)).toBe(true);
-}, 120_000);
+});
 
 test("prof runs the app with the same storage flags as run", () => {
   const storage = join(tmp, "storage.json");
   const r = mj("prof", "fixtures/processes", "wait 2s; notification select later; close; wait 10m; open", "--storage", storage);
   expect(r.code).toBe(0);
   expect(JSON.parse(readFileSync(storage, "utf8"))).toEqual({ runs: 2 });
-}, 120_000);
+});
 
 test("run --storage saves the first watch's storage, not a --peer's", () => {
   const storage = join(tmp, "peer-storage.json");
   const r = mj("run", "fixtures/processes", "wait 1s; 2: storage set runs 99", "--peer", "fixtures/processes", "--storage", storage);
   expect(r.code).toBe(0);
   expect(JSON.parse(readFileSync(storage, "utf8"))).toEqual({ runs: 1 });
-}, 120_000);
+});
 
 test("a crash in a --peer watch's glance fails the run, as it does on its own", () => {
   const steps = (watch: string) => `wait 100ms; ${watch}storage set mode "unmarked"; ${watch}glance ${join(tmp, "glance.png")}`;
   const alone = mj("run", "fixtures/processes", steps("")), peer = mj("run", "fixtures/processes", steps("2: "), "--peer", "fixtures/processes");
   expect([alone.code, peer.code]).toEqual([2, 2]);
   expect(peer.text).toContain("In the glance process on watch 2:");
-}, 120_000);
+});
 
 test("--build --release builds the release before timing it", () => {
   const app = join(tmp, "basic");
@@ -96,7 +96,7 @@ test("--build --release builds the release before timing it", () => {
   const r = mj("perf", app, "wait 1s", "--build", "--release");
   expect(r.code).toBe(0);
   expect(r.text).toContain("warning [release]");
-}, 120_000);
+});
 
 test("mj web --release finds a release build of an app without a release.jungle, and not its debug build", () => {
   const app = join(tmp, "one-jungle"), page = join(tmp, "one-jungle.html");
@@ -108,7 +108,7 @@ test("mj web --release finds a release build of an app without a release.jungle,
   expect(mj("build", app, "--release").code).toBe(0);
   expect(mj("web", app, page, "--release").code).toBe(0);
   expect(existsSync(page)).toBe(true);
-}, 120_000);
+});
 
 test("a flag or word a command can't use is refused, not ignored", () => {
   const app = "fixtures/processes";
@@ -125,4 +125,4 @@ test("a flag or word a command can't use is refused, not ignored", () => {
   ];
   const got = cases.map(([args]) => mj(...args));
   expect(got.map(({ code, text }, i) => [code, text.includes(cases[i]![1]) ? cases[i]![1] : text.slice(0, 200)])).toEqual(cases.map(([, says]) => [1, says]));
-}, 60_000);
+});

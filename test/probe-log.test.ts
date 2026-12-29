@@ -247,7 +247,7 @@ ${cases.map((c, i) => `            case ${i}: { ${c.setUp} var t = System.getTim
   } finally {
     rmSync(own, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test("a run without the buffer sizes leaves the prices of shapes in a buffer alone", () => {
   for (const id of [DEFAULT_DEVICE, ...otherMeasuredWatches()]) {
@@ -326,7 +326,7 @@ describe("reading a watch's logs into its profile", () => {
     writeFileSync(log, run(partNumbers[0].number));
     expect(mj("probe", "read", log).text).toContain(`is from a ${other}, not the ${DEFAULT_DEVICE}: nothing was written`);
     expect(readFileSync(profile, "utf8")).toBe(committed);
-  }, 60_000);
+  });
 
   const riskyLog = (firmware: string) => `#I risky device 006-B0000-00 fw [${firmware.split(".").map(Number).join(", ")}] next=0\n#R timers begin\n#R timers ok 5\n#R timers CRASHED\n`;
 
@@ -338,7 +338,7 @@ describe("reading a watch's logs into its profile", () => {
     expect(readFileSync(profile, "utf8")).toBe(committed);
     expect(mj("lab", "read", "risky", "--offline").text).not.toContain("ASKED THE WATCH");
     expect(JSON.parse(readFileSync(profile, "utf8")).limits.maxTimers).toBe(5);
-  }, 60_000);
+  });
 
   test("MJ Audio's and MJ Risk's logs from other firmware than the profile's change nothing", () => {
     writeFileSync(join(logs, "MJAUDIO.TXT"), "#I device 006-B0000-00 fw [7, 22] ciq [6, 0, 3]\n#I start audio 1 tests\n#A audioCold idle=0 play=9\n#A audioCold idle=5000 play=90\n#I done\n");
@@ -349,7 +349,7 @@ describe("reading a watch's logs into its profile", () => {
     writeFileSync(join(logs, "MJRISK.TXT"), riskyLog("7.22") + "#R stack depth 99\n" + riskyLog(JSON.parse(committed).measuredOn.firmware));
     mj("lab", "read", "risky", "--offline");
     expect(JSON.parse(readFileSync(profile, "utf8"))).toMatchObject({ limits: { maxTimers: 5 }, risky: { stack: "not run" } });
-  }, 60_000);
+  });
 
   test("a limit that MJ Pool or MJ Risk measured again is no longer marked as from older firmware", () => {
     const firmware = JSON.parse(committed).measuredOn.firmware;
@@ -358,5 +358,5 @@ describe("reading a watch's logs into its profile", () => {
     writeFileSync(join(logs, "MJRISK.TXT"), riskyLog(firmware));
     mj("lab", "read", "pool", "risky", "--offline");
     expect(JSON.parse(readFileSync(profile, "utf8")).olderFirmware).toEqual({ "7.22": { limits: ["stackSlots"] } });
-  }, 60_000);
+  });
 });

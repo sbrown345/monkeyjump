@@ -24,7 +24,7 @@ test("views get their callbacks in the order MJ Life measured on the watch", () 
     "ruHidden T",
     "recover T,ML,MS,MU,MU",
   ]));
-}, 60_000);
+});
 
 test("requests and transitions made while a view is being shown follow the watch", () => {
   const said = traces();
@@ -39,7 +39,7 @@ test("requests and transitions made while a view is being shown follow the watch
   const after = (name: string) => said[said.findIndex((l) => l.startsWith(`${name} `)) + 1];
   expect(after("ruInHide")).toBe("pushOver T,BI,AH,BL,BS,BU,BU,BU");
   expect(after("pushInHide")).toBe("pushOver T,BI,AH,BI,BL,BS,BU,BH,BL,BS,BU,BU,BU");
-}, 60_000);
+});
 
 function said(name: string, steps: string) {
   const s = new Session(sharedPrg("fixtures/cases"), { storage: { case: name } }).start();
@@ -56,7 +56,7 @@ test("a view that a timer switches to while another app covers this one is shown
   covered.sim.suspendApp();
   covered.sim.runFor(3000);
   expect(covered.sim.log.at(-1)!.text).toBe("switch");
-}, 60_000);
+});
 
 test("an exception in a PickerFactory crashes the app with a stack", () => {
   for (const [name, key] of [["bad getSize", "down"], ["bad getValue", "enter"]] as const) {
@@ -65,17 +65,17 @@ test("an exception in a PickerFactory crashes the app with a stack", () => {
     expect(s.sim.crash).toMatchObject({ kind: "Null Reference Error", during: name.slice(4) });
     expect(s.sim.crash!.stack[0]).toContain("CasesApp.mc");
   }
-}, 60_000);
+});
 
 test("System.exit() ends the app from any callback: only onStop runs after it, as in Garmin's simulator", () => {
   const whole = ["initialize", "onStart", "getInitialView", "A onLayout", "A onShow", "A onUpdate"];
   for (const [i, from] of whole.entries()) expect(said(`exit in ${from}`, "wait 1s")).toEqual([...whole.slice(0, i + 1), "onStop"]);
   expect(said("exit after push", "wait 2s")).toEqual([...whole, "exit", "onStop"]);
-}, 60_000);
+});
 
 test("System.exit() in a method the script calls closes the app before the next step", () => {
   const s = new Session(sharedPrg("fixtures/cases")).start();
   s.run("wait 100ms; call view.pushAndExit");
   expect(s.sim.log.at(-1)!.text).toBe("onStop");
   expect(s.step("open")).toMatchObject({ launch: 2, crashed: null });
-}, 60_000);
+});

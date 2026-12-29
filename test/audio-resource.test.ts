@@ -8,4 +8,4 @@ test("a loaded sound knows its id and whether it is WAV or Ogg, as in Garmin's s
   sim.runFor(100);
   expect(callPath(sim, "view.knowsItsId", "")).toMatchObject({ result: "true" });
   expect(callPath(sim, "view.formats", "")).toMatchObject({ result: `"0 1"` });
-}, 60_000);
+});

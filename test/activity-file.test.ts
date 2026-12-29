@@ -57,7 +57,7 @@ class Field extends WatchUi.SimpleDataField { var f; function initialize() { Sim
   function compute(info) { f.setData(info.currentSpeed * 2); return 1; } }`, "datafield"),
   ]);
   prg = { convert, files, field };
-}, 60_000);
+});
 
 test("a session prints what Garmin's simulator prints, laps and timer events included", () => {
   const { lines } = run(sharedPrg("fixtures/recording"), "wait 12s");
@@ -82,18 +82,18 @@ test("the saved file has the activity, its laps and the app's own fields", () =>
   expect(own(sessionMesgs![0])).toEqual({ total: -9 });
   expect(activityMesgs![0]).toMatchObject({ numSessions: 1, type: "manual" });
   expect(session.step("state")).toMatchObject({ activityHistory: expect.stringMatching(/^training 21 \d+ 20/) });
-}, 30_000);
+});
 
 test("numbers that don't fit their field wrap and lose their fraction, as in Garmin's simulator", () => {
   const { saved } = run(prg.convert, "press enter; wait 1500ms; press enter; wait 1s"), { recordMesgs, own } = read(saved[0]!);
   expect(own(recordMesgs!.at(-1))).toEqual({ f0: 44, f1: 56, f2: 5, f3: -5, f4: [1, 2, null], f5: 1.5, f6: 3_000_000_000, f7: 5 });
-}, 30_000);
+});
 
 test("which sessions leave a file", () => {
   const { saved, session } = run(prg.files, "press enter; wait 1s; press enter; wait 1s; press enter; wait 1s; press enter; wait 1s; press enter; wait 1s");
   expect(saved.map((s) => s.name.replace(/^[\d-]*/, ""))).toEqual(["forgotten.fit"]);
   expect(session.sim.warnings.map((w) => w.text).filter((t) => t.includes("without saving"))).toHaveLength(1);
-}, 30_000);
+});
 
 test("the activity around a data field is saved when its timer resets, with the field's own data", () => {
   const steps = "timer start; wait 3s; timer lap; wait 2s; timer stop; timer reset";
@@ -104,7 +104,7 @@ test("the activity around a data field is saved when its timer resets, with the 
     expect(lapMesgs!.map((l) => Math.round(l.totalTimerTime!))).toEqual([3, 2]);
     expect(own(recordMesgs!.at(-1))).toEqual({ double_speed: 5 });
   }
-}, 30_000);
+});
 
 test("--activity plays into the file, and a checkpoint, a snapshot and a relaunch don't save it twice", () => {
   const gpx = join(tmp, "run.csv");
@@ -122,7 +122,7 @@ test("--activity plays into the file, and a checkpoint, a snapshot and a relaunc
   session.run("wait 7s; relaunch; wait 12s");
   expect(saved).toHaveLength(4);
   expect(saved[2]!.bytes).toEqual(first);
-}, 30_000);
+});
 
 test("mj run writes the file and says where", () => {
   const cwd = mkdtempSync(join(tmp, "cwd-")), prg = sharedPrg("fixtures/recording");
@@ -131,4 +131,4 @@ test("mj run writes the file and says where", () => {
   expect(said).toContain(`saved the activity to ${path}`);
   expect(readdirSync(join(cwd, "out/activities"))).toEqual(["2026-11-17-10-00-00-jumping.fit"]);
   expect((JSON.parse(run("--json")) as { activities: string[] }).activities).toEqual([path]);
-}, 30_000);
+});

@@ -19,7 +19,7 @@ const APPS = ["fixtures/basic", "fixtures/zones", "fixtures/sound", "fixtures/vo
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };
 const tmp = mkdtempSync(join(tmpdir(), "mj-checkpoints-test-"));
 
-beforeAll(() => { for (const app of APPS) sharedPrg(app); }, 120_000);
+beforeAll(() => { for (const app of APPS) sharedPrg(app); });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 function page(name: SharedApp) {
@@ -61,7 +61,7 @@ for (const name of APPS) test(`${name}: a checkpoint brings back the state that 
     expect(deck.marks.filter((m) => !m.same)).toEqual([]);
   }
   expect(it.restored.length).toBeGreaterThan(order.length / 2);
-}, 30_000);
+});
 
 test("playing on from an earlier moment drops the checkpoints after it, and a restart keeps the launch before", () => {
   const it = page("fixtures/basic"), { deck } = it;

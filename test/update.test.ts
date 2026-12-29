@@ -52,7 +52,7 @@ test("a clone says how far behind it is, and update brings it up to main", () =>
   expect(git(clone, "rev-parse", "HEAD")).toBe(to);
   expect(oldNotice(clone)).toBeNull();
   expect(update(clone)).toContain("Already up to date");
-}, 60_000);
+});
 
 test("update leaves uncommitted changes and commits of one's own alone", () => {
   const { dir } = upstream("own"), clone = join(tmp, "own", "mine");
@@ -64,7 +64,7 @@ test("update leaves uncommitted changes and commits of one's own alone", () => {
   expect(() => update(clone)).toThrow("has commits that main hasn't");
   expect(oldNotice(clone)).toBeNull();
   expect(git(clone, "rev-parse", "HEAD")).toBe(mine);
-}, 60_000);
+});
 
 test("a copy in another repository gets mj's changes and keeps its own", () => {
   const { dir, copy } = copied("copy", { 20: "the game's own" });
@@ -76,14 +76,14 @@ test("a copy in another repository gets mj's changes and keeps its own", () => {
   expect(readFileSync(join(copy, "README.md"), "utf8")).toBe("game\n");
   expect(JSON.parse(readFileSync(join(copy, "mj-copy.json"), "utf8")).commit).toBe(to);
   expect(oldNotice(copy)).toBeNull();
-}, 60_000);
+});
 
 test("where both changed the same line, update names the file and keeps both", () => {
   const { dir, copy } = copied("torn", { 3: "the game's own" });
   commit(dir, { "tool.ts": tool({ 3: "fixed" }) });
   expect(update(copy)).toMatch(/changed on both sides[^]*tool\.ts/);
   expect(readFileSync(join(copy, "tool.ts"), "utf8")).toMatch(/the game's own[^]*fixed/);
-}, 60_000);
+});
 
 test("a repository that has nothing to do with mj is left alone", () => {
   const dir = join(tmp, "other");

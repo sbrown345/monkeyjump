@@ -160,7 +160,7 @@ beforeAll(async () => {
       apps[name] = packWebApp(new Session(built.prg, { logFile: false }).sim, { title: "Swap", debug: true, squeeze: 1 }).app;
     }
   }));
-}, 180_000);
+});
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const idOf = (name: Name) => (Object.keys(EDITS).indexOf(name) + 1).toString(16);
@@ -252,7 +252,7 @@ for (const [name, check] of Object.entries(SWAPS) as [Name, NonNullable<(typeof 
   play(deck, tape, there, undefined, (at: Moment) => at.clockUs <= start.clockUs);
   expect(deck.marks.filter((m) => !m.same)).toEqual([]);
   expect(seen(deck)).toEqual(end);
-}, 30_000);
+});
 
 const REFUSED: Partial<Record<Name, string>> = {
   heldInitialize: "Mover.initialize changed, and it has already run for something the game still has",

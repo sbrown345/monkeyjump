@@ -3,6 +3,7 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { HUNG_WAIT_MS } from "./hung.ts";
 
 const root = join(import.meta.dir, "..");
 const cli = [process.execPath, join(root, "src/cli.ts"), "serve"];
@@ -29,7 +30,7 @@ test("serve keeps the last good debug page until an edit builds again", async ()
     if (!url) throw new Error("mj serve did not print a loopback URL");
     type Status = { session: string; revision: number; building: boolean; error: string | null };
     async function waitFor(done: (status: Status) => boolean) {
-      const deadline = Date.now() + 90_000;
+      const deadline = Date.now() + HUNG_WAIT_MS;
       for (;;) {
         const status = await (await fetch(url + "status")).json() as Status;
         if (done(status)) return status;
@@ -79,4 +80,4 @@ test("serve keeps the last good debug page until an edit builds again", async ()
     await proc.exited;
     for (const dir of [app, builds]) rmSync(dir, { recursive: true, force: true });
   }
-}, 240_000);
+});

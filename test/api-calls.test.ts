@@ -15,7 +15,7 @@ for (const name of appNames)
     const calls = Object.values(saved[name]).flat();
     const prg = buildApp(name, calls.map((c) => c.call), join(tmp, name));
     expect(compareApp(name, saved[name], prg)).toEqual([]);
-  }, 240_000);
+  });
 
 test("a known difference says what mj answers and why", () => {
   const calls = appNames.flatMap((name) => Object.values(saved[name]).flat());

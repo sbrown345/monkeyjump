@@ -73,7 +73,7 @@ beforeAll(() => {
   const report = captureProfile(new Session(prg).start(), { script: "wait 1s", frames: 1 });
   repeats = report.repeatedReads();
   savings = report.possibleSavings();
-}, 120_000);
+});
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 

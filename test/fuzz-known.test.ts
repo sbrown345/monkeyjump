@@ -39,7 +39,7 @@ test("mj diff counts -nan as known, and still reports a line that differs in mor
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 30_000);
+});
 
 test("mj diff compares app lines that look like a crash report, and leaves a real one out", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-diff-")), app = join(dir, "app"), garminFrom = join(dir, "garmin.txt"), prg = join(dir, "A.prg");
@@ -61,7 +61,7 @@ test("mj diff compares app lines that look like a crash report, and leaves a rea
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test("mj diff takes only a crash report at the very end for one", () => {
   const app = ["Error: retry", "Details: offline"], report = ["Details: Failed invoking <symbol>", "Stack: ", "  - onUpdate() at A.mc:22 0x1000007a ", "Encountered an app crash."];
@@ -85,7 +85,7 @@ test("mj diff counts a longitude past 180 as known", async () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 30_000);
+});
 
 test("the watch stage expects the watch's own line, then mj's where the watch is known to differ, then Garmin's", () => {
   const cal = { skip: [], garmin: { 1: "1 Float -nan", 2: "2 Number -2147483648", 3: "3 Number 7", 4: "4 Number 7" }, ours: { 1: "1 Float nan", 2: "2 Number 0", 3: "3 Number 8", 4: "4 Number 7" }, known: [2] };

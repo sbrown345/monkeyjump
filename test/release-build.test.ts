@@ -18,7 +18,7 @@ beforeAll(() => {
     const r = buildCold(fixture, { out, release: isRelease });
     if (!r.ok) throw new Error(r.raw);
   }
-}, 240_000);
+});
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -63,4 +63,4 @@ test("a release PRG on its own fills a constant list of resources, as an exporte
   });
   expect(named).toEqual([["ResourceId"]]);
   expect(bare).toEqual(named);
-}, 120_000);
+});

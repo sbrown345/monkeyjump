@@ -23,7 +23,7 @@ test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("on the %s MJ Edges shows
   expect(new Set(cases.map((c) => c.name)).size).toBe(cases.length);
   expect(new Set(cases.map((c) => c.page)).size).toBe(pages.length);
   expect(edgesReport(new Map(pages.entries()), pages, cases)).toBe(`MJ Edges: ${pages.length} of ${pages.length} pages\n${cases.length} of ${cases.length} shapes are the same in mj`);
-}, 60_000);
+});
 
 test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()].filter((device) => existsSync(edgePicture(device, 0))))("on the %s mj's shapes and letters have the edges in the watch's own pictures, to a few shades", (device) => {
   const { pages, cases } = mjEdges(prgFor(device), device), watch = new Map(pages.map((_, page) => [page, decodePNG(readFileSync(edgePicture(device, page)))]));
@@ -31,7 +31,7 @@ test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()].filter((device) => existsS
   expect(apart.filter((c) => c.pixels > 50 || c.worst > 170)).toEqual([]);
   expect(apart.reduce((sum, c) => sum + c.pixels, 0)).toBeLessThan(1750);
   expect(letters.filter((c) => c.pixels > 6)).toEqual([]);
-}, 60_000);
+});
 
 test("the report names a shape the watch draws differently, and a page without a screenshot", () => {
   const { pages, cases } = mjEdges(prgFor(DEFAULT_DEVICE), DEFAULT_DEVICE), [{ x, y, name }] = cases as [(typeof cases)[number]], first = pages[0]!;
@@ -40,4 +40,4 @@ test("the report names a shape the watch draws differently, and a page without a
   const report = edgesReport(new Map([[0, { ...first, px }]]), pages, cases);
   expect(report).toContain("no screenshot of page 2, 3");
   expect(report).toContain(`  ${name}: 1 pixels, by up to 128 of 255`);
-}, 60_000);
+});

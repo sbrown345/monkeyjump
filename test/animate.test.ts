@@ -5,7 +5,7 @@ import { toNum } from "../src/vm/vm.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 let PRG = "";
-beforeAll(() => { PRG = sharedPrg("fixtures/motion"); }, 120_000);
+beforeAll(() => { PRG = sharedPrg("fixtures/motion"); });
 
 function run(...steps: string[]) {
   const s = new Session(PRG).start();

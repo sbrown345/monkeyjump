@@ -27,7 +27,7 @@ test("a call that would keep the light on past a minute throws, until the light 
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 const INSTALLED = readdirSync(join(ciqHome(), "Devices"));
 test("only an AMOLED watch refuses, letting go starts the minute again, and an uncaught refusal ends the app", async () => {
@@ -47,4 +47,4 @@ test("only an AMOLED watch refuses, letting go starts the minute again, and an u
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});

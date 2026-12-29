@@ -43,7 +43,7 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: (request) => new Response(Bun.file(join(dir, new URL(request.url).pathname)), { headers: { "Content-Type": "text/html; charset=utf-8" } }) });
     serve = bridge(0, () => readFileSync(join(dir, "serve.html"), "utf8").replaceAll(TOKEN, serve.browserToken).replace("connect-src 'none'", "connect-src 'self' ws:"), {}, undefined, join(dir, "recordings"));
     browser = await openBrowser();
-  }, 120_000);
+  });
   afterAll(async () => {
     await browser?.close();
     server?.stop(true);

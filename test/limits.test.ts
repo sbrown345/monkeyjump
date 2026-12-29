@@ -13,7 +13,7 @@ beforeAll(async () => {
   prg = built.prg;
   log = mjLimitsRun(prg, DEFAULT_DEVICE).log;
   perPass = mjWorkWithoutWatchdog(prg, DEFAULT_DEVICE).bytecodesPerPass;
-}, 120_000);
+});
 const rowOf = (watch: string, name: string) => new RegExp(`^  ${name} +watch: (.*)`, "m").exec(limitsReport(watch, log, perPass))![1]!;
 
 test("MJ Limits carries on after each watchdog trip, and its reader reads mj's own run back", () => {
@@ -49,7 +49,7 @@ test("a stage that never gets anywhere is given up after a few launches, so the 
   expect(stuck).toContain("#L gave up on stage=10 step=5");
   expect(stuck).toEndWith("#L done");
   expect(rowOf(mjLimitsRun(prg, DEFAULT_DEVICE, watchdogCount, { placeShortFirst: [9, 0, false, 0] }).log, "plain")).toMatch(/^ran 1\d+ /);
-}, 60_000);
+});
 
 test("the log of one opening says how it ended", () => {
   const first = log.slice(0, log.indexOf("#L launch", 10)).replace(/ at=\d+/, " at=1000000000");
@@ -73,7 +73,7 @@ test("results an earlier version or run left in Storage don't get into a new one
   expect(limitsReport(again, log, perPass)).toContain("The short part finished. It got to 'done'");
   const quick = again.replace(/#L work draw 500 ok ms=\d+ passes=\d+/, "#L work draw 500 ok ms=500 passes=6000").replace(/#L work draw 2000 ok.*/, "#L work draw 2000 closed").replace(/#L work draw 4000.*\n/g, "");
   expect(rowOf(quick, "draw")).toMatch(/closed the app at 2000, about 2[12]\dk bytecodes$/);
-}, 60_000);
+});
 
 test("joining and converting big byte arrays take the time they took on the watch", () => {
   const usPerPass = (name: string) => { const [, ms, passes] = new RegExp(`#L work ${name} 4000 ok ms=(\\d+) passes=(\\d+)`).exec(log)!; return (Number(ms) * 1000) / Number(passes); };
@@ -86,4 +86,4 @@ test.each(otherMeasuredWatches())("MJ Limits builds for the %s and gets to its e
   const built = await buildAsync(writeLimitsApp(device), { device, release: true, out: join(tmpdir(), `mj-limits-${device}.prg`), tryDevice: true });
   if (!built.ok) throw new Error(built.raw);
   expect(mjLimitsRun(built.prg, device).log).toContain("#L done");
-}, 120_000);
+});

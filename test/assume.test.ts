@@ -18,7 +18,7 @@ beforeAll(() => {
   if (existsSync(prg) && statSync(prg).mtimeMs >= newest) return;
   const r = buildCold(dir, { out: prg });
   if (!r.ok) throw new Error(r.raw);
-}, 120_000);
+});
 
 const session = (assume?: Assumption[]) => new Session(prg, { assume }).start();
 

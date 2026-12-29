@@ -65,4 +65,4 @@ test.skipIf(!sdk)("packed assets cross checkouts without changing code, diagnost
     else process.env.MJ_RESOURCE_CACHE = old;
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 120_000);
+});

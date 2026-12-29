@@ -45,7 +45,7 @@ beforeAll(async () => {
   const script = join(tmp, "player.js");
   writeFileSync(script, await browserScript("player.ts"));
   ({ openApp } = (await import(script)) as { openApp: typeof openApp });
-}, 120_000);
+});
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 

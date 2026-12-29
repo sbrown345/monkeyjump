@@ -44,7 +44,7 @@ test("waiters taking over a dead holder's Garmin lock run one at a time", async 
   const users = Array.from({ length: 4 }, () => user());
   for (const u of users) expect(await u.exited).toBe(0);
   expect(said()).toEqual(Array(4).fill(["in", "out"]).flat());
-}, 30_000);
+});
 
 test("a Garmin lock whose holder is gone never blocks the next run", async () => {
   const midTakeover = setUp(), reused = setUp(), killed = setUp();
@@ -64,7 +64,7 @@ test("a Garmin lock whose holder is gone never blocks the next run", async () =>
   } finally {
     stranger.kill();
   }
-}, 30_000);
+});
 
 test("a run waits for an older mj that holds only the lock's directory", async () => {
   const { lock, heldBy, user, said } = setUp();
@@ -81,4 +81,4 @@ test("a run waits for an older mj that holds only the lock's directory", async (
     waiting.kill();
     older.kill();
   }
-}, 30_000);
+});

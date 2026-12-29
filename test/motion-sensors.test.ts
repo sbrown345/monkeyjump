@@ -27,13 +27,13 @@ test("the gyro and mag steps reach a listener at the rate it asked for, from the
   expect(first).toBe("acc null gyro 50:1.500000,-2.000000,-90.000000 mag 10:200,-35,410");
   expect(second).toBe("acc null gyro 50:0.000000,0.000000,-90.000000 mag 10:200,-35,410");
   expect(heard(session, "info")[0]).toBe("info [200, -35, 410]");
-}, 60_000);
+});
 
 test("a sensor the listener didn't ask for is null", async () => {
   const session = new Session((await listening("accel", ":accelerometer => {:enabled => true, :sampleRate => 25}, :gyroscope => {:enabled => false, :sampleRate => 25}"))!, { logFile: false }).start();
   session.run("gyro 9 9 9; mag 9 9 9; wait 1500ms");
   expect(heard(session, "acc")[0]).toMatch(/^acc 25:.* gyro null mag null$/);
-}, 60_000);
+});
 
 test("timestamps come when asked for, and readings last through a relaunch and a checkpoint", async () => {
   const prg = (await listening("stamped", ":gyroscope => {:enabled => true, :sampleRate => 4, :includeTimestamps => true}, :magnetometer => {:enabled => true, :sampleRate => 1}"))!;
@@ -47,11 +47,11 @@ test("timestamps come when asked for, and readings last through a relaunch and a
   const again = new Session(prg, { logFile: false });
   again.restore(session.checkpoint());
   expect(heard(again, "acc")).toEqual(heard(session, "acc"));
-}, 60_000);
+});
 
 test("a listener that turns no sensor on never hears back, as on the watch", async () => {
   const session = new Session((await listening("nothing", ":gyroscope => {:enabled => false, :sampleRate => 25}"))!, { logFile: false }).start();
   session.run("wait 3500ms");
   expect(heard(session, "acc")).toEqual([]);
   expect(session.sim.crash).toBeNull();
-}, 60_000);
+});

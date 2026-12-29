@@ -27,4 +27,4 @@ test("the tuned RayCrawl draws the same pictures as the original in less time", 
   expect(new Set(original.pictures).size).toBe(FRAMES_BEFORE_THE_FPS_LABEL);
   expect(tuned.pictures).toEqual(original.pictures);
   expect(tuned.ms).toBeLessThan(original.ms * 0.9);
-}, 120_000);
+});

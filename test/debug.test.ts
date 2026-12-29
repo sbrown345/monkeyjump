@@ -11,7 +11,7 @@ import { MDouble, MFloat, MLong, type MObj, type Value } from "../src/vm/values.
 import { sharedPrg } from "./fixtures.ts";
 
 let prg = "";
-beforeAll(() => { prg = sharedPrg("fixtures/basic"); }, 60_000);
+beforeAll(() => { prg = sharedPrg("fixtures/basic"); });
 const basic = () => new Session(prg).start();
 
 test("two runs in one process print the same object text", () => {
@@ -20,7 +20,7 @@ test("two runs in one process print the same object text", () => {
   a.run("wait 500ms");
   b.run("wait 500ms");
   expect(b.sim.vm.str(b.sim.views[0]!.view)).toBe(a.sim.vm.str(a.sim.views[0]!.view));
-}, 60_000);
+});
 
 const entries = (s: Session, kind: string) => s.debug!.entries.filter((e) => e.kind === kind) as any[];
 
@@ -37,7 +37,7 @@ test("a watched field's changes appear on the timeline with their watch times", 
   const n = s.debug!.entries.length;
   s.run("timeline off; wait 300ms");
   expect(s.debug!.entries.length).toBe(n);
-}, 60_000);
+});
 
 test("a timeline on from launch shows view changes, callbacks and log lines", () => {
   const s = new Session(prg);
@@ -47,7 +47,7 @@ test("a timeline on from launch shows view changes, callbacks and log lines", ()
   expect(v).toEqual(["push BasicView 1", "show BasicView 1"]);
   expect(entries(s, "log").map((e) => e.text)).toContain("DONE");
   expect(entries(s, "callback").map((e) => e.label).slice(0, 3)).toEqual(["load", "AppBase.initialize", "onStart"]);
-}, 60_000);
+});
 
 test("call runs a method and returns its result; inspect sees the change", () => {
   const s = basic();
@@ -60,7 +60,7 @@ test("call runs a method and returns its result; inspect sees the change", () =>
   expect(() => s.step("call Util.bump")).toThrow("takes 1 argument");
   expect(() => s.step("inspect view.nope")).toThrow("has no nope");
   expect(s.sim.crash).toBeNull();
-}, 60_000);
+});
 
 test("restore reproduces the log, screen and state of the checkpoint", () => {
   const s = basic();
@@ -84,7 +84,7 @@ test("restore reproduces the log, screen and state of the checkpoint", () => {
   expect(t.sim.log.map((l) => `${l.ms} ${l.text}`)).toEqual(at.log);
   expect(t.sim.clock).toBe(at.clock);
   expect(t.step("call view.hashCode")).toMatchObject({ result: (viewId as any).result });
-}, 60_000);
+});
 
 test("restore refuses a checkpoint made with other run options, and takes one made with the same", () => {
   basic();
@@ -103,7 +103,7 @@ test("restore refuses a checkpoint made with other run options, and takes one ma
   expect(changed.sim.warnings.map((w) => w.text)).toEqual([expect.stringContaining("the app has changed")]);
   const { settings: _, ...older } = cp;
   expect(() => new Session(prg).start().restore(older)).not.toThrow();
-}, 60_000);
+});
 
 test("restore brings back the watch, its background events and its notifications from before a relaunch, and replays glance and burnin", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-checkpoint-")), file = join(dir, "a.json"), glance = join(dir, "glance.png");
@@ -131,7 +131,7 @@ test("restore brings back the watch, its background events and its notifications
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test("a breakpoint records its line, the call stack and named locals", () => {
   const s = basic();
@@ -147,7 +147,7 @@ test("a breakpoint records its line, the call stack and named locals", () => {
   expect(hits[0].locals.shapes).toMatch(/^\[Rect\{.*w=3.*\}, Circle\{.*r=2\.0.*\}\]$/);
   expect(s.step("break")).toEqual([{ at: "source/BasicApp.mc:144", hits: 2 }]);
   expect(() => s.step("break BasicApp.mc:145")).toThrow("no code starts at source/BasicApp.mc:145");
-}, 60_000);
+});
 
 test("until break stops at the first hit whose condition holds", () => {
   const s = basic();
@@ -162,7 +162,7 @@ test("until break stops at the first hit whose condition holds", () => {
   const t0 = s.sim.clock;
   expect(s.step("until break 300ms")).toEqual({ hit: false });
   expect(s.sim.clock - t0).toBe(300_000);
-}, 60_000);
+});
 
 test("after restore the timeline shows the restored run, not the one before it", () => {
   const s = basic();
@@ -177,7 +177,7 @@ test("after restore the timeline shows the restored run, not the one before it",
   expect(hits.map((h) => h.hit)).toEqual(Array.from({ length: atCheckpoint }, (_, i) => i + 1));
   expect(s.debug!.entries.every((e) => e.t <= t - 1000 + 1)).toBe(true);
   expect(s.step("break")).toEqual([{ at: "source/BasicApp.mc:67", hits: atCheckpoint }]);
-}, 60_000);
+});
 
 test("a failed step keeps the results of the steps before it", () => {
   const s = basic();
@@ -192,7 +192,7 @@ test("a failed step keeps the results of the steps before it", () => {
   expect(e.step).toBe("break BasicApp.mc:145");
   expect(e.results.map((r) => r.step)).toEqual(["wait 100ms", "inspect Util"]);
   expect(e.message).toContain("no code starts at source/BasicApp.mc:145");
-}, 60_000);
+});
 
 test("a ';' inside a quoted argument doesn't split the step", () => {
   expect(splitSteps('call view.say "a;b" 2; wait 1s\n# note\npress up')).toEqual(['call view.say "a;b" 2', "wait 1s", "press up"]);
@@ -216,7 +216,7 @@ test("set writes a field, an element and a whole array, and goes in a checkpoint
   expect(() => s.step("set view.nope 1")).toThrow(/has no nope/);
   s.run("checkpoint c; restore c");
   expect(s.step("inspect view.lastKey")).toBe("[0, 0, 0]");
-}, 60_000);
+});
 
 test("set changes what the app saved, under the key the app reads", () => {
   const file = join(mkdtempSync(join(tmpdir(), "mj-set-storage-")), "saved.json"), s = new Session(prg, { storageFile: file }).start();
@@ -236,13 +236,13 @@ test("set changes what the app saved, under the key the app reads", () => {
   expect(() => s.step("storage delete k extra")).toThrow('doesn\'t take "extra"');
   expect(s.step("storage k")).toBe("99");
   expect(s.step("storage delete k")).toEqual({ delete: "k" });
-}, 60_000);
+});
 
 test("a Long typed in full keeps every digit", () => {
   const s = basic();
   expect(s.step("set view.lastKey [9007199254740993l, -9223372036854775808l, 7l]")).toEqual({ set: "view.lastKey = [9007199254740993l, -9223372036854775808l, 7l]" });
   expect(() => s.step("set view.lastKey 9223372036854775808l")).toThrow("doesn't fit a Long");
-}, 60_000);
+});
 
 test("conditions on nan and on a Number beside a Float agree with the app's own operators", () => {
   const s = basic(), view = s.sim.views[0]!.view as MObj, held = (x: Value) => view.f.set(s.sim.vm.idOf("frames"), x);
@@ -265,7 +265,7 @@ test("conditions on nan and on a Number beside a Float agree with the app's own 
   expect(holding('"a"')).toEqual(["!=", ">", ">="]);
   held(null);
   expect(holding("null")).toEqual(["=="]);
-}, 60_000);
+});
 
 test("until PATH OP VALUE stops when the value compares true and reports the watch time", () => {
   const s = basic();
@@ -273,4 +273,4 @@ test("until PATH OP VALUE stops when the value compares true and reports the wat
   expect(s.step(`until view.frames >= ${start + 3} 5s`)).toMatchObject({ matched: true });
   expect(Number(s.step("inspect view.frames"))).toBe(start + 3);
   expect(s.step("until view.frames == -1 300ms")).toEqual({ matched: false, watchMs: 300 });
-}, 60_000);
+});

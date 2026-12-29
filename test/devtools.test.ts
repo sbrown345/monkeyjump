@@ -34,7 +34,7 @@ beforeAll(async () => {
   prg = sharedPrg("fixtures/basic");
   packed = packWebApp(new Session(prg, { logFile: false }).sim, { title: "basic", debug: true, garminFonts: true }).app;
   info = unpackApp(packed).info;
-}, 120_000);
+});
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -145,7 +145,7 @@ test("app memory adds up by holder and leaves the app as it was, and what leaked
   const after = heapUse(s.sim), leaked = after.holders.filter((p) => p.name.split(".")[0] === "leaked");
   expect(sum(leaked)).toBe(s.sim.leakedHeap);
   expect(new Set(pickedThings(after, { by: "holder", name: "leaked" }).map((t) => t.kind))).toContain("PageDelegate");
-}, 60_000);
+});
 
 test("a field too small for its own row counts towards the object that holds it", () => {
   expect(foldSmall(new Map([["view", 5], ["view.a", 100], ["view.a.b", 3], ["view.a.c", 50], ["view.d", 2]]), 10)).toEqual([{ name: "view", bytes: 7 }, { name: "view.a", bytes: 103 }, { name: "view.a.c", bytes: 50 }]);
@@ -285,7 +285,7 @@ module Sizes {
   expect(read("Sizes").WIDE).toBe(454);
   renameSync(join(app, "bin", "mir"), join(app, "bin", "gone"));
   expect(() => read("Sizes").WIDE).toThrow("the app's build has no .mir files");
-}, 120_000);
+});
 
 test("the constants are there for an app opened through a linked folder", async () => {
   const real = join(tmp, "linked-to"), link = join(tmp, "link");
@@ -294,7 +294,7 @@ test("the constants are there for an app opened through a linked folder", async 
   const built = await buildAsync(link);
   if (!built.ok) throw new Error(built.raw);
   expect(buildConstants(built.prg, () => true)).toEqual({ found: [["globals/Util", "SCALE", "3"]] });
-}, 120_000);
+});
 
 test("a frame's functions keep their own draws after a call into the watch throws", async () => {
   const app = join(tmp, "throws"), source = join(app, "source", "BasicApp.mc");
@@ -316,7 +316,7 @@ test("a frame's functions keep their own draws after a call into the watch throw
   expect(functions([frame!])).toEqual([{ "BasicView.onUpdate": [{ "BasicView.risky": [{ "BasicView.risk": [] }] }, { "BasicView.after": [] }, { "BasicView.after": [] }] }]);
   expect(frame!.children.filter((s) => s.kind === "draw").map((s) => s.name)).toEqual(["Dc.clear", "Dc.fillCircle", "Dc.fillRectangle", "Dc.drawLine", "Dc.fillPolygon", "Dc.drawText"]);
   expect(frame!.to - frame!.from).toBeGreaterThan(0);
-}, 120_000);
+});
 
 async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string): void; click(text: string): void; playFrame(): void; covered(): boolean; stoppedAt(): string | undefined; watching(): string; act(...action: Action): void }) => Promise<void>) {
   await withFakePage(async ({ body, document, passTime }) => {

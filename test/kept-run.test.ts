@@ -29,7 +29,7 @@ let packed = "";
 beforeAll(() => {
   for (const app of APPS) sharedPrg(app);
   packed = pack("demos/raycrawl");
-}, 120_000);
+});
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 function browser(room = Infinity) {
@@ -259,7 +259,7 @@ for (const name of APPS) test(`${name}: another page goes on from a saved state 
     expect(stateOf(again)).toEqual(stateOf(deck));
     expect(again.tape).toEqual(deck.tape);
   }
-}, 30_000);
+});
 
 const KEYS_APP = `
 import Toybox.Application;
@@ -301,7 +301,7 @@ test("a restored Dictionary still finds, replaces and grows keys that have their
     expect(["1 1", "6 6", "7 7"].map((key) => call(again, "keptKey", key))).toEqual(['"uno"', '"sei"', '"new"']);
     snapshots.restore(before);
   }
-}, 30_000);
+});
 
 test("a saved state isn't used with a watch that opened differently", () => {
   const deck = newDeck();
@@ -330,7 +330,7 @@ test("an app's state is still saved after its phone was switched off and on, and
   expect(again.sim(0)!.webLog.length).toBeGreaterThan(0);
   expect(again.sim(0)!.webLog).toEqual(deck.sim(0)!.webLog);
   expect(stateOf(again)).toEqual(stateOf(deck));
-}, 30_000);
+});
 
 test("a state is saved only when watch 1's launch is all that came before it", () => {
   const deck = newDeck(pack("demos/station"));
@@ -363,7 +363,7 @@ test("a damaged saved state leaves the whole run still playable", () => {
   for (const _ of again.replay(deck.tape, deck.now));
   expect(again.marks.filter((m) => !m.same)).toEqual([]);
   expect(stateOf(again)).toEqual(stateOf(deck));
-}, 30_000);
+});
 
 test("a picked-up run keeps its saved state only until the app opens again", () => {
   const kept = new KeptRun(browser(), "app", "b1"), tape: Entry[] = [OPEN];

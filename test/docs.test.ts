@@ -22,18 +22,18 @@ test("an API's page has Garmin's text, the watch's cost and mj's findings", () =
   expect(out).toMatch(/Dc\.drawBitmap2 +[\d.]+ .* watch /);
   expect(out).toMatch(/refuses paletted resources[\s\S]*\[mj\] \S+\.md:\d+/);
   expect(out).not.toContain("Toybox::");
-}, 30_000);
+});
 
 test("Garmin's example code stays whole, and a fully named cost key is found", () => {
   expect(docs(["Gregorian.moment"]).out).toMatch(/Gregorian\.\w+\(\{ ?:/);
   expect(docs(["Math.Filter.apply"]).out).toContain("Cost in µs");
-}, 30_000);
+});
 
 test("an API only mj lacks isn't called missing from the watch", () => {
   const { out } = docs(["Media.getCachedContentObj"]);
   expect(out).toContain("in mj: not simulated");
   expect(out).not.toContain("NOT AVAILABLE");
-}, 30_000);
+});
 
 test("a shared name lists its classes, an inherited member resolves, and other words search", () => {
   expect(docs(["getInfo"]).out).toMatch(/Position\.getInfo[\s\S]*Sensor\.getInfo/);
@@ -41,7 +41,7 @@ test("a shared name lists its classes, an inherited member resolves, and other w
   const search = docs(["partial", "update"]).out;
   expect(search).toContain("WatchUi.WatchFace.onPartialUpdate");
   expect(search).toContain("mj docs Connect_IQ_FAQ/How_Do_I_Get_My_Watch_Face_to_Update_Every_Second");
-}, 30_000);
+});
 
 test("a guide section prints whole, a wrong one names the right ones, and no match exits 2", () => {
   expect(docs(["Core_Topics/Glances#best-practices"]).out).toContain("## Glances › Best Practices");
@@ -49,7 +49,7 @@ test("a guide section prints whole, a wrong one names the right ones, and no mat
   expect(wrong.code).toBe(1);
   expect(wrong.err).toContain("#best-practices");
   expect(docs(["zyzzyx", "qwortle"]).code).toBe(2);
-}, 30_000);
+});
 
 test("an app's own notes turn up, and a stale copy of mj's pages doesn't", () => {
   const app = mkdtempSync(join(tmpdir(), "mj-docs-"));
@@ -66,7 +66,7 @@ test("an app's own notes turn up, and a stale copy of mj's pages doesn't", () =>
   } finally {
     rmSync(app, { recursive: true, force: true });
   }
-}, 30_000);
+});
 
 const page = `# Page
 
@@ -143,7 +143,7 @@ test("a real failed build carries the hint", () => {
   } finally {
     rmSync(app, { recursive: true, force: true });
   }
-}, 120_000);
+});
 
 test("no page shows leftover markup", () => {
   const left = [...loadApiComments()].filter(([, comment]) => /^ *@\w|&[lg]t;|\{Toybox[.:]/m.test(readable(comment).split("\n").filter((l) => !l.startsWith("    ")).join("\n"))).map(([path]) => path);
@@ -155,7 +155,7 @@ test("every cost is on some API's page", () => {
   const api = loadApi(), costs = loadProfile(DEFAULT_DEVICE).costs, shown = new Set<string>();
   for (const [scope, members] of Object.entries(api.scopes)) for (const name of Object.keys(members)) for (const c of costsOf(costs, `${scope}.${name}`, `${scope}.${name}`)) shown.add(c.name);
   expect(Object.keys(costs).filter((name) => !shown.has(name) && !INTERNAL_COSTS.test(name))).toEqual([]);
-}, 60_000);
+});
 
 test("a finding about another watch never leads", () => {
   const { out } = docs(["Dc.drawScaledBitmap"]);
@@ -163,14 +163,14 @@ test("a finding about another watch never leads", () => {
   expect(others.length).toBeGreaterThan(0);
   expect(first).toBeDefined();
   expect(others.filter((page) => first!.endsWith(page))).toEqual([]);
-}, 30_000);
+});
 
 test("Garmin's refusals come from the fixtures, and types have a page", () => {
   expect(docs(["Dc.setPenWidth"]).out).toMatch(/refuses\n- .*setPenWidth\(0\)` ends the app/);
   expect(docs(["Math.mode"]).out).toContain("throws InvalidValueException: At least one element required");
   expect(docs(["Storage.ValueType"]).out).toContain("type ValueType as Lang.Number or");
   expect(docs(["User_Experience_Guidelines/"]).out).toContain("mj docs User_Experience_Guidelines/Watch_Faces");
-}, 30_000);
+});
 
 test("a refusal belongs to the call that was refused", () => {
   const refused = (api: string) => /simulator refuses\n([\s\S]*?)(?:\n\n|$)/.exec(docs([api, "--full"]).out)?.[1] ?? "";
@@ -180,7 +180,7 @@ test("a refusal belongs to the call that was refused", () => {
   expect(refused("Sensor.registerSensorDataListener")).toContain("Missing :sampleRate");
   expect(refused("Menu2.setTheme")).toContain("Invalid value for theme");
   expect(refused("Dc.drawText")).toContain("throws UnexpectedTypeException: Expected Number/Resource");
-}, 30_000);
+});
 
 test("a cost is on its own API's page", () => {
   const costs = loadProfile(DEFAULT_DEVICE).costs, on = (path: string) => costsOf(costs, `Toybox.${path}`, `Toybox.${path}`).map((c) => c.name);
@@ -193,7 +193,7 @@ test("a cost is on its own API's page", () => {
 test("a type written exactly beats a member in other capitals", () => {
   expect(docs(["Toybox.Activity.SplitInfo.SplitType"]).out).toContain("SplitType  (type)");
   expect(docs(["Activity.SplitInfo.splitType"]).out).toContain("splitType  (var");
-}, 30_000);
+});
 
 test("a hint knows the default source folder, the error's own file first, and works without the SDK's names", () => {
   const app = mkdtempSync(join(tmpdir(), "mj-extra-"));
@@ -225,4 +225,4 @@ test.each([
 ])("the %s for %s include %s", (section, query, answer) => {
   const { out } = docs(query.split(" ")), part = out.split(/\n\n(?=APIs|What we found|Garmin's guides)/).find((text) => text.startsWith(section));
   expect(part).toContain(answer);
-}, 30_000);
+});

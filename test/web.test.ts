@@ -32,7 +32,7 @@ beforeAll(async () => {
   if (await serving()) return;
   server = Bun.spawn([process.execPath, join(import.meta.dir, "web-server.ts")], { stdout: "ignore", stderr: "inherit" });
   for (let i = 0; i < 50 && !(await serving()); i++) await Bun.sleep(100);
-}, 120_000);
+});
 afterAll(() => server?.kill());
 
 const run = (phone: PhoneOptions | undefined) => {
@@ -65,7 +65,7 @@ describe("web fixture", () => {
     expect(lines).toEqual(expected);
     expect(s.sim.crash).toBeNull();
     expect(s.sim.webLog.find((r) => r.url === `${BASE}/json`)?.from).toBe("live");
-  }, 60_000);
+  });
 
   test("image requests, openWebPage, OAuth, connection checks and transmit", () => {
     const { s } = run({ live: true, allowHttp: true, oauth: { code: "abc123" } });
@@ -84,7 +84,7 @@ describe("web fixture", () => {
     ]);
     expect(s.sim.webLog.some((r) => r.op === "openWebPage" && r.url === `${BASE}/page?q=a%20b`)).toBe(true);
     expect(s.sim.warnings.some((w) => w.text.includes("api.gcs.garmin.com"))).toBe(true);
-  }, 60_000);
+  });
 
   test("phone off fails requests with -104, even ones already on their way; phone on brings it back", () => {
     const s = new Session(PRG, { phone: { allowHttp: true, routes: [{ url: `${BASE}/json`, json: { i: 1 } }, { url: `${BASE}/text`, text: "routed" }] } });
@@ -95,7 +95,7 @@ describe("web fixture", () => {
     expect(line(lines, "json.auto")).toStartWith("json.auto = -104");
     expect(s.step("phone on")).toEqual({ phone: true });
     expect(() => new Session(PRG, {}).step("phone on")).toThrow("this run has no phone");
-  }, 60_000);
+  });
 
   test("a routes file answers without the network", () => {
     const { s, lines } = run({ allowHttp: true, routes: [{ url: `${BASE}/json`, json: { i: 1, big: 3000000000, f: 2.0 } }, { url: `${BASE}/text`, text: "routed" }] });
@@ -104,21 +104,21 @@ describe("web fixture", () => {
     expect(line(lines, "status.404")).toBe("status.404 = 404 null");
     expect(s.sim.webLog.find((r) => r.url === `${BASE}/json`)?.from).toBe("route");
     expect(s.sim.warnings.some((w) => w.text.includes("no route for GET"))).toBe(true);
-  }, 60_000);
+  });
 
   test("without a phone requests fail with -104", () => {
     const { s, lines } = run(undefined);
     expect(line(lines, "json.auto")).toBe("json.auto = -104 null");
     s.run("press enter");
     expect(s.sim.log.some((l) => l.text === "settings = false false 1")).toBe(true);
-  }, 60_000);
+  });
 
   test("plain http fails with -1001 unless allowed, after header and URL checks", () => {
     const { lines } = run({ live: true });
     expect(line(lines, "json.auto")).toBe("json.auto = -1001 null");
     expect(line(lines, "header.number")).toBe("header.number = -200 null");
     expect(line(lines, "badurl")).toBe("badurl = -300 null");
-  }, 60_000);
+  });
 });
 
 describe("replies and messages", () => {
@@ -179,7 +179,7 @@ class TalkView extends WatchUi.View {
     const built = await buildAsync(dir, {});
     if (!built.ok) throw new Error(built.raw);
     prg = built.prg;
-  }, 120_000);
+  });
   afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
   const talk = (script: string, options: { phone?: PhoneOptions; lte?: PhoneOptions } = { phone: { routes: [] } }) => {
@@ -246,7 +246,7 @@ describe("web lint rules", () => {
     const delegate = [...prg.classdefs].find(([off, cd]) => (cd.extendsRef & 0xffffff) === off);
     expect(delegate).toBeDefined();
     expect(lint(prg, { ciq: "6.0.3" }).some((f) => f.rule.startsWith("web-"))).toBe(true);
-  }, 10_000);
+  });
 
   test("each mistake in fixtures/weblint is caught at its line, and the correct call isn't", () => {
     const dir = join(import.meta.dir, "..", "fixtures", "weblint");
@@ -257,5 +257,5 @@ describe("web lint rules", () => {
     enrichPrg(prg, out, DEFAULT_DEVICE);
     const found = lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule.startsWith("web-")).map((f) => `${f.rule} ${f.at?.split(":")[1]}`);
     expect(found.sort()).toEqual(["web-callback-context 20", "web-header 17", "web-header 18", "web-http 21", "web-image-service 22", "web-null-options 16", "web-raw-params 19"]);
-  }, 120_000);
+  });
 });

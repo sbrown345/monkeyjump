@@ -76,4 +76,4 @@ test.skipIf(!sdk)("a phone taken away stays away when the app is opened again, u
   expect(connected()).toBe(true);
   s.restore(away);
   expect(connected()).toBe(false);
-}, 60_000);
+});

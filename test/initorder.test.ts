@@ -11,7 +11,7 @@ test("modules and classes set up their variables when, and in the order, Garmin'
   expect(s.sim.crash).toBeNull();
   const expected = readFileSync(join(import.meta.dir, "..", "fixtures/initorder/expected-garmin.txt"), "utf8").trimEnd().split("\n");
   expect(s.sim.log.map((l) => l.text)).toEqual(expected);
-}, 60_000);
+});
 
 test.each([
   ["writeObjectConst", "LITERAL"],
@@ -25,4 +25,4 @@ test.each([
   try { s.run(`call ${fn}`); } catch {}
   expect(s.sim.crash?.kind).toBe("Symbol Not Found Error");
   expect(s.sim.crash?.detail).toMatch(new RegExp(`[:'.]${name}\\b`));
-}, 60_000);
+});

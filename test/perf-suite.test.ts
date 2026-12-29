@@ -8,7 +8,7 @@ import { readSuite, runSuite } from "../src/tools/perf-suite.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 let prg = "";
-beforeAll(() => { prg = sharedPrg("fixtures/basic"); }, 60_000);
+beforeAll(() => { prg = sharedPrg("fixtures/basic"); });
 
 function suite() {
   const tmp = mkdtempSync(join(tmpdir(), "mj-suite-"));
@@ -47,7 +47,7 @@ test("a written suite passes against itself and fails when a baseline was faster
   expect(slower.ok).toBe(false);
   expect(slower.results).toHaveLength(1);
   expect(slower.results[0]!.regressions.map((g) => g.key)).toEqual(["watch time"]);
-}, 120_000);
+});
 
 test("the frame ratchet catches slower presentation with unchanged function costs and accepts old reports", async () => {
   const { file, base } = suite();
@@ -74,7 +74,7 @@ test("a scenario that fails reports its error and fails the suite", async () => 
   expect(r.ok).toBe(false);
   expect(r.results[0]!.status).toBe("error");
   expect(r.results[0]!.error).toContain("has no nope");
-}, 60_000);
+});
 
 test("a new unchangedFrames finding fails the suite, and a baseline written before findings isn't checked for them", async () => {
   const fprg = sharedPrg("fixtures/findings");
@@ -95,7 +95,7 @@ test("a new unchangedFrames finding fails the suite, and a baseline written befo
   const { findings: _, ...old } = saved;
   writeFileSync(path, JSON.stringify(old));
   expect((await runSuite(file)).ok).toBe(true);
-}, 120_000);
+});
 
 test("readSuite rejects file I/O steps and baselines outside the suite folder", () => {
   const tmp = mkdtempSync(join(tmpdir(), "mj-suite-safe-"));

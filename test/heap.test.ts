@@ -14,7 +14,7 @@ beforeAll(async () => {
   prg = join(mkdtempSync(join(tmpdir(), "mj-memory-")), "MJMemory.prg");
   const built = await buildAsync(writeMemoryApp(), { device: DEFAULT_DEVICE, out: prg, release: true });
   if (!built.ok) throw new Error(built.raw);
-}, 60_000);
+});
 
 test("every kind of value takes the app memory it takes in Garmin's simulator", () => {
   const garmin = readMemoryLog(savedGarminMemory()), mj = readMemoryLog(mjMemoryRun(prg, DEFAULT_DEVICE));

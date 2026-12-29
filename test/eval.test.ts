@@ -32,13 +32,13 @@ test.each([
   ["var a = [null] as Array; a[0] = a; a", "[[…]]"],
 ])("%s gives %s", async (source, value) => {
   expect(await run(source)).toMatchObject({ exitCode: 0, value });
-}, 60_000);
+});
 
 test("only the snippet's own lines count towards its time", async () => {
   const nothing = await run("null"), loop = await run("var s = 0; for (var i = 0; i < 1000; i++) { s += i; } s");
   expect(nothing.watchMs!).toBeLessThan(0.05);
   expect(loop.watchMs!).toBeGreaterThan(100 * nothing.watchMs!);
-}, 60_000);
+});
 
 test("errors and crashes give the snippet's own line", async () => {
   const wrong = await run("var a = 1;\ndc.drawTxt(a, 2);");
@@ -48,28 +48,28 @@ test("errors and crashes give the snippet's own line", async () => {
   expect(crashed).toMatchObject({ exitCode: 2, log: ["before"], value: undefined });
   expect(crashed.crash).toContain("snippet:3");
   expect(crashed.crash).not.toContain("MjEval");
-}, 60_000);
+});
 
 test.each([0, 1, 2, 3])("compiler level %d sees nothing wrong in mj's own code", async (typecheck) => {
   expect(await evaluate("1 + 2", { device: DEFAULT_DEVICE, typecheck })).toMatchObject({ value: "3", errors: [], warnings: [] });
-}, 60_000);
+});
 
 test("an old watch's build still gives the time and the lines", async () => {
   const device = installedDevices().find((id) => Number.parseInt(loadProfile(id).ciqVersion) === 1)!;
   const loop = await evaluate("var s = 0; for (var i = 0; i < 1000; i++) { s += i; } s", { device });
   expect(loop.watchMs!).toBeGreaterThan(1);
   expect((await evaluate("var a = [1] as Array;\na[System.getTimer() + 9]", { device })).crash).toContain("snippet:2");
-}, 60_000);
+});
 
 test("an app may publish a complication, and closing the app is no failure", async () => {
   expect((await run("Complications.updateComplication(0, {:value => 1});")).exitCode).not.toBe(1);
   expect(await run("System.exit(); 42")).toMatchObject({ exitCode: 0, exited: true, value: undefined });
-}, 60_000);
+});
 
 test("a missing API exits 4, and a loop that never ends is a crash", async () => {
   expect(await run("BluetoothLowEnergy.getAvailableConnectionCount()")).toMatchObject({ exitCode: 4 });
   expect((await run("while (true) {}")).crash).toContain("Watchdog");
-}, 60_000);
+});
 
 test("timers run while --for lasts, and --out saves the drawing", async () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-eval-out-"));
@@ -82,7 +82,7 @@ test("timers run while --for lasts, and --out saves the drawing", async () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test("the command reads standard input, passes the exit code on, and saves nothing it wasn't asked to", () => {
   const cwd = mkdtempSync(join(tmpdir(), "mj-eval-cwd-"));
@@ -96,7 +96,7 @@ test("the command reads standard input, passes the exit code on, and saves nothi
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 const FREE = "var free = System.getSystemStats().freeMemory;";
 test.each([
@@ -106,7 +106,7 @@ test.each([
   ["what only a callback holds", `class Keeper { var held; function initialize(n) { held = new [n]b; } function heard(code as Number, data as Null or Dictionary or String) as Void {} }\n${FREE} var n = free * 7 / 10; Communications.makeWebRequest("https://example.com", {}, {}, new Keeper(n).method(:heard)); (new [n]b).size()`],
 ])("app memory counts %s", async (_what, source) => {
   expect((await run(source)).crash).toContain("Out Of Memory");
-}, 60_000);
+});
 
 const LIST = "function list(n, x) { var a = new [n]; for (var i = 0; i < n; i++) { a[i] = x instanceof String ? x + (i + 1000) : x; } return a; }\n";
 test.each([
@@ -118,4 +118,4 @@ test.each([
   const store = (value: string) => run(`${LIST}try { Storage.setValue("v", ${value}); } catch (e) {} 1`);
   expect((await store(fits)).crash).toBeUndefined();
   expect((await store(tooBig)).crash).toContain("Out Of Memory");
-}, 60_000);
+});

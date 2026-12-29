@@ -19,7 +19,7 @@ beforeAll(() => {
   for (const app of ["fixtures/basic", "fixtures/findings", "fixtures/hazards", "fixtures/unittests", "fixtures/processes", "fixtures/verify", "fixtures/fullpool", "demos/raycrawl"] as const) sharedPrg(app);
   const r = mj("build", "fixtures/perflint", "--release");
   if (r.code !== 0) throw new Error(r.text);
-}, 300_000);
+});
 
 interface Recipe {
   file: string;
@@ -99,14 +99,14 @@ for (const r of RECIPES) {
       else expect(text).toMatch(s);
     }
     expect(code).toBe(r.exit);
-  }, 60_000);
+  });
 }
 
 test("profiling.md: the raycrawl trace parses and has every event kind", () => {
   mj("run", "demos/raycrawl", "wait 1s; press enter; wait 1s; press down; wait 1s", "--trace", out("ray2.trace.json"));
   const phases = new Set((JSON.parse(readFileSync(out("ray2.trace.json"), "utf8")) as { traceEvents: { ph: string }[] }).traceEvents.map((e) => e.ph));
   for (const ph of ["X", "s", "t", "f", "i", "O"]) expect(phases).toContain(ph);
-}, 60_000);
+});
 
 test("profiling.md: the suite passes against itself and fails on a new finding", () => {
   const file = out("suite.json");
@@ -123,4 +123,4 @@ test("profiling.md: the suite passes against itself and fails on a new finding",
   const grown = mj("perf-suite", file);
   expect(grown.text).toContain("unchangedFrames  19 findings (was 0, limit 0)");
   expect(grown.code).toBe(1);
-}, 120_000);
+});

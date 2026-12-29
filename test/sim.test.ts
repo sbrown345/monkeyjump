@@ -41,7 +41,7 @@ const prgOf = (name: string) => sharedPrg((name.includes("/") ? name : `fixtures
 
 beforeAll(() => {
   for (const fixture of ["basic", "hazards", "semantics"]) prgOf(fixture);
-}, 120_000);
+});
 
 test("frame trace times every eligible frame and keeps call and draw spans for the slowest", () => {
   const folder = mkdtempSync(join(tmpdir(), "mj-frame-trace-"));
@@ -320,7 +320,7 @@ describe("mj test (unit tests)", () => {
     expect(r.results.find((t) => t.name === "testAssertMessageFails")!.detail).toBe("ASSERTION FAILED: one is not more than two");
     // Logger lines carry the watch clock (10:00 at launch), not the Mac's, so reruns print the same.
     expect(r.results.find((t) => t.name === "testPass")!.log).toContain("DEBUG (10:00): adding");
-  }, 120_000);
+  });
 
   const onWatches = (run: (list: (...ids: string[]) => void, mj: (...args: string[]) => { code: number; out: string; err: string }) => void, extra = "") => () => {
     const dir = mkdtempSync(join(tmpdir(), "mj-all-watches-")), app = join(dir, "app");
@@ -346,19 +346,19 @@ describe("mj test (unit tests)", () => {
       ["venu3s", true, ["testPass PASS", "testWide PASS"]],
       ["fenix7x", false, ["testPass PASS", "testWide FAIL"]],
     ]);
-  }), 120_000);
+  }));
 
   test("a test's share of the watchdog is of its own watch's limit", onWatches((list, mj) => {
     const small = installedDevices().find((id) => loadProfile(id).watchdogCount < loadProfile(DEFAULT_DEVICE).watchdogCount && Number.parseInt(loadProfile(id).ciqVersion) >= 3)!;
     list(small, DEFAULT_DEVICE);
     const out = mj("--device", "all", "--filter", "testEndless").out + mj("--device", small, "--filter", "testEndless").out;
     expect([...out.matchAll(/\d+% of the watchdog/g)].map(String)).toEqual(Array(3).fill("100% of the watchdog"));
-  }, "(:test) function testEndless(logger as Logger) as Boolean { while (true) {} return true; }\n"), 120_000);
+  }, "(:test) function testEndless(logger as Logger) as Boolean { while (true) {} return true; }\n"));
 
   test("--device takes a list of watches", onWatches((list, mj) => {
     list("venu3s", "fenix7x");
     expect(mj("--device", "venu3s,fenix7x", "--filter", "testPass")).toMatchObject({ code: 0, out: expect.stringContaining("PASSED on 2 watches (passed=2, failed=0, not run=0)") });
-  }), 120_000);
+  }));
 
   test("--device all names the watch a bug shows on and the watch it couldn't run", onWatches((list, mj) => {
     list("fenix7x", "nosuchwatch");
@@ -371,7 +371,7 @@ describe("mj test (unit tests)", () => {
     expect(mj("--device", "all")).toMatchObject({ code: 1, out: expect.stringContaining('no device files for "../Devices/venu3s"') });
     list();
     expect(mj("--device", "all")).toMatchObject({ code: 1, err: expect.stringContaining("lists no watches") });
-  }), 120_000);
+  }));
 });
 
 describe("semantics fixture", () => {
@@ -386,7 +386,7 @@ describe("semantics fixture", () => {
     const expected = readFileSync(join(fx("semantics"), "expected-garmin.txt"), "utf8").trim().split("\n");
     expect(s.sim.log.map((l) => l.text)).toEqual(expected);
     expect(s.sim.crash).toBeNull();
-  }, 60_000);
+  });
 
   test("a field whose stored type mj doesn't know stops the app instead of reading as null", () => {
     const s = new Session(prgOf("semantics"));
@@ -394,7 +394,7 @@ describe("semantics fixture", () => {
     long.type = 13 as typeof long.type;
     s.start();
     expect(s.sim.crash?.detail).toContain("field type 13");
-  }, 60_000);
+  });
 
   test("a throw from a call that ends its try range is still caught", () => {
     const s = new Session(prgOf("semantics"));
@@ -409,7 +409,7 @@ describe("semantics fixture", () => {
     s.sim.runFor(1000);
     expect(s.sim.crash).toBeNull();
     expect(s.sim.log.map((l) => l.text)).toContain("storage.symKey = UnexpectedTypeException");
-  }, 60_000);
+  });
 });
 
 describe("complications fixture", () => {
@@ -420,7 +420,7 @@ describe("complications fixture", () => {
     const expected = readFileSync(join(fx("complications"), "expected-garmin.txt"), "utf8").trim().split("\n");
     expect(s.sim.log.map((l) => l.text)).toEqual(expected);
     expect(s.sim.crash).toBeNull();
-  }, 60_000);
+  });
 
   test("a profile's upcoming sleep and wake times are the next ones on the watch's own clock, over a clock change", () => {
     const s = new Session(prgOf("complications"), {});
@@ -436,7 +436,7 @@ describe("complications fixture", () => {
     expect(value("state time 2026-03-28T21:00", "upcomingSleepTime")).toBe("2026-03-28T22:30:00.000Z");
     expect(value("state time 2026-03-28T23:00", "upcomingSleepTime")).toBe("2026-03-29T21:30:00.000Z");
     expect(value("state time 2026-03-28T23:00", "upcomingWakeTime")).toBe("2026-03-29T06:00:00.000Z");
-  }, 60_000);
+  });
 
   test("--state and the state step set the watch's state, and a subscribed complication hears of a change", () => {
     const s = new Session(prgOf("complications"), { watch: [["battery", "12.5"]] });
@@ -472,7 +472,7 @@ describe("complications fixture", () => {
     expect(() => s.step("state complication.golfHandicap 3")).toThrow(/no such complication/);
     expect(() => s.step("state daily.9.condition 3")).toThrow(/N from 0 to 4/);
     expect(() => s.step("state profile.shoeSize 9")).toThrow(/no field shoeSize/);
-  }, 60_000);
+  });
 
   test("the state step edits a watch face's settings within its config table, and its delegate hears of it", () => {
     const s = new Session(prgOf("complications"));
@@ -491,7 +491,7 @@ describe("complications fixture", () => {
     ]);
     expect(() => s.step("state watchFace.styleId 7")).toThrow(/style/);
     expect(() => s.step("state watchFace.complicationColor 0x123456")).toThrow(/colou?r/);
-  }, 60_000);
+  });
 
   test("subscribing to a complication the watch doesn't have throws, as asking for it does", () => {
     const s = new Session(prgOf("complications")).start();
@@ -499,7 +499,7 @@ describe("complications fixture", () => {
     const from = s.sim.log.length, WHEELCHAIR_PUSHES = 40, STRESS = 22;
     s.run(`call view.subscribe ${WHEELCHAIR_PUSHES}; call view.subscribe ${STRESS}`);
     expect(s.sim.log.slice(from).map((l) => l.text)).toEqual(["sub.notFound = true", "sub = true"]);
-  }, 60_000);
+  });
 
   test("a layer draws over the view where the layer has paint, and nowhere else", () => {
     const s = new Session(prgOf("complications"));
@@ -510,7 +510,7 @@ describe("complications fixture", () => {
     expect(shot.get(110, 110) & 255).toBeLessThan(50);
     expect(shot.get(145, 110) & 0xffffff).toBe(0);
     expect(shot.get(90, 110) & 0xffffff).toBe(0);
-  }, 60_000);
+  });
 });
 
 describe("ANT between watches", () => {
@@ -546,7 +546,7 @@ describe("ANT between watches", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60_000);
+  });
 
   test("two watches play tic-tac-toe over ANT, and the guest notices when the host leaves", () => {
     const prg = prgOf("demos/tictactoe");
@@ -562,7 +562,7 @@ describe("ANT between watches", () => {
     expect(s.sim.exited).toBe(true);
     expect(gameLines(guest).at(-1)).toBe("lost X, looking again");
     expect(guest.sim.crash).toBeNull();
-  }, 60_000);
+  });
 
   test("releasing a channel twice leaves the others alone", async () => {
     const dir = mkdtempSync(join(tmpdir(), "mj-ant-"));
@@ -606,7 +606,7 @@ class RadioView extends WatchUi.View {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60_000);
+  });
 
   test("a step that would unlink one of two linked watches is refused, and both keep running together", () => {
     const prg = prgOf("fixtures/processes");
@@ -618,7 +618,7 @@ class RadioView extends WatchUi.View {
       s.run("wait 1s");
       expect((peer.sim.clock - before) / 1000).toBeWithin(990, 1050);
     }
-  }, 60_000);
+  });
 
   test("a guest whose join was lost sends it again", () => {
     const EVENT_TRANSFER_TX_FAILED = 6;
@@ -631,7 +631,7 @@ class RadioView extends WatchUi.View {
     guest.sim.invoke(guest.sim.views.at(-1)!.view, "onRadioEvent", [EVENT_TRANSFER_TX_FAILED]);
     s.run("wait 600ms");
     expect(gameLines(s)).toEqual(["hosting", "O joined", "O joined"]);
-  }, 60_000);
+  });
 
   test("a host whose radio reports nothing asks about airplane mode", () => {
     const s = new Session(prgOf("demos/tictactoe"));
@@ -645,7 +645,7 @@ class RadioView extends WatchUi.View {
     expect(lines(s)).toContain("radio silent, try 2");
     s.run("wait 2s");
     expect(view.f.get(field("mRadioOff"))).toBe(false);
-  }, 60_000);
+  });
 
   test("a guest with no host gives up when its search times out", () => {
     const s = new Session(prgOf("demos/tictactoe"));
@@ -655,7 +655,7 @@ class RadioView extends WatchUi.View {
     s.run("wait 2s");
     expect(gameLines(s)).toEqual(["joining", "no game found"]);
     expect(() => s.step("2: press down")).toThrow(/no watch 2/);
-  }, 60_000);
+  });
 });
 
 describe("basic fixture", () => {
@@ -664,7 +664,7 @@ describe("basic fixture", () => {
     s = new Session(prgOf("basic"));
     s.start();
     s.sim.runFor(1000);
-  }, 60_000);
+  });
 
   test("println output matches Garmin's simulator line for line", () => {
     const expected = readFileSync(join(fx("basic"), "expected-garmin.txt"), "utf8").trim().split("\n");
@@ -990,7 +990,7 @@ describe("devices", () => {
     } finally {
       rmSync(app, { recursive: true, force: true });
     }
-  }, 120_000);
+  });
 
   test("a run uses the watch its PRG was built for, not the manifest's first, and says when --device differs", () => {
     const app = mkdtempSync(join(tmpdir(), "mj-built-watch-"));
@@ -1011,7 +1011,7 @@ describe("devices", () => {
     } finally {
       rmSync(app, { recursive: true, force: true });
     }
-  }, 120_000);
+  });
 
   test("probe suite lays out from the device screen size and CIQ level without changing the default device build", () => {
     const defSrc = genProbeSource(new Map(), DEFAULT_DEVICE);
@@ -1042,7 +1042,7 @@ describe("devices", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 60_000);
+  });
 
   test("MJ Speed draws the same scenes at another watch's screen size, and leaves music out where the watch can't play it", () => {
     const amoled = speedPlan("fenix843mm"), mip = speedPlan("fenix7x"), here = speedPlan();
@@ -1093,7 +1093,7 @@ describe("devices", () => {
     } finally {
       rmSync(app, { recursive: true, force: true });
     }
-  }, 120_000);
+  });
 
   test("mj web puts a build for each watch in one page, each with its own screen and saved data", () => {
     const dir = mkdtempSync(join(tmpdir(), "mj-watches-")), app = join(dir, "Two");
@@ -1116,7 +1116,7 @@ describe("devices", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  }, 120_000);
+  });
 
   test("no SDK device id is written into the code: defaults go through DEFAULT_DEVICE", () => {
     const ids = readdirSync(join(ciqHome(), "Devices"));
@@ -1980,7 +1980,7 @@ describe("a finger on the screen", () => {
     expect(still).toBeLessThan(off * 1.15);
     expect(perf.msPerFrame["drag.event"]).toBeGreaterThan(off);
     expect(s.sim.crash).toBeNull();
-  }, 60_000);
+  });
 
   test("a Selectable hears a finger land and lift, and keeps the tap to itself", () => {
     const s = new Session(prgOf("zones")).start();
@@ -2030,7 +2030,7 @@ describe("a finger on the screen", () => {
     expect(events("event50")).toBe(0);
     expect(s.sim.warnings.some((w) => w.kind === "touch")).toBe(true);
     expect(s.sim.crash).toBeNull();
-  }, 60_000);
+  });
 
   test("a finger that landed while touch was off is not heard when touch comes back on before it lifts", () => {
     const { sim } = new Session(prgOf("cases"), { storage: { case: "old menu" } }).start();

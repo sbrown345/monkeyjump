@@ -26,7 +26,7 @@ test("menu items keep different resource ids apart, and has agrees with the modu
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test("in a view, a plain name is the app's own class before one of Garmin's", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "mj-own-name-"));
@@ -44,4 +44,4 @@ test("in a view, a plain name is the app's own class before one of Garmin's", as
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});

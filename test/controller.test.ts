@@ -1,4 +1,4 @@
-import { expect, setDefaultTimeout, test } from "bun:test";
+import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,8 +10,6 @@ import { bridge } from "../src/web/bridge.ts";
 import { Session } from "../src/session.ts";
 import type { Finger, Simulator } from "../src/sim/sim.ts";
 import { sharedPrg } from "./fixtures.ts";
-
-setDefaultTimeout(60_000);
 
 const Client = WebSocket as typeof WebSocket & (new (url: string, options: Bun.WebSocketOptions) => WebSocket);
 const INPUT = "6d6a0002-6c69-4e6b-8000-00805f9b34fb";

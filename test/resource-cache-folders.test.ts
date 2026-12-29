@@ -72,7 +72,7 @@ test.skipIf(!sdk)("a strings-only folder can change without packing the pictures
   put(b, { "pilot/resources/routes.xml": `<!-- edited -->${routes("two\\n../").replace("<strings>", `<strings><string id="Another">more</string>`)}` });
   expect(await matchesUsualBuild(b)).not.toBe(one);
   expect(entries()).toEqual(first);
-}, 120_000);
+});
 
 test.skipIf(!sdk)("a picture edit, inline JSON or a new folder order gets its own entry", async () => {
   cache = join(tmp, "edits-cache");
@@ -90,7 +90,7 @@ test.skipIf(!sdk)("a picture edit, inline JSON or a new folder order gets its ow
     expect(entries()).toHaveLength(i + 2);
   }
   expect(new Set(seen.slice(0, 4)).size).toBe(4);
-}, 120_000);
+});
 
 test.skipIf(!sdk)("jungles that aren't clearly safe keep the usual build", () => {
   process.env.MJ_RESOURCE_CACHE = join(tmp, "unsafe");

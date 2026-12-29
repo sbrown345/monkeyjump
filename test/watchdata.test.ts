@@ -57,7 +57,7 @@ class ReadingsView extends WatchUi.View {
   const built = await buildAsync(dir, {});
   if (!built.ok) throw new Error(built.raw);
   sensorPrg = built.prg;
-}, 120_000);
+});
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 

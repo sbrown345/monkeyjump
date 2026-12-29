@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { NoteStore } from "../src/web/note-store.ts";
 import { BROWSER, openBrowser, type Tab } from "./browser.ts";
 import { buildRunner } from "./runner-app.ts";
+import { ServedBuilds } from "./served-builds.ts";
 
 const CLI = [process.execPath, join(import.meta.dir, "../src/cli.ts")];
 const PICTURES = process.env.MJ_TEST_PICTURES;
@@ -58,11 +59,8 @@ describe("the notes a player leaves", () => {
 
 describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
   const app = join(tmp, "game", "runner-notes"), engine = join(tmp, "game", "engine");
-  let browser: Awaited<ReturnType<typeof openBrowser>>, serve: Bun.Subprocess<"ignore", "pipe", "inherit">, tab: Tab, url = "", printed = "", folder = "";
+  let browser: Awaited<ReturnType<typeof openBrowser>>, serve: Bun.Subprocess<"ignore", "pipe", "inherit">, builds: ServedBuilds, tab: Tab, url = "", folder = "";
 
-  const waitFor = async (what: string, there: () => boolean) => {
-    for (const end = Date.now() + 60_000; !there(); await Bun.sleep(50)) if (Date.now() > end) throw new Error(`waited for ${what}. mj serve said:\n${printed}`);
-  };
   async function notes(...args: string[]) {
     const proc = Bun.spawn([...CLI, "notes", ...args, "--port", new URL(url).port], { stdout: "pipe", stderr: "pipe" });
     const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
@@ -83,10 +81,9 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
   const send = async () => { await tab.call("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", text: "\r" }); await tab.key("keyUp", "Enter"); };
 
   async function start(port: string) {
-    printed = "";
     serve = Bun.spawn([...CLI, "serve", app, "--port", port], { stdout: "pipe", stderr: "inherit", stdin: "ignore", env: { ...process.env, MJ_BUILDS_DIR: join(tmp, "builds") } });
-    void (async () => { for await (const chunk of serve.stdout) printed += new TextDecoder().decode(chunk); })();
-    await waitFor("the first build", () => printed.includes("revision 1"));
+    builds = new ServedBuilds(serve);
+    await builds.first();
   }
 
   beforeAll(async () => {
@@ -96,10 +93,10 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
     renameSync(join(app, "source", "Runner.mc"), join(engine, "Runner.mc"));
     writeFileSync(join(app, "monkey.jungle"), "project.manifest = manifest.xml\nbase.sourcePath = source;../engine\nbase.resourcePath = resources\n");
     await start("0");
-    url = /http:\/\/\S+/.exec(printed)![0];
+    url = /http:\/\/\S+/.exec(builds.printed)![0];
     browser = await openBrowser();
     tab = await browser.tab(url);
-  }, 90_000);
+  });
   afterAll(async () => {
     await browser?.close();
     serve?.kill();
@@ -133,7 +130,7 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
     expect(refused.code).not.toBe(0);
     expect(refused.out).toContain("doesn't build");
     writeFileSync(source, good.replace("233, 40)", "233, 12)"));
-    await waitFor("the new build", () => printed.includes("revision 2"));
+    await builds.next();
     await shows("There is a newer build");
     const looked = await notes("look", "1");
     expect(looked.code).toBe(0);
@@ -164,7 +161,7 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
     await press("Back to the game");
     await tab.until("the game again", async () => (await tab.note().catch(() => "")).includes("Picked up where you left off"));
     expect(await atMs()).toBeGreaterThanOrEqual(playedTo);
-  }, 90_000);
+  });
 
   test("the player plays two versions of the moment and the pick is the next note", async () => {
     await press("Not quite");
@@ -193,14 +190,15 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
     expect(picked).toContain(`The player picked "huge", in ${join(tmp, "huge", "runner-notes")}`);
     expect(picked).toContain("It follows note 2");
     expect((await notes("reply", "3", "huge it is")).out).toContain("The player has your reply");
-  }, 90_000);
+  });
 
   test("a new build doesn't go back over what another tab saved since", async () => {
     const source = join(engine, "Runner.mc");
     await tab.run(`{ const key = Object.keys(localStorage).find((k) => localStorage[k].includes('"best"')); localStorage[key] = localStorage[key].replace("30", "99"); }`);
     writeFileSync(source, readFileSync(source, "utf8").replace("233, 12)", "233, 14)"));
+    await builds.next();
     await tab.until("the newer save", async () => (await tab.note().catch(() => "")).includes("What the app saved is newer"));
-  }, 60_000);
+  });
 
   test("a half-written note is still there after mj serve starts again", async () => {
     const { port } = new URL(url);
@@ -213,7 +211,7 @@ describe.skipIf(!BROWSER)("mj notes with a player in a real browser", () => {
     await tab.type("ght");
     await send();
     await shows("half a thought");
-  }, 60_000);
+  });
 
   test("only the page and the token holder reach the notes", async () => {
     expect((await fetch(`${url}notes`, { method: "POST", body: '{"do":"next"}' })).status).toBe(403);

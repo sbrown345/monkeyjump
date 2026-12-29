@@ -23,7 +23,7 @@ beforeAll(async () => {
   app = await buildCallsApp();
   prg = app.prg;
   log = mjCallsRun(prg, DEFAULT_DEVICE, pretend);
-}, 120_000);
+});
 
 test("MJ Calls' reader finds the costs a watch had, fixed part and by size", () => {
   const watch = readCalls(log);
@@ -40,7 +40,7 @@ test("MJ Calls' reader finds the costs a watch had, fixed part and by size", () 
   });
   expect(wrong).toEqual([]);
   expect(report.join("\n")).not.toContain("apart");
-}, 120_000);
+});
 
 test("one log says how the run ended, and what the watch refused", () => {
   const half = `${log.slice(0, log.indexOf("#K 0 40 "))}#K 0 40 threw no`.replace(/ at=\d+/, " at=1000000000");
@@ -100,7 +100,7 @@ test("a hidden Text and a Bitmap given its picture don't pay for drawing or load
   sim.runFor(200);
   expect(sim.profNative.get("Text.initialize")).toBeDefined();
   for (const key of ["Bitmap.initialize", "Text.draw", "TextArea.draw"]) expect(sim.profNative.get(key)).toBeUndefined();
-}, 60_000);
+});
 
 test("changing or measuring with a big buffer's Dc costs more than with the screen's", async () => {
   const us = async (dc: string) => {
@@ -110,7 +110,7 @@ test("changing or measuring with a big buffer's Dc costs more than with the scre
   };
   const [screen, buffer] = [await us("dc"), await us("buffer.getDc()")];
   for (const [i, onScreen] of screen!.entries()) expect(buffer![i]! - onScreen).toBeGreaterThan(200);
-}, 60_000);
+});
 
 test("a call is charged for what it held before it ran, and for itself when it calls another", () => {
   const s = new Session(prg, { logFile: false }), { sim } = s;
@@ -138,4 +138,4 @@ test.each(otherMeasuredWatches())("MJ Calls times what the %s has, leaves out th
   expect(Object.keys(costs).sort()).toEqual(Object.keys(pretend).filter((key) => !left.has(key)).sort());
   for (const key of ["Dc.getTextWidthInPixels", "Array.toString", "Storage.setValue"]) expect(Math.abs(costs[key]!.us - pretend[key]!.us)).toBeLessThan(0.15 * pretend[key]!.us + 5);
   writeFileSync(prg, kept);
-}, 120_000);
+});

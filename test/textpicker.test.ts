@@ -44,7 +44,7 @@ class Answered extends WatchUi.ConfirmationDelegate {
   const built = await buildAsync(tmp, {});
   if (!built.ok) throw new Error(built.raw);
   ASKS = built.prg;
-}, 120_000);
+});
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 function asked(answer: string, profile?: Profile) {

@@ -16,7 +16,7 @@ beforeAll(() => {
   PRG = sharedPrg("fixtures/processes");
   BASIC = sharedPrg("fixtures/basic");
   SERVICE = sharedPrg("fixtures/service");
-}, 240_000);
+});
 
 function run(steps: string[], storage: Record<string, unknown> = {}, process: "app" | "glance" | "background" = "app") {
   const s = new Session(PRG, { storage, process });

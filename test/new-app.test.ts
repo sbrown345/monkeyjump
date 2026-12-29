@@ -34,7 +34,7 @@ test("mj new makes an app that builds, runs, takes input and has a quiet release
   expect(mj("perf-suite", "perf.json", "--write").code).toBe(0);
   expect(mj("perf-suite", "perf.json").code).toBe(0);
   expect(readFileSync(join(app, "manifest.xml"), "utf8")).not.toBe(readFileSync(join(app, "manifest-debug.xml"), "utf8"));
-}, 180_000);
+});
 
 test("mj new won't write into a folder that has files", () => {
   const full = join(tmp, "full");
@@ -61,7 +61,7 @@ test("mj doctor checks the setup and the app, and names the watch the app will u
   expect(byName("app watches")?.detail).toContain("mj uses");
   expect(checks.find((c) => c.name === "release build")).toBeUndefined();
   expect(r.exitCode).toBe(checks.some((c) => c.status === "fail") ? 1 : 0);
-}, 120_000);
+});
 
 test("mj doctor fails an app whose manifest names a watch that isn't installed", () => {
   const broken = join(tmp, "broken");
@@ -71,7 +71,7 @@ test("mj doctor fails an app whose manifest names a watch that isn't installed",
   expect(r.exitCode).toBe(1);
   expect(r.stdout.toString()).toMatch(/fail\s+app watches\s+not installed: nosuchwatch/);
   expect(r.stdout.toString()).toMatch(/warn\s+release build/);
-}, 120_000);
+});
 
 test("--build --release runs the release it just built, even with no debug build", () => {
   const fresh = join(tmp, "fresh");
@@ -80,7 +80,7 @@ test("--build --release runs the release it just built, even with no debug build
   expect(r.exitCode).toBe(0);
   expect(r.stdout.toString()).not.toContain("press 1");
   expect(existsSync(join(fresh, "bin", "release", "Fresh.prg"))).toBe(true);
-}, 120_000);
+});
 
 test("a manifest's commented-out watches don't count, and attributes may use either quote", () => {
   const dir = join(tmp, "commented");
@@ -112,7 +112,7 @@ test("mj new --from makes a demo into a separate app that builds, plays and expo
   expect(run(copy, "run", ".", "wait 1s; tap 330 280; wait 500ms; shot out/start.png", "--quiet").code).toBe(0);
   expect(run(copy, "web", ".", "out/page.html", "--build", "--release").code).toBe(0);
   expect(readFileSync(join(copy, "out", "page.html"), "utf8")).toContain("<title>Ice Bridge</title>");
-}, 180_000);
+});
 
 test("a demo that borrows another demo's files brings them along", () => {
   const copy = join(tmp, "harbour");
@@ -121,7 +121,7 @@ test("a demo that borrows another demo's files brings them along", () => {
   const built = run(copy, "build", ".");
   expect(built.text).toContain("HarbourTown.prg");
   expect(built.code).toBe(0);
-}, 120_000);
+});
 
 test("mj new --from names the demos it can copy, and won't take --type or --device", () => {
   const unknown = run(tmp, "new", join(tmp, "x"), "--from", "nosuchdemo");
@@ -153,4 +153,4 @@ test("a new data field's distance leaves its label whole, and a long distance fi
   expect(wholePixels.length).toBeGreaterThan(labelPixels.length);
   expect(labelPixels.filter((i) => whole.px[i] !== label.px[i])).toEqual([]);
   expect(wholePixels.filter((i) => i % whole.w === 0 || i % whole.w === whole.w - 1)).toEqual([]);
-}, 120_000);
+});

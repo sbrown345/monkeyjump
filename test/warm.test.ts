@@ -76,7 +76,7 @@ test.skipIf(!sdk)("warm build matches cold build", async () => {
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 180_000);
+});
 
 test.skipIf(!sdk)("a folder with an accent in its name builds, warm or cold, whatever locale the compiler was started from", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "mjl-")), app = join(tmp, "café"), bin = join(tmp, "bin"), runtime = join(tmp, "run"), pids = join(tmp, "pids");
@@ -98,7 +98,7 @@ console.log(JSON.stringify([cold, warm].map((b) => ({ ok: b.ok, warm: b.warm, er
     for (const pid of existsSync(pids) ? readFileSync(pids, "utf8").trim().split("\n") : []) if (startedHere(pid)) process.kill(Number(pid));
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test.skipIf(!sdk)("a build too big for the warm compiler's memory goes to a cold one, not back as a failure", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "mj-warm-oom-")), noSdk = join(tmp, "no-sdk"), sock = socketPath(noSdk);
@@ -121,7 +121,7 @@ test.skipIf(!sdk)("a build too big for the warm compiler's memory goes to a cold
     rmSync(`${sock}.lock`, { force: true });
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test("a build waits its turn for a limited time, then for as long as the compiler takes", async () => {
   const noSdk = join(tmpdir(), "mj-no-sdk"), sock = socketPath(noSdk);

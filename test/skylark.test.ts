@@ -17,27 +17,27 @@ test("landing on the way keeps the rings taken when START takes off again", () =
   land(session, 4);
   session.run("press enter; wait 500ms");
   expect(rings(session)).toBe(4);
-}, 120_000);
+});
 
 test("landing beside the runway after the last ring leaves the round to be ended on it", () => {
   const session = flying();
   land(session, 10, 60);
   session.run("expect view.course.onRunway == false; press enter; wait 500ms");
   expect(rings(session)).toBe(10);
-}, 120_000);
+});
 
 test("START after the landing that ends the round begins a new one", () => {
   const session = flying();
   land(session, 10);
   session.run("press enter; wait 500ms");
   expect(rings(session)).toBe(0);
-}, 120_000);
+});
 
 test("climbing above 664 m draws the far view without crashing", () => {
   const session = flying();
   session.run("call view.put 2048 2048 700 0; wait 4s; call view.put 2048 2048 960 0; wait 4s");
   expect(session.sim.crash).toBeNull();
-}, 120_000);
+});
 
 test("crashing into hillside trees uses the crash cue rather than the water splash", () => {
   const trees = flying();
@@ -48,4 +48,4 @@ test("crashing into hillside trees uses the crash cue rather than the water spla
   expect(String(valueToJson(resolvePath(water.sim, "view.words")))).toBe("IN THE WATER");
   expect(Number(resolvePath(trees.sim, "view.flight.hit"))).not.toBe(Number(resolvePath(water.sim, "view.flight.hit")));
   expect(Number(resolvePath(trees.sim, "view.sound.playing"))).not.toBe(Number(resolvePath(water.sim, "view.sound.playing")));
-}, 120_000);
+});

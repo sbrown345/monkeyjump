@@ -24,7 +24,7 @@ test("when monkeyc crashes on `new X({ :k => v }) has :m`, the build names the l
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 120_000);
+});
 
 test("a built PRG names the key that signed it, so a push can tell a different signer", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-signer-"));
@@ -43,7 +43,7 @@ test("a built PRG names the key that signed it, so a push can tell a different s
     else process.env.CIQ_KEY = saved;
     rmSync(dir, { recursive: true, force: true });
   }
-}, 120_000);
+});
 
 test("CIQ_KEY naming a missing file stops the build instead of signing with another key", () => {
   const saved = process.env.CIQ_KEY;
@@ -67,7 +67,7 @@ test("first builds that start together all sign with the key that is kept", asyn
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test("lint lets an app build Position.Location values without Positioning, and wants it to read the position", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-position-"));
@@ -93,7 +93,7 @@ test("lint lets an app build Position.Location values without Positioning, and w
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 120_000);
+});
 
 test("an expression three thousand terms long compiles", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-long-"));
@@ -106,7 +106,7 @@ test("an expression three thousand terms long compiles", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 120_000);
+});
 
 test("a build for a watch the manifest lacks takes that watch's own resources, from a folder with a space in its name", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-try-")), app = join(dir, "my app");
@@ -124,7 +124,7 @@ test("a build for a watch the manifest lacks takes that watch's own resources, f
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 120_000);
+});
 
 test("a build doesn't take the jungle of a --try build that is running in the same folder", () => {
   const dir = mkdtempSync(join(tmpdir(), "mj-jungle-"));

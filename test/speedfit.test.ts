@@ -129,4 +129,4 @@ test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("on the %s, the short run
   expect(Math.abs(fresh.perChar! - truth["Dc.drawAngledText"].perChar!)).toBeLessThan(40);
   const cutShort = { ...watch, cells: new Map([...watch.cells].slice(0, 30)) };
   expect(refitText(plan, cutShort, replaySpeed(out, plan, { count: 30, profile: { ...profile, costs: guess }, repriced: RECORDED_CALLS }), guess)?.costs["Dc.drawText.number"]).toBeUndefined();
-}, 90_000);
+});

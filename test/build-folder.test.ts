@@ -62,7 +62,7 @@ test("a build that was killed gives up its folder", async () => {
   }
   claimFolderSync(out).release();
   expect(existsSync(packedResources(out))).toBe(false);
-}, 20_000);
+});
 
 test.skipIf(!sdk)("a build waits for the folder, then replaces what a stopped build left there", async () => {
   const dir = join(tmp, "app"), out = join(dir, "bin/Basic.prg"), cache = packedResources(out);
@@ -82,4 +82,4 @@ test.skipIf(!sdk)("a build waits for the folder, then replaces what a stopped bu
   other.release();
   await next;
   expect(packed()).toEqual(whole);
-}, 120_000);
+});

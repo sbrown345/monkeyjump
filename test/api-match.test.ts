@@ -36,7 +36,7 @@ let natives: string[] = [];
 beforeAll(() => {
   prg = sharedPrg("fixtures/basic");
   natives = nativesMjDefines();
-}, 120_000);
+});
 const declaration = (path: string) => {
   const dot = path.lastIndexOf(".");
   return apiMember(api, path.slice(0, dot), path.slice(dot + 1));
@@ -68,4 +68,4 @@ test("a wrong argument count stops the app, and lint finds every one, run or not
   enrichPrg(prg, arityPrg, DEFAULT_DEVICE);
   const found = lint(prg, { ciq: "6.0.3" }).filter((f) => f.rule === "arity").map((f) => f.at?.split(":")[1]);
   expect(found.sort()).toEqual(["13", "22", "23"]);
-}, 120_000);
+});

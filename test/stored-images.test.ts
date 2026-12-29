@@ -22,7 +22,7 @@ test("storage takes loaded images and ids, refuses drawn ones, and gives them ba
   expect(first.said.filter((l) => !l.includes(LEFT))).toEqual(garmin.filter((l) => !l.includes(LEFT)));
   expect(second.said).toEqual(garmin);
   expect(second.s.sim.screenshot().px).toEqual(first.s.sim.screenshot().px);
-}, 60_000);
+});
 
 test("stored images count towards the storage limit", () => {
   const { s, saved } = open();
@@ -30,4 +30,4 @@ test("stored images count towards the storage limit", () => {
   const full: Record<string, unknown> = { ...saved, filler: { $b: Buffer.alloc(most - 50_000).toString("base64") } };
   delete full.image10;
   expect(open(full).said.find((l) => l.startsWith("big ref:"))).toContain("storage limit exceeded");
-}, 60_000);
+});

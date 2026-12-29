@@ -9,7 +9,7 @@ import { PerfTrace } from "../src/sim/perf-trace.ts";
 import { sharedPrg } from "./fixtures.ts";
 
 let prg = "";
-beforeAll(() => { prg = sharedPrg("fixtures/findings"); }, 120_000);
+beforeAll(() => { prg = sharedPrg("fixtures/findings"); });
 
 function run(script: string, opts: { perfTrace?: PerfTrace; frameTrace?: FrameTrace } = { perfTrace: new PerfTrace() }) {
   const s = new Session(prg, opts);

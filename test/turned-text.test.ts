@@ -34,7 +34,7 @@ const pagesOver = (limit: number, theirs: Ink[], ours: Ink[]) =>
 test.skipIf(!sdk)("turned and curved text puts its letters where Garmin's simulator does", () => {
   const garmin = inkFile("garmin"), { out, prg } = build("monkey.jungle");
   expect(pagesOver(0.2, garmin, captureMj(prg, DEFAULT_DEVICE, out, garmin.length).shots.map(inkOf))).toEqual([]);
-}, 60_000);
+});
 
 test.skipIf(!sdk)("turned and curved text puts its letters where the fenix 9 Pro does (firmware 8.26)", () => {
   const watch = inkFile("watch"), s = new Session(build("watch.jungle").prg, { deviceId: DEFAULT_DEVICE }).start();
@@ -45,4 +45,4 @@ test.skipIf(!sdk)("turned and curved text puts its letters where the fenix 9 Pro
     return ink;
   });
   expect(pagesOver(0.06, watch, ours)).toEqual([]);
-}, 60_000);
+});

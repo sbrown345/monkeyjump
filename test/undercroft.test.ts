@@ -23,4 +23,4 @@ test("a note read again after being caught counts once at the end", () => {
     session.run(`set view.world.over ${CLEAR}; wait 4s${floor < 2 ? `; press enter; wait 300ms; press enter; ${loaded}` : ""}`);
   }
   expect({ screen: at("view.at"), notes: at("view.notes") }).toEqual({ screen: AT_OUT, notes: 3 });
-}, 120_000);
+});

@@ -46,7 +46,7 @@ const lightAt = (r: ReturnType<typeof analyseGlow>, step: string) => r.readings.
 beforeAll(() => {
   const r = buildCold(GLOW_DIR, { out: GLOW_PRG });
   if (!r.ok) throw new Error(r.raw);
-}, 120_000);
+});
 
 describe("MJ Glow", () => {
   test("a steady panel reads the same however much is lit, and the film run stays under the watch's one-minute limit", () => {

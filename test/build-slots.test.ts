@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -71,4 +71,10 @@ test("a waiting compiler in another process can start after the holder crashes",
     await holder.exited;
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test("no test limits its own time, which would count its wait for a compiler slot (test/hung.ts has the limit)", () => {
+  const limits = readdirSync(import.meta.dir).filter((file) => file.endsWith(".test.ts")).flatMap((file) => readFileSync(join(import.meta.dir, file), "utf8").split("\n")
+    .flatMap((line, i) => (/^\s*(\}|test\(|before|after).*, \d[\d_]{3,}\);$|^setDefaultTimeout\(/.test(line) ? [`${file}:${i + 1}`] : [])));
+  expect(limits).toEqual([]);
 });

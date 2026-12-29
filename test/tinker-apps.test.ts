@@ -45,7 +45,7 @@ describe("the hundred apps", () => {
     expect(files).toHaveLength(100);
     expect(new Set(names).size).toBe(100);
   });
-  for (const { category, ids } of APPS) test(`${category} survive random presses`, () => { expect(ids.map((id, i) => play(`${category}/${id}`, i + 1)).filter(Boolean)).toEqual([]); }, 60_000);
+  for (const { category, ids } of APPS) test(`${category} survive random presses`, () => { expect(ids.map((id, i) => play(`${category}/${id}`, i + 1)).filter(Boolean)).toEqual([]); });
 });
 
 // Runs a script as JavaScript, with the watch's functions replaced by plain ones, and gives what `wanted` names.

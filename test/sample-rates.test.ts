@@ -25,7 +25,7 @@ test("each motion sensor has a highest sample rate, and another name throws", as
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});
 
 test.each([
   ["Sensor.getMaxSampleRate()", "watch-app", []],
@@ -43,4 +43,4 @@ test.each([
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
-}, 60_000);
+});

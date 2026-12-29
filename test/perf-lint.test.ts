@@ -14,7 +14,7 @@ const prg = join(temp, "PerfLint.prg");
 beforeAll(() => {
   const build = buildCold(fixture, { out: prg, release: true });
   if (!build.ok) throw new Error(build.raw);
-}, 120_000);
+});
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 

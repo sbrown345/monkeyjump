@@ -44,7 +44,7 @@ test("the overdraw step runs for its duration and replays as a wait", () => {
   s.run("overdraw 500ms");
   expect((s.sim.clock - before) / 1000).toBeLessThan(700);
   expect(s.journal).toEqual(["wait 500ms"]);
-}, 120_000);
+});
 
 test("measuring overdraw changes no pixel of a see-through texture", () => {
   const texture = new Canvas(1, 1, true);

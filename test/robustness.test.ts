@@ -79,4 +79,4 @@ test("--wall-clock keeps an app that redraws continuously to real time", () => {
   s.step("wait 600ms");
   expect(s.sim.frameCount).toBeGreaterThan(3);
   expect(performance.now() - t0).toBeGreaterThanOrEqual(s.sim.clock / 1000 - 5);
-}, 60_000);
+});

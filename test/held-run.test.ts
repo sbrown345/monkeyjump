@@ -21,7 +21,7 @@ beforeAll(async () => {
     const prg = await buildRunner(tmp, name, runner);
     builds[name as keyof typeof builds] = { prg, packed: packWebApp(new Session(prg, { logFile: false }).sim, { title: name, debug: true, garminFonts: true }).app };
   }));
-}, 60_000);
+});
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const livePage = (name: keyof typeof builds) => new Deck(launcher(unpackApp(builds[name].packed), mkdtempSync(join(tmp, "fonts-")), writeFileSync), { keepFrameTimes: true, back: { restored() {}, also: [] } });

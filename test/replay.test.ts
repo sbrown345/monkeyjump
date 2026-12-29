@@ -28,7 +28,7 @@ const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 
 beforeAll(async () => {
   for (const name of ["basic", "processes", "web", "zones"] as const) prgs[name] = sharedPrg(`fixtures/${name}`);
   prgs.tictactoe = sharedPrg("demos/tictactoe");
-}, 120_000);
+});
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
@@ -277,7 +277,7 @@ beforeAll(async () => {
     runFor(deck, 1500);
     zips[name] = save(`runner-${name}`, it);
   }
-}, 120_000);
+});
 
 const comparedWith = (name: keyof typeof RUNNERS, more: { from?: string; atMs?: number } = {}) =>
   compareReplay(zips.recorded, { app: runners[name], image: join(tmp, `${name}.png`), ...more });
@@ -379,7 +379,7 @@ test("mj replay --compare exits 2 for a crash in the new build, 0 for a differen
   expect(noApp.text).toContain("--compare needs --app");
   expect(noCompare.text).toContain("--from needs --compare");
   expect(steps.text).toContain("Leave out --compare");
-}, 60_000);
+});
 
 test("frames are paired by their place in the recording, up to where other callbacks ran", () => {
   const frame = (recorded: number | null, ...ran: string[]): PacedFrame => ({ recorded, startUs: (recorded ?? 9) * 1000, endUs: (recorded ?? 9) * 1000 + 500, clockAfterUs: (recorded ?? 9) * 1000 + 500, beginUs: (recorded ?? 9) * 1000, callbacksSinceLastFrame: [...ran, "onUpdate"] });

@@ -19,7 +19,7 @@ function callsApp(): SpeedPlan {
   if (!r.ok) throw new Error(r.raw);
   return plan;
 }
-beforeAll(() => { callsApp(); }, 120_000);
+beforeAll(() => { callsApp(); });
 
 const open = (at?: [string, number, boolean]) => new Session(prg, { deviceId: DEFAULT_DEVICE, ...(at ? { storage: { [STORAGE.at]: at } } : {}) }).start();
 const texts = (s: Session) => s.sim.log.map((l) => l.text);
@@ -107,7 +107,7 @@ test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("the buffers part runs to
   ] as const) expect(work(more)).toBeGreaterThan(work(less) + 20);
   sim.runUntil(sim.clock + 15e6, () => sim.exited);
   expect(sim.exited).toBe(true);
-}, 60_000);
+});
 
 test("a log says whether its run finished, was closed or crashed, and an accidental second opening doesn't hide a finished one", () => {
   const p = speedPlan(DEFAULT_DEVICE, partsFrom("buffers"));

@@ -27,7 +27,7 @@ beforeAll(() => {
   prg = sharedPrg("fixtures/basic");
   const made = mj("run", prg, SCRIPT, "--demo", demo, "--name", "Trail </script><b>", "--quiet");
   if (made.exitCode !== 0) throw new Error(made.stderr.toString() + made.stdout.toString());
-}, 120_000);
+});
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 test("a scripted run saved with --demo replays to the same screens", () => {
@@ -84,7 +84,7 @@ test("a played page holds the recording as text, and one written to a file can't
   expect(page).toContain("connect-src 'none'");
   expect(page).toContain("Trail &#60;/script&#62;");
   expect(await playPage(demo, { token: "secret", name: "" })).toContain("connect-src 'self'");
-}, 30_000);
+});
 
 test("comments are kept in time order, each with the command for its moment, which a page doesn't show", async () => {
   changeComments(demo, { add: { atMs: 2500, text: " too slow " } });
@@ -119,7 +119,7 @@ test("the server plays recordings by name, and takes comments only from its own 
     expect(kept!.replay).toContain("--voice 1:01.5");
     expect(readComments(folder)).toEqual([kept!]);
   } finally { cleanup(); server.stop(true); }
-}, 30_000);
+});
 
 test("a recording that names a file outside its folder isn't played", () => {
   const folder = join(tmp, "odd");
@@ -200,7 +200,7 @@ test("a demo keeps what the app's background service does after it closes", () =
   playedToUs = Infinity;
   for (let i = 0; !run.next().done; i++) if (i > 2000) throw new Error("the replay never ends");
   expect(deck.sim(0)!.clock).toBe(saved!.end.clockUs);
-}, 60_000);
+});
 
 test("a recording can't set a date the watch's clock can't count from", () => {
   const { tapes: { "launch-1.zip": saved } } = readPlayable(demo), { tape, end } = saved!;
@@ -224,4 +224,4 @@ test("inputs that leave a closed app's clock stuck don't hang a replay", () => {
     const deck = new Deck(launcher(unpackAppBytes(app), fonts, writeFileSync)), run = deck.replay(changed, end);
     for (let i = 0; !run.next().done; i++) if (i > 2000) throw new Error(`${actions[0]!.join(" ")} never ends`);
   }
-}, 60_000);
+});

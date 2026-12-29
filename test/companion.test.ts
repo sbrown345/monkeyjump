@@ -137,7 +137,7 @@ class GameHost extends Tinker.Host {
   session.run("wait 1s");
   expect(session.sim.crash).toBeNull();
   expect(session.sim.log.map((l) => l.text)).toEqual(["42"]);
-}, 120_000);
+});
 
 test("mj new --from tinker brings the barrel, the companion and the scripts, and builds", async () => {
   const dir = join(tmp, "my-os"), { leftOut } = remixDemo(dir, "tinker");
@@ -145,7 +145,7 @@ test("mj new --from tinker brings the barrel, the companion and the scripts, and
   expect(buildCold(dir, { out: join(dir, "bin", "MyOs.prg") }).errors).toEqual([]);
   const { companion } = readSettings(join(dir, "web.json"));
   expect(await companionScript(companion!)).toContain("Run on the watch");
-}, 120_000);
+});
 
 function packed(session: Session): string {
   return packWebApp(session.sim, { title: "Tinker", garminFonts: true }).app;

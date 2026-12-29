@@ -22,7 +22,7 @@ beforeAll(() => {
   writeFileSync(join(tmp, "mic.wav"), encodeWav(tone(16000, 2, 0.5), 16000));
   writeFileSync(join(tmp, "reply.wav"), encodeWav(tone(8000, 1, 0.4), 8000));
   writeFileSync(join(tmp, "routes.json"), JSON.stringify({ routes: [{ url: "https://voice.test/up", method: "POST", json: { ok: true } }, { url: "https://voice.test/reply.wav", file: "reply.wav" }] }));
-}, 120_000);
+});
 
 const run = (o: { lte?: boolean; mic?: boolean }) => {
   const s = new Session(PRG, { ...linkOptions({ web: join(tmp, "routes.json"), lte: o.lte }), mic: o.mic ? join(tmp, "mic.wav") : undefined });
@@ -213,7 +213,7 @@ class PlayView extends WatchUi.View {
     const s = new Session(prg, { profile: watchThatPlaysStreamsAndBareSound() });
     const played = playInPage(s, 6000, (ms) => { if (ms === 0) s.run("call view.stream"); if (ms === 1000) s.run("call view.pause"); if (ms === 2000) s.run("call view.resume"); });
     expect(played.filter((p) => p.atS >= 2).reduce((n, p) => n + p.lengthS, 0)).toBeCloseTo(1.5, 1);
-  }, 60_000);
+  });
 
   test("a fenix 9 Pro plays Opus built at run time, refuses sound without a header, plays a stream in silence, and fills its storage", async () => {
     const page = (granule: number, body: number[]) => {
@@ -273,7 +273,7 @@ class PlayView extends WatchUi.View {
     s.run("call view.fill");
     expect(said().map((l) => l.text)).toEqual(["348"]);
     expect(s.sim.crash).toBeNull();
-  }, 60_000);
+  });
 
   test("without --mic the microphone hears silence", () => {
     const { lines, s } = run({ lte: true });

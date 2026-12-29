@@ -28,13 +28,13 @@ test("a new app passes, and says it has no tests", async () => {
   const r = await checked(source);
   expect(r.ok).toBe(true);
   expect(statuses(r)).toEqual({ build: "ok", lint: "ok", run: "ok", tests: "none" });
-}, 120_000);
+});
 
 test("a build that fails stops there, with its hint", async () => {
   const r = await checked(source.replace("dc.clear();", "dc.clear(); mPreses = 1;"));
   expect(statuses(r)).toEqual({ build: "FAIL" });
   expect(formatCheck(r, false)).toContain("your app has mPresses");
-}, 120_000);
+});
 
 test("a crash at launch and a failing test are both reported", async () => {
   const r = await checked(`${source.replace("dc.clear();", "dc.clear(); dc.setPenWidth(System.getTimer() * 0);")}\n(:test)\nfunction testNo(logger as Toybox.Test.Logger) as Lang.Boolean { return false; }\n`);
@@ -43,13 +43,13 @@ test("a crash at launch and a failing test are both reported", async () => {
   const text = formatCheck(r, false);
   expect(text).toContain("Invalid Value");
   expect(text).toContain("FAIL testNo: returned false");
-}, 120_000);
+});
 
 test("a failing test fails the check on its own, however it is annotated", async () => {
   const r = await checked(`${source}\n(:test, :slow)\nfunction testNo(logger as Toybox.Test.Logger) as Lang.Boolean { return false; }\n`);
   expect(r.ok).toBe(false);
   expect(statuses(r)).toEqual({ build: "ok", lint: "ok", run: "ok", tests: "FAIL" });
-}, 120_000);
+});
 
 test("tests the jungle leaves out don't count, and ones in a folder it names through a variable do", async () => {
   const jungle = join(app, "monkey.jungle"), was = readFileSync(jungle, "utf8");
@@ -64,7 +64,7 @@ test("tests the jungle leaves out don't count, and ones in a folder it names thr
     writeFileSync(jungle, was);
     rmSync(join(app, "specs"), { recursive: true });
   }
-}, 120_000);
+});
 
 test("--full searches the debug build and leaves it in place, and names what it couldn't compare", async () => {
   const single = mkdtempSync(join(tmpdir(), "mj-check-full-"));
@@ -85,10 +85,10 @@ test("--full searches the debug build and leaves it in place, and names what it 
   } finally {
     rmSync(single, { recursive: true, force: true });
   }
-}, 240_000);
+});
 
 test("the command takes a folder, and exits 1 for anything else", () => {
   const r = Bun.spawnSync(["bun", CLI, "check", join(app, "monkey.jungle")]);
   expect(r.exitCode).toBe(1);
   expect(r.stderr.toString()).toContain("takes the app's folder");
-}, 60_000);
+});

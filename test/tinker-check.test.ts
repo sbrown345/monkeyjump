@@ -76,7 +76,7 @@ export function parting(file: string, seed: number): string | null {
 const SENSING = /\b(heart|battery|activity|tilt|compass|place|altitude|pressure|weather|sun|history)\(/;
 
 describe("the pretend watch shows what mj shows", () => {
-  for (const { category, ids } of APPS) test(category, () => { expect(ids.filter((id) => !SENSING.test(readFileSync(join(FOLDER, category, `${id}.js`), "utf8"))).map((id, i) => { try { return parting(`${category}/${id}`, i + 1); } catch (e) { if (e instanceof Stop) return `${id}: ${e.message}`; throw e; } }).filter(Boolean)).toEqual([]); }, 120_000);
+  for (const { category, ids } of APPS) test(category, () => { expect(ids.filter((id) => !SENSING.test(readFileSync(join(FOLDER, category, `${id}.js`), "utf8"))).map((id, i) => { try { return parting(`${category}/${id}`, i + 1); } catch (e) { if (e instanceof Stop) return `${id}: ${e.message}`; throw e; } }).filter(Boolean)).toEqual([]); });
 });
 
 // What test/tinker.test.ts runs on the watch itself, against the same JavaScript.
@@ -282,5 +282,5 @@ test("It says another", () => { press("Next"); hear("round", 2); });`);
   test("none of the hundred apps breaks", () => {
     const broken = APPS.flatMap(({ category, ids }) => ids.map((id) => ({ id, wrong: mistakes(check(readFileSync(join(FOLDER, category, `${id}.js`), "utf8"), { effort: 600_000 })) }))).filter((a) => a.wrong);
     expect(broken).toEqual([]);
-  }, 120_000);
+  });
 });

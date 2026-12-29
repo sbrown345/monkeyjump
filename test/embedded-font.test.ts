@@ -38,7 +38,7 @@ test("the compiled brush font draws each glyph and advances over blank spaces", 
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
-}, 120_000);
+});
 
 const beforeReferences = readManifest(join(import.meta.dir, "../controller/manifest.xml"))!.products.find((id) => Number.parseInt(loadProfile(id).ciqVersion) < 4)!;
 
@@ -69,4 +69,4 @@ test.each([DEFAULT_DEVICE, beforeReferences])("MJ Link on the %s has its atlas's
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
-}, 120_000);
+});

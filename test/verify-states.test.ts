@@ -13,7 +13,7 @@ const ROOT = join(import.meta.dir, "..");
 const APPS = ["fixtures/verify", "fixtures/fullpool", "fixtures/processes", "fixtures/leaks", "demos/raycrawl", "demos/tictactoe"] as const satisfies readonly SharedApp[];
 const CODE_SIZE = 200_000;
 
-beforeAll(() => { for (const app of APPS) sharedPrg(app); }, 120_000);
+beforeAll(() => { for (const app of APPS) sharedPrg(app); });
 
 const targetOf = (app: SharedApp, spec: VerifySpec = {}, storage: Record<string, unknown> = {}): Target =>
   ({ prg: sharedPrg(app), opts: { deviceId: DEFAULT_DEVICE }, spec, setup: splitSteps(spec.setup ?? "wait 500ms"), saves: [{ file: "", storage: {} }, { file: "saved.json", storage }] });

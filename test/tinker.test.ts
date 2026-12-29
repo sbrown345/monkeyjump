@@ -166,7 +166,7 @@ describe("Tinker's own functions", () => {
       expect(watch.run(source, `wait ${ms + 2000}ms; press back; wait 1s`)).toEqual(["start 0", "done 1", "busy 2"]);
       expect(watch.run(source, "wait 10ms")[0]).toBe("start 1");
     }
-  }, 60_000);
+  });
 
   test("?. in parentheses leaves what follows them to run", () => {
     expect(onWatch().run("const a = null; let i = 0; console.log(a?.b.c ?? \"none\");\nconsole.log((a?.b).c);")).toEqual(["none", expect.stringMatching(/^line 2: /)]);
@@ -398,7 +398,7 @@ describe("Tinker's page and its watch together", () => {
       expect(page.desktop).toContain(id);
       expect(compile(page.mine[0]!.source, "App").program).toMatchObject({ id, name });
     }
-  }, 60_000);
+  });
 
   test("pasting an app with the longest name again gives it another name", async () => {
     const page = await Page.open(), source = 'app({ name: "Twenty four letters here" });';

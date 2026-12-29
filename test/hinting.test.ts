@@ -39,4 +39,4 @@ test.skipIf(!hasFonts)("every letter of every font Garmin installs can be drawn"
       const font = new Font({ file: join(FONTS, name), emPx });
       expect(() => letters.forEach((cp) => font.glyph(cp))).not.toThrow();
     }
-}, 60_000);
+});
