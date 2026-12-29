@@ -106,7 +106,7 @@ function checkPath(): Check {
 
 function checkSkill(): Check {
   const inProject = [".claude", ".agents"].map((dir) => join(process.cwd(), dir, "skills", "monkeyjump")).find(existsSync);
-  const dirs = [join(homedir(), ".claude", "skills"), join(homedir(), ".agents", "skills")];
+  const dirs = [join(homedir(), ".claude", "skills"), join(homedir(), ".agents", "skills"), join(homedir(), ".gemini", "config", "skills")];
   const want = join(ROOT, "skills", "monkeyjump");
   const links = dirs.map((dir) => ({ dir, link: join(dir, "monkeyjump"), target: realpath(join(dir, "monkeyjump")) }));
   const matched = links.filter((l) => l.target === want);
@@ -118,7 +118,7 @@ function checkSkill(): Check {
   }
   if (inProject) return ok("skill", `${inProject}, for this project only`);
   const fix = `mkdir -p ${dirs.map((d) => `"${d}"`).join(" ")} && ${links.map((l) => `ln -sfn "${want}" "${l.link}"`).join(" && ")}`;
-  return warn("skill", `no monkeyjump skill in ~/.claude/skills or ~/.agents/skills, so agents in other repos don't know mj`, fix);
+  return warn("skill", `no monkeyjump skill in ~/.claude/skills, ~/.agents/skills or ~/.gemini/config/skills, so agents in other repos don't know mj`, fix);
 }
 
 function checkGarminSimulator(): Check {

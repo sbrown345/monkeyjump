@@ -127,9 +127,10 @@ You need [Bun](https://bun.sh/), Java 21 and the [Connect IQ SDK](https://develo
 git clone https://github.com/sbrown345/monkeyjump.git
 cd monkeyjump
 bun install --frozen-lockfile && bun link
-mkdir -p ~/.claude/skills ~/.agents/skills
+mkdir -p ~/.claude/skills ~/.agents/skills ~/.gemini/config/skills
 ln -sfn "$PWD/skills/monkeyjump" ~/.claude/skills/monkeyjump
 ln -sfn "$PWD/skills/monkeyjump" ~/.agents/skills/monkeyjump
+ln -sfn "$PWD/skills/monkeyjump" ~/.gemini/config/skills/monkeyjump
 mj doctor
 ```
 
