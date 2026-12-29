@@ -57,7 +57,7 @@ For animation or a game loop, call `WatchUi.requestUpdate()` at the end of `onUp
 
 Script steps go in one string, separated by `;`: `wait 2s`, `press enter|up|down|back|light`, `hold up 1s`, `tap X Y`, `swipe left`, `select LABEL` (in `Menu2`, `CheckboxMenu`, `CustomMenu`, `ActionMenu`, or a `Confirmation`'s yes and no; `menu` lists its items), `frames N`, `until /regex/ 10s`, `shot out.png`, `perf`, `relaunch`, `message {"go": 1}` (from the phone's companion app, with `--phone`), `storage`, `sleep`, `wake`, `burnin 10m`, `timer start`, `call Module.fn args`, `expect view.mScore == 3`. A script with `expect` steps is a test (exit 1 when one fails).
 
-`mj record <app> out/x.png "<steps>" [--sheet out/sheet.png]` saves every frame as an animated PNG (and `--sheet` saves a contact sheet you can open directly as a single PNG; with `--peer`, watches render side by side). Use it for anything that moves.
+`mj record <app> out/x.png "<steps>" [--sheet out/sheet.png]` saves every frame as an animated PNG (and `--sheet` saves a contact sheet you can open directly as a single PNG; with `--peer`, watches render side by side). Use it for anything that moves. If you can open video yourself, record `out/x.mp4` instead: you get the movement and the sound together (it needs ffmpeg). If you can only open pictures, use `--sheet`.
 
 **Stay headless by default.** Use `mj run`, `shot`, `record` and `verify` for routine development and checks. Use `mj serve <app-dir>` when the user wants a live preview, wants to watch you drive the simulator, or wants to play or debug alongside you. A request for a screenshot or recording alone doesn't need a server.
 
