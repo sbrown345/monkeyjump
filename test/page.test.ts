@@ -33,6 +33,7 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
   beforeAll(async () => {
     const prg = sharedPrg("fixtures/pageinput"), save = (name: string, options: Omit<WebExportOptions, "title">) => exportWeb(new Session(prg, { logFile: false }).sim, join(dir, `${name}.html`), { title: "Page input", ...options });
     for (const [name, options] of Object.entries(PAGES)) await save(name, options);
+    await exportWeb(new Session(sharedPrg("fixtures/web"), { logFile: false }).sim, join(dir, "phone.html"), { title: "Phone", link: { routes: [] }, page: { webmcp: true } });
     const token = process.env.MJ_SERVE_TOKEN;
     process.env.MJ_SERVE_TOKEN = TOKEN;
     try { await save("serve", PAGES.debug); } finally { if (token === undefined) delete process.env.MJ_SERVE_TOKEN; else process.env.MJ_SERVE_TOKEN = token; }
@@ -135,6 +136,23 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.reload();
     await tab.until("the watch to lie flat", () => !!lies()?.startsWith(FLAT));
     expect(await tab.note()).toContain("Picked up");
+  });
+
+  test.concurrent("openWebPage opens a tab, or offers a button when the browser blocks it", async () => {
+    const opens = (allowed: boolean) => `window.opened = []; window.open = (url) => { window.opened.push(url); return ${allowed ? "{}" : "null"}; };`;
+    const opened = (tab: Tab) => tab.run<string[]>(`window.opened`);
+    for (const allowed of [true, false]) {
+      const tab = await browser.tab(`${server.url}phone.html`, opens(allowed));
+      await tab.hears("done");
+      await tab.key("keyDown", "Enter");
+      await tab.key("keyUp", "Enter");
+      await tab.until("the page to be asked for", async () => (await opened(tab)).length > 0);
+      expect((await opened(tab))[0]).toEndWith("/page?q=a%20b");
+      expect((await tab.note()).includes("wants to open")).toBe(!allowed);
+      if (allowed) continue;
+      await tab.click("#note button");
+      expect(await opened(tab)).toHaveLength(2);
+    }
   });
 
   test.concurrent("a key ends an agent's wait, and the watch plays on in real time", async () => {

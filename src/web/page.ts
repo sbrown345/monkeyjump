@@ -300,7 +300,11 @@ function opened(sim: Simulator, number: number) {
   };
   sim.onVibrate = (pattern) => { if (!deck.replaying && seats[number] === selected) navigator.vibrate?.(pattern); };
   sim.onTransmit = (json) => { if (!deck.replaying) companion?.receive(JSON.parse(json)); };
-  sim.onWeb = (record) => { if (!deck.replaying) link?.hear(record); };
+  sim.onWeb = (record) => {
+    if (deck.replaying) return;
+    link?.hear(record);
+    if (record.op === "openWebPage") openPage(record.url);
+  };
 }
 
 function swapped() {
@@ -822,6 +826,13 @@ function tell(text: string, ...offers: { label: string; run(): void }[]) {
   }
   note.hidden = !text;
   hideNoteAfter(NOTE_MS);
+}
+
+function openPage(url: string) {
+  if (!/^https?:\/\//i.test(url)) return tell(`The app wants to open ${url}, which isn't a web address.`);
+  const opened = window.open(url, "_blank");
+  if (opened) opened.opener = null;
+  else tell(`The app wants to open ${url}`, { label: "Open", run: () => { window.open(url, "_blank", "noopener"); } });
 }
 
 function hideNoteAfter(ms: number) {
