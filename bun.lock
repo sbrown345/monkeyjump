@@ -17,6 +17,7 @@
       },
       "devDependencies": {
         "@fontsource/fredoka": "5.3.1",
+        "@garmin/fitsdk": "21.223.0",
         "bun-types": "^1.4.4",
         "typescript": "^7.0.2",
       },
@@ -24,6 +25,8 @@
   },
   "packages": {
     "@fontsource/fredoka": ["@fontsource/fredoka@5.3.1", "", {}, "sha512-SlxQ/5ycMIup/ydXYrXJylo2b1Mw9h4efFKtbJQc2HsKtJDz0229qr5wY7McOiwIxpY5xJKBk6y+sLyOAf1E+g=="],
+
+    "@garmin/fitsdk": ["@garmin/fitsdk@21.223.0", "", {}, "sha512-grEZUwmCiYcX1lveahM/krj8hdvg0/JSa5cqHDZuiEGt4sqFj0t+2Ffafk8ulP9fBqdwq8u471aNE07YNrOwtA=="],
 
     "@noble/ciphers": ["@noble/ciphers@2.5.0", "", {}, "sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww=="],
 

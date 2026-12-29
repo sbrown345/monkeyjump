@@ -820,6 +820,16 @@ async function main() {
       const peerArgs = typeof flags.peer === "string" ? flags.peer.split(",").filter(Boolean) : [];
       const peers = peerArgs.map((p) => s.addPeer(resolve(p) === resolve(pos[0]!) ? prgPath : Session.resolvePrg(p)));
       const log = simulationLog(!!flags.full || !!flags["wall-clock"]);
+      const activities: string[] = [];
+      [s, ...peers].forEach(({ sim }, i) => {
+        sim.onActivitySaved = ({ name, bytes }) => {
+          const path = resolve("out/activities", i ? name.replace(/\.fit$/, `-watch${i + 1}.fit`) : name);
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, bytes);
+          activities.push(path);
+          if (!json) log.print(`saved the activity to ${path}`);
+        };
+      });
       if (!json && !flags.quiet) {
         const ts = (ms: number) => ((s.totalWatchMs() - s.sim.nowMs()) + ms).toFixed(1).padStart(8);
         peers.forEach((p, i) => (p.sim.onPrint = (l) => log.print(`[${l.ms.toFixed(1).padStart(8)} ms] ${i + 2}: ${l.text}`)));
@@ -916,6 +926,7 @@ async function main() {
               steps: results.filter((r) => r.output !== null),
               shots: s.shots,
               ...(peers.length ? { peers: peers.map((p, i) => ({ watch: i + 2, status: p.status(), crash: p.sim.crash, log: p.sim.log, warnings: p.sim.warnings, shots: p.shots, ...(p.sim.sys.crashes.length ? { processCrashes: p.sim.sys.crashes } : {}) })) } : {}),
+              ...(activities.length ? { activities } : {}),
               ...(s.sim.webLog.length ? { web: s.sim.webLog } : {}),
               ...(s.sim.notes.length ? { notes: s.sim.notes } : {}),
               ...(processReport(s.sim) ? { process: processReport(s.sim) } : {}),

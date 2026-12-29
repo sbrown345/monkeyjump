@@ -4,7 +4,7 @@ import { CannotSwap } from "../sim/swap.ts";
 import type { NotificationLaunch } from "../toybox/background.ts";
 import { agentTools, offerTools } from "./agent.ts";
 import { boldParts } from "./bold.ts";
-import { Clip, homeScreenIcon, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
+import { Clip, download, homeScreenIcon, LONGEST_CLIP_S, type Look, takePicture } from "./capture.ts";
 import { openAppTabs } from "./debug/app-tabs.ts";
 import { CompanionPanel, readCompanion } from "./companion-panel.ts";
 import { DebugPanel } from "./debug/debugger.ts";
@@ -304,6 +304,11 @@ function opened(sim: Simulator, number: number) {
     if (deck.replaying) return;
     link?.hear(record);
     if (record.op === "openWebPage") openPage(record.url);
+  };
+  sim.onActivitySaved = ({ name, bytes }) => {
+    if (deck.replaying) return;
+    download(new File([Uint8Array.from(bytes)], name, { type: "application/vnd.ant.fit" }));
+    tell(`The app saved an activity: ${name}`);
   };
 }
 

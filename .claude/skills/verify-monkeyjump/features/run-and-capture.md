@@ -55,6 +55,10 @@ Preconditions: `bun src/cli.ts build fixtures/basic` and `bun src/cli.ts build d
 - **JSON.** Run `bun src/cli.ts run fixtures/basic --json "wait 1s; press enter; wait 300ms"`. `status.crashed` is null, `status.views` is `["BasicView"]` and `log[]` holds `{ms, text}` entries.
 - **Proof.** Open each PNG yourself, and keep the command and the summary line with it. An image viewer shows an APNG's first frame only, so check a later moment with a `shot` that ends at the same point in the script, as the two shots above do.
 
+## Recorded activity
+
+Run `bun src/cli.ts run fixtures/recording "wait 12s"`. It prints `saved the activity to …/out/activities/2026-11-17-10-00-00-jumping.fit`, three laps and the timer events. `bun src/cli.ts diff fixtures/recording/bin/Rec.prg --secs 15` says `identical`. `test/activity-file.test.ts` reads the file with Garmin's FIT SDK.
+
 ## Gotchas
 
 - By default a directory runs the newest PRG in its `bin/`. A `warning [stale]` means mj still ran the old build. Rebuild or pass `--build`.

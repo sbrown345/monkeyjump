@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { Decoder, Stream } from "@garmin/fitsdk";
 import { readFileSync, rmSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -34,6 +35,7 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     const prg = sharedPrg("fixtures/pageinput"), save = (name: string, options: Omit<WebExportOptions, "title">) => exportWeb(new Session(prg, { logFile: false }).sim, join(dir, `${name}.html`), { title: "Page input", ...options });
     for (const [name, options] of Object.entries(PAGES)) await save(name, options);
     await exportWeb(new Session(sharedPrg("fixtures/web"), { logFile: false }).sim, join(dir, "phone.html"), { title: "Phone", link: { routes: [] }, page: { webmcp: true } });
+    await exportWeb(new Session(sharedPrg("fixtures/recording"), { logFile: false }).sim, join(dir, "recording.html"), { title: "Recording", page: { webmcp: true } });
     const token = process.env.MJ_SERVE_TOKEN;
     process.env.MJ_SERVE_TOKEN = TOKEN;
     try { await save("serve", PAGES.debug); } finally { if (token === undefined) delete process.env.MJ_SERVE_TOKEN; else process.env.MJ_SERVE_TOKEN = token; }
@@ -153,6 +155,16 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
       await tab.click("#note button");
       expect(await opened(tab)).toHaveLength(2);
     }
+  });
+
+  test.concurrent("a saved activity downloads as a FIT file, once", async () => {
+    const tab = await browser.tab(`${server.url}recording.html`, `window.saved = []; URL.createObjectURL = (file) => { window.saved.push(new Response(file).arrayBuffer().then((bytes) => ({ name: file.name, bytes: [...new Uint8Array(bytes)] }))); return "blob:kept"; }; HTMLAnchorElement.prototype.click = () => {};`);
+    await tab.hears("save true");
+    const [file, ...more] = await tab.run<{ name: string; bytes: number[] }[]>(`Promise.all(window.saved)`);
+    expect(more).toEqual([]);
+    expect(file!.name).toMatch(/^\d{4}(-\d\d){5}-jumping\.fit$/);
+    expect(await tab.note()).toContain(file!.name);
+    expect(new Decoder(Stream.fromByteArray(file!.bytes)).checkIntegrity()).toBe(true);
   });
 
   test.concurrent("a key ends an agent's wait, and the watch plays on in real time", async () => {

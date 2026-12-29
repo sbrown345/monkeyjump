@@ -1,0 +1,13 @@
+lap before start false
+start true
+event 0 at 0
+lap true
+event 4 at 3 0.000000 0.000000 0.000000 moment 3 3
+stop true
+lap while stopped true
+event 1 at 5
+event 4 at 5 0.000000 0.000000 0.000000 moment 2 2
+start again true
+event 0 at 7
+stop true
+save true

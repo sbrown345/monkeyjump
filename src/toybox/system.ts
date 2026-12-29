@@ -639,7 +639,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     getActivityInfo: (vm) => {
       sim.charge("Sensor.getInfo.noAccel", sim.cost("Sensor.getInfo.noAccel"));
       const values: Record<string, Value> = {};
-      const act = sim.activity;
+      const act = sim.recording && !sim.recording.byWatch ? sim.advanceActivity() : sim.activity;
       const timerState = act.state === "running" ? 3 : act.state === "paused" ? 2 : act.timerMs > 0 ? 1 : 0;
       const avgSpeed = act.timerMs > 0 ? act.distanceM / (act.timerMs / 1000) : 0;
       values.currentHeading = F(sim.heading);
@@ -648,6 +648,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
       values.elapsedTime = Math.floor(act.used ? act.elapsedMs : sim.nowMs());
       values.timerTime = Math.floor(act.timerMs);
       values.timerState = timerState;
+      values.startTime = act.startS === null ? null : makeMoment(vm, Math.floor(act.startS));
       values.elapsedDistance = F(act.distanceM);
       values.currentSpeed = F(sim.watch.speed);
       values.averageSpeed = F(avgSpeed);

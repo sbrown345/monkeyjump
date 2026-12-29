@@ -115,7 +115,7 @@ Run options
                       web requests reach the network over it (with --web, the file first)
   --allow-http        let plain http:// through (Garmin's simulator and the phone want https)
   --mic voice.wav     Audio.Capture records this file (any rate, mono or stereo); silence without it
-  --activity run.gpx  feed a CSV or GPX run into Activity.Info and a data field's 1 Hz compute()
+  --activity run.gpx  feed a CSV or GPX run into Activity.Info, a data field's 1 Hz compute() and a recorded activity
   --ble strap.json    simulate a BluetoothLowEnergy peripheral (and optional Sensor heartBeatIntervals)
   --wall-clock        hold watch time to the wall clock, and stream all logs for live servers
   --state 'time=2026-03-29T00:59;location=51.5,-0.12;battery=12'
@@ -1024,7 +1024,8 @@ Separate steps with a semicolon or newline.
                                   the companion phone app sends this JSON (needs --phone or --web)
   sleep | wake | burnin 10m       watch-face sleep/wake transitions and Garmin's always-on rule for AMOLED (<10% luminance)
   timer start|pause|resume|stop|lap|reset
-                                  drive a data field's activity timer and callbacks
+                                  drive a data field's activity timer and callbacks;
+                                  reset saves the activity as a FIT file
   expect PATH OP V | expect [no] [log|storage|notification|complication|warning] /regex/
                                   stop the run (exit 1) unless it holds: expect view.mScore == 3
 

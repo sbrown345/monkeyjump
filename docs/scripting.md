@@ -23,7 +23,8 @@ message app.json | message {"do": "list"}
                                 the companion phone app sends this JSON (needs --phone or --web)
 sleep | wake | burnin 10m       watch-face sleep/wake transitions and Garmin's always-on rule for AMOLED (<10% luminance)
 timer start|pause|resume|stop|lap|reset
-                                drive a data field's activity timer and callbacks
+                                drive a data field's activity timer and callbacks;
+                                reset saves the activity as a FIT file
 expect PATH OP V | expect [no] [log|storage|notification|complication|warning] /regex/
                                 stop the run (exit 1) unless it holds: expect view.mScore == 3
 ```
@@ -86,6 +87,21 @@ Crashes print in Garmin's format (`Error:`, `Details:`, `Stack:` with file:line)
 | `watchFace.styleId`, `watchFace.accentColor`, `watchFace.complicationColor`, `watchFace.complication.N` | a style id, a colour (`0xFF0000`) or a complication id, checked against the PRG's watch face table | `WatchFaceConfig.getSettings`; the watch face's delegate gets `onWatchFaceConfigEdited` |
 
 A complication that a watch face subscribed to calls its change callback when a `state` step changes its value. A watch face shows a change at its next redraw: within a second while awake, within a minute after `sleep`. Follow a change with `wait 1s`, or `suspend 1s`, before a `shot`.
+
+## Recorded activities
+
+When an app saves an `ActivityRecording` session, `mj run` writes the FIT file to `out/activities/`, named by the watch's time and the session's name, and prints the path. `--json` lists the paths in `activities`. A page from `mj web` or `mj serve` downloads the file. FIT is the format Garmin Connect, Strava and most training tools open.
+
+```sh
+mj run app --activity run.gpx "wait 1s; press enter; wait 5m; press enter; wait 1s"
+```
+
+- **What is in it.** A record each second while the timer runs: distance, speed, altitude and heart rate, plus the position when `gps` is on, and cadence and power when `--activity` gives them. Then a lap for each `Session.addLap` and one for the rest, and the totals. The numbers come from `state` and `--activity`.
+- **The app's own fields.** What `FitContributor.Field.setData` last set goes into each record, lap or the session, by the field's `:mesgType`. A number that is too big for the field's type wraps and a fraction is cut off, as in Garmin's simulator.
+- **Around a data field**, the watch records the activity, not the app. `timer reset` ends that activity and saves it, with the fields the app made with `createField`.
+- **Laps and timer events.** `Session.setTimerEventListener` gets start, stop and lap events. `fixtures/recording` prints the same lines in mj and in Garmin's simulator (SDK 9.3.0).
+- **What leaves no file.** `discard()`, or `save()` on a session that never started. An app that closes with an unsaved session leaves none either, and mj warns. Garmin's simulator leaves a file there that can't be read. Nobody has checked what a watch does.
+- **What is missing.** Raw samples from a `:sensorLogger`, laps from `:autoLap`, calories, ascent, and anything else mj doesn't measure. The file names its maker as `development`, not Garmin.
 
 ## Background services, glances and notifications
 

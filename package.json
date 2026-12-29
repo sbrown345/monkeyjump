@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "@fontsource/fredoka": "5.3.1",
+    "@garmin/fitsdk": "21.223.0",
     "bun-types": "^1.4.4",
     "typescript": "^7.0.2"
   },

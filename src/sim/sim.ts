@@ -50,8 +50,9 @@ import type { FrameTrace } from "./frame-trace.ts";
 import type { Overdraw } from "./overdraw.ts";
 import { frameTimesMs, type PerfTrace, type UpdateCause } from "./perf-trace.ts";
 import type { MotionSample } from "./motion-file.ts";
+import { activityFileName, addRecord, encodeRecording, endLap, type Lap, newRecording, type Recording, type SavedActivity, timerChanged, timesOf } from "./activity-recording.ts";
 import { type ActivitySample, defaultActivity, loadActivityFile, sampleAt, type ActivityState } from "./activity.ts";
-import { defaultWatch, setWatch } from "./watch.ts";
+import { defaultWatch, setWatch, zoneOffsetS } from "./watch.ts";
 import { ASSUMED_PREFIX, resolveAssumptions, type AssumedFn, type Assumption } from "./assume.ts";
 import { fireTemporal, newAppSystem, SERVICE_LIMIT_US, type AppSystem, type NotificationMessage, type Process } from "./processes.ts";
 
@@ -267,6 +268,7 @@ export class Simulator implements SimHost {
   randomSalt = String(EPOCH0);
   watch = defaultWatch();
   activity: ActivityState = defaultActivity();
+  recording: Recording | null = null;
   sleeping = false;
   bleHeartBeatIntervals: number[] | null = null;
   private faceTick = 0;
@@ -309,6 +311,7 @@ export class Simulator implements SimHost {
   private buffersAtMost = 0; // pool bytes of every buffer the app has or can get back: only a new buffer raises it
   onPrint?: (l: LogLine) => void;
   onVibrate?: (onOffMs: number[]) => void;
+  onActivitySaved?: (activity: SavedActivity) => void;
   // Called after each frame is drawn (mj record captures the screen here).
   onFrame?: (startUs: number, endUs: number) => void;
   frameTrace?: FrameTrace;
@@ -395,6 +398,7 @@ export class Simulator implements SimHost {
     this.vm.hooks.println = (s) => this.print(s);
     this.defineEvent("watchface tick", ({ tick }: { tick: number }) => this.watchFaceTick(tick));
     this.defineEvent("datafield tick", () => this.dataFieldTick());
+    this.defineEvent("activity record", () => this.recordActivity());
     this.defineEvent("temporal event", ({ registration, at }: { registration: number; at: number }) => {
       if (this.sys.registration === registration && this.sys.nextTemporalS === at) fireTemporal(this);
     });
@@ -1066,6 +1070,7 @@ export class Simulator implements SimHost {
       const top = this.views[this.views.length - 1]?.view;
       if (top && this.isDataField(top)) {
         if (this.activity.samples?.length) {
+          this.startFieldActivity(this.activity.samples);
           this.applyActivityAt(0);
           this.callback("onTimerStart", () => this.invoke(top, "onTimerStart", []));
         }
@@ -1114,6 +1119,7 @@ export class Simulator implements SimHost {
     while (this.activity.sampleIdx + 1 < samples.length && samples[this.activity.sampleIdx + 1]!.t <= tSec) {
       this.activity.sampleIdx++;
       if (samples[this.activity.sampleIdx]!.lap && this.shown && this.isDataField(this.shown)) {
+        this.recordLap();
         this.callback("onTimerLap", () => this.invoke(this.shown!, "onTimerLap", []));
       }
     }
@@ -1159,10 +1165,9 @@ export class Simulator implements SimHost {
     this.armDataFieldTick();
   }
 
-  private advanceActivity() {
-    const dtUs = Math.max(0, this.clock - this.activity.lastTickUs);
-    this.activity.lastTickUs = this.clock;
-    const dtMs = dtUs / 1000;
+  advanceActivity(): ActivityState {
+    const nowUs = this.now(), dtMs = Math.max(0, nowUs - this.activity.lastTickUs) / 1000;
+    this.activity.lastTickUs = nowUs;
     if (this.activity.state === "running") {
       this.activity.timerMs += dtMs;
       this.activity.elapsedMs += dtMs;
@@ -1171,40 +1176,97 @@ export class Simulator implements SimHost {
     } else if (this.activity.state === "paused") {
       this.activity.elapsedMs += dtMs;
     }
+    return this.activity;
   }
 
   playActivity(samples: ActivitySample[]) {
-    this.activity = { ...defaultActivity(samples), lastTickUs: this.clock };
-    if (samples.length && this.shown) this.activityTimer("start");
+    const started = samples.length > 0 && this.shown;
+    this.startFieldActivity(samples, !!started);
+    if (started) this.callTimer("onTimerStart");
   }
 
+  beginActivity(samples = this.activity.samples) {
+    this.activity = { ...defaultActivity(samples), state: "stopped", lastTickUs: this.now() };
+  }
+
+  private startFieldActivity(samples: ActivitySample[], start = true) {
+    this.endRecording(false);
+    this.beginActivity(samples);
+    this.fieldRecording();
+    if (start) this.changeTimer("start");
+  }
+
+  private nowS(): number { return this.epochS + this.now() / 1e6; }
+
+  changeTimer(action: "start" | "pause" | "resume" | "stop" | "reset") {
+    if (action === "reset") return this.endRecording(true);
+    const act = this.advanceActivity(), running = action === "start" || action === "resume", wasRunning = act.state === "running";
+    act.used = true;
+    act.state = running ? "running" : action === "pause" ? "paused" : "stopped";
+    if (!this.recording || running === wasRunning) return;
+    // Time stopped counts as elapsed once the timer starts again (Garmin's simulator, SDK 9.3.0).
+    if (running && this.recording.stoppedS !== null) act.elapsedMs += (this.nowS() - this.recording.stoppedS) * 1000;
+    timerChanged(this.recording, this.nowS(), running, action === "stop");
+    act.startS = this.recording.startS;
+    this.events = this.events.filter((e) => e.kind !== "activity record");
+    if (running) this.recordActivity();
+  }
+
+  private recordActivity() {
+    if (!this.recording) return;
+    const { distanceM, cadence, power } = this.advanceActivity(), { speed, altitude, heartRate, gps, location } = this.watch;
+    addRecord(this.recording, this.nowS(), { distanceM, cadence, power, speed, altitude, heartRate, place: gps ? [...location] : null });
+    this.scheduleKind("activity record", this.now() + 1e6, "activity record", {});
+  }
+
+  recordLap(): Lap | null {
+    const act = this.activity;
+    if (!this.recording || (act.state !== "running" && act.timerMs - this.recording.lapFrom.timerMs < 1)) return null;
+    return endLap(this.recording, this.nowS(), timesOf(act), act.state === "running", true);
+  }
+
+  endRecording(save: boolean) {
+    const act = this.advanceActivity(), { recording } = this, atS = this.nowS();
+    this.events = this.events.filter((e) => e.kind !== "activity record");
+    this.beginActivity();
+    this.activity.used = act.used;
+    this.recording = null;
+    if (!recording) return;
+    recording.ended = true;
+    if (recording.byWatch) this.fieldRecording().fields = recording.fields;
+    if (!save || recording.startS === null) return;
+    if (act.state === "running") timerChanged(recording, atS, false, true);
+    endLap(recording, atS, timesOf(act), false, false);
+    const utcOffsetS = zoneOffsetS(this.watch.timezone, atS);
+    this.onActivitySaved?.({
+      name: activityFileName(recording, utcOffsetS),
+      bytes: encodeRecording(recording, { atS, now: timesOf(act), appId: this.prg.entryPoints[0]!.uuid, utcOffsetS }),
+    });
+  }
+
+  // The activity the watch itself records around a data field.
+  fieldRecording(): Recording { return (this.recording ??= { ...newRecording("Activity"), byWatch: true }); }
+
   activityTimer(action: "start" | "pause" | "resume" | "stop" | "lap" | "reset") {
-    const top = this.shown ?? this.views[this.views.length - 1]?.view;
-    this.advanceActivity();
-    this.activity.used = true;
-    const cbMap: Record<typeof action, string> = {
-      start: "onTimerStart",
-      pause: "onTimerPause",
-      resume: "onTimerResume",
-      stop: "onTimerStop",
-      lap: "onTimerLap",
-      reset: "onTimerReset",
-    };
-    if (action === "start" || action === "resume") this.activity.state = "running";
-    else if (action === "pause") this.activity.state = "paused";
-    else if (action === "stop") this.activity.state = "stopped";
-    else if (action === "reset") {
-      this.activity.state = "stopped";
-      this.activity.timerMs = 0;
-      this.activity.elapsedMs = 0;
-      this.activity.distanceM = 0;
-      this.activity.sampleIdx = 0;
+    if (action === "lap") {
+      this.advanceActivity();
+      this.recordLap();
+    } else {
+      const top = this.topView();
+      if (top && this.isDataField(top)) this.fieldRecording();
+      this.changeTimer(action);
     }
-    if (top) {
-      this.callback(cbMap[action], () => this.invoke(top, cbMap[action], []));
-      if (this.isDataField(top)) this.runDataFieldCompute(top);
-      this.requestUpdate("timer");
-    }
+    this.callTimer(`onTimer${action[0]!.toUpperCase()}${action.slice(1)}`);
+  }
+
+  private topView(): MObj | undefined { return this.shown ?? this.views[this.views.length - 1]?.view; }
+
+  private callTimer(name: string) {
+    const top = this.topView();
+    if (!top) return;
+    this.callback(name, () => this.invoke(top, name, []));
+    if (this.isDataField(top)) this.runDataFieldCompute(top);
+    this.requestUpdate("timer");
   }
 
   // The SDK's api.mir marks what a background process doesn't get (`disableBackground`): Toybox.Timer,
@@ -1533,6 +1595,7 @@ export class Simulator implements SimHost {
     else this.hideShown();
     this.exiting = false;
     if (this.app) this.callback("onStop", () => this.invoke(this.app!, "onStop", [null]));
+    if (this.recording && this.recording.startS !== null && !this.recording.byWatch) this.warn("recording", "the app closed without saving or discarding the activity it was recording, so there is no file. Garmin's simulator leaves one that can't be read. Call save() or discard() in onStop");
     this.exited = true;
     this.saveStorage();
   }
@@ -2139,6 +2202,7 @@ export class Simulator implements SimHost {
     for (const c of vm.classByOffset.values()) for (const [k, v] of c.variables()) yield [v, `${c.name}.${vm.symName(k)}`];
     yield [this.service, "service"];
     yield [this.notificationCallback, "notifications"];
+    yield [this.recording?.listener ?? null, "the activity timer"];
     for (const t of this.timers) {
       yield [t.obj, "timers"];
       yield [t.cb, "timers"];

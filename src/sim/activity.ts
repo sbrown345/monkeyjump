@@ -26,6 +26,7 @@ export interface ActivityState {
   samples: ActivitySample[] | null;
   sampleIdx: number;
   lastTickUs: number;
+  startS: number | null;
 }
 
 export function defaultActivity(samples: ActivitySample[] | null = null): ActivityState {
@@ -40,6 +41,7 @@ export function defaultActivity(samples: ActivitySample[] | null = null): Activi
     samples,
     sampleIdx: 0,
     lastTickUs: 0,
+    startS: null,
   };
 }
 

@@ -142,7 +142,7 @@ The test suite checks every line (356 in December 2026).
   - `WatchUi.ViewLoop`, and `Picker` drawing itself when the app doesn't (title, one column per pattern entry, arrows round the focused one)
   - `WatchUi.Confirmation`, drawn as its message with Yes and No. Their places follow Garmin's device files; the look isn't compared with a watch.
   - `Application.WatchFaceConfig` from the PRG's watch face table, with Garmin's checks and messages; a run can edit the settings ([watch state](scripting.md#watch-state))
-  - `ActivityRecording` sessions and `SensorLogging`, which keep no FIT file (warned); `DataField.createField` and `getBackgroundColor` (black)
+  - `ActivityRecording` sessions, laps, timer events and fields, whose [FIT file](scripting.md#recorded-activities) follows the one Garmin's simulator writes; `SensorLogging`, which only counts samples (warned); `DataField.createField` and `getBackgroundColor` (black)
   - ANT channels between the watches of one run ([two watches over ANT](scripting.md#two-watches-over-ant)). GenericChannelBurst, MO2Display and MoxyField start, but hear no sensor.
 
 **The author's own projects (backup, 71 projects).** 36 build and 25 run without a crash. The rest are build problems in the projects themselves:
