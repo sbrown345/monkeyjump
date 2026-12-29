@@ -54,7 +54,7 @@ import { activityFileName, addRecord, encodeRecording, endLap, type Lap, newReco
 import { type ActivitySample, defaultActivity, loadActivityFile, sampleAt, type ActivityState } from "./activity.ts";
 import { defaultWatch, setWatch, zoneOffsetS } from "./watch.ts";
 import { ASSUMED_PREFIX, resolveAssumptions, type AssumedFn, type Assumption } from "./assume.ts";
-import { fireByClock, newAppSystem, nextByClock, runDue, runSync, SERVICE_EVENTS, SERVICE_LIMIT_US, serviceEvent, type AppSystem, type BackgroundRun, type NotificationMessage, type Process, type ServiceEvent, type SyncState } from "./processes.ts";
+import { fireByClock, GOALS, newAppSystem, nextByClock, runDue, runSync, SERVICE_EVENTS, SERVICE_LIMIT_US, serviceEvent, type AppSystem, type BackgroundRun, type NotificationMessage, type Process, type ServiceEvent, type SyncState } from "./processes.ts";
 
 // Advisory threshold for spotting allocation loops, independent of the device profile.
 const RENDER_ARRAY_WARNING_COUNT = 24;
@@ -1127,6 +1127,7 @@ export class Simulator implements SimHost {
 
   private serviceArguments(event: ServiceEvent): Value[] {
     if (event.name === "message") return [this.phoneAppMessage(event.json)];
+    if (event.name === "goal") return [GOALS[event.goal]];
     if (event.name !== "activity") return [];
     const about = new MDict();
     for (const [key, value] of [["sport", event.sport], ["subSport", event.subSport]] as const) {

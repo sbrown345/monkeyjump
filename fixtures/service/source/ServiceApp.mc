@@ -22,6 +22,8 @@ class ServiceApp extends Application.AppBase {
             Background.registerForWakeEvent();
             Background.registerForActivityCompletedEvent();
             Background.registerForPhoneAppMessageEvent();
+            Background.registerForGoalEvent(Application.GOAL_TYPE_STEPS);
+            Background.registerForGoalEvent(Application.GOAL_TYPE_ACTIVE_MINUTES);
         }
         Communications.registerForPhoneAppMessages(method(:onMessage));
         return [new ServiceView(), new ServiceKeys()];
@@ -67,6 +69,7 @@ class Service extends System.ServiceDelegate {
     function onSleepTime() as Void { done("sleep"); }
     function onWakeTime() as Void { done("wake"); }
     function onActivityCompleted(activity as {:sport as Activity.Sport, :subSport as Activity.SubSport}) as Void { done("activity " + activity[:sport] + " " + activity[:subSport]); }
+    function onGoalReached(goal as Application.GoalType) as Void { done("goal " + goal); }
     function onPhoneAppMessage(msg as Communications.PhoneAppMessage) as Void { done("message " + msg.data); }
 
     function done(what as String) as Void {

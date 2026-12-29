@@ -1032,8 +1032,9 @@ Separate steps with a semicolon or newline.
 the app's other processes (each loads only the code marked for it, in its own memory limit):
   background [EVENT]              run the background service now, until Background.exit or 30 s.
                                   EVENT: temporal (the default), steps, sleep, wake,
-                                  activity [SPORT [SUBSPORT]] or message {"do": "list"}. Events the
-                                  app registered for also start it by themselves, open or closed
+                                  activity [SPORT [SUBSPORT]], goal steps|floors|minutes or
+                                  message {"do": "list"}. Events the app registered for also start
+                                  it by themselves, open or closed
   glance [out.png] [1s]           run the glance for that long and save what it drew
   close | open [1s]               leave the app (onHide, onStop) and stay out; launch it again
   sync stop [1s]                  the user cancels the app's next sync (Communications.startSync)

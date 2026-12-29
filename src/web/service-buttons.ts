@@ -3,11 +3,12 @@ import type { AppFacts } from "./app-facts.ts";
 import { button, h } from "./debug/dom.ts";
 
 const HAPPENED = {
-  steps: ["1,000 steps walked", { name: "steps" }],
-  sleep: ["Bedtime", { name: "sleep" }],
-  wake: ["Time to get up", { name: "wake" }],
-  activity: ["Activity finished", { name: "activity", sport: 0, subSport: 0 }],
-} as const satisfies Record<string, [string, ServiceEvent]>;
+  steps: { "1,000 steps walked": { name: "steps" } },
+  sleep: { "Bedtime": { name: "sleep" } },
+  wake: { "Time to get up": { name: "wake" } },
+  activity: { "Activity finished": { name: "activity", sport: 0, subSport: 0 } },
+  goal: { "Step goal reached": { name: "goal", goal: "steps" }, "Floors goal reached": { name: "goal", goal: "floors" }, "Active minutes goal reached": { name: "goal", goal: "minutes" } },
+} as const satisfies Record<string, Record<string, ServiceEvent>>;
 
 export interface ServiceActs { start(event: ServiceEvent): void; send(message: unknown): void }
 
@@ -21,7 +22,7 @@ export function serviceButtons({ events, phoneMessages }: Pick<AppFacts, "events
       problem.hidden = false;
     }
   };
-  const happened = events.flatMap((name) => (name === "message" ? [] : [button(HAPPENED[name][0], trying(() => start(HAPPENED[name][1])))]));
+  const happened = events.flatMap((name) => (name === "message" ? [] : Object.entries(HAPPENED[name]).map(([label, event]) => button(label, trying(() => start(event))))));
   if (!happened.length && !phoneMessages) return null;
   return h("section", {}, h("h3", { textContent: "What happens to the watch" }),
     happened.length > 0 && h("p", { textContent: "Each one starts the app's background service, with the app open or closed." }),

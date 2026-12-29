@@ -175,6 +175,8 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await press("1,000 steps walked");
     await tab.hears("data steps");
     expect(await tab.note()).toBe('The background service ran onSteps() and handed the app "steps"');
+    await press("Step goal reached");
+    await tab.hears("data goal 0");
     await send('{"n": 1}');
     await tab.hears("message {n=>1}");
     await send("{");

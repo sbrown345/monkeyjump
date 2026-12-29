@@ -15,13 +15,18 @@ export const SERVICE_EVENTS = {
   wake: { calls: "onWakeTime", named: "WakeEvent" },
   activity: { calls: "onActivityCompleted", named: "ActivityCompletedEvent" },
   message: { calls: "onPhoneAppMessage", named: "PhoneAppMessageEvent" },
+  goal: { calls: "onGoalReached", named: "GoalEvent" },
 } as const;
+// Application.GOAL_TYPE_*.
+export const GOALS = { steps: 0, floors: 1, minutes: 2 } as const;
+export type Goal = keyof typeof GOALS;
 export type ServiceEventName = keyof typeof SERVICE_EVENTS;
 export type ServiceEvent =
   | { name: "temporal" }
   | { name: "steps" | "sleep" | "wake" }
   | { name: "activity"; sport: number; subSport: number }
-  | { name: "message"; json: string };
+  | { name: "message"; json: string }
+  | { name: "goal"; goal: Goal };
 
 export interface NotificationRec {
   ms: number;
@@ -81,7 +86,8 @@ export interface AppSystem {
   lastTemporalS: number | null;
   registration: number;
   // Registered events besides the temporal one.
-  registered: Exclude<ServiceEventName, "temporal">[];
+  registered: Exclude<ServiceEventName, "temporal" | "goal">[];
+  goals: Goal[];
   // Events that have happened and whose service hasn't run yet.
   due: ServiceEvent[];
   // Messages from the phone app, as JSON, that nothing in the app has asked for yet.
@@ -102,7 +108,7 @@ export interface AppSystem {
 }
 
 export function newAppSystem(): AppSystem {
-  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, registered: [], due: [], phoneMessages: [], pendingData: null, notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], syncs: [], stopSyncAfterMs: null, crashes: [], momentFreeSinceStart: false };
+  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, registered: [], goals: [], due: [], phoneMessages: [], pendingData: null, notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], syncs: [], stopSyncAfterMs: null, crashes: [], momentFreeSinceStart: false };
 }
 
 // valueToJson's dictionaries as plain objects, for a report.
@@ -168,16 +174,20 @@ export function runBackground(parent: Simulator, event: ServiceEvent = { name: "
   return run;
 }
 
+function askedFor({ sys }: Simulator, event: Exclude<ServiceEvent, { name: "temporal" }>): boolean {
+  return event.name === "goal" ? sys.goals.includes(event.goal) : sys.registered.includes(event.name);
+}
+
 // Something a script or the player makes happen, whether the app asked for it or not.
 export function startService(sim: Simulator, event: ServiceEvent): BackgroundRun {
   if (event.name === "temporal") sim.sys.lastTemporalS = sim.timeS();
-  else if (!sim.sys.registered.includes(event.name)) sim.warn("background", `the app hasn't called Background.registerFor${SERVICE_EVENTS[event.name].named}(), so a watch wouldn't start its service for this`);
+  else if (!askedFor(sim, event)) sim.warn("background", `the app hasn't called Background.registerFor${SERVICE_EVENTS[event.name].named}(${event.name === "goal" ? `Application.GOAL_TYPE_…) for ${event.goal}` : ")"}, so a watch wouldn't start its service for this`);
   return runBackground(sim, event);
 }
 
 // Something that happened on the watch. Only an app that registered for it hears.
 export function serviceEvent(sim: Simulator, event: Exclude<ServiceEvent, { name: "temporal" }>) {
-  if (sim.process !== "app" || !sim.sys.registered.includes(event.name)) return;
+  if (sim.process !== "app" || !askedFor(sim, event)) return;
   sim.sys.due.push(event);
   if (sim.exited) runDue(sim);
   else sim.scheduleKind("service event", sim.now(), "service event", {});

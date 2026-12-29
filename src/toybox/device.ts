@@ -10,6 +10,7 @@ import { type PastActivity, watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { makeMoment } from "./system.ts";
 
 const GENDER_MALE = 1;
+export const STEP_GOAL = 10_000, FLOORS_GOAL = 10;
 
 export const PROFILE: Record<string, number> = {
   weight: 75000, // g
@@ -89,12 +90,12 @@ export function installDevice(vm: VM, sim: Simulator) {
   const amInfo = () =>
     obj("Toybox.ActivityMonitor.Info", {
       steps: sim.watch.steps,
-      stepGoal: 10000,
+      stepGoal: STEP_GOAL,
       calories: sim.watch.calories,
       distance: 512000, // cm
       floorsClimbed: sim.watch.floorsClimbed,
       floorsDescended: 5,
-      floorsClimbedGoal: 10,
+      floorsClimbedGoal: FLOORS_GOAL,
       metersClimbed: new MFloat(21.3),
       metersDescended: new MFloat(15.2),
       activeMinutesDay: obj("Toybox.ActivityMonitor.ActiveMinutes", { total: 34, moderate: 20, vigorous: 7 }),
@@ -130,12 +131,12 @@ export function installDevice(vm: VM, sim: Simulator) {
         obj("Toybox.ActivityMonitor.History", {
           startOfDay: makeMoment(vm, Math.floor(nowSecs() / day) * day - (i + 1) * day),
           steps: 8000 + ((i * 1371) % 4000),
-          stepGoal: 10000,
+          stepGoal: STEP_GOAL,
           calories: 2000 + i * 37,
           distance: 600000 + i * 9000,
           floorsClimbed: 5 + (i % 4),
           floorsDescended: 4 + (i % 3),
-          floorsClimbedGoal: 10,
+          floorsClimbedGoal: FLOORS_GOAL,
           activeMinutes: obj("Toybox.ActivityMonitor.ActiveMinutes", { total: 30 + i, moderate: 20, vigorous: 5 }),
         }),
       );

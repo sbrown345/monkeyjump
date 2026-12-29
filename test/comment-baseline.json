@@ -303,7 +303,7 @@
     "src/sim/op-class.ts": 5,
     "src/sim/phone.ts": 2,
     "src/sim/pool.ts": 2,
-    "src/sim/processes.ts": 16,
+    "src/sim/processes.ts": 17,
     "src/sim/profile.ts": 27,
     "src/sim/record.ts": 1,
     "src/sim/resources.ts": 17,

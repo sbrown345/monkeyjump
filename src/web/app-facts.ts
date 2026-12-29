@@ -1,5 +1,5 @@
 import { scanPrgApis } from "../api/lookup.ts";
-import { SERVICE_EVENTS, type AppSystem } from "../sim/processes.ts";
+import { SERVICE_EVENTS, type ServiceEventName } from "../sim/processes.ts";
 import type { Simulator } from "../sim/sim.ts";
 import type { WatchFaceConfigTable } from "../prg/watchface-config.ts";
 import { faceKnobs, knobsFor } from "./knobs.ts";
@@ -24,7 +24,7 @@ export interface AppFacts {
   face?: WatchFaceConfigTable;
   service: boolean;
   // What the app asks its background service to be started for, besides the time.
-  events: AppSystem["registered"];
+  events: Exclude<ServiceEventName, "temporal">[];
   notifies: boolean;
 }
 
@@ -35,7 +35,7 @@ export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
   if (kind === "field") calls.push("Activity.getActivityInfo");
   const reads = (...names: string[]) => names.some((name) => scan.fields.has(name));
   const handlers = new Set([...prg.classdefs.values()].flatMap((c) => c.fields.map((f) => vm.symName(f.sym))));
-  const events = (["steps", "sleep", "wake", "activity", "message"] as const).filter((event) => calls.includes(`Background.registerFor${SERVICE_EVENTS[event].named}`));
+  const events = (["steps", "sleep", "wake", "activity", "message", "goal"] as const).filter((event) => calls.includes(`Background.registerFor${SERVICE_EVENTS[event].named}`));
   const phoneMessages = events.includes("message") || calls.includes("Communications.registerForPhoneAppMessages");
   const web = calls.some((c) => /^Communications\.(make\w+Request|transmit|openWebPage)$/.test(c));
   return {

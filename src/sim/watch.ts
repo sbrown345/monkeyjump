@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import tzLookup from "tz-lookup";
 import { complicationType } from "../toybox/complications.ts";
-import { defaultHistory, HEART_RATE_ZONES, HISTORY_NAMES, PROFILE, type HistoryName } from "../toybox/device.ts";
+import { defaultHistory, FLOORS_GOAL, HEART_RATE_ZONES, HISTORY_NAMES, PROFILE, STEP_GOAL, type HistoryName } from "../toybox/device.ts";
 import { CURRENT, DAILY, HOURLY } from "../toybox/weather.ts";
 import type { WatchFaceSettings } from "../toybox/watchfaceconfig.ts";
 import { serviceEvent } from "./processes.ts";
@@ -170,9 +170,11 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
   } else if ((BOOLEAN_KEYS as readonly string[]).includes(key)) {
     w[key as (typeof BOOLEAN_KEYS)[number]] = onOff(key, raw);
   } else if ((NUMBER_KEYS as readonly string[]).includes(key)) {
-    const before = w.steps;
+    const before = w.steps, floorsBefore = w.floorsClimbed;
     w[key as (typeof NUMBER_KEYS)[number]] = number(key, raw);
     if (Math.floor(w.steps / STEPS_PER_EVENT) > Math.floor(before / STEPS_PER_EVENT)) serviceEvent(sim, { name: "steps" });
+    if (before < STEP_GOAL && w.steps >= STEP_GOAL) serviceEvent(sim, { name: "goal", goal: "steps" });
+    if (floorsBefore < FLOORS_GOAL && w.floorsClimbed >= FLOORS_GOAL) serviceEvent(sim, { name: "goal", goal: "floors" });
   } else if (key === "weather") {
     w.weatherOn = onOff(key, raw);
   } else if (key.startsWith("weather.")) {

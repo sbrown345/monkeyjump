@@ -7,7 +7,7 @@ import { blit, Raster, sideBySide } from "./gfx/raster.ts";
 import { fontFor } from "./toybox/graphics.ts";
 import { answerNotification, launchFromNotification } from "./toybox/background.ts";
 import { actOn, type SimAction } from "./sim/act.ts";
-import { type AppSystem, type PublishedComplication, readable, runGlance, SERVICE_EVENTS, type BackgroundRun, type ServiceEvent } from "./sim/processes.ts";
+import { type AppSystem, type Goal, GOALS, type PublishedComplication, readable, runGlance, SERVICE_EVENTS, type BackgroundRun, type ServiceEvent } from "./sim/processes.ts";
 import { jsonToValue, Simulator, valueToJson, type SimOptions } from "./sim/sim.ts";
 import { savesFieldsOf, Snapshots, type Snapshot } from "./sim/snapshot.ts";
 import { parseMotion } from "./sim/motion-file.ts";
@@ -141,6 +141,11 @@ function serviceEventOf(step: string): ServiceEvent {
     const [sport = 0, subSport = 0, ...extra] = rest.map(Number);
     if (extra.length || ![sport, subSport].every((n) => Number.isInteger(n) && n >= 0)) throw new Error("background activity: expected at most two numbers, the Activity.SPORT_* and SUB_SPORT_* values");
     return { name, sport, subSport };
+  }
+  if (name === "goal") {
+    const goal = (Object.keys(GOALS) as Goal[]).find((g) => g === rest[0]);
+    if (!goal || rest.length > 1) throw new Error(`background goal: expected ${Object.keys(GOALS).join(", ")}, such as background goal steps`);
+    return { name, goal };
   }
   if ((name !== "temporal" && name !== "steps" && name !== "sleep" && name !== "wake") || rest.length) throw new Error(`background: expected one of ${Object.keys(SERVICE_EVENTS).join(", ")}, got "${step}"`);
   return { name };

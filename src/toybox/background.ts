@@ -1,8 +1,8 @@
-import { MIN_TEMPORAL_S, SERVICE_EVENTS, type NotificationMessage, type NotificationRec } from "../sim/processes.ts";
+import { type Goal, GOALS, MIN_TEMPORAL_S, SERVICE_EVENTS, type NotificationMessage, type NotificationRec } from "../sim/processes.ts";
 import { RES_TYPE } from "../sim/resources.ts";
 import { storedFormBytes } from "./stored-form.ts";
 import { valueToJson, jsonToValue, type Simulator } from "../sim/sim.ts";
-import { toNum, type VM } from "../vm/vm.ts";
+import { isEncodable, toNum, VmError, type VM } from "../vm/vm.ts";
 import { MDict, MObj, MResourceId, type Value } from "../vm/values.ts";
 import { makeMoment } from "./system.ts";
 
@@ -25,6 +25,12 @@ export function installBackground(vm: VM, sim: Simulator) {
   exception("Toybox.Background.ExitDataSizeLimitException");
 
   const badTime = (why: string) => vm.throwException("Toybox.Background.InvalidBackgroundTimeException", why);
+
+  const goalOf = (type: Value): Goal => {
+    if (!isEncodable(type)) vm.typeMismatch("Number/Float/Boolean/Long/Double", type);
+    return (Object.keys(GOALS) as Goal[]).find((goal) => GOALS[goal] === toNum(type)) ?? badGoal(type);
+  };
+  const badGoal = (type: Value): never => { throw new VmError("Invalid Value", `${vm.str(type)} is none of Application.GOAL_TYPE_*`); };
 
   const BG = vm.nativeModule("Toybox.Background");
   vm.defFns(BG, {
@@ -82,6 +88,18 @@ export function installBackground(vm: VM, sim: Simulator) {
         [`get${named}Registered`, () => sys.registered.includes(event)],
       ];
     })),
+    registerForGoalEvent: (_vm, _s, a) => {
+      sim.requirePermission("Background", "Background.registerForGoalEvent");
+      const goal = goalOf(A(a, 0));
+      sys.goals = [...sys.goals.filter((g) => g !== goal), goal];
+      return null;
+    },
+    deleteGoalEvent: (_vm, _s, a) => {
+      const goal = goalOf(A(a, 0));
+      sys.goals = sys.goals.filter((g) => g !== goal);
+      return null;
+    },
+    getGoalEventRegistered: (_vm, _s, a) => sys.goals.includes(goalOf(A(a, 0))),
     exit: (vm, _s, a) => {
       if (sim.process !== "background") return null;
       const data = valueToJson(A(a, 0));

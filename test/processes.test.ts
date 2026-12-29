@@ -213,7 +213,7 @@ test("a service started for something the app didn't ask for runs with a warning
   const { s, ran, warned } = serve(["background steps"], { ask: false });
   expect(ran()).toEqual(["steps"]);
   expect(warned()).toEqual([expect.stringContaining("hasn't called Background.registerForStepsEvent()")]);
-  expect(() => s.step("background walk")).toThrow('expected one of temporal, steps, sleep, wake, activity, message, got "walk"');
+  expect(() => s.step("background walk")).toThrow('expected one of temporal, steps, sleep, wake, activity, message, goal, got "walk"');
   expect(() => s.step("background message {")).toThrow("expected JSON");
   expect(() => s.step("background activity run")).toThrow("SPORT_*");
   expect(() => s.step("background steps 5")).toThrow('got "steps 5"');
@@ -235,6 +235,15 @@ test("steps, a saved activity and the user's bedtime start the service by themse
   expect(closed.lines()[0]).toBe("data wake");
 
   expect(serve(["state steps 5000", "call app.record", "wait 24h"], { ask: false }).ran()).toEqual([]);
+});
+
+test("reaching a goal starts the service once, for the goals the app asked for", () => {
+  const { s, ran, warned } = serve(["state steps 9999", "state steps 12000", "state steps 13000", "state floorsClimbed 12", "background goal minutes", "wait 1s"]);
+  expect(ran().filter((data) => String(data).startsWith("goal"))).toEqual(["goal 2", "goal 0"]);
+  expect(warned()).toEqual([]);
+  s.step("background goal floors");
+  expect(warned()).toEqual([expect.stringContaining("for floors")]);
+  expect(() => s.step("background goal swimming")).toThrow("steps, floors, minutes");
 });
 
 test("an app that stops asking gets no more events", () => {
