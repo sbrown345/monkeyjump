@@ -2,7 +2,7 @@
 
 # monkeyjump
 
-**A fast, accurate Garmin watch simulator that your coding agent can drive.** Give the agent one prompt, and it can write a Connect IQ game, play it, look at the screen, fix it and check its speed, with no watch plugged in.
+**Go from one prompt to a working, tested Garmin watch app, then refine it quickly.** monkeyjump (`mj`) is a fast, accurate watch simulator that your coding agent can drive. The agent writes the app, plays it, looks at the screen, fixes it and checks its speed, with no watch plugged in. Then you play it, say what to change, and get the new build where you left off.
 
 <p align="center">
   <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/"><picture>
@@ -13,8 +13,7 @@
 
 <p align="center">
   <strong><a href="https://sbrown345.github.io/watch-games/">▶ Play the games in your browser</a></strong><br>
-  These are the real watch apps, running in monkeyjump. Above: <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/">Sorry We Missed You</a>.<br>
-  <strong><a href="https://sbrown345.github.io/watch-games/videos/">▶ Watch how it works</a></strong>, or <a href="https://sbrown345.github.io/watch-games/videos/#fast">how to make watch graphics fast</a>.
+  These are the real watch apps, running in monkeyjump. Above: <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/">Sorry We Missed You</a>.
 </p>
 
 <p align="center">
@@ -35,6 +34,27 @@
     <img src="assets/preview/astra.png" width="24%" alt="Atelier Astra. The explorer walks across the cathedral court behind pillars as sunlight, shadows, light shafts and water ripples move in real time.">
   </picture></a>
 </p>
+
+## What it helps with
+
+<p align="center">
+  <a href="https://sbrown345.github.io/watch-games/videos/#loop"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/loop.png">
+    <img src="assets/preview/loop.webp" width="80%" alt="Moments from the film: an agent fixes a gap in a boxing game, mj predicts 11.6 frames a second, a floating fox is put back on its bridge, a wall of simulators finds a crash, and a game plays on a phone.">
+  </picture></a><br>
+  <strong><a href="https://sbrown345.github.io/watch-games/videos/#loop">▶ Watch the film</a></strong> (90 seconds, with sound), or <a href="https://sbrown345.github.io/watch-games/videos/">see all three</a>.
+</p>
+
+| The problem | The command | What you get |
+| --- | --- | --- |
+| My agent can't see the watch | [`mj run`](docs/scripting.md) | It presses buttons, taps and takes screenshots |
+| It was smooth in the simulator, then slow on my wrist | [`mj perf`](docs/profiling.md) | Frame times based on a real watch, and what to fix |
+| Explaining a bug takes longer than fixing it | [`mj serve`](docs/web.md#say-something-to-your-agent) | Point at the problem as you play, and your agent gets that exact moment |
+| A mouse doesn't feel like a watch | [`mj serve --controller`](docs/web.md#play-it-with-a-real-watch) | Your own watch is the controller |
+| I can't test every button press | [`mj verify`](docs/verify.md) | It tries thousands of ways to play, and shows the presses that crash it |
+| Nobody I know has this watch | [`mj web`](docs/web.md) | One web page that plays on a phone or computer |
+
+Use one, or all of them. They work with [an app you already have](docs/using-mj.md).
 
 ## Why monkeyjump
 
