@@ -339,6 +339,10 @@ test("two sides held make a corner, the newest side wins, and an exact spot stay
 });
 
 test("a key can tap or swipe, and the page's controls name a swipe", () => {
+  expect(["top 6%", "bottom 5%", "right 10%"].map(readKeyTarget)).toEqual([{ y: 0.06 }, { y: 0.95 }, { x: 0.9 }]);
+  const low = readKeyTarget("bottom 5%") as { y: number };
+  expect([fingerAt([low, SIDES.right!]), fingerAt([SIDES.right!, low])]).toEqual([[0.8, 0.95], [0.8, 0.95]]);
+  expect(() => readKeyTarget("top 101%")).toThrow("distance in from a side");
   expect(["tap left", "Tap 20% 70%", "swipe up"].map(readKeyTarget)).toEqual([{ x: 0.2, liftsAtOnce: true }, { x: 0.2, y: 0.7, liftsAtOnce: true }, { swipe: "up" }]);
   expect(["left", "tap left", "20% 70%", "swipe up", "start"].map((text) => placeOf(readKeyTarget(text)))).toEqual(["left", "left", "20% 70%", "swipe up", "enter"]);
   expect(() => readKeyTarget("tap start")).toThrow("a place on the screen");

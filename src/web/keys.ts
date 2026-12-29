@@ -45,10 +45,15 @@ export function readKeyTarget(text: string): KeyTarget {
   if (Object.hasOwn(SIDES, name)) return SIDES[name]!;
   if (WATCH_BUTTONS.includes(button)) return { button };
   if (name === "middle") return { x: 0.5, y: 0.5 };
+  const [, side, inPercent] = /^(left|right|top|bottom)\s+(\d+(?:\.\d+)?)%$/.exec(name) ?? [];
+  if (side && Number(inPercent) <= 100) {
+    const far = side === "right" || side === "bottom", at = (far ? 100 - Number(inPercent) : Number(inPercent)) / 100;
+    return side === "left" || side === "right" ? { x: at } : { y: at };
+  }
   const swipe = /^swipe\s+(up|down|left|right)$/.exec(name)?.[1];
   if (swipe) return { swipe: swipe as SwipeDirection };
   const [, x, y] = /^(\d+(?:\.\d+)?)%\s+(\d+(?:\.\d+)?)%$/.exec(name) ?? [];
-  if (x === undefined || Number(x) > 100 || Number(y) > 100) throw new Error(`the keys give "${text}": use ${Object.keys(SIDES).join(", ")}, middle, a spot such as "20% 70%", a tap such as "tap left", a swipe such as "swipe left", or a watch button (light, up, down, start, back)`);
+  if (x === undefined || Number(x) > 100 || Number(y) > 100) throw new Error(`the keys give "${text}": use ${Object.keys(SIDES).join(", ")}, middle, a distance in from a side such as "bottom 5%", a spot such as "20% 70%", a tap such as "tap left", a swipe such as "swipe left", or a watch button (light, up, down, start, back)`);
   return { x: Number(x) / 100, y: Number(y) / 100 };
 }
 
