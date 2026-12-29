@@ -3,6 +3,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { acquireSlot, acquireSlotSync } from "./slots.ts";
+import { claimFolder, claimFolderSync, type OutputFolder } from "./folder.ts";
 import { shareResources } from "./resources.ts";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { builtForFile, manifestPath } from "../app/project.ts";
@@ -104,14 +105,18 @@ function tryOverlay(dir: string, jungle: string, device: string): { jungle: stri
   return { jungle: tryJungle, cleanup };
 }
 
-function prepare(dir: string, o: BuildOptions): Prepared {
+function target(dir: string, o: BuildOptions) {
   dir = resolve(dir);
   const releaseJungle = join(dir, "release.jungle");
   const splitRelease = o.release && !o.jungle && existsSync(releaseJungle);
-  let jungle = resolve(o.jungle ?? (splitRelease ? releaseJungle : findJungle(dir)));
+  const jungle = resolve(o.jungle ?? (splitRelease ? releaseJungle : findJungle(dir)));
   const device = o.device ?? DEFAULT_DEVICE;
   requireDevice(device);
   const out = resolve(o.out ?? join(dir, "bin", ...(splitRelease ? ["release"] : []), `${appName(dir)}.prg`));
+  return { dir, jungle, device, out };
+}
+
+function prepare({ dir, jungle, device, out }: ReturnType<typeof target>, o: BuildOptions): Prepared {
   const key = resolve(ensureDevKey());
   const overlay = o.tryDevice ? tryOverlay(dir, jungle, device) : null;
   if (overlay) jungle = overlay.jungle;
@@ -147,7 +152,7 @@ function addHints(errors: Diag[], p: Prepared) {
   if (missing) errors[0]!.hint = [errors[0]!.hint, missing].filter(Boolean).join(". ");
 }
 
-function result(p: Prepared, status: number | null, raw: string, t0: number, warm: boolean): BuildResult {
+function result(p: Prepared, status: number | null, raw: string, t0: number, warm: boolean, folder: OutputFolder): BuildResult {
   raw = p.resources?.finish(status === 0, raw) ?? raw;
   const errors: Diag[] = [], warnings: Diag[] = [];
   for (const line of raw.split("\n")) {
@@ -157,6 +162,7 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
       (m[1] === "ERROR" ? errors : warnings).push(d);
     } else if (/^ERROR: /.test(line)) errors.push({ message: line.replace(/^ERROR: /, "") });
   }
+  if (status === 0 || errors.some((e) => e.line)) folder.packedResourcesAreWhole();
   if (status !== 0 && /A critical error has occurred/.test(raw)) errors.push(...newHasSites(p.dir));
   addHints(errors, p);
   const out = p.out;
@@ -217,15 +223,17 @@ function warnWhileSlow(p: Prepared): () => void {
 
 export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
   const t0 = performance.now();
-  const release = acquireSlotSync();
-  let p: Prepared | undefined;
+  const at = target(dir, o), folder = claimFolderSync(at.out);
+  let p: Prepared | undefined, release: (() => void) | undefined;
   try {
-    p = prepare(dir, o);
+    release = acquireSlotSync();
+    p = prepare(at, o);
     const r = cold(p, o.javaHeap);
-    return result(p, r.status, r.raw, t0, false);
+    return result(p, r.status, r.raw, t0, false, folder);
   } finally {
-    release();
+    release?.();
     p?.cleanup?.();
+    folder.release();
   }
 }
 
@@ -237,20 +245,22 @@ export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
  */
 export async function buildAsync(dir: string, o: BuildOptions & { cold?: boolean } = {}): Promise<BuildResult> {
   const t0 = performance.now();
-  const release = await acquireSlot();
-  let p: Prepared | undefined, stopWarning: (() => void) | undefined;
+  const at = target(dir, o), folder = await claimFolder(at.out);
+  let p: Prepared | undefined, release: (() => void) | undefined, stopWarning: (() => void) | undefined;
   try {
-    p = prepare(dir, o);
+    release = await acquireSlot();
+    p = prepare(at, o);
     stopWarning = warnWhileSlow(p);
     if (!o.cold) {
       const w = await monkeycWarm(sdkPath(), p.args);
-      if (w) return result(p, w.status, w.out, t0, true);
+      if (w) return result(p, w.status, w.out, t0, true, folder);
     }
     const r = await coldAsync(p, o.javaHeap);
-    return result(p, r.status, r.raw, t0, false);
+    return result(p, r.status, r.raw, t0, false, folder);
   } finally {
-    release();
+    release?.();
     stopWarning?.();
     p?.cleanup?.();
+    folder.release();
   }
 }

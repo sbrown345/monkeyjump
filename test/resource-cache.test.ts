@@ -31,7 +31,7 @@ test.skipIf(!sdk)("packed assets cross checkouts without changing code, diagnost
     rmSync(dirname(out), { recursive: true });
     process.env.MJ_RESOURCE_CACHE = cache;
     expect((await buildAsync(a)).ok).toBe(true);
-    const entries = join(cache, "resources-v1");
+    const entries = join(cache, "resources-v2");
     const entry = join(entries, readdirSync(entries)[0]!);
     const packed = join(entry, "packed/cache");
     expect(readdirSync(packed).length).toBeGreaterThan(0);

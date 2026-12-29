@@ -3,6 +3,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, re
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { manifestPath } from "../app/project.ts";
+import { packedResources } from "./folder.ts";
 import { ciqHome, sdkPath } from "../sim/profile.ts";
 
 const MAX_BYTES = 512 * 2 ** 20;
@@ -88,7 +89,7 @@ function report(error: unknown) {
 
 export function shareResources(jungle: string, device: string, out: string, flags: string[]) {
   if (process.env.MJ_RESOURCE_CACHE === "0") return;
-  const root = join(resolve(process.env.MJ_RESOURCE_CACHE || join(homedir(), ".monkeyjump")), "resources-v1");
+  const root = join(resolve(process.env.MJ_RESOURCE_CACHE || join(homedir(), ".monkeyjump")), "resources-v2");
   const dir = dirname(jungle);
   if (!/^[\w./-]+$/.test(root)) return;
   try {
@@ -102,7 +103,7 @@ export function shareResources(jungle: string, device: string, out: string, flag
     const key = createHash("sha256").update(JSON.stringify([sdk, statSync(sdk).mtimeMs, device, flags, config, input]))
       .update(readFileSync(manifestPath(dir, jungle))).update(readFileSync(join(ciqHome(), "Devices", device, "compiler.json"))).digest("hex");
     const entry = join(root, key), packed = join(entry, "packed");
-    const local = join(dirname(out), "gen/resources/cache");
+    const local = packedResources(out);
     mkdirSync(root, { recursive: true, mode: 0o700 });
     const st = lstatSync(root);
     if (!st.isDirectory() || st.uid !== process.getuid?.() || st.mode & 0o077) throw new Error(`expected a private directory at ${root}`);

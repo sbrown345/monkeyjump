@@ -45,7 +45,7 @@ function app(name: string) {
   return dir;
 }
 
-const entries = () => readdirSync(join(cache, "resources-v1")).sort();
+const entries = () => readdirSync(join(cache, "resources-v2")).sort();
 const out = (dir: string) => join(dir, "bin/Basic.prg");
 
 async function build(dir: string, shared: boolean) {
@@ -110,5 +110,5 @@ test.skipIf(!sdk)("jungles that aren't clearly safe keep the usual build", () =>
   expect(attempt("inner-link", "resources;pilot/resources", dir => symlinkSync(join(dir, "resources/pictures/all.xml"), join(dir, "pilot/resources/s.xml")))).toBe(false);
   expect(attempt("qualified", "resources;pilot/resources", dir => mkdirSync(join(dir, "pilot/resources-round")))).toBe(false);
   expect(attempt("climbs", "resources;pilot/resources", dir => put(dir, { "pilot/resources/d.xml": `<drawables><bitmap id="Up" filename="../../resources/pictures/0.png"/></drawables>` }))).toBe(false);
-  expect(existsSync(join(tmp, "unsafe/resources-v1"))).toBe(true);
+  expect(existsSync(join(tmp, "unsafe/resources-v2"))).toBe(true);
 });

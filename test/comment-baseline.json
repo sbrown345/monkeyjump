@@ -209,6 +209,7 @@
     "src/app/update.ts": 1,
     "src/build/build.ts": 7,
     "src/build/enums.ts": 1,
+    "src/build/folder.ts": 1,
     "src/build/keys.ts": 1,
     "src/build/resources.ts": 1,
     "src/build/slow.ts": 1,
