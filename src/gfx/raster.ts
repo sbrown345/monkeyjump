@@ -315,6 +315,36 @@ export class Raster {
     cv.px[i] = out >>> 0;
   }
 
+  stamp({ w, h, hits }: Coverage, x: number, y: number, color: Argb) {
+    const { cv, quant: q, clip: cl } = this, m = AA_SAMPLES.count;
+    const span = q && !this.argb2222 && !cv.hasAlpha && !cv.owner ? this.solidSpan({ color }) : null;
+    const j1 = Math.min(h, cl.yEnd - y), i0 = Math.max(0, cl.x0 - x), i1 = Math.min(w, cl.xEnd - x);
+    const { px } = cv, sR = ((span ?? 0) >>> 16) & 255, sG = ((span ?? 0) >>> 8) & 255, sB = (span ?? 0) & 255;
+    const [maskR, maskG, maskB] = (q ?? [8, 8, 8]).map((bits) => (~0 << (8 - bits)) & 255) as [number, number, number];
+    let drawn = 0;
+    for (let j = Math.max(0, cl.y0 - y); j < j1; j++) {
+      const row = j * w, dRow = (y + j) * cv.w + x;
+      for (let i = i0; i < i1; i++) {
+        const n = hits[row + i]!;
+        if (n === 0) continue;
+        if (span === null) {
+          this.plotCount(x + i, y + j, color, n, m);
+          continue;
+        }
+        drawn++;
+        if (n === m) px[dRow + i] = span;
+        else {
+          const dst = px[dRow + i]!, rest = m - n;
+          px[dRow + i] = (0xff000000 | (((sR * n + ((dst >>> 16) & maskR) * rest) >> 3) << 16) | (((sG * n + ((dst >>> 8) & maskG) * rest) >> 3) << 8) | ((sB * n + (dst & maskB) * rest) >> 3)) >>> 0;
+        }
+      }
+    }
+    if (drawn) {
+      this.pixels += drawn;
+      cv.version++;
+    }
+  }
+
   private plotCount(x: number, y: number, color: number, n: number, m: number) {
     color = this.onScreen(color);
     const q = this.quant;
@@ -620,6 +650,19 @@ export class Raster {
   }
 }
 
+// How many of a pixel's 8 points fall inside, so a letter can be drawn many times from one count.
+export interface Coverage {
+  w: number;
+  h: number;
+  hits: Uint8Array;
+}
+
+export function coverageOf(contours: Contour[], w: number, h: number): Coverage {
+  const cv = new Canvas(w, h, true);
+  new Raster(cv).fill(contours, { color: 0xffffffff }, true, "non-zero");
+  return { w, h, hits: Uint8Array.from(cv.px, (p) => Math.round(((p >>> 24) * AA_SAMPLES.count) / 255)) };
+}
+
 function windingCrossings(contours: Contour[], y: number, out: number[]) {
   const edges: { x: number; turn: 1 | -1 }[] = [];
   for (const c of contours) {
@@ -825,8 +868,8 @@ function crossings(contours: Contour[], y: number, out: number[]) {
   sortXs(out);
 }
 
-// The fenix 9 Pro cuts a curve into straight sides with corners on 64ths of a pixel (firmware 8.26, 27 circles in MJ Edges).
-const in64ths = (v: number) => Math.floor(v * 64 + 1e-6) / 64;
+// The fenix 9 Pro cuts a curve into straight sides with corners on 16ths of a pixel, in shapes and letters (firmware 8.26, MJ Edges).
+export const in16ths = (v: number) => Math.floor(v * 16 + 1e-6) / 16;
 const SIDES_UP_TO_RADIUS = [[7, 16], [28, 32], [40, 48], [130, 64], [180, 96]] as const;
 const sidesOfCircle = (r: number) => SIDES_UP_TO_RADIUS.find(([radius]) => r <= radius)?.[1] ?? (Math.min(256, Math.max(112, Math.ceil(r * 0.4))) || 16);
 
@@ -835,8 +878,8 @@ export function ellipse(cx: number, cy: number, rx: number, ry: number, n: numbe
   const step = (Math.PI * 2) / n;
   for (let i = 0; i < n; i++) {
     const t = i * step;
-    out[i * 2] = in64ths(cx + Math.cos(t) * rx);
-    out[i * 2 + 1] = in64ths(cy + Math.sin(t) * ry);
+    out[i * 2] = in16ths(cx + Math.cos(t) * rx);
+    out[i * 2 + 1] = in16ths(cy + Math.sin(t) * ry);
   }
   return out;
 }
@@ -857,7 +900,7 @@ export function thickLine(x0: number, y0: number, x1: number, y1: number, w: num
 
 export function squarePenLine(x0: number, y0: number, x1: number, y1: number, pen: number): Contour {
   const h = pen / 2, right = x1 >= x0 ? h : -h, down = y1 >= y0 ? h : -h;
-  const corners = [x0 - right, y0 - down, x0 + right, y0 - down, x1 + right, y1 - down, x1 + right, y1 + down, x1 - right, y1 + down, x0 - right, y0 + down].map(in64ths);
+  const corners = [x0 - right, y0 - down, x0 + right, y0 - down, x1 + right, y1 - down, x1 + right, y1 + down, x1 - right, y1 + down, x0 - right, y0 + down].map(in16ths);
   if (right > 0 === down > 0) return corners;
   const sameTurn: number[] = [];
   for (let i = corners.length - 2; i >= 0; i -= 2) sameTurn.push(corners[i]!, corners[i + 1]!);
@@ -870,7 +913,7 @@ export function roundPenLine(x0: number, y0: number, x1: number, y1: number, pen
   for (const [x, y, from] of [[x1, y1, along - Math.PI / 2], [x0, y0, along + Math.PI / 2]] as const)
     for (let i = 0; i <= sides; i++) {
       const t = from + (Math.PI * i) / sides;
-      out.push(in64ths(x + (Math.cos(t) * pen) / 2), in64ths(y + (Math.sin(t) * pen) / 2));
+      out.push(in16ths(x + (Math.cos(t) * pen) / 2), in16ths(y + (Math.sin(t) * pen) / 2));
     }
   return out;
 }
@@ -886,11 +929,11 @@ export function arcBand(cx: number, cy: number, r: number, w: number, a0: number
   const out: number[] = [];
   for (let i = 0; i <= n; i++) {
     const t = ((start + (sweep * i) / n) * Math.PI) / 180;
-    out.push(in64ths(cx + Math.cos(t) * ro), in64ths(cy - Math.sin(t) * ro));
+    out.push(in16ths(cx + Math.cos(t) * ro), in16ths(cy - Math.sin(t) * ro));
   }
   for (let i = n; i >= 0; i--) {
     const t = ((start + (sweep * i) / n) * Math.PI) / 180;
-    out.push(in64ths(cx + Math.cos(t) * ri), in64ths(cy - Math.sin(t) * ri));
+    out.push(in16ths(cx + Math.cos(t) * ri), in16ths(cy - Math.sin(t) * ri));
   }
   return out;
 }
@@ -903,7 +946,7 @@ export function roundRect(x: number, y: number, w: number, h: number, r: number)
   const corner = (cx: number, cy: number, a0: number) => {
     for (let i = 0; i <= seg; i++) {
       const t = ((a0 + (90 * i) / seg) * Math.PI) / 180;
-      out.push(in64ths(cx + Math.cos(t) * r), in64ths(cy + Math.sin(t) * r));
+      out.push(in16ths(cx + Math.cos(t) * r), in16ths(cy + Math.sin(t) * r));
     }
   };
   corner(x + w - r, y + r, -90);

@@ -1342,7 +1342,7 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
     y = just & 4 ? y0 - Math.floor(h / 2) + 1 : y0 + 1;
   } else {
     if ((just & 3) === 1) x -= w / 2;
-    else if ((just & 3) === 0) x -= w;
+    else if ((just & 3) === 0) x -= w - 1;
     if (just & 4) y -= h / 2;
   }
   let bgPixels = 0;
@@ -1366,7 +1366,7 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
       else
         lines.forEach((l, i) => {
           const lw = font.width(l);
-          const lx = (just & 3) === 1 ? x0 - lw / 2 : (just & 3) === 0 ? x0 - lw : x0;
+          const lx = (just & 3) === 1 ? x0 - lw / 2 : (just & 3) === 0 ? x0 - lw + 1 : x0;
           font.draw(st.r, Math.round(lx), Math.round(y + i * font.height), l, fg);
         });
     }

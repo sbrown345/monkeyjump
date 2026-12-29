@@ -222,8 +222,8 @@ test("a page carries a font the app names inside an array", async () => {
 });
 
 test("a glyph whose strokes overlap has no hole where they cross", () => {
-  const { alpha, w, h } = new Font({ file: join(ciqHome(), "Fonts", "Roboto-Medium.ttf"), emPx: 90 }).glyph("+".codePointAt(0)!);
-  expect(alpha![(h >> 1) * w + (w >> 1)]).toBe(255);
+  const { w, h, hits } = new Font({ file: join(ciqHome(), "Fonts", "Roboto-Medium.ttf"), emPx: 90 }).glyph("+".codePointAt(0)!).shape!;
+  expect(hits[(h >> 1) * w + (w >> 1)]).toBe(8);
 });
 
 test("two watches in a page play each other over ANT, and one that leaves is missed", async () => {
