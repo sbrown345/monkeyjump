@@ -5,6 +5,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 ## 2026-12-29
 
 - **Reuse packed pictures across checkouts.** Builds of apps with self-contained resources can skip packing unchanged graphics, and concurrent builds share a memory-based limit. [Build cache](skills/monkeyjump/perf.md#when-a-build-takes-minutes)
+- **`mj verify` confirms more of its warnings.** A warning that only showed up while mj checked that the app can still draw and exit was marked `NOT CONFIRMED`, because its script left those presses out. The script now has them, so it shows the warning again. [Look for a crash in every input order](docs/verify.md#look-for-a-crash-in-every-input-order-mj-verify)
 - **Script the simulator from TypeScript in external repos.** After `bun link` in monkeyjump and `"monkeyjump": "link:monkeyjump"` in an app's `package.json`, playtests and tools can import `Session`, `resolvePath`, `setPath`, `render`, `valueToJson`, `codeRows`, `encodeWav`, `Canvas`, `Overdraw`, `liveApp`, `readAppTabs` and VM value types from `"monkeyjump"` instead of keeping a copy of `mj`. [Scripting from TypeScript](docs/scripting.md#scripting-from-typescript)
 
 ## 2026-12-28

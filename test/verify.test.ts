@@ -100,6 +100,12 @@ test("a rule that only the last checks of a walk break is confirmed with their s
   expect(r.findings).toMatchObject([{ kind: "invariant", steps: ["press up"], reproduced: true }]);
 });
 
+test("a warning that only the last checks of a walk give is confirmed with their steps", async () => {
+  const r = await verify({ prg: sharedPrg("fixtures/leaks"), sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 1, secs: HUNG_SECS, actions: ["wait 100ms"], depth: 0, walkLength: 1, maxWalks: 1 });
+  expect(r.findings.filter((f) => !f.reproduced)).toEqual([]);
+  expect(r.findings.find((f) => f.title.startsWith("Page.delegate -> PageDelegate.page -> Page"))?.steps.at(-1)).toBe("press back");
+});
+
 test("a failure that playing from launch doesn't show is marked as not confirmed", () => {
   const specFile = join(mkdtempSync(join(tmpdir(), "mj-verify-")), "spec.ts"), out = join(tmpdir(), "mj-verify-unconfirmed.json");
   writeFileSync(specFile, `let asked = 0; export default { invariants: { "fails once": () => ++asked !== 3 } };`);

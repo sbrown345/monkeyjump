@@ -138,7 +138,7 @@ export class Run {
   private warn(title: string, kind: FailureKind = "warning") {
     const failure: Failure = { kind, title, where: "" };
     const key = signature(failure);
-    if (!this.warnings.has(key)) this.warnings.set(key, { failure, steps: this.steps.slice() });
+    if (!this.warnings.has(key)) this.warnings.set(key, { failure, steps: [...this.steps, ...this.probed] });
   }
 
   private topView(): string {
