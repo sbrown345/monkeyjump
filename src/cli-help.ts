@@ -80,7 +80,7 @@ A demo copy gets a new name, class, app IDs and PRG. It keeps the demo’s type 
     group: "Start", summary: "Compile a project with monkeyc",
     usage: "mj build [dir] [--release] [--profile] [--device ID] [--try] [--cold] [--typecheck 0-3] [--jungle F.jungle] [--out F.prg] [--json]",
     details: `--cold starts a fresh compiler. Otherwise mj reuses a warm JVM.
-Builds share a concurrency limit. MJ_RESOURCE_CACHE=0 disables packed resource sharing.
+Builds share a concurrency limit, which MJ_COMPILERS=N changes. MJ_RESOURCE_CACHE=0 disables packed resource sharing.
 --profile has the watch itself time every function while the app runs.
 mj device logs then copies what it wrote, <APP>.PRF.
 --try builds for an installed device missing from manifest.xml.

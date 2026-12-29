@@ -4,11 +4,19 @@ import { homedir, totalmem } from "node:os";
 import { join } from "node:path";
 
 const dir = join(homedir(), ".monkeyjump", "compiler-slots");
-const limit = Math.max(1, Math.min(4, Math.round(totalmem() / (8 * 2 ** 30))));
+const defaultLimit = Math.max(1, Math.min(4, Math.round(totalmem() / (8 * 2 ** 30))));
 const held = new Set<Database>();
 const retryMs = 100;
 
+function slotLimit(): number {
+  const asked = process.env.MJ_COMPILERS;
+  if (!asked) return defaultLimit;
+  if (!/^[1-9]\d?$/.test(asked)) throw new Error(`MJ_COMPILERS is how many compilers may run at once, from 1 to 99, not "${asked}"`);
+  return Number(asked);
+}
+
 function trySlot(): (() => void) | undefined {
+  const limit = slotLimit();
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   for (let i = 0; i < limit; i++) {
     const db = new Database(join(dir, `${i}.sqlite`), { create: true });

@@ -126,7 +126,7 @@ function prepare({ dir, jungle, device, out }: ReturnType<typeof target>, o: Bui
   if (o.optimize) flags.push("-O", o.optimize);
   if (o.typecheck !== undefined) flags.push("-l", String(o.typecheck));
   if (o.extraArgs) flags.push(...o.extraArgs);
-  const resources = shareResources(jungle, device, out, flags);
+  const resources = shareResources(jungle, device, out);
   const args = ["-f", resources?.overlay ?? jungle, "-d", device, "-o", out, "-y", key, ...flags];
   return { dir, jungle, device, out, args, resources, cleanup() { resources?.cleanup(); overlay?.cleanup(); } };
 }

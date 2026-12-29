@@ -12,7 +12,7 @@ function worker(home: string, code: string) {
     mock.module("node:os", () => ({ ...os, totalmem: () => 16 * 2 ** 30 }));
     const { acquireSlot, acquireSlotSync } = await import(${JSON.stringify(slots)});
     ${code}
-  `], { cwd: home, env: { ...process.env, HOME: home }, timeout: 5000, stderr: "inherit" });
+  `], { cwd: home, env: { ...process.env, HOME: home, MJ_COMPILERS: undefined }, timeout: 5000, stderr: "inherit" });
 }
 
 test("a 16 GiB host admits two compilers and a synchronous request cannot block their release", async () => {
@@ -32,6 +32,23 @@ test("a 16 GiB host admits two compilers and a synchronous request cannot block 
       assert.throws(acquireSlotSync, /buildAsync/);
       second();
       third();
+    `);
+    expect(await child.exited).toBe(0);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("MJ_COMPILERS lets more compilers run at once, and a wrong value says so", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mj-slots-"));
+  try {
+    const child = worker(home, `
+      process.env.MJ_COMPILERS = "3";
+      const releases = [acquireSlotSync(), acquireSlotSync(), acquireSlotSync()];
+      assert.throws(acquireSlotSync, /buildAsync/);
+      for (const release of releases) release();
+      process.env.MJ_COMPILERS = "lots";
+      assert.throws(acquireSlotSync, /MJ_COMPILERS/);
     `);
     expect(await child.exited).toBe(0);
   } finally {
