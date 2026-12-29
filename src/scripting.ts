@@ -9,6 +9,8 @@ export {
   splitSteps,
   writeTimeline,
   type Checkpoint,
+  type SessionSnapshot,
+  type SnapshotOptions,
   type StepResult,
 } from "./session.ts";
 export {

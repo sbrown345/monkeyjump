@@ -1,12 +1,8 @@
-import { Session } from "../session.ts";
-import { FullPool } from "../sim/pool.ts";
 import { savesFieldsOf, type Snapshot, Snapshots } from "../sim/snapshot.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { type Path, Run, type Target } from "./verify-run.ts";
 
 savesFieldsOf(Run, ["target", "covered"]);
-savesFieldsOf(Session, []);
-savesFieldsOf(FullPool, []);
 
 const MOST_BYTES = 64 * 1024 * 1024;
 const LIVE_LAUNCH_BYTES = 4 * 1024 * 1024;

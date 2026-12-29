@@ -9,6 +9,7 @@ import { answerNotification, launchFromNotification } from "./toybox/background.
 import { actOn, type SimAction } from "./sim/act.ts";
 import { type AppSystem, type PublishedComplication, readable, runGlance, type BackgroundRun } from "./sim/processes.ts";
 import { jsonToValue, Simulator, valueToJson, type SimOptions } from "./sim/sim.ts";
+import { savesFieldsOf, Snapshots, type Snapshot } from "./sim/snapshot.ts";
 import { parseMotion } from "./sim/motion-file.ts";
 import type { FrameTrace } from "./sim/frame-trace.ts";
 import { watchJson, type WatchState } from "./sim/watch.ts";
@@ -23,6 +24,24 @@ export interface StepResult {
   step: string;
   output?: unknown;
 }
+
+declare const SESSION_SNAPSHOT: unique symbol;
+
+export interface SessionSnapshot {
+  readonly [SESSION_SNAPSHOT]: true;
+}
+
+export interface SnapshotOptions {
+  compress?: boolean;
+}
+
+interface SnapshotEntry {
+  owner: Session;
+  snapshot: Snapshot | null;
+  opts: Map<Session, Pick<SimOptions, "deviceId" | "ciq" | "logFile">>;
+}
+
+const sessionSnapshots = new WeakMap<SessionSnapshot, SnapshotEntry>();
 
 // A run, as the launch state plus the steps run since launch or the last
 // relaunch. The simulator is deterministic, so replaying the steps on a fresh
@@ -221,6 +240,8 @@ export class Session {
   journal: string[] = []; // state-changing steps since launch or relaunch
   private launchStorage: Record<string, unknown>;
   private checkpoints = new Map<string, Checkpoint>();
+  private snapshots?: Snapshots;
+  private liveSnapshots = 0;
   private replayAs: string | null = null; // what step() journals for the step running
   peers: Session[] = [];
   private soloShot = false;
@@ -305,6 +326,48 @@ export class Session {
   }
 
   private get build() { return createHash("sha256").update(this.sim.prg.bytes).digest("hex").slice(0, 16); }
+
+  snapshot(options?: SnapshotOptions): SessionSnapshot {
+    if (this.sim.group && this.sim.group[0] !== this.sim) throw new Error("snapshot: take it on watch 1");
+    const sessions = [this, ...this.peers];
+    if (sessions.some((s) => s.debug || s.sim.debug)) throw new Error("snapshot: cannot snapshot a session with a debugger attached (breakpoints, watches, or timeline)");
+    this.snapshots ??= new Snapshots(false);
+    const snapshot = this.snapshots.take([this], options?.compress ?? false);
+    const opts = new Map(sessions.map((s) => [s, { deviceId: s.opts.deviceId, ciq: s.opts.ciq, logFile: s.opts.logFile }]));
+    const handle = Object.freeze({}) as SessionSnapshot;
+    sessionSnapshots.set(handle, { owner: this, snapshot, opts });
+    this.liveSnapshots++;
+    return handle;
+  }
+
+  restoreSnapshot(snapshot: SessionSnapshot): void {
+    const entry = sessionSnapshots.get(snapshot);
+    if (!entry) throw new Error("restoreSnapshot: not a snapshot from Session.snapshot()");
+    if (entry.owner !== this) throw new Error("restoreSnapshot: this snapshot belongs to another Session");
+    if (!entry.snapshot) throw new Error("restoreSnapshot: this snapshot was already dropped");
+    if ([this, ...this.peers].some((s) => s.debug || s.sim.debug)) throw new Error("restoreSnapshot: cannot restore a snapshot while a debugger is attached (breakpoints, watches, or timeline)");
+    this.snapshots!.restore(entry.snapshot);
+    for (const s of [this, ...this.peers]) {
+      const saved = entry.opts.get(s);
+      if (saved) s.opts = { ...s.opts, ...saved, system: s.sim.sys };
+      else if (s.opts.system !== s.sim.sys) s.opts = { ...s.opts, system: s.sim.sys };
+    }
+  }
+
+  dropSnapshot(snapshot: SessionSnapshot): void {
+    const entry = sessionSnapshots.get(snapshot);
+    if (!entry) throw new Error("dropSnapshot: not a snapshot from Session.snapshot()");
+    if (entry.owner !== this) throw new Error("dropSnapshot: this snapshot belongs to another Session");
+    if (!entry.snapshot) return;
+    const held = entry.snapshot;
+    entry.snapshot = null;
+    this.snapshots!.drop(held);
+    if (--this.liveSnapshots === 0) this.snapshots = undefined;
+  }
+
+  get snapshotBytes(): number {
+    return this.snapshots?.bytes ?? 0;
+  }
 
   checkpoint(): Checkpoint {
     const bad = this.journal.find((st) => {
@@ -852,6 +915,8 @@ export class Session {
     }
   }
 }
+
+savesFieldsOf(Session, ["opts", "snapshots", "liveSnapshots"]);
 
 // Sensor replay files: CSV "t_ms,ax,ay,az[,heading]" or JSON
 // [{t, ax, ay, az, heading}].

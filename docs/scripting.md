@@ -267,3 +267,19 @@ session.shot("out/after.png");
 ```
 
 `bun.lock` records `monkeyjump@link:monkeyjump` with no local paths, and `mj update` updates the CLI and every script together.
+
+To branch from a running state without replaying from launch, capture an in-memory snapshot with `session.snapshot()`, restore it with `session.restoreSnapshot(snap)`, and release its memory with `session.dropSnapshot(snap)`. `session.snapshotBytes` reports the bytes held by live snapshots on that session. Pass `{ compress: true }` to `session.snapshot({ compress: true })` to deflate stored pages off the main thread when holding many branches.
+
+```ts
+import { Session, type SessionSnapshot } from "monkeyjump";
+
+const session = new Session("bin/App.prg", { randomSeed: 7 }).start();
+session.run("wait 1s; press enter");
+const snap: SessionSnapshot = session.snapshot();
+session.run("press up; wait 500ms");
+session.restoreSnapshot(snap);
+session.run("press down; wait 500ms");
+session.dropSnapshot(snap);
+```
+
+In-memory snapshots stay valid within the same `Session` across `relaunch`, crashes, and linked peers (taken on watch 1), sharing pages that did not change. They cannot be taken or restored while a debugger (breakpoints, watches, or timeline) is attached. Use `session.checkpoint()` and `session.restore(cp)` instead when you need a JSON checkpoint saved to disk and replayed from launch on a fresh session.

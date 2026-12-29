@@ -10,7 +10,7 @@ import { VM } from "../vm/vm.ts";
 import { Gpu } from "./gpu.ts";
 import { LeakFinder } from "./leaks.ts";
 import { Phone } from "./phone.ts";
-import { DecodedImages } from "./pool.ts";
+import { DecodedImages, FullPool } from "./pool.ts";
 import { Resources } from "./resources.ts";
 import { Simulator } from "./sim.ts";
 
@@ -85,7 +85,7 @@ const TYPED: Class[] = [Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Ar
 
 // What a class holds besides the run's state: the app and device it was given, caches, and what DevTools hangs on it.
 const LEFT_ALONE = new Map<Class, string[]>([
-  [Object, []], [MObj, []], [MDict, []], [MClass, []], [MStaticSelf, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [AntAir, []],
+  [Object, []], [MObj, []], [MDict, []], [MClass, []], [MStaticSelf, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [FullPool, []], [AntAir, []],
   [Simulator, ["prg", "prgBytes", "profile", "api", "opts", "frameTrace", "perfTrace", "traceCalls", "overdraw", "queueOnGpu", "pacer"]],
   [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile", "containerCache"]],
   [Canvas, ["owner", "paints", "overscan", "drawNo", "blended", "qCache"]],
@@ -158,7 +158,7 @@ export class Snapshots {
 
   constructor(private readonly squeezed = true) {}
 
-  take(roots: object[]): Snapshot {
+  take(roots: object[], squeezed = this.squeezed): Snapshot {
     this.added = [];
     const objects: object[] = [], saves: Save[] = [], shapes: Shape[] = [], seen = new Set<object>();
     const visit = (v: unknown) => {
@@ -178,7 +178,7 @@ export class Snapshots {
       saves.push(was && sameList(was.slots, slots) && (!keys || sameList(was.keys!, keys)) ? was
         : { keys, slots: shape === "list" ? slots.slice() : slots, pages: null, length: slots.length, bytes: SAVE_BYTES + slots.length * SLOT_BYTES, holders: 0 });
     }
-    if (this.added.length) new Pack(this.added, this.squeezed, (by) => { this.bytes += by; });
+    if (this.added.length) new Pack(this.added, squeezed, (by) => { this.bytes += by; });
     for (const save of saves) this.hold(save);
     this.bytes += objects.length * 2 * SLOT_BYTES;
     return this.standOn({ objects, saves });
