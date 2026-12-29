@@ -23,6 +23,7 @@ const SHARED = {
   "fixtures/extcode": "Ext",
   "fixtures/findings": "Findings",
   "fixtures/fontsheet": "FontSheet",
+  "fixtures/fractions": "Fractions",
   "fixtures/fullpool": "Full",
   "fixtures/hazards": "Hazard",
   "fixtures/initorder": "Outer.Init",

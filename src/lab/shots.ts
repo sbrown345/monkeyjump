@@ -51,31 +51,39 @@ function readShot(name: string, picture: Pixels | null): Shot {
   }
 }
 
-async function* shotsOnWatch(names: string[]): AsyncGenerator<Shot> {
+async function copyPicture(name: string): Promise<Pixels | null> {
   const dir = mkdtempSync(join(tmpdir(), "mj-shots-")), local = join(dir, "shot.bmp");
-  const picture = () => { try { return readBmp(readFileSync(local)); } catch { return null; } };
   try {
-    for (const name of names) {
-      const known = seen.get(name);
-      if (known) { yield known; continue; }
-      const got = await deviceRun(["pull", `${SHOTS_DIR}/${name}`, local]);
-      if (!got.ok) throw new Error(`could not copy the screenshot ${name} from the watch: ${got.error}`);
-      const shot = readShot(name, picture());
-      seen.set(name, shot);
-      yield shot;
-    }
+    const got = await deviceRun(["pull", `${SHOTS_DIR}/${name}`, local]);
+    if (!got.ok) throw new Error(`could not copy the screenshot ${name} from the watch: ${got.error}`);
+    try { return readBmp(readFileSync(local)); } catch { return null; }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-export async function wholeLog(app: DottedApp, short: string): Promise<string> {
-  if (isWholeLog(short, app)) return short;
+async function* shotsOnWatch(names: string[]): AsyncGenerator<Shot> {
+  for (const name of names) {
+    const shot = seen.get(name) ?? readShot(name, await copyPicture(name));
+    seen.set(name, shot);
+    yield shot;
+  }
+}
+
+async function newestNames(most: number): Promise<string[]> {
   const listed = await deviceRun(["ls", SHOTS_DIR]);
   if (!listed.ok) throw new Error(`could not list the screenshots on the watch (${SHOTS_DIR}): ${listed.error}`);
   const names = (listed.entries as { name: string; folder: boolean }[]).filter((e) => !e.folder && /\.bmp$/i.test(e.name)).map((e) => e.name);
-  const newest = names.sort((a, b) => b.localeCompare(a, "en", { numeric: true })).slice(0, NEWEST_SHOTS);
-  const log = await logFromShots(app, shotsOnWatch(newest), short);
+  return names.sort((a, b) => b.localeCompare(a, "en", { numeric: true })).slice(0, most);
+}
+
+export async function* newestPictures(most: number): AsyncGenerator<{ name: string; picture: Pixels | null }> {
+  for (const name of await newestNames(most)) yield { name, picture: await copyPicture(name) };
+}
+
+export async function wholeLog(app: DottedApp, short: string): Promise<string> {
+  if (isWholeLog(short, app)) return short;
+  const log = await logFromShots(app, shotsOnWatch(await newestNames(NEWEST_SHOTS)), short);
   console.log(`read ${APPS[app].name}'s whole log, ${linesOf(log).length} lines, from the screenshots of its dots`);
   return log;
 }

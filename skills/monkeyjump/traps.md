@@ -17,6 +17,7 @@ Mistakes that compile and then stop the app, or do something Garmin's docs don't
 - **Keep `Graphics.BitmapTexture` offsets inside the picture.** `:offsetX`, `:offsetY` and `setOffset` throw `InvalidValueException` below 0 or past the picture's size. Tilewind 3D crashed on a fenix 9 Pro (firmware 8.26) this way. Wrap the offset with `%`, and add the size if the result is negative.
 - **Don't fill the whole screen with a tiny `BitmapTexture` every frame.** Sprite Lab did, with a 6x3 part-transparent PNG and a wide see-through `drawCircle` ring over it, and it hung a fenix 9 Pro until a reset (Nov 2026, firmware not recorded). Which of the two did it was never tested. Bake the effect into a bitmap.
 - **Never call `Dc.setAntiAlias` on a buffer with a palette**, not even with `false`. It throws `InvalidPaletteException`, on the fenix 9 Pro (firmware 8.26) too.
+- **`Dc` calls drop fractions.** A position, size or pen width is cut to a whole pixel, towards zero: 120.75 draws at 120, also with `setAntiAlias(true)`, on the fenix 9 Pro (firmware 8.26) too. So `x` and `width` cut apart can leave a gap where `x + width` wouldn't. A `drawBitmap2` `:transform` keeps its fractions, though the picture's outer edge still moves in whole pixels.
 - **Angles come in two units.** `Graphics.AffineTransform.rotate` and `setToRotation` take radians. `Dc.drawArc`, `Dc.drawAngledText` and `Dc.drawRadialText` take degrees, anticlockwise from 3 o'clock.
 
 ## Values

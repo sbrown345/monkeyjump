@@ -623,6 +623,9 @@ export class DcState {
 
 const A = (a: Value[], i: number): Value => (i < a.length ? a[i]! : null);
 const N = (a: Value[], i: number) => toNum(A(a, i));
+// The watch and Garmin's simulator cut a position or size to whole pixels, towards zero, anti-aliased or not (fixtures/fractions).
+const wholePixels = (v: Value) => Math.trunc(toNum(v)) + 0;
+const px = (a: Value[], i: number) => wholePixels(A(a, i));
 
 function dc(self: Value): DcState {
   return (self as MObj).nat as DcState;
@@ -638,7 +641,7 @@ function polyFrom(vm: VM, v: Value): Contour {
   for (const p of v) {
     if (!Array.isArray(p)) return vm.typeMismatch("Array", p);
     if (p.length < 2) throw new VmError("Array Out Of Bounds Error", "a polygon point must be [x, y]");
-    out.push(toNum(p[0]!), toNum(p[1]!));
+    out.push(wholePixels(p[0]!), wholePixels(p[1]!));
   }
   return out;
 }
@@ -821,7 +824,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       return null;
     },
     setPenWidth: (_vm, self, a) => {
-      const width = N(a, 0);
+      const width = px(a, 0);
       if (!(width >= 1)) throw new VmError("Invalid Value", `setPenWidth(${width}): a pen is at least 1 wide`);
       dc(self).pen = width;
       return null;
@@ -838,7 +841,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     },
     setClip: (_vm, self, a) => {
       chargeState(sim, dc(self), "Dc.setClip");
-      dc(self).r.setClip(N(a, 0), N(a, 1), N(a, 2), N(a, 3));
+      dc(self).r.setClip(px(a, 0), px(a, 1), px(a, 2), px(a, 3));
       return null;
     },
     clearClip: (_vm, self) => {
@@ -859,9 +862,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
         paint = { color: 0xffffffff };
       }
       snapTexture(paint);
-      if (paint.tex) st.r.fill([[N(a, 0), N(a, 1), N(a, 0) + N(a, 2), N(a, 1), N(a, 0) + N(a, 2), N(a, 1) + N(a, 3), N(a, 0), N(a, 1) + N(a, 3)]], paint, false);
-      else if (!st.unseenShape(paint)) st.r.fillRect(N(a, 0), N(a, 1), N(a, 2), N(a, 3), paint);
-      const box = { x0: N(a, 0), y0: N(a, 1), xEnd: N(a, 0) + N(a, 2), yEnd: N(a, 1) + N(a, 3) };
+      if (paint.tex) st.r.fill([[px(a, 0), px(a, 1), px(a, 0) + px(a, 2), px(a, 1), px(a, 0) + px(a, 2), px(a, 1) + px(a, 3), px(a, 0), px(a, 1) + px(a, 3)]], paint, false);
+      else if (!st.unseenShape(paint)) st.r.fillRect(px(a, 0), px(a, 1), px(a, 2), px(a, 3), paint);
+      const box = { x0: px(a, 0), y0: px(a, 1), xEnd: px(a, 0) + px(a, 2), yEnd: px(a, 1) + px(a, 3) };
       charge(sim, st, "Dc.fillRectangle", px0, paint, { area: boxArea(box), gpu: shapeWork(st, "Dc.fillRectangle", box, paint) });
       return null;
     },
@@ -869,14 +872,14 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       snapTexture(st.stroke);
-      st.r.fillRect(N(a, 0), N(a, 1), 1, 1, st.stroke);
-      charge(sim, st, "Dc.drawPoint", px0, st.stroke, { gpu: shapeWork(st, "Dc.drawPoint", { x0: N(a, 0), y0: N(a, 1), xEnd: N(a, 0) + 1, yEnd: N(a, 1) + 1 }) });
+      st.r.fillRect(px(a, 0), px(a, 1), 1, 1, st.stroke);
+      charge(sim, st, "Dc.drawPoint", px0, st.stroke, { gpu: shapeWork(st, "Dc.drawPoint", { x0: px(a, 0), y0: px(a, 1), xEnd: px(a, 0) + 1, yEnd: px(a, 1) + 1 }) });
       return null;
     },
     drawText: (_vm, self, a) => {
       const justify = A(a, 4) === null ? 2 : Math.trunc(N(a, 4));
       if (!(justify >= 0 && justify <= ALL_JUSTIFY_FLAGS)) throw new VmError("Invalid Value", `drawText: ${justify} is not a justification`);
-      drawTextAt(sim, dc(self), N(a, 0), N(a, 1), A(a, 2), sim.vm.str(A(a, 3)), justify);
+      drawTextAt(sim, dc(self), px(a, 0), px(a, 1), A(a, 2), sim.vm.str(A(a, 3)), justify);
       return null;
     },
     getTextWidthInPixels: (vm, self, a) => {
@@ -894,7 +897,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
     drawLine: (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      const x0 = N(a, 0) + 0.5, y0 = N(a, 1) + 0.5, x1 = N(a, 2) + 0.5, y1 = N(a, 3) + 0.5;
+      const x0 = px(a, 0) + 0.5, y0 = px(a, 1) + 0.5, x1 = px(a, 2) + 0.5, y1 = px(a, 3) + 0.5;
       snapTexture(st.stroke);
       if (!st.unseenShape(st.stroke)) {
         if (st.pen <= 1 && !st.r.aa) bresenham(st.r, st.stroke, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
@@ -912,9 +915,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
       refuseForeignColours(st, b);
       drawResource(st, b);
       snapPalette(b);
-      if (!st.unseen) blit(st.r, b.misread ? misreadFourBit(b.canvas) : b.canvas, N(a, 0), N(a, 1));
+      if (!st.unseen) blit(st.r, b.misread ? misreadFourBit(b.canvas) : b.canvas, px(a, 0), px(a, 1));
       charge(sim, st, b.kind === "resource" && sim.profile.costs["Dc.drawBitmap.resource"] ? "Dc.drawBitmap.resource" : "Dc.drawBitmap", px0, null, { extras: b.paletted && b.kind === "buffered" ? ["Dc.drawBitmap.paletted"] : [],
-        gpu: onGpu(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h), offscreenUs: copyUs(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h),
+        gpu: onGpu(st, b, px(a, 0), px(a, 1), b.canvas.w, b.canvas.h), offscreenUs: copyUs(st, b, px(a, 0), px(a, 1), b.canvas.w, b.canvas.h),
         source: sim.frameTrace?.active ? { width: b.canvas.w, height: b.canvas.h, kind: b.kind } : undefined });
       chargeSource(st, A(a, 2), b);
       return null;
@@ -926,15 +929,15 @@ export function installGraphics(vm: VM, sim: Simulator) {
       refuseForeignColours(st, b);
       drawResource(st, b);
       snapPalette(b);
-      const sx = N(a, 2) / b.canvas.w, sy = N(a, 3) / b.canvas.h;
+      const sx = px(a, 2) / b.canvas.w, sy = px(a, 3) / b.canvas.h;
       if (st.r.bitmapBlend !== 0) {
         sim.warn("hazard", `drawScaledBitmap at ${sim.vm.where()}: ignores setBlendMode on the watch and draws source-over; use drawBitmap or ARGB alpha instead`);
       }
-      if (!st.unseen) blit(st.r, b.canvas, N(a, 0), N(a, 1), { m: [sx, 0, 0, sy, 0, 0], ignoreBlend: true });
-      const price = onScreenPrice(st, b), gpu = onGpu(st, b, N(a, 0), N(a, 1), b.canvas.w, b.canvas.h, [sx, 0, 0, 0, sy, 0], true);
+      if (!st.unseen) blit(st.r, b.canvas, px(a, 0), px(a, 1), { m: [sx, 0, 0, sy, 0, 0], ignoreBlend: true });
+      const price = onScreenPrice(st, b), gpu = onGpu(st, b, px(a, 0), px(a, 1), b.canvas.w, b.canvas.h, [sx, 0, 0, 0, sy, 0], true);
       charge(sim, st, "Dc.drawScaledBitmap", px0, null, sim.frameTrace?.active ? {
         price, gpu, source: { width: b.canvas.w, height: b.canvas.h, kind: b.kind },
-        destination: { x: N(a, 0), y: N(a, 1) }, transform: [sx, 0, 0, 0, sy, 0],
+        destination: { x: px(a, 0), y: px(a, 1) }, transform: [sx, 0, 0, 0, sy, 0],
       } : { price, gpu });
       if (!st.isScreen && b.paletted && b.kind === "buffered") sim.charge("Dc.drawScaledBitmap.paletted", Math.max(0, sim.cost("Dc.drawScaledBitmap.paletted", { pixels: b.canvas.w * b.canvas.h })));
       chargeSource(st, A(a, 4), b);
@@ -944,13 +947,13 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const st = dc(self);
       const px0 = st.r.pixels;
       const b = drawnBitmap(A(a, 6));
-      const right = Math.trunc(N(a, 2)) + Math.trunc(N(a, 4)), bottom = Math.trunc(N(a, 3)) + Math.trunc(N(a, 5));
+      const right = px(a, 2) + px(a, 4), bottom = px(a, 3) + px(a, 5);
       if (right > b.canvas.w || bottom > b.canvas.h) vm.throwException("Toybox.Lang.InvalidValueException", "The offset draw parameters are outside the bitmap dimensions");
       refuseForeignColours(st, b);
       drawResource(st, b);
       snapPalette(b);
-      if (!st.unseen) blit(st.r, b.canvas, N(a, 0) - N(a, 2), N(a, 1) - N(a, 3), { sx: N(a, 2), sy: N(a, 3), sw: N(a, 4), sh: N(a, 5) });
-      charge(sim, st, "Dc.drawBitmap", px0, null, { price: onScreenPrice(st, b), gpu: onGpu(st, b, N(a, 0), N(a, 1), N(a, 4), N(a, 5)), offscreenUs: copyUs(st, b, N(a, 0), N(a, 1), N(a, 4), N(a, 5)) });
+      if (!st.unseen) blit(st.r, b.canvas, px(a, 0) - px(a, 2), px(a, 1) - px(a, 3), { sx: px(a, 2), sy: px(a, 3), sw: px(a, 4), sh: px(a, 5) });
+      charge(sim, st, "Dc.drawBitmap", px0, null, { price: onScreenPrice(st, b), gpu: onGpu(st, b, px(a, 0), px(a, 1), px(a, 4), px(a, 5)), offscreenUs: copyUs(st, b, px(a, 0), px(a, 1), px(a, 4), px(a, 5)) });
       chargeSource(st, A(a, 6), b);
       return null;
     },
@@ -995,7 +998,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const filterOpt = dict ? dict.get(symFilterMode) : null;
       const bilinear = filterOpt !== null && toNum(filterOpt) === 1;
       if (filterOpt !== null && toNum(filterOpt) > 1) vm.throwException("Toybox.Lang.InvalidValueException", "The specified filterMode is not valid");
-      const dx = N(a, 0), dy = N(a, 1);
+      const dx = px(a, 0), dy = px(a, 1);
       if (!b.misread && !st.unseen) blit(st.r, b.canvas, dx, dy, {
         sx: bxOpt === null ? undefined : sx,
         sy: byOpt === null ? undefined : sy,
@@ -1062,22 +1065,22 @@ export function installGraphics(vm: VM, sim: Simulator) {
     // 97807b5287, AA seam page screenshot; tools/seamcheck.ts).
     return { contours: [st.r.aa ? c : c.map((v) => v + 0.5)], paint: st.fill, vertices: c.length / 2, outline: st.r.argb2222 && !st.r.aa && seeThrough(st.fill) ? c : undefined };
   });
-  shape("fillCircle", (st, a) => ({ contours: [ellipse(N(a, 0) + 0.5, N(a, 1) + 0.5, N(a, 2), N(a, 2))], paint: st.fill }));
-  shape("drawCircle", (st, a) => ({ contours: ring(N(a, 0) + 0.5, N(a, 1) + 0.5, N(a, 2), st.pen), paint: st.stroke }));
-  shape("fillEllipse", (st, a) => ({ contours: [ellipse(N(a, 0) + 0.5, N(a, 1) + 0.5, N(a, 2), N(a, 3))], paint: st.fill }));
+  shape("fillCircle", (st, a) => ({ contours: [ellipse(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), px(a, 2))], paint: st.fill }));
+  shape("drawCircle", (st, a) => ({ contours: ring(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), st.pen), paint: st.stroke }));
+  shape("fillEllipse", (st, a) => ({ contours: [ellipse(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), px(a, 3))], paint: st.fill }));
   shape("drawEllipse", (st, a) => {
-    const x = N(a, 0) + 0.5, y = N(a, 1) + 0.5, rx = N(a, 2), ry = N(a, 3), w = st.pen / 2;
+    const x = px(a, 0) + 0.5, y = px(a, 1) + 0.5, rx = px(a, 2), ry = px(a, 3), w = st.pen / 2;
     return { contours: [ellipse(x, y, rx + w, ry + w), ellipse(x, y, Math.max(0, rx - w), Math.max(0, ry - w))], paint: st.stroke };
   });
   const rectOutline = (x: number, y: number, w: number, h: number, r: number, pen: number) => {
     const outer = roundRect(x, y, w, h, r), innerW = w - 2 * pen, innerH = h - 2 * pen;
     return innerW > 0 && innerH > 0 ? [outer, roundRect(x + pen, y + pen, innerW, innerH, Math.max(0, r - pen))] : [outer];
   };
-  shape("drawRectangle", (st, a) => ({ contours: rectOutline(N(a, 0), N(a, 1), N(a, 2), N(a, 3), 0, st.pen), paint: st.stroke }));
-  shape("fillRoundedRectangle", (st, a) => ({ contours: [roundRect(N(a, 0), N(a, 1), N(a, 2), N(a, 3), N(a, 4))], paint: st.fill }));
-  shape("drawRoundedRectangle", (st, a) => ({ contours: rectOutline(N(a, 0), N(a, 1), N(a, 2), N(a, 3), N(a, 4), st.pen), paint: st.stroke }));
+  shape("drawRectangle", (st, a) => ({ contours: rectOutline(px(a, 0), px(a, 1), px(a, 2), px(a, 3), 0, st.pen), paint: st.stroke }));
+  shape("fillRoundedRectangle", (st, a) => ({ contours: [roundRect(px(a, 0), px(a, 1), px(a, 2), px(a, 3), px(a, 4))], paint: st.fill }));
+  shape("drawRoundedRectangle", (st, a) => ({ contours: rectOutline(px(a, 0), px(a, 1), px(a, 2), px(a, 3), px(a, 4), st.pen), paint: st.stroke }));
   shape("drawArc", (st, a) => ({
-    contours: [arcBand(N(a, 0) + 0.5, N(a, 1) + 0.5, N(a, 2), st.pen, N(a, 4), N(a, 5), N(a, 3) === 1)],
+    contours: [arcBand(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), st.pen, N(a, 4), N(a, 5), N(a, 3) === 1)],
     paint: st.stroke,
   }));
 

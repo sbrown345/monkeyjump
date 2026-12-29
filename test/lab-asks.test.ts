@@ -11,6 +11,7 @@ const ASKS_FOR_MORE: Record<string, string> = {
   glow: "a phone films the screen",
   fontsheet: "screenshots",
   turned: "screenshots",
+  fractions: "screenshots",
   probe: "screenshots of the look pages",
   hold: "whether the watch keeps an app is about opening others",
   size: "which apps installed",

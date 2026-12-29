@@ -27,6 +27,9 @@ import { fitFinger } from "./finger.ts";
 import { MEMORY_LOG, memoryReport, mjMemoryRun, savedGarminMemory, writeMemoryApp } from "./memory.ts";
 import { LIMITS_LOG, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "./limits.ts";
 import { buildCallsApp, CALLS_LOG, compareCalls, fitCalls, mjCallsRun, readCalls, TIMED_CALLS } from "../probe/calls.ts";
+import type { Pixels } from "./dots.ts";
+import { fractionPage, fractionPages, FRACTIONS_LOG, fractionsReport } from "./fractions.ts";
+import { newestPictures } from "./shots.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
 import { DRAG_DIR, DRAG_LOG, dragReport, dragRows, fitDrag, simDragRows } from "./drag.ts";
 
@@ -60,6 +63,8 @@ const HOLD_DIR = join(ROOT, "lab", "hold");
 const MIX_DIR = join(ROOT, "lab", "mix");
 const FONTSHEET_DIR = join(ROOT, "fixtures", "fontsheet");
 const TURNED_DIR = join(ROOT, "fixtures", "turnedtext");
+const FRACTION_SHOTS = 12;
+const FRACTIONS_DIR = join(ROOT, "fixtures", "fractions");
 const LOG_DIR = join(ROOT, "out", "device-logs");
 const screenshotHow = (device: string) =>
   device === DEFAULT_DEVICE
@@ -295,6 +300,15 @@ function stageForWatch(device: string, prg: string): string {
   return join(apps, `${name}.PRG`);
 }
 
+export function mjFractionPages(prg: string, device: string) {
+  const s = new Session(prg, { deviceId: device }).start(), pages = [];
+  for (s.sim.runFor(1000); !s.sim.exited; s.run("press enter; wait 1s")) {
+    const { w, h, px } = s.sim.screen.quantised(s.sim.profile.channelBits);
+    pages.push({ w, h, px: px.slice() });
+  }
+  return pages;
+}
+
 export const EXPERIMENTS: Experiment[] = [
   {
     id: "fontsheet",
@@ -336,6 +350,30 @@ export const EXPERIMENTS: Experiment[] = [
       const file = join(LOG_DIR, "TURNEDTEXT.TXT");
       if (!existsSync(file)) return "no MJ Turned Text log yet";
       return `${readFileSync(file, "utf8").trim()}\nThe letters are in the screenshots: pull them with \`mj device pull\`.`;
+    },
+  },
+  {
+    id: "fractions",
+    needsCiq: "4.0.0",
+    title: "MJ Fractions: does the watch drop fractions of a pixel in every drawing call, as Garmin's simulator does?",
+    measuredIn: "2026-12-29",
+    minutes: 1,
+    watchInstructions: (device) => {
+      const { width, height } = loadProfile(device);
+      return `Needs you, about a minute. Open MJ Fractions and take a screenshot with ${screenshotHow(device)}, then press START for the next page. After ${fractionPages(width, height)} pages it closes by itself.`;
+    },
+    build: (device) => buildDemo(device, FRACTIONS_DIR, "Fractions"),
+    async read(device, offline) {
+      if (offline) return "MJ Fractions' results are in its screenshots: read them with the watch plugged in";
+      await pullLog(FRACTIONS_LOG, LOG_DIR, offline);
+      if (!existsSync(join(LOG_DIR, `${FRACTIONS_LOG}.TXT`))) return "MJ Fractions hasn't run on the watch yet";
+      const { prg } = await buildDemo(device, FRACTIONS_DIR, "Fractions"), mj = mjFractionPages(prg, device), watch = new Map<number, Pixels>();
+      for await (const { picture } of newestPictures(FRACTION_SHOTS)) {
+        const page = picture && picture.w === mj[0]!.w && picture.h === mj[0]!.h ? fractionPage(picture) : undefined;
+        if (picture && page !== undefined && !watch.has(page)) watch.set(page, picture);
+        if (watch.size === mj.length) break;
+      }
+      return watch.size ? fractionsReport(watch, mj) : `none of the newest ${FRACTION_SHOTS} screenshots shows MJ Fractions`;
     },
   },
   {
