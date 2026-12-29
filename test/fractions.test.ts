@@ -6,7 +6,7 @@ import { buildCold } from "../src/build/build.ts";
 import { decodePNG } from "../src/gfx/canvas.ts";
 import { fractionCells, fractionPage, fractionPages, fractionsReport, KEEPS_FRACTIONS, unlikeWhole } from "../src/lab/fractions.ts";
 import { mjFractionPages } from "../src/lab/lab.ts";
-import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { DEFAULT_DEVICE, isArgb2222, loadProfile } from "../src/sim/profile.ts";
 import { sharedPrg } from "./fixtures.ts";
 import { otherMeasuredWatches } from "./other-watches.ts";
 
@@ -33,6 +33,23 @@ test("the fenix 9 Pro cut them to whole pixels too (firmware 8.26), and mj draws
   const report = fractionsReport(watch, mjFractionPages(prgFor(DEFAULT_DEVICE), DEFAULT_DEVICE));
   expect(report).toContain("the watch draws 377 of 377 fractional cells exactly as the whole-number one");
   expect(report).not.toMatch(/^  .*(fillRectangle|drawRectangle|setClip|drawPoint|Bitmap)/m);
+}, 60_000);
+
+test("the fenix 9 Pro's edges are smooth without anti-aliasing (firmware 8.26), and mj's shapes are within a few shades of them", () => {
+  const mj = mjFractionPages(prgFor(DEFAULT_DEVICE), DEFAULT_DEVICE), green = (p: number) => (p >>> 8) & 255;
+  const cells = [0, 1, 2].flatMap((page) => {
+    const theirs = fractionCells(decodePNG(readFileSync(join(import.meta.dir, `../fixtures/fractions/watch-page${page + 1}.png`))), page), ours = fractionCells(mj[page]!, page);
+    return theirs.map((cell, i) => ({ call: `${cell.call} on the ${cell.on}`, isWhole: cell.isWhole, off: [...cell.px].map((p, at) => Math.abs(green(p) - green(ours[i]!.px[at]!))) }));
+  }).filter((cell) => cell.isWhole);
+  const oneOfEightSamples = 32, unlike = (off: number[]) => off.filter((by) => by > oneOfEightSamples / 2).length;
+  expect(cells.filter(({ call, off }) => /^(drawLine|setPenWidth|fillPolygon|anti-aliased fillPolygon) /.test(call) && unlike(off) > 0).map((c) => c.call)).toEqual([]);
+  expect(cells.filter(({ off }) => unlike(off) > 19 || Math.max(...off) > 3.1 * oneOfEightSamples).map((c) => c.call)).toEqual([]);
+}, 60_000);
+
+test.each(otherMeasuredWatches().filter((id) => isArgb2222(loadProfile(id))))("without anti-aliasing the 64-colour %s keeps jagged edges, as in Garmin's simulator", (device) => {
+  const cells = mjFractionPages(prgFor(device), device).flatMap(fractionCells).filter((c) => c.isWhole && !/anti-aliased|drawText|transform/.test(c.call));
+  expect(cells.length).toBeGreaterThan(0);
+  expect(cells.filter((c) => new Set(c.px).size > 2).map((c) => c.call)).toEqual([]);
 }, 60_000);
 
 test("the report names a page without a screenshot, and a call that moves with a fraction", () => {

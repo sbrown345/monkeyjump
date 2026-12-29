@@ -8,7 +8,7 @@ import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
 import { type BitmapFontLike, emOfLineHeight, Font, RESOURCE_FONT, type FontSpec } from "../gfx/font.ts";
-import { arcBand, blit, ellipse, Raster, ring, roundRect, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
+import { arcBand, blit, ellipse, Raster, ring, roundPenLine, roundRect, squarePenLine, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { isStr, MDict, MDouble, MFloat, MObj, MResourceId, MSym, type Value } from "../vm/values.ts";
@@ -598,6 +598,10 @@ export class DcState {
     return x0 > 0 || y0 > 0 || xEnd < this.cv.w || yEnd < this.cv.h;
   }
   // charge() prices a clipped shape, and warns about a textured one, by the pixels it drew.
+  // The fenix 9 Pro smooths curves and slanted edges with setAntiAlias(false) too (firmware 8.26, MJ Fractions).
+  get smoothsShapes(): boolean {
+    return this.r.aa || !this.r.argb2222;
+  }
   unseenShape(paint: Paint): boolean {
     return this.unseen && !this.clipped && !paint.tex;
   }
@@ -778,15 +782,15 @@ export function installGraphics(vm: VM, sim: Simulator) {
   const symBlendMode = sym(vm, "blendMode");
   const symFilterMode = sym(vm, "filterMode");
 
-  const shape = (name: string, f: (st: DcState, a: Value[]) => { contours: Contour[]; paint: Paint; vertices?: number; outline?: Contour }) =>
+  const shape = (name: string, f: (st: DcState, a: Value[]) => { contours: Contour[]; paint: Paint; vertices?: number; outline?: Contour; drawn?: Contour[] }) =>
     vm.defNative(Dc, name, (_vm, self, a) => {
       const st = dc(self);
       const px0 = st.r.pixels;
-      const { contours, paint, vertices, outline } = f(st, a);
+      const { contours, paint, vertices, outline, drawn = contours } = f(st, a);
       snapTexture(paint);
       if (!st.unseenShape(paint)) {
-        st.r.fill(contours, paint);
-        if (outline) st.r.outline2222(outline, paint);
+        st.r.fill(drawn, paint, st.smoothsShapes);
+        if (outline) outlinePolygon(st, outline, paint);
       }
       const box = bounds(contours);
       charge(sim, st, `Dc.${name}`, px0, paint, { vertices, area: boxArea(box), gpu: shapeWork(st, `Dc.${name}`, box, paint) });
@@ -900,8 +904,13 @@ export function installGraphics(vm: VM, sim: Simulator) {
       const x0 = px(a, 0) + 0.5, y0 = px(a, 1) + 0.5, x1 = px(a, 2) + 0.5, y1 = px(a, 3) + 0.5;
       snapTexture(st.stroke);
       if (!st.unseenShape(st.stroke)) {
-        if (st.pen <= 1 && !st.r.aa) bresenham(st.r, st.stroke, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
-        else st.r.fill([thickLine(x0, y0, x1, y1, st.pen)], st.stroke);
+        if (st.pen <= 1 && !st.smoothsShapes) bresenham(st.r, st.stroke, Math.round(x0 - 0.5), Math.round(y0 - 0.5), Math.round(x1 - 0.5), Math.round(y1 - 0.5));
+        else {
+          // Thick round ends are Garmin's simulator's; a 1 px line's flat ends fit the fenix 9 Pro better (MJ Fractions).
+          const pen = !st.r.aa ? squarePenLine : st.pen > 1 ? roundPenLine : thickLine;
+          const onWholePixels = !st.r.aa && st.pen % 2 === 1 && (x0 === x1 || y0 === y1);
+          st.r.fill([pen(x0, y0, x1, y1, st.pen)], st.stroke, st.smoothsShapes && !onWholePixels);
+        }
       }
       const pad = st.pen / 2;
       const box = { x0: Math.min(x0, x1) - pad, y0: Math.min(y0, y1) - pad, xEnd: Math.max(x0, x1) + pad, yEnd: Math.max(y0, y1) + pad };
@@ -1063,26 +1072,33 @@ export function installGraphics(vm: VM, sim: Simulator) {
     // Anti-aliased, the fenix 9 Pro puts the corners on pixel corners: polygons
     // sharing a horizontal edge leave no seam and a top edge is hard (MJ Probe
     // 97807b5287, AA seam page screenshot; tools/seamcheck.ts).
-    return { contours: [st.r.aa ? c : c.map((v) => v + 0.5)], paint: st.fill, vertices: c.length / 2, outline: st.r.argb2222 && !st.r.aa && seeThrough(st.fill) ? c : undefined };
+    return { contours: [st.smoothsShapes ? c : c.map((v) => v + 0.5)], paint: st.fill, vertices: c.length / 2, outline: !st.r.aa && (!st.r.argb2222 || seeThrough(st.fill)) ? c : undefined };
   });
-  shape("fillCircle", (st, a) => ({ contours: [ellipse(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), px(a, 2))], paint: st.fill }));
+  shape("fillCircle", (st, a) => {
+    const x = px(a, 0) + 0.5, y = px(a, 1) + 0.5, r = px(a, 2), contours = [ellipse(x, y, r, r)];
+    // Anti-aliased, the fenix 9 Pro's circle is a pixel bigger all round (firmware 8.26, radius 10 and 14).
+    return { contours, paint: st.fill, drawn: st.r.aa && !st.r.argb2222 ? [ellipse(x, y, r + 1, r + 1)] : contours };
+  });
   shape("drawCircle", (st, a) => ({ contours: ring(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), st.pen), paint: st.stroke }));
   shape("fillEllipse", (st, a) => ({ contours: [ellipse(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), px(a, 3))], paint: st.fill }));
   shape("drawEllipse", (st, a) => {
     const x = px(a, 0) + 0.5, y = px(a, 1) + 0.5, rx = px(a, 2), ry = px(a, 3), w = st.pen / 2;
     return { contours: [ellipse(x, y, rx + w, ry + w), ellipse(x, y, Math.max(0, rx - w), Math.max(0, ry - w))], paint: st.stroke };
   });
+  // The pen runs along the middle of the edge pixels, so half of a thick one falls outside, as in Garmin's simulator.
   const rectOutline = (x: number, y: number, w: number, h: number, r: number, pen: number) => {
-    const outer = roundRect(x, y, w, h, r), innerW = w - 2 * pen, innerH = h - 2 * pen;
-    return innerW > 0 && innerH > 0 ? [outer, roundRect(x + pen, y + pen, innerW, innerH, Math.max(0, r - pen))] : [outer];
+    const out = (pen - 1) / 2, inside = (pen + 1) / 2, innerW = w - 2 * inside, innerH = h - 2 * inside;
+    const outer = roundRect(x - out, y - out, w + 2 * out, h + 2 * out, r && r + pen / 2);
+    return innerW > 0 && innerH > 0 ? [outer, roundRect(x + inside, y + inside, innerW, innerH, Math.max(0, r - pen / 2))] : [outer];
   };
   shape("drawRectangle", (st, a) => ({ contours: rectOutline(px(a, 0), px(a, 1), px(a, 2), px(a, 3), 0, st.pen), paint: st.stroke }));
   shape("fillRoundedRectangle", (st, a) => ({ contours: [roundRect(px(a, 0), px(a, 1), px(a, 2), px(a, 3), px(a, 4))], paint: st.fill }));
   shape("drawRoundedRectangle", (st, a) => ({ contours: rectOutline(px(a, 0), px(a, 1), px(a, 2), px(a, 3), px(a, 4), st.pen), paint: st.stroke }));
-  shape("drawArc", (st, a) => ({
-    contours: [arcBand(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2), st.pen, N(a, 4), N(a, 5), N(a, 3) === 1)],
-    paint: st.stroke,
-  }));
+  shape("drawArc", (st, a) => {
+    // Without anti-aliasing the fenix 9 Pro's 1 px arc runs half a pixel further in (firmware 8.26); thicker ones aren't measured.
+    const inwards = st.pen === 1 && !st.r.aa && !st.r.argb2222 ? 0.5 : 0;
+    return { contours: [arcBand(px(a, 0) + 0.5, px(a, 1) + 0.5, px(a, 2) - inwards, st.pen, N(a, 4), N(a, 5), N(a, 3) === 1)], paint: st.stroke };
+  });
 
   vm.defFns(G, {
     createColor: (_vm, _self, a) => ((N(a, 0) & 255) << 24) | ((N(a, 1) & 255) << 16) | ((N(a, 2) & 255) << 8) | (N(a, 3) & 255),
@@ -1425,6 +1441,18 @@ export function newPlainBuffered(vm: VM, sim: Simulator, w: number, h: number): 
   bitmap.nat = { canvas, kind: "buffered", paletted: false } satisfies BitmapNat;
   reserve(vm, sim, bitmap, surfaceBytes(w, h, sim.profile.bpp));
   return { bitmap, canvas };
+}
+
+// The watch paints a polygon's edges over its fill: one more column and row than the corners span, and a see-through fill blends twice where they overlap.
+function outlinePolygon(st: DcState, c: Contour, paint: Paint) {
+  if (st.r.argb2222) return st.r.outline2222(c, paint);
+  const { pixels } = st.r, edges: Contour[] = [];
+  for (let i = 0; i < c.length; i += 2) {
+    const next = (i + 2) % c.length;
+    edges.push(squarePenLine(c[i]! + 0.5, c[i + 1]! + 0.5, c[next]! + 0.5, c[next + 1]! + 0.5, 1));
+  }
+  st.r.fill(edges, paint, true, "non-zero");
+  st.r.pixels = pixels;
 }
 
 function bresenham(r: Raster, paint: Paint, x0: number, y0: number, x1: number, y1: number) {

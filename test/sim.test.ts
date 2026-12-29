@@ -1511,12 +1511,15 @@ describe("outlines thinner than twice the pen", () => {
   };
 
   test("a rectangle's outline fills it, plain or rounded", () => {
-    for (const [pen, w, h] of [[1, 1, 30], [1, 30, 1], [1, 2, 30], [4, 6, 20], [4, 20, 6], [4, 8, 20]] as const) {
-      const at = [10, 10, w, h];
-      expect(pixels(pen, "drawRectangle", at), `pen ${pen}, ${w}x${h}`).toEqual(pixels(pen, "fillRectangle", at));
-      expect(pixels(pen, "drawRoundedRectangle", [...at, 2]), `rounded, pen ${pen}, ${w}x${h}`).toEqual(pixels(pen, "fillRoundedRectangle", [...at, 2]));
+    for (const [pen, w, h] of [[1, 1, 30], [1, 30, 1], [1, 2, 30], [5, 6, 20], [5, 20, 6], [5, 4, 20]] as const) {
+      const at = [10, 10, w, h], outside = (pen - 1) / 2, whole = [10 - outside, 10 - outside, w + 2 * outside, h + 2 * outside];
+      expect(pixels(pen, "drawRectangle", at), `pen ${pen}, ${w}x${h}`).toEqual(pixels(pen, "fillRectangle", whole));
+      expect(pixels(pen, "drawRoundedRectangle", [...at, 2]), `rounded, pen ${pen}, ${w}x${h}`).toEqual(expect.arrayContaining(pixels(pen, "fillRoundedRectangle", [...whole, 2 + Math.ceil(pen / 2)])));
     }
-    expect(pixels(4, "drawRectangle", [10, 10, 10, 20]).length).toBe(10 * 20 - 2 * 12);
+  });
+
+  test("half of a thick pen falls outside the rectangle", () => {
+    expect(pixels(3, "drawRectangle", [10, 10, 10, 20]).length).toBe(12 * 22 - 6 * 16);
   });
 
   test("a circle's and an ellipse's outline fills it", () => {
@@ -1530,17 +1533,18 @@ describe("outlines thinner than twice the pen", () => {
 
 test("a one-pixel line shows on the screen however far away it starts", () => {
   const { sim } = new Session(prgOf("aa"), { logFile: false });
-  const lit = (...line: number[]) => {
+  const drawn = (atLeast: number, line: number[]) => {
     const canvas = new Canvas(60, 60, false);
     sim.invoke(new DcState(sim, canvas, false).obj(), "drawLine", line);
-    return [...canvas.px.keys()].filter((i) => canvas.px[i] === 0xffffffff).map((i) => [i % 60, Math.floor(i / 60)]);
+    return [...canvas.px.keys()].filter((i) => (canvas.px[i]! & 255) >= atLeast).map((i) => [i % 60, Math.floor(i / 60)]);
   };
+  const lit = (...line: number[]) => drawn(255, line);
   const across = Array.from({ length: 60 }, (_, x) => [x, 30]);
   expect(lit(-6000, 30, 100, 30)).toEqual(across);
   expect(lit(1_000_000, 30, -1_000_000, 30)).toEqual(across);
   expect(lit(20, -5000, 20, 5000)).toEqual(Array.from({ length: 60 }, (_, y) => [20, y]));
   expect(lit(-5000, -5000, 5000, 5000)).toEqual(Array.from({ length: 60 }, (_, n) => [n, n]));
-  expect(lit(-6000, -2990, 120, 70)).toEqual(Array.from({ length: 60 }, (_, x) => [x, Math.floor((x + 21) / 2)]));
+  expect(drawn(128, [-6000, -2990, 120, 70])).toEqual(expect.arrayContaining(Array.from({ length: 60 }, (_, x) => [x, Math.floor((x + 21) / 2)])));
   expect(lit(-6000, 100, 100, 100)).toEqual([]);
 });
 
@@ -1554,7 +1558,7 @@ test("an arc that sweeps past a full turn draws the whole circle", () => {
     return [...canvas.px.keys()].filter((i) => canvas.px[i] === 0xffffffff);
   };
   const circle = drawn(COUNTER_CLOCKWISE, 0, 360);
-  expect(circle.length).toBeGreaterThan(300);
+  expect(circle.length).toBeGreaterThan(250);
   expect(drawn(COUNTER_CLOCKWISE, 0, 450)).toEqual(circle);
   expect(drawn(COUNTER_CLOCKWISE, 0, 720)).toEqual(circle);
   expect(drawn(CLOCKWISE, 720, 0)).toEqual(circle);
@@ -1715,9 +1719,9 @@ describe("textures, palettes and the Dc's settings", () => {
       sim.invoke(dc, "drawLine", [30, y, 10, y]);
       return Array.from({ length: 20 }, (_, x) => at(10 + x, y));
     };
-    const pattern = Array.from({ length: 20 }, (_, x) => (x % 8 === 2 ? red : blue));
-    expect(line(2, 20)).toEqual(pattern);
-    expect(line(1, 10)).toEqual(pattern);
+    const patternFrom = (left: number) => Array.from({ length: 20 }, (_, x) => ((10 + x - left) % 8 === 2 ? red : blue));
+    expect(line(3, 20)).toEqual(patternFrom(9));
+    expect(line(1, 10)).toEqual(patternFrom(10));
   });
 
   test("a blend mode lasts until the end of the frame", () => {

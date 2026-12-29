@@ -825,14 +825,18 @@ function crossings(contours: Contour[], y: number, out: number[]) {
   sortXs(out);
 }
 
+// A curve's corners cut to 64ths: the fenix 9 Pro's circles of radius 10 and 14 fit that, with 32 sides (firmware 8.26, MJ Fractions).
+const in64ths = (v: number) => Math.floor(v * 64 + 1e-6) / 64;
+const CURVE_SIDES = 32;
+
 export function ellipse(cx: number, cy: number, rx: number, ry: number): Contour {
-  const n = Math.max(16, Math.min(256, Math.ceil(Math.max(rx, ry) * 1.2) || 0));
+  const n = Math.max(CURVE_SIDES, Math.min(256, Math.ceil(Math.max(rx, ry) * 1.2) || 0));
   const out = new Array<number>(n * 2);
   const step = (Math.PI * 2) / n;
   for (let i = 0; i < n; i++) {
     const t = i * step;
-    out[i * 2] = cx + Math.cos(t) * rx;
-    out[i * 2 + 1] = cy + Math.sin(t) * ry;
+    out[i * 2] = in64ths(cx + Math.cos(t) * rx);
+    out[i * 2 + 1] = in64ths(cy + Math.sin(t) * ry);
   }
   return out;
 }
@@ -850,6 +854,26 @@ export function thickLine(x0: number, y0: number, x1: number, y1: number, w: num
   const len = Math.hypot(dx, dy) || 1;
   const nx = (-dy / len) * (w / 2), ny = (dx / len) * (w / 2);
   return [x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny];
+}
+
+export function squarePenLine(x0: number, y0: number, x1: number, y1: number, pen: number): Contour {
+  const h = pen / 2, right = x1 >= x0 ? h : -h, down = y1 >= y0 ? h : -h;
+  const corners = [x0 - right, y0 - down, x0 + right, y0 - down, x1 + right, y1 - down, x1 + right, y1 + down, x1 - right, y1 + down, x0 - right, y0 + down].map(in64ths);
+  if (right > 0 === down > 0) return corners;
+  const sameTurn: number[] = [];
+  for (let i = corners.length - 2; i >= 0; i -= 2) sameTurn.push(corners[i]!, corners[i + 1]!);
+  return sameTurn;
+}
+
+export function roundPenLine(x0: number, y0: number, x1: number, y1: number, pen: number): Contour {
+  const along = Math.atan2(y1 - y0, x1 - x0), sides = Math.max(CURVE_SIDES / 2, Math.ceil(pen / 2));
+  const out: number[] = [];
+  for (const [x, y, from] of [[x1, y1, along - Math.PI / 2], [x0, y0, along + Math.PI / 2]] as const)
+    for (let i = 0; i <= sides; i++) {
+      const t = from + (Math.PI * i) / sides;
+      out.push(in64ths(x + (Math.cos(t) * pen) / 2), in64ths(y + (Math.sin(t) * pen) / 2));
+    }
+  return out;
 }
 
 // Arc band between angles (degrees, counter-clockwise from 3 o'clock).
