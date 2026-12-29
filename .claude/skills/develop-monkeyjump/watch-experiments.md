@@ -20,7 +20,7 @@ The user's part of a watch test is to open the app once and plug the watch back 
 
 ## Every watch, not only the 9 Pro
 
-Someone with another watch should get its profile from one `mj lab push --device ID` and one `mj lab read --device ID`. So a new experiment:
+Someone with another watch, with Connect IQ 4.0 or newer, should get its profile from one `mj lab push --device ID` and one `mj lab read --device ID`. So a new experiment:
 
 - **Leaves out what the watch lacks, by itself.** Take it from mj, not from a list kept by hand: `buildCallsApp` tries every row in mj's version of the watch, drops the ones that aren't there, and refuses to build an app that doesn't reach its end. Keep the row numbers, so that one reader reads every watch's log.
 - **Is offered until that watch has run it.** If it writes to the profile, give it `isMeasured`, which looks at that watch's own profile. `measuredIn` is for a question that one watch answered for good: `mj lab plan` still names it on the others.
