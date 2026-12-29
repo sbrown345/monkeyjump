@@ -1,0 +1,199 @@
+<resources>
+<drawables>
+    <bitmap id="tile_00" filename="kit/tile-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_01" filename="kit/tile-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_02" filename="kit/tile-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_00" filename="kit/pipes-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_01" filename="kit/pipes-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_02" filename="kit/pipes-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_00" filename="kit/vat-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_01" filename="kit/vat-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_02" filename="kit/vat-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_00" filename="kit/gauges-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_01" filename="kit/gauges-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_02" filename="kit/gauges-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_00" filename="kit/door-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_01" filename="kit/door-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_02" filename="kit/door-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_00" filename="kit/slab-00.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_01" filename="kit/slab-01.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_02" filename="kit/slab-02.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_10" filename="kit/tile-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_11" filename="kit/tile-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_12" filename="kit/tile-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_10" filename="kit/pipes-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_11" filename="kit/pipes-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_12" filename="kit/pipes-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_10" filename="kit/vat-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_11" filename="kit/vat-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_12" filename="kit/vat-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_10" filename="kit/gauges-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_11" filename="kit/gauges-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_12" filename="kit/gauges-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_10" filename="kit/door-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_11" filename="kit/door-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_12" filename="kit/door-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="upper_10" filename="kit/upper-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="upper_11" filename="kit/upper-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="upper_12" filename="kit/upper-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="uppers_10" filename="kit/uppers-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="uppers_11" filename="kit/uppers-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="uppers_12" filename="kit/uppers-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="halltile_10" filename="kit/halltile-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="halltile_11" filename="kit/halltile-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="halltile_12" filename="kit/halltile-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vatup_10" filename="kit/vatup-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vatup_11" filename="kit/vatup-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vatup_12" filename="kit/vatup-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallvat_10" filename="kit/hallvat-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallvat_11" filename="kit/hallvat-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallvat_12" filename="kit/hallvat-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_10" filename="kit/slab-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_11" filename="kit/slab-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_12" filename="kit/slab-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabup_10" filename="kit/slabup-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabup_11" filename="kit/slabup-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabup_12" filename="kit/slabup-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallslab_10" filename="kit/hallslab-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallslab_11" filename="kit/hallslab-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallslab_12" filename="kit/hallslab-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="porthole_10" filename="kit/porthole-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="porthole_11" filename="kit/porthole-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="porthole_12" filename="kit/porthole-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="window_10" filename="kit/window-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="window_11" filename="kit/window-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="window_12" filename="kit/window-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallpipes_10" filename="kit/hallpipes-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallpipes_11" filename="kit/hallpipes-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallpipes_12" filename="kit/hallpipes-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tiles_10" filename="kit/tiles-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tiles_11" filename="kit/tiles-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tiles_12" filename="kit/tiles-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabs_10" filename="kit/slabs-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabs_11" filename="kit/slabs-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabs_12" filename="kit/slabs-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabups_10" filename="kit/slabups-10.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabups_11" filename="kit/slabups-11.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabups_12" filename="kit/slabups-12.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_20" filename="kit/tile-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_21" filename="kit/tile-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_22" filename="kit/tile-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_20" filename="kit/pipes-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_21" filename="kit/pipes-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_22" filename="kit/pipes-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_20" filename="kit/vat-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_21" filename="kit/vat-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_22" filename="kit/vat-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_20" filename="kit/gauges-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_21" filename="kit/gauges-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_22" filename="kit/gauges-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_20" filename="kit/door-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_21" filename="kit/door-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_22" filename="kit/door-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="upper_20" filename="kit/upper-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="upper_21" filename="kit/upper-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="upper_22" filename="kit/upper-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="uppers_20" filename="kit/uppers-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="uppers_21" filename="kit/uppers-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="uppers_22" filename="kit/uppers-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="halltile_20" filename="kit/halltile-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="halltile_21" filename="kit/halltile-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="halltile_22" filename="kit/halltile-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vatup_20" filename="kit/vatup-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vatup_21" filename="kit/vatup-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vatup_22" filename="kit/vatup-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallvat_20" filename="kit/hallvat-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallvat_21" filename="kit/hallvat-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallvat_22" filename="kit/hallvat-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_20" filename="kit/slab-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_21" filename="kit/slab-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_22" filename="kit/slab-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabup_20" filename="kit/slabup-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabup_21" filename="kit/slabup-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabup_22" filename="kit/slabup-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallslab_20" filename="kit/hallslab-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallslab_21" filename="kit/hallslab-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallslab_22" filename="kit/hallslab-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="porthole_20" filename="kit/porthole-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="porthole_21" filename="kit/porthole-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="porthole_22" filename="kit/porthole-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="window_20" filename="kit/window-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="window_21" filename="kit/window-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="window_22" filename="kit/window-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallpipes_20" filename="kit/hallpipes-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallpipes_21" filename="kit/hallpipes-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="hallpipes_22" filename="kit/hallpipes-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tiles_20" filename="kit/tiles-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tiles_21" filename="kit/tiles-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tiles_22" filename="kit/tiles-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabs_20" filename="kit/slabs-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabs_21" filename="kit/slabs-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabs_22" filename="kit/slabs-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabups_20" filename="kit/slabups-20.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabups_21" filename="kit/slabups-21.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slabups_22" filename="kit/slabups-22.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="tile_lit" filename="kit/tile-lit.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="pipes_lit" filename="kit/pipes-lit.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="vat_lit" filename="kit/vat-lit.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gauges_lit" filename="kit/gauges-lit.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="door_lit" filename="kit/door-lit.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="slab_lit" filename="kit/slab-lit.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="drone0" filename="kit/drone0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="drone1" filename="kit/drone1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="brute0" filename="kit/brute0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="brute1" filename="kit/brute1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="brute2" filename="kit/brute2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="warden0" filename="kit/warden0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="warden1" filename="kit/warden1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="health" filename="kit/health.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="ammo" filename="kit/ammo.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="key" filename="kit/key.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="barrel" filename="kit/barrel.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="gun" filename="kit/gun.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="rockets" filename="kit/rockets.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="launcher0" filename="kit/launcher0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="launcher1" filename="kit/launcher1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="rocket0" filename="kit/rocket0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="rocket1" filename="kit/rocket1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="turned0" filename="kit/turned0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="turned1" filename="kit/turned1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="boom0" filename="kit/boom0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="boom1" filename="kit/boom1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="boom2" filename="kit/boom2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="boom3" filename="kit/boom3.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="boom4" filename="kit/boom4.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="puff" filename="kit/puff.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="brazier0" filename="kit/brazier0.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="brazier1" filename="kit/brazier1.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="brazier2" filename="kit/brazier2.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="lamp" filename="kit/lamp.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="floor0" filename="kit/floor0.png" dithering="none" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="ceiling0" filename="kit/ceiling0.png" dithering="none" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="roof0" filename="kit/roof0.png" dithering="none" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="floor1" filename="kit/floor1.png" dithering="none" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="ceiling1" filename="kit/ceiling1.png" dithering="none" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="sky" filename="kit/sky.png" dithering="none" automaticPalette="false" packingFormat="png"/>
+    <bitmap id="tread" filename="kit/tread.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="riser" filename="kit/riser.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="risers" filename="kit/risers.png" dithering="none" automaticPalette="false"/>
+    <bitmap id="Icon" filename="icon.png"/>
+</drawables>
+<jsonData id="Level0" filename="level0.json"/>
+<jsonData id="Level1" filename="level1.json"/>
+<jsonData id="Books00" filename="books00.json"/>
+<jsonData id="Books01" filename="books01.json"/>
+<jsonData id="Books02" filename="books02.json"/>
+<jsonData id="Books03" filename="books03.json"/>
+<jsonData id="Books04" filename="books04.json"/>
+<jsonData id="Books05" filename="books05.json"/>
+<jsonData id="Books06" filename="books06.json"/>
+<jsonData id="Books07" filename="books07.json"/>
+<jsonData id="Books10" filename="books10.json"/>
+<jsonData id="Books11" filename="books11.json"/>
+<jsonData id="Books12" filename="books12.json"/>
+<jsonData id="Books13" filename="books13.json"/>
+<jsonData id="Books14" filename="books14.json"/>
+<jsonData id="Books15" filename="books15.json"/>
+<jsonData id="Books16" filename="books16.json"/>
+<jsonData id="Books17" filename="books17.json"/>
+</resources>

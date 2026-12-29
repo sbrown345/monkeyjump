@@ -101,6 +101,7 @@ Press a picture to play it in your browser.
 | [RayCrawl](../demos/raycrawl) | Find out how fast a first-person view drawn in columns can run on the watch |
 | [Duat](../demos/duat) (game and tech demo) | Prove that RayCrawl's way of drawing walls can carry a whole first-person game |
 | [MJ Kitbash](../demos/kitbash) (game and tech demo) | Prove that a small kit of pre-rendered wall pictures can carry a Doom-style shooter, indoors and out, with a ramp, two floor heights and coloured light from its shots |
+| [MJ Sluice](../demos/sluice) (tech demo) | Find out whether Kitbash's way of drawing can carry low aisles under a high roof, a walkway that lies across the squares, a lift and a press |
 | [MJ Undercroft](../demos/undercroft) (game and tech demo) | Prove that one moving lantern can light a whole horror game, by moving in fixed steps |
 | [MJ Switchback](../demos/switchback) (game and tech demo) | Prove that the watch can race a textured 3D mountain road against cars rendered from Blender models |
 | [MJ Floodlit](../demos/floodlit) | Find out whether tapping left and right in rhythm feels like running a 100 metres |

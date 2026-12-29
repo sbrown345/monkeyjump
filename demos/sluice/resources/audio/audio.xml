@@ -1,0 +1,22 @@
+<resources>
+    <audios>
+        <audio id="Shot" filename="shot.wav"/>
+        <audio id="Empty" filename="empty.wav"/>
+        <audio id="Spit" filename="spit.wav"/>
+        <audio id="Pain" filename="pain.wav"/>
+        <audio id="Kill" filename="kill.wav"/>
+        <audio id="Hurt" filename="hurt.wav"/>
+        <audio id="Door" filename="door.wav"/>
+        <audio id="Pickup" filename="pickup.wav"/>
+        <audio id="Key" filename="key.wav"/>
+        <audio id="Locked" filename="locked.wav"/>
+        <audio id="Clear" filename="clear.wav"/>
+        <audio id="Dead" filename="dead.wav"/>
+        <audio id="Launch" filename="launch.wav"/>
+        <audio id="Boom" filename="boom.wav"/>
+        <audio id="Swap" filename="swap.wav"/>
+        <audio id="Rockets" filename="rockets.wav"/>
+        <audio id="Power" filename="power.wav"/>
+        <audio id="Silence" filename="silence.wav"/>
+    </audios>
+</resources>
