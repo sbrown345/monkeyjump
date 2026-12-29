@@ -127,7 +127,9 @@ Tilewind 3D played fine, then opened to a black screen on the watch: out of grap
 
 ## When a build takes minutes
 
-**Across checkouts**, mj keeps a private copy of the resources and Garmin's packed files in `~/.monkeyjump/resources-v1`. It uses a stable path because the compiler names packed pictures by their source path. A fresh output folder can reuse them when the resources, SDK, watch, manifest, jungle and compiler flags match. Each build still compiles your code and signs its own PRG. Sharing covers simple projects with at least 16 PNGs in one self-contained `resources/` folder. Custom resource paths and watch-specific folders keep the compiler's usual local cache.
+**Across checkouts**, mj keeps a private copy of the resources and Garmin's packed files in `~/.monkeyjump/resources-v1`. It uses a stable path because the compiler names packed pictures by their source path. A fresh output folder can reuse them when the resources, SDK, watch, manifest, jungle and compiler flags match. Each build still compiles your code and signs its own PRG. Sharing covers projects with at least 16 PNGs in self-contained folders inside the project: `resources/`, or the ones a plain `base.resourcePath = resources;pilot/resources` lists. Paths with `..` or `$(...)`, links and watch-specific folders keep the compiler's usual local cache.
+
+**Keep text that changes often in a folder of its own.** A listed folder whose XML has only strings is read from your project, so editing it packs no pictures again. An edit to any other listed folder makes a new entry, and all the pictures are packed once more.
 
 Set `MJ_RESOURCE_CACHE=0` to disable sharing, or set it to a private parent directory without spaces to relocate the cache. For a completely fresh build, also use a new output folder. You can delete `resources-v1` between builds. On a cache miss mj prunes older entries over a 512 MiB target, keeping entries used within the last hour.
 
