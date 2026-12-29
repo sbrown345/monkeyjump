@@ -22,7 +22,7 @@ export function serviceButtons({ events, phoneMessages }: Pick<AppFacts, "events
       problem.hidden = false;
     }
   };
-  const happened = events.flatMap((name) => (name === "message" ? [] : Object.entries(HAPPENED[name]).map(([label, event]) => button(label, trying(() => start(event))))));
+  const happened = events.flatMap((name) => (name === "message" || name === "signin" ? [] : Object.entries(HAPPENED[name]).map(([label, event]) => button(label, trying(() => start(event))))));
   if (!happened.length && !phoneMessages) return null;
   return h("section", {}, h("h3", { textContent: "What happens to the watch" }),
     happened.length > 0 && h("p", { textContent: "Each one starts the app's background service, with the app open or closed." }),

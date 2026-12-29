@@ -1022,6 +1022,8 @@ Separate steps with a semicolon or newline.
   overdraw 5s [heat.png]          run that long and report draw calls nobody sees (docs/scripting.md, "Overdraw")
   message app.json | message {"do": "list"}
                                   the companion phone app sends this JSON (needs --phone or --web)
+  signin | signin ADDRESS         what the app's sign-in (makeOAuthRequest) would open; give the app
+                                  the address it ended on: signin http://localhost?code=abc
   sleep | wake | burnin 10m       watch-face sleep/wake transitions and Garmin's always-on rule for AMOLED (<10% luminance)
   timer start|pause|resume|stop|lap|reset
                                   drive a data field's activity timer and callbacks;
@@ -1032,7 +1034,7 @@ Separate steps with a semicolon or newline.
 the app's other processes (each loads only the code marked for it, in its own memory limit):
   background [EVENT]              run the background service now, until Background.exit or 30 s.
                                   EVENT: temporal (the default), steps, sleep, wake,
-                                  activity [SPORT [SUBSPORT]], goal steps|floors|minutes or
+                                  activity [SPORT [SUBSPORT]], goal steps|floors|minutes, signin or
                                   message {"do": "list"}. Events the app registered for also start
                                   it by themselves, open or closed
   glance [out.png] [1s]           run the glance for that long and save what it drew

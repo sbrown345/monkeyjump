@@ -35,9 +35,9 @@ export function appFacts({ prg, vm, api, profile }: Simulator): AppFacts {
   if (kind === "field") calls.push("Activity.getActivityInfo");
   const reads = (...names: string[]) => names.some((name) => scan.fields.has(name));
   const handlers = new Set([...prg.classdefs.values()].flatMap((c) => c.fields.map((f) => vm.symName(f.sym))));
-  const events = (["steps", "sleep", "wake", "activity", "message", "goal"] as const).filter((event) => calls.includes(`Background.registerFor${SERVICE_EVENTS[event].named}`));
+  const events = (["steps", "sleep", "wake", "activity", "message", "goal", "signin"] as const).filter((event) => calls.includes(`Background.registerFor${SERVICE_EVENTS[event].named}`));
   const phoneMessages = events.includes("message") || calls.includes("Communications.registerForPhoneAppMessages");
-  const web = calls.some((c) => /^Communications\.(make\w+Request|transmit|openWebPage)$/.test(c));
+  const web = calls.some((c) => /^(Communications\.(make\w+Request|transmit|openWebPage)|Authentication\.makeOAuthRequest)$/.test(c));
   return {
     kind,
     menu: handlers.has("onMenu"),

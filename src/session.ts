@@ -8,6 +8,7 @@ import { fontFor } from "./toybox/graphics.ts";
 import { answerNotification, launchFromNotification } from "./toybox/background.ts";
 import { actOn, type SimAction } from "./sim/act.ts";
 import { type AppSystem, type Goal, GOALS, type PublishedComplication, readable, runGlance, SERVICE_EVENTS, type BackgroundRun, type ServiceEvent } from "./sim/processes.ts";
+import { valuesIn } from "./sim/sign-in.ts";
 import { jsonToValue, Simulator, valueToJson, type SimOptions } from "./sim/sim.ts";
 import { savesFieldsOf, Snapshots, type Snapshot } from "./sim/snapshot.ts";
 import { parseMotion } from "./sim/motion-file.ts";
@@ -102,7 +103,7 @@ function runSettings(o: SimOptions): RunSettings {
 
 // Steps that change the simulation and so go in the journal. The rest only
 // look (shot, perf, inspect...) or set up debugging.
-const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "gyro", "mag", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer", "burnin", "glance", "sync"]);
+const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "gyro", "mag", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer", "burnin", "glance", "sync", "signin"]);
 const RESTORABLE = new Set([...JOURNALED].filter((s) => s !== "replay").concat("storage"));
 const SUITE_SAFE = new Set([...RESTORABLE].filter((s) => s !== "glance").concat("relaunch", "open", "expect", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"));
 const MOST_WORDS: Record<string, number> = {
@@ -147,7 +148,7 @@ function serviceEventOf(step: string): ServiceEvent {
     if (!goal || rest.length > 1) throw new Error(`background goal: expected ${Object.keys(GOALS).join(", ")}, such as background goal steps`);
     return { name, goal };
   }
-  if ((name !== "temporal" && name !== "steps" && name !== "sleep" && name !== "wake") || rest.length) throw new Error(`background: expected one of ${Object.keys(SERVICE_EVENTS).join(", ")}, got "${step}"`);
+  if ((name !== "temporal" && name !== "steps" && name !== "sleep" && name !== "wake" && name !== "signin") || rest.length) throw new Error(`background: expected one of ${Object.keys(SERVICE_EVENTS).join(", ")}, got "${step}"`);
   return { name };
 }
 
@@ -655,6 +656,14 @@ export class Session {
         const text = isJsonFile(rest) ? readFileSync(rest, "utf8") : rest;
         const before = sim.sys.notifications.length, run = this.act("message", text) as BackgroundRun | null;
         return { bytes: text.length, ...(run ? { service: backgroundReport(run, sim.sys.notifications.length - before) } : sim.exited && { waiting: sim.sys.phoneMessages.length }) };
+      }
+      case "signin": {
+        const { signIn } = sim.sys;
+        if (!signIn) throw new Error("signin: the app hasn't asked for a sign-in (makeOAuthRequest)");
+        if (!rest) return { open: signIn.url, endsOn: signIn.resultUrl, needs: signIn.keys.map(([name]) => name) };
+        const values = valuesIn(rest, signIn);
+        this.act("signin", values);
+        return { gave: Object.keys(values), ...(sim.sys.signedIn.length && { waiting: sim.sys.signedIn.length }) };
       }
       case "type":
         this.act("type", a.join(" ").replace(/^"(.*)"$/, "$1"));

@@ -207,6 +207,12 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 #report button { min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--hover); }
 #report button:last-child { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
+#signin { position: absolute; z-index: 3; top: calc(62px + env(safe-area-inset-top)); left: 12px; display: grid; gap: 10px; width: min(350px, 100% - 24px); padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--fg), transparent 82%); border-radius: 14px; background: var(--raised); box-shadow: 0 14px 40px #0009; }
+#signin[hidden] { display: none; }
+#signin p { overflow-wrap: anywhere; }
+#signin input { width: 100%; font-size: 16px; }
+#signin a { justify-self: start; padding: 8px 14px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; text-decoration: none; }
+
 #simulate { padding: 0 12px 16px; font-size: 14px; }
 #simulate.floating { position: absolute; z-index: 2; top: calc(62px + env(safe-area-inset-top)); right: 12px; width: min(350px, 100% - 24px); max-height: calc(100% - 78px); overflow: hidden auto; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--fg), transparent 82%); border-radius: 14px; background: var(--raised); box-shadow: 0 14px 40px #0009; font-size: 14px; scrollbar-color: color-mix(in srgb, var(--fg), transparent 65%) transparent; scrollbar-width: thin; }
 .values header { display: flex; align-items: center; justify-content: space-between; }

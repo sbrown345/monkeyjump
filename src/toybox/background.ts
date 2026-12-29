@@ -72,7 +72,7 @@ export function installBackground(vm: VM, sim: Simulator) {
       return d;
     },
     getLastTemporalEventTime: (vm) => (sys.lastTemporalS === null ? null : makeMoment(vm, sys.lastTemporalS)),
-    ...Object.fromEntries((["steps", "sleep", "wake", "activity", "message"] as const).flatMap((event) => {
+    ...Object.fromEntries((["steps", "sleep", "wake", "activity", "message", "signin"] as const).flatMap((event) => {
       const { named } = SERVICE_EVENTS[event], without = () => sys.registered.filter((e) => e !== event);
       const register = (events: typeof sys.registered) => {
         sys.registered = events;

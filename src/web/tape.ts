@@ -15,7 +15,7 @@ import { type BuildCode, CannotSwap, type CodeImage, imageOf, planSwap, wearImag
 import { FramePacer, type HeldTimes, packFrames, unpackFrames } from "../sim/frame-pacer.ts";
 
 const SLICE_MS = 40;
-const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "message", "state", "storage", "setting"]);
+const AFTER_THE_END = new Set<string>(["open", "glance", "leave", "close", "mark", "notification", "service", "message", "signin", "state", "storage", "setting"]);
 const MAX_TAPE_ENTRIES = 2_000_000;
 const MAX_REPLAY_US = 24 * 3600 * 1e6;
 const BUILD_ID = /^[0-9a-f]{1,40}(-[0-9a-f]{1,40})?$/;
@@ -471,11 +471,12 @@ export class Deck {
         for (const [k, v] of Object.entries(action[1])) sim.storage.set(k, jsonToValue(v));
         return;
       case "message":
+      case "signin":
       case "set":
       case "eval":
       case "put":
         try {
-          if (action[0] === "message") return actOn(sim, action);
+          if (action[0] === "message" || action[0] === "signin") return actOn(sim, action);
           if (action[0] === "put") return putByHand(sim, action[1], action[2], action[3]);
           return action[0] === "set" ? turnKnob(sim, action[1], action[2]) : evaluate(sim, action[1], new Map());
         } catch (e) {
@@ -532,6 +533,7 @@ const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
   uncover: () => "back from the other app",
   "stop sync": (ms: number) => `the next sync is stopped after ${ms / 1000} s`,
   service: (event?: ServiceEvent) => `the background service runs${event ? ` ${SERVICE_EVENTS[event.name].calls}()` : ""}`,
+  signin: () => "the sign-in is answered",
   notification: (_: number, choice: string | number) => (choice === "dismiss" ? "the notification is dismissed" : "the notification is opened"),
   setting: (name: string, value?: unknown) => (value === undefined ? `setting ${name} back to its default` : `setting ${name} = ${JSON.stringify(value)}`),
   set: (key: string, value: string) => `${key} = ${value}`,

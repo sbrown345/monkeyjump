@@ -191,6 +191,37 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.hears("data message {n=>2}");
   });
 
+  test.concurrent("a sign-in opens in a new tab, and the address pasted back gives the app its values", async () => {
+    const tab = await browser.tab(`${server.url}service.html`);
+    const card = <T>(what: string) => tab.run<T>(`(() => { const card = document.querySelector("#signin"); return ${what}; })()`);
+    const give = async (address: string) => { await card(`card.querySelector("input").value = ${JSON.stringify(address)}`); await card(`[...card.querySelectorAll("button")].find((b) => b.textContent === "Give it to the app").click()`); };
+    expect(await card<boolean>("card.hidden")).toBe(true);
+    await tab.key("keyDown", "ArrowDown");
+    await tab.key("keyUp", "ArrowDown");
+    await tab.until("the card", () => card<boolean>("!card.hidden"));
+    expect(await card<string[]>(`[card.querySelector("a").href, card.querySelector("a").target, card.querySelector("a").rel]`)).toEqual(["https://accounts.example.com/authorize?client_id=demo&scope=read%20write&redirect_uri=http%3A%2F%2Flocalhost", "_blank", "noopener noreferrer"]);
+    await give("https://accounts.example.com/authorize?code=1");
+    expect(await card<string>(`card.querySelector(".wrong:not([hidden])").textContent`)).toBe("That isn't the page the sign-in ends on, http://localhost.");
+    await give("http://localhost/?code=abc%2F1&state=s&secret=unasked");
+    await tab.hears("signed in 200 {myState=>s, myCode=>abc/1}");
+    expect(await card<boolean>("card.hidden")).toBe(true);
+    expect(await tab.note()).toBe("The app has your sign-in.");
+  });
+
+  test.concurrent("a sign-in finished after the app closed starts its service", async () => {
+    const tab = await browser.tab(`${server.url}service.html`);
+    await tab.key("keyDown", "ArrowDown");
+    await tab.key("keyUp", "ArrowDown");
+    await tab.until("the card", () => tab.run<boolean>(`!document.querySelector("#signin").hidden`));
+    await tab.key("keyDown", "Escape", "Escape");
+    await tab.key("keyUp", "Escape", "Escape");
+    await tab.until("the app to close", () => tab.run<boolean>(isClosed));
+    await tab.run(`{ const card = document.querySelector("#signin"); card.querySelector("input").value = "http://localhost?code=late"; card.querySelector(".buttons button").click(); }`);
+    expect(await tab.note()).toBe('The background service ran onOAuthResponse() and handed the app "signed in late"');
+    await tab.run(`mj.restart()`);
+    await tab.hears("data signed in late");
+  });
+
   test.concurrent("an app that starts a sync closes, and the page says how the sync went", async () => {
     const tab = await browser.tab(`${server.url}service.html`);
     await tab.run(`mj.press_button({ button: "enter" })`);

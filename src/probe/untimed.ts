@@ -16,7 +16,7 @@ export const UNTIMED: readonly (readonly [RegExp, string])[] = [
   [/^(AppBase\.(get(InitialView|SettingsView|GlanceView|ServiceDelegate|SyncDelegate|GoalView))|SyncDelegate\.isSyncNeeded|DataField\.compute|PickerFactory\.get\w+|ViewLoop(Delegate|Factory)\.\w+)$/, OVERRIDDEN],
   [/^AffineTransform\./, "charged as AffineTransform.op and AffineTransform.new"],
   [/^(Number|Long|Float|Double|Char|Boolean)\./, "op.primMethod prices the call"],
-  [/^(BluetoothLowEnergy|Characteristic|Descriptor|Device|Service|ScanResult|Uuid|GenericChannel|ChannelAssignment|DeviceConfig|CryptoConfig|BurstPayload|BurstPayloadIterator|Communications|MailboxIterator|Message|Notifications|Iterator|Capture|Output|AudioResource|StreamingAudioSource|DynamicAudioSourceBuilder|Session|Field|SensorLogger|ActivityRecording|Position|Sensor|Background)\./, OUTSIDE],
+  [/^(BluetoothLowEnergy|Characteristic|Descriptor|Device|Service|ScanResult|Uuid|GenericChannel|ChannelAssignment|DeviceConfig|CryptoConfig|BurstPayload|BurstPayloadIterator|Authentication|Communications|MailboxIterator|Message|Notifications|Iterator|Capture|Output|AudioResource|StreamingAudioSource|DynamicAudioSourceBuilder|Session|Field|SensorLogger|ActivityRecording|Position|Sensor|Background)\./, OUTSIDE],
   [/^Complications?\./, "needs a permission only watch faces can ask for"],
   [/^WatchUi\.(pushView|popView|switchToView|showToast|showActionMenu|animate|cancelAllAnimations|configureTouchEvents|getTouchEventsConfiguration)$/, OUTSIDE],
   [/^System\.(exit|exitTo|error|isAppInstalled)$/, RARE],

@@ -1,5 +1,6 @@
 import type { Canvas } from "../gfx/canvas.ts";
 import type { MObj } from "../vm/values.ts";
+import type { SignInMessage, SignInRequest } from "./sign-in.ts";
 import type { CrashInfo, Simulator } from "./sim.ts";
 import { zoneOffsetS } from "./watch.ts";
 
@@ -16,6 +17,7 @@ export const SERVICE_EVENTS = {
   activity: { calls: "onActivityCompleted", named: "ActivityCompletedEvent" },
   message: { calls: "onPhoneAppMessage", named: "PhoneAppMessageEvent" },
   goal: { calls: "onGoalReached", named: "GoalEvent" },
+  signin: { calls: "onOAuthResponse", named: "OAuthResponseEvent" },
 } as const;
 // Application.GOAL_TYPE_*.
 export const GOALS = { steps: 0, floors: 1, minutes: 2 } as const;
@@ -23,7 +25,7 @@ export type Goal = keyof typeof GOALS;
 export type ServiceEventName = keyof typeof SERVICE_EVENTS;
 export type ServiceEvent =
   | { name: "temporal" }
-  | { name: "steps" | "sleep" | "wake" }
+  | { name: "steps" | "sleep" | "wake" | "signin" }
   | { name: "activity"; sport: number; subSport: number }
   | { name: "message"; json: string }
   | { name: "goal"; goal: Goal };
@@ -93,6 +95,9 @@ export interface AppSystem {
   // Messages from the phone app, as JSON, that nothing in the app has asked for yet.
   phoneMessages: string[];
   pendingData: { data: unknown } | null;
+  // The sign-in the phone would be showing, and answers that nothing in the app has asked for yet.
+  signIn: SignInRequest | null;
+  signedIn: SignInMessage[];
   notifications: NotificationRec[];
   messages: NotificationMessage[];
   wakeRequests: { ms: number; text: string }[];
@@ -108,7 +113,7 @@ export interface AppSystem {
 }
 
 export function newAppSystem(): AppSystem {
-  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, registered: [], goals: [], due: [], phoneMessages: [], pendingData: null, notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], syncs: [], stopSyncAfterMs: null, crashes: [], momentFreeSinceStart: false };
+  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, registered: [], goals: [], due: [], phoneMessages: [], pendingData: null, signIn: null, signedIn: [], notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], syncs: [], stopSyncAfterMs: null, crashes: [], momentFreeSinceStart: false };
 }
 
 // valueToJson's dictionaries as plain objects, for a report.

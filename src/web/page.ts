@@ -24,6 +24,7 @@ import { fromBase64 } from "./bundle.ts";
 import { launchInPage, openAside } from "./player.ts";
 import { recall, remember } from "./remember.ts";
 import { reportZip, type SavedTape } from "./debug/report.ts";
+import { SignInCard } from "./sign-in-card.ts";
 import { ReportDialog, saveReport } from "./report-dialog.ts";
 import { ScreenLight } from "./screen-light.ts";
 import { Seat } from "./seat.ts";
@@ -237,6 +238,17 @@ let pickingUp: "now" | "skipped" | null = null;
 let keptAtMs = 0;
 let saveStateAtMs = performance.now() + SAVE_STATE_EVERY_MS;
 let refusedStates = 0;
+const signInCard = new SignInCard((values) => {
+  const seat = seats.find((s) => s.sim.sys.signIn);
+  if (deck.replaying) throw new Error(REPLAYING);
+  if (!seat) return tell("The app has stopped waiting for a sign-in.");
+  const ran = seat.sim.sys.runs.length;
+  act(seat, "signin", values);
+  seat.saveIfWritten();
+  const run = seat.sim.sys.runs[ran];
+  tell(run ? howItWent(run) : seat.sim.exited ? "The app gets your sign-in when it next opens." : "The app has your sign-in.");
+});
+byId("page", HTMLDivElement).append(signInCard.root);
 launch(selected);
 byId("debug", HTMLButtonElement).hidden = !debug;
 byId("debug", HTMLButtonElement).addEventListener("click", () => { debug?.toggle(); if (toolsBeside()) companion?.show(false); });
@@ -323,6 +335,10 @@ function opened(sim: Simulator, number: number) {
     if (deck.replaying) return;
     link?.hear(record);
     if (record.op === "openWebPage") openPage(record.url);
+    if (record.op === "makeOAuthRequest") {
+      if (record.code) tell("The app wants you to sign in, but the watch has no phone connected. Turn it on under Simulate.");
+      else showSignIn();
+    }
   };
   sim.onActivitySaved = ({ name, bytes }) => {
     if (deck.replaying) return;
@@ -386,6 +402,7 @@ function launch(seat: Seat, storage = seat.stored(info.storage), notification?: 
   lie(seat);
   act(seat, "start");
   startedAt = performance.now() - seat.sim.clock / 1000;
+  if (again) showSignIn();
 }
 
 // After a recording, nobody holds what was held in it, and each watch lies as the page shows it.
@@ -459,6 +476,7 @@ function arrived(tellTools: () => void) {
   showSeats();
   tellTools();
   for (const seat of seats) afterRun(seat, true);
+  showSignIn();
   nextTick();
 }
 
@@ -853,6 +871,12 @@ function tell(text: string, ...offers: { label: string; run(): void }[]) {
   }
   note.hidden = !text;
   hideNoteAfter(NOTE_MS);
+}
+
+function showSignIn() {
+  const waiting = seats.find((seat) => seat.sim?.sys.signIn)?.sim.sys.signIn;
+  if (waiting && link?.phone) signInCard.show(waiting);
+  else signInCard.close();
 }
 
 function openPage(url: string) {

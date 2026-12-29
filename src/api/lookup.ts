@@ -184,6 +184,7 @@ const APP_CALLBACKS: Record<string, { called: boolean; note: string }> = {
   "Toybox.System.ServiceDelegate.onWakeTime": { called: true, note: "called on `background wake`, or at the profile's wakeTime" },
   "Toybox.System.ServiceDelegate.onActivityCompleted": { called: true, note: "called on `background activity`, or when an activity is saved" },
   "Toybox.System.ServiceDelegate.onGoalReached": { called: true, note: "called on `background goal steps`, or when `state steps` or `state floorsClimbed` reaches its goal" },
+  "Toybox.System.ServiceDelegate.onOAuthResponse": { called: true, note: "called on `background signin`, or on `signin` while the app is closed" },
   "Toybox.System.ServiceDelegate.onPhoneAppMessage": { called: true, note: "called on `background message`, or on `message` while the app is closed" },
   "Toybox.BluetoothLowEnergy.BleDelegate.onScanResults": { called: true, note: "called when scanning with --ble <spec.json>" },
   "Toybox.BluetoothLowEnergy.BleDelegate.onConnectedStateChanged": { called: true, note: "called on pair/unpair with --ble <spec.json>" },

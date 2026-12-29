@@ -6,9 +6,10 @@ import { decode as decodeJPEG } from "jpeg-js";
 import { Canvas, decodePNG } from "../gfx/canvas.ts";
 import type { HttpMethod, HttpRequest, HttpResult, Phone } from "../sim/phone.ts";
 import { stubWarning } from "../api/stubs.ts";
-import { startService } from "../sim/processes.ts";
-import type { Simulator } from "../sim/sim.ts";
-import { toNum, VmError, type VM } from "../vm/vm.ts";
+import { serviceEvent, startService } from "../sim/processes.ts";
+import { answerTo, SIGN_IN_MODULES, type SignInMessage, type SignInModule, type SignInRequest } from "../sim/sign-in.ts";
+import { jsonToValue, type Simulator, valueToJson } from "../sim/sim.ts";
+import { isEncodable, toNum, VmError, type VM } from "../vm/vm.ts";
 import { f32, isStr, MChar, MDict, MDouble, MFloat, MLong, MObj, MSym, newBytes, newStr, type Value } from "../vm/values.ts";
 import { loadedBitmap, paletteColours } from "./graphics.ts";
 
@@ -255,10 +256,10 @@ export function installCommunications(vm: VM, sim: Simulator) {
   };
 
   const pending = sim.keep(new Set<Pending>());
-  const oauth = sim.keep({ cb: null as Value });
+  const heard = sim.keep<Record<SignInModule, Value>>({ Communications: null, Authentication: null });
   const lteSearch = sim.keep({ run: 0 });
   const companion = sim.keep({ cb: null as Value });
-  sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [oauth.cb, companion.cb, sim.lte?.onUpdate ?? null]);
+  sim.nativeHolders.push(() => [...pending].flatMap((p) => [p.cb, p.ctx?.v ?? null]), () => [...Object.values(heard), companion.cb, sim.lte?.onUpdate ?? null]);
   const lostWithPhone = (what: string, drops: number) => {
     if (sim.phoneDrops === drops) return false;
     sim.warn("web", `${what} was on its way when the phone disconnected, so it is lost`);
@@ -298,6 +299,64 @@ export function installCommunications(vm: VM, sim: Simulator) {
     });
     return null;
   };
+  const handSignIn = (message: SignInMessage) => {
+    if (sim.exited || heard[message.module] === null) {
+      sim.sys.signedIn.push(message);
+      serviceEvent(sim, { name: "signin" });
+    } else sim.scheduleKind("signed in", sim.clock, "signed in", { message });
+  };
+  sim.defineEvent("signed in", ({ message }: { message: SignInMessage }) => {
+    const { module, values } = message, cb = heard[module];
+    if (cb === null) return handSignIn(message);
+    const data = new MDict(), msg = vm.newObject(vm.nativeClass(`Toybox.${module}.OAuthMessage`));
+    for (const [as, value] of values) data.put(jsonToValue(as), newStr(value));
+    for (const [k, v] of [["data", data], ["responseCode", 200]] as const) if (vm.idOf(k) >= 0) msg.f.set(vm.idOf(k), v);
+    sim.callback("oauth", () => vm.callValue(cb, [msg]));
+  });
+  sim.defineEvent("sign-in from the file", ({ message, drops }: { message: SignInMessage; drops: number }) => {
+    if (!lostWithPhone("the answer to makeOAuthRequest", drops)) handSignIn(message);
+  });
+  sim.answerSignIn = (values) => {
+    const request = sim.sys.signIn;
+    if (!request) throw new Error("the app hasn't asked for a sign-in");
+    if (!sim.phone) throw new Error("no phone is connected, so the sign-in's answer can't reach the watch");
+    sim.sys.signIn = null;
+    handSignIn(answerTo(request, values));
+  };
+  const signInFns = (module: SignInModule) => ({
+    registerForOAuthMessages: (_vm: VM, _s: Value, a: Value[]) => {
+      heard[module] = a[0] ?? null;
+      if (heard[module] === null) return null;
+      const { signedIn } = sim.sys, mine = signedIn.filter((m) => m.module === module);
+      sim.sys.signedIn = signedIn.filter((m) => m.module !== module);
+      mine.forEach(handSignIn);
+      return null;
+    },
+    makeOAuthRequest: (_vm: VM, _s: Value, a: Value[]) => {
+      const [requestUrl = null, params = null, resultUrl = null, type = null, resultKeys = null] = a;
+      for (const text of [requestUrl, resultUrl]) if (!isStr(text)) vm.typeMismatch("String", text);
+      if (!isEncodable(type)) vm.typeMismatch("Number/Float/Boolean/Long/Double", type);
+      if (!(resultKeys instanceof MDict)) throw new VmError("Unexpected Type Error", "makeOAuthRequest needs a Dictionary of result keys");
+      const url = withQuery(String(requestUrl), params instanceof MDict ? params : null);
+      if (!sim.phone) {
+        noPhone("makeOAuthRequest", null, null);
+        record("makeOAuthRequest", url, ERR.NO_PHONE, 0, "no phone");
+        return null;
+      }
+      const keys = resultKeys.entries().map(([name, as]): [string, unknown] => [paramText(name), valueToJson(as)]);
+      const request: SignInRequest = { module, url, resultUrl: String(resultUrl), keys };
+      const answer = sim.phone.opts.oauth;
+      if (answer) {
+        record("makeOAuthRequest", url, 0, 0, "oauth answer from --web file");
+        sim.scheduleKind("sign-in from the file", sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "oauth", { message: answerTo(request, answer), drops: sim.phoneDrops });
+        return null;
+      }
+      sim.sys.signIn = request;
+      record("makeOAuthRequest", url, 0, 0, "waiting for a sign-in");
+      sim.warn("web", `makeOAuthRequest: the phone would show the sign-in page ${url}. Open it, then give the app the address it ends on: signin ${request.resultUrl}?… Or put the values in an "oauth" object in the --web file`);
+      return null;
+    },
+  });
   const deliver = (p: Pending, o: Outcome) => {
     pending.delete(p);
     if (p.cb === null) return;
@@ -576,6 +635,7 @@ export function installCommunications(vm: VM, sim: Simulator) {
     return null;
   };
 
+  for (const module of SIGN_IN_MODULES) vm.defFns(vm.nativeModule(`Toybox.${module}`), signInFns(module));
   vm.defFns(CM, {
     makeWebRequest: (_vm, _s, a) => makeWebRequest(a),
     makeJsonRequest: (_vm, _s, a) => makeWebRequest([a[0] ?? null, a[1] ?? null, a[2] instanceof MDict ? a[2] : new MDict(), a[3] ?? null]),
@@ -597,33 +657,6 @@ export function installCommunications(vm: VM, sim: Simulator) {
       if (!sim.phone) { noPhone("openWebPage", null, null); return null; }
       sim.warn("web", `openWebPage: the phone would show a notification that opens ${url}`);
       record("openWebPage", url, 0, 0, "phone notification");
-      return null;
-    },
-    registerForOAuthMessages: (_vm, _s, a) => {
-      oauth.cb = a[0] ?? null;
-      return null;
-    },
-    makeOAuthRequest: (_vm, _s, a) => {
-      const url = isStr(a[0]) ? String(a[0]) : vm.str(a[0] ?? null);
-      if (!sim.phone) { noPhone("makeOAuthRequest", null, null); return null; }
-      const answer = sim.phone.opts.oauth;
-      record("makeOAuthRequest", url, 0, 0, answer ? "oauth answer from --web file" : "no answer");
-      if (!answer) {
-        sim.warn("web", `makeOAuthRequest ${url}: the phone would show a sign-in page. Nothing comes back unless the --web file has an "oauth" object (the values the result page carries).`);
-        return null;
-      }
-      const keys = a[4], drops = sim.phoneDrops;
-      sim.schedule(sim.clock + roundTripUs({ net: sim.phone, via: "phone" }, 0, 0), "oauth", () => {
-        if (lostWithPhone("the answer to makeOAuthRequest", drops) || oauth.cb === null) return;
-        const data = new MDict();
-        if (keys instanceof MDict) for (const [from, to] of keys.entries()) {
-          const v = answer[paramText(from)];
-          if (v !== undefined) data.put(to, newStr(v));
-        }
-        const msg = vm.newObject(vm.nativeClass("Toybox.Communications.OAuthMessage"));
-        for (const [k, v] of [["data", data], ["responseCode", 200]] as const) if (vm.idOf(k) >= 0) msg.f.set(vm.idOf(k), v);
-        sim.callback("oauth", () => vm.callValue(oauth.cb, [msg]));
-      });
       return null;
     },
     registerForPhoneAppMessages: (_vm, _s, a) => {

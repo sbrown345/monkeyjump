@@ -6,7 +6,7 @@ import { setWatch } from "./watch.ts";
 export type SimAction =
   | ["start"] | ["quit"] | ["elapse closed", untilUs: number] | ["swipe", SwipeDirection] | ["type", text: string] | ["sleep"] | ["wake"]
   | ["timer", Parameters<Simulator["activityTimer"]>[0]] | ["tilt", x: number, y: number, z: number] | ["heading", radians: number] | ["gyro" | "mag", x: number, y: number, z: number]
-  | ["cover"] | ["uncover"] | ["stop sync", afterMs: number] | ["service", event?: ServiceEvent] | ["message", json: string]
+  | ["cover"] | ["uncover"] | ["stop sync", afterMs: number] | ["service", event?: ServiceEvent] | ["message", json: string] | ["signin", values: Record<string, string>]
   | ["hold", key: string, ms: number] | ["tap", x: number, y: number] | ["drag", points: [number, number][], ms: number]
   | ["choose", item: number] | ["state", key: string, value: string] | ["assign", path: string, value: string] | ["call", path: string, args: string];
 
@@ -30,6 +30,7 @@ export function actOn(sim: Simulator, action: SimAction, allowFiles = false): un
     case "stop sync": sim.sys.stopSyncAfterMs = action[1]; return;
     case "service": return startService(sim, action[1] ?? { name: "temporal" });
     case "message": return sim.sendFromPhone(action[1]);
+    case "signin": return sim.answerSignIn(action[1]);
     case "hold": return sim.pressKey(action[1], action[2]);
     case "tap": return sim.tap(action[1], action[2]);
     case "drag": return sim.dragPath(action[1], action[2]);

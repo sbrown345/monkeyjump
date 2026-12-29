@@ -18,9 +18,9 @@ export interface Visitor {
   left?: LeftOnWatch;
 }
 
-export type LeftOnWatch = Pick<AppSystem, "registered" | "goals" | "phoneMessages" | "pendingData">;
+export type LeftOnWatch = Pick<AppSystem, "registered" | "goals" | "phoneMessages" | "pendingData" | "signIn" | "signedIn">;
 
-export const leftBy = ({ sys: { registered, goals, phoneMessages, pendingData } }: Simulator): LeftOnWatch => structuredClone({ registered, goals, phoneMessages, pendingData });
+export const leftBy = ({ sys: { registered, goals, phoneMessages, pendingData, signIn, signedIn } }: Simulator): LeftOnWatch => structuredClone({ registered, goals, phoneMessages, pendingData, signIn, signedIn });
 
 export type Launch = (visitor: Visitor, beside?: Simulator) => Simulator;
 

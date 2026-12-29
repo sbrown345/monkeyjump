@@ -1,6 +1,7 @@
 import Toybox.Activity;
 import Toybox.ActivityRecording;
 import Toybox.Application;
+import Toybox.Authentication;
 import Toybox.Background;
 import Toybox.Communications;
 import Toybox.Graphics;
@@ -22,12 +23,29 @@ class ServiceApp extends Application.AppBase {
             Background.registerForWakeEvent();
             Background.registerForActivityCompletedEvent();
             Background.registerForPhoneAppMessageEvent();
+            Background.registerForOAuthResponseEvent();
             Background.registerForGoalEvent(Application.GOAL_TYPE_STEPS);
             Background.registerForGoalEvent(Application.GOAL_TYPE_ACTIVE_MINUTES);
         }
         Communications.registerForPhoneAppMessages(method(:onMessage));
         return [new ServiceView(), new ServiceKeys()];
     }
+
+    function signIn() as Void {
+        Communications.registerForOAuthMessages(method(:onSignIn));
+        askToSignIn();
+    }
+    function askToSignIn() as Void {
+        Communications.makeOAuthRequest("https://accounts.example.com/authorize", {"client_id" => "demo", "redirect_uri" => "http://localhost", "scope" => "read write"}, "http://localhost", Communications.OAUTH_RESULT_TYPE_URL, {"code" => "myCode", "state" => "myState"});
+    }
+    function onSignIn(msg as Communications.OAuthMessage) as Void { System.println("signed in " + msg.responseCode + " " + msg.data); }
+
+    // The same with the newer module.
+    function authenticate() as Void {
+        Authentication.registerForOAuthMessages(method(:onAuthenticated));
+        Authentication.makeOAuthRequest("https://accounts.example.com/authorize?a=1", {"b" => "2"}, "connectiq://oauth", Authentication.OAUTH_RESULT_TYPE_URL, {"access_token" => "token"});
+    }
+    function onAuthenticated(msg as Authentication.OAuthMessage) as Void { System.println("authenticated " + msg.data); }
 
     function getServiceDelegate() { return [new Service()]; }
 
@@ -71,6 +89,9 @@ class Service extends System.ServiceDelegate {
     function onActivityCompleted(activity as {:sport as Activity.Sport, :subSport as Activity.SubSport}) as Void { done("activity " + activity[:sport] + " " + activity[:subSport]); }
     function onGoalReached(goal as Application.GoalType) as Void { done("goal " + goal); }
     function onPhoneAppMessage(msg as Communications.PhoneAppMessage) as Void { done("message " + msg.data); }
+
+    function onOAuthResponse() as Void { Communications.registerForOAuthMessages(method(:onSignIn)); }
+    function onSignIn(msg as Communications.OAuthMessage) as Void { done("signed in " + (msg.data as Dictionary)["myCode"]); }
 
     function done(what as String) as Void {
         Application.Storage.setValue("last", what);
@@ -122,6 +143,11 @@ class ServiceKeys extends WatchUi.BehaviorDelegate {
 
     function onSelect() as Boolean {
         (Application.getApp() as ServiceApp).sync();
+        return true;
+    }
+
+    function onNextPage() as Boolean {
+        (Application.getApp() as ServiceApp).signIn();
         return true;
     }
 }

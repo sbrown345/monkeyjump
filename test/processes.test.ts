@@ -213,7 +213,7 @@ test("a service started for something the app didn't ask for runs with a warning
   const { s, ran, warned } = serve(["background steps"], { ask: false });
   expect(ran()).toEqual(["steps"]);
   expect(warned()).toEqual([expect.stringContaining("hasn't called Background.registerForStepsEvent()")]);
-  expect(() => s.step("background walk")).toThrow('expected one of temporal, steps, sleep, wake, activity, message, goal, got "walk"');
+  expect(() => s.step("background walk")).toThrow('expected one of temporal, steps, sleep, wake, activity, message, goal, signin, got "walk"');
   expect(() => s.step("background message {")).toThrow("expected JSON");
   expect(() => s.step("background activity run")).toThrow("SPORT_*");
   expect(() => s.step("background steps 5")).toThrow('got "steps 5"');
@@ -244,6 +244,50 @@ test("reaching a goal starts the service once, for the goals the app asked for",
   s.step("background goal floors");
   expect(warned()).toEqual([expect.stringContaining("for floors")]);
   expect(() => s.step("background goal swimming")).toThrow("steps, floors, minutes");
+});
+
+const PHONE = { phone: { routes: [] } };
+function signIn(steps: string[], storage: Record<string, unknown> = {}) {
+  const s = new Session(SERVICE, { storage, ...PHONE }).start();
+  const ran = steps.map((step) => s.step(step));
+  return { s, ran, lines: () => s.sim.log.map((l) => l.text).filter((l) => !l.startsWith("web ")), runs: () => s.sim.sys.runs.map((r) => r.data) };
+}
+const ANSWER = "signin http://localhost/?code=ab%20c&state=x&more=1";
+
+test("signin gives the app only the values it asked for, under its own names", () => {
+  const { s, ran, lines } = signIn(["call app.signIn", "signin", ANSWER, "wait 1s"]);
+  expect(ran[1]).toEqual({ open: "https://accounts.example.com/authorize?client_id=demo&scope=read%20write&redirect_uri=http%3A%2F%2Flocalhost", endsOn: "http://localhost", needs: ["state", "code"] });
+  expect(ran[2]).toEqual({ gave: ["state", "code"] });
+  expect(lines()).toEqual(["signed in 200 {myState=>x, myCode=>ab c}"]);
+  expect(() => s.step(ANSWER)).toThrow("hasn't asked for a sign-in");
+});
+
+test("Toybox.Authentication signs in too, and reads the values after a #", () => {
+  expect(signIn(["call app.authenticate", "signin connectiq://oauth#access_token=tt&expires=3", "wait 1s"]).lines()).toEqual(["authenticated {token=>tt}"]);
+});
+
+test("a sign-in nobody hears starts the service, or waits for the app to ask", () => {
+  expect(signIn(["call app.askToSignIn", ANSWER, "wait 1s"]).runs()).toEqual(["signed in ab c"]);
+  const closed = signIn(["call app.signIn", "close", ANSWER, "open"]);
+  expect([closed.runs(), closed.lines()]).toEqual([["signed in ab c"], ["data signed in ab c"]]);
+  const waits = signIn(["call app.signIn", "close", ANSWER, "open"], { ask: false });
+  expect([waits.runs(), waits.lines()]).toEqual([[], []]);
+  waits.s.step("call app.signIn");
+  waits.s.step("wait 1s");
+  expect(waits.lines()).toEqual(["signed in 200 {myState=>x, myCode=>ab c}"]);
+});
+
+test("an address that can't be the answer is refused, and the sign-in still waits", () => {
+  const { s, lines } = signIn(["call app.signIn"]);
+  expect(() => s.step("signin code=1")).toThrow("paste the whole address, starting with http://localhost");
+  expect(() => s.step("signin https://accounts.example.com/authorize?code=1")).toThrow("isn't the page the sign-in ends on");
+  expect(() => s.step("signin http://localhost?error=access_denied")).toThrow("(state, code). It says: access_denied");
+  s.step("phone off");
+  expect(() => s.step(ANSWER)).toThrow("no phone is connected");
+  s.step("phone on");
+  s.step(ANSWER);
+  s.step("wait 1s");
+  expect(lines()).toHaveLength(1);
 });
 
 test("an app that stops asking gets no more events", () => {

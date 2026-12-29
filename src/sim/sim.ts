@@ -289,6 +289,7 @@ export class Simulator implements SimHost {
   sendFromPhone!: (json: string) => BackgroundRun | null;
   phoneAppMessage!: (json: string) => MObj;
   moveAnimations!: () => void;
+  answerSignIn!: (values: Record<string, string>) => void;
   onBleWrite?: (characteristic: string, bytes: Uint8Array) => void;
   sensor = {
     moves: [{ atUs: 0, accel: [0, 0, -1000] }] as { atUs: number; accel: [number, number, number] }[],
