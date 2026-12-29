@@ -465,6 +465,19 @@ function jpegCurve(log: ProbeLog, screenPx: number | undefined): Cost["curve"] {
   return curve;
 }
 
+const BUFFER_SIDE = 233;
+const side = (n: number) => Math.round(n * 0.7) + 1;
+const SHAPES_INTO_BUFFER: Record<string, { test: string; w: number; h: number; vertices?: number }[]> = {
+  "Dc.fillRectangle": [2, 32, 200].flatMap((w) => [1, 32, 200].map((h) => ({ test: `Buf.rect.w${w}h${h}`, w, h }))),
+  "Dc.fillCircle": [8, 32, 100].map((r) => ({ test: `Buf.circle.fill.r${r}`, w: 2 * r + 1, h: 2 * r + 1 })),
+  "Dc.drawLine": [8, 200].flatMap((n) => [{ test: `Buf.line.h${n}`, w: n + 1, h: 1 }, { test: `Buf.line.v${n}`, w: 1, h: n + 1 }, { test: `Buf.line.d${n}`, w: side(n), h: side(n) }]),
+  "Dc.fillPolygon": [
+    ...[2, 8, 32, 96, 200].flatMap((w) => [1, 3, 10, 40, 120].map((h) => ({ test: `Buf.poly.w${w}h${h}`, w, h, vertices: 4 }))),
+    ...[32, 200].flatMap((w) => [1, 3, 10, 40].map((h) => ({ test: `Buf.poly.slant.w${w}h${h}`, w, h: h + Math.round(w / 3), vertices: 4 }))),
+    ...[3, 5, 8, 12].map((vertices) => ({ test: `Buf.poly.v${vertices}`, w: 60, h: 58, vertices })),
+  ],
+};
+
 export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { screen?: { width: number; height: number }; device?: string } = {}): Fit {
   const screenPixels = opts.screen && opts.screen.width * opts.screen.height;
   const by = new Map(log.loops.map((r) => [r.name, r]));
@@ -961,6 +974,26 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
   const fc = costs["Dc.fillCircle"], dl = costs["Dc.drawLine"];
   surcharge("Dc.fillCircle", "Buf.fillCircle.dst32", fc && costOf(fc, { pixels: px("Buf.fillCircle.dst32", 81) }));
   surcharge("Dc.drawLine", "Buf.drawLine.dst32", dl && costOf(dl, {}));
+  for (const [key, shapes] of Object.entries(SHAPES_INTO_BUFFER)) {
+    const step = targetStep(BUFFER_SIDE ** 2);
+    const pts = shapes.flatMap((p) => { const us = nat(p.test); return us ? [{ ...p, us }] : []; });
+    if (pts.length < shapes.length) continue;
+    const [us, perPixel, perRow, perVertex] = nnls(pts.map((p) => [1, p.w * p.h, p.h, ...(p.vertices ? [p.vertices] : [])].map((v) => v / p.us)), pts.map((p) => Math.max(0, p.us - step) / p.us)) as [number, number, number, number?];
+    const off = pts.map((p) => Math.abs((us + perPixel * p.w * p.h + perRow * p.h + (perVertex ?? 0) * (p.vertices ?? 0) + step) / p.us - 1));
+    set(`${key}.intoBuffer`, us, { perPixel: round4(perPixel), perRow: round4(perRow), ...(perVertex ? { perVertex: round(perVertex) } : {}) }, `after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: ${pts.length} shapes into a ${BUFFER_SIDE}x${BUFFER_SIDE} buffer, off by ${(100 * Math.max(...off)).toFixed(0)}% at most`);
+  }
+  {
+    const text = costs["Dc.drawText"], sides = [32, 96, 233].map((side) => [side, nat(`Buf.drawText.dst${side}`)] as const);
+    if (text?.perSpace && sides.every(([, us]) => us !== undefined)) {
+      const onScreen = costOf(text, { chars: "Score".length });
+      set("Dc.drawText.intoBuffer", 0, { curve: sides.map(([side, us]): [number, number] => [side ** 2, round(Math.max(0, us! - onScreen))]) }, `beyond the same text on the screen, after a setColor in the same callback, by the buffer's pixels: ${sides.map(([side, us]) => `${side}x${side} ${us!.toFixed(0)} µs`).join(", ")}`);
+    }
+    const slower = ["rect.w32h32", "rect.w200h200", "poly.quad", "poly.w96h40", "line.d200"].flatMap((shape) => {
+      const plain = nat(`Buf.colour.none.${shape}`), coloured = nat(`Buf.colour.orangeOnClear.${shape}`);
+      return plain && coloured ? [coloured / plain] : [];
+    });
+    if (slower.length === 5) facts.uncolouredBufferDrawsCostTheSame = slower.every((ratio) => ratio < 1.1);
+  }
   const clear = costs["Dc.clear"];
   const clears = [32, 96, 233].map((n) => [n * n, nat(`Buf.clear.dst${n}`)] as const).filter((q): q is readonly [number, number] => q[1] !== undefined);
   if (clear && clears.length === 3) {

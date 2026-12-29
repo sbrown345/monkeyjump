@@ -7258,13 +7258,15 @@
       "us": 0,
       "perChar": 172.9,
       "source": "watch",
-      "note": "per glyph; MJ Speed build 53c8bb28, firmware 8.26, 2026-12-21: fitted to the watch's callback and gap over 388 sweeps and even-seeded scenes and to 108 loops of MJ Probe build 979894c390, checked on 120 odd-seeded scenes"
+      "note": "per glyph; MJ Speed build 53c8bb28, firmware 8.26, 2026-12-21: fitted to the watch's callback and gap over 388 sweeps and even-seeded scenes and to 108 loops of MJ Probe build 979894c390, checked on 120 odd-seeded scenes; a space: MJ Speed build f3104ec1, firmware 8.26, 2026-12-28",
+      "perSpace": 12.5
     },
     "Dc.drawAngledText": {
       "us": 0,
       "perChar": 163.5,
       "source": "watch",
-      "note": "per glyph; MJ Speed build 53c8bb28, firmware 8.26, 2026-12-21: fitted to the watch's callback and gap over 388 sweeps and even-seeded scenes and to 108 loops of MJ Probe build 979894c390, checked on 120 odd-seeded scenes"
+      "note": "per glyph; MJ Speed build 53c8bb28, firmware 8.26, 2026-12-21: fitted to the watch's callback and gap over 388 sweeps and even-seeded scenes and to 108 loops of MJ Probe build 979894c390, checked on 120 odd-seeded scenes; a space: MJ Speed build f3104ec1, firmware 8.26, 2026-12-28",
+      "perSpace": 16.87
     },
     "Dc.setStroke": {
       "us": 34.44,
@@ -8331,10 +8333,64 @@
     },
     "Dc.drawText.number": {
       "us": 268.68,
-      "perChar": 124.78,
-      "perGlyphPixel": 0.0845,
+      "perChar": 191.2,
+      "perGlyphPixel": 0.01514,
       "source": "watch",
-      "note": "the four number fonts, by digits and the pixels they cover: 18 texts of 1 to 6 digits, off by 13% at most; fenix9pro51mm probe 2026-12-21"
+      "note": "the four number fonts: the call from MJ Probe's loops, each digit and glyph pixel from MJ Speed build f3104ec1, firmware 8.26, 2026-12-28, 16 kinds of frame"
+    },
+    "Dc.fillRectangle.intoBuffer": {
+      "us": 398.76,
+      "perPixel": 0.024,
+      "perRow": 1.2649,
+      "source": "watch",
+      "note": "after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: 9 shapes into a 233x233 buffer, off by 5% at most; fenix9pro51mm probe 2026-12-21"
+    },
+    "Dc.fillCircle.intoBuffer": {
+      "us": 364.84,
+      "perPixel": 0.016,
+      "perRow": 4.6668,
+      "source": "watch",
+      "note": "after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: 3 shapes into a 233x233 buffer, off by 5% at most; fenix9pro51mm probe 2026-12-21"
+    },
+    "Dc.drawLine.intoBuffer": {
+      "us": 412.66,
+      "perPixel": 0.0175,
+      "perRow": 0.9317,
+      "source": "watch",
+      "note": "after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: 6 shapes into a 233x233 buffer, off by 5% at most; fenix9pro51mm probe 2026-12-21"
+    },
+    "Dc.fillPolygon.intoBuffer": {
+      "us": 430.55,
+      "perPixel": 0.0376,
+      "perRow": 2.735,
+      "perVertex": 77.01,
+      "source": "watch",
+      "note": "after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: 37 shapes into a 233x233 buffer, off by 17% at most; fenix9pro51mm probe 2026-12-21"
+    },
+    "Dc.drawText.intoBuffer": {
+      "us": 0,
+      "curve": [
+        [
+          1024,
+          203.14
+        ],
+        [
+          9216,
+          846.3
+        ],
+        [
+          54289,
+          915.74
+        ]
+      ],
+      "source": "watch",
+      "note": "beyond the same text on the screen, after a setColor in the same callback, by the buffer's pixels: 32x32 1477 µs, 96x96 2120 µs, 233x233 2190 µs; fenix9pro51mm probe 2026-12-21"
+    },
+    "Gpu.glyph.number": {
+      "us": 0,
+      "perPixel": 0.09345,
+      "source": "watch",
+      "note": "per pixel of a number font's glyphs; MJ Speed build f3104ec1, firmware 8.26, 2026-12-28, 16 kinds of frame"
     }
   },
   "limits": {
@@ -8456,7 +8512,9 @@
     "longShift": "signedCount",
     "longShiftFrom": "MJ Probe fuzz stage, build 979894c390, firmware 8.26",
     "sensorBatchMs": 977.9,
-    "callsFirmware": "8.26"
+    "callsFirmware": "8.26",
+    "uncolouredBufferDrawsCostTheSame": false,
+    "speedTextFirmware": "8.26"
   },
   "risky": {
     "watchdog": {

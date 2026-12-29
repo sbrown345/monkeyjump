@@ -34,7 +34,7 @@ export interface GpuWork {
 
 export function gpuWork(d: GpuDraw, costs: Record<string, Cost>, price?: PriceOf): GpuWork {
   const c = costs[d.key];
-  const perList = c?.perList;
+  const perList = c?.perList ?? (d.key === "Gpu.glyph.number" ? costs["Gpu.glyph"]?.perList : undefined);
   let us: number;
   if (price) {
     us = price(d.key, { pixels: d.pixels, rows: d.rows });

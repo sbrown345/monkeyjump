@@ -5,7 +5,7 @@ import { loopUsPerDraw, type TapedLoop } from "./looptape.ts";
 import { replayFrame, type Tape } from "./speedtape.ts";
 
 type Costs = Record<string, Cost>;
-type Field = "us" | "perPixel" | "perRow" | "perChar" | "perByte" | "perList";
+type Field = "us" | "perPixel" | "perRow" | "perChar" | "perGlyphPixel" | "perByte" | "perList";
 
 export const SPEED_COSTS: Record<string, { fields: Field[]; what: string }> = {
   framePresent: { fields: ["us"], what: "the push itself, without the GPU's time for the frame (Gpu.*)" },
@@ -34,6 +34,10 @@ export const SPEED_COSTS: Record<string, { fields: Field[]; what: string }> = {
 const SMALL_DECODE = "Resource.decodeSmall";
 const IN_EVERY_FRAME = ["framePresent", "Gpu.frameStart"];
 export const REPRICED_CALLS: ReadonlySet<string> = new Set(Object.keys(SPEED_COSTS).filter((k) => k !== "framePresent" && !k.startsWith("Gpu.") && k !== SMALL_DECODE));
+
+export const NUMBER_TEXT = "Dc.drawText.number", NUMBER_GLYPHS = "Gpu.glyph.number";
+export const TURNED_TEXT = { angled: "Dc.drawAngledText", radial: "Dc.drawRadialText" } as const;
+export const RECORDED_CALLS: ReadonlySet<string> = new Set([...REPRICED_CALLS, NUMBER_TEXT]);
 
 export interface Timing { workMs: number; gapMs: number }
 export interface FitCell { group: string; tapes: Tape[]; watch: Timing }
@@ -68,7 +72,7 @@ export function keysIn(tapes: Tape[]): Set<string> {
   return keys;
 }
 
-const NUDGE: Record<Field, number> = { us: 20, perPixel: 0.0005, perRow: 0.1, perChar: 5, perByte: 0.0005, perList: 1 };
+const NUDGE: Record<Field, number> = { us: 20, perPixel: 0.0005, perRow: 0.1, perChar: 5, perGlyphPixel: 0.005, perByte: 0.0005, perList: 1 };
 const NUDGE_SHARE = 0.05;
 // The search can stop at costs that only look best from where it began, so it begins at multiples of the profile's too.
 const START_FROM = [1, 0.7, 1.4];

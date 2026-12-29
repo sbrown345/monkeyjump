@@ -12,9 +12,9 @@ import { DEFAULT_DEVICE, keepsLongLogs, loadProfile, MEASURED_DEVICE, WATCH_LOG_
 import { storedBitmaps } from "./film.ts";
 import { FLAG, imagesOf, KIND, PARTS, schedule, speedImages, speedPixels, type SpeedCell, type SpeedImage, type SpeedPacking, type SpeedPart } from "./speedparts.ts";
 import { CELL_FLAG, speedSource } from "./speedapp.ts";
-import { REPRICED_CALLS, type SpeedFit } from "./speedfit.ts";
+import { RECORDED_CALLS, type SpeedFit } from "./speedfit.ts";
 import { parseSpeedLog, replaySpeed, speedReport } from "./speedread.ts";
-import { refitSpeed, whyNotRefit, type MeasuredProfile } from "./speedrefit.ts";
+import { refitSpeed, refitText, whyNotFit, whyNotRefit, type MeasuredProfile, type TextFit } from "./speedrefit.ts";
 
 export const SPEED_LOG = "MJSPEED";
 export const SPEED_APP = "MJSpeed";
@@ -149,7 +149,7 @@ export const speedIsBuilt = (device: string, from?: string) => { const built = b
 export const builtSpeedNeedsDots = (device: string) => { const built = builtPlan(); return built?.device === device ? needsDots(device, built.cells.length) : !keepsLongLogs(device); };
 export const speedMinutes = (device: string, from?: string) => Math.ceil(partsFor(device, partsFrom(from)).reduce((s, p) => s + p.needs.seconds, 0) / 60);
 
-export interface SpeedReading { text: string; json: Record<string, unknown>; refit: SpeedFit | string }
+export interface SpeedReading { text: string; json: Record<string, unknown>; refit: SpeedFit | string; textFit: TextFit | null }
 
 export function readSpeed(logText: string, device: string, saved: MeasuredProfile | null): SpeedReading {
   const log = parseSpeedLog(logText);
@@ -159,8 +159,10 @@ export function readSpeed(logText: string, device: string, saved: MeasuredProfil
   if (plan.device !== device) throw new Error(`MJ Speed build ${plan.build} is for ${plan.device}: pass --device ${plan.device}`);
   const prof = loadProfile(device);
   const why = whyNotRefit(plan, log, prof, saved);
-  const replay = replaySpeed(SPEED_PRG, plan, { count: Math.max(...log.cells.keys()) + 1, profile: prof, ...(why ? {} : { repriced: REPRICED_CALLS }) });
-  return { ...speedReport(plan, log, replay), refit: why ?? refitSpeed(plan, log, replay, prof, saved!) };
+  const replay = replaySpeed(SPEED_PRG, plan, { count: Math.max(...log.cells.keys()) + 1, profile: prof, repriced: RECORDED_CALLS });
+  const refit = why ?? refitSpeed(plan, log, replay, prof, saved!);
+  const costs = typeof refit === "string" ? prof.costs : { ...prof.costs, ...(refit.better ? refit.costs : refit.recheckedOlder) };
+  return { ...speedReport(plan, log, replay), refit, textFit: whyNotFit(log, prof, saved) ? null : refitText(plan, log, replay, costs) };
 }
 
 export async function buildSpeedApp(device: string = DEFAULT_DEVICE, from?: string): Promise<{ plan: SpeedPlan; report: string }> {

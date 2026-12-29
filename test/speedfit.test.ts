@@ -1,12 +1,17 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { buildCold } from "../src/build/build.ts";
+import { writeSpeedApp } from "../src/lab/speed.ts";
 import { loopUsPerDraw, type TapedLoop } from "../src/lab/looptape.ts";
-import { fitSpeed, frameError, HELD_OUT, loopError, predict, type FitCell, type SpeedFitInput } from "../src/lab/speedfit.ts";
-import type { SpeedLog } from "../src/lab/speedread.ts";
-import { whyNotRefit } from "../src/lab/speedrefit.ts";
+import { fitSpeed, frameError, HELD_OUT, loopError, predict, RECORDED_CALLS, type FitCell, type SpeedFitInput } from "../src/lab/speedfit.ts";
+import { replaySpeed, type SpeedLog } from "../src/lab/speedread.ts";
+import { refitText, whyNotRefit } from "../src/lab/speedrefit.ts";
 import type { Tape } from "../src/lab/speedtape.ts";
 import { DUR_MS } from "../src/probe/gen.ts";
-import { DEFAULT_DEVICE, type Cost } from "../src/sim/profile.ts";
+import { costOf, DEFAULT_DEVICE, loadProfile, type Cost } from "../src/sim/profile.ts";
 import { speedCosts } from "../src/tools/probe.ts";
+import { otherMeasuredWatches } from "./other-watches.ts";
 
 type Costs = Record<string, Cost>;
 
@@ -91,3 +96,26 @@ test("reading MJ Probe again keeps MJ Speed's costs while the firmware is the sa
   expect(Object.keys(speedCosts({ costs, facts: { speedFirmware: "9.99" } }, "9.99"))).toEqual(["Gpu.rect"]);
   expect(speedCosts({ costs, facts: { speedFirmware: "9.99" } }, "10.00")).toEqual({});
 });
+
+test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("on the %s, the short run of MJ Speed finds what number fonts and spaces cost, and the next read of MJ Probe keeps it", (device) => {
+  const own = join(import.meta.dir, "..", "out", "test", `speed-text-${device}`), out = join(own, "bin", "MJSpeed.prg");
+  const plan = writeSpeedApp(device, { only: ["buffers"], dir: own });
+  expect(buildCold(own, { out, device, release: true }).ok).toBe(true);
+  const { firmware } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${device}.json`), "utf8")).measuredOn;
+  const profile = loadProfile(device), number = profile.costs["Dc.drawText.number"]!;
+  const truth = { ...profile.costs, "Dc.drawText.number": { ...number, perChar: 200, perGlyphPixel: 0.02 }, "Gpu.glyph.number": watchCost({ perPixel: 0.12 }), "Dc.drawAngledText": { ...profile.costs["Dc.drawAngledText"]!, perSpace: 60 } };
+  const watch = { ...replaySpeed(out, plan, { profile: { ...profile, costs: truth } }).log, firmware };
+  const guess: Costs = { ...profile.costs, "Dc.drawText.number": { ...number, perChar: 120, perGlyphPixel: 0.08 } };
+  delete guess["Gpu.glyph.number"];
+  const found = refitText(plan, watch, replaySpeed(out, plan, { profile: { ...profile, costs: guess }, repriced: RECORDED_CALLS }), guess)!.costs;
+  for (const [chars, glyphPixels] of [[2, 1500], [6, 5000]] as const) {
+    const price = (costs: Costs) => costOf(costs["Dc.drawText.number"]!, { chars, glyphPixels });
+    expect(Math.abs(price(found) / price(truth) - 1)).toBeLessThan(0.15);
+  }
+  expect(Math.abs(found["Gpu.glyph.number"]!.perPixel! / 0.12 - 1)).toBeLessThan(0.15);
+  expect(Math.abs(found["Dc.drawAngledText"]!.perSpace! / 60 - 1)).toBeLessThan(0.1);
+  const kept = speedCosts({ costs: { ...guess, ...found }, facts: { speedTextFirmware: firmware } }, firmware);
+  expect(Object.keys(kept).sort()).toEqual(["Dc.drawAngledText", "Dc.drawRadialText", "Dc.drawText.number", "Gpu.glyph.number"]);
+  const cutShort = { ...watch, cells: new Map([...watch.cells].slice(0, 30)) };
+  expect(refitText(plan, cutShort, replaySpeed(out, plan, { count: 30, profile: { ...profile, costs: guess }, repriced: RECORDED_CALLS }), guess)?.costs["Dc.drawText.number"]).toBeUndefined();
+}, 90_000);

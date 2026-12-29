@@ -481,20 +481,27 @@ export const EXPERIMENTS: Experiment[] = [
       if (!existsSync(log)) return "no MJ Speed log yet";
       const path = join(ROOT, "profiles", `${device}.json`);
       const saved = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : null;
-      const { text, json, refit } = readSpeed(readFileSync(log, "utf8"), device, saved);
+      const { text, json, refit, textFit } = readSpeed(readFileSync(log, "utf8"), device, saved);
       const file = join(labDir(device), "speed.json");
       writeFileSync(file, JSON.stringify({ ...json, refit }));
       const out = [text, "", `Every cell, with its pixels and first draws: ${file}`, ""];
-      if (typeof refit === "string") return [...out, `profile not changed: ${refit}`].join("\n");
+      const save = () => {
+        if (!textFit) return [];
+        Object.assign(saved.costs, textFit.costs);
+        (saved.facts ??= {}).speedTextFirmware = saved.measuredOn.firmware;
+        writeFileSync(path, JSON.stringify(saved, null, 2));
+        return [`costs of text, written to ${path}:`, textFit.report];
+      };
+      if (typeof refit === "string") return [...out, ...save(), `other costs not changed: ${refit}`].join("\n");
       const { before, after } = refit.heldOut, percent = (x: number) => `${(100 * x).toFixed(2)}%`;
       const errors = `on the scenes left out of the fit, the refitted costs are off by ${percent(after)} and the profile's by ${percent(before)}`;
       out.push(...refit.report);
       const changed = refit.better ? refit.costs : refit.recheckedOlder;
-      if (!Object.keys(changed).length) return [...out, `profile not changed: ${errors}`].join("\n");
+      if (!Object.keys(changed).length) return [...out, ...save(), `other costs not changed: ${errors}`].join("\n");
       Object.assign(saved.costs, changed);
       (saved.facts ??= {}).speedFirmware = saved.measuredOn.firmware;
       writeFileSync(path, JSON.stringify(saved, null, 2));
-      return [...out, refit.better ? `costs written to ${path}: ${errors}` : `kept the costs from the older firmware and marked them as checked on ${saved.measuredOn.firmware} in ${path}: ${errors}`].join("\n");
+      return [...out, ...save(), refit.better ? `costs written to ${path}: ${errors}` : `kept the costs from the older firmware and marked them as checked on ${saved.measuredOn.firmware} in ${path}: ${errors}`].join("\n");
     },
   },
   {

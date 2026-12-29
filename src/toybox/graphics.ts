@@ -469,8 +469,12 @@ const isNumberFont = (sim: Simulator, { spec }: Font) => NUMBER_FONTS.some((i) =
 
 function digitWork(sim: Simulator, st: DcState, text: string, glyphPixels: number) {
   const work = textWork(st, text, glyphPixels), perPixel = sim.profile.costs["Gpu.glyph"]?.perPixel;
-  const mostTheProbeLoopsAllow = perPixel ? sim.cost("Dc.drawText.number", { chars: work.chars, glyphPixels }) / perPixel : glyphPixels;
-  if (work.gpu) work.gpu.pixels = Math.min(glyphPixels, mostTheProbeLoopsAllow);
+  if (!work.gpu) return work;
+  if (sim.profile.costs["Gpu.glyph.number"]) work.gpu.key = "Gpu.glyph.number";
+  else {
+    const mostTheProbeLoopsAllow = perPixel ? sim.cost("Dc.drawText.number", { chars: work.chars, glyphPixels }) / perPixel : glyphPixels;
+    work.gpu.pixels = Math.min(glyphPixels, mostTheProbeLoopsAllow);
+  }
   return work;
 }
 
@@ -496,7 +500,7 @@ function drawTurned(sim: Simulator, st: DcState, call: string, text: string, dra
   const px0 = st.r.pixels;
   if (text.includes("\n")) sim.differs("turned-line-break", `${call.slice(3)} with a line break (${sim.vm.where()}): the watch leaves a space for it, and Garmin's simulator doesn't`);
   if (st.fg !== null) draw(st.r, text, st.fg);
-  charge(sim, st, call, px0, null, textWork(st, text, st.r.pixels - px0));
+  charge(sim, st, call, px0, null, { ...textWork(st, text, st.r.pixels - px0), spaces: text.match(/\s/g)?.length });
   return null;
 }
 
@@ -571,6 +575,7 @@ export class DcState {
   fill: Paint = { color: 0xffffffff };
   stroke: Paint = { color: 0xffffffff };
   pen = 1;
+  colourSetAt = -1;
   private o: MObj | null = null;
   constructor(
     public sim: Simulator,
@@ -581,6 +586,9 @@ export class DcState {
     this.r = new Raster(cv);
     if (isScreen) this.r.quant = sim.profile.channelBits;
     this.r.argb2222 = isArgb2222(sim.profile);
+  }
+  get colourSetInThisCallback(): boolean {
+    return this.colourSetAt === this.sim.clock;
   }
   get unseen(): boolean {
     return this.isScreen && this.sim.skipsScreenDraws;
@@ -671,7 +679,8 @@ function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: P
   sim.glyphPixelsDrawn += extra.glyphPixels ?? 0;
   const { gpu } = extra;
   const shown = { pixels: st.isScreen ? 0 : pixels };
-  let us = sim.cost(extra.price ?? name, { ...extra, ...shown });
+  const colourful = !st.isScreen && paint && !paint.tex && gpu ? colouredIntoBuffer(st, name, gpu, extra.vertices) : undefined;
+  let us = colourful ?? sim.cost(extra.price ?? name, { ...extra, ...shown });
   if (st.isScreen && (extra.price ?? name) === "Dc.drawBitmap.resource") us += sim.cost("Dc.drawBitmap.resource.inApp");
   // Clipping doesn't make a shape free: the watch still pays a little for
   // every pixel of the shape it clips away.
@@ -682,7 +691,7 @@ function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: P
     if (!st.isScreen) us += sim.cost("Dc.clipDiscard", { pixels: extra.area - pixels });
     else if (gpu) gpu.discardedPixels = extra.area - pixels;
   }
-  if (!st.isScreen) us += extra.offscreenUs !== undefined ? extra.offscreenUs : sim.profile.costs[name + ".offscreen"] ? sim.cost(name + ".offscreen", { pixels }) : gpu ? sim.gpuWork(gpu).us : 0;
+  if (!st.isScreen && colourful === undefined) us += extra.offscreenUs !== undefined ? extra.offscreenUs : sim.profile.costs[name + ".offscreen"] ? sim.cost(name + ".offscreen", { pixels }) : gpu ? sim.gpuWork(gpu).us : 0;
   if (!st.isScreen && paint && sim.profile.costs["Dc.bufferTarget"]) us += sim.cost("Dc.bufferTarget", { pixels: st.cv.w * st.cv.h });
   // Anti-aliased shapes cost extra per pixel; bitmap options cost extra per call.
   // Anti-aliasing: a shape-specific entry if measured (big AA polygons are
@@ -717,6 +726,15 @@ function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: P
   if (!st.isScreen) sim.perfTrace?.bufferDraw(st.cv, charged, true, () => sim.vm.where());
   else if (gpu) sim.queueOnGpu(gpu);
   return charged;
+}
+
+function colouredIntoBuffer(st: DcState, name: string, { pixels, rows }: GpuDraw, vertices?: number): number | undefined {
+  const { sim } = st, { costs, facts } = sim.profile;
+  if (!costs["Dc.fillRectangle.intoBuffer"] || (!st.colourSetInThisCallback && !facts?.uncolouredBufferDrawsCostTheSame)) return undefined;
+  const timed = `${name}.intoBuffer`;
+  if (costs[timed]) return sim.cost(timed, { pixels, rows, vertices });
+  const rectanglesExtra = sim.cost("Dc.fillRectangle.intoBuffer", { pixels, rows }) - sim.cost("Dc.fillRectangle", {});
+  return sim.cost(name, {}) + rectanglesExtra;
 }
 
 interface Box {
@@ -788,6 +806,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
         st.stroke = { color: 0 };
       }
       const us = chargeState(sim, st, "Dc.setColor");
+      st.colourSetAt = sim.clock;
       if (!st.isScreen) sim.perfTrace?.bufferDraw(st.cv, us, false, () => sim.vm.where());
       return null;
     },
@@ -1337,7 +1356,8 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
   const custom = font.isResource && !!sim.profile.costs["Dc.drawText.custom"];
   const digits = !custom && !!sim.profile.costs["Dc.drawText.number"] && isNumberFont(sim, font);
   const glyphPixels = st.r.pixels - px0 - bgPixels;
-  let us = charge(sim, st, "Dc.drawText", px0, null, { ...(digits ? digitWork(sim, st, text, glyphPixels) : textWork(st, text, glyphPixels)), glyphPixels, ...charsByCost(custom && sim.profile.costs["Dc.drawText.custom"]!.perMissingChar ? font.cft : null, text), price: custom ? "Dc.drawText.custom" : digits ? "Dc.drawText.number" : undefined });
+  const offscreenUs = !st.isScreen && !custom && sim.profile.costs["Dc.drawText.intoBuffer"] && (st.colourSetInThisCallback || sim.profile.facts?.uncolouredBufferDrawsCostTheSame) ? sim.cost("Dc.drawText.intoBuffer", { pixels: st.cv.w * st.cv.h }) : undefined;
+  let us = charge(sim, st, "Dc.drawText", px0, null, { offscreenUs, ...(digits ? digitWork(sim, st, text, glyphPixels) : textWork(st, text, glyphPixels)), glyphPixels, ...charsByCost(custom && sim.profile.costs["Dc.drawText.custom"]!.perMissingChar ? font.cft : null, text), price: custom ? "Dc.drawText.custom" : digits ? "Dc.drawText.number" : undefined });
   if (lines.length > 1) {
     const more = sim.cost(custom ? "Dc.drawText.custom.line" : digits ? "Dc.drawText.number" : "Dc.drawText") * (lines.length - 1);
     sim.charge("Dc.drawText", more);

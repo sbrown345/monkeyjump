@@ -1,10 +1,11 @@
 import type { LoopResult } from "../probe/fit.ts";
-import type { Profile } from "../sim/profile.ts";
+import type { Cost, Profile } from "../sim/profile.ts";
 import { probeBuild } from "../tools/probe.ts";
 import { tapeLoops } from "./looptape.ts";
 import type { SpeedPlan } from "./speed.ts";
-import { fitSpeed, HELD_OUT, predict, REPRICED_CALLS, type FirstDraw, type FitCell, type SpeedFit } from "./speedfit.ts";
-import { imagesOf, REFERENCE } from "./speedparts.ts";
+import { descend, fitSpeed, frameError, HELD_OUT, NUMBER_GLYPHS, NUMBER_TEXT, observeCell, predict, REPRICED_CALLS, TURNED_TEXT, type FirstDraw, type FitCell, type SpeedFit } from "./speedfit.ts";
+import type { Tape } from "./speedtape.ts";
+import { imagesOf, KIND, REFERENCE, SPACED_FONTS } from "./speedparts.ts";
 import type { Replay, SpeedLog } from "./speedread.ts";
 
 export interface MeasuredProfile { measuredOn?: { firmware: string; build?: string }; raw?: { loops?: LoopResult[] } }
@@ -45,12 +46,18 @@ function tooFew(plan: Pick<SpeedPlan, "cells">, parts: readonly string[], usable
 
 const SWEEPS = ["present", LOADS, "sprites", "alpha", "layers", "calls"];
 
-export function whyNotRefit(plan: Pick<SpeedPlan, "cells">, log: SpeedLog, prof: Pick<Profile, "id" | "costsFrom" | "boost">, saved: MeasuredProfile | null): string | null {
+export function whyNotFit(log: Pick<SpeedLog, "firmware">, prof: Pick<Profile, "id" | "costsFrom" | "boost">, saved: MeasuredProfile | null): string | null {
   const on = saved?.measuredOn;
   if (!on || prof.costsFrom !== prof.id) return "this watch has no profile yet. Run and read MJ Probe first, then read this again";
   if (!log.firmware) return "the log doesn't say which firmware it ran on";
   if (log.firmware !== on.firmware) return `MJ Speed ran on firmware ${log.firmware}, the profile is from ${on.firmware}. Run and read MJ Probe first, then read this again`;
-  if (prof.boost) return "MJ_BOOST is set";
+  return prof.boost ? "MJ_BOOST is set" : null;
+}
+
+export function whyNotRefit(plan: Pick<SpeedPlan, "cells">, log: SpeedLog, prof: Pick<Profile, "id" | "costsFrom" | "boost">, saved: MeasuredProfile | null): string | null {
+  const why = whyNotFit(log, prof, saved);
+  if (why) return why;
+  const on = saved!.measuredOn!;
   const few = tooFew(plan, SWEEPS, (cell) => log.cells.has(cell));
   if (few) return few;
   if (!on.build || !probeBuild(on.build)) return `the profile's loops are from MJ Probe build ${on.build ?? "?"}, which isn't on this machine. Run mj probe build (from the commit that was installed), then read this again`;
@@ -85,6 +92,47 @@ function checkTapes(plan: SpeedPlan, replay: Replay, costs: Profile["costs"]) {
     total += frameMs;
   }
   if (off > MOST_TAPE_ERROR * total) throw new Error(`the recorded draws give frames ${((100 * off) / total).toFixed(1)}% off mj's own: the recorder (src/lab/speedtape.ts) misses something the simulator charges`);
+}
+
+const withDigitsOnTheGpu = (tape: Tape): Tape => tape.map((step) => {
+  const glyphPixels = step.calls.find((c) => c.key === NUMBER_TEXT)?.size?.glyphPixels;
+  return step.draw && glyphPixels !== undefined ? { ...step, draw: { ...step.draw, key: NUMBER_GLYPHS, pixels: glyphPixels } } : step;
+});
+
+export interface TextFit { costs: Record<string, Cost>; report: string }
+
+export function refitText(plan: SpeedPlan, watch: SpeedLog, replay: Replay, costs: Profile["costs"]): TextFit | null {
+  const source = `MJ Speed build ${plan.build}, firmware ${watch.firmware}, ${new Date().toISOString().slice(0, 10)}`;
+  const timed = plan.cells.flatMap((c, cell) => {
+    const w = watch.cells.get(cell), [draw, ...more] = (replay.draws.get(cell) ?? []).filter((d) => d[0] !== KIND.work);
+    return c.part === "buffers" && draw && !more.length && w && w.hash === replay.log.cells.get(cell)?.hash ? [{ draw, frames: c.frames, w, tapes: replay.tapes.get(cell)! }] : [];
+  });
+  const out: Record<string, Cost> = {}, report: string[] = [];
+  const planned = plan.cells.filter((c) => c.part === "buffers" && /digits in/.test(c.note)).length;
+  const digits = timed.filter((t) => t.draw[0] === KIND.digits).map(({ frames, w, tapes }): FitCell => ({ group: "digits", tapes: tapes.map(withDigitsOnTheGpu), watch: { workMs: w.work.sum / frames, gapMs: w.gap.sum / frames } }));
+  if (costs[NUMBER_TEXT] && planned && digits.length === planned) {
+    const knobs = [{ key: NUMBER_TEXT, field: "perChar" }, { key: NUMBER_TEXT, field: "perGlyphPixel" }, { key: NUMBER_GLYPHS, field: "perPixel" }] as const;
+    const now = descend(digits.map(observeCell), { ...costs, [NUMBER_GLYPHS]: costs[NUMBER_GLYPHS] ?? { us: 0, perPixel: 0.1, source: "estimate" } }, [...knobs]);
+    const asBefore = digits.map((d, i) => ({ ...d, tapes: timed.filter((t) => t.draw[0] === KIND.digits)[i]!.tapes }));
+    const before = frameError(asBefore, costs), after = frameError(digits, now);
+    const percent = (x: number) => `${(100 * x).toFixed(1)}%`;
+    report.push(`  number fonts: ${digits.length} kinds of frame, off by ${percent(before)} with the profile's costs and ${percent(after)} with the refitted ones${after < before ? "" : ": kept the profile's"}`);
+    if (after < before) {
+      const { us, perChar, perGlyphPixel } = now[NUMBER_TEXT]!;
+      out[NUMBER_TEXT] = { us, perChar, perGlyphPixel, source: "watch", note: `the four number fonts: the call from MJ Probe's loops, each digit and glyph pixel from ${source}, ${digits.length} kinds of frame` };
+      out[NUMBER_GLYPHS] = { us: 0, perPixel: now[NUMBER_GLYPHS]!.perPixel!, source: "watch", note: `per pixel of a number font's glyphs; ${source}, ${digits.length} kinds of frame` };
+    }
+  }
+  for (const [font, key] of Object.entries(TURNED_TEXT)) {
+    const mine = timed.filter((t) => t.draw[0] === KIND.spaces && t.draw[2] === SPACED_FONTS.indexOf(font as (typeof SPACED_FONTS)[number]));
+    const none = mine.find((t) => t.draw[3] === 0), some = mine.find((t) => t.draw[3] > 0);
+    if (!none || !some || !costs[key]) continue;
+    const ms = (t: typeof none) => t.w.work.sum / t.frames;
+    const perSpace = Math.max(0, Math.round((100000 * (ms(some) - ms(none))) / (some.draw[1] * some.draw[3])) / 100);
+    out[key] = { ...costs[key]!, perSpace, note: `${(costs[key]!.note ?? "").replace(/; a space: .*$/, "")}; a space: ${source}` };
+    report.push(`  a space in ${key.slice(3)}: ${perSpace} µs`);
+  }
+  return Object.keys(out).length ? { costs: out, report: report.join("\n") } : null;
 }
 
 export function refitSpeed(plan: SpeedPlan, watch: SpeedLog, replay: Replay, prof: Profile, saved: MeasuredProfile): SpeedFit | string {

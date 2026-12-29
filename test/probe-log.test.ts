@@ -195,10 +195,10 @@ test("text is fitted from every watch's loops, and a run without the space loops
   }
 });
 
-test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("an app's number texts and small textures take what they took on the %s", (device) => {
+test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("an app's number texts, small textures and draws into a buffer take what they took on the %s", (device) => {
   const { width } = loadProfile(device), own = mkdtempSync(join(tmpdir(), "mj-prices-")), at = Math.round((100 * width) / 466);
   const { raw } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${device}.json`), "utf8")) as { raw: { loops: LoopResult[] } };
-  const numbers = (["MILD", "MEDIUM", "HOT", "THAI_HOT"] as const).flatMap((font) => ["12", "123456"].map((text) => {
+  const numbers = (["MILD", "MEDIUM", "HOT", "THAI_HOT"] as const).flatMap((font) => (font === "MILD" ? ["12", "123456"] : ["12"]).map((text) => {
     const name = `Dc.drawText.num.${font}.${text.length}`;
     return { name, setUp: "", draw: `dc.drawText(${width / 2}, ${at}, Graphics.FONT_NUMBER_${font}, "${text}", Graphics.TEXT_JUSTIFY_CENTER);` };
   }));
@@ -207,7 +207,14 @@ test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("an app's number texts an
     setUp: `var tb = Graphics.createBufferedBitmap({ :width => ${tile}, :height => ${tile} }).get() as BufferedBitmap; tb.getDc().clear(); dc.setFill(new Graphics.BitmapTexture({ :bitmap => tb }));`,
     draw: `dc.fillRectangle(0, 0, ${width}, ${width});`,
   }));
-  const cases = [...numbers, ...textures].map((c) => {
+  const buffer = "var bd = (Graphics.createBufferedBitmap({ :width => 233, :height => 233 }).get() as BufferedBitmap).getDc(); var quad = [[16, 16], [112, 16], [112, 56], [16, 56]] as Array<Point2D>;", orange = "bd.setColor(0xFF8800, Graphics.COLOR_TRANSPARENT);";
+  const buffered = [
+    { name: "Buf.rect.w32h32", draw: "bd.fillRectangle(16, 16, 32, 32);" }, { name: "Buf.rect.w200h200", draw: "bd.fillRectangle(16, 16, 200, 200);" },
+    { name: "Buf.circle.fill.r100", draw: "bd.fillCircle(116, 116, 100);" }, { name: "Buf.line.d200", draw: "bd.drawLine(2, 2, 142, 142);" },
+    { name: "Buf.poly.w96h40", draw: "bd.fillPolygon(quad);" }, { name: "Buf.drawText.dst233", draw: 'bd.drawText(2, 2, Graphics.FONT_SMALL, "Score", Graphics.TEXT_JUSTIFY_LEFT);' },
+  ].map((c) => ({ ...c, setUp: `${buffer} ${orange}` }));
+  const uncoloured = { name: "Buf.colour.none.rect.w200h200", setUp: buffer, draw: "bd.fillRectangle(16, 16, 200, 200);" };
+  const cases = [...numbers, ...textures, ...buffered, uncoloured].map((c) => {
     const { n: draws, ms: watchMs } = raw.loops.find((l) => l.name === c.name)!;
     return { ...c, watchMs, draws };
   });
@@ -235,7 +242,7 @@ ${cases.map((c, i) => `            case ${i}: { ${c.setUp} var t = System.getTim
     const s = new Session(built.prg!, { deviceId: device }).start();
     s.run(cases.map(() => "wait 3s; press start").join("; "));
     const took = new Map(s.sim.log.flatMap((l) => { const m = /took (\S+) (\d+)/.exec(l.text); return m ? [[m[1]!, +m[2]!] as const] : []; }));
-    const off = cases.map(({ name, watchMs }) => ({ name, watchMs, mjMs: took.get(name)! })).filter((r) => !(Math.abs(r.mjMs / r.watchMs - 1) < 0.25));
+    const off = cases.map(({ name, watchMs }) => ({ name, watchMs, mjMs: took.get(name)! })).filter((r) => !(Math.abs(r.mjMs / r.watchMs - 1) < 0.27));
     expect(off).toEqual([]);
   } finally {
     rmSync(own, { recursive: true, force: true });

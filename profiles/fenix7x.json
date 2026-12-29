@@ -914,6 +914,54 @@
       "perGlyphPixel": 0.0829,
       "source": "watch",
       "note": "the four number fonts, by digits and the pixels they cover: 18 texts of 1 to 6 digits, off by 13% at most; fenix7x probe 2026-12-25"
+    },
+    "Dc.fillRectangle.intoBuffer": {
+      "us": 102.82,
+      "perPixel": 0.0191,
+      "perRow": 1.1493,
+      "source": "watch",
+      "note": "after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: 9 shapes into a 233x233 buffer, off by 27% at most; fenix7x probe 2026-12-25"
+    },
+    "Dc.fillCircle.intoBuffer": {
+      "us": 103.48,
+      "perPixel": 0.025,
+      "perRow": 0,
+      "source": "watch",
+      "note": "after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: 3 shapes into a 233x233 buffer, off by 21% at most; fenix7x probe 2026-12-25"
+    },
+    "Dc.drawLine.intoBuffer": {
+      "us": 117.53,
+      "perPixel": 0.0001,
+      "perRow": 1.6132,
+      "source": "watch",
+      "note": "after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: 6 shapes into a 233x233 buffer, off by 22% at most; fenix7x probe 2026-12-25"
+    },
+    "Dc.fillPolygon.intoBuffer": {
+      "us": 203.46,
+      "perPixel": 0.0226,
+      "perRow": 1.0772,
+      "perVertex": 29.78,
+      "source": "watch",
+      "note": "after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: 37 shapes into a 233x233 buffer, off by 25% at most; fenix7x probe 2026-12-25"
+    },
+    "Dc.drawText.intoBuffer": {
+      "us": 0,
+      "curve": [
+        [
+          1024,
+          0
+        ],
+        [
+          9216,
+          37.03
+        ],
+        [
+          54289,
+          37.03
+        ]
+      ],
+      "source": "watch",
+      "note": "beyond the same text on the screen, after a setColor in the same callback, by the buffer's pixels: 32x32 1187 µs, 96x96 1245 µs, 233x233 1245 µs; fenix7x probe 2026-12-25"
     }
   },
   "limits": {
@@ -1002,7 +1050,8 @@
     },
     "speedFirmware": "22.06",
     "graphicsPool": "at least 985080, less than 1050752 bytes (MJ Pool)",
-    "decodeFirmware": "22.06"
+    "decodeFirmware": "22.06",
+    "uncolouredBufferDrawsCostTheSame": true
   },
   "raw": {
     "loops": [
