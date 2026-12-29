@@ -18,7 +18,7 @@ beforeAll(async () => {
     prgs.set(device, built.prg);
     logs.set(device, mjSystemRun(built.prg, device));
   }
-}, 120_000);
+});
 const first = (text: string, crashes = [] as Parameters<typeof systemReport>[2]) => systemReport(text, logs.get(DEFAULT_DEVICE)!, crashes).split("\n")[0];
 
 test.each(devices)("on the %s one opening of MJ System gets to the end by itself", (device) => {
