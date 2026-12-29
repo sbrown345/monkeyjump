@@ -377,7 +377,7 @@ class SkylarkView extends WatchUi.View {
         if (f.state == CRASHED) {
             at = AT_DOWN;
             mDownFor = 0;
-            say(f.hit == HIT_WATER ? ((land as Land).height(f.x, f.y) < 3 ? "IN THE WATER" : "IN THE TREES") : f.hit == HIT_BRIDGE ? "THE VIADUCT" : "CRASHED", "TAP TO FLY AGAIN", RED, HINT_MS);
+            say(f.hit == HIT_WATER ? "IN THE WATER" : f.hit == HIT_TREES ? "IN THE TREES" : f.hit == HIT_BRIDGE ? "THE VIADUCT" : "CRASHED", "TAP TO FLY AGAIN", RED, HINT_MS);
             s.cue(f.hit == HIT_WATER ? CUE_SPLASH : CUE_CRASH, 700);
             buzz(100, 300);
             return;

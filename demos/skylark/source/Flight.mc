@@ -24,7 +24,7 @@ const EDGE = 330.0;
 const WAY_ROUND = 6.2831853;
 
 enum { ON_GROUND, IN_AIR, CRASHED }
-enum { HIT_GROUND, HIT_WATER, HIT_BRIDGE }
+enum { HIT_GROUND, HIT_WATER, HIT_BRIDGE, HIT_TREES }
 
 // The plane: a point with lift, drag, weight and pull, and wings that lean. Metres, seconds and radians.
 class Flight {
@@ -172,7 +172,7 @@ class Flight {
         bank += (0 - bank) * (dt * 5 > 1 ? 1.0 : dt * 5);
         var rise = land.height(x + 16 * s, y + 16 * c) - ground;
         if (rise > 5 || land.wet(x, y)) {
-            crash(rise > 5 ? HIT_GROUND : HIT_WATER);
+            crash(rise > 5 ? HIT_GROUND : (ground < 3 ? HIT_WATER : HIT_TREES));
             return;
         }
         angle = pull > 0 && v > 15 ? 0.14 : 0.03;
@@ -356,7 +356,7 @@ class Flight {
         touched = true;
         var rise = land.height(x + 16 * s, y + 16 * c) - ground;
         if (land.wet(x, y)) {
-            crash(HIT_WATER);
+            crash(ground < 3 ? HIT_WATER : HIT_TREES);
         } else if (sink > 5.5 || bank.abs() > 0.6 || rise > 3 || rise < -5 || climb < -0.3) {
             crash(HIT_GROUND);
         } else {

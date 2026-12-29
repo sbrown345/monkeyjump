@@ -32,3 +32,20 @@ test("START after the landing that ends the round begins a new one", () => {
   session.run("press enter; wait 500ms");
   expect(rings(session)).toBe(0);
 }, 120_000);
+
+test("climbing above 664 m draws the far view without crashing", () => {
+  const session = flying();
+  session.run("call view.put 2048 2048 700 0; wait 4s; call view.put 2048 2048 960 0; wait 4s");
+  expect(session.sim.crash).toBeNull();
+}, 120_000);
+
+test("crashing into hillside trees uses the crash cue rather than the water splash", () => {
+  const trees = flying();
+  trees.run("call view.put 1128 3240 245 0; until view.ready == true 10s; drag 233 381 233 381 2500ms; wait 300ms");
+  expect(String(valueToJson(resolvePath(trees.sim, "view.words")))).toBe("IN THE TREES");
+  const water = flying();
+  water.run("call view.put 2808 2328 15 0; until view.ready == true 10s; drag 233 381 233 381 2500ms; wait 300ms");
+  expect(String(valueToJson(resolvePath(water.sim, "view.words")))).toBe("IN THE WATER");
+  expect(Number(resolvePath(trees.sim, "view.flight.hit"))).not.toBe(Number(resolvePath(water.sim, "view.flight.hit")));
+  expect(Number(resolvePath(trees.sim, "view.sound.playing"))).not.toBe(Number(resolvePath(water.sim, "view.sound.playing")));
+}, 120_000);

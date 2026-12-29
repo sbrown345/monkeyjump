@@ -115,7 +115,8 @@ class Distance {
             mBegan = System.getTimer();
             var row = 236 - (h * 0.22).toNumber();
             mRow[to] = row < 60 ? 60 : row;
-            mTop[to] = mRow[to] - SKY_STRIP * 3;
+            var top = mRow[to] - SKY_STRIP * 3;
+            mTop[to] = top < 0 ? 0 : top;
             mList = inSight(mLand.far, sector(heading));
             mAt = 0;
             mFrames = 0;
