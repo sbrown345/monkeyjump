@@ -1,6 +1,6 @@
 ---
 name: monkeyjump
-description: Build, run, see, debug, test and speed up Garmin Connect IQ (Monkey C) watch apps with mj, a headless fenix 9 Pro simulator whose timings come from the real watch. Use whenever you write or change Monkey C (.mc files, Toybox APIs), a .prg, a monkey.jungle or a Connect IQ app, before saying it works, before optimising it, and before pushing it to a watch.
+description: Build, run, see, debug, test, playtest with bots and speed up Garmin Connect IQ (Monkey C) watch apps with mj, a headless fenix 9 Pro simulator whose timings come from the real watch. Use whenever you write, playtest or change Monkey C (.mc files, Toybox APIs), a .prg, a monkey.jungle or a Connect IQ app, before saying it works, before optimising it, and before pushing it to a watch.
 ---
 
 # Working on a watch app with mj
@@ -137,6 +137,7 @@ mj's screenshots have no hand in them. Check these for every screen the user tou
 | Calls that stop an app, units, memory sizes, and recipes such as keeping the screen on | [traps.md](traps.md) |
 | Finding out why it misbehaves | [debugging.md](debugging.md) |
 | Unit tests, lint, API levels, comparing with Garmin's simulator | [testing.md](testing.md) |
+| Playtesting a game or app with branching bots and state exploration | [playtesting.md](playtesting.md) |
 | Setting up a new app, timing it, or pushing it | [release-build.md](release-build.md) |
 | Making or porting an app for the fenix 7X | [fenix7x.md](fenix7x.md) |
 | Pushing to the watch, reading its logs or screenshots | [watch.md](watch.md) |
