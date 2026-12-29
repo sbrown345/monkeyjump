@@ -17,21 +17,25 @@
 </p>
 
 <p align="center">
+  <a href="https://sbrown345.github.io/watch-games/tern/"><picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/tern.png">
+    <img src="assets/preview/tern.webp" width="19%" alt="Tern. A machine on four tall legs stands in a dark hall, a ring on a wall opens on to another part of the room, and a ship passes the station's windows.">
+  </picture></a>
   <a href="https://sbrown345.github.io/watch-games/tilewind-3d/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/tilewind-3d.png">
-    <img src="assets/preview/tilewind-3d.png" width="24%" alt="Tilewind 3D. A small hero flies past a fountain and over the roofs of a town, then walks its streets at golden hour, dusk and night.">
+    <img src="assets/preview/tilewind-3d.png" width="19%" alt="Tilewind 3D. A small hero flies past a fountain and over the roofs of a town, then walks its streets at golden hour, dusk and night.">
   </picture></a>
   <a href="https://sbrown345.github.io/watch-games/polarity/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/polarity.png">
-    <img src="assets/preview/polarity.png" width="24%" alt="Polarity. Hana launches a beam across the arena at Kaiden.">
+    <img src="assets/preview/polarity.png" width="19%" alt="Polarity. Hana launches a beam across the arena at Kaiden.">
   </picture></a>
   <a href="https://sbrown345.github.io/watch-games/rooklight/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/rooklight.png">
-    <img src="assets/preview/rooklight.png" width="24%" alt="Rooklight. The board rotates as the camera swoops down to the black king and pulls back.">
+    <img src="assets/preview/rooklight.png" width="19%" alt="Rooklight. The board rotates as the camera swoops down to the black king and pulls back.">
   </picture></a>
   <a href="https://sbrown345.github.io/watch-games/atelier-astra/"><picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="assets/astra.png">
-    <img src="assets/preview/astra.png" width="24%" alt="Atelier Astra. The explorer walks across the cathedral court behind pillars as sunlight, shadows, light shafts and water ripples move in real time.">
+    <img src="assets/preview/astra.png" width="19%" alt="Atelier Astra. The explorer walks across the cathedral court behind pillars as sunlight, shadows, light shafts and water ripples move in real time.">
   </picture></a>
 </p>
 
@@ -170,6 +174,7 @@ I made these to see how far I could push Connect IQ, and some are rough around t
 
 | | Play it | What it is | More |
 | --- | --- | --- | --- |
+| <a href="https://sbrown345.github.io/watch-games/tern/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/thumbs/tern-still.webp"><img src="assets/thumbs/tern.webp" width="110" alt="A machine on four tall legs in a dark hall, and a ring on a wall that opens on to another part of the room"></picture></a> | [Tern](https://sbrown345.github.io/watch-games/tern/) | First-person shooter on a dark space station, in twelve levels with an ending | [All of it played](https://sbrown345.github.io/watch-games/playthrough/) · [Source](https://github.com/sbrown345/tern) |
 | <a href="https://sbrown345.github.io/watch-games/sorry-we-missed-you/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/thumbs/sorry-we-missed-you-still.webp"><img src="assets/thumbs/sorry-we-missed-you.webp" width="110" alt="Dash fights cardboard soldiers in a warehouse, and explosions light the walls"></picture></a> | [Sorry We Missed You](https://sbrown345.github.io/watch-games/sorry-we-missed-you/) | Run-and-gun about one parcel, where every explosion relights the level | [Clip](assets/missed-you.mp4) · [Source](https://github.com/sbrown345/sorry-we-missed-you) |
 | <a href="https://sbrown345.github.io/watch-games/tilewind-3d/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/thumbs/tilewind-3d-still.webp"><img src="assets/thumbs/tilewind-3d.webp" width="110" alt="A small hero walks round a muddy field full of pigs"></picture></a> | [Tilewind 3D](https://sbrown345.github.io/watch-games/tilewind-3d/) | A 3D town to walk and fly around, on a watch with no 3D drawing calls | [Clip](assets/tilewind-3d.mp4) · [How it works](demos/tilewind-3d/README.md#how-it-draws-a-town) · [Source](demos/tilewind-3d) |
 | <a href="https://sbrown345.github.io/watch-games/starwake/"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/thumbs/starwake-still.webp"><img src="assets/thumbs/starwake.webp" width="110" alt="A hover racer speeds through a neon tunnel"></picture></a> | [Starwake Grand Prix](https://sbrown345.github.io/watch-games/starwake/) | Hover racer with tunnels, loops, jumps and an [opening film](docs/profiling.md#video-clips-from-bitmap-resources) | [Clip](assets/starwake.mp4) · [Source](https://github.com/sbrown345/starwake) |
