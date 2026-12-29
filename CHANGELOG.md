@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-29
 
+- **Reuse packed pictures across checkouts.** Builds of apps with self-contained resources can skip packing unchanged graphics, and concurrent builds share a memory-based limit. [Build cache](skills/monkeyjump/perf.md#when-a-build-takes-minutes)
 - **Script the simulator from TypeScript in external repos.** After `bun link` in monkeyjump and `"monkeyjump": "link:monkeyjump"` in an app's `package.json`, playtests and tools can import `Session`, `resolvePath`, `setPath`, `render`, `valueToJson`, `codeRows`, `encodeWav`, `Canvas`, `Overdraw`, `liveApp`, `readAppTabs` and VM value types from `"monkeyjump"` instead of keeping a copy of `mj`. [Scripting from TypeScript](docs/scripting.md#scripting-from-typescript)
 
 ## 2026-12-28

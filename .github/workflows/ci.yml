@@ -34,7 +34,7 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: >-
           bun test --timeout 30000
-          test/cadence.test.ts test/comments.test.ts test/gpu.test.ts
+          test/build-slots.test.ts test/cadence.test.ts test/comments.test.ts test/gpu.test.ts
           test/phone.test.ts test/safety.test.ts test/skill.test.ts
           test/timing-docs.test.ts test/tones.test.ts test/types.test.ts
           test/warm.test.ts test/weather.test.ts

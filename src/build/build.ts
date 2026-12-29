@@ -2,6 +2,8 @@
 // and return compact, parseable diagnostics.
 
 import { spawn, spawnSync } from "node:child_process";
+import { acquireSlot, acquireSlotSync } from "./slots.ts";
+import { shareResources } from "./resources.ts";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { builtForFile, manifestPath } from "../app/project.ts";
 import { basename, dirname, join, resolve } from "node:path";
@@ -77,6 +79,7 @@ interface Prepared {
   device: string;
   out: string;
   args: string[];
+  resources?: ReturnType<typeof shareResources>;
   cleanup?: () => void;
 }
 
@@ -112,13 +115,15 @@ function prepare(dir: string, o: BuildOptions): Prepared {
   const key = resolve(ensureDevKey());
   const overlay = o.tryDevice ? tryOverlay(dir, jungle, device) : null;
   if (overlay) jungle = overlay.jungle;
-  const args = ["-f", jungle, "-d", device, "-o", out, "-y", key, "-w"];
-  if (o.release) args.push("-r");
-  if (o.profile) args.push("-k");
-  if (o.optimize) args.push("-O", o.optimize);
-  if (o.typecheck !== undefined) args.push("-l", String(o.typecheck));
-  if (o.extraArgs) args.push(...o.extraArgs);
-  return { dir, jungle, device, out, args, cleanup: overlay?.cleanup };
+  const flags = ["-w"];
+  if (o.release) flags.push("-r");
+  if (o.profile) flags.push("-k");
+  if (o.optimize) flags.push("-O", o.optimize);
+  if (o.typecheck !== undefined) flags.push("-l", String(o.typecheck));
+  if (o.extraArgs) flags.push(...o.extraArgs);
+  const resources = shareResources(jungle, device, out, flags);
+  const args = ["-f", resources?.overlay ?? jungle, "-d", device, "-o", out, "-y", key, ...flags];
+  return { dir, jungle, device, out, args, resources, cleanup() { resources?.cleanup(); overlay?.cleanup(); } };
 }
 
 const DECLARED_NAME = /\b(?:function|var|const|class|module|enum)\s+(\w+)|(\w+)\s+as\b/g;
@@ -143,6 +148,7 @@ function addHints(errors: Diag[], p: Prepared) {
 }
 
 function result(p: Prepared, status: number | null, raw: string, t0: number, warm: boolean): BuildResult {
+  raw = p.resources?.finish(status === 0, raw) ?? raw;
   const errors: Diag[] = [], warnings: Diag[] = [];
   for (const line of raw.split("\n")) {
     const m = /^(ERROR|WARNING): (?:[\w.]+: )?(.*?):(\d+)(?:,(\d+))?: (.*)$/.exec(line);
@@ -211,12 +217,15 @@ function warnWhileSlow(p: Prepared): () => void {
 
 export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
   const t0 = performance.now();
-  const p = prepare(dir, o);
+  const release = acquireSlotSync();
+  let p: Prepared | undefined;
   try {
+    p = prepare(dir, o);
     const r = cold(p, o.javaHeap);
     return result(p, r.status, r.raw, t0, false);
   } finally {
-    p.cleanup?.();
+    release();
+    p?.cleanup?.();
   }
 }
 
@@ -228,9 +237,11 @@ export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
  */
 export async function buildAsync(dir: string, o: BuildOptions & { cold?: boolean } = {}): Promise<BuildResult> {
   const t0 = performance.now();
-  const p = prepare(dir, o);
-  const stopWarning = warnWhileSlow(p);
+  const release = await acquireSlot();
+  let p: Prepared | undefined, stopWarning: (() => void) | undefined;
   try {
+    p = prepare(dir, o);
+    stopWarning = warnWhileSlow(p);
     if (!o.cold) {
       const w = await monkeycWarm(sdkPath(), p.args);
       if (w) return result(p, w.status, w.out, t0, true);
@@ -238,7 +249,8 @@ export async function buildAsync(dir: string, o: BuildOptions & { cold?: boolean
     const r = await coldAsync(p, o.javaHeap);
     return result(p, r.status, r.raw, t0, false);
   } finally {
-    stopWarning();
-    p.cleanup?.();
+    release();
+    stopWarning?.();
+    p?.cleanup?.();
   }
 }

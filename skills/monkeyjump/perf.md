@@ -127,6 +127,12 @@ Tilewind 3D played fine, then opened to a black screen on the watch: out of grap
 
 ## When a build takes minutes
 
+**Across checkouts**, mj keeps a private copy of the resources and Garmin's packed files in `~/.monkeyjump/resources-v1`. It uses a stable path because the compiler names packed pictures by their source path. A fresh output folder can reuse them when the resources, SDK, watch, manifest, jungle and compiler flags match. Each build still compiles your code and signs its own PRG. Sharing covers simple projects with at least 16 PNGs in one self-contained `resources/` folder. Custom resource paths and watch-specific folders keep the compiler's usual local cache.
+
+Set `MJ_RESOURCE_CACHE=0` to disable sharing, or set it to a private parent directory without spaces to relocate the cache. For a completely fresh build, also use a new output folder. You can delete `resources-v1` between builds. On a cache miss mj prunes older entries over a 512 MiB target, keeping entries used within the last hour.
+
+Builds under the same home directory share one slot per 8 GiB of RAM, rounded to the nearest integer with a minimum of one and a maximum of four. A batch can take longer to finish. Even `--cold` waits for a slot. Give concurrent builds separate output directories.
+
 The time goes into Garmin's compiler. Two things cause it, and only the second comes back on every build. Times are for SDK 9.3.0 on one busy 32-core computer, with 4 compiler threads and one run each:
 
 | App | First build | Again, `bin/` kept | What costs |
@@ -135,7 +141,7 @@ The time goes into Garmin's compiler. Two things cause it, and only the second c
 | Atelier Astra (679 pictures, big tables) | 59 s | 30 s | Both |
 | Vitrine, before its seven huge `draw` functions were split | 47 s | 44 s | Big functions |
 
-- **Keep `bin/`.** The compiler stores each packed picture in `gen/` beside the PRG and reuses it. Deleting `bin/`, building to a new `--out` folder, a new clone or worktree, or touching the files packs them all again, and takes 4 to 6 GB of memory for these apps.
+- **Keep `bin/`.** The compiler stores each packed picture in `gen/` beside the PRG and reuses it. Without a shared cache hit, deleting `bin/`, building to a new `--out` folder, a new clone or worktree, or touching the files packs them all again, and takes 4 to 6 GB of memory for these apps.
 - **Split big functions.** The time grows with about the square of the branches in one function. The total amount of code hardly matters.
 
 | 4,000 `if`s, or numbers in array literals | Build |

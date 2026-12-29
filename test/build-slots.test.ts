@@ -1,0 +1,74 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+function worker(home: string, code: string) {
+  const slots = join(import.meta.dir, "..", "src", "build", "slots.ts");
+  return Bun.spawn([process.execPath, "-e", `
+    import { mock } from "bun:test";
+    import os from "node:os";
+    import assert from "node:assert/strict";
+    mock.module("node:os", () => ({ ...os, totalmem: () => 16 * 2 ** 30 }));
+    const { acquireSlot, acquireSlotSync } = await import(${JSON.stringify(slots)});
+    ${code}
+  `], { cwd: home, env: { ...process.env, HOME: home }, timeout: 5000, stderr: "inherit" });
+}
+
+test("a 16 GiB host admits two compilers and a synchronous request cannot block their release", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mj-slots-"));
+  try {
+    const child = worker(home, `
+      const first = await acquireSlot();
+      const second = acquireSlotSync();
+      assert.throws(acquireSlotSync, /buildAsync/);
+      let acquired = false;
+      const pending = acquireSlot().then(release => { acquired = true; return release; });
+      await Bun.sleep(150);
+      assert.equal(acquired, false);
+      first();
+      const third = await pending;
+      first();
+      assert.throws(acquireSlotSync, /buildAsync/);
+      second();
+      third();
+    `);
+    expect(await child.exited).toBe(0);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("a waiting compiler in another process can start after the holder crashes", async () => {
+  const home = mkdtempSync(join(tmpdir(), "mj-slots-"));
+  const holder = worker(home, `
+    acquireSlotSync();
+    acquireSlotSync();
+    console.log("ready");
+    setInterval(() => {}, 1000);
+  `);
+  try {
+    expect((await holder.stdout.getReader().read()).done).toBe(false);
+    const waiter = worker(home, `
+      console.log("waiting");
+      const release = acquireSlotSync();
+      release();
+    `);
+    try {
+      expect((await waiter.stdout.getReader().read()).done).toBe(false);
+      await Bun.sleep(150);
+      expect(waiter.exitCode).toBeNull();
+      holder.kill("SIGKILL");
+      await holder.exited;
+      expect(holder.signalCode).toBe("SIGKILL");
+      expect(await waiter.exited).toBe(0);
+    } finally {
+      waiter.kill();
+      await waiter.exited;
+    }
+  } finally {
+    holder.kill();
+    await holder.exited;
+    rmSync(home, { recursive: true, force: true });
+  }
+});
