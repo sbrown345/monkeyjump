@@ -22,8 +22,9 @@ module Log {
     }
     // Null when nothing is recorded. The start time stays on the watch, and the log only says if it changed.
     function newest() {
-        var first = UserProfile.getUserActivityHistory().next();
-        return first == null || first.startTime == null ? null : first.startTime.value();
+        var all = UserProfile.getUserActivityHistory(), last = null;
+        for (var a = all.next(); a != null; a = all.next()) { last = a; }
+        return last == null || last.startTime == null ? null : last.startTime.value();
     }
     function history(where) {
         try {
@@ -51,7 +52,7 @@ module Later {
 
 module Left {
     var session = null;
-    // Garmin's simulator stops the app here (System Error), so nothing comes after it.
+    // Stops the app (System Error) on the fenix 9 Pro and in Garmin's simulator, so nothing comes after it.
     function another(where) {
         Log.say("try another while recording");
         try {

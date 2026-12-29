@@ -70,7 +70,8 @@ export function installRecording(vm: VM, sim: Simulator) {
       const logger = option(o, "sensorLogger");
       if (logger !== null) sim.warn("approx", "ActivityRecording.createSession's :sensorLogger only counts samples in mj: the FIT file doesn't have the raw sensor data");
       if (option(o, "autoLap") !== null) sim.warn("approx", "ActivityRecording.createSession's :autoLap makes no laps in mj: only Session.addLap does");
-      // The docs say an unsaved session comes back. Garmin's simulator (SDK 9.3.0) saves it and makes a new one.
+      // The docs say an unsaved session comes back. The watch (MJ System, firmware 8.26) and Garmin's simulator (SDK 9.3.0) save it and make a new one.
+      if (sim.recording && sim.recording.startS !== null) for (const call of ["Session.save", "ActivityRecording.createSession"]) sim.charge(call, sim.cost(call));
       sim.endRecording(true);
       const s = vm.newObject(Session);
       sim.recording = newRecording(String(name), sport === null ? 0 : toNum(sport), subSport === null ? 0 : toNum(subSport));

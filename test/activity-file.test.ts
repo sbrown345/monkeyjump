@@ -91,7 +91,7 @@ test("numbers that don't fit their field wrap and lose their fraction, as in Gar
 
 test("which sessions leave a file", () => {
   const { saved, session } = run(prg.files, "press enter; wait 1s; press enter; wait 1s; press enter; wait 1s; press enter; wait 1s; press enter; wait 1s");
-  expect(saved.map((s) => s.name.replace(/^[\d-]*/, ""))).toEqual(["forgotten.fit"]);
+  expect(saved.map((s) => s.name.replace(/^[\d-]*/, ""))).toEqual(["forgotten.fit", "left-running.fit"]);
   expect(session.sim.warnings.map((w) => w.text).filter((t) => t.includes("without saving"))).toHaveLength(1);
 });
 
@@ -113,7 +113,7 @@ test("--activity plays into the file, and a checkpoint, a snapshot and a relaunc
   session.run("wait 7s");
   expect(saved).toHaveLength(1);
   const first = saved[0]!.bytes;
-  expect(read(saved[0]!).recordMesgs!.map((r) => r.heartRate)).toEqual([100, 105, 110, 115, 120, 125, 125, 130]);
+  expect(read(saved[0]!).recordMesgs!.map((r) => r.heartRate)).toEqual([100, 105, 110, 115, 120, 125, 126, 131]);
   session.restoreSnapshot(half);
   session.run("wait 7s");
   expect(saved.map((s) => s.bytes)).toEqual([first, first]);

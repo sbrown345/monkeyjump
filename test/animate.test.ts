@@ -38,6 +38,13 @@ test("the callback runs once its animation is over, and can start the next one",
   expect(run("call view.again", "wait 1s").said).toEqual(["back 100.000000", "arrived 0.000000 0 0 0"]);
 });
 
+test("the callback comes one redraw after the end, with everything else there too, as on the fenix 9 Pro", () => {
+  const { s, said } = run("call view.race", "wait 1050ms");
+  expect(said).toEqual([]);
+  s.step("wait 100ms");
+  expect(s.sim.log.map((l) => l.text)).toEqual(["arrived 100.000000 100.000000 100.000000 100.000000"]);
+});
+
 test("cancelAllAnimations leaves everything where it was going, without the callbacks", () => {
   const { s, said } = run("call view.skip", "wait 1s");
   expect(said).toEqual(["skipped to 100.000000 100.000000 100.000000 100.000000"]);

@@ -791,8 +791,9 @@ export const EXPERIMENTS: Experiment[] = [
   {
     id: "system",
     title: "MJ System: what the watch does around an app (a sync, activities nobody saves, animations, past activities)",
+    measuredIn: "2026-12-29",
     minutes: 2,
-    watchInstructions: "Open MJ System and leave it alone. After about 20 seconds it closes by itself, and the watch may show a sync first. Wait one minute more, then plug the watch in. Up to three activities of a few seconds may appear in your history: they are the test's, so delete them.",
+    watchInstructions: "Open MJ System and leave it alone. The watch may show a sync first. After about 40 seconds the app stops with a crash screen, as planned. Leave that with BACK, wait one minute more, then plug the watch in. Up to three activities of a few seconds may appear in your history: they are the test's, so delete them.",
     build: (device) => buildDemo(device, SYSTEM_DIR, "MJSystem"),
     async read(device, offline) {
       await pullLog(SYSTEM_LOG, LOG_DIR, offline);

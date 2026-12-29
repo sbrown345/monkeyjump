@@ -846,6 +846,7 @@ export class Simulator implements SimHost {
     this.debug?.crash(this.crash);
     this.logLine(`${this.crash.kind}: ${this.crash.detail}`);
     for (const s of this.crash.stack) this.logLine(`  at ${s}`);
+    this.keepUnsaved("crashed", "as soon as you can");
   }
 
   // Simulator notes (sounds, toasts...) kept apart from the app log.
@@ -1298,7 +1299,7 @@ export class Simulator implements SimHost {
     endLap(recording, atS, timesOf(act), false, false);
     serviceEvent(this, { name: "activity", sport: recording.sport, subSport: recording.subSport });
     const { distanceM, timerMs } = timesOf(act);
-    this.watch.activityHistory.unshift({ sport: recording.sport, distanceM: Math.round(distanceM), durationS: Math.round(timerMs / 1000), startS: Math.floor(recording.startS) });
+    this.watch.activityHistory.push({ sport: recording.sport, distanceM: Math.round(distanceM), durationS: Math.round(timerMs / 1000), startS: Math.floor(recording.startS) });
     const utcOffsetS = zoneOffsetS(this.watch.timezone, atS);
     this.onActivitySaved?.({
       name: activityFileName(recording, utcOffsetS),
@@ -1657,10 +1658,18 @@ export class Simulator implements SimHost {
     else this.hideShown();
     this.exiting = false;
     if (this.app) this.callback("onStop", () => this.invoke(this.app!, "onStop", [null]));
-    if (this.recording && this.recording.startS !== null && !this.recording.byWatch) this.warn("recording", "the app closed without saving or discarding the activity it was recording, so there is no file. Garmin's simulator leaves one that can't be read. Call save() or discard() in onStop");
+    this.keepUnsaved("closed", "in onStop");
     this.exited = true;
     this.saveStorage();
     if (this.process === "app") runDue(this);
+  }
+
+  // After a crash the watch went on recording until its user left the crash screen, then saved (MJ System, firmware 8.26).
+  // An app that closes by itself with an unsaved activity hasn't been seen on a watch. Garmin's simulator leaves a file that can't be read.
+  private keepUnsaved(ended: "closed" | "crashed", where: string) {
+    if (!this.recording || this.recording.startS === null || this.recording.byWatch) return;
+    this.warn("recording", `the app ${ended} without saving or discarding the activity it was recording, so the watch saves it to its user's history${ended === "crashed" ? ", with the time they took to leave the crash screen" : " (seen after a crash, a guess for an app that closes)"}. Call save() or discard() ${where}`);
+    this.endRecording(true);
   }
 
   finishExit() {

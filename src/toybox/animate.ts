@@ -38,11 +38,13 @@ export function animations(vm: VM, sim: Simulator) {
     }
   };
   sim.defineEvent("animation", () => {
-    const now = sim.now(), over = state.running.filter((a) => now >= a.startUs + a.periodUs);
+    sim.moveAnimations();
+    if (sim.crash) return;
+    // On the watch one second's callback came at 1.1 s, with everything already where it was going (MJ System, firmware 8.26). Garmin's simulator calls at 1.0 s.
+    const now = sim.now(), over = state.running.filter((a) => now > a.startUs + a.periodUs);
     state.running = state.running.filter((a) => !over.includes(a));
     for (const a of over) {
       sim.callback("animate", () => {
-        put(a, now);
         if (a.done === null) return null;
         state.finishing = true;
         state.cancelled = false;
@@ -70,7 +72,7 @@ export function animations(vm: VM, sim: Simulator) {
       if (sim.sleeping) throw new VmError("Permission Required", "a watch face can't call WatchUi.animate in low power");
       const periodUs = Math.round(toNum(seconds) * 1e6);
       state.running.push({ object, property, curve, from: toNum(from), to: toNum(to), startUs: sim.now(), periodUs, done, where: vm.where() });
-      if (!state.ticking) tickIn(Math.min(REDRAW_US, periodUs));
+      if (!state.ticking) tickIn(REDRAW_US);
       state.ticking = true;
       show();
       return null;

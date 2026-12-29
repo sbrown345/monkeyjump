@@ -7393,7 +7393,7 @@
     },
     "String.length": {
       "us": 4.09,
-      "perItem": 0.00001769,
+      "perItem": 1.769e-05,
       "source": "watch",
       "note": "10, 100, 1000, 8000 items; MJ Calls 2026-12-28, firmware 8.26"
     },
@@ -8391,6 +8391,31 @@
       "perPixel": 0.09345,
       "source": "watch",
       "note": "per pixel of a number font's glyphs; MJ Speed build f3104ec1, firmware 8.26, 2026-12-28, 16 kinds of frame"
+    },
+    "ActivityRecording.createSession": {
+      "us": 196000,
+      "source": "watch",
+      "note": "one call each in MJ System, 2026-12-29, firmware 8.26, less the 10 ms its log line takes; the call that made and started one, less Session.start"
+    },
+    "Session.start": {
+      "us": 106000,
+      "source": "watch",
+      "note": "one call each in MJ System, 2026-12-29, firmware 8.26, less the 10 ms its log line takes"
+    },
+    "Session.stop": {
+      "us": 40000,
+      "source": "watch",
+      "note": "one call each in MJ System, 2026-12-29, firmware 8.26, less the 10 ms its log line takes"
+    },
+    "Session.discard": {
+      "us": 243000,
+      "source": "watch",
+      "note": "one call each in MJ System, 2026-12-29, firmware 8.26, less the 10 ms its log line takes"
+    },
+    "Session.save": {
+      "us": 2880000,
+      "source": "watch",
+      "note": "one call each in MJ System, 2026-12-29, firmware 8.26, less the 10 ms its log line takes; from a createSession that saved the 2 s session before it, less createSession"
     }
   },
   "limits": {

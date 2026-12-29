@@ -3,6 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
+import { Session } from "../src/session.ts";
 import { mjSystemRun, systemReport } from "../src/lab/system.ts";
 import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
 import { otherMeasuredWatches } from "./other-watches.ts";
@@ -37,6 +38,26 @@ test("the report's first line says how a run that didn't finish ended", () => {
   expect(first(early, [{ ...crash, time: "2001-09-08T01:47:00Z" }])).toContain("It closed early");
   expect(first(midSync)).toContain("It asked for a sync that never finished");
   expect(first("")).toContain("hasn't been opened");
+});
+
+test("what MJ System saw on the fenix 9 Pro is what mj does", () => {
+  const log = logs.get(DEFAULT_DEVICE)!, at = (line: string) => Number(new RegExp(`^#S ${line}.* t=(\\d+)$`, "m").exec(log)![1]);
+  expect(log).toContain("#S race callback after=1100 at=1000/1000/1000/1000");
+  expect(log).toContain("#S second same=false");
+  expect(log).toContain("#S second history has a new activity");
+  expect(at("second same") - at("second firstStopped")).toBeGreaterThan(2_900);
+  expect(at("second same") - at("second firstStopped")).toBeLessThan(3_300);
+});
+
+test("an app that crashes while it records leaves the activity in the history", () => {
+  const s = new Session(prgs.get(DEFAULT_DEVICE)!, { logFile: false, storage: { next: 11 } }), saved: string[] = [];
+  s.sim.onActivitySaved = ({ name }) => saved.push(name);
+  s.start();
+  s.step("state activityHistory running 5000 1800 2026-10-20T07:00");
+  s.step("wait 60s");
+  expect(s.sim.crash?.detail).toBe("Cannot create a new session while recording is active");
+  expect(saved).toEqual([expect.stringMatching(/-mj-left\.fit$/)]);
+  expect(s.sim.watch.activityHistory.map((a) => a.distanceM)).toEqual([5000, 0]);
 });
 
 test("opened after a stop, MJ System carries on after the step that stopped it", () => {
