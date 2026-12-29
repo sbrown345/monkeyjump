@@ -4,7 +4,6 @@ import { dirname, join, resolve } from "node:path";
 import { Session, splitSteps } from "../session.ts";
 import type { PhoneOptions } from "../sim/phone.ts";
 import type { SimOptions } from "../sim/sim.ts";
-import { useFontDir } from "../toybox/graphics.ts";
 import { fromBase64, unpackApp } from "../web/bundle.ts";
 import { reportZip } from "../web/debug/report.ts";
 import { packWebApp } from "../web/export.ts";
@@ -41,7 +40,6 @@ export function startDemo(prgPath: string, { title, controls, phone, garminFonts
   const dir = mkdtempSync(join(tmpdir(), "mj-demo-"));
   process.on("exit", () => rmSync(dir, { recursive: true, force: true }));
   const launch = launcher(app, dir, writeFileSync);
-  useFontDir(dir);
   const deck = new Deck(launch);
   deck.act(0, "open", { epochS: plain.epochS, timezone: plain.watch.timezone, randomSeed: RANDOM_SEED });
   if (info.link) deck.act(0, "phone", info.link);

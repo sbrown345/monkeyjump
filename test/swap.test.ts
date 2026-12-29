@@ -10,7 +10,6 @@ import { callPath } from "../src/sim/debug.ts";
 import { type Blobs } from "../src/sim/saved-state.ts";
 import { CannotSwap } from "../src/sim/swap.ts";
 import { replayReport } from "../src/tools/replay.ts";
-import { useFontDir } from "../src/toybox/graphics.ts";
 import { applyDelta, packDelta } from "../src/web/build-delta.ts";
 import { earlierBuilds, keepBuild, readEarlier } from "../src/web/build-store.ts";
 import { Builds, deltaName } from "../src/web/builds.ts";
@@ -168,7 +167,6 @@ const idOf = (name: Name) => (Object.keys(EDITS).indexOf(name) + 1).toString(16)
 // A page of the last build named, which can also open the ones before it.
 function page(...names: Name[]) {
   const fonts = mkdtempSync(join(tmp, "fonts-")), files = names.map((name) => appFiles(unpackApp(apps[name])));
-  useFontDir(fonts);
   const builds = new Builds(idOf(names.at(-1)!), files.at(-1)!);
   for (let i = 0; i < names.length - 1; i++) builds.deltas.set(deltaName(idOf(names[i]!), idOf(names[i + 1]!)), packDelta(files[i + 1]!, files[i]!));
   const of = (app: ReturnType<typeof unpackApp>) => launcher(app, fonts, writeFileSync);
@@ -303,7 +301,6 @@ describe("a report of a run that changed builds", () => {
   beforeAll(() => {
     mkdirSync(dir);
     const fonts = mkdtempSync(join(tmp, "fonts-")), built = chain.map((name) => appFiles(unpackApp(apps[name]))), ids = [named("1"), named("2"), own], builds = new Builds(own, built[2]!);
-    useFontDir(fonts);
     for (const i of [0, 1]) builds.deltas.set(deltaName(ids[i]!, ids[i + 1]!), packDelta(built[i + 1]!, built[i]!));
     builds.deltas.set(deltaName(named("9"), own), packDelta(built[2]!, built[0]!));
     const of = (app: ReturnType<typeof unpackApp>) => launcher(app, fonts, writeFileSync), app = unpackApp(apps[chain[2]!]), deck = new Deck(builds.launch(of(app), of), { builds });

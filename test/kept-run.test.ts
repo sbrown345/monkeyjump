@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
 import { Session } from "../src/session.ts";
-import { useFontDir } from "../src/toybox/graphics.ts";
 import { unpackApp } from "../src/web/bundle.ts";
 import { packWebApp } from "../src/web/export.ts";
 import { KeptRun, type Left } from "../src/web/kept-run.ts";
@@ -42,7 +41,6 @@ function browser(room = Infinity) {
 
 function newDeck(app = packed) {
   const fonts = mkdtempSync(join(tmp, "fonts-"));
-  useFontDir(fonts);
   return new Deck(launcher(unpackApp(app), fonts, writeFileSync));
 }
 

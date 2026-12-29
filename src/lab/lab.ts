@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { appCrashes, deviceRun } from "../device/mtp.ts";
 import { buildAsync } from "../build/build.ts";
 import { runInGarmin } from "../tools/diff.ts";
@@ -29,7 +29,7 @@ import { LIMITS_LOG, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimi
 import { buildCallsApp, CALLS_LOG, compareCalls, fitCalls, mjCallsRun, readCalls, TIMED_CALLS } from "../probe/calls.ts";
 import type { Pixels } from "./dots.ts";
 import { encodePNG } from "../gfx/canvas.ts";
-import { edgeCases, edgePage, EDGES_LOG, edgesReport } from "./edges.ts";
+import { edgeCases, edgePage, EDGES_LOG, edgesReport, textCases } from "./edges.ts";
 import { fractionPage, fractionPages, FRACTIONS_LOG, fractionsReport } from "./fractions.ts";
 import { newestPictures } from "./shots.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
@@ -65,7 +65,7 @@ const HOLD_DIR = join(ROOT, "lab", "hold");
 const MIX_DIR = join(ROOT, "lab", "mix");
 const FONTSHEET_DIR = join(ROOT, "fixtures", "fontsheet");
 const TURNED_DIR = join(ROOT, "fixtures", "turnedtext");
-const PICTURES_TO_TRY = 12;
+const PICTURES_TO_TRY = 40;
 const EDGES_DIR = join(ROOT, "fixtures", "edges");
 const FRACTIONS_DIR = join(ROOT, "fixtures", "fractions");
 const LOG_DIR = join(ROOT, "out", "device-logs");
@@ -314,13 +314,31 @@ export function mjFractionPages(prg: string, device: string) {
 
 export const edgePicture = (device: string, page: number) => join(EDGES_DIR, "watch", `${device}-page${page + 1}.png`);
 
-export function mjEdges(prg: string, device: string) {
+function pagesOf(prg: string, device: string) {
   const s = new Session(prg, { deviceId: device }).start(), pages: Pixels[] = [];
   for (s.sim.runFor(1000); !s.sim.exited; s.run("press enter; wait 1s")) {
+    if (s.sim.crash) throw new Error(`the app crashed on its page ${pages.length + 1} in mj: ${s.sim.crash.kind}`);
     const { w, h, px } = s.sim.screen.quantised(s.sim.profile.channelBits);
     pages.push({ w, h, px: px.slice() });
   }
-  return { pages, cases: edgeCases(s.sim.log.map((l) => l.text)) };
+  return { pages, log: s.sim.log.map((l) => l.text) };
+}
+
+export function mjEdges(prg: string, device: string) {
+  const { pages, log } = pagesOf(prg, device);
+  return { pages, cases: edgeCases(log) };
+}
+
+export const fontPicture = (device: string, page: number) => join(FONTSHEET_DIR, "watch", `${device}-page${page + 1}.png`);
+
+export function mjFontSheet(prg: string, device: string) {
+  const { pages, log } = pagesOf(prg, device);
+  return { pages, cases: textCases(log), metrics: log.filter((l) => l.startsWith("FONT ")) };
+}
+
+function keepPictures(watch: Map<number, Pixels>, file: (page: number) => string) {
+  mkdirSync(dirname(file(0)), { recursive: true });
+  for (const [page, { w, h, px }] of watch) writeFileSync(file(page), encodePNG(w, h, px, false));
 }
 
 async function newestPages(mj: Pixels[], pageOf: (shot: Pixels) => number | undefined): Promise<Map<number, Pixels>> {
@@ -337,34 +355,35 @@ export const EXPERIMENTS: Experiment[] = [
   {
     id: "fontsheet",
     needsCiq: "5.0.0",
-    title: "FontSheet: system font metrics and 5-page visual sheet (all fonts, justifications, clipping, transparency)",
+    isMeasured: ({ id }) => existsSync(fontPicture(id, 0)),
+    title: "FontSheet: does every font have the watch's size and pixels: system and number fonts, accents, and each getVectorFont face at many sizes?",
     minutes: 2,
     watchInstructions: (device) =>
-      `Needs you, about 2 minutes. Open FontSheet: it logs every font's height and width, then shows 5 pages (0-4). Take a screenshot of page 0 with ${screenshotHow(device)}, press DOWN (or START) for the next page, and screenshot pages 1, 2, 3 and 4. Press BACK when done.`,
+      `Needs you, about 2 minutes. Open FontSheet and take a screenshot with ${screenshotHow(device)}, then press START for the next page. The white squares at the top count the pages, and after the last one it closes by itself.`,
     build: (device) => buildDemo(device, FONTSHEET_DIR, "FontSheet"),
     async read(device, offline) {
       await pullLog("FONTSHEET", LOG_DIR, offline);
       const file = join(LOG_DIR, "FONTSHEET.TXT");
       if (!existsSync(file)) return "no FontSheet log yet";
-      const watch = readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l.startsWith("FONT "));
-      if (!watch.length) return "no FONT metric lines in FONTSHEET.TXT yet";
-      const prg = join(FONTSHEET_DIR, "bin", "FontSheet.prg");
-      const r = await buildAsync(FONTSHEET_DIR, { device, out: prg, release: true });
-      if (!r.ok) return `FontSheet watch metrics (${watch.length} lines), could not compile local PRG to compare`;
-      const s = new Session(prg, { deviceId: device }).start();
-      s.sim.runFor(500);
-      const sim = new Map(s.sim.log.map((l) => l.text).filter((l) => l.startsWith("FONT ")).map((l) => [l.split(" ")[1]!, l]));
-      const diffs = watch.filter((w) => sim.get(w.split(" ")[1]!) !== w);
-      const out = [`FontSheet: ${watch.length} font metric lines, ${diffs.length} differ from mj`];
-      for (const w of diffs) out.push(`  watch: ${w}\n  mj:    ${sim.get(w.split(" ")[1]!) ?? "-"}`);
-      out.push("Pull screenshots from GARMIN/SCRNSHOT (or GARMIN/ScreenShot) with `mj device ls GARMIN` and `mj device pull` to compare all 5 pages.");
-      return out.join("\n");
+      const sizes = new Map(readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l.startsWith("FONT ")).map((l) => [l.split(" ")[1]!, l]));
+      if (!sizes.size) return "no FONT metric lines in FONTSHEET.TXT yet";
+      const { prg } = await buildDemo(device, FONTSHEET_DIR, "FontSheet"), { pages, cases, metrics } = mjFontSheet(prg, device);
+      const inMj = new Map(metrics.map((l) => [l.split(" ")[1]!, l])), apart = [...new Set([...sizes.keys(), ...inMj.keys()])].filter((name) => sizes.get(name) !== inMj.get(name));
+      const out = [`FontSheet: ${sizes.size} font metric lines, ${apart.length} differ from mj`, ...apart.map((name) => `  watch: ${sizes.get(name) ?? "-"}\n  mj:    ${inMj.get(name) ?? "-"}`)];
+      if (offline) return [...out, "its letters are in its screenshots: read them with the watch plugged in"].join("\n");
+      const watch = await newestPages(pages, (shot) => edgePage(shot, pages.length));
+      if (!watch.size) return [...out, `none of the newest ${PICTURES_TO_TRY} screenshots shows FontSheet`].join("\n");
+      out.push(edgesReport(watch, pages, cases, "FontSheet's pictures", "texts"));
+      if (watch.size < pages.length) return out.join("\n");
+      keepPictures(watch, (page) => fontPicture(device, page));
+      return [...out, "kept this watch's pictures in fixtures/fontsheet/watch: hold mj to them in test/fontsheet.test.ts"].join("\n");
     },
   },
   {
     id: "turned",
     needsCiq: "5.0.0",
     title: "MJ Turned Text: does the watch put turned and curved letters where Garmin's simulator does?",
+    measuredIn: "2026-12-28",
     minutes: 2,
     watchInstructions: (device) =>
       `Needs you, about 2 minutes. Open MJ Turned Text and take a screenshot with ${screenshotHow(device)}. Press DOWN for the next page and screenshot that too, until it says All done (7 pages). Press BACK.`,
@@ -412,8 +431,7 @@ export const EXPERIMENTS: Experiment[] = [
       if (!watch.size) return `none of the newest ${PICTURES_TO_TRY} screenshots shows MJ Edges`;
       const report = edgesReport(watch, pages, cases);
       if (watch.size < pages.length) return report;
-      mkdirSync(join(EDGES_DIR, "watch"), { recursive: true });
-      for (const [page, { w, h, px }] of watch) writeFileSync(edgePicture(device, page), encodePNG(w, h, px, false));
+      keepPictures(watch, (page) => edgePicture(device, page));
       return `${report}\nkept this watch's pictures in fixtures/edges/watch: test/edges.test.ts now holds mj to them`;
     },
   },

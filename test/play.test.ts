@@ -5,7 +5,6 @@ import { join } from "node:path";
 import { checkDemoScript } from "../src/tools/demo.ts";
 import { changeComments, newestRecording, playPage, readComments, readPlayable } from "../src/tools/play.ts";
 import { replayReport } from "../src/tools/replay.ts";
-import { useFontDir } from "../src/toybox/graphics.ts";
 import { bridge } from "../src/web/bridge.ts";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { unpackAppBytes } from "../src/web/bundle.ts";
@@ -43,7 +42,6 @@ test("playing at any pace shows the same frames, and never runs ahead of the clo
   const { app, tapes: { "launch-1.zip": saved } } = readPlayable(demo), fonts = join(tmp, "fonts");
   mkdirSync(fonts);
   const launch = launcher(unpackAppBytes(app), fonts, writeFileSync);
-  useFontDir(fonts);
   const { tape, end } = saved!, deck = new Deck(launch);
   let playedToUs = 0;
   const run = deck.replay(tape, end, undefined, undefined, () => playedToUs);
@@ -192,7 +190,6 @@ test("a demo keeps what the app's background service does after it closes", () =
   const { app, tapes: { "launch-1.zip": saved } } = readPlayable(out), fonts = join(tmp, "closed-fonts");
   mkdirSync(fonts);
   const deck = new Deck(launcher(unpackAppBytes(app), fonts, writeFileSync));
-  useFontDir(fonts);
   let playedToUs = 60_000_000;
   const run = deck.replay(saved!.tape, saved!.end, undefined, undefined, () => playedToUs);
   for (let i = 0; i < 2000; i++) run.next();
@@ -215,7 +212,6 @@ test("inputs that leave a closed app's clock stuck don't hang a replay", () => {
   expect(mj("run", sharedPrg("fixtures/processes"), "wait 100ms; close; wait 11m", "--demo", out, "--quiet").exitCode).toBe(0);
   const { app, tapes: { "launch-1.zip": saved } } = readPlayable(out), { tape, end } = saved!, fonts = join(tmp, "stuck-fonts");
   mkdirSync(fonts);
-  useFontDir(fonts);
   const quit = tape.findIndex((e) => e[3] === "quit"), [seat, ticks, clockUs] = tape[quit]!;
   const inserts: Action[][] = [[["set", "time", "1" + "0".repeat(25)]], [["set", "time", "-1" + "0".repeat(25)]], [["glance"], ["start"]]];
   for (const actions of inserts) {

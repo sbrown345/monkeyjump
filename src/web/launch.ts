@@ -35,6 +35,9 @@ export function launcher({ info, prg, micWav, fonts }: WebApp, fontDir: string, 
   const mic = micWav && join(fontDir, "mic.wav");
   if (mic) keepFile(mic, micWav);
   for (const font of profile.fonts) font.file = join(fontDir, font.file);
+  // A recording from before 2026-12-29 has no list of faces: its font files are named after them.
+  const faces = profile.faces ?? Object.fromEntries(Object.keys(fonts).map((name) => [name.replace(/\.ttf$|[^a-z0-9]/gi, ""), name]));
+  profile.faces = Object.fromEntries(Object.entries(faces).map(([face, file]) => [face, join(fontDir, file)]));
   return ({ epochS, timezone, randomSeed, storage = info.storage, notification, left }, beside) => {
     const sim = new Simulator(prg, { profile, ...api, ciq: info.ciq, storage, mic, randomSeed, logFile: false });
     if (debug) Object.assign(sim.prg, { lines: debug.lines, locals: debug.locals });

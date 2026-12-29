@@ -1,9 +1,9 @@
 import type { DrawDetails } from "../sim/frame-trace.ts";
-import { existsSync, readdirSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync } from "node:fs";
+import { basename } from "node:path";
 import { clippedArea, type GpuDraw } from "../sim/gpu.ts";
 import { POOL_FULL, surfaceBytes } from "../sim/pool.ts";
-import { ciqHome, costOf, type CostSizes, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT } from "../sim/profile.ts";
+import { costOf, type CostSizes, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT } from "../sim/profile.ts";
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
@@ -17,25 +17,13 @@ import { loadResource } from "./ui.ts";
 const COLOR_TRANSPARENT = -1;
 
 const fonts = new Map<string, Font>();
-// Vector font faces ("BionicBold") from the shared Fonts folder
-// (Bionic_Bold.ttf), matched ignoring case and punctuation.
-let fontFiles: Map<string, string> | null = null;
-let fontDir: string | null = null;
-export function useFontDir(dir: string) {
-  fontDir = dir;
-  fontFiles = null;
+export function vectorFontFile({ profile }: Simulator, faces: string[]): string | null {
+  const known = faces.find((face) => Object.hasOwn(profile.faces, face));
+  return known === undefined ? null : profile.faces[known]!;
 }
-export function vectorFontFile(faces: string[]): string | null {
-  if (!fontFiles) {
-    fontFiles = new Map();
-    const dir = fontDir ?? join(ciqHome(), "Fonts");
-    if (existsSync(dir)) for (const f of readdirSync(dir)) if (f.endsWith(".ttf")) fontFiles.set(f.slice(0, -4).toLowerCase().replace(/[^a-z0-9]/g, ""), join(dir, f));
-  }
-  for (const face of faces) {
-    const hit = fontFiles.get(face.toLowerCase().replace(/[^a-z0-9]/g, ""));
-    if (hit) return hit;
-  }
-  return null;
+
+function needFontFile(sim: Simulator, file: string) {
+  if (!file.startsWith(RESOURCE_FONT) && !existsSync(file)) throw new VmError(MISSING_FONT, `${basename(file).replace(/\.(cft|ttf)$/, "")}, one of the ${sim.profile.name}'s own fonts, isn't on this computer. ${GET_FONTS}`);
 }
 
 export function fontFor(sim: Simulator, f: Value): Font {
@@ -51,7 +39,7 @@ export function fontFor(sim: Simulator, f: Value): Font {
   const key = `${spec.file}@${spec.emPx}`;
   let font = fonts.get(key);
   if (!font) {
-    if (!spec.file.startsWith(RESOURCE_FONT) && !existsSync(spec.file)) throw new VmError(MISSING_FONT, `${basename(spec.file).replace(/\.cft$/, "")}, one of the ${sim.profile.name}'s own fonts, isn't on this computer. ${GET_FONTS}`);
+    needFontFile(sim, spec.file);
     font = new Font(spec);
     fonts.set(key, font);
   }
@@ -1124,8 +1112,9 @@ export function installGraphics(vm: VM, sim: Simulator) {
         if (size === null) return vm.typeMismatch("Number/Float/Boolean/Long/Double", size);
         const height = toNum(size);
         if (!(height >= 1)) vm.throwException("Toybox.Lang.InvalidOptionsException", "Invalid :size value provided");
-        const file = vectorFontFile(Array.isArray(faces) ? faces.map((f) => vm.str(f)) : [vm.str(faces)]);
+        const file = vectorFontFile(sim, Array.isArray(faces) ? faces.map((f) => vm.str(f)) : [vm.str(faces)]);
         if (!file) return null;
+        needFontFile(sim, file);
         spec = { file, emPx: emOfLineHeight(file, height) };
       }
       const f = vm.newObject(vm.nativeClass("Toybox.Graphics.VectorFont"));

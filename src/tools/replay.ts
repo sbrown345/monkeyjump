@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { strFromU8, type Unzipped } from "fflate";
 import { parsePrg } from "../prg/reader.ts";
 import { Session } from "../session.ts";
-import { useFontDir } from "../toybox/graphics.ts";
 import { Builds } from "../web/builds.ts";
 import { appFiles, UNPACKED_AT_MOST, unpackApp, unpackAppBytes, unzipWithin, type WebApp } from "../web/bundle.ts";
 import { Recorder } from "../web/debug/recorder.ts";
@@ -75,7 +74,7 @@ export function readReport(path: string, files = readZip(path)): Report {
 
 // A report can come from a stranger. The page only ever writes plain names, and replies that hold their own bytes.
 function checkNames(path: string, { app: { info, fonts }, saved }: { app: WebApp; saved: SavedTape }) {
-  const names = [info.profile.id, ...Object.keys(fonts), ...info.profile.fonts.map((f) => f.file)], odd = names.find((name) => !/^[\w -][\w .-]*$/.test(name));
+  const names = [info.profile.id, ...Object.keys(fonts), ...info.profile.fonts.map((f) => f.file), ...Object.values(info.profile.faces ?? {})], odd = names.find((name) => !/^[\w -][\w .-]*$/.test(name));
   if (odd !== undefined) throw new Error(`${path} can't be trusted: it names the file ${JSON.stringify(odd)}`);
   validateTape(saved.tape, saved.end, path);
   if (info.link?.routesDir !== undefined || info.link?.routes?.some((r) => r.file !== undefined)) throw new Error(`${path} can't be trusted: it answers a web request with a file from your disk`);
@@ -91,7 +90,7 @@ export function otherBuild(old: WebApp, prgPath: string): WebApp {
   if (was !== is) throw new Error(`${prgPath} is another app: its id is ${is}, and the report's is ${was}`);
   const garminFonts = Object.keys(old.fonts).some((name) => !OPEN_FONT.test(name));
   const fresh = unpackApp(packWebApp(sim, { title: info.title, debug: true, garminFonts, ciq: info.ciq, storage: info.storage, watch: info.watch, squeeze: 0 }).app);
-  return { ...fresh, micWav: old.micWav, info: { ...fresh.info, profile: { ...info.profile, fonts: fresh.info.profile.fonts } } };
+  return { ...fresh, micWav: old.micWav, info: { ...fresh.info, profile: { ...info.profile, fonts: fresh.info.profile.fonts, faces: fresh.info.profile.faces } } };
 }
 
 export const onBuild = ({ app, packed, saved }: Report, prgPath: string): Report => ({ app: otherBuild(app, prgPath), packed, saved: { ...saved, tape: onOneBuild(saved.tape) } });
@@ -105,7 +104,6 @@ export function player({ app, saved, builds }: Report, dir: string, atMs?: numbe
   const end: Moment = atMs === undefined ? saved.end : { entries: 0, ticks: 0, clockUs: atMs * 1000, frame: 0 };
   const tape = atMs === undefined ? saved.tape : saved.tape.filter(([, , clockUs], i) => i === openingStampedByTheLaunchBefore || clockUs <= atMs * 1000);
   const play = (opened: DeckHooks["opened"], turn: (deck: Deck) => void = () => {}) => {
-    useFontDir(fontDir);
     const deck = new Deck(launch, { opened, builds }, false);
     for (const _ of deck.replay(tape, end, () => { turn(deck); return false; }));
     return deck;

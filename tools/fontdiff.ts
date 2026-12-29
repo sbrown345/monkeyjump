@@ -14,7 +14,7 @@ function parseArgs(argv: string[]) {
   let appDir = "fixtures/fontsheet";
   let reuseGarmin = false;
   let outDir = "";
-  let pages = 5;
+  let pages = 8;
   let inkFile = "";
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;

@@ -29,7 +29,8 @@ export function wayTo(id: string, own: string, names: Iterable<string>): string[
 
 // Everything but the names of Garmin's API, which putting a build in compares by itself.
 const around = ({ info: { profile, api, lackingApis, ciq, storage, watch }, micWav, fonts }: WebApp) => {
-  const own = { ...profile, fonts: profile.fonts.map((f) => ({ ...f, file: f.file.split("/").at(-1) })) };
+  const nameOf = (file: string) => file.split("/").at(-1), faces = Object.entries(profile.faces ?? {}).map(([face, file]) => [face, nameOf(file)]);
+  const own = { ...profile, faces, fonts: profile.fonts.map((f) => ({ ...f, file: nameOf(f.file) })) };
   return JSON.stringify([own, api, lackingApis, ciq, storage, watch, micWav?.length, Object.entries(fonts).map(([name, bytes]) => [name, bytes.length])]);
 };
 

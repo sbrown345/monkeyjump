@@ -259,6 +259,7 @@ export interface Profile {
   ciqVersion: string; // API level the firmware supports
   firmware: string; // e.g. "6.48"
   fonts: FontEntry[]; // index = Graphics.FONT_* value
+  faces: Record<string, string>; // the font file of each face getVectorFont knows on this watch
   costs: Record<string, Cost>;
   costsFrom: string; // device whose probe runs measured these costs
   measuredOn?: MeasuredOn;
@@ -588,6 +589,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
   fonts.push(fontFor("glanceFont"), fontFor("glanceNumberFont"));
   for (const n of ["auxiliaryFont1", "auxiliaryFont2"]) fonts.push(fontFor(n));
   if (missingFonts.size) gaps.push(`missing system fonts, so the app crashes if it uses one: ${[...missingFonts].join(", ")}. ${GET_FONTS}`);
+  const faces = Object.fromEntries((ww as { type: string; name: string; filename: string }[]).filter((f) => f.type === "system_ttf").map((f) => [f.name, join(fontsDir, `${f.filename}.ttf`)]));
   const memory: Record<string, number> = {};
   for (const t of compiler.appTypes) memory[t.type] = t.memoryLimit;
   const part = compiler.partNumbers?.[0];
@@ -652,6 +654,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     partNumber: part?.number ?? "",
     firmware: `${Math.floor(fw / 100)}.${String(fw % 100).padStart(2, "0")}`,
     fonts,
+    faces,
     costs,
     costsFrom,
     measuredOn: source?.measuredOn && { firmware: source.measuredOn.firmware, ciq: source.measuredOn.ciq, date: source.updated?.slice(0, 10) },

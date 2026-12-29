@@ -927,7 +927,7 @@ describe("devices", () => {
     const s = new Session(prgOf("fontsheet"), { deviceId: "fenix7x" }).start();
     s.sim.runFor(500);
     const metrics = s.sim.log.map((l) => l.text).filter((l) => l.startsWith("FONT "));
-    expect(metrics).toEqual([
+    expect(metrics.slice(0, 20)).toEqual([
       "FONT XTINY h=19/19 asc=15 desc=4 w=80,136,46 dim=25x41",
       "FONT TINY h=31/31 asc=25 desc=6 w=130,216,72 dim=39x65",
       "FONT SMALL h=34/34 asc=27 desc=7 w=140,239,80 dim=43x71",
@@ -949,7 +949,7 @@ describe("devices", () => {
       "FONT GLANCE h=22/22 asc=17 desc=5 w=90,146,50 dim=25x47",
       "FONT GLANCE_NUM h=37/37 asc=27 desc=10 w=140,140,86 dim=18x77",
     ]);
-    for (let page = 0; page < 5; page++) {
+    for (let page = 0; page < 8; page++) {
       if (page > 0) s.run("press down; wait 300ms");
       const shot = s.sim.screenshot();
       const nonBlack = shot.px.filter((p) => (p & 0xffffff) !== 0).length;

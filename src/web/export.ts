@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { type ApiIndex, signatureArity } from "../api/apimir.ts";
 import { Canvas } from "../gfx/canvas.ts";
@@ -8,7 +8,7 @@ import { blit, ellipseRing, Raster } from "../gfx/raster.ts";
 import { lint } from "../lint/lint.ts";
 import { apiSymbols, harvestedApiSymbols } from "../prg/debugxml.ts";
 import { containerStrings, isReleaseBuild, type Prg, SECTION } from "../prg/reader.ts";
-import { ciqHome, type FontEntry } from "../sim/profile.ts";
+import { type FontEntry } from "../sim/profile.ts";
 import { routeFilePath, type PhoneOptions } from "../sim/phone.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { decodeWav } from "../sim/sound.ts";
@@ -107,14 +107,14 @@ function chooseFonts(sim: Simulator, keepGarmin: boolean) {
   const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
   const { strings, containers } = sim.prg;
   const named = new Set([strings, ...[...containers.values()].map((c) => containerStrings(c).strings)].flatMap((found) => [...found.values()].map(plain)));
-  const dir = join(ciqHome(), "Fonts");
-  for (const name of existsSync(dir) ? readdirSync(dir) : []) {
-    if (!name.endsWith(".ttf") || !named.has(plain(name.slice(0, -4)))) continue;
-    const file = join(dir, name), source = mayEmbed(file) ? file : standInFor(file);
-    if (source !== file) standIns.set(name, basename(source));
-    embed(name, source);
+  for (const [face, file] of Object.entries(sim.profile.faces)) {
+    if (!named.has(plain(face)) || !existsSync(file)) continue;
+    const source = mayEmbed(file) ? file : standInFor(file);
+    if (source !== file) standIns.set(basename(file), basename(source));
+    embed(basename(file), source);
   }
-  return { system, embedded, standIns: [...standIns].map(([font, drawnWith]) => ({ font, drawnWith })), garminFonts: [...garminFonts] };
+  const faces = Object.fromEntries(Object.entries(sim.profile.faces).map(([face, file]) => [face, basename(file)]));
+  return { system, faces, embedded, standIns: [...standIns].map(([font, drawnWith]) => ({ font, drawnWith })), garminFonts: [...garminFonts] };
 }
 
 function shortNames(paths: string[]): Map<string, string> {
@@ -240,7 +240,7 @@ function withoutDeclarations(api: ApiIndex): ApiIndex {
 export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "") {
   const { prg, profile } = sim;
   const watches = watchesFor(sim, o.page?.watches);
-  const { system, embedded, standIns, garminFonts } = chooseFonts(sim, !!o.garminFonts);
+  const { system, faces, embedded, standIns, garminFonts } = chooseFonts(sim, !!o.garminFonts);
   const facts = appFacts(sim), tiltControl = !!o.page?.tilt;
   if (tiltControl && !facts.tilt) throw new Error("the page has no use for a tilt control: this app doesn't read the accelerometer");
   const keys = keysOn(profile, o.page?.keys ?? {}), tilting = tiltControl ? Object.keys(keys).filter((key) => "wasd".includes(key)) : [];
@@ -265,7 +265,7 @@ export function packWebApp(sim: Simulator, o: WebExportOptions, savedApart = "")
       watches,
       tiltControl,
       webmcp: o.page?.webmcp ?? !!o.debug,
-      profile: { ...profile, fonts: system },
+      profile: { ...profile, fonts: system, faces },
       api: withoutDeclarations(sim.api),
       lackingApis: [...sim.lackingApis],
       apiSymbols: [...(isReleaseBuild(prg) ? harvestedApiSymbols() : []), ...apiSymbols(profile.id)],
