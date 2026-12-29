@@ -20,6 +20,7 @@ const SHARED = {
   "fixtures/basic": "Basic",
   "fixtures/cases": "Cases",
   "fixtures/complications": "Cx",
+  "fixtures/edges": "Edges",
   "fixtures/extcode": "Ext",
   "fixtures/findings": "Findings",
   "fixtures/fontsheet": "FontSheet",

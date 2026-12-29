@@ -28,6 +28,8 @@ import { MEMORY_LOG, memoryReport, mjMemoryRun, savedGarminMemory, writeMemoryAp
 import { LIMITS_LOG, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "./limits.ts";
 import { buildCallsApp, CALLS_LOG, compareCalls, fitCalls, mjCallsRun, readCalls, TIMED_CALLS } from "../probe/calls.ts";
 import type { Pixels } from "./dots.ts";
+import { encodePNG } from "../gfx/canvas.ts";
+import { edgeCases, edgePage, EDGES_LOG, edgesReport } from "./edges.ts";
 import { fractionPage, fractionPages, FRACTIONS_LOG, fractionsReport } from "./fractions.ts";
 import { newestPictures } from "./shots.ts";
 import { GLOW_DIR, GLOW_LOG, parseGlowLog } from "./glow.ts";
@@ -63,7 +65,8 @@ const HOLD_DIR = join(ROOT, "lab", "hold");
 const MIX_DIR = join(ROOT, "lab", "mix");
 const FONTSHEET_DIR = join(ROOT, "fixtures", "fontsheet");
 const TURNED_DIR = join(ROOT, "fixtures", "turnedtext");
-const FRACTION_SHOTS = 12;
+const PICTURES_TO_TRY = 12;
+const EDGES_DIR = join(ROOT, "fixtures", "edges");
 const FRACTIONS_DIR = join(ROOT, "fixtures", "fractions");
 const LOG_DIR = join(ROOT, "out", "device-logs");
 const screenshotHow = (device: string) =>
@@ -309,6 +312,25 @@ export function mjFractionPages(prg: string, device: string) {
   return pages;
 }
 
+export function mjEdges(prg: string, device: string) {
+  const s = new Session(prg, { deviceId: device }).start(), pages: Pixels[] = [];
+  for (s.sim.runFor(1000); !s.sim.exited; s.run("press enter; wait 1s")) {
+    const { w, h, px } = s.sim.screen.quantised(s.sim.profile.channelBits);
+    pages.push({ w, h, px: px.slice() });
+  }
+  return { pages, cases: edgeCases(s.sim.log.map((l) => l.text)) };
+}
+
+async function newestPages(mj: Pixels[], pageOf: (shot: Pixels) => number | undefined): Promise<Map<number, Pixels>> {
+  const watch = new Map<number, Pixels>();
+  for await (const { picture } of newestPictures(PICTURES_TO_TRY)) {
+    const page = picture && picture.w === mj[0]!.w && picture.h === mj[0]!.h ? pageOf(picture) : undefined;
+    if (picture && page !== undefined && !watch.has(page)) watch.set(page, picture);
+    if (watch.size === mj.length) break;
+  }
+  return watch;
+}
+
 export const EXPERIMENTS: Experiment[] = [
   {
     id: "fontsheet",
@@ -367,13 +389,31 @@ export const EXPERIMENTS: Experiment[] = [
       if (offline) return "MJ Fractions' results are in its screenshots: read them with the watch plugged in";
       await pullLog(FRACTIONS_LOG, LOG_DIR, offline);
       if (!existsSync(join(LOG_DIR, `${FRACTIONS_LOG}.TXT`))) return "MJ Fractions hasn't run on the watch yet";
-      const { prg } = await buildDemo(device, FRACTIONS_DIR, "Fractions"), mj = mjFractionPages(prg, device), watch = new Map<number, Pixels>();
-      for await (const { picture } of newestPictures(FRACTION_SHOTS)) {
-        const page = picture && picture.w === mj[0]!.w && picture.h === mj[0]!.h ? fractionPage(picture) : undefined;
-        if (picture && page !== undefined && !watch.has(page)) watch.set(page, picture);
-        if (watch.size === mj.length) break;
-      }
-      return watch.size ? fractionsReport(watch, mj) : `none of the newest ${FRACTION_SHOTS} screenshots shows MJ Fractions`;
+      const { prg } = await buildDemo(device, FRACTIONS_DIR, "Fractions"), mj = mjFractionPages(prg, device), watch = await newestPages(mj, fractionPage);
+      return watch.size ? fractionsReport(watch, mj) : `none of the newest ${PICTURES_TO_TRY} screenshots shows MJ Fractions`;
+    },
+  },
+  {
+    id: "edges",
+    needsCiq: "4.0.0",
+    title: "MJ Edges: which pixels does the watch paint for circles of every size, thick and slanted lines, see-through and textured shapes, and small text?",
+    minutes: 1,
+    watchInstructions: (device) =>
+      `Needs you, about a minute. Open MJ Edges and take a screenshot with ${screenshotHow(device)}, then press START for the next page. The white squares at the top count the pages, and after the last one it closes by itself.`,
+    build: (device) => buildDemo(device, EDGES_DIR, "Edges"),
+    async read(device, offline) {
+      if (offline) return "MJ Edges' results are in its screenshots: read them with the watch plugged in";
+      await pullLog(EDGES_LOG, LOG_DIR, offline);
+      if (!existsSync(join(LOG_DIR, `${EDGES_LOG}.TXT`))) return "MJ Edges hasn't run on the watch yet";
+      const { prg } = await buildDemo(device, EDGES_DIR, "Edges"), { pages, cases } = mjEdges(prg, device), watch = await newestPages(pages, (shot) => edgePage(shot, pages.length));
+      if (!watch.size) return `none of the newest ${PICTURES_TO_TRY} screenshots shows MJ Edges`;
+      mkdirSync(labDir(device), { recursive: true });
+      const saved = [...watch].map(([page, { w, h, px }]) => {
+        const file = join(labDir(device), `edges-page${page + 1}.png`);
+        writeFileSync(file, encodePNG(w, h, px, false));
+        return file;
+      });
+      return `${edgesReport(watch, pages, cases)}\nsaved ${saved.join(", ")}`;
     },
   },
   {

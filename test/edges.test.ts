@@ -1,0 +1,34 @@
+import { expect, test } from "bun:test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { buildCold } from "../src/build/build.ts";
+import { edgePage, edgesReport } from "../src/lab/edges.ts";
+import { mjEdges } from "../src/lab/lab.ts";
+import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { sharedPrg } from "./fixtures.ts";
+import { otherMeasuredWatches } from "./other-watches.ts";
+
+function prgFor(device: string) {
+  if (device === DEFAULT_DEVICE) return sharedPrg("fixtures/edges");
+  const built = buildCold(join(import.meta.dir, "../fixtures/edges"), { device, out: join(mkdtempSync(join(tmpdir(), "mj-edges-")), "Edges.prg") });
+  if (!built.ok) throw new Error(built.raw);
+  return built.prg!;
+}
+
+test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("on the %s MJ Edges shows every shape once, tells its pages apart and closes", (device) => {
+  const { pages, cases } = mjEdges(prgFor(device), device);
+  expect(pages.map((page) => edgePage(page, pages.length))).toEqual(pages.map((_, i) => i));
+  expect(new Set(cases.map((c) => c.name)).size).toBe(cases.length);
+  expect(new Set(cases.map((c) => c.page)).size).toBe(pages.length);
+  expect(edgesReport(new Map(pages.entries()), pages, cases)).toBe(`MJ Edges: ${pages.length} of ${pages.length} pages\n${cases.length} of ${cases.length} shapes are the same in mj`);
+}, 60_000);
+
+test("the report names a shape the watch draws differently, and a page without a screenshot", () => {
+  const { pages, cases } = mjEdges(prgFor(DEFAULT_DEVICE), DEFAULT_DEVICE), [{ x, y, name }] = cases as [(typeof cases)[number]], first = pages[0]!;
+  const px = first.px.slice();
+  px[(y + 40) * first.w + x + 40] = 0xff808080;
+  const report = edgesReport(new Map([[0, { ...first, px }]]), pages, cases);
+  expect(report).toContain("no screenshot of page 2, 3");
+  expect(report).toContain(`  ${name}: 1 pixels, by up to 128 of 255`);
+}, 60_000);

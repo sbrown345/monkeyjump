@@ -255,6 +255,7 @@
     "src/lab/benches.ts": 11,
     "src/lab/dots.ts": 3,
     "src/lab/drag.ts": 3,
+    "src/lab/edges.ts": 3,
     "src/lab/film.ts": 9,
     "src/lab/finger.ts": 1,
     "src/lab/fractions.ts": 3,
