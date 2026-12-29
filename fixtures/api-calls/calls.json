@@ -1944,6 +1944,16 @@
       {"call":"0.toChar().toString().toUtf8Array()","garmin":"= []"},
       {"call":"65535.toChar().toUpper().toNumber()","garmin":"= 65535N"}
     ],
+    "baseSync": [
+      {"call":"Application.getApp().getSyncDelegate()","garmin":"= null"},
+      {"call":"(new Communications.SyncDelegate()).isSyncNeeded()","garmin":"= falseB"},
+      {"call":"(new Communications.SyncDelegate()).onStartSync()","garmin":"= null"},
+      {"call":"(new Communications.SyncDelegate()).onStopSync()","garmin":"= null"},
+      {"call":"Communications.notifySyncProgress(50)","garmin":"= null"},
+      {"call":"Communications.notifySyncProgress(150)","garmin":"= null"},
+      {"call":"Communications.notifySyncComplete(null)","garmin":"= null"},
+      {"call":"Communications.notifySyncComplete(\"broke\")","garmin":"= null"}
+    ],
     "baseServiceEvents": [
       {"call":"(new System.ServiceDelegate()).onActivityCompleted({})","garmin":"no answer"},
       {"call":"(new System.ServiceDelegate()).onPhoneAppMessage(new Communications.PhoneAppMessage())","garmin":"no answer"}

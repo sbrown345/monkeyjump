@@ -864,6 +864,7 @@ export function installUi(vm: VM, sim: Simulator) {
     getGlanceView: () => null,
     getServiceDelegate: (vm) => [vm.newObject(vm.nativeClass("Toybox.System.ServiceDelegate"))],
     getGoalView: () => null,
+    getSyncDelegate: () => null,
     onBackgroundData: () => null,
     onStorageChanged: () => null,
   });

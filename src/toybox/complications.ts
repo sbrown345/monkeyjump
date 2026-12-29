@@ -206,8 +206,12 @@ export function installComplications(vm: VM, sim: Simulator) {
       return null;
     },
     unsubscribeFromAllUpdates: () => ((heard.subscribed = []), null),
-    exitTo: () => {
-      stubWarning(sim, "Toybox.Complications.exitTo");
+    exitTo: (_vm, _self, [id = null]) => {
+      need("exitTo");
+      if (!(id instanceof MObj && id.cls === Id)) throw new VmError("Unexpected Type Error", "exitTo takes a Complications.Id");
+      const target = ENTRIES.find((e) => e.type === typeOf(id));
+      if (!target) return vm.throwException("Toybox.Lang.InvalidValueException", "Invalid complication id to launch");
+      sim.leaveFor(target.long, false);
       return null;
     },
     updateComplication: (_vm, _self, a) => {

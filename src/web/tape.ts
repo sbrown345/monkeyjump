@@ -530,6 +530,7 @@ const TOLD: Partial<Record<Action[0], (...values: never[]) => string>> = {
   activity: () => "a recorded activity plays",
   cover: () => "another app covers it",
   uncover: () => "back from the other app",
+  "stop sync": (ms: number) => `the next sync is stopped after ${ms / 1000} s`,
   service: (event?: ServiceEvent) => `the background service runs${event ? ` ${SERVICE_EVENTS[event.name].calls}()` : ""}`,
   notification: (_: number, choice: string | number) => (choice === "dismiss" ? "the notification is dismissed" : "the notification is opened"),
   setting: (name: string, value?: unknown) => (value === undefined ? `setting ${name} back to its default` : `setting ${name} = ${JSON.stringify(value)}`),

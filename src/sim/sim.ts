@@ -54,7 +54,7 @@ import { activityFileName, addRecord, encodeRecording, endLap, type Lap, newReco
 import { type ActivitySample, defaultActivity, loadActivityFile, sampleAt, type ActivityState } from "./activity.ts";
 import { defaultWatch, setWatch, zoneOffsetS } from "./watch.ts";
 import { ASSUMED_PREFIX, resolveAssumptions, type AssumedFn, type Assumption } from "./assume.ts";
-import { fireByClock, newAppSystem, nextByClock, runDue, SERVICE_EVENTS, SERVICE_LIMIT_US, serviceEvent, type AppSystem, type BackgroundRun, type NotificationMessage, type Process, type ServiceEvent } from "./processes.ts";
+import { fireByClock, newAppSystem, nextByClock, runDue, runSync, SERVICE_EVENTS, SERVICE_LIMIT_US, serviceEvent, type AppSystem, type BackgroundRun, type NotificationMessage, type Process, type ServiceEvent, type SyncState } from "./processes.ts";
 
 // Advisory threshold for spotting allocation loops, independent of the device profile.
 const RENDER_ARRAY_WARNING_COUNT = 24;
@@ -185,6 +185,8 @@ export interface SimOptions {
   process?: Process;
   // What a background process was started for.
   event?: ServiceEvent;
+  // An app started in sync mode, by Communications.startSync().
+  syncing?: boolean;
   system?: AppSystem;
 }
 
@@ -335,6 +337,9 @@ export class Simulator implements SimHost {
   launchState: Value = null;
   // A service run as the session's own process (--background): when it ended, from its start.
   serviceTimedOut = false;
+  sync: SyncState | null = null;
+  // The other app that exitTo() opened when this one closed.
+  leftFor: string | null = null;
   serviceEndedUs: number | null = null;
   private serviceStartUs = 0;
   storageWrites = 0;
@@ -372,6 +377,7 @@ export class Simulator implements SimHost {
   ) {
     this.process = opts.process ?? "app";
     this.sys = opts.system ?? newAppSystem();
+    if (opts.syncing) this.sync = { delegate: null, progress: [], complete: null, needed: false, stopped: false };
     this.prg = parsePrg(prgBytes);
     this.profile = opts.profile ?? loadProfile(opts.deviceId);
     enrichPrg(this.prg, opts.prgPath ?? null, this.profile.id, opts.apiSymbols);
@@ -409,6 +415,20 @@ export class Simulator implements SimHost {
       if (this.sys.registered.includes(name)) fireByClock(this, name);
     });
     this.defineEvent("service event", () => runDue(this));
+    this.defineEvent("sync", ({ message }: { message: string | null }) => {
+      this.stopApp();
+      runSync(this, message);
+    });
+    this.defineEvent("sync stopped", () => {
+      const { sync } = this;
+      if (!sync?.delegate || sync.complete) return;
+      sync.stopped = true;
+      this.callback("onStopSync", () => this.invoke(sync.delegate!, "onStopSync", []));
+    });
+    this.defineEvent("exit", ({ hides }: { hides: boolean }) => {
+      this.exiting = !hides;
+      this.stopApp();
+    });
     // Opcode costs: measured per-class µs (op.simple, op.field, ...) once the
     // probe has run, else the estimated weights times bytecode.us.
     const cls = (n: string) => OP_CLASS_OF[n] ?? "simple";
@@ -1059,6 +1079,7 @@ export class Simulator implements SimHost {
       this.callback(calls, () => this.invoke(delegate, calls, this.serviceArguments(event)));
       return;
     }
+    if (this.sync) return this.startSyncing(this.sync);
     // AppBase.onBackgroundData's docs: saved data is passed after onStart completes.
     if (this.process === "app") this.deliverBackgroundData();
     const entry = this.process === "glance" ? "getGlanceView" : "getInitialView";
@@ -1085,6 +1106,22 @@ export class Simulator implements SimHost {
         this.runDataFieldCompute(top);
       }
     }
+  }
+
+  // The SDK's Downloading Content guide has this order.
+  private startSyncing(sync: SyncState) {
+    const delegate = this.callback("getSyncDelegate", () => this.invoke(this.app!, "getSyncDelegate", []));
+    if (this.crash || this.exiting) return;
+    if (!(delegate instanceof MObj)) return this.warn("sync", "getSyncDelegate() returned no delegate, so nothing syncs. Return your own Communications.SyncDelegate");
+    sync.delegate = delegate;
+    sync.needed = this.callback("isSyncNeeded", () => this.invoke(delegate, "isSyncNeeded", [])) === true;
+    if (sync.needed) this.callback("onStartSync", () => this.invoke(delegate, "onStartSync", []));
+  }
+
+  leaveFor(name: string, hides: boolean) {
+    this.leftFor = name;
+    this.systemEvent(`the app closes to open ${name}`);
+    this.scheduleKind("exit", this.now(), "exit", { hides });
   }
 
   private serviceArguments(event: ServiceEvent): Value[] {
@@ -1363,12 +1400,12 @@ export class Simulator implements SimHost {
     return Math.floor(this.epochS + this.clock / 1e6);
   }
 
-  spawn(process: Exclude<Process, "app">, event?: ServiceEvent): Simulator {
-    const h = this.prg.header;
-    if (!(process === "background" ? h.backgroundData : h.glanceData)) {
+  spawn(as: Exclude<Process, "app"> | "sync", event?: ServiceEvent): Simulator {
+    const h = this.prg.header, process = as === "sync" ? "app" : as;
+    if (process !== "app" && !(process === "background" ? h.backgroundData : h.glanceData)) {
       throw new Error(`this app has no (:${process}) code: mark its AppBase class and everything the ${process} uses with (:${process})`);
     }
-    const child = new Simulator(this.prgBytes, { ...this.opts, child: true, process, event, system: this.sys, profile: this.profile, storage: undefined, storageFile: undefined, phone: undefined, lte: undefined, wallClock: false, frameTrace: undefined, perfTrace: undefined, profileCode: false, assume: undefined, screenUnseen: false });
+    const child = new Simulator(this.prgBytes, { ...this.opts, child: true, process, event, syncing: as === "sync", system: this.sys, profile: this.profile, storage: undefined, storageFile: undefined, phone: undefined, lte: undefined, wallClock: false, frameTrace: undefined, perfTrace: undefined, profileCode: false, assume: undefined, screenUnseen: false });
     child.storage = this.storage;
     child.watch = this.watch;
     child.storageFile = this.storageFile;
@@ -1381,8 +1418,9 @@ export class Simulator implements SimHost {
     child.onWeb = this.onWeb;
     child.onTransmit = this.onTransmit;
     child.onVibrate = this.onVibrate;
+    child.onActivitySaved = this.onActivitySaved;
     child.onPrint = (l) => {
-      const line = { ms: l.ms, text: `[${process}] ${l.text}` };
+      const line = { ms: l.ms, text: `[${as}] ${l.text}` };
       this.log.push(line);
       this.onPrint?.(line);
       this.debug?.log(line.text);
@@ -1609,7 +1647,7 @@ export class Simulator implements SimHost {
   // Leaving with BACK on the fenix 9 Pro: onHide, then onStop (MJ Hold, probe build f51d88cf3d).
   stopApp() {
     if (this.exited) return;
-    // Garmin's simulator gives the view no onHide after System.exit().
+    // Garmin's simulator gives the view no onHide after System.exit() or Complications.exitTo().
     if (this.exiting) this.shown = null;
     else this.hideShown();
     this.exiting = false;
@@ -2221,6 +2259,7 @@ export class Simulator implements SimHost {
     for (const m of this.modulesInUse()) for (const [k, v] of m.members) if (!isFn(v)) yield [v, `${m.path}.${vm.symName(k)}`];
     for (const c of vm.classByOffset.values()) for (const [k, v] of c.variables()) yield [v, `${c.name}.${vm.symName(k)}`];
     yield [this.service, "service"];
+    yield [this.sync?.delegate ?? null, "sync"];
     yield [this.notificationCallback, "notifications"];
     yield [this.recording?.listener ?? null, "the activity timer"];
     for (const t of this.timers) {

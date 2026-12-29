@@ -5,7 +5,9 @@ import Toybox.Background;
 import Toybox.Communications;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.PersistedContent;
 import Toybox.System;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 // Asks its service to be started for everything but the time. Storage "ask" => false leaves that out.
@@ -22,10 +24,19 @@ class ServiceApp extends Application.AppBase {
             Background.registerForPhoneAppMessageEvent();
         }
         Communications.registerForPhoneAppMessages(method(:onMessage));
-        return [new ServiceView()];
+        return [new ServiceView(), new ServiceKeys()];
     }
 
     function getServiceDelegate() { return [new Service()]; }
+
+    function getSyncDelegate() { return new Syncer(); }
+
+    function sync() as Void {
+        Communications.startSync2({:message => "Fetching"});
+        System.println("asked");
+    }
+
+    function onStop(state) { if (Application.Storage.getValue("sync") != null) { System.println("stop"); } }
 
     function onBackgroundData(data) {
         System.println("data " + data);
@@ -61,6 +72,54 @@ class Service extends System.ServiceDelegate {
     function done(what as String) as Void {
         Application.Storage.setValue("last", what);
         Background.exit(what);
+    }
+}
+
+// Storage "sync" says how it goes: "fetch" (one web request), "fail", "hang" (never says it is done) or "no" (not needed).
+class Syncer extends Communications.SyncDelegate {
+    var mTimer = null;
+    var mPart = 0;
+
+    function initialize() { SyncDelegate.initialize(); }
+
+    function isSyncNeeded() as Boolean { return !"no".equals(Application.Storage.getValue("sync")); }
+
+    function onStartSync() as Void {
+        if ("fetch".equals(Application.Storage.getValue("sync"))) {
+            Communications.makeWebRequest("https://sync.test/data", {}, {:responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_JSON}, method(:onData));
+            return;
+        }
+        mTimer = new Timer.Timer();
+        mTimer.start(method(:part), 1000, true);
+    }
+
+    function onData(code as Number, data as Dictionary or String or PersistedContent.Iterator or Null) as Void {
+        Application.Storage.setValue("last", "got " + code + " " + data);
+        Communications.notifySyncProgress(100);
+        Communications.notifySyncComplete(null);
+    }
+
+    function part() as Void {
+        mPart++;
+        Communications.notifySyncProgress(mPart * 25);
+        var sync = Application.Storage.getValue("sync");
+        if (mPart == 3 && !"hang".equals(sync)) { Communications.notifySyncComplete("fail".equals(sync) ? "no room" : null); }
+        if (mPart == 4) { mTimer.stop(); }
+    }
+
+    function onStopSync() as Void {
+        System.println("cancelled");
+        Communications.cancelAllRequests();
+        Communications.notifySyncComplete(null);
+    }
+}
+
+class ServiceKeys extends WatchUi.BehaviorDelegate {
+    function initialize() { BehaviorDelegate.initialize(); }
+
+    function onSelect() as Boolean {
+        (Application.getApp() as ServiceApp).sync();
+        return true;
     }
 }
 

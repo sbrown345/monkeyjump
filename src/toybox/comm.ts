@@ -8,7 +8,7 @@ import type { HttpMethod, HttpRequest, HttpResult, Phone } from "../sim/phone.ts
 import { stubWarning } from "../api/stubs.ts";
 import { startService } from "../sim/processes.ts";
 import type { Simulator } from "../sim/sim.ts";
-import { VmError, type VM } from "../vm/vm.ts";
+import { toNum, VmError, type VM } from "../vm/vm.ts";
 import { f32, isStr, MChar, MDict, MDouble, MFloat, MLong, MObj, MSym, newBytes, newStr, type Value } from "../vm/values.ts";
 import { loadedBitmap, paletteColours } from "./graphics.ts";
 
@@ -263,6 +263,10 @@ export function installCommunications(vm: VM, sim: Simulator) {
     if (sim.phoneDrops === drops) return false;
     sim.warn("web", `${what} was on its way when the phone disconnected, so it is lost`);
     return true;
+  };
+  const startSync = (message: Value) => {
+    if (sim.process === "app" && !sim.sync) sim.scheduleKind("sync", sim.now(), "sync", { message: isStr(message) ? String(message) : null });
+    return null;
   };
   const PhoneAppMessage = vm.nativeClass("Toybox.Communications.PhoneAppMessage");
   sim.phoneAppMessage = (json) => {
@@ -698,16 +702,20 @@ export function installCommunications(vm: VM, sim: Simulator) {
       if (sim.lte && sim.lte.state !== "standby") dropLte("disableConnection");
       return null;
     },
-    notifySyncProgress: () => null,
-    notifySyncComplete: () => null,
-    startSync: () => {
-      stubWarning(sim, "Toybox.Communications.startSync");
+    notifySyncProgress: (_vm, _s, a) => {
+      const percent = toNum(a[0] ?? 0);
+      if (sim.sync) {
+        sim.sync.progress.push(percent);
+        sim.systemEvent(`sync ${percent}%`);
+      }
       return null;
     },
-    startSync2: () => {
-      stubWarning(sim, "Toybox.Communications.startSync2");
+    notifySyncComplete: (_vm, _s, a) => {
+      if (sim.sync) sim.sync.complete ??= { error: isStr(a[0]) ? String(a[0]) : null };
       return null;
     },
+    startSync: () => startSync(null),
+    startSync2: (_vm, _s, [options = null]) => startSync(options instanceof MDict ? options.get(vm.sym(vm.idOf("message"))) : null),
   });
   function lteCode(): number {
     if (!sim.lte) return LTE.OFF;
@@ -734,5 +742,6 @@ export function installCommunications(vm: VM, sim: Simulator) {
   }
   const MailboxIterator = vm.nativeClass("Toybox.Communications.MailboxIterator");
   vm.defFns(MailboxIterator, { initialize: () => null, next: () => null });
-  for (const c of ["ConnectionListener", "SyncDelegate"]) vm.defNative(vm.nativeClass(`Toybox.Communications.${c}`), "initialize", () => null);
+  vm.defFns(vm.nativeClass("Toybox.Communications.ConnectionListener"), { initialize: () => null });
+  vm.defFns(vm.nativeClass("Toybox.Communications.SyncDelegate"), { initialize: () => null, isSyncNeeded: () => false, onStartSync: () => null, onStopSync: () => null });
 }

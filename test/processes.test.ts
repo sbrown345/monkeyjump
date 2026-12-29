@@ -195,7 +195,7 @@ test("a glance reads what the watch measures now, not what it measured when the 
 });
 
 function serve(steps: string[], storage: Record<string, unknown> = {}) {
-  const s = new Session(SERVICE, { storage, phone: {} });
+  const s = new Session(SERVICE, { storage, phone: { routes: [{ url: "https://sync.test/data", json: { n: 5 } }] } });
   s.start();
   for (const step of steps) s.step(step);
   const ran = () => s.sim.sys.runs.map((r) => r.data);
@@ -261,4 +261,38 @@ test("what the app asked for survives a checkpoint", () => {
   const { s, ran } = serve(["wait 1s", "close", "open", "checkpoint asked", "close", "restore asked", "state steps 1000", "wait 1s"]);
   expect(s.sim.exited).toBe(false);
   expect(ran()).toEqual(["steps"]);
+});
+
+test("startSync closes the app and runs it in sync mode, and what that saved is there at the next launch", () => {
+  const { s, lines } = serve(["wait 1s", "call app.sync", "wait 5s"], { sync: "fetch" });
+  expect(lines()).toEqual(["asked", "stop", "[sync] stop"]);
+  expect(s.sim.exited).toBe(true);
+  expect(s.sim.sys.syncs).toEqual([{ atMs: expect.any(Number), ranMs: expect.any(Number), message: "Fetching", progress: [100], ended: "complete", error: null }]);
+  s.step("open");
+  s.step("expect storage /got 200 {n=>5}/");
+});
+
+test("a sync that fails, is stopped, isn't needed or never ends says so", () => {
+  const ends = (sync: string, ...before: string[]) => {
+    const { s, lines } = serve(["wait 1s", ...before, "call app.sync", "wait 1s"], { sync });
+    const { progress, ended, error } = s.sim.sys.syncs[0]!;
+    return { progress, ended, error, lines: lines(), warned: s.sim.warnings.filter((w) => w.kind === "sync").length };
+  };
+  const closes = ["asked", "stop"], closed = [...closes, "[sync] stop"];
+  expect(ends("fail")).toEqual({ progress: [25, 50, 75], ended: "failed", error: "no room", lines: closed, warned: 0 });
+  expect(ends("hang", "sync stop 2500ms")).toEqual({ progress: [25, 50], ended: "stopped", error: null, lines: [...closes, "[sync] cancelled", "[sync] stop"], warned: 0 });
+  expect(ends("no")).toEqual({ progress: [], ended: "not needed", error: null, lines: closed, warned: 0 });
+  expect(ends("hang")).toEqual({ progress: [25, 50, 75, 100], ended: "unfinished", error: null, lines: closed, warned: 1 });
+});
+
+test("exitTo closes the app and names the one it opens, and an id with no app throws", () => {
+  const events: string[] = [], s = new Session(sharedPrg("fixtures/complications")).start();
+  s.sim.sys.onEvent = (e) => events.push(e.text);
+  s.step("wait 1s");
+  s.step("call view.leave 18");
+  s.step("wait 100ms");
+  expect(events).toEqual(["the app closes to open Heart Rate"]);
+  expect(s.sim.exited).toBe(true);
+  s.step("open");
+  expect(s.step("call view.leave 0")).toMatchObject({ crash: expect.stringContaining("Invalid complication id to launch") });
 });

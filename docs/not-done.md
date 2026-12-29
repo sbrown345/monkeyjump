@@ -5,7 +5,7 @@
 - Background events for a reached goal or a sign-in, a glance's own input delegate and theme, and watch-face 1 Hz `onPartialUpdate` / power-budget enforcement. You can already script [GPS, weather and complications](scripting.md#watch-state), a watch face's redraws each second, or each minute after `sleep`, `wake` and `burnin`, data-field 1 Hz `compute()` with `--activity` CSV/GPX replay and `timer` steps, and BLE peripherals with `--ble`. A recorded activity has no raw sensor samples, automatic laps, calories or ascent.
 - Measured costs for watches that aren't in the [list of measured ones](../profiles/README.md). They borrow the fenix 9 Pro's costs (with WristBench CPU/memory/I/O scaling in `profiles/scaling.json` where outside benchmark noise), labelled as estimates. You can measure a watch with `mj lab push --device ID`.
 - Values left on the operand stack during a call don't count toward the stack limit (fitted from two recursions that pass only their arguments).
-- Communications pieces: failed messages from a companion phone app (`registerForPhoneAppMessageErrors`), the old mailbox, FIT, GPX, audio and HLS downloads, Wi-Fi sync mode, and web requests from `mj test` unit tests. How long a request takes on the watch hasn't been measured.
+- Communications pieces: failed messages from a companion phone app (`registerForPhoneAppMessageErrors`), the old mailbox, FIT, GPX, audio and HLS downloads, Wi-Fi, and web requests from `mj test` unit tests. How long a request takes on the watch hasn't been measured.
 - Setting up the SDK without Garmin's SDK Manager. The SDK and device files need the user's Garmin login. `mj` doesn't install libmtp either.
 
 ## Calls that do nothing or only part of the job
@@ -19,10 +19,7 @@ mj warns the first time an app calls one of these. `mj has --app <prg|dir>` list
 | `Communications.getMailbox` | stub | returns an empty iterator; deprecated mailbox API isn't simulated |
 | `Communications.registerForPhoneAppMessageErrors` | stub | no companion phone app runs in mj |
 | `Communications.setMailboxListener` | stub | deprecated mailbox API isn't simulated |
-| `Communications.startSync` | stub | no-op; Wi-Fi sync mode isn't simulated |
-| `Communications.startSync2` | stub | no-op; Wi-Fi sync mode isn't simulated |
 | `Complications.Complication.getIcon` | stub | returns null; system complication icons aren't bundled |
-| `Complications.exitTo` | stub | no-op; native complication targets don't run in mj |
 | `Complications.updateComplication` | approximate | recorded for `expect complication`; no watch face receives it |
 | `System.isAppInstalled` | stub | always returns false |
 | `UserProfile.getUserActivityHistory` | stub | returns null; user activity history isn't simulated |

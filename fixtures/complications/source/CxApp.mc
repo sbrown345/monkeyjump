@@ -46,6 +46,8 @@ class CxFace extends WatchUi.WatchFace {
         if (mCallbacks == 3) { p("done", 1); }
     }
 
+    function leave(type as Complications.Type) as Void { Complications.exitTo(new Complications.Id(type)); }
+
     function cx(type as Complications.Type) {
         return Complications.getComplication(new Complications.Id(type)).value;
     }

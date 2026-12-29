@@ -13,7 +13,7 @@ export const UNTIMED: readonly (readonly [RegExp, string])[] = [
   [/Exception\.\w+$/, "the exception itself is op.throwCatch"],
   [/^(Test|Logger)\./, "for tests and debug builds"],
   [/\.on[A-Z]\w*$/, OVERRIDDEN],
-  [/^(AppBase\.(get(InitialView|SettingsView|GlanceView|ServiceDelegate|GoalView))|DataField\.compute|PickerFactory\.get\w+|ViewLoop(Delegate|Factory)\.\w+)$/, OVERRIDDEN],
+  [/^(AppBase\.(get(InitialView|SettingsView|GlanceView|ServiceDelegate|SyncDelegate|GoalView))|SyncDelegate\.isSyncNeeded|DataField\.compute|PickerFactory\.get\w+|ViewLoop(Delegate|Factory)\.\w+)$/, OVERRIDDEN],
   [/^AffineTransform\./, "charged as AffineTransform.op and AffineTransform.new"],
   [/^(Number|Long|Float|Double|Char|Boolean)\./, "op.primMethod prices the call"],
   [/^(BluetoothLowEnergy|Characteristic|Descriptor|Device|Service|ScanResult|Uuid|GenericChannel|ChannelAssignment|DeviceConfig|CryptoConfig|BurstPayload|BurstPayloadIterator|Communications|MailboxIterator|Message|Notifications|Iterator|Capture|Output|AudioResource|StreamingAudioSource|DynamicAudioSourceBuilder|Session|Field|SensorLogger|ActivityRecording|Position|Sensor|Background)\./, OUTSIDE],

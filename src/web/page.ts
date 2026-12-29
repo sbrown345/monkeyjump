@@ -1,4 +1,4 @@
-import type { BackgroundRun, ServiceEvent } from "../sim/processes.ts";
+import { type BackgroundRun, type ServiceEvent, syncText } from "../sim/processes.ts";
 import { CannotSave } from "../sim/saved-state.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { CannotSwap } from "../sim/swap.ts";
@@ -797,7 +797,10 @@ function afterRun(seat: Seat, stepping: boolean) {
     if (chosen) debug?.crashed();
     seat.show(`${info.title} crashed\n${sim.crash.kind}\n${sim.crash.detail}\n\nTap to restart`);
     if (!debug) tell(`${info.title} crashed.`, { label: "Report a problem", run: reportProblem });
-  } else if (sim.exited) seat.show(`${info.title} closed\n\nTap to open it again`);
+  } else if (sim.exited) {
+    const synced = sim.sys.syncs.at(-1);
+    seat.show(sim.leftFor ? `${info.title} opened ${sim.leftFor},\nwhich isn't on this page\n\nTap to come back` : `${info.title} closed${synced ? `\n${syncText(synced)}` : ""}\n\nTap to open it again`);
+  }
   if (seat.down) act(seat, "leave");
 }
 

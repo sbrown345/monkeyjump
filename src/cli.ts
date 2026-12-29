@@ -931,6 +931,7 @@ async function main() {
               ...(s.sim.notes.length ? { notes: s.sim.notes } : {}),
               ...(processReport(s.sim) ? { process: processReport(s.sim) } : {}),
               ...(s.sim.sys.runs.length ? { background: readable(s.sim.sys.runs) } : {}),
+              ...(s.sim.sys.syncs.length ? { syncs: s.sim.sys.syncs } : {}),
               ...(s.sim.sys.crashes.length ? { processCrashes: s.sim.sys.crashes } : {}),
               ...(s.sim.sys.notifications.length ? { notifications: readable(s.sim.sys.notifications) } : {}),
               ...(s.sim.sys.wakeRequests.length ? { wakeRequests: s.sim.sys.wakeRequests } : {}),

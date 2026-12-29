@@ -189,6 +189,13 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     await tab.hears("data message {n=>2}");
   });
 
+  test.concurrent("an app that starts a sync closes, and the page says how the sync went", async () => {
+    const tab = await browser.tab(`${server.url}service.html`);
+    await tab.run(`mj.press_button({ button: "enter" })`);
+    await tab.until("the app to close", () => tab.run<boolean>(isClosed));
+    expect(await tab.run<string>(`document.querySelector(".message").textContent`)).toBe("Service closed\nsync complete\n\nTap to open it again");
+  });
+
   test.concurrent("a key ends an agent's wait, and the watch plays on in real time", async () => {
     const tab = await browser.tab(url("plain")), atMs = async () => (await tab.run<{ atMs: number }>(`mj.watch_status()`)).atMs;
     await tab.run(`void mj.press_button({ button: "up", holdMs: 600_000 }).then((result) => { window.ended = result; })`);

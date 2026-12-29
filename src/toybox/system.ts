@@ -172,7 +172,7 @@ export function installSystem(vm: VM, sim: Simulator, randomSeed = 12345) {
     exit: () => sim.exitApp("System.exit()"),
     exitTo: (vm, _self, a) => {
       if (!vm.isA(A(a, 0), Intent)) vm.throwException("Toybox.Lang.UnexpectedTypeException", "UnexpectedTypeException: Expected an object of type System.Intent");
-      sim.schedule(sim.now(), "exit", () => sim.stopApp());
+      sim.leaveFor(vm.str((a[0] as MObj).f.get(vm.idOf("uri")) ?? null), true);
       return null;
     },
     isAppInstalled: (vm, _self, a) => {

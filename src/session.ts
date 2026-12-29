@@ -102,12 +102,12 @@ function runSettings(o: SimOptions): RunSettings {
 
 // Steps that change the simulation and so go in the journal. The rest only
 // look (shot, perf, inspect...) or set up debugging.
-const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "gyro", "mag", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer", "burnin", "glance"]);
+const JOURNALED = new Set(["wait", "suspend", "press", "type", "phone", "message", "hold", "tap", "swipe", "drag", "tilt", "heading", "gyro", "mag", "state", "replay", "frames", "until", "select", "call", "set", "background", "close", "notification", "sleep", "wake", "timer", "burnin", "glance", "sync"]);
 const RESTORABLE = new Set([...JOURNALED].filter((s) => s !== "replay").concat("storage"));
 const SUITE_SAFE = new Set([...RESTORABLE].filter((s) => s !== "glance").concat("relaunch", "open", "expect", "menu", "log", "perf", "inspect", "watch", "notifications", "settings"));
 const MOST_WORDS: Record<string, number> = {
   wait: 1, suspend: 1, phone: 1, press: 2, hold: 2, tap: 2, swipe: 1, tilt: 3, heading: 1, gyro: 3, mag: 3, frames: 2, sheet: 2, overdraw: 2, sleep: 0, wake: 0,
-  timer: 1, burnin: 1, glance: 2, close: 0, open: 1, notifications: 0, menu: 0, relaunch: 1, perf: 1, log: 0,
+  timer: 1, burnin: 1, sync: 2, glance: 2, close: 0, open: 1, notifications: 0, menu: 0, relaunch: 1, perf: 1, log: 0,
 };
 const AFTER_CRASH = new Set(["relaunch", "open", "restore", "checkpoint", "inspect", "timeline", "expect", "sheet", "notifications"]);
 
@@ -791,6 +791,12 @@ export class Session {
         const time = a.find((x) => !/\.png$/i.test(x));
         const g = runGlance(sim, parseDuration(time ?? "1s"));
         return { ...(!this.restoring && { path: this.shot(file, g.screen) }), size: `${g.screen.w}x${g.screen.h}`, frames: g.frames, memory: `${kb(g.peakBytes)} of ${kb(g.limitBytes)}`, ...(g.crash && { crash: crashText(g.crash), stack: g.crash.stack }) };
+      }
+      case "sync": {
+        if (a[0] !== "stop") throw new Error("sync: expected stop [time], such as sync stop 2s before the app starts a sync");
+        const afterMs = stepDuration(a[1] ?? "1s");
+        this.act("stop sync", afterMs);
+        return { nextSyncStopsAfterMs: afterMs };
       }
       case "close":
         if (sim.exited) throw new Error("close: the app is closed already");

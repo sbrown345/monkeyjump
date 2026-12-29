@@ -1,4 +1,5 @@
 import type { Canvas } from "../gfx/canvas.ts";
+import type { MObj } from "../vm/values.ts";
 import type { CrashInfo, Simulator } from "./sim.ts";
 import { zoneOffsetS } from "./watch.ts";
 
@@ -45,6 +46,18 @@ export interface BackgroundRun {
   limitBytes: number;
 }
 
+export interface SyncRun {
+  atMs: number;
+  ranMs: number;
+  message: string | null;
+  progress: number[];
+  ended: "complete" | "failed" | "stopped" | "not needed" | "unfinished" | "crash";
+  error: string | null;
+}
+
+// The app in sync mode, from getSyncDelegate() until notifySyncComplete().
+export interface SyncState { delegate: MObj | null; progress: number[]; complete: { error: string | null } | null; needed: boolean; stopped: boolean }
+
 export interface GlanceRun {
   screen: Canvas;
   frames: number;
@@ -79,14 +92,17 @@ export interface AppSystem {
   wakeRequests: { ms: number; text: string }[];
   published: Map<number, PublishedComplication>;
   runs: BackgroundRun[];
-  crashes: { process: Process; crash: CrashInfo }[];
+  syncs: SyncRun[];
+  // How long into the next sync its user cancels it.
+  stopSyncAfterMs: number | null;
+  crashes: { process: Process | "sync"; crash: CrashInfo }[];
   onEvent?: (e: { ms: number; text: string }) => void;
   // True from an app start until the next temporal event runs.
   momentFreeSinceStart: boolean;
 }
 
 export function newAppSystem(): AppSystem {
-  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, registered: [], due: [], phoneMessages: [], pendingData: null, notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], crashes: [], momentFreeSinceStart: false };
+  return { logBytes: 0, temporal: null, nextTemporalS: null, lastTemporalS: null, registration: 0, registered: [], due: [], phoneMessages: [], pendingData: null, notifications: [], messages: [], wakeRequests: [], published: new Map(), runs: [], syncs: [], stopSyncAfterMs: null, crashes: [], momentFreeSinceStart: false };
 }
 
 // valueToJson's dictionaries as plain objects, for a report.
@@ -122,9 +138,9 @@ export function processReport(sim: Simulator): { process: string; ended?: string
   return { process: "background", ended, ...(sim.serviceEndedUs !== null && { ranMs: Math.round(sim.serviceEndedUs / 100) / 10 }), memory };
 }
 
-function forward(parent: Simulator, child: Simulator) {
-  if (child.crash) parent.sys.crashes.push({ process: child.process, crash: child.crash });
-  for (const w of child.warnings) if (w.kind !== "device") parent.warn(w.kind, `[${child.process}] ${w.text}`);
+function forward(parent: Simulator, child: Simulator, process: Process | "sync" = child.process) {
+  if (child.crash) parent.sys.crashes.push({ process, crash: child.crash });
+  for (const w of child.warnings) if (w.kind !== "device") parent.warn(w.kind, `[${process}] ${w.text}`);
 }
 
 export function runBackground(parent: Simulator, event: ServiceEvent = { name: "temporal" }): BackgroundRun {
@@ -170,6 +186,33 @@ export function serviceEvent(sim: Simulator, event: Exclude<ServiceEvent, { name
 export function runDue(sim: Simulator) {
   for (let event = sim.sys.due.shift(); event; event = sim.sys.due.shift()) runBackground(sim, event);
 }
+
+const LONGEST_SYNC_US = 600_000_000;
+
+// The closed app's next launch, in sync mode. It runs to its end before anything else happens, as a service does.
+export function runSync(parent: Simulator, message: string | null): SyncRun {
+  const { sys } = parent, child = parent.spawn("sync"), t0 = child.clock, sync = child.sync!, stopAfterMs = sys.stopSyncAfterMs;
+  sys.stopSyncAfterMs = null;
+  parent.systemEvent(`sync started${message === null ? "" : `: "${message}"`}`);
+  child.start();
+  if (sync.needed && stopAfterMs !== null) child.scheduleKind("sync stopped", t0 + stopAfterMs * 1000, "sync stopped", {});
+  if (sync.needed) child.runUntil(t0 + LONGEST_SYNC_US, () => child.exited || sync.complete !== null);
+  if (!child.crash) child.stopApp();
+  overLimit(child);
+  forward(parent, child, "sync");
+  parent.storageWrites += child.storageWrites;
+  parent.propertyWrites += child.propertyWrites;
+  parent.clock = child.clock;
+  const error = sync.complete?.error ?? null;
+  const ended = child.crash ? "crash" : !sync.needed ? "not needed" : !sync.complete ? "unfinished" : sync.stopped ? "stopped" : error === null ? "complete" : "failed";
+  if (ended === "unfinished") parent.warn("sync", "the app never called Communications.notifySyncComplete(), so the watch wouldn't leave its sync screen. mj stops a sync after 10 minutes");
+  const run: SyncRun = { atMs: Math.round(t0 / 100) / 10, ranMs: Math.round((child.clock - t0) / 100) / 10, message, progress: sync.progress, ended, error };
+  sys.syncs.push(run);
+  parent.systemEvent(syncText(run));
+  return run;
+}
+
+export const syncText = ({ ended, error }: SyncRun): string => `sync ${ended}${error === null ? "" : `: ${error}`}`;
 
 const DAY_S = 86_400;
 const BEDTIMES = { sleep: "sleepTime", wake: "wakeTime" } as const;

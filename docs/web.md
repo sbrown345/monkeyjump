@@ -268,6 +268,7 @@ A page written to a file needs no server and reaches no network. Its comments st
   - For a **data field**, START runs and pauses the activity and BACK marks a lap, as in an activity on the watch. If no speed is set, starting turns GPS on and sets 2.8 m/s, a slow run, so distance grows.
   - An app with a **glance** gets a Glance button. START or a tap opens the app from it.
   - A **background service** runs when its temporal event falls due, while the page is open and the app hasn't closed. **Simulate** has a button for each other thing the app asks to be started for: 1,000 steps walked, bedtime, time to get up, an activity finished. It can also send a message from the phone app. These work with the app closed too, and the page says what the service handed back.
+  - An app that **syncs** (`Communications.startSync`) or opens another app (`exitTo`) closes. The watch says how the sync went, or which app it opened, and a tap opens yours again.
 
 ## Put the app's phone app in the page
 

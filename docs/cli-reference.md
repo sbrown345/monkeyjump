@@ -1036,6 +1036,8 @@ the app's other processes (each loads only the code marked for it, in its own me
                                   app registered for also start it by themselves, open or closed
   glance [out.png] [1s]           run the glance for that long and save what it drew
   close | open [1s]               leave the app (onHide, onStop) and stay out; launch it again
+  sync stop [1s]                  the user cancels the app's next sync (Communications.startSync)
+                                  that long after it starts: onStopSync
   notifications                   what the app showed with Notifications, and its wake requests
   notification select LABEL | notification dismiss
   notification open               its default action: a closed app starts with the notification's data
