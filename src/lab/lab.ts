@@ -25,6 +25,7 @@ import { fitCadence } from "./cadence.ts";
 import { fitJsonLoads } from "./loads.ts";
 import { fitFinger } from "./finger.ts";
 import { MEMORY_LOG, memoryReport, mjMemoryRun, savedGarminMemory, writeMemoryApp } from "./memory.ts";
+import { mjSystemRun, SYSTEM_LOG, systemReport } from "./system.ts";
 import { LIMITS_LOG, limitsReport, mjLimitsRun, mjWorkWithoutWatchdog, writeLimitsApp } from "./limits.ts";
 import { buildCallsApp, CALLS_LOG, compareCalls, fitCalls, mjCallsRun, readCalls, TIMED_CALLS } from "../probe/calls.ts";
 import type { Pixels } from "./dots.ts";
@@ -68,6 +69,7 @@ const TURNED_DIR = join(ROOT, "fixtures", "turnedtext");
 const PICTURES_TO_TRY = 40;
 const EDGES_DIR = join(ROOT, "fixtures", "edges");
 const FRACTIONS_DIR = join(ROOT, "fixtures", "fractions");
+const SYSTEM_DIR = join(ROOT, "lab", "system");
 const LOG_DIR = join(ROOT, "out", "device-logs");
 const screenshotHow = (device: string) =>
   device === DEFAULT_DEVICE
@@ -784,6 +786,20 @@ export const EXPERIMENTS: Experiment[] = [
       if (!existsSync(log)) return "no MJ Limits log yet";
       const { prg } = await buildDemo(device, writeLimitsApp(device), "MJLimits");
       return `MJ Limits on ${device}:\n${limitsReport(readFileSync(log, "utf8"), mjLimitsRun(prg, device).log, mjWorkWithoutWatchdog(prg, device).bytecodesPerPass, pulledCrashes())}`;
+    },
+  },
+  {
+    id: "system",
+    title: "MJ System: what the watch does around an app (a sync, activities nobody saves, animations, past activities)",
+    minutes: 2,
+    watchInstructions: "Open MJ System and leave it alone. After about 20 seconds it closes by itself, and the watch may show a sync first. Wait one minute more, then plug the watch in. Up to three activities of a few seconds may appear in your history: they are the test's, so delete them.",
+    build: (device) => buildDemo(device, SYSTEM_DIR, "MJSystem"),
+    async read(device, offline) {
+      await pullLog(SYSTEM_LOG, LOG_DIR, offline);
+      const log = join(LOG_DIR, `${SYSTEM_LOG}.TXT`);
+      if (!existsSync(log)) return "no MJ System log yet";
+      const { prg } = await buildDemo(device, SYSTEM_DIR, "MJSystem");
+      return `MJ System on ${device}:\n${systemReport(readFileSync(log, "utf8"), mjSystemRun(prg, device), pulledCrashes())}`;
     },
   },
   {
