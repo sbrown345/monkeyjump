@@ -242,17 +242,19 @@ test("stubbed Toybox APIs warn once at runtime, and mj has flags partials and sc
   newApp(dir, { name: "StubTest", devices: [DEFAULT_DEVICE] });
   writeFileSync(
     join(dir, "source", "StubTestView.mc"),
-    `import Toybox.Graphics;
+    `import Toybox.Communications;
+import Toybox.Graphics;
 import Toybox.System;
 import Toybox.WatchUi;
 
 class StubTestView extends WatchUi.View {
     function initialize() {
         View.initialize();
-        System.isAppInstalled("manifest-id://2c8f3d4e5a6b47c8b9d0e1f2a3b4c5d6");
-        WatchUi.animate(self, :locX, WatchUi.ANIM_TYPE_LINEAR, 0, 10, 1.0, null);
+        Communications.setMailboxListener(method(:mail));
+        Communications.getMailbox();
     }
     function press() as Void {}
+    function mail(mail as Communications.MailboxIterator) as Void {}
     function onUpdate(dc as Dc) as Void {
         dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_BLACK);
         dc.clear();
@@ -260,13 +262,15 @@ class StubTestView extends WatchUi.View {
 }
 `,
   );
+  const manifest = join(dir, "manifest-debug.xml");
+  writeFileSync(manifest, readFileSync(manifest, "utf8").replace("<iq:permissions/>", '<iq:permissions><iq:uses-permission id="Communications"/></iq:permissions>'));
   const b = buildCold(dir);
   expect(b.ok).toBe(true);
   const s = new Session(b.prg!).start();
   s.run("wait 200ms");
   const stubWarns = s.sim.warnings.filter((w) => w.kind === "stub").map((w) => w.text);
-  expect(stubWarns.some((t) => t.includes("System.isAppInstalled"))).toBe(true);
-  expect(stubWarns.some((t) => t.includes("WatchUi.animate"))).toBe(true);
+  expect(stubWarns.some((t) => t.includes("Communications.setMailboxListener"))).toBe(true);
+  expect(stubWarns.some((t) => t.includes("Communications.getMailbox"))).toBe(true);
 
   const hasApprox = mj("has", "Complications.updateComplication", "--json");
   expect(hasApprox.code).toBe(0);
@@ -275,8 +279,8 @@ class StubTestView extends WatchUi.View {
   const hasApp = mj("has", "--app", b.prg!, "--json");
   expect(hasApp.code).toBe(0);
   const report = JSON.parse(hasApp.out) as { partial: { api: string }[]; missingInMj: { api: string }[] };
-  expect(report.partial.map((x) => x.api)).toContain("Toybox.System.isAppInstalled");
-  expect(report.partial.map((x) => x.api)).toContain("Toybox.WatchUi.animate");
+  expect(report.partial.map((x) => x.api)).toContain("Toybox.Communications.setMailboxListener");
+  expect(report.partial.map((x) => x.api)).toContain("Toybox.Communications.getMailbox");
   expect(report.missingInMj).toEqual([]);
 }, 60_000);
 

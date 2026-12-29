@@ -8,6 +8,7 @@ Mistakes that compile and then stop the app, or do something Garmin's docs don't
 - **`String.split` never returns when the separator is empty.** Read single letters with `toCharArray()`.
 - **`Math.IirFilter.apply` hangs** when the filter has more `:coefficients_b` than `:coefficients_a`. Pad `:coefficients_a` with zeros.
 - **`Application.Properties.getValue` ends the app** when the app declares no properties at all. With at least one declared, a wrong key throws and can be caught.
+- **`WatchUi.animate` stops the app one draw later** when its object is `null` (`Null Reference Error`) or lacks the property (`Symbol Not Found Error`), so the stack doesn't show the call (mj's message names the line). `WatchUi.cancelAllAnimations` inside an animation's own callback stops it too (`Invalid Value`). All three were seen in Garmin's simulator (SDK 9.3.0). It redraws every 100 ms there and on a fenix 9 Pro, so for anything faster call `WatchUi.requestUpdate` from `onUpdate`: the value is worked out again for each draw.
 - **A data field can't call `Sensor` or `WatchUi.animate`**, even with the `Sensor` permission: `Permission Required`. Read `Activity.Info` in `compute` instead. In any app, every `Sensor` function needs the permission.
 - **`instanceof` needs an object on its left.** A class there, such as `Graphics.BoundingBox instanceof Lang.Object`, ends the app.
 - **`Graphics.createBufferedBitmap` accepts a size of 0 or less**, and the app ends later, when it uses the buffer. Check a computed size first.

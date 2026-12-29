@@ -16,7 +16,7 @@ import { type Simulator, valueToJson } from "../src/sim/sim.ts";
 import { Snapshots } from "../src/sim/snapshot.ts";
 import { sharedPrg, type SharedApp } from "./fixtures.ts";
 
-const APPS = ["fixtures/basic", "fixtures/zones", "fixtures/sound", "fixtures/voice", "fixtures/web", "fixtures/textpicker", "fixtures/complications", "fixtures/watchdata", "fixtures/processes", "fixtures/leaks", "fixtures/semantics", "demos/raycrawl", "demos/steps", "demos/station", "demos/tinker"] as const satisfies readonly SharedApp[];
+const APPS = ["fixtures/basic", "fixtures/zones", "fixtures/sound", "fixtures/voice", "fixtures/web", "fixtures/textpicker", "fixtures/complications", "fixtures/watchdata", "fixtures/motion", "fixtures/processes", "fixtures/leaks", "fixtures/semantics", "demos/raycrawl", "demos/steps", "demos/station", "demos/tinker"] as const satisfies readonly SharedApp[];
 
 const tmp = mkdtempSync(join(tmpdir(), "mj-kept-run-"));
 const VISITOR = { epochS: 1_790_000_000, timezone: "Europe/London", randomSeed: 7 };

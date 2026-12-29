@@ -17,6 +17,7 @@ Each file proves one thing a user of `mj` relies on. Read [../SKILL.md](../SKILL
   - `fixtures/unittests` holds `(:test)` functions with known verdicts.
   - `fixtures/findings` shows each perf finding on demand through `set view.…` knobs.
   - `fixtures/processes` is one app as app, background service and glance, with a storage `mode` for each scenario.
+  - `fixtures/motion` runs one `WatchUi.animate` curve per ball when you press start, and its other methods show how an animation ends or stops the app.
   - `demos/raycrawl` is a raycaster that runs a bench until you press a button.
 - A recipe's expected output is what the code does today. If it changes, either the change meant to do that (say so and update the file) or it's a regression.
 

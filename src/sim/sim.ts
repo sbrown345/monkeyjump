@@ -288,6 +288,7 @@ export class Simulator implements SimHost {
   onTransmit?: (json: string) => void;
   sendFromPhone!: (json: string) => BackgroundRun | null;
   phoneAppMessage!: (json: string) => MObj;
+  moveAnimations!: () => void;
   onBleWrite?: (characteristic: string, bytes: Uint8Array) => void;
   sensor = {
     moves: [{ atUs: 0, accel: [0, 0, -1000] }] as { atUs: number; accel: [number, number, number] }[],
@@ -1789,6 +1790,7 @@ export class Simulator implements SimHost {
     if (this.pacer) this.clock = this.pacer.start(this.clock);
     const t0 = this.clock;
     const h0 = this.vm.opHist.slice();
+    this.moveAnimations();
     this.screenDc.reset();
     this.gpu.begin(this.cost("Gpu.frameStart"));
     const wiped = this.profile.screenKept === false;

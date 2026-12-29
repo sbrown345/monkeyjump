@@ -12,7 +12,8 @@ export type UpdateCause =
   | { by: "sleep" }
   | { by: "wake" }
   | { by: "datafield tick" }
-  | { by: "timer" };
+  | { by: "timer" }
+  | { by: "animate" };
 
 export interface FrameSplit {
   workUs: number;

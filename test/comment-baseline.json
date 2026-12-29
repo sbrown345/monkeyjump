@@ -335,6 +335,7 @@
     "src/tools/verify-state.ts": 2,
     "src/tools/verify-states.ts": 1,
     "src/tools/verify.ts": 1,
+    "src/toybox/animate.ts": 2,
     "src/toybox/ant.ts": 4,
     "src/toybox/atan.ts": 1,
     "src/toybox/audio.ts": 2,

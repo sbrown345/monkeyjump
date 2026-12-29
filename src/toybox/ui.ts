@@ -2,6 +2,7 @@
 // menus, the view stack, resources and the app object.
 
 import { stubWarning } from "../api/stubs.ts";
+import { animations } from "./animate.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { RES_TYPE } from "../sim/resources.ts";
 import { describe, eq, toNum, VmError, type VM } from "../vm/vm.ts";
@@ -822,16 +823,7 @@ export function installUi(vm: VM, sim: Simulator) {
       d.put(vm.sym(vm.idOf("enabled")), sim.touchEnabled);
       return d;
     },
-    animate: (vm, _self, a) => {
-      sim.refuseInDataField("WatchUi.animate");
-      const type = A(a, 2), seconds = A(a, 5);
-      if (type === null) vm.typeMismatch("Number/Float/Boolean/Long/Double", type);
-      if (!Object.entries(sim.api.scopes["Toybox.WatchUi"] ?? {}).some(([name, m]) => name.startsWith("ANIM_TYPE_") && m.value === type)) throw new VmError("Invalid Value", `animate: ${vm.str(type)} is none of WatchUi.ANIM_TYPE_*`);
-      if (toNum(seconds) < 0) throw new VmError("Invalid Value", `animate: a period of ${vm.str(seconds)} s`);
-      stubWarning(sim, "Toybox.WatchUi.animate");
-      return null;
-    },
-    cancelAllAnimations: () => null,
+    ...animations(vm, sim),
   });
 
   const APP = vm.nativeModule("Toybox.Application");

@@ -8,7 +8,6 @@ export const STUBBED_APIS: Record<string, StubEntry> = {
   "Toybox.Complications.Complication.getIcon": { mode: "stub", note: "returns null; system complication icons aren't bundled" },
   "Toybox.Complications.updateComplication": { mode: "approx", note: "recorded for `expect complication`; no watch face receives it" },
   "Toybox.UserProfile.getUserActivityHistory": { mode: "stub", note: "returns null; user activity history isn't simulated" },
-  "Toybox.WatchUi.animate": { mode: "stub", note: "no-op; WatchUi property animations don't run" },
   "Toybox.WatchUi.Menu2.setIcon": { mode: "stub", note: "ignored; the menu's own icon isn't drawn, but its items' icons are" },
   "Toybox.Communications.registerForPhoneAppMessageErrors": { mode: "stub", note: "no companion phone app runs in mj" },
   "Toybox.Communications.setMailboxListener": { mode: "stub", note: "deprecated mailbox API isn't simulated" },
