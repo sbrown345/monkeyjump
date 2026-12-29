@@ -8514,7 +8514,12 @@
     "sensorBatchMs": 977.9,
     "callsFirmware": "8.26",
     "uncolouredBufferDrawsCostTheSame": false,
-    "speedTextFirmware": "8.26"
+    "speedTextFirmware": {
+      "Dc.drawText.number": "8.26",
+      "Gpu.glyph.number": "8.26",
+      "Dc.drawAngledText": "8.26",
+      "Dc.drawRadialText": "8.26"
+    }
   },
   "risky": {
     "watchdog": {

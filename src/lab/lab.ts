@@ -488,7 +488,8 @@ export const EXPERIMENTS: Experiment[] = [
       const save = () => {
         if (!textFit) return [];
         Object.assign(saved.costs, textFit.costs);
-        (saved.facts ??= {}).speedTextFirmware = saved.measuredOn.firmware;
+        const { firmware } = saved.measuredOn, facts = (saved.facts ??= {});
+        facts.speedTextFirmware = { ...facts.speedTextFirmware, ...Object.fromEntries(Object.keys(textFit.costs).map((key) => [key, firmware])) };
         writeFileSync(path, JSON.stringify(saved, null, 2));
         return [`costs of text, written to ${path}:`, textFit.report];
       };

@@ -558,6 +558,9 @@ export function loadProfile(deviceId = DEFAULT_DEVICE, overrides: Partial<Profil
 
 const GRAPHICS_POOL_SINCE = "4.0.0";
 
+export const borrowedGpuCosts = (own: Record<string, Cost> = {}, reference: Record<string, Cost> = {}): Record<string, Cost> =>
+  Object.fromEntries(Object.entries(reference).filter(([key]) => key.startsWith("Gpu.") && !own[key]).map(([key, cost]) => [key, { ...cost, source: "estimate" }]));
+
 function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Profile {
   requireDevice(deviceId);
   const dir = join(ciqHome(), "Devices", deviceId);
@@ -613,7 +616,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     }
   }
   if (!costs["Gpu.frameStart"]) {
-    for (const [k, v] of Object.entries(readCalibration(MEASURED_DEVICE)?.costs ?? {})) if (k.startsWith("Gpu.")) costs[k] = { ...(v as Cost), source: "estimate" };
+    Object.assign(costs, borrowedGpuCosts(cal.costs, readCalibration(MEASURED_DEVICE)?.costs));
     gaps.push(`MJ Speed hasn't run on it, so the GPU's share of a frame uses the ${MEASURED_DEVICE}'s costs`);
   }
   const { raw: plain, ...packed } = DECODE_COST;

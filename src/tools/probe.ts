@@ -13,7 +13,7 @@ import { Session } from "../session.ts";
 import { OP_COUNT } from "../vm/vm.ts";
 import { BENCHES } from "../lab/benches.ts";
 import { type DottedApp, wholeLog } from "../lab/shots.ts";
-import { NUMBER_GLYPHS, NUMBER_TEXT, SPEED_COSTS, TURNED_TEXT } from "../lab/speedfit.ts";
+import { SPEED_COSTS } from "../lab/speedfit.ts";
 import { deviceOfPart } from "../device/firmware.ts";
 import { TIMED_CALLS } from "../probe/calls.ts";
 import { DECODE_COST, DEFAULT_DEVICE, WATCH_LOG_KB, keepsLongLogs, formatCost, keptFromFirmware, loadProfile, olderTimings, type Cost } from "../sim/profile.ts";
@@ -238,10 +238,9 @@ export function filmCosts(prev: { costs?: Record<string, Cost>; facts?: { decode
 }
 
 // The same for what MJ Speed measures in whole frames, where the probe has a loop or nothing.
-export function speedCosts(prev: { costs?: Record<string, Cost>; facts?: { speedFirmware?: string; speedTextFirmware?: string } }, firmware: string | undefined): Record<string, Cost> {
+export function speedCosts(prev: { costs?: Record<string, Cost>; facts?: { speedFirmware?: string; speedTextFirmware?: Record<string, string> } }, firmware: string | undefined): Record<string, Cost> {
   if (!firmware) return {};
-  const text: string[] = prev.facts?.speedTextFirmware === firmware ? [NUMBER_TEXT, NUMBER_GLYPHS, ...Object.values(TURNED_TEXT)] : [];
-  return Object.fromEntries(Object.entries(prev.costs ?? {}).filter(([k]) => text.includes(k) || (prev.facts?.speedFirmware === firmware && k in SPEED_COSTS)));
+  return Object.fromEntries(Object.entries(prev.costs ?? {}).filter(([k]) => prev.facts?.speedTextFirmware?.[k] === firmware || (prev.facts?.speedFirmware === firmware && k in SPEED_COSTS)));
 }
 
 export function callsCosts(prev: { costs?: Record<string, Cost>; facts?: { callsFirmware?: string } }, firmware: string | undefined): Record<string, Cost> {

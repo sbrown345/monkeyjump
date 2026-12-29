@@ -249,6 +249,14 @@ ${cases.map((c, i) => `            case ${i}: { ${c.setUp} var t = System.getTim
   }
 }, 60_000);
 
+test("a run without the buffer sizes leaves the prices of shapes in a buffer alone", () => {
+  for (const id of [DEFAULT_DEVICE, ...otherMeasuredWatches()]) {
+    const { raw } = JSON.parse(readFileSync(join(import.meta.dir, "..", "profiles", `${id}.json`), "utf8")) as { raw: { loops: LoopResult[] } };
+    const priced = (loops: LoopResult[]) => Object.keys(fitCosts({ ...parseProbeLog(""), loops }, new Map()).costs).filter((key) => /^Dc\.(fill|drawLine).*intoBuffer$/.test(key)).length;
+    expect([id, priced(raw.loops), priced(raw.loops.filter((l) => !/^Buf\.fillPolygon\.dst\d+$/.test(l.name)))]).toEqual([id, 4, 0]);
+  }
+});
+
 test("texture and number prices need their whole grids, on a screen of any shape", () => {
   for (const id of [DEFAULT_DEVICE, ...otherMeasuredWatches()]) {
     const { width, height, costs } = loadProfile(id);

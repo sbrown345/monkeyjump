@@ -9,7 +9,7 @@ import { replaySpeed, type SpeedLog } from "../src/lab/speedread.ts";
 import { refitText, whyNotRefit } from "../src/lab/speedrefit.ts";
 import type { Tape } from "../src/lab/speedtape.ts";
 import { DUR_MS } from "../src/probe/gen.ts";
-import { costOf, DEFAULT_DEVICE, loadProfile, type Cost } from "../src/sim/profile.ts";
+import { borrowedGpuCosts, costOf, DEFAULT_DEVICE, loadProfile, type Cost } from "../src/sim/profile.ts";
 import { speedCosts } from "../src/tools/probe.ts";
 import { otherMeasuredWatches } from "./other-watches.ts";
 
@@ -91,6 +91,12 @@ test("a log that can't refit this profile says why", () => {
   expect(whyNotRefit(plan, log("9.99"), prof, saved)).toMatch(/too few cells.*scenes held out 0 of the 60/);
 });
 
+test("a watch that has only run the short test keeps its own GPU cost and borrows the rest as estimates", () => {
+  const own = watchCost({ perPixel: 0.321 }), borrowed = borrowedGpuCosts({ "Gpu.glyph.number": own }, { ...TRUTH, "Gpu.glyph.number": watchCost({ perPixel: 0.09 }) });
+  expect(Object.keys(borrowed).sort()).toEqual(["Gpu.frameStart", "Gpu.polygon", "Gpu.rect"]);
+  expect(borrowed["Gpu.rect"]).toEqual({ ...TRUTH["Gpu.rect"]!, source: "estimate" });
+});
+
 test("reading MJ Probe again keeps MJ Speed's costs while the firmware is the same", () => {
   const costs = { "Gpu.rect": TRUTH["Gpu.rect"]!, "Dc.clear": watchCost({ us: 5 }) };
   expect(Object.keys(speedCosts({ costs, facts: { speedFirmware: "9.99" } }, "9.99"))).toEqual(["Gpu.rect"]);
@@ -114,8 +120,13 @@ test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()])("on the %s, the short run
   }
   expect(Math.abs(found["Gpu.glyph.number"]!.perPixel! / 0.12 - 1)).toBeLessThan(0.15);
   expect(Math.abs(found["Dc.drawAngledText"]!.perSpace! / 60 - 1)).toBeLessThan(0.1);
-  const kept = speedCosts({ costs: { ...guess, ...found }, facts: { speedTextFirmware: firmware } }, firmware);
-  expect(Object.keys(kept).sort()).toEqual(["Dc.drawAngledText", "Dc.drawRadialText", "Dc.drawText.number", "Gpu.glyph.number"]);
+  const kept = speedCosts({ costs: { ...guess, ...found }, facts: { speedTextFirmware: { "Dc.drawText.number": firmware, "Dc.drawAngledText": "1.00" } } }, firmware);
+  expect(Object.keys(kept)).toEqual(["Dc.drawText.number"]);
+  const { "Dc.drawAngledText": _, "Dc.drawRadialText": __, ...untimed } = guess;
+  const fresh = refitText(plan, watch, replaySpeed(out, plan, { profile: { ...profile, costs: untimed }, repriced: RECORDED_CALLS }), untimed)!.costs["Dc.drawAngledText"]!;
+  expect(fresh.source).toBe("estimate");
+  expect(Math.abs(fresh.perSpace! / 60 - 1)).toBeLessThan(0.1);
+  expect(Math.abs(fresh.perChar! - truth["Dc.drawAngledText"].perChar!)).toBeLessThan(40);
   const cutShort = { ...watch, cells: new Map([...watch.cells].slice(0, 30)) };
   expect(refitText(plan, cutShort, replaySpeed(out, plan, { count: 30, profile: { ...profile, costs: guess }, repriced: RECORDED_CALLS }), guess)?.costs["Dc.drawText.number"]).toBeUndefined();
 }, 90_000);

@@ -105,7 +105,7 @@ export function refitText(plan: SpeedPlan, watch: SpeedLog, replay: Replay, cost
   const source = `MJ Speed build ${plan.build}, firmware ${watch.firmware}, ${new Date().toISOString().slice(0, 10)}`;
   const timed = plan.cells.flatMap((c, cell) => {
     const w = watch.cells.get(cell), [draw, ...more] = (replay.draws.get(cell) ?? []).filter((d) => d[0] !== KIND.work);
-    return c.part === "buffers" && draw && !more.length && w && w.hash === replay.log.cells.get(cell)?.hash ? [{ draw, frames: c.frames, w, tapes: replay.tapes.get(cell)! }] : [];
+    return c.part === "buffers" && draw && !more.length && w && w.hash === replay.log.cells.get(cell)?.hash ? [{ cell, draw, frames: c.frames, w, tapes: replay.tapes.get(cell)! }] : [];
   });
   const out: Record<string, Cost> = {}, report: string[] = [];
   const planned = plan.cells.filter((c) => c.part === "buffers" && /digits in/.test(c.note)).length;
@@ -126,10 +126,12 @@ export function refitText(plan: SpeedPlan, watch: SpeedLog, replay: Replay, cost
   for (const [font, key] of Object.entries(TURNED_TEXT)) {
     const mine = timed.filter((t) => t.draw[0] === KIND.spaces && t.draw[2] === SPACED_FONTS.indexOf(font as (typeof SPACED_FONTS)[number]));
     const none = mine.find((t) => t.draw[3] === 0), some = mine.find((t) => t.draw[3] > 0);
-    if (!none || !some || !costs[key]) continue;
+    if (!none || !some) continue;
     const ms = (t: typeof none) => t.w.work.sum / t.frames;
     const perSpace = Math.max(0, Math.round((100000 * (ms(some) - ms(none))) / (some.draw[1] * some.draw[3])) / 100);
-    out[key] = { ...costs[key]!, perSpace, note: `${(costs[key]!.note ?? "").replace(/; a space: .*$/, "")}; a space: ${source}` };
+    const letters = 2 * none.draw[1], beyondMj = ms(none) - replay.log.cells.get(none.cell)!.work.sum / none.frames;
+    const call: Cost = costs[key] ?? { us: 0, perChar: Math.max(0, Math.round((1000 * beyondMj) / letters)), source: "estimate", note: "per glyph, from one kind of frame until the whole of MJ Speed runs" };
+    out[key] = { ...call, perSpace, note: `${(call.note ?? "").replace(/; a space: .*$/, "")}; a space: ${source}` };
     report.push(`  a space in ${key.slice(3)}: ${perSpace} µs`);
   }
   return Object.keys(out).length ? { costs: out, report: report.join("\n") } : null;

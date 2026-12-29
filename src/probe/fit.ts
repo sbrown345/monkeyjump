@@ -977,7 +977,7 @@ export function fitCosts(log: ProbeLog, counts: Map<string, OpCounts>, opts: { s
   for (const [key, shapes] of Object.entries(SHAPES_INTO_BUFFER)) {
     const step = targetStep(BUFFER_SIDE ** 2);
     const pts = shapes.flatMap((p) => { const us = nat(p.test); return us ? [{ ...p, us }] : []; });
-    if (pts.length < shapes.length) continue;
+    if (pts.length < shapes.length || !costs["Dc.bufferTarget"]) continue;
     const [us, perPixel, perRow, perVertex] = nnls(pts.map((p) => [1, p.w * p.h, p.h, ...(p.vertices ? [p.vertices] : [])].map((v) => v / p.us)), pts.map((p) => Math.max(0, p.us - step) / p.us)) as [number, number, number, number?];
     const off = pts.map((p) => Math.abs((us + perPixel * p.w * p.h + perRow * p.h + (perVertex ?? 0) * (p.vertices ?? 0) + step) / p.us - 1));
     set(`${key}.intoBuffer`, us, { perPixel: round4(perPixel), perRow: round4(perRow), ...(perVertex ? { perVertex: round(perVertex) } : {}) }, `after a setColor in the same callback, by the bounding box, without Dc.bufferTarget: ${pts.length} shapes into a ${BUFFER_SIDE}x${BUFFER_SIDE} buffer, off by ${(100 * Math.max(...off)).toFixed(0)}% at most`);
