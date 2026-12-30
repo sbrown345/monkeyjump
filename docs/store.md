@@ -6,6 +6,7 @@
 mj export . --setup        # once per app: writes store.json
 mj export . --env beta     # bin/beta/App.iq
 mj export . --env prod     # bin/prod/App.iq
+mj export --pictures store # checks the pictures for the store page
 ```
 
 It needs `bsdtar` or 7-Zip to open the finished package. macOS has it built in. On Debian or Ubuntu install `libarchive-tools`, on Arch `libarchive`.
@@ -34,11 +35,25 @@ Both are release builds from the same `release.jungle` and `manifest.xml` (or `m
 
 It **stops** when the key or app ID isn't the one in `store.json`, when a listed watch isn't installed or has no build in the package, or when a build in the finished package has the wrong ID, beta name or key, or is a debug build.
 
-It **warns** about things that can be fine: a name with "debug" or "test" in it, a name that differs between watches, prints left in the release, addresses that look like test servers, some of a watch's hardware versions missing, and your home folder's path in the `debug.xml` files. Garmin's compiler writes those files into the package.
+It **warns** about things that can be fine: a build that takes more than half of [the space a watch has for store apps](accuracy.md#app-size-and-the-store), a name with "debug" or "test" in it, a name that differs between watches, prints left in the release, addresses that look like test servers, some of a watch's hardware versions missing, and your home folder's path in the `debug.xml` files. Garmin's compiler writes those files into the package.
 
 Garmin asks for the version number on its upload form, so the manifest needs none. Compiler warnings are in `mj build --release`.
 
 It can't check the store's own rules. Read [Garmin's review guidelines](https://developer.garmin.com/connect-iq/app-review-guidelines/), and say in the description what differs between watches.
+
+## Pictures for the store page
+
+`mj export --pictures DIR` checks every picture in a folder, by the start of its name. Add `--env` to build the package in the same run: a bad picture stops it before the build.
+
+| Name | Pixels | Size |
+| --- | --- | --- |
+| `screenshot*`, up to 5 | any | under 150 KB |
+| `icon*` | 500×500 | under 300 KB |
+| `hero*` | 1440×720 | under 2 MB |
+
+It **stops** on a screenshot that is too big, more than 5 screenshots, an icon or hero with the wrong pixels, a file that isn't a JPG, GIF or PNG, a file that won't open, and a name it doesn't know. Garmin's upload form gave the screenshot limits on 2026-12-30, and the pixel sizes are in [Garmin's brand guidelines](https://developer.garmin.com/brand-guidelines/connect-iq/). The icon and hero file sizes come from [developers on Garmin's forum](https://forums.garmin.com/developer/connect-iq/f/connect-iq-web-store/427625/i-want-nice-things-reasonable-image-size-limitations), so those only **warn**.
+
+A full-colour PNG of a fēnix 9 Pro screen can be over 300 KB. A JPG at quality 90 to 95 usually fits.
 
 ## Saved data on your own watch
 

@@ -8,9 +8,10 @@ import { diagnostics, findJungle, isTemporaryCopy, runMonkeyc, type Diag } from 
 import { existingDevKey, keySigner } from "../build/keys.ts";
 import { partNumbersOf } from "../device/firmware.ts";
 import { lintRelease } from "../lint/lint.ts";
+import { lintStoreSize } from "../lint/store-size.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
 import { isReleaseBuild, parsePrg, signerOf } from "../prg/reader.ts";
-import { requireDevice } from "../sim/profile.ts";
+import { loadProfile, requireDevice } from "../sim/profile.ts";
 import { stringResource } from "../sim/resources.ts";
 import { attrIn, manifestPath, readManifest, type AppManifest } from "./project.ts";
 
@@ -207,6 +208,7 @@ export function checkPackage(dir: string, want: { id: string; name?: string; pub
       if (part !== parts[0]) continue;
       for (const [address] of bytes.toString("latin1").matchAll(TEST_ADDRESS)) addresses.add(address);
       for (const f of lintRelease(prg)) prints.add(`${f.at}: ${f.message}`);
+      for (const f of lintStoreSize(bytes.length, loadProfile(device))) warnings.push(`${device}: ${f.message}`);
     }
     return { device, parts: parts.length };
   });
@@ -268,7 +270,9 @@ export function uploadSteps(e: StoreExport): string {
      developer dashboard and upload a new version there.
   2. Choose ${file.startsWith("..") ? e.iq : file}, and type its version on the form: Garmin asks for it there.
   3. On the first upload, ${beta ? 'tick "Beta App". Only your account sees a beta, and it can\'t be turned into the public app.' : 'leave "Beta App" unticked. Garmin reviews it before it goes public.'}
-  4. ${beta ? "Install it from the store on your watch, then check settings and saved data across an update." : "For a free app, set no price. Say in the description what differs between watches."}
+  4. Add the pictures: up to 5 screenshots under 150 KB each, a 500x500 icon and a 1440x720 hero picture. Check them first
+     with mj export --pictures DIR.
+  5. ${beta ? "Install it from the store on your watch, then check settings and saved data across an update." : "For a free app, set no price. Say in the description what differs between watches."}
 Don't copy a build with this app ID to a watch that has the store's version: they are signed differently, and it can
 lose the app's saved data.`;
 }

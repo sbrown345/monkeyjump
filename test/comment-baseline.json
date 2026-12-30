@@ -248,7 +248,7 @@
     "src/app/source-state.ts": 4,
     "src/app/store.ts": 3,
     "src/app/update.ts": 1,
-    "src/build/build.ts": 8,
+    "src/build/build.ts": 9,
     "src/build/enums.ts": 1,
     "src/build/folder.ts": 1,
     "src/build/keys.ts": 1,

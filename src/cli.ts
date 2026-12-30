@@ -477,7 +477,7 @@ async function main() {
       const { exportForStore, ExportBuildError, setUpStore, STORE_ENVS, uploadSteps } = await import("./app/store.ts");
       const target = pos[0] ?? ".";
       if (flags.setup) {
-        if (flags.env !== undefined) throw new CliError("USAGE", "--setup and --env are separate runs", "Try mj help export");
+        if (flags.env !== undefined || flags.pictures !== undefined) throw new CliError("USAGE", `--setup and --${flags.env !== undefined ? "env" : "pictures"} are separate runs`, "Try mj help export");
         const s = setUpStore(target, flags.name as string | undefined);
         if (json) console.log(JSON.stringify(s, null, 2));
         else {
@@ -487,10 +487,21 @@ async function main() {
         }
         return;
       }
+      const { checkPictures } = await import("./app/store-pictures.ts");
+      const art = typeof flags.pictures === "string" ? checkPictures(flags.pictures) : null;
+      if (art && flags.env === undefined) {
+        if (json) console.log(JSON.stringify(art, null, 2));
+        else {
+          for (const w of art.warnings) console.log(`warn  ${w}`);
+          console.log(`checked ${art.pictures.length} ${art.pictures.length === 1 ? "picture" : "pictures"}: ${art.pictures.join(", ")}`);
+        }
+        return;
+      }
       const env = STORE_ENVS.find((e) => e === flags.env);
       if (!env) throw new CliError("USAGE", `--env takes beta or prod${typeof flags.env === "string" ? ` (got ${flags.env})` : ""}`, "Try mj help export");
       try {
         const e = await exportForStore(target, env);
+        e.warnings.push(...art?.warnings ?? []);
         if (json) console.log(JSON.stringify(e, null, 2));
         else {
           for (const w of e.warnings) console.log(`warn  ${w}`);
