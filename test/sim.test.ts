@@ -422,46 +422,65 @@ describe("complications fixture", () => {
     expect(s.sim.crash).toBeNull();
   });
 
-  function upcomingTimes(s: Session) {
+  function profileTimes(s: Session) {
     const { vm } = s.sim, module = vm.nativeModule("Toybox.UserProfile");
     const profile = (module.members.get(vm.idOf("getProfile")) as Fn).native!(vm, module, []);
-    return ["upcomingSleepTime", "upcomingWakeTime"].map((field) => {
-      const moment = vm.getMember(profile, vm.idOf(field)) as MObj | null;
+    const time = (field: string) => vm.getMember(profile, vm.idOf(field)) as MObj | null;
+    const upcoming = ["upcomingSleepTime", "upcomingWakeTime"].map((field) => {
+      const moment = time(field);
       return moment === null ? null : new Date(moment.nat.v * 1000).toISOString();
     });
+    return { typical: [time("sleepTime")!.nat.v, time("wakeTime")!.nat.v], upcoming };
   }
 
-  test("each scripted profile time sets only its own upcoming moment, even at the default", () => {
+  test("typical sleep and wake hours leave both upcoming times null in Garmin's simulator", () => {
     const s = new Session(prgOf("complications")).start();
-    s.run("state time 2026-03-28T21:00; checkpoint defaults");
-    expect(upcomingTimes(s)).toEqual([null, null]);
-    s.step("state profile.sleepTime 22:00");
-    expect(upcomingTimes(s)).toEqual(["2026-03-28T22:00:00.000Z", null]);
-    s.run("restore defaults; state profile.wakeTime 28800");
-    expect(upcomingTimes(s)).toEqual([null, "2026-03-29T08:00:00.000Z"]);
+    expect(profileTimes(s)).toEqual({ typical: [79200, 28800], upcoming: [null, null] });
+    s.run("state profile.sleepTime 17:00; state profile.wakeTime 06:00");
+    expect(profileTimes(s)).toEqual({ typical: [61200, 21600], upcoming: [null, null] });
+    s.step("state profile.wakeTime 28800");
+    expect(profileTimes(s)).toEqual({ typical: [61200, 28800], upcoming: [null, null] });
+  });
+
+  test("each scripted upcoming time can be set and cleared independently of typical hours", () => {
+    const s = new Session(prgOf("complications")).start();
+    s.run("state time 2026-03-28T21:00; state profile.upcomingSleepTime 00:00");
+    expect(profileTimes(s)).toEqual({ typical: [79200, 28800], upcoming: ["2026-03-29T00:00:00.000Z", null] });
+    s.run("state profile.upcomingWakeTime 21601; state profile.upcomingSleepTime none");
+    expect(profileTimes(s)).toEqual({ typical: [79200, 28800], upcoming: [null, "2026-03-29T06:00:01.000Z"] });
+    s.step("state profile.wakeTime 09:00");
+    expect(profileTimes(s)).toEqual({ typical: [79200, 32400], upcoming: [null, "2026-03-29T06:00:01.000Z"] });
+    s.step("state profile.upcomingWakeTime none");
+    expect(profileTimes(s).upcoming).toEqual([null, null]);
+  });
+
+  test("profile clocks reject times outside a local day", () => {
+    const s = new Session(prgOf("complications")).start();
+    expect(() => s.step("state profile.upcomingSleepTime 23:60")).toThrow("HH:MM");
+    expect(() => s.step("state profile.upcomingWakeTime 86400")).toThrow("seconds since midnight");
   });
 
   test("a relaunch checkpoint keeps one scheduled time, and older checkpoints always had both", () => {
     const s = new Session(prgOf("complications")).start();
-    s.run("state time 2026-03-28T21:00; state profile.sleepTime 22:15; relaunch");
+    s.run("state time 2026-03-28T21:00; state profile.sleepTime 22:30; state profile.wakeTime 07:00; state profile.upcomingSleepTime 22:15; relaunch");
     const cp = structuredClone(s.checkpoint());
-    s.step("state profile.wakeTime 06:30");
+    s.step("state profile.upcomingWakeTime 06:30");
     s.restore(cp);
-    expect(upcomingTimes(s)).toEqual(["2026-03-28T22:15:00.000Z", null]);
+    expect(profileTimes(s).upcoming).toEqual(["2026-03-28T22:15:00.000Z", null]);
     delete cp.carried!.watch.scheduledTimes;
     s.restore(cp);
-    expect(upcomingTimes(s)).toEqual(["2026-03-28T22:15:00.000Z", "2026-03-29T08:00:00.000Z"]);
+    expect(profileTimes(s).upcoming).toEqual(["2026-03-28T22:30:00.000Z", "2026-03-29T07:00:00.000Z"]);
   });
 
-  test("a profile's upcoming sleep and wake times are the next ones on the watch's own clock, over a clock change", () => {
+  test("scripted upcoming sleep and wake times follow the watch's local clock over a clock change", () => {
     const s = new Session(prgOf("complications")).start();
-    s.step("state profile.sleepTime 22:30");
-    s.step("state profile.wakeTime 07:00");
+    s.step("state profile.upcomingSleepTime 22:30");
+    s.step("state profile.upcomingWakeTime 07:00");
     s.step("state timezone Europe/London");
     s.step("state time 2026-03-28T21:00");
-    expect(upcomingTimes(s)).toEqual(["2026-03-28T22:30:00.000Z", "2026-03-29T06:00:00.000Z"]);
+    expect(profileTimes(s).upcoming).toEqual(["2026-03-28T22:30:00.000Z", "2026-03-29T06:00:00.000Z"]);
     s.step("state time 2026-03-28T23:00");
-    expect(upcomingTimes(s)).toEqual(["2026-03-29T21:30:00.000Z", "2026-03-29T06:00:00.000Z"]);
+    expect(profileTimes(s).upcoming).toEqual(["2026-03-29T21:30:00.000Z", "2026-03-29T06:00:00.000Z"]);
   });
 
   test("--state and the state step set the watch's state, and a subscribed complication hears of a change", () => {

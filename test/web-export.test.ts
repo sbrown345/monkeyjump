@@ -467,13 +467,24 @@ test("the Simulate panel offers what an app reads, and not its own fields of the
   expect(knobsFor(["System.getTimer"], new Set(["speed", "battery"]))).toEqual([]);
   expect(knobsFor(["Position.getInfo", "System.getSystemStats"], new Set(["speed", "battery"]))).toEqual(["battery", "speed"]);
   expect(knobsFor(["Complications.getComplication"], new Set())).toContain("weather.condition");
-  expect(knobsFor(["UserProfile.getProfile"], new Set(["upcomingSleepTime"]))).toEqual(["profile.sleepTime"]);
-  expect(knobsFor(["UserProfile.getProfile"], new Set(["upcomingWakeTime"]))).toEqual(["profile.wakeTime"]);
+  expect(knobsFor(["UserProfile.getProfile"], new Set(["upcomingSleepTime"]))).toEqual(["profile.upcomingSleepTime"]);
+  expect(knobsFor(["UserProfile.getProfile"], new Set(["wakeTime", "upcomingWakeTime"]))).toEqual(["profile.wakeTime", "profile.upcomingWakeTime"]);
+});
+
+test("setting a usual bedtime leaves the next bedtime empty until the user sets it", () => {
+  const { sim } = new Session(prgs.basic!);
+  turnKnob(sim, "profile.sleepTime", "17:00");
+  expect(readKnob(sim, "profile.upcomingSleepTime")).toBe("none");
+  turnKnob(sim, "profile.upcomingSleepTime", "00:00");
+  expect(readKnob(sim, "profile.upcomingSleepTime")).toBe("00:00");
+  expect(readKnob(sim, "profile.sleepTime")).toBe("17:00");
+  turnKnob(sim, "profile.upcomingSleepTime", "none");
+  expect(readKnob(sim, "profile.upcomingSleepTime")).toBe("none");
 });
 
 test("every value the panel sets reads back", () => {
   const { sim } = new Session(prgs.basic!, { logFile: false });
-  const texts: Record<string, string> = { timezone: "Europe/London", "profile.sleepTime": "23:15", "profile.wakeTime": "06:05", heartRateZones: "90, 110, 130, 150, 170, 185", "hourly.temperature": "12, 14, 11", "daily.highTemperature": "20, 21, 19, 18, 17", activityHistory: "running 5000 1800 2026-12-20T07:00:00, cycling - 3600 -", installedApps: "store-id://2c8f3d4e-5a6b-47c8-b9d0-e1f2a3b4c5d6", complications: "sleepscore 80, recoverytime 120" };
+  const texts: Record<string, string> = { timezone: "Europe/London", "profile.sleepTime": "23:15", "profile.wakeTime": "06:05", "profile.upcomingSleepTime": "22:45", "profile.upcomingWakeTime": "07:15", heartRateZones: "90, 110, 130, 150, 170, 185", "hourly.temperature": "12, 14, 11", "daily.highTemperature": "20, 21, 19, 18, 17", activityHistory: "running 5000 1800 2026-12-20T07:00:00, cycling - 3600 -", installedApps: "store-id://2c8f3d4e-5a6b-47c8-b9d0-e1f2a3b4c5d6", complications: "sleepscore 80, recoverytime 120" };
   const samples = { switch: ["true", "false"], choice: ["3"], time: ["2026-12-20T10:09:30"], place: ["51.50074, -0.12462"] };
   for (const [key, { control }] of Object.entries(KNOBS)) {
     for (const value of control.kind === "range" ? [String(control.min), String(control.max)] : control.kind === "text" ? [texts[key] ?? "31, 12, 5"] : samples[control.kind]) {
