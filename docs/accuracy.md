@@ -219,6 +219,15 @@ What it found and fixed, each confirmed in Garmin's simulator (SDK 9.3):
 
 When `==` is false for two Strings with the same text, the simulator warns that `.equals()` was probably meant.
 
+## App size and the store
+
+Newer watches give all apps from the Connect IQ store one fixed space, `maxPrgFilespace` in Garmin's device file: 64 MB on a fenix 9 Pro. What counts is the unpacked PRG, not the compressed `.iq` you upload.
+
+- **`mj build`, `mj lint`, `mj check` and `mj device push`** report `store-size`: a warning when the build takes more than half of that space (32 MB on a fenix 9 Pro), and a stronger one when it is over it. Older watches list no size, so mj doesn't check them.
+- **`mj device push` and `mj device installed`** add `storeSpace` when the apps on the watch total more than that. Copies over USB can go past the limit, and the store then has no room left.
+
+On a fenix 9 Pro with firmware 8.26 and 210 MB copied on, the phone showed 0 MB available and store installs stayed queued. With all but two small apps deleted it showed 60 MB. That the store refuses a single app over 64 MB follows from the device file and hasn't been tried.
+
 ## Measuring the real watch: `mj probe`
 
 The probe is a Connect IQ app generated from `src/probe/suites.ts`. It measures the watch and writes the results into `profiles/fenix9pro51mm.json`, which the simulator loads.

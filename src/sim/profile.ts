@@ -258,6 +258,7 @@ export interface Profile {
   graphicsPool: number;
   sdkGraphicsPool: number;
   storageCapacity: number;
+  storeSpaceBytes: number | null;
   ciqVersion: string; // API level the firmware supports
   firmware: string; // e.g. "6.48"
   fonts: FontEntry[]; // index = Graphics.FONT_* value
@@ -669,6 +670,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     graphicsPool,
     sdkGraphicsPool: sim.graphicsResourcePoolSize ?? 0,
     storageCapacity: sim.appStorageCapacity ?? 0,
+    storeSpaceBytes: compiler.maxPrgFilespace ?? null,
     ciqVersion,
     partNumber: part?.number ?? "",
     firmware: `${Math.floor(fw / 100)}.${String(fw % 100).padStart(2, "0")}`,

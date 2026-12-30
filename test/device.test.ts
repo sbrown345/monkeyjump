@@ -6,7 +6,7 @@ import { gvfsRun, gvfsStorage } from "../src/device/gvfs.ts";
 import { connectedWatch, firmwareNotice, readGarminDevice, recordFirmware, seenFirmware } from "../src/device/firmware.ts";
 import { readInstalledApps } from "../src/device/installed.ts";
 import { appCrashes, crashAdvice, installNotes, installState, runTool, signerClash, withPush } from "../src/device/mtp.ts";
-import { DEFAULT_DEVICE } from "../src/sim/profile.ts";
+import { DEFAULT_DEVICE, loadProfile } from "../src/sim/profile.ts";
 
 const made: string[] = [];
 afterEach(() => {
@@ -274,6 +274,17 @@ test("push warns about the combined size of installed apps and a new PRG, counti
   const larger = [...apps, { label: "Third", prg: "THIRD.PRG", appId: "9876", bytes: 5 * mb }];
   expect(installNotes(app, "GAME.PRG", 6 * mb, larger).warning).toBeUndefined();
   expect(installNotes(app, "GAME.PRG", 9 * mb, null).warning).toContain("9.0 MB");
+});
+
+test("push says when the apps on the watch leave the Connect IQ store no room", () => {
+  const mb = 2 ** 20, watch = { ...loadProfile(), storeSpaceBytes: 64 * mb }, app = { label: "Game", appId: "8715cad4835907b6db32040d213cf3f5", signer: null };
+  const apps = readInstalledApps(outBin([{ id: "1234", label: "Other", prg: "Other", bytes: 50 * mb }]));
+  expect(installNotes(app, "GAME.PRG", 14 * mb, apps, [], watch).storeSpace).toBeUndefined();
+  const note = installNotes(app, "GAME.PRG", 20 * mb, apps, [], watch).storeSpace;
+  expect(note).toContain("70.0 MB");
+  expect(note).toContain("64.0 MB");
+  expect(note).toContain("queued");
+  expect(installNotes(app, "GAME.PRG", 20 * mb, apps, [], { ...watch, storeSpaceBytes: null }).storeSpace).toBeUndefined();
 });
 
 const crashEntry = (time: string, app: string, stack: string) => `---

@@ -17,10 +17,11 @@ import { z } from "zod";
 import { appDir, chooseDevice, staleSource } from "../app/project.ts";
 import { describeSource } from "../app/source-state.ts";
 import { findingLine, lintReport } from "../lint/lint.ts";
+import { fullStoreSpaceNote } from "../lint/store-size.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
 import { isReleaseBuild, parsePrg, signerOf } from "../prg/reader.ts";
 import { stringResource } from "../sim/resources.ts";
-import { deviceInstalled, loadProfile, timingsFrom, WATCH_LOG_FILE_KB } from "../sim/profile.ts";
+import { deviceInstalled, loadProfile, timingsFrom, WATCH_LOG_FILE_KB, type Profile } from "../sim/profile.ts";
 import { connectedWatch, firmwareNotice, recordFirmware, type ConnectedWatch } from "./firmware.ts";
 import { gvfsStorage, linuxUsbHasGarmin } from "./gvfs.ts";
 import { readInstalledApps, type WatchApp } from "./installed.ts";
@@ -146,6 +147,11 @@ function noteWatch(): ConnectedWatch | null {
   return connected;
 }
 
+function watchProfile(): Profile | null {
+  const watch = noteWatch();
+  return watch && deviceInstalled(watch.device) ? loadProfile(watch.device) : null;
+}
+
 const SAYS_WATCH = new Set(["wait", "push", "installed", "logs", "crashes"]);
 
 export async function deviceRun(args: string[]): Promise<any> {
@@ -199,7 +205,7 @@ async function runCommand(args: string[]) {
       const others = waiting.filter((w) => w.prg !== name);
       return {
         pushed, ...r, ...built, label: app.label, bytes,
-        ...installNotes(app, name, bytes, installed, others.map((o) => ({ prg: o.prg, bytes: o.bytes, appId: o.push?.appId ?? null }))),
+        ...installNotes(app, name, bytes, installed, others.map((o) => ({ prg: o.prg, bytes: o.bytes, appId: o.push?.appId ?? null })), watchProfile()),
         alsoWaiting: others.length ? others.map((o) => (o.push ? describePush(o.push) : o.prg)) : undefined,
       };
     }
@@ -375,12 +381,13 @@ function recordPush(p: Push) {
   }
 }
 
-export function installNotes(app: AppIdentity, prg: string, bytes: number, installed: WatchApp[] | null, waiting: { prg: string; bytes: number; appId: string | null }[] = []) {
+export function installNotes(app: AppIdentity, prg: string, bytes: number, installed: WatchApp[] | null, waiting: { prg: string; bytes: number; appId: string | null }[] = [], watch: Profile | null = null) {
   const { label, appId } = app;
   const growthOf = (p: { prg: string; bytes: number; appId: string | null }) => p.bytes - (installed?.find((a) => p.appId ? a.appId === p.appId : a.prg === p.prg)?.bytes ?? 0);
   const growth = growthOf({ prg, bytes, appId }), waitingGrowth = waiting.reduce((sum, w) => sum + growthOf(w), 0);
   const installedBytes = installed?.reduce((sum, a) => sum + a.bytes, 0);
-  const totalMb = installedBytes === undefined ? undefined : (installedBytes + growth + waitingGrowth) / 2 ** 20;
+  const total = installedBytes === undefined ? undefined : installedBytes + growth + waitingGrowth;
+  const totalMb = total === undefined ? undefined : total / 2 ** 20;
   let size: string | undefined;
   if (growth > 0 && totalMb !== undefined && totalMb > LARGEST_OBSERVED_INSTALL_MB) {
     size = `Installed apps${waiting.length ? ", the ones waiting" : ""} plus this build would total ${totalMb.toFixed(1)} MB. The largest total observed on the fenix 9 Pro was ${LARGEST_OBSERVED_INSTALL_MB} MB. The actual limit is unknown.`;
@@ -391,6 +398,7 @@ export function installNotes(app: AppIdentity, prg: string, bytes: number, insta
   return {
     next: `Copied, not installed yet. Unplug: the watch checks apps, installs the PRG and removes it from GARMIN/Apps (normal). Then ${look}. Next plug-in, \`mj device installed\` says whether the watch installed it.`,
     warning: size && `${size} The watch silently drops apps that do not fit. Check \`mj device installed\` after reconnecting.`,
+    storeSpace: total !== undefined && watch ? fullStoreSpaceNote(total, watch) : undefined,
   };
 }
 
@@ -447,11 +455,13 @@ function installedReport() {
     return { label: p.label ?? onWatch?.find((a) => a.appId === p.appId)?.label ?? null, prg: p.prg, build: p.build, source: p.source, mb: mb(p.bytes), pushed: p.at, state, loggedSince };
   });
   if (!onWatch) return { ok: true, pushed };
+  const total = onWatch.reduce((t, a) => t + a.bytes, 0), watch = watchProfile();
   return {
     ok: true,
     pushed,
     onWatch: onWatch.map((a) => ({ label: a.label, prg: a.prg, mb: mb(a.bytes) })),
-    onWatchMb: mb(onWatch.reduce((t, a) => t + a.bytes, 0)),
+    onWatchMb: mb(total),
+    storeSpace: watch ? fullStoreSpaceNote(total, watch) : undefined,
   };
 }
 

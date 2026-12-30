@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-30
 
+- **mj warns when an app is too big for Garmin's store.** `mj build`, `mj lint`, `mj check` and `mj device push` compare the build with the space the watch keeps for store apps, 64 MB on a fenix 9 Pro, and warn above half of it. `mj device push` and `mj device installed` also say when the apps already on the watch fill it. [App size and the store](docs/accuracy.md#app-size-and-the-store)
 - **Update:** The usual sleep and wake times now default to 22:00 and 08:00, and both upcoming times start as `null`. If your script needs upcoming times, [set `profile.upcomingSleepTime` and `profile.upcomingWakeTime` separately](docs/scripting.md#watch-state).
 - **A held button opens the watch's shortcut, as on the fenix 9 Pro.** In a script, `hold start 1s` now covers the app after 0.6 s, warns, and names what opens: START voice commands, BACK recent apps, DOWN music, LIGHT the controls. The app never hears the button come up, so a game that holds START to walk keeps walking unless it lets go in `onHide`. On watches without a list, and when you play in a browser, mj mostly only warns. [Steps](docs/scripting.md)
 - **mj warns when the edge of the screen cuts off text.** `mj run`, `mj check` and `mj verify` name the text and its line when part of it stays off a round or square screen for a second. [Drawing traps](skills/monkeyjump/traps.md#drawing)

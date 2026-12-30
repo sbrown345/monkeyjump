@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { buildAsync, type Diag } from "./build/build.ts";
 import { findingLine, lintRelease, lintReport } from "./lint/lint.ts";
+import { lintStoreSize } from "./lint/store-size.ts";
 import { checkPerfBaseline, perfBaseline } from "./lint/perf-baseline.ts";
 import { enrichPrg } from "./prg/debugxml.ts";
 import { disasm } from "./prg/disasm.ts";
@@ -461,12 +462,12 @@ async function main() {
         jungle: typeof flags.jungle === "string" ? resolve(flags.jungle) : undefined,
         out: typeof flags.out === "string" ? resolve(flags.out) : undefined,
       });
-      const findings = r.ok && flags.release ? lintRelease(loadPrgFor(r.prg, device).prg) : [];
+      const findings = r.ok ? [...lintStoreSize(statSync(r.prg).size, loadProfile(device)), ...(flags.release ? lintRelease(loadPrgFor(r.prg, device).prg) : [])] : [];
       if (json) console.log(JSON.stringify({ ...r, raw: undefined, findings, ...(!r.ok && failure("BUILD_FAILED", r.errors[0]?.message ?? "Compilation failed", "Check errors or run mj doctor")) }, null, 2));
       else {
         for (const e of r.errors) console.log(errorLine(e));
         for (const w of r.warnings.slice(0, 20)) console.log(`warn  ${w.file}:${w.line}: ${w.message}`);
-        for (const f of findings) console.log(`${f.severity.padEnd(5)} ${f.rule} ${f.at}  ${f.message}`);
+        for (const f of findings) console.log(findingLine(f));
         console.log(r.ok ? `built ${r.prg} in ${r.ms} ms${r.warm ? " (warm)" : ""}` : `build failed (${r.ms} ms)`);
         if (!r.ok && !r.errors.length) console.log(r.raw);
       }

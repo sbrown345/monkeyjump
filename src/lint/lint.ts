@@ -12,6 +12,7 @@ import { lintHidden } from "./hidden.ts";
 import { lintPerformance, type PerfFinding } from "./perf.ts";
 import { lintReleasePrintln, lintUpdateCalls } from "./reach.ts";
 import { lintStack } from "./stack.ts";
+import { lintStoreSize } from "./store-size.ts";
 import { lintWeb, type Instr } from "./web.ts";
 
 export interface Finding {
@@ -176,6 +177,7 @@ export function lintReport(prg: Prg, opts: LintOptions): { findings: Finding[]; 
   if (usesModule("BluetoothLowEnergy")) {
     out.push({ severity: "info", rule: "simulator", message: "The app uses Toybox.BluetoothLowEnergy: pass --ble <spec.json> to simulate a peripheral in mj, or test radio behaviour on the watch." });
   }
+  out.push(...lintStoreSize(prg.bytes.length, profile));
   const functions = analyzeBytecode(prg);
   out.push(...lintHidden(prg, api, functions, where));
   out.push(...lintArity(functions, api, where), ...lintUpdateCalls(functions, profile, where));
