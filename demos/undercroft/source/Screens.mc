@@ -128,7 +128,7 @@ class Screens {
             // Only one at a time: this is where the game holds the most graphics memory.
             picture = null;
             mNear = null;
-            picture = WatchUi.loadResource($.nears()[step]) as WatchUi.BitmapResource;
+            picture = decoded($.nears()[step]);
             mNear = picture;
             mNearIs = step;
         }
@@ -144,7 +144,7 @@ class Screens {
     function climbing(dc as Graphics.Dc, floor as Number, part as Float) as Void {
         var ids = $.climbs(floor);
         var at = part * ids.size();
-        var picture = WatchUi.loadResource(ids[at.toNumber()]) as WatchUi.BitmapResource;
+        var picture = decoded(ids[at.toNumber()]);
         var grow = (1 + CLIMB_GROWS * (at - at.toNumber())) * mWidth / picture.getWidth();
         mMatrix.setMatrix([grow, 0.0, (mWidth - grow * picture.getWidth()) / 2, 0.0, grow, (mHeight - grow * picture.getHeight()) / 2]);
         mLook[:tintColor] = 0xFFFFFF;

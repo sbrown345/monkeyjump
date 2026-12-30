@@ -52,7 +52,7 @@ class Things {
 
     function load(i as Number) as Void {
         if (i < KIND_SIZES.size()) {
-            var sheet = WatchUi.loadResource(kindIds()[i]) as WatchUi.BitmapResource;
+            var sheet = decoded(kindIds()[i]);
             var size = KIND_SIZES[i];
             var made = [] as Array<Picture>;
             for (var k = 0; k < SIDES; k++) {
@@ -65,7 +65,7 @@ class Things {
         }
         var ids = [Rez.Drawables.span_lit, Rez.Drawables.span_dark];
         for (var k = 0; k < 2; k++) {
-            var from = WatchUi.loadResource(ids[k]) as WatchUi.BitmapResource;
+            var from = decoded(ids[k]);
             var one = blank(from.getWidth(), from.getHeight());
             one.getDc().drawBitmap(0, 0, from);
             mSpans.add(one);
@@ -81,7 +81,7 @@ class Things {
             }
             mSpans.add(four);
         }
-        var ring = WatchUi.loadResource(Rez.Drawables.gate) as WatchUi.BitmapResource;
+        var ring = decoded(Rez.Drawables.gate);
         var gate = Graphics.createBufferedBitmap({:width => ring.getWidth(), :height => ring.getHeight(), :alphaBlending => Graphics.ALPHA_BLENDING_FULL}).get() as Picture;
         gate.getDc().drawBitmap(0, 0, ring);
         mGate = gate;

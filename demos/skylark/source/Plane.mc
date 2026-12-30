@@ -161,7 +161,7 @@ class Plane {
         for (var i = 0; i < KEPT; i++) {
             if (mHeld[i] == k) { return mPictures[i] as WatchUi.BitmapResource; }
         }
-        var got = WatchUi.loadResource(mIds[k]) as WatchUi.BitmapResource;
+        var got = decoded(mIds[k]);
         mPictures[mNext] = got;
         mHeld[mNext] = k;
         mNext = (mNext + 1) % KEPT;

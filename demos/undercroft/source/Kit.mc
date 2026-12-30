@@ -11,6 +11,11 @@ const HALF_SLANT = 5;
 const HALF_WIDE = 64;
 const WALL_KINDS = PARTS + 1;
 
+// Decoded before it returns: a full pool throws here, where it can be caught. Later, in a draw, it would end the app.
+function decoded(id as ResourceId) as WatchUi.BitmapResource {
+    return (WatchUi.loadResource(id) as Graphics.BitmapReference).get() as WatchUi.BitmapResource;
+}
+
 // Every picture, in buffers, which the watch draws several times faster than resources. The walls, the ground, the
 // stairs and what stands about are one floor's, and make room for the next floor's.
 class Kit {
@@ -140,7 +145,7 @@ class Kit {
     }
 
     private function cut(into as Array<Graphics.BufferedBitmap>, id as ResourceId, wide as Number, tall as Number) as Void {
-        var sheet = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var sheet = decoded(id);
         var made = [] as Array<Graphics.BufferedBitmap>;
         for (var k = 0; k < SHEET_SLANTS; k++) {
             var picture = Graphics.createBufferedBitmap({:width => wide, :height => tall, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Graphics.BufferedBitmap;
@@ -151,7 +156,7 @@ class Kit {
     }
 
     private function whole(id as ResourceId, blending as Graphics.AlphaBlending) as Graphics.BufferedBitmap {
-        var picture = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var picture = decoded(id);
         var out = Graphics.createBufferedBitmap({:width => picture.getWidth(), :height => picture.getHeight(), :alphaBlending => blending}).get() as Graphics.BufferedBitmap;
         out.getDc().drawBitmap(0, 0, picture);
         return out;

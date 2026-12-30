@@ -43,6 +43,10 @@ class Hud {
         dc.fillRectangle(mWidth * 0.25, mHeight * 0.58, mWidth * 0.5 * part, 8);
     }
 
+    function waiting(dc as Graphics.Dc) as Void {
+        text(dc, 0.5, 0.66, Graphics.FONT_XTINY, "WAITING FOR MEMORY", PALE);
+    }
+
     // Makes the pictures that would hold up the flight the first time they show.
     function prepare(dc as Graphics.Dc) as Void {
         if (mGlyphs.size() > 0) { return; }

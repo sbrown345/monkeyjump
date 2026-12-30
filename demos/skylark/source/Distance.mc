@@ -70,10 +70,10 @@ class Distance {
 
     function initialize(land as Land, width as Number) {
         mLand = land;
-        var from = WatchUi.loadResource(Rez.Drawables.sky) as WatchUi.BitmapResource;
+        var from = decoded(Rez.Drawables.sky);
         mSky = blank(from.getWidth(), from.getHeight());
         mSky.getDc().drawBitmap(0, 0, from);
-        from = WatchUi.loadResource(Rez.Drawables.veil) as WatchUi.BitmapResource;
+        from = decoded(Rez.Drawables.veil);
         mHaze = Graphics.createBufferedBitmap({:width => from.getWidth(), :height => from.getHeight(), :alphaBlending => Graphics.ALPHA_BLENDING_FULL}).get() as Picture;
         mHaze.getDc().drawBitmap(0, 0, from);
         mHalf = width / 2.0;

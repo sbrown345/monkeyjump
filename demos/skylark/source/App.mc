@@ -237,6 +237,7 @@ class SkylarkView extends WatchUi.View {
         var l = land;
         if (l == null || System.getTimer() < mRetryAt) {
             hud.loading(dc, 0.0);
+            if (mRetryAt > 0) { hud.waiting(dc); }
             if (l == null) { land = new Land(); }
             return;
         }
@@ -247,6 +248,7 @@ class SkylarkView extends WatchUi.View {
         }
         var all = l.steps() + things.steps();
         hud.loading(dc, mNext == null ? l.done.toFloat() / all : 1.0);
+        if (mRetryAt > 0) { hud.waiting(dc); }
         if (sound == null) { sound = new Sound(); }
         (sound as Sound).idle();
         if (l.done < l.steps()) {
@@ -276,6 +278,7 @@ class SkylarkView extends WatchUi.View {
         if (!next.settle(x, y, h, heading)) { return; }
         mNext = null;
         scene = next;
+        mRetryAt = 0;
         mSnap = true;
         mLast = System.getTimer();
         ready = true;

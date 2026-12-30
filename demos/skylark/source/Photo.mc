@@ -10,6 +10,11 @@ const TILE = 128;
 const TILES_WIDE = 4;
 const BLURRED = 1000;
 
+// Decoded before it returns: a full pool throws here, where it can be caught. Later, in a draw, it would end the app.
+function decoded(id as ResourceId) as WatchUi.BitmapResource {
+    return (WatchUi.loadResource(id) as Graphics.BitmapReference).get() as WatchUi.BitmapResource;
+}
+
 function blank(wide as Number, tall as Number) as Picture {
     return Graphics.createBufferedBitmap({:width => wide, :height => tall, :alphaBlending => Graphics.ALPHA_BLENDING_PARTIAL}).get() as Picture;
 }
@@ -78,7 +83,7 @@ class Photo {
         if (best < 0 || !may) { return false; }
         var i = best % across % TILES_WIDE;
         var j = best / across % TILES_WIDE;
-        picture.getDc().drawBitmap(i * TILE, j * TILE, WatchUi.loadResource(mIds[best]) as WatchUi.BitmapResource);
+        picture.getDc().drawBitmap(i * TILE, j * TILE, decoded(mIds[best]));
         had[j * TILES_WIDE + i] = best;
         loads++;
         mMissing--;

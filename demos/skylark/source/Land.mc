@@ -60,7 +60,7 @@ class Land {
     }
 
     private function cut(row as Number) as Void {
-        var sheet = WatchUi.loadResource(mSheets[row]) as WatchUi.BitmapResource;
+        var sheet = decoded(mSheets[row]);
         for (var i = 0; i < FAR_ACROSS; i++) {
             var made = blank(FAR_PX, FAR_PX);
             made.getDc().drawBitmap(-i * FAR_PX, 0, sheet);

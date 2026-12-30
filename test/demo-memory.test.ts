@@ -7,7 +7,7 @@ const mj = (app: SharedApp, args: string[]) => {
   return { exit: run.exitCode, said: `${run.stdout}${run.stderr}` };
 };
 
-for (const app of ["demos/floodlit", "demos/sunflower"] as const) {
+for (const app of ["demos/floodlit", "demos/skylark", "demos/sunflower"] as const) {
   test(`${app} waits instead of crashing when other apps leave it 1 to 5 MB of graphics memory`, () => {
     for (const pool of ["1M", "2M", "5M"]) {
       const { exit, said } = mj(app, ["--boost", `pool=${pool}`, "wait 12s"]);
