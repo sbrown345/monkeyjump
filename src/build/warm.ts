@@ -86,24 +86,26 @@ export function socketPath(sdk: string): string {
   return join(dirs.find((dir) => join(dir, name).length <= MAX_SOCKET_PATH && isUsableDir(dir)) ?? shared, name);
 }
 
-/** Ask the daemon to run monkeyc with these (absolute-path) arguments. null = no daemon / failed; build cold instead. */
-export async function monkeycWarm(sdk: string, args: string[], queueTimeoutMs = QUEUE_TIMEOUT_MS): Promise<{ status: number; out: string } | null> {
+type WarmAnswer = { status: number; out: string } | "died" | null;
+
+/** Ask the daemon to run monkeyc with these (absolute-path) arguments. null = it never started this build. "died" = it stopped partway, and may have left damaged files. */
+export async function monkeycWarm(sdk: string, args: string[], queueTimeoutMs = QUEUE_TIMEOUT_MS): Promise<WarmAnswer> {
   if (!warmEnabled() || args.some((a) => a.includes("\0"))) return null;
   const sock = socketPath(sdk);
   if (sock.length > MAX_SOCKET_PATH) return null;
   if (!ensurePrivateDir(dirname(sock))) return null;
   const r = existsSync(sock) ? await request(sock, args, queueTimeoutMs) : null;
-  if (r === null) startDaemon(sdk, sock);
+  if (r === null || r === "died") startDaemon(sdk, sock);
   return r;
 }
 
-function request(sock: string, args: string[], queueTimeoutMs: number): Promise<{ status: number; out: string } | null> {
+function request(sock: string, args: string[], queueTimeoutMs: number): Promise<WarmAnswer> {
   const payload = Buffer.from(args.map((a) => `${a}\0`).join("") + "\0", "utf8");
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
     let gaveUp = false, close = () => {};
     const queued = setTimeout(() => { gaveUp = true; close(); resolve(null); }, queueTimeoutMs);
-    const finish = (v: { status: number; out: string } | null) => {
+    const finish = (v: WarmAnswer) => {
       clearTimeout(queued);
       resolve(v);
     };
@@ -126,9 +128,9 @@ function request(sock: string, args: string[], queueTimeoutMs: number): Promise<
         close() {
           const all = Buffer.concat(chunks);
           const m = /\0(-?\d+)\n$/.exec(all.toString("utf8", 1));
-          finish(all[0] === YOUR_TURN && m ? { status: Number(m[1]), out: all.toString("utf8", 1).slice(0, m.index) } : null);
+          finish(all[0] !== YOUR_TURN ? null : m ? { status: Number(m[1]), out: all.toString("utf8", 1).slice(0, m.index) } : "died");
         },
-        error() { finish(null); },
+        error() { finish(chunks.length ? "died" : null); },
         connectError() { finish(null); },
       },
     }).catch(() => finish(null));

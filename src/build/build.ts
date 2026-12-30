@@ -298,7 +298,8 @@ export async function buildAsync(dir: string, o: BuildOptions & { cold?: boolean
     stopWarning = warnWhileSlow(p);
     if (!o.cold) {
       const w = await monkeycWarm(sdkPath(), p.args);
-      if (w) return result(p, w.status, w.out, t0, true, folder);
+      if (w === "died") rmSync(packedResources(p.out), { recursive: true, force: true });
+      else if (w && !(w.status !== 0 && ranOutOfMemory(w.out))) return result(p, w.status, w.out, t0, true, folder);
     }
     const before = packedCount(p);
     let r = await coldAsync(p, o.javaHeap);

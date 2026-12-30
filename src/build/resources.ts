@@ -155,7 +155,7 @@ function copyExactly(resource: Resource, to: string) {
 
 function store(files: string, resource: Resource & { stored: string }) {
   const path = join(files, resource.stored);
-  if (existsSync(path)) return;
+  if (existsSync(path) && sha256(readFileSync(path)) === resource.sha) return;
   const tmp = `${path}-${crypto.randomUUID()}`;
   try {
     copyExactly(resource, tmp);
@@ -169,6 +169,7 @@ function snapshot(root: string, entry: string, resources: Resource[], inputs: In
   for (const r of resources) if (r.stored) store(files, { ...r, stored: r.stored });
   if (existsSync(entry)) {
     for (const r of resources) {
+      if (r.stored) continue;
       if (sha256(readFileSync(join(entry, r.folder, r.name))) !== r.sha) throw new Error(`the copy of ${r.folder}/${r.name} is damaged. Delete ${root}`);
     }
     utimesSync(entry, new Date(), new Date());

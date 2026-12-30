@@ -201,6 +201,23 @@ test.skipIf(!sdk)("a picture saved while a build sets up never reaches another b
   expect(readFileSync(join(cache, "resources-v3", entries()[0]!, "resources/pictures/7.png"))).toEqual(readFileSync(icon));
 });
 
+test.skipIf(!sdk)("a stored picture that was damaged is put right, for the same pictures and for changed ones", () => {
+  cache = join(tmp, "damaged");
+  process.env.MJ_RESOURCE_CACHE = cache;
+  const dir = app("damaged-app"), share = () => shareResources(join(dir, "monkey.jungle"), DEFAULT_DEVICE, out(dir))!.cleanup();
+  const stored = (entry: string) => join(cache, "resources-v3", entry, "resources/pictures/3.png");
+  share();
+  const [first] = entries();
+  writeFileSync(stored(first!), "damaged");
+  share();
+  expect(readFileSync(stored(first!))).toEqual(readFileSync(icon));
+  writeFileSync(stored(first!), "damaged");
+  cpSync(four, join(dir, "resources/pictures/7.png"));
+  share();
+  expect(entries()).toHaveLength(2);
+  for (const entry of entries()) expect(readFileSync(stored(entry))).toEqual(readFileSync(icon));
+});
+
 test.skipIf(!sdk)("only an app with many pictures is told why it isn't shared", () => {
   process.env.MJ_RESOURCE_CACHE = join(tmp, "told");
   const big = app("told-big"), small = app("told-small");

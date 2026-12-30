@@ -2,10 +2,11 @@
 // including after switching projects and after a compile error.
 
 import { expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { buildAsync, buildCold } from "../src/build/build.ts";
+import { packedResources } from "../src/build/folder.ts";
 import { bigFunctions, findBigFunctions, slowBuildWarning } from "../src/build/slow.ts";
 import { monkeycWarm, socketPath } from "../src/build/warm.ts";
 import { ensureDevKey } from "../src/build/keys.ts";
@@ -100,7 +101,7 @@ console.log(JSON.stringify([cold, warm].map((b) => ({ ok: b.ok, warm: b.warm, er
   }
 });
 
-test.skipIf(!sdk)("a build too big for the warm compiler's memory goes to a cold one, not back as a failure", async () => {
+test.skipIf(!sdk)("the warm compiler says when it ran out of memory, and builds the next app", async () => {
   const tmp = mkdtempSync(join(tmpdir(), "mj-warm-oom-")), noSdk = join(tmp, "no-sdk"), sock = socketPath(noSdk);
   mkdirSync(dirname(sock), { recursive: true, mode: 0o700 });
   const smallHeap = "-Xmx80m";
@@ -110,15 +111,52 @@ test.skipIf(!sdk)("a build too big for the warm compiler's memory goes to a cold
   try {
     while (!log.includes("daemon ready") && daemon.exitCode === null) await Bun.sleep(50);
     const args = ["-f", join(root, "fixtures/hazards/monkey.jungle"), "-d", DEFAULT_DEVICE, "-o", join(tmp, "H.prg"), "-y", ensureDevKey()];
-    expect(await monkeycWarm(noSdk, args)).toBe(null);
-    expect((await monkeycWarm(noSdk, ["-v"]))?.status).toBe(0);
+    expect(await monkeycWarm(noSdk, args)).toMatchObject({ out: expect.stringContaining("java.lang.OutOfMemoryError") });
+    expect(await monkeycWarm(noSdk, ["-v"])).toMatchObject({ status: 0 });
     daemon.kill();
     await logged;
-    expect(log).toContain("compiler ran out of memory");
   } finally {
     daemon.kill();
     rmSync(sock, { force: true });
     rmSync(`${sock}.lock`, { force: true });
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test.skipIf(!sdk)("a warm compiler that dies partway leaves no damaged picture in the app, and one that runs out of memory keeps its pictures", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "mjd-")), app = join(tmp, "app"), bin = join(tmp, "bin"), out = join(tmp, "out/B.prg"), packed = packedResources(out);
+  cpSync(join(root, "fixtures/basic"), app, { recursive: true, filter: (p) => !p.includes("/bin") });
+  mkdirSync(bin);
+  mkdirSync(join(tmp, "run"), { mode: 0o700 });
+  writeFileSync(join(bin, "java"), `#!/bin/sh\ncase "$*" in *MonkeycDaemon.java*) exit 1;; esac\nexec "${Bun.which("java")}" "$@"\n`, { mode: 0o755 });
+  const { PATH, XDG_RUNTIME_DIR } = process.env;
+  let server: { stop(force: boolean): void } | undefined;
+  try {
+    Object.assign(process.env, { PATH: `${bin}:${PATH}`, XDG_RUNTIME_DIR: join(tmp, "run") });
+    expect(buildCold(app, { out }).ok).toBe(true);
+    const whole = readFileSync(out), pictures = readdirSync(packed).filter((name) => name.startsWith("i"));
+    expect(pictures.length).toBeGreaterThan(0);
+    const asPacked = () => pictures.map((name) => statSync(join(packed, name)).mtimeMs), before = asPacked();
+    let died = false, outOfMemory = true;
+    server = Bun.listen({ unix: socketPath(sdk!), socket: { data(s, d) {
+      if (d.length > 1) { s.write("\x01"); return; }
+      if (outOfMemory) s.write("java.lang.OutOfMemoryError: Java heap space\0" + "1\n");
+      else for (const name of pictures) truncateSync(join(packed, name), 1);
+      died = !outOfMemory;
+      s.end();
+    } } });
+    expect(await buildAsync(app, { out })).toMatchObject({ ok: true, warm: false });
+    expect(asPacked()).toEqual(before);
+    outOfMemory = false;
+    const r = await buildAsync(app, { out });
+    expect(died).toBe(true);
+    expect(r).toMatchObject({ ok: true, warm: false });
+    expect(readFileSync(out).equals(whole)).toBe(true);
+  } finally {
+    server?.stop(true);
+    process.env.PATH = PATH;
+    if (XDG_RUNTIME_DIR === undefined) delete process.env.XDG_RUNTIME_DIR;
+    else process.env.XDG_RUNTIME_DIR = XDG_RUNTIME_DIR;
     rmSync(tmp, { recursive: true, force: true });
   }
 });
