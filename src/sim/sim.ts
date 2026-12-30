@@ -19,6 +19,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { apiDeclaration, apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
 import { unzlibSync, zlibSync } from "fflate";
 import { Canvas, roundSpans } from "../gfx/canvas.ts";
+import { CutTexts } from "./cut-text.ts";
 import { apisLackingOn } from "../api/deviceapi.ts";
 import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type EntryPoint, type Prg } from "../prg/reader.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
@@ -1566,6 +1567,7 @@ export class Simulator implements SimHost {
     if (!v) return;
     this.shown = null;
     this.debug?.view("hide", v);
+    this.cutTexts.hidden();
     this.callback("onHide", () => this.invoke(v, "onHide", []));
   }
 
@@ -1715,6 +1717,11 @@ export class Simulator implements SimHost {
     if (this.app && !this.exited && !this.crash) this.callback("onSettingsChanged", () => this.invoke(this.app!, "onSettingsChanged", []));
   }
 
+  readonly cutTexts = new CutTexts();
+  private warnCutTexts() {
+    for (const text of this.cutTexts.stuck(this.clock)) this.warn("screen", text);
+  }
+
   // The screen keeps nothing between updates on this device (profile screenKept): what onUpdate didn't draw shows black.
   private blackenUndrawn() {
     const { w, h, px } = this.screen;
@@ -1803,6 +1810,8 @@ export class Simulator implements SimHost {
     if (this.pacer) this.clock = this.pacer.start(this.clock);
     const t0 = this.clock;
     const h0 = this.vm.opHist.slice();
+    this.warnCutTexts();
+    this.cutTexts.frameStarts();
     this.moveAnimations();
     this.screenDc.reset();
     this.gpu.begin(this.cost("Gpu.frameStart"));
@@ -1827,6 +1836,7 @@ export class Simulator implements SimHost {
       this.frameImages.clear();
       this.frameImageBytes = 0;
     }
+    this.cutTexts.frameEnds();
     if (!firmwareView) compositeLayers(this, top.view);
     this.overdraw?.finish(this.screen);
     if (wiped && !this.screen.fullyDrawn) this.blackenUndrawn();
@@ -1950,6 +1960,7 @@ export class Simulator implements SimHost {
       if (!next || next.at > untilUs) {
         this.pace(untilUs);
         this.clock = Math.max(this.clock, untilUs);
+        this.warnCutTexts();
         break;
       }
       this.pace(next.at);

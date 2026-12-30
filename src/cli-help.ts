@@ -414,8 +414,15 @@ the device logs command. Profile the same .prg here, drawing the same screens.`,
   },
   "device push": {
     group: "Watch", summary: "Lint and install a PRG",
-    usage: "mj device push <app.prg> [--new-signer]",
-    details: `Ask the watch owner before changing files on the watch.`,
+    usage: "mj device push <app.prg> [--new-signer] [--replace]",
+    details: `Ask the watch owner before changing files on the watch.
+
+Says whether it is the debug or the release build, which commit it is from, and
+what else is waiting to install.
+
+  --replace     push even if it takes the place of a release build that was pushed,
+                or of another app still waiting to install under the same file name
+  --new-signer  push a build signed with another key: the app loses its saved data`,
     related: ["device"],
   },
   "device installed": {

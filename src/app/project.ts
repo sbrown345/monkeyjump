@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { DEFAULT_DEVICE } from "../sim/profile.ts";
 
@@ -38,6 +38,21 @@ export function appDir(target: string): string | null {
     dir = parent;
   }
   return null;
+}
+
+export function staleSource(target: string, prgPath: string): string | null {
+  const dir = resolve(target);
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
+  const built = statSync(prgPath).mtimeMs;
+  let newest: { path: string; at: number } | null = null;
+  const visit = (p: string) => {
+    if (!existsSync(p)) return;
+    const st = statSync(p);
+    if (st.isDirectory()) for (const f of readdirSync(p)) visit(join(p, f));
+    else if (st.mtimeMs > built && (!newest || st.mtimeMs > newest.at)) newest = { path: p, at: st.mtimeMs };
+  };
+  for (const part of ["source", "resources", "manifest.xml", "monkey.jungle"]) visit(join(dir, part));
+  return (newest as { path: string } | null)?.path ?? null;
 }
 
 export function manifestPath(dir: string, jungle = join(dir, "monkey.jungle")): string {

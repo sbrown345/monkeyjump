@@ -1,3 +1,4 @@
+import { CutTexts } from "./cut-text.ts";
 import { inflateSync } from "fflate";
 import { Canvas } from "../gfx/canvas.ts";
 import { CftFont } from "../gfx/cft.ts";
@@ -85,7 +86,7 @@ const TYPED: Class[] = [Uint8Array, Int8Array, Uint16Array, Int32Array, Uint32Ar
 
 // What a class holds besides the run's state: the app and device it was given, caches, and what DevTools hangs on it.
 const LEFT_ALONE = new Map<Class, string[]>([
-  [Object, []], [MObj, []], [MDict, []], [MClass, []], [MStaticSelf, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [FullPool, []], [AntAir, []],
+  [Object, []], [MObj, []], [MDict, []], [MClass, []], [MStaticSelf, []], [MModule, []], [MMethod, []], [DcState, []], [Gpu, []], [LeakFinder, []], [DecodedImages, []], [FullPool, []], [CutTexts, []], [AntAir, []],
   [Simulator, ["prg", "prgBytes", "profile", "api", "opts", "frameTrace", "perfTrace", "traceCalls", "overdraw", "queueOnGpu", "pacer"]],
   [VM, ["prg", "code", "dv", "host", "hooks", "native", "toyboxBySym", "syms", "framePool", "breaks", "callTrace", "codeProfile", "containerCache"]],
   [Canvas, ["owner", "paints", "overscan", "drawNo", "blended", "qCache"]],

@@ -23,6 +23,7 @@ Mistakes that compile and then stop the app, or do something Garmin's docs don't
 - **`setAntiAlias(false)` doesn't give hard edges.** The fenix 9 Pro smooths curves, slanted lines and polygons anyway. For pixel art, use `fillRectangle` or a bitmap. A plain polygon also covers one more column and row than its corners span, and half of a thick outline falls outside the shape.
 - **`Dc` calls drop fractions.** A position, size or pen width is cut to a whole pixel, towards zero: 120.75 draws at 120, also with `setAntiAlias(true)`, on the fenix 9 Pro (firmware 8.26) too. So `x` and `width` cut apart can leave a gap where `x + width` wouldn't. A `drawBitmap2` `:transform` keeps its fractions, though the picture's outer edge still moves in whole pixels.
 - **Angles come in two units.** `Graphics.AffineTransform.rotate` and `setToRotation` take radians. `Dc.drawArc`, `Dc.drawAngledText` and `Dc.drawRadialText` take degrees, anticlockwise from 3 o'clock.
+- **Text runs under the round edge.** `mj run`, `mj check` and `mj verify` warn (`[screen]`) when a line of `drawText` stays in one place for a second with part of it off the screen. They can't see turned text or words inside a picture, so look at a screenshot of those.
 
 ## Values
 

@@ -1337,7 +1337,9 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
     const before = st.r.pixels;
     if (bg !== null && bg >>> 24 && w > 0) st.r.fillRect(x, y + boxDown, w, font.height, { color: bg });
     bgPixels += st.r.pixels - before;
-    if (fg !== null) font.draw(st.r, x, y, l, fg);
+    if (fg === null) return;
+    font.draw(st.r, x, y, l, fg);
+    if (st.isScreen && !st.clipped) sim.cutTexts.drawn(st.cv, sim.profile.round, font, `${font.spec.file}@${font.spec.emPx}`, l, x, y, sim.clock, sim.vm.where());
   });
   const custom = font.isResource && !!sim.profile.costs["Dc.drawText.custom"];
   const digits = !custom && !!sim.profile.costs["Dc.drawText.number"] && isNumberFont(sim, font);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { linkOptions } from "./sim/phone.ts";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { buildAsync, type Diag } from "./build/build.ts";
@@ -26,7 +26,7 @@ import { PROFILE_GROUPS, type ProfileCost, type ProfileRow } from "./sim/prof.ts
 import { boostText, parseBoost } from "./sim/boost.ts";
 import { FullPool } from "./sim/pool.ts";
 import { ASSUMED_PREFIX, assumedText, type AssumedFn } from "./sim/assume.ts";
-import { chooseDevice, deviceNote, releaseJungle } from "./app/project.ts";
+import { chooseDevice, deviceNote, releaseJungle, staleSource } from "./app/project.ts";
 import { oldNotice, update } from "./app/update.ts";
 import { LayerExport, parseMargin, parseSplit } from "./tools/layers.ts";
 import { checkArgs, CliError, type FailureCode, parseArgs, suggest } from "./cli-args.ts";
@@ -232,21 +232,6 @@ function typecheckFlag(v: string | boolean | undefined): number | undefined {
   if (v === undefined) return undefined;
   if (typeof v !== "string" || !/^[0-3]$/.test(v)) throw new Error(`--typecheck takes 0, 1, 2 or 3 (got ${v})`);
   return Number(v);
-}
-
-function staleSource(target: string, prgPath: string): string | null {
-  const dir = resolve(target);
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) return null;
-  const built = statSync(prgPath).mtimeMs;
-  let newest: { path: string; at: number } | null = null;
-  const visit = (p: string) => {
-    if (!existsSync(p)) return;
-    const st = statSync(p);
-    if (st.isDirectory()) for (const f of readdirSync(p)) visit(join(p, f));
-    else if (st.mtimeMs > built && (!newest || st.mtimeMs > newest.at)) newest = { path: p, at: st.mtimeMs };
-  };
-  for (const part of ["source", "resources", "manifest.xml", "monkey.jungle"]) visit(join(dir, part));
-  return (newest as { path: string } | null)?.path ?? null;
 }
 
 function loadPrgFor(target: string, device: string) {

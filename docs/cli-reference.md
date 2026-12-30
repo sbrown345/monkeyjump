@@ -697,9 +697,16 @@ See also: mj help device
 ```text
 mj device push - Lint and install a PRG
 
-Usage: mj device push <app.prg> [--new-signer]
+Usage: mj device push <app.prg> [--new-signer] [--replace]
 
 Ask the watch owner before changing files on the watch.
+
+Says whether it is the debug or the release build, which commit it is from, and
+what else is waiting to install.
+
+  --replace     push even if it takes the place of a release build that was pushed,
+                or of another app still waiting to install under the same file name
+  --new-signer  push a build signed with another key: the app loses its saved data
 
 See also: mj help device
 ```

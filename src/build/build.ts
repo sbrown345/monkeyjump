@@ -7,6 +7,7 @@ import { claimFolder, claimFolderSync, packedResources, type OutputFolder } from
 import { shareResources } from "./resources.ts";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { builtForFile, manifestPath } from "../app/project.ts";
+import { readSourceState } from "../app/source-state.ts";
 import { basename, dirname, join, resolve } from "node:path";
 import { DEFAULT_DEVICE, requireDevice, sdkPath } from "../sim/profile.ts";
 import { loadApi } from "../api/apimir.ts";
@@ -171,7 +172,7 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
   const ok = status === 0 && existsSync(out) && statSync(out).mtimeMs >= Date.now() - (performance.now() - t0) - 5000;
   const rest = { ms: Math.round(performance.now() - t0), errors, warnings, raw, warm };
   if (ok) warnings.unshift(...misnumberedEnumsIn(p.dir, p.jungle));
-  if (ok) writeFileSync(builtForFile(out), `${JSON.stringify({ device: p.device })}\n`);
+  if (ok) writeFileSync(builtForFile(out), `${JSON.stringify({ device: p.device, source: readSourceState(p.dir, out) ?? undefined })}\n`);
   return ok ? { ok, prg: out, ...rest } : { ok, ...rest };
 }
 

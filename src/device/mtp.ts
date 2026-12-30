@@ -14,7 +14,8 @@ import { closeSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, openSync, 
 import { homedir, tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { z } from "zod";
-import { chooseDevice } from "../app/project.ts";
+import { appDir, chooseDevice, staleSource } from "../app/project.ts";
+import { describeSource } from "../app/source-state.ts";
 import { findingLine, lintReport } from "../lint/lint.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
 import { isReleaseBuild, parsePrg, signerOf } from "../prg/reader.ts";
@@ -23,6 +24,7 @@ import { deviceInstalled, loadProfile, timingsFrom, WATCH_LOG_FILE_KB } from "..
 import { connectedWatch, firmwareNotice, recordFirmware, type ConnectedWatch } from "./firmware.ts";
 import { gvfsStorage, linuxUsbHasGarmin } from "./gvfs.ts";
 import { readInstalledApps, type WatchApp } from "./installed.ts";
+import { describePush, logWrittenBy, lostBy, pushOf, type BuildKind, type WaitingPrg } from "./pushed-build.ts";
 
 const MTP = join(import.meta.dir, "..", "..", "tools", "mtp.py");
 const GVFS = join(import.meta.dir, "gvfs.ts");
@@ -105,7 +107,7 @@ export async function waitForWatch(timeoutS = 60): Promise<any> {
   };
 }
 
-export function buildNote(file: string): { build?: "debug" | "release"; note?: string } {
+export function buildNote(file: string): { build?: BuildKind; note?: string } {
   try {
     if (isReleaseBuild(parsePrg(readFileSync(file)))) return { build: "release" };
   } catch {
@@ -171,21 +173,31 @@ async function runCommand(args: string[]) {
       const app = appIdentity(file);
       const clash = signerClash(readPushes(), app);
       if (clash && !a.includes("--new-signer")) return { ok: false, error: clash };
+      const built = buildNote(file), pushes = readPushes(), installed = watchApps();
+      const waiting = waitingPrgs(mtp("ls", "GARMIN/Apps"));
+      const lost = lostBy({ ...app, prg: name, build: built.build }, pushes, waiting, (id) => !installed || installed.some((i) => i.appId === id));
+      if (lost && !a.includes("--replace")) return { ok: false, error: lost };
+      const push: Push = { prg: name, label: app.label, bytes, at: new Date().toISOString(), logBytes: null, appId: app.appId, signer: app.signer, build: built.build, source: describeSource(file) ?? undefined };
+      const pushed = describePush(push);
+      console.error(`copying the ${pushed}`);
       const r = mtpFor(MTP_TIMEOUT_MS + (bytes / 2 ** 20) * MTP_MS_PER_MB, "put", file, "GARMIN/Apps", name);
       if (!r.ok) return r;
       const log = name.replace(/\.PRG$/, ".TXT");
       const l = mtp("ls", "GARMIN/Apps/LOGS");
       const logEntry = entryIn(l, log);
       if (l.ok && !logEntry) r.logFile = mtp("touch", "GARMIN/Apps/LOGS", log);
-      Object.assign(r, buildNote(file));
-      const label = app.label;
       try {
-        const logBytes = l.ok ? logEntry?.size ?? 0 : null;
-        recordPush({ prg: name, label, bytes, at: new Date().toISOString(), logBytes, appId: app.appId, signer: app.signer });
+        const sizes = l.ok ? { logBytes: logEntry?.size ?? 0, rotatedBytes: entryIn(l, name.replace(/\.PRG$/, ".BAK"))?.size ?? null } : {};
+        recordPush({ ...push, ...sizes });
       } catch (error) {
         r.trackingError = error instanceof Error ? error.message : String(error);
       }
-      return { ...r, label, bytes, ...installNotes(app, name, bytes, watchApps()) };
+      const others = waiting.filter((w) => w.prg !== name).map((w) => ({ ...w, push: pushOf(pushes, w) }));
+      return {
+        pushed, ...r, ...built, label: app.label, bytes,
+        ...installNotes(app, name, bytes, installed, others.map((o) => ({ prg: o.prg, bytes: o.bytes, appId: o.push?.appId ?? null }))),
+        alsoWaiting: others.length ? others.map((o) => (o.push ? describePush(o.push) : o.prg)) : undefined,
+      };
     }
     case "installed":
       return installedReport();
@@ -228,15 +240,20 @@ async function runCommand(args: string[]) {
       // The watch rotates an app's log mid-run: <APP>.TXT becomes
       // <APP>.BAK and a new .TXT starts. The .BAK holds the
       // lines just before the .TXT, so put them back in front.
-      if (app && (res[`GARMIN/Apps/LOGS/${app}.TXT`] as any)?.local) {
+      const pulled = res[`GARMIN/Apps/LOGS/${app}.TXT`] as { local?: string; size: number } | undefined;
+      let rotated: number | null = null;
+      if (app && pulled?.local) {
         const bak = join(outDir, `${app}.BAK`);
         const rb = mtp("get", `GARMIN/Apps/LOGS/${app}.BAK`, bak);
         if (rb.ok && existsSync(bak) && statSync(bak).size > 0) {
           const local = join(outDir, `${app}.TXT`);
           const b = readFileSync(bak, "utf8");
           writeFileSync(local, b + (b.endsWith("\n") ? "" : "\n") + readFileSync(local, "utf8"));
+          rotated = rb.size;
           res[`GARMIN/Apps/LOGS/${app}.BAK`] = { local: bak, size: rb.size, tail: `joined in front of ${app}.TXT (the watch rotates logs at ~${WATCH_LOG_FILE_KB} KB)` };
         }
+        const push = readPushes().findLast((p) => p.prg === `${app}.PRG`);
+        if (push) res["written by"] = logWrittenBy(push, pushState(push, mtp("ls", "GARMIN/Apps"), watchApps()), { log: pulled.size, rotated }, readFileSync(pulled.local));
       }
       return res;
     }
@@ -290,20 +307,26 @@ const BIG_APP_BYTES = 8 * 2 ** 20;
 const LARGEST_OBSERVED_INSTALL_MB = 210;
 
 interface Listing { ok: boolean; entries?: { name: string; size: number }[] }
+const waitingPrgs = (dir: Listing): WaitingPrg[] => (dir.entries ?? []).flatMap((e) => (/\.PRG$/i.test(e.name) ? [{ prg: e.name.toUpperCase(), bytes: e.size }] : []));
 const entryIn = (dir: Listing, upperName: string) => dir.ok ? dir.entries?.find((e) => e.name.toUpperCase() === upperName) : undefined;
 
 const pushHistory = z.array(z.object({
   prg: z.string(), label: z.string().nullable(), bytes: z.number(), at: z.string(), logBytes: z.number().nullable(),
   appId: z.string().nullable().optional(), signer: z.string().nullable().optional(),
   replaced: z.boolean().optional(),
+  build: z.enum(["debug", "release"]).optional(), source: z.string().optional(),
+  // The size of the log the watch rotated out, <APP>.BAK, or null when there was none.
+  rotatedBytes: z.number().nullable().optional(),
 }));
-type Push = z.infer<typeof pushHistory>[number];
+export type Push = z.infer<typeof pushHistory>[number];
 
 export interface AppIdentity { label: string | null; appId: string | null; signer: string | null }
 
-function appIdentity(file: string): AppIdentity {
+export function appIdentity(file: string): AppIdentity {
   try {
     const prg = parsePrg(readFileSync(file));
+    // A release PRG doesn't name its resource tables.
+    enrichPrg(prg, file, chooseDevice(file, undefined, { prg: file }).device);
     const ep = prg.entryPoints[0];
     return { label: ep ? stringResource(prg, ep.labelSym) : null, appId: ep?.uuid ?? null, signer: signerOf(prg) };
   } catch {
@@ -346,15 +369,15 @@ function recordPush(p: Push) {
   }
 }
 
-export function installNotes(app: AppIdentity, prg: string, bytes: number, installed: WatchApp[] | null) {
+export function installNotes(app: AppIdentity, prg: string, bytes: number, installed: WatchApp[] | null, waiting: { prg: string; bytes: number; appId: string | null }[] = []) {
   const { label, appId } = app;
-  const previous = installed?.find((a) => appId ? a.appId === appId : a.prg === prg);
-  const growth = bytes - (previous?.bytes ?? 0);
+  const growthOf = (p: { prg: string; bytes: number; appId: string | null }) => p.bytes - (installed?.find((a) => p.appId ? a.appId === p.appId : a.prg === p.prg)?.bytes ?? 0);
+  const growth = growthOf({ prg, bytes, appId }), waitingGrowth = waiting.reduce((sum, w) => sum + growthOf(w), 0);
   const installedBytes = installed?.reduce((sum, a) => sum + a.bytes, 0);
-  const totalMb = installedBytes === undefined ? undefined : (installedBytes + growth) / 2 ** 20;
+  const totalMb = installedBytes === undefined ? undefined : (installedBytes + growth + waitingGrowth) / 2 ** 20;
   let size: string | undefined;
   if (growth > 0 && totalMb !== undefined && totalMb > LARGEST_OBSERVED_INSTALL_MB) {
-    size = `Installed apps plus this build would total ${totalMb.toFixed(1)} MB. The largest total observed on the fenix 9 Pro was ${LARGEST_OBSERVED_INSTALL_MB} MB. The actual limit is unknown.`;
+    size = `Installed apps${waiting.length ? ", the ones waiting" : ""} plus this build would total ${totalMb.toFixed(1)} MB. The largest total observed on the fenix 9 Pro was ${LARGEST_OBSERVED_INSTALL_MB} MB. The actual limit is unknown.`;
   } else if (bytes > BIG_APP_BYTES) {
     size = `This build is ${(bytes / 2 ** 20).toFixed(1)} MB.`;
   }
@@ -385,6 +408,11 @@ export function installState(p: Push, apps: WatchApp[]): string {
   return app.bytes === p.bytes ? "installed: the build last pushed" : `installed, but another build: ${app.bytes} bytes, and the last push was ${p.bytes}`;
 }
 
+function pushState(p: Push, apps: Listing, onWatch: WatchApp[] | null): string {
+  if (entryIn(apps, p.prg)) return "waiting: copied, the watch hasn't installed it yet (unplug)";
+  return onWatch ? installState(p, onWatch) : "unknown: the watch's list of installed apps couldn't be read";
+}
+
 function installedReport() {
   const apps: Listing = mtp("ls", "GARMIN/Apps");
   if (!apps.ok) return apps;
@@ -395,11 +423,9 @@ function installedReport() {
   const onWatch = watchApps();
   const pushed = pushes.map((p) => {
     const logNow = size(logs, p.prg.replace(/\.PRG$/, ".TXT"));
-    const state = size(apps, p.prg) !== undefined ? "waiting: copied, the watch hasn't installed it yet (unplug)"
-      : onWatch ? installState(p, onWatch)
-      : "unknown: the watch's list of installed apps couldn't be read";
+    const state = pushState(p, apps, onWatch);
     const loggedSince = !logs.ok || p.logBytes === null || logNow === undefined ? null : logNow !== p.logBytes;
-    return { label: p.label ?? onWatch?.find((a) => a.appId === p.appId)?.label ?? null, prg: p.prg, mb: mb(p.bytes), pushed: p.at, state, loggedSince };
+    return { label: p.label ?? onWatch?.find((a) => a.appId === p.appId)?.label ?? null, prg: p.prg, build: p.build, source: p.source, mb: mb(p.bytes), pushed: p.at, state, loggedSince };
   });
   if (!onWatch) return { ok: true, pushed };
   return {
@@ -477,7 +503,9 @@ export function crashAdvice(crashes: AppCrash[], app: string): string[] {
 
 export async function deviceCli(pos: string[], flags: Record<string, string | boolean>) {
   if (pos[0] === "push" && pos[1]) for (const line of lintBeforePush(resolve(pos[1]))) console.error(line);
-  const r = await deviceRun(flags["new-signer"] ? [...pos, "--new-signer"] : pos);
+  const stale = pos[0] === "push" && pos[1] && existsSync(pos[1]) ? staleSource(appDir(pos[1]) ?? "", pos[1]) : null;
+  if (stale) console.error(`warning [stale] ${stale} is newer than ${pos[1]}: this copies the old build (mj build)`);
+  const r = await deviceRun([...pos, ...["new-signer", "replace"].filter((f) => flags[f]).map((f) => `--${f}`)]);
   if (pos[0] === "crashes" && r?.ok) {
     for (const c of r.crashes as FirmwareCrash[]) {
       console.log(`${c.time}  ${c.cause}${c.rtl ? ` ${c.rtl}` : ""}${c.reason ? ` (${c.reason})` : ""}  firmware ${c.firmware}${c.text.length ? `  text in registers: ${c.text.map((t) => JSON.stringify(t)).join(" ")}` : ""}`);

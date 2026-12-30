@@ -1,7 +1,7 @@
 {
   "src/build/build.ts": 3,
   "src/cli.ts": 1,
-  "src/device/mtp.ts": 6,
+  "src/device/mtp.ts": 5,
   "src/gfx/font.ts": 3,
   "src/lab/lab.ts": 2,
   "src/sim/profile.ts": 4,
