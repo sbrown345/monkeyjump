@@ -19,7 +19,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { apiDeclaration, apiHas, apiMember, loadApi, signatureArity, type ApiIndex } from "../api/apimir.ts";
 import { unzlibSync, zlibSync } from "fflate";
 import { Canvas, roundSpans } from "../gfx/canvas.ts";
-import { CutTexts } from "./cut-text.ts";
+import { CutTexts, type Screen } from "./cut-text.ts";
 import { apisLackingOn } from "../api/deviceapi.ts";
 import { isReleaseBuild, lineFor, parsePrg, prgHasPermission, type EntryPoint, type Prg } from "../prg/reader.ts";
 import { enrichPrg } from "../prg/debugxml.ts";
@@ -1718,8 +1718,11 @@ export class Simulator implements SimHost {
   }
 
   readonly cutTexts = new CutTexts();
+  visibleScreen(): Screen {
+    return { canvas: this.screen, round: this.profile.round, channelBits: this.profile.channelBits, hasPixels: !this.opts.screenUnseen };
+  }
   private warnCutTexts() {
-    for (const text of this.cutTexts.stuck(this.clock)) this.warn("screen", text);
+    for (const text of this.cutTexts.stuck(this.clock, () => this.visibleScreen())) this.warn("screen", text);
   }
 
   // The screen keeps nothing between updates on this device (profile screenKept): what onUpdate didn't draw shows black.
@@ -1960,7 +1963,6 @@ export class Simulator implements SimHost {
       if (!next || next.at > untilUs) {
         this.pace(untilUs);
         this.clock = Math.max(this.clock, untilUs);
-        this.warnCutTexts();
         break;
       }
       this.pace(next.at);
@@ -1985,6 +1987,7 @@ export class Simulator implements SimHost {
       }
       this.checkMemory();
     }
+    this.warnCutTexts();
   }
 
   private callbackName(cb: Value): string {

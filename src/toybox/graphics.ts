@@ -1315,6 +1315,7 @@ export function clearDc(sim: Simulator, st: DcState) {
     color = 0xffffffff;
   }
   st.r.clear(color);
+  if (st.isScreen && !st.clipped) sim.cutTexts.cleared();
   const offscreenUs = !st.isScreen && sim.profile.costs["Dc.clear.byBytes"] ? sim.cost("Dc.clear.byBytes", { pixels: (st.r.pixels - px0) * storedBytes(sim, st.bitmap) }) : undefined;
   charge(sim, st, "Dc.clear", px0, null, { offscreenUs, gpu: shapeWork(st, "Dc.clear", { x0: 0, y0: 0, xEnd: st.cv.w, yEnd: st.cv.h }) });
 }
@@ -1339,7 +1340,7 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
     bgPixels += st.r.pixels - before;
     if (fg === null) return;
     font.draw(st.r, x, y, l, fg);
-    if (st.isScreen && !st.clipped) sim.cutTexts.drawn(st.cv, sim.profile.round, font, `${font.spec.file}@${font.spec.emPx}`, l, x, y, sim.clock, sim.vm.where());
+    if (st.isScreen) sim.cutTexts.drawn({ font, text: l, color: fg, x, y, anchor: `${x0},${y0},${just},${i}` }, () => sim.vm.where(), sim.visibleScreen(), st.r.clip, sim.clock);
   });
   const custom = font.isResource && !!sim.profile.costs["Dc.drawText.custom"];
   const digits = !custom && !!sim.profile.costs["Dc.drawText.number"] && isNumberFont(sim, font);

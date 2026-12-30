@@ -304,7 +304,7 @@
     "src/sim/activity-recording.ts": 3,
     "src/sim/boost.ts": 1,
     "src/sim/burnin.ts": 3,
-    "src/sim/cut-text.ts": 1,
+    "src/sim/cut-text.ts": 3,
     "src/sim/debug.ts": 17,
     "src/sim/fit.ts": 2,
     "src/sim/frame-pacer.ts": 7,
