@@ -40,6 +40,12 @@ bun src/cli.ts build demos/curios              # debug, prints the frame rate ev
 bun src/cli.ts build demos/curios --release
 ```
 
+```sh
+bun demos/curios/play.ts demos/curios/bin/Curios.prg out/curios-play    # screenshots go to out/curios-play
+```
+
+[`play.ts`](play.ts) goes to each curio with the buttons, checks that START and a tap do what the table says, stays 20 seconds, is covered by another app and prints the load time and frame rate. One more player hurries through all twelve.
+
 `call view.go 7` in an `mj run` script opens a curio of the debug build by number, from 0.
 
 ## Remake the art

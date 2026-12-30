@@ -58,7 +58,10 @@ The clips and pictures are checked in. Run these from the repository root.
 bun src/cli.ts build demos/second-hands
 bun demos/second-hands/play.ts 4
 bun demos/second-hands/play.ts 3 --skip 2 --expect stopped
+bun demos/second-hands/through.ts
 ```
+
+[`through.ts`](through.ts) plays the whole show from an empty watch, once on Normal and once on Hard. A third player pauses, is covered, quits, plays badly, fails and starts again. It checks the scores, the chapters that open and what is still there after a relaunch.
 
 [`play.ts`](play.ts) plays a chapter by tapping, up to 25 ms early or late, and fails if the chapter doesn't end as expected. `--hard` plays the Hard level and `--skip 2` misses every second note, `--error 100` taps loosely and `--mash` taps without listening. It saves screenshots to `out/second-hands/chapter-4/`, with the steps to film the same run:
 

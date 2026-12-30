@@ -26,6 +26,15 @@ bun src/cli.ts serve demos/sluice
 
 The Map tab in its DevTools shows the rooms, with buttons that jump to the lift, the press, the trap and the secret. A debug build also lists LOW ROOMS, the same map under one low ceiling.
 
+## Playtest it
+
+```sh
+bun src/cli.ts build demos/sluice
+bun demos/sluice/play.ts demos/sluice/bin/Sluice.prg out/sluice    # screenshots go to out/sluice
+```
+
+[`play.ts`](play.ts) plays with button presses and touches only, unlike the bot in the game, which the coolant doesn't hurt. Four players take the lift, find the secret, are interrupted and make for the way out, four go straight there, and one stands in the coolant until it dies. It prints how each ended with its health, kills and frame times. It fails if nobody on a route gets out, or if pausing, the best time or a fresh start goes wrong.
+
 ## How it works
 
 `source/engine` is a later version of the engine in [MJ Kitbash](../kitbash), whose README explains how it draws. The machines, guns and sounds are Kitbash's too. The rooms, walls and floors are Sluice's own: `art/plan.py` has the map and the walkway, `art/walls.py` paints the walls without Blender, and `source/App.mc` hurts whoever leaves the walkway. After changing the map or a wall, run:
