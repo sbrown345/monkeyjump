@@ -287,7 +287,7 @@ async function runCommand(args: string[]) {
 // One record per user, not per checkout: every worktree pushes to the same watch.
 const PUSHES = join(homedir(), ".monkeyjump", "device-pushes.json");
 const BIG_APP_BYTES = 8 * 2 ** 20;
-const LARGEST_OBSERVED_INSTALL_MB = 161;
+const LARGEST_OBSERVED_INSTALL_MB = 210;
 
 interface Listing { ok: boolean; entries?: { name: string; size: number }[] }
 const entryIn = (dir: Listing, upperName: string) => dir.ok ? dir.entries?.find((e) => e.name.toUpperCase() === upperName) : undefined;

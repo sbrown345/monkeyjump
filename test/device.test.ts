@@ -260,14 +260,14 @@ test("push warns about the combined size of installed apps and a new PRG, counti
   const appId = "8715cad4835907b6db32040d213cf3f5";
   const apps = readInstalledApps(outBin([
     { id: appId, label: "Game", prg: "OldName", bytes: 7 * mb },
-    { id: "1234", label: "Other", prg: "Other", bytes: 153 * mb },
+    { id: "1234", label: "Other", prg: "Other", bytes: 202 * mb },
   ]));
   const app = { label: "Game", appId, signer: null };
   expect(installNotes(app, "GAME.PRG", 7 * mb, apps).warning).toBeUndefined();
   const added = { ...app, appId: "5678" };
   expect(installNotes(added, "GAME.PRG", mb, apps).warning).toBeUndefined();
   const warning = installNotes(added, "GAME.PRG", 4 * mb, apps).warning;
-  expect(warning).toContain("164.0 MB");
+  expect(warning).toContain("213.0 MB");
   expect(warning).toContain("limit is unknown");
   expect(warning).toContain("silently");
   expect(warning).toContain("device installed");
