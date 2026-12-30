@@ -12,7 +12,7 @@ function git(dir: string, ...args: string[]): string | null {
   const env = { ...process.env, GIT_OPTIONAL_LOCKS: "0" };
   // A Git hook sets these, and they would name the hook's repository instead of the app's.
   for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"]) delete env[name as keyof typeof env];
-  const r = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8", env, maxBuffer: 1 << 28 });
+  const r = spawnSync("git", ["-C", dir, "-c", "core.fsmonitor=false", ...args], { encoding: "utf8", env, maxBuffer: 1 << 28 });
   return r.status === 0 ? r.stdout : null;
 }
 
