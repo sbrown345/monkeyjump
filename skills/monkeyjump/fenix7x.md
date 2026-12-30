@@ -41,9 +41,9 @@ Art made for the 9 Pro comes out grey if you only round it to the nearest colour
 2. **Share the tint between neighbours**, about 2 pixels each way on a wall and 14 on a floor, and keep each pixel's own brightness. With its own tint, each pixel becomes a pink or cyan speck.
 3. **Dither between two of the 64**, the pair whose mix comes nearest. Count it against a pair that its two colours are far apart, or that either has another hue than the original. Dithering red, green and blue apart makes confetti once a wall is close.
 4. **Don't darken much with `:tintColor`.** It works on colours that are already rounded and rounds again, so half brightness turns `AA5500` into `550000` and the detail goes. Keep the brightest channel of a tint at half or more, and scale all three together to keep its hue. This is how mj draws it: tints haven't been compared with the watch.
-5. **Leave true greys grey**, or give the place a colour in the art itself. Strengthening a tint can't add one that isn't there.
+5. **Give grey places a tone of their own.** Strengthening a tint can't add one that isn't there, so a grey floor on the 9 Pro stays plain grey and dominates the screen. Add a little of one hue to all of a place's bare stone, such as `[0.25, -0.1, -0.1]` of its brightness for a warm floor. Twice that looks like carpet, and a purple breaks into blue and pink specks. Leave metal grey.
 
-`demos/kitbash/art/fenix7x/bake.ts` does steps 1 to 3 for any PNG: copy it and change its `Look` numbers. `shades` in `demos/kitbash/source/Level.mc` does step 4. Judge it with the same held view on both watches side by side, since a gun or an effect in the shot hides grey walls.
+`demos/kitbash/art/fenix7x/bake.ts` does steps 1 to 3 and 5 for any PNG: copy it and change its `Look` numbers and `TONES`. `shades` in `demos/kitbash/source/Level.mc` does step 4. Judge it with the same held view on both watches side by side, since a gun or an effect in the shot hides grey walls.
 
 ## Speed
 

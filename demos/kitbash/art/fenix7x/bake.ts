@@ -11,9 +11,15 @@ const SIZES = [CLOSE, MIDDLE, SMALL];
 const SPRITE_SHRINK = 280 / 466, PLANE_SHRINK = 2;
 const NOISE = 0.35;
 // Only 4 of the 64 colours are greys, so a surface that is nearly grey needs its tint made stronger to keep any. `spread` is how many pixels
-// round each one share a tint, as every pixel's own would be specks.
-interface Look { gamma: number; vivid: number; spread: number }
+// round each one share a tint, as every pixel's own would be specks. `tone` is added for stone that is grey on the 9 Pro too, as a share of its brightness.
+interface Look { gamma: number; vivid: number; spread: number; tone?: number[] }
 const SOLID: Look = { gamma: 0.85, vivid: 1.3, spread: 0 }, WALLS: Look = { gamma: 0.85, vivid: 1.5, spread: 2 }, GROUND: Look = { gamma: 0.95, vivid: 1.6, spread: 14 };
+const WARM = [0.25, -0.1, -0.1], SLATE = [0.05, -0.08, 0.5], SAND = [0.4, 0, -0.7];
+const TONES: [RegExp, number[]][] = [
+  [/^(floor0|ceiling0)/, WARM],
+  [/^(floor1|ceiling1|raised1|roof1|bulwark|ledge)/, SLATE],
+  [/^(floor3|ceiling3|raised3|tread|risers?|vaults?|arch|ashlars?|footing|flight)\b/, SAND],
+];
 const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map((row) => row.map((v) => (v + 0.5) / 16 - 0.5));
 
 const baked = readFileSync(`${APP}/source/Baked.mc`, "utf8");
@@ -53,9 +59,9 @@ function shrink(from: Image, x0: number, wide: number, toWide: number, toTall: n
 
 const bright = ([r, g, b]: number[]) => 0.3 * r! + 0.59 * g! + 0.11 * b!;
 
-function vivid(colour: number[], tint: number[], { gamma, vivid }: Look): number[] {
+function vivid(colour: number[], tint: number[], { gamma, vivid, tone = [0, 0, 0] }: Look): number[] {
   const light = 255 * (bright(colour) / 255) ** gamma;
-  return tint.map((v) => Math.max(0, Math.min(255, light * (1 + (v - 1) * vivid))));
+  return tint.map((v, c) => Math.max(0, Math.min(255, light * (1 + (v - 1) * vivid + tone[c]!))));
 }
 
 const EYE = [0.55, 0.8, 0.42];
@@ -71,7 +77,8 @@ function astray(dot: number[], colour: number[]): number {
 }
 
 /** The two of the 64 colours whose mix comes nearest. Two that differ much, or have another tint, show as noise once a wall is close. */
-function mix(colour: number[]) {
+function mix(exact: number[]) {
+  const colour = exact.map((v) => (v & ~3) + 2);
   const key = colour.reduce((sum, v) => sum * 64 + (v >> 2), 0);
   let best = mixes.get(key);
   if (best) return best;
@@ -112,14 +119,15 @@ rmSync(TO, { recursive: true, force: true });
 mkdirSync(`${TO}/kit`, { recursive: true });
 for (const file of readdirSync(`${FROM}/kit`)) {
   if (file.endsWith("-lit.png")) continue;
+  const tone = TONES.find(([name]) => name.test(file))?.[1];
   const image = readPng(`${FROM}/kit/${file}`), sheet = file.match(/-(\d)\d\.png$/);
   let out: Image;
   if (sheet) {
     const { wide, shrink: by } = SIZES[Number(sheet[1])]!, cell = image.w / SLANTS_PER_SHEET;
-    out = beside(Array.from({ length: SLANTS_PER_SHEET }, (_, n) => shrink(image, n * cell, cell, wide, Math.round(image.h * by), WALLS)));
+    out = beside(Array.from({ length: SLANTS_PER_SHEET }, (_, n) => shrink(image, n * cell, cell, wide, Math.round(image.h * by), { ...WALLS, tone })));
   } else {
     const by = /^(floor|ceiling|raised|roof|sky|tread|riser)/.test(file) ? 1 / PLANE_SHRINK : SPRITE_SHRINK;
-    out = shrink(image, 0, image.w, Math.round(image.w * by), Math.round(image.h * by), /^(floor|ceiling|raised|roof)/.test(file) ? GROUND : SOLID);
+    out = shrink(image, 0, image.w, Math.round(image.w * by), Math.round(image.h * by), /^(floor|ceiling|raised|roof)/.test(file) ? { ...GROUND, tone } : { ...SOLID, tone });
   }
   writePng(`${TO}/kit/${file}`, out);
 }
