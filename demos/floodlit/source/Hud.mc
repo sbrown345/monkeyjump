@@ -27,6 +27,10 @@ class Hud {
         panel(dc, mWide / 4 + 2, mHigh / 2 + 2, 10 + ((mWide / 2 - 14) * part).toNumber(), 10, SUNNY);
     }
 
+    function waiting(dc as Graphics.Dc) as Void {
+        say(dc, "WAITING FOR MEMORY", mWide / 2, mHigh * 3 / 5, Graphics.FONT_XTINY, CREAM);
+    }
+
     static function seconds(ms as Number) as String {
         return (ms / 1000.0).format("%.2f");
     }

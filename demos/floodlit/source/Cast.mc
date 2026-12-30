@@ -68,7 +68,7 @@ class Cast {
     }
 
     private function copy(id as ResourceId, to as Array<Picture>, sizes as Array<Array<Number>>, first as Number) as Void {
-        var strip = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var strip = Stadium.decoded(id);
         var x = 0;
         for (var i = 0; i < STRIP && first + to.size() < sizes.size(); i++) {
             var box = sizes[first + to.size()];

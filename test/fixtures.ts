@@ -8,10 +8,12 @@ const ROOT = join(import.meta.dir, "..");
 const SHARED = {
   "controller": "Link",
   "demos/duat": "Duat",
+  "demos/floodlit": "Floodlit",
   "demos/raycrawl": "Ray",
   "demos/station": "Station",
   "demos/skylark": "Skylark",
   "demos/steps": "Steps",
+  "demos/sunflower": "Impasto",
   "demos/tinker": "Tinker",
   "demos/tictactoe": "TicTacToe",
   "demos/undercroft": "Undercroft",

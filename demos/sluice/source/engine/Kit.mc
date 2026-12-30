@@ -141,7 +141,7 @@ class Kit {
                 var from = i % SHEETS * SHEET_SLANTS - MOST;
                 if (from < -most) { first = -most - from; }
                 if (from + last > most) { last = most - from; }
-                var made = cut(WatchUi.loadResource(mSheets[i] as ResourceId) as WatchUi.BitmapResource, first, last, SHEET_WIDE[size], SHEET_TALL[size][part], 0);
+                var made = cut(Kit.decoded(mSheets[i] as ResourceId), first, last, SHEET_WIDE[size], SHEET_TALL[size][part], 0);
                 for (var k = 0; k < SHEET_SLANTS; k++) { pictures[size][part].add(made[k < first ? 0 : k > last ? last - first : k - first]); }
             }
         } else {
@@ -152,8 +152,13 @@ class Kit {
         done++;
     }
 
+    // Decoded before it returns: a full pool throws here, where it can be caught. Later, in a draw, it would end the app.
+    static function decoded(id as ResourceId) as WatchUi.BitmapResource {
+        return (WatchUi.loadResource(id) as Graphics.BitmapReference).get() as WatchUi.BitmapResource;
+    }
+
     private function shine(part as Number) as Void {
-        var sheet = WatchUi.loadResource(mLitSheets[part] as ResourceId) as WatchUi.BitmapResource;
+        var sheet = Kit.decoded(mLitSheets[part] as ResourceId);
         var tall = LIT_TALL[part];
         var left = cut(sheet, 0, LIT_SLANTS - 1, LIT_WIDE, tall, 0);
         lit[part] = left.addAll(cut(sheet, 0, LIT_SLANTS - 1, LIT_WIDE, tall, tall));
@@ -175,7 +180,7 @@ class Kit {
     }
 
     private function copied(id as ResourceId, edges as Graphics.AlphaBlending) as Graphics.BufferedBitmap {
-        var picture = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var picture = Kit.decoded(id);
         var out = Graphics.createBufferedBitmap({:width => picture.getWidth(), :height => picture.getHeight(), :alphaBlending => edges}).get() as Graphics.BufferedBitmap;
         out.getDc().drawBitmap(0, 0, picture);
         return out;

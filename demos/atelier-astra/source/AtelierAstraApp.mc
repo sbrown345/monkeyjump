@@ -21,8 +21,7 @@ class AtelierAstraApp extends Application.AppBase {
     }
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        var scene = new Gallery();
-        return [scene, new Controls(scene)];
+        return opened();
     }
 }
 
@@ -277,9 +276,9 @@ class Gallery extends WatchUi.View {
             var pen = (index == 0 ? rim : prism).getDc();
             pen.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);
             pen.clear();
-            pen.drawBitmap(0, 0, Application.loadResource(index == 0 ? Rez.Drawables.Droplet : Rez.Drawables.Prism) as WatchUi.BitmapResource);
+            pen.drawBitmap(0, 0, decoded(index == 0 ? Rez.Drawables.Droplet : Rez.Drawables.Prism));
         }
-        var src = Application.loadResource(costume(index)) as WatchUi.BitmapResource;
+        var src = decoded(costume(index));
         var buf = index < 4
             ? Graphics.createBufferedBitmap({:width => 48, :height => 48}).get() as Graphics.BufferedBitmap
             : Graphics.createBufferedBitmap({:width => src.getWidth(), :height => src.getHeight(), :palette => scoutCodes}).get() as Graphics.BufferedBitmap;
@@ -332,7 +331,7 @@ class Gallery extends WatchUi.View {
     private function detail() as Void {
         var active = (seals & (1 << world)) != 0;
         if (!interacting && active && sealRows < 8) {
-            var strip = Application.loadResource(paths[31 + sealRows]) as WatchUi.BitmapResource;
+            var strip = decoded(paths[31 + sealRows]);
             panorama.getDc().drawBitmap(89, 89 + sealRows * 36, strip);
             sealRows++;
             decoding = true;
@@ -341,7 +340,7 @@ class Gallery extends WatchUi.View {
             panorama.getDc().drawOffsetBitmap(89, 89 + sealRows * 36, 0, sealRows * 36, 288, 36, original);
         } else if (!interacting && rayRow < 6) {
             if (rayRow == 0) { shafts.setPalette(rayCodes); }
-            var map = Application.loadResource(paths[25 + rayRow]) as WatchUi.BitmapResource;
+            var map = decoded(paths[25 + rayRow]);
             shafts.getDc().drawBitmap(0, rayRow * 48, map);
             rayRow++;
             decoding = true;
@@ -381,7 +380,7 @@ class Gallery extends WatchUi.View {
             cam = camera(angle);
             paths = pictures(key);
             points = sparks(key);
-            draft = Application.loadResource(paths[0]) as WatchUi.BitmapResource;
+            draft = decoded(paths[0]);
             row = 0;
             rayRow = 0;
             rayFrame = -1;
@@ -391,7 +390,7 @@ class Gallery extends WatchUi.View {
         } else if (!interacting && textures.size() < CAST_SIZE) {
             loadOne();
         } else if (!interacting && row < 24) {
-            var strip = Application.loadResource(paths[1 + row]) as WatchUi.BitmapResource;
+            var strip = decoded(paths[1 + row]);
             if (row < 12) {
                 panorama.getDc().drawBitmap(0, row * ROWS, strip);
                 if (row == 11) {
@@ -580,6 +579,14 @@ class Gallery extends WatchUi.View {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
+        try {
+            frame(dc);
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            new Waiting().takeOver();
+        }
+    }
+
+    private function frame(dc as Graphics.Dc) as Void {
         var now = System.getTimer();
         interacting = now < inputUntil;
         var elapsed = now - previous;

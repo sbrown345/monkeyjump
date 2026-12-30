@@ -394,6 +394,7 @@ class KitbashView extends WatchUi.View {
         var w = world as World;
         if (System.getTimer() < mRetryAt) {
             screens.loading(dc, self, 0.0);
+            screens.waiting(dc);
             return;
         }
         var kit = mKit;
@@ -402,6 +403,7 @@ class KitbashView extends WatchUi.View {
         mKit = kit;
         kit.load();
         screens.loading(dc, self, kit.done.toFloat() / kit.many());
+        if (mRetryAt > 0) { screens.waiting(dc); }
         if (sound == null) { sound = new Sound(); }
         (sound as Sound).step(CUE_NONE);
         if (kit.done < kit.many()) { return; }
@@ -418,6 +420,7 @@ class KitbashView extends WatchUi.View {
         walls = made;
         for (var i = 0; i < mFloors.size(); i++) { mFloors[i].lantern = made.lantern; }
         if (mSunk != null) { (mSunk as Strips).lantern = made.lantern; }
+        mRetryAt = 0;
         mLast = System.getTimer();
     }
 

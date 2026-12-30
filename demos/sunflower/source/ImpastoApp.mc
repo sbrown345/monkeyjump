@@ -9,8 +9,7 @@ import Toybox.WatchUi;
 class ImpastoApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        var v = new Painting();
-        return [v, new Controls(v)];
+        return opened();
     }
 }
 
@@ -108,14 +107,14 @@ class Painting extends WatchUi.View {
         if (row == 1) { label("Raised paint"); }
         if (row == 2) { label("Tap to move light"); }
         if (row==24) {
-            spot.getDc().drawScaledBitmap(0,0,776,776,Application.loadResource(Rez.Drawables.Falloff) as WatchUi.BitmapResource);
+            spot.getDc().drawScaledBitmap(0,0,776,776,decoded(Rez.Drawables.Falloff));
             ready = true;
             last = System.getTimer();
             if (intro) { reveal.start(method(:begin),1450,false); }
             return;
         }
         var i = row/2;
-        var tile = Application.loadResource((row%2==0 ? PAINT[i] : RELIEF[i]) as ResourceId) as WatchUi.BitmapResource;
+        var tile = decoded((row%2==0 ? PAINT[i] : RELIEF[i]) as ResourceId);
         if (row%2==0) { base.getDc().drawBitmap(0,i*39,tile); }
         else {
             shade.getDc().drawBitmap(0,i*39,tile);
@@ -183,6 +182,14 @@ class Painting extends WatchUi.View {
         dc.fillCircle(px,py,8);
     }
     function onUpdate(dc as Graphics.Dc) as Void {
+        try {
+            frame(dc);
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            new Waiting().takeOver();
+        }
+    }
+
+    private function frame(dc as Graphics.Dc) as Void {
         var now = System.getTimer();
         if (!ready) {
             load();

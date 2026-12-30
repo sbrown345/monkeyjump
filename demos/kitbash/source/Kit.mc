@@ -103,7 +103,7 @@ class Kit {
                 var sheet = whole(mSheets[i] as ResourceId);
                 for (var k = 0; k < SHEET_SLANTS; k++) { pictures[size][part].add(sheet); }
             } else {
-                var sheet = WatchUi.loadResource(mSheets[i] as ResourceId) as WatchUi.BitmapResource;
+                var sheet = decoded(mSheets[i] as ResourceId);
                 var wide = SHEET_WIDE[size];
                 var tall = SHEET_TALL[size][part];
                 var from = i % SHEETS * SHEET_SLANTS - MOST;
@@ -120,8 +120,13 @@ class Kit {
         done++;
     }
 
+    // Decoded before it returns: a full pool throws here, where it can be caught. Later, in a draw, it would end the app.
+    private function decoded(id as ResourceId) as WatchUi.BitmapResource {
+        return (WatchUi.loadResource(id) as Graphics.BitmapReference).get() as WatchUi.BitmapResource;
+    }
+
     private function shine(part as Number) as Void {
-        var sheet = WatchUi.loadResource(mLitSheets[part] as ResourceId) as WatchUi.BitmapResource;
+        var sheet = decoded(mLitSheets[part] as ResourceId);
         var tall = LIT_TALL[part];
         var left = cut(sheet, LIT_SLANTS, LIT_WIDE, tall, 0);
         lit[part] = left.addAll(cut(sheet, LIT_SLANTS, LIT_WIDE, tall, tall));
@@ -143,7 +148,7 @@ class Kit {
     }
 
     private function whole(id as ResourceId) as Graphics.BufferedBitmap {
-        var picture = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var picture = decoded(id);
         return copied(picture, 0, 0, picture.getWidth(), picture.getHeight());
     }
 }

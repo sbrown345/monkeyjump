@@ -5,8 +5,13 @@ import Toybox.Math;
 import Toybox.WatchUi;
 
 class MirageUtil {
+    // Decoded before it returns: a full pool throws here, where it can be caught. Later, in a draw, it would end the app.
+    static function decoded(id as ResourceId) as WatchUi.BitmapResource {
+        return (Application.loadResource(id) as Graphics.BitmapReference).get() as WatchUi.BitmapResource;
+    }
+
     static function loadBuf(resId as ResourceId, w as Number, h as Number) as Graphics.BufferedBitmap {
-        var bmp = Application.loadResource(resId) as WatchUi.BitmapResource;
+        var bmp = decoded(resId);
         var buf = Graphics.createBufferedBitmap({:width => w, :height => h}).get() as Graphics.BufferedBitmap;
         var dc = buf.getDc();
         dc.setColor(Graphics.COLOR_TRANSPARENT, Graphics.COLOR_TRANSPARENT);

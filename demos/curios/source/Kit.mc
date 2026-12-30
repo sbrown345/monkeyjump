@@ -29,8 +29,9 @@ module Kit {
         return made;
     }
 
+    // Decoded before it returns: a full pool throws here, where it can be caught. Later, in a draw, it would end the app.
     function stock(id as ResourceId) as WatchUi.BitmapResource {
-        return WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        return (WatchUi.loadResource(id) as Graphics.BitmapReference).get() as WatchUi.BitmapResource;
     }
 
     function tables(id as ResourceId) as Array<Array<Number>> {

@@ -221,6 +221,7 @@ class SwitchbackView extends WatchUi.View {
         var t = track;
         if (t == null || System.getTimer() < mRetryAt) {
             hud.loading(dc, 0.0);
+            if (mRetryAt > 0) { hud.waiting(dc); }
             if (t == null) { track = new Track(); }
             return;
         }
@@ -231,6 +232,7 @@ class SwitchbackView extends WatchUi.View {
         }
         kit.load();
         hud.loading(dc, kit.done.toFloat() / kit.steps());
+        if (mRetryAt > 0) { hud.waiting(dc); }
         if (sound == null) { sound = new Sound(); }
         (sound as Sound).idle();
         if (kit.done < kit.steps()) { return; }
@@ -241,6 +243,7 @@ class SwitchbackView extends WatchUi.View {
         } else {
             mCars = new Cars((race as Race).rivals);
         }
+        mRetryAt = 0;
         mSnap = true;
         mLast = System.getTimer();
         ready = true;

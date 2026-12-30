@@ -59,6 +59,10 @@ class Overlay {
 
     function loading(dc as Graphics.Dc, view as Stage, part as Float) as Void {}
 
+    function waiting(dc as Graphics.Dc) as Void {
+        text(dc, 0.66, Graphics.FONT_XTINY, "WAITING FOR MEMORY", PALE);
+    }
+
     function over(dc as Graphics.Dc, view as Stage, w as World, kit as Kit, lights as Lights) as Void {}
 
     protected function hud(dc as Graphics.Dc, w as World, kit as Kit) as Void {

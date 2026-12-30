@@ -131,7 +131,7 @@ class Impostor {
 
     private function load() as Void {
         if (mHeld.size() >= IMPOSTOR_HELD) { mHeld = {} as Dictionary<Number, WatchUi.BitmapResource>; }
-        mHeld[mWanted] = WatchUi.loadResource(mPictures[mWanted]) as WatchUi.BitmapResource;
+        mHeld[mWanted] = Kit.decoded(mPictures[mWanted]);
     }
 
     // The numbers are the picture's colours, so they only match while the buffer has that palette too.

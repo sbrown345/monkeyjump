@@ -60,13 +60,18 @@ class Stadium {
     function load() as Boolean {
         if (done() >= count()) { return true; }
         if (mTiles.size() < mSheets.size() * TILES) {
-            var sheet = WatchUi.loadResource(mSheets[mTiles.size() / TILES]) as WatchUi.BitmapResource;
+            var sheet = decoded(mSheets[mTiles.size() / TILES]);
             for (var i = 0; i < TILES; i++) { mTiles.add(cut(sheet, i * TILE_WIDE, TILE_WIDE, TILE_TALL)); }
         } else {
-            var board = WatchUi.loadResource(mBoardIds[mBoards.size()]) as WatchUi.BitmapResource;
+            var board = decoded(mBoardIds[mBoards.size()]);
             mBoards.add(cut(board, 0, board.getWidth(), board.getHeight()));
         }
         return false;
+    }
+
+    // Decoded before it returns: a full pool throws here, where it can be caught. Later, in a draw, it would end the app.
+    static function decoded(id as ResourceId) as WatchUi.BitmapResource {
+        return (WatchUi.loadResource(id) as Graphics.BitmapReference).get() as WatchUi.BitmapResource;
     }
 
     static function cut(from as WatchUi.BitmapResource, x as Number, wide as Number, tall as Number) as Picture {

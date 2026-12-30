@@ -423,6 +423,7 @@ class Stage extends WatchUi.View {
         var w = world as World;
         if (System.getTimer() < mRetryAt) {
             screens.loading(dc, self, 0.0);
+            screens.waiting(dc);
             return;
         }
         var kit = mKit;
@@ -432,6 +433,7 @@ class Stage extends WatchUi.View {
         save();
         kit.load();
         screens.loading(dc, self, kit.done.toFloat() / kit.many());
+        if (mRetryAt > 0) { screens.waiting(dc); }
         if (sound == null) { sound = voice(); }
         (sound as Sound).step(CUE_NONE);
         if (kit.done < kit.many()) { return; }
@@ -450,6 +452,7 @@ class Stage extends WatchUi.View {
         mWallsBehindCard = made;
         for (var i = 0; i < mFloors.size(); i++) { mFloors[i].lantern = made.lantern; }
         if (mSunk != null) { (mSunk as Strips).lantern = made.lantern; }
+        mRetryAt = 0;
         mLast = System.getTimer();
     }
 

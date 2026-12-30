@@ -158,7 +158,7 @@ class TownView extends WatchUi.View {
         var middle = dc.getWidth() / 2;
         dc.setColor(0xFFE9A8, 0x142440);
         dc.clear();
-        dc.drawText(middle, middle - 24, Graphics.FONT_SMALL, mWaiting ? "WAITING FOR MEMORY" : "TILEWIND 3D", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(middle, middle - 24, mWaiting ? Graphics.FONT_XTINY : Graphics.FONT_SMALL, mWaiting ? "WAITING FOR MEMORY" : "TILEWIND 3D", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.setColor(0x2C4470, Graphics.COLOR_TRANSPARENT);
         dc.fillRectangle(middle - 90, middle + 20, 180, 8);
         dc.setColor(0xF0693C, Graphics.COLOR_TRANSPARENT);

@@ -196,11 +196,14 @@ class FloodlitView extends WatchUi.View {
             var stadium = mStadium;
             if (cast == null || stadium == null) {
                 (mHud as Hud).loading(dc, 0.0);
+                if (mRetryAt > 0) { (mHud as Hud).waiting(dc); }
             } else if (!stadium.load() || !cast.load()) {
                 (mHud as Hud).loading(dc, (stadium.done() + cast.done()).toFloat() / (stadium.count() + cast.count()));
+                if (mRetryAt > 0) { (mHud as Hud).waiting(dc); }
             } else {
                 if (sound == null) { sound = new Sound(); }
                 ready = true;
+                mRetryAt = 0;
                 play(dc, cast, stadium);
             }
         } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {

@@ -8,8 +8,7 @@ import Toybox.WatchUi;
 class AstraCameraApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        var v = new Cathedral();
-        return [v, new Steer(v)];
+        return opened();
     }
 }
 
@@ -213,7 +212,7 @@ class Cathedral extends WatchUi.View {
     var piece as Number=0;
     var row as Number=0;
     var ready as Boolean=false;
-    var preview as WatchUi.BitmapResource=Application.loadResource(Rez.Drawables.Preview) as WatchUi.BitmapResource;
+    var preview as WatchUi.BitmapResource?=decoded(Rez.Drawables.Preview);
 
     function load() as Void {
         if (loaded<SCOUT) {
@@ -228,14 +227,14 @@ class Cathedral extends WatchUi.View {
                 ctx.clear();
                 art.add(buf);
             }
-            var part=Application.loadResource(ids[piece]) as WatchUi.BitmapResource;
+            var part=decoded(ids[piece]);
             (art[loaded] as Graphics.BufferedBitmap).getDc().drawBitmap(0,row,part);
             row+=DIM[loaded*3+2];
             piece++;
             if (row>=height) { row=0; loaded++; }
         } else {
             for (var k=0;k<8;k++) {
-                art.add(Application.loadResource(ids[piece]) as WatchUi.BitmapResource);
+                art.add(decoded(ids[piece]));
                 loaded++;
                 piece++;
             }
@@ -257,18 +256,27 @@ class Cathedral extends WatchUi.View {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
+        try {
+            frame(dc);
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            new Waiting().takeOver();
+        }
+    }
+
+    private function frame(dc as Graphics.Dc) as Void {
         var now=System.getTimer();
         var ms=now-last;
         last=now;
         if (ms>100) { ms=100; }
         if (!ready) {
             load();
-            dc.drawScaledBitmap(0,0,466,466,preview);
+            dc.drawScaledBitmap(0,0,466,466,preview as WatchUi.BitmapResource);
             dc.setFill(0xc0091027);
             dc.fillRectangle(126,376,214,8);
             dc.setFill(0xffffcf75);
             dc.fillRectangle(129,378,208*piece/ids.size(),4);
         } else {
+            preview = null;
             if (mode == 2) {
                 var t = (now-start)*0.001f;
                 tx = 3.15f*Math.sin(t*0.76f).toFloat();

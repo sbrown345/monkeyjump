@@ -67,7 +67,7 @@ class Views {
     function load(id as ResourceId) as Void {
         var spec = mSpecs[shots.size()] as Array;
         var rows = spec[1] as Array<Numeric>;
-        var sheet = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var sheet = Kit.decoded(id);
         var made = [(spec[0] as Numeric).toFloat(), null] as Array;
         var many = rows.size() / 7;
         for (var i = 0; i < rows.size(); i += 7) {
@@ -188,12 +188,12 @@ class Kit {
             }
         } else {
             i -= last;
-            lights.add(i == LIGHT_SHEEN ? soft(WatchUi.loadResource(mLights[i]) as WatchUi.BitmapResource, 0, 0, 0) : i == LIGHT_TREES ? twice(mLights[i]) : whole(mLights[i]));
+            lights.add(i == LIGHT_SHEEN ? soft(Kit.decoded(mLights[i]), 0, 0, 0) : i == LIGHT_TREES ? twice(mLights[i]) : whole(mLights[i]));
         }
     }
 
     private function cut(id as ResourceId, wide as Number, tall as Number) as Array<Picture> {
-        var sheet = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var sheet = Kit.decoded(id);
         var made = [] as Array<Picture>;
         for (var x = 0; x < sheet.getWidth(); x += wide) {
             var picture = blank(wide, tall);
@@ -201,6 +201,11 @@ class Kit {
             made.add(picture);
         }
         return made;
+    }
+
+    // Decoded before it returns: a full pool throws here, where it can be caught. Later, in a draw, it would end the app.
+    static function decoded(id as ResourceId) as WatchUi.BitmapResource {
+        return (WatchUi.loadResource(id) as Graphics.BitmapReference).get() as WatchUi.BitmapResource;
     }
 
     static function blank(wide as Number, tall as Number) as Picture {
@@ -216,7 +221,7 @@ class Kit {
 
     // Beside itself, for what goes on all round.
     static function twice(id as ResourceId) as Picture {
-        var from = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var from = Kit.decoded(id);
         var out = blank(2 * from.getWidth(), from.getHeight());
         out.getDc().drawBitmap(0, 0, from);
         out.getDc().drawBitmap(from.getWidth(), 0, from);
@@ -224,7 +229,7 @@ class Kit {
     }
 
     static function whole(id as ResourceId) as Picture {
-        var from = WatchUi.loadResource(id) as WatchUi.BitmapResource;
+        var from = Kit.decoded(id);
         var out = blank(from.getWidth(), from.getHeight());
         out.getDc().drawBitmap(0, 0, from);
         return out;

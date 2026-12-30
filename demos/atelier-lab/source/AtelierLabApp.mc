@@ -11,8 +11,7 @@ class AtelierLabApp extends Application.AppBase {
     }
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        var view = new Studies();
-        return [view, new Input(view)];
+        return opened();
     }
 }
 
@@ -67,7 +66,7 @@ class Studies extends WatchUi.View {
     private var layers as Array<Graphics.BufferedBitmap> = [];
     private var motion as Graphics.AffineTransform = new Graphics.AffineTransform();
     private var slide as {:transform as Graphics.AffineTransform, :filterMode as Graphics.FilterMode};
-    private var preview as WatchUi.BitmapResource;
+    private var preview as WatchUi.BitmapResource?;
     private var brush as Graphics.FontType;
     private var relief as Graphics.BufferedBitmap;
     private var ink as Array<Number> = [0, 0x080001, 0x100002, 0x180003, 0x200004,
@@ -79,7 +78,7 @@ class Studies extends WatchUi.View {
     function initialize() {
         View.initialize();
         slide = {:transform => motion, :filterMode => Graphics.FILTER_MODE_BILINEAR};
-        preview = Application.loadResource(Rez.Drawables.Preview) as WatchUi.BitmapResource;
+        preview = decoded(Rez.Drawables.Preview);
         for (var i = 0; i < 6; i++) {
             var plane = (i == 0 || i >= 4)
                 ? Graphics.createBufferedBitmap({:width => 480, :height => 480, :colorDepth => 16}).get() as Graphics.BufferedBitmap
@@ -113,7 +112,7 @@ class Studies extends WatchUi.View {
         }
         if (loaded < STRIPS.size()) {
             while (STRIPS[loaded] == null) { loaded++; }
-            var tile = Application.loadResource(STRIPS[loaded] as ResourceId) as WatchUi.BitmapResource;
+            var tile = decoded(STRIPS[loaded] as ResourceId);
             layers[loaded / 16].getDc().drawBitmap(0, (loaded % 16) * 30, tile);
             loaded++;
         } else if (rows < 80) {
@@ -198,13 +197,22 @@ class Studies extends WatchUi.View {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
+        try {
+            frame(dc);
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            new Waiting().takeOver();
+        }
+    }
+
+    private function frame(dc as Graphics.Dc) as Void {
         var now = System.getTimer();
         var goal = now < until ? direction * 0.89f + Math.sin(now * 0.0025).toFloat() * 0.11f : Math.sin(now * 0.0012).toFloat();
         shift += (goal - shift) * 0.11f;
         build();
+        if (loaded >= 64) { preview = null; }
         if (loaded < 64) {
             var zoom = loaded / 5;
-            dc.drawScaledBitmap(-zoom, -zoom, 466 + 2 * zoom, 466 + 2 * zoom, preview);
+            dc.drawScaledBitmap(-zoom, -zoom, 466 + 2 * zoom, 466 + 2 * zoom, preview as WatchUi.BitmapResource);
             dc.setColor(0xffdc84, Graphics.COLOR_TRANSPARENT);
             dc.setPenWidth(3);
             dc.drawArc(233, 233, 229, Graphics.ARC_CLOCKWISE, 90, 90 - loaded * 360 / 64);

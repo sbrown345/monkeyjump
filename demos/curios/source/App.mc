@@ -14,6 +14,7 @@ const NAMES = ["Lantern & sonar", "Palette depth", "Sideways rays", "Turning tow
 const LOG_MS = 3000;
 const FIRST_STEP_MS = 33;
 const LONGEST_STEP_MS = 100;
+const RETRY_MS = 700;
 
 class CuriosApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
@@ -31,6 +32,7 @@ class CuriosView extends WatchUi.View {
     private var mWanted as Number = 0;
     private var mCurio as Curio?;
     private var mTitled as Boolean = false;
+    private var mRetryAt as Number = 0;
     private var mLast as Number = 0;
     private var mFrames as Number = 0;
     private var mWork as Number = 0;
@@ -51,6 +53,7 @@ class CuriosView extends WatchUi.View {
     function go(to as Number) as Void {
         mWanted = (to + NAMES.size()) % NAMES.size();
         mCurio = null;
+        mRetryAt = 0;
         WatchUi.requestUpdate();
     }
 
@@ -58,12 +61,27 @@ class CuriosView extends WatchUi.View {
 
     function press() as Void {
         var curio = mCurio;
-        if (curio != null) { curio.press(); }
+        if (curio == null) { return; }
+        try {
+            curio.press();
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            pack();
+        }
+    }
+
+    private function pack() as Void {
+        mCurio = null;
+        mRetryAt = System.getTimer() + RETRY_MS;
     }
 
     function tap(x as Number, y as Number) as Void {
         var curio = mCurio;
-        if (curio != null) { curio.tap(x, y); }
+        if (curio == null) { return; }
+        try {
+            curio.tap(x, y);
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            pack();
+        }
     }
 
     private function make(which as Number) as Curio {
@@ -85,14 +103,31 @@ class CuriosView extends WatchUi.View {
 
     function onUpdate(dc as Graphics.Dc) as Void {
         WatchUi.requestUpdate();
+        if (System.getTimer() < mRetryAt) {
+            say(dc, "WAITING FOR MEMORY");
+            return;
+        }
+        try {
+            frame(dc);
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            pack();
+            say(dc, "WAITING FOR MEMORY");
+        }
+    }
+
+    private function say(dc as Graphics.Dc, words as String) as Void {
+        dc.setColor(0xE8DCC8, Graphics.COLOR_BLACK);
+        dc.clear();
+        dc.drawText(mW / 2, mH / 2, Graphics.FONT_XTINY, words, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function frame(dc as Graphics.Dc) as Void {
         var curio = mCurio;
         if (curio == null) {
             if (mAt != mWanted || !mTitled) {
                 mAt = mWanted;
                 mTitled = true;
-                dc.setColor(0xE8DCC8, Graphics.COLOR_BLACK);
-                dc.clear();
-                dc.drawText(mW / 2, mH / 2, Graphics.FONT_XTINY, NAMES[mAt], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+                say(dc, NAMES[mAt]);
                 return;
             }
             curio = make(mAt);

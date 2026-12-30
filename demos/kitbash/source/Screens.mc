@@ -74,6 +74,10 @@ class Screens {
         dc.fillRectangle(mWidth * 0.25, mHeight * 0.62, mWidth * 0.5 * part, 8);
     }
 
+    function waiting(dc as Graphics.Dc) as Void {
+        text(dc, 0.66, Graphics.FONT_XTINY, "WAITING FOR MEMORY", PALE);
+    }
+
     function over(dc as Graphics.Dc, view as KitbashView, w as World, kit as Kit, lights as Lights) as Void {
         var at = view.at;
         if (at != AT_DEAD) { weapon(dc, w, kit, lights); }

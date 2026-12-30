@@ -13,6 +13,7 @@ const SCENE_COUNT = 4;
 const LABEL_MS = 2000;
 const LOG_MS = 3000;
 const FIRST_STEP_MS = 33;
+const RETRY_MS = 700;
 
 class MirageApp extends Application.AppBase {
     function initialize() { AppBase.initialize(); }
@@ -27,7 +28,8 @@ class MirageView extends WatchUi.View {
     private var mW as Number = 0;
     private var mH as Number = 0;
     private var mScene as Number = 0;
-    private var mPending as Number = -1;
+    private var mPending as Number = 0;
+    private var mRetryAt as Number = 0;
     private var mCloudwing as SceneCloudwing?;
     private var mNoir as SceneNoir?;
     private var mAstrolabe as SceneAstrolabe?;
@@ -52,7 +54,6 @@ class MirageView extends WatchUi.View {
             mNoir = new SceneNoir(mW, mH);
             mAstrolabe = new SceneAstrolabe(mW, mH);
             mCandlekeep = new SceneCandlekeep(mW, mH);
-            loadScene(0);
         }
     }
 
@@ -62,9 +63,7 @@ class MirageView extends WatchUi.View {
     }
 
     function switchScene(step as Number) as Void {
-        var next = (mScene + step + SCENE_COUNT) % SCENE_COUNT;
-        mPending = next;
-        showLabel(sceneTitle(next));
+        mPending = (mScene + step + SCENE_COUNT) % SCENE_COUNT;
     }
 
     function steer(dir as Float) as Void {
@@ -133,6 +132,30 @@ class MirageView extends WatchUi.View {
     }
 
     function onUpdate(dc as Graphics.Dc) as Void {
+        WatchUi.requestUpdate();
+        if (System.getTimer() < mRetryAt) {
+            waiting(dc);
+            return;
+        }
+        try {
+            frame(dc);
+        } catch (e instanceof Graphics.OutOfGraphicsMemoryException) {
+            if (mPending < 0) { mPending = mScene; }
+            unloadScene(mScene);
+            mLabel = null;
+            mCounter = null;
+            mRetryAt = System.getTimer() + RETRY_MS;
+            waiting(dc);
+        }
+    }
+
+    private function waiting(dc as Graphics.Dc) as Void {
+        dc.setColor(0xFFE6A8, 0x0C101A);
+        dc.clear();
+        dc.drawText(mW / 2, mH / 2, Graphics.FONT_XTINY, "WAITING FOR MEMORY", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function frame(dc as Graphics.Dc) as Void {
         if (mPending >= 0) {
             var next = mPending;
             mPending = -1;
@@ -176,7 +199,6 @@ class MirageView extends WatchUi.View {
             dc.fillCircle(dx, 24, d == mScene ? 5 : 3);
         }
         if (DIAGNOSTICS) { stats(dc, now); }
-        WatchUi.requestUpdate();
     }
 
     (:release)

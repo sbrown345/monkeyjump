@@ -45,7 +45,7 @@ class Coupe {
 
     function load() as Void {
         if (mDone == mSheets.size() - 1) {
-            var shadows = WatchUi.loadResource(mSheets[mDone]) as WatchUi.BitmapResource;
+            var shadows = Kit.decoded(mSheets[mDone]);
             var cuts = mShade[3] as Array<Numeric>;
             var x = 0;
             for (var i = 0; i < cuts.size(); i += 4) {
@@ -69,7 +69,7 @@ class Coupe {
         var tilt = ((mSets[set] as Array)[0] as Numeric).toFloat();
         var from = views.size();
         var many = rows.size() - from < CAR_SHEET ? rows.size() - from : CAR_SHEET;
-        var sheet = WatchUi.loadResource(mSheets[mDone]) as WatchUi.BitmapResource;
+        var sheet = Kit.decoded(mSheets[mDone]);
         var lampsFrom = 0;
         for (var i = 0; i < many; i++) {
             var wide = rows[from + i][1] as Number;
