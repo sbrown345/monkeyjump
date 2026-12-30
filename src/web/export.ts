@@ -107,8 +107,11 @@ function chooseFonts(sim: Simulator, keepGarmin: boolean) {
   const plain = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
   const { strings, containers } = sim.prg;
   const named = new Set([strings, ...[...containers.values()].map((c) => containerStrings(c).strings)].flatMap((found) => [...found.values()].map(plain)));
-  for (const [face, file] of Object.entries(sim.profile.faces)) {
-    if (!named.has(plain(face)) || !existsSync(file)) continue;
+  const { faces: onWatch, lettersFrom = {} } = sim.profile;
+  const asked = Object.keys(onWatch).filter((face) => named.has(plain(face)));
+  for (const face of new Set(asked.flatMap((face) => [face, ...(lettersFrom[face] ?? [])]))) {
+    const file = onWatch[face];
+    if (!file || !existsSync(file)) continue;
     const source = mayEmbed(file) ? file : standInFor(file);
     if (source !== file) standIns.set(basename(file), basename(source));
     embed(basename(file), source);

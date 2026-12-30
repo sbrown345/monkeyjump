@@ -8586,5 +8586,48 @@
       "logLost": false
     },
     "lines": 116
+  },
+  "fonts": {
+    "from": "FontSheet 2026-12-29, firmware 8.26: the auxiliary fonts are as tall as FONT_TINY and FONT_GLANCE (simulator.json has the fenix 9 Pro 47 mm's sizes)",
+    "system": {
+      "auxiliaryFont1": {
+        "filename": "Roboto-Medium-Outdoor",
+        "size": 9.221
+      },
+      "auxiliaryFont2": {
+        "filename": "Roboto-Medium-Outdoor",
+        "size": 8.2671
+      }
+    },
+    "faces": {
+      "BionicSemiBold": {
+        "filename": "Bionic_semibold",
+        "like": "Bionic_Medium"
+      }
+    },
+    "lettersFrom": {
+      "NotoNaskhArabicRegular": [
+        "RobotoRegular"
+      ],
+      "NotoNaskhArabicBold": [
+        "RobotoRegular"
+      ],
+      "NotoSansHebrewRegular": [
+        "NotoNaskhArabicRegular",
+        "RobotoRegular"
+      ],
+      "NotoSansHebrewBold": [
+        "NotoNaskhArabicBold",
+        "RobotoRegular"
+      ],
+      "NotoSansArmenianRegular": [
+        "NotoNaskhArabicRegular",
+        "RobotoRegular"
+      ],
+      "NotoSansArmenianBold": [
+        "NotoNaskhArabicBold",
+        "RobotoRegular"
+      ]
+    }
   }
 }

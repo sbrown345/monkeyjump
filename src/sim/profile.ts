@@ -260,6 +260,8 @@ export interface Profile {
   firmware: string; // e.g. "6.48"
   fonts: FontEntry[]; // index = Graphics.FONT_* value
   faces: Record<string, string>; // the font file of each face getVectorFont knows on this watch
+  faceStandIns?: Record<string, string>;
+  lettersFrom?: Record<string, string[]>; // the faces the watch takes a letter from when a face lacks it
   costs: Record<string, Cost>;
   costsFrom: string; // device whose probe runs measured these costs
   measuredOn?: MeasuredOn;
@@ -297,6 +299,13 @@ export function sdkPath(): string {
     return existsSync(path) ? path : join(ciqHome(), "Sdks", basename(path));
   }
   throw new Error("Connect IQ SDK not found: set CIQ_SDK");
+}
+
+// What a watch's own fonts showed that its simulator.json gets wrong or leaves out.
+interface FontsOnWatch {
+  system: Record<string, { filename: string; size: number }>;
+  faces: Record<string, { filename: string; like: string }>;
+  lettersFrom: Record<string, string[]>;
 }
 
 const FONT_ORDER = [
@@ -587,16 +596,23 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     fonts.push(fontFor(byName.has(sys) ? sys : n));
   }
   fonts.push(fontFor("glanceFont"), fontFor("glanceNumberFont"));
+  const cal = readCalibration(deviceId) ?? {}, onWatch = cal.fonts as FontsOnWatch | undefined;
+  for (const [name, font] of Object.entries(onWatch?.system ?? {})) byName.set(name, font);
   for (const n of ["auxiliaryFont1", "auxiliaryFont2"]) fonts.push(fontFor(n));
   if (missingFonts.size) gaps.push(`missing system fonts, so the app crashes if it uses one: ${[...missingFonts].join(", ")}. ${GET_FONTS}`);
   const faces = Object.fromEntries((ww as { type: string; name: string; filename: string }[]).filter((f) => f.type === "system_ttf").map((f) => [f.name, join(fontsDir, `${f.filename}.ttf`)]));
+  const faceStandIns: Record<string, string> = {};
+  for (const [face, { filename, like }] of Object.entries(onWatch?.faces ?? {})) {
+    const own = join(fontsDir, `${filename}.ttf`), other = join(fontsDir, `${like}.ttf`);
+    faces[face] = existsSync(own) || !existsSync(other) ? own : other;
+    if (faces[face] === other) faceStandIns[face] = `${face} is drawn with ${like}: Garmin's files for this watch leave out its own font, ${filename}`;
+  }
   const memory: Record<string, number> = {};
   for (const t of compiler.appTypes) memory[t.type] = t.memoryLimit;
   const part = compiler.partNumbers?.[0];
   const fw = part?.firmwareVersion ?? 0;
   // Device facts (font heights, limits, heap sizes) come only from this
   // device's own runs; costs fall back to MEASURED_DEVICE's, labelled.
-  const cal = readCalibration(deviceId) ?? {};
   const costsFrom = cal.costs ? deviceId : MEASURED_DEVICE;
   if (costsFrom !== deviceId) gaps.push(`it has no measured profile (profiles/${deviceId}.json), so timings use the ${MEASURED_DEVICE}'s costs: treat fps and frame ms as guesses`);
   const source = costsFrom === deviceId ? cal : readCalibration(costsFrom);
@@ -655,6 +671,8 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     firmware: `${Math.floor(fw / 100)}.${String(fw % 100).padStart(2, "0")}`,
     fonts,
     faces,
+    faceStandIns,
+    lettersFrom: onWatch?.lettersFrom,
     costs,
     costsFrom,
     measuredOn: source?.measuredOn && { firmware: source.measuredOn.firmware, ciq: source.measuredOn.ciq, date: source.updated?.slice(0, 10) },

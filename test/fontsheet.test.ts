@@ -1,13 +1,14 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildCold } from "../src/build/build.ts";
-import { edgePage, edgesReport } from "../src/lab/edges.ts";
-import { mjFontSheet } from "../src/lab/lab.ts";
+import { decodePNG } from "../src/gfx/canvas.ts";
+import { edgePage, edgesApart, edgesReport } from "../src/lab/edges.ts";
+import { fontPicture, fontSizes, mjFontSheet } from "../src/lab/lab.ts";
 import { Session } from "../src/session.ts";
 import { DEFAULT_DEVICE, installedDevices, loadProfile } from "../src/sim/profile.ts";
-import { vectorFontFile } from "../src/toybox/graphics.ts";
+import { vectorFont } from "../src/toybox/graphics.ts";
 import { sharedPrg } from "./fixtures.ts";
 import { otherMeasuredWatches } from "./other-watches.ts";
 
@@ -43,6 +44,21 @@ test("FontSheet asks for every face of every watch this computer has", () => {
 test("getVectorFont knows the faces in the watch's own list, spelled as they are there (Garmin's simulator, SDK 9.3)", () => {
   const { sim } = new Session(prgFor(DEFAULT_DEVICE), { deviceId: DEFAULT_DEVICE });
   sim.profile.faces = { RobotoMedium: "/fonts/Roboto-Medium-Outdoor.ttf" };
-  expect(vectorFontFile(sim, ["Roboto", "RobotoMedium"])).toBe("/fonts/Roboto-Medium-Outdoor.ttf");
-  for (const face of ["robotomedium", "Roboto-Medium", "Swiss721Bold", "constructor"]) expect(vectorFontFile(sim, [face])).toBeNull();
+  expect(vectorFont(sim, ["Roboto", "RobotoMedium"])?.file).toBe("/fonts/Roboto-Medium-Outdoor.ttf");
+  for (const face of ["robotomedium", "Roboto-Medium", "Swiss721Bold", "constructor"]) expect(vectorFont(sim, [face])).toBeNull();
+});
+
+// Garmin's files leave out the watch's own BionicSemiBold, and the font its Arabic, Hebrew and Armenian faces take Latin letters from.
+const NEEDS_A_FONT_GARMIN_LEAVES_OUT = /^(BionicSemiBold|NotoNaskhArabic|NotoSans(Hebrew|Armenian))/;
+
+test.each([DEFAULT_DEVICE, ...otherMeasuredWatches()].filter((device) => existsSync(fontPicture(device, 0))))("on the %s mj's text has the sizes, places, colours and edges of the watch's own pictures", (device) => {
+  const { pages, cases, metrics } = mjFontSheet(prgFor(device), device), watch = new Map(pages.map((_, page) => [page, decodePNG(readFileSync(fontPicture(device, page)))]));
+  const ofKnownFonts = (lines: string[]) => lines.filter((l) => !NEEDS_A_FONT_GARMIN_LEAVES_OUT.test(l.split(" ")[1]!));
+  expect(ofKnownFonts(metrics)).toEqual(ofKnownFonts(readFileSync(fontSizes(device), "utf8").trim().split("\n")));
+  const { faces } = loadProfile(device), drawn = metrics.map((l) => l.split(" ")[1]!).filter((face) => Object.hasOwn(faces, face)), onFacesPage = cases.filter((c) => c.page === pages.length - 2);
+  expect(onFacesPage.length).toBe(drawn.length);
+  const unknown = new Set(onFacesPage.filter((_, i) => NEEDS_A_FONT_GARMIN_LEAVES_OUT.test(drawn[i]!)).map((c) => c.name));
+  const apart = edgesApart(watch, pages, cases).filter((c) => !unknown.has(c.name));
+  expect(apart.filter((c) => c.pixels > 35 || c.worst > 100)).toEqual([]);
+  expect(apart.reduce((sum, c) => sum + c.pixels, 0)).toBeLessThan(540);
 });

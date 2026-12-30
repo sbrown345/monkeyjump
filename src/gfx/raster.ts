@@ -26,8 +26,8 @@ export type FillRule = "even-odd" | "non-zero";
 
 // The fenix 9 Pro shades an anti-aliased pixel by how many of these 8 points,
 // in 64ths of the pixel, fall inside (MJ Probe f51d88cf3d, look page 20;
-// tools/aacoverage.ts). It blends the colour cut to 565 with its high bits
-// repeated over the screen's 565 pixel shifted up with zeros (look page 9).
+// tools/aacoverage.ts). It adds that share of the colour and takes the same
+// share of the pixel under it away, each cut to a whole number (FontSheet).
 const samplePoints = (points: [number, number][]) => ({
   count: points.length,
   rows: [...new Set(points.map(([, y]) => y))].map((y) => ({ sy: y / 64, sxs: points.filter((p) => p[1] === y).map(([x]) => x / 64) })),
@@ -36,6 +36,7 @@ const AA_SAMPLES = samplePoints([[44, 4], [12, 12], [60, 20], [4, 32], [32, 32],
 // The fenix 7X takes 4 points (firmware 22.06, look page 20: 984 of 996 edge pixels fit).
 const AA_SAMPLES_2222 = samplePoints([[8, 8], [40, 8], [8, 40], [40, 40]]);
 const cut2222 = (mixed: number) => Math.min(3, Math.floor(mixed) >>> 6) * 85;
+const mixEighths = (color: number, under: number, eighths: number) => ((color * eighths) >> 3) + under - ((under * eighths) >> 3);
 // The fenix 9 Pro stores white drawn on the screen as 565 0xFFDF; white
 // copied from a buffer stays 0xFFFF (look page 20, MJ Hold's swatches).
 // Only a 565 panel is assumed to do this until another watch is measured.
@@ -315,12 +316,17 @@ export class Raster {
     cv.px[i] = out >>> 0;
   }
 
+  private expanders(): [Uint8Array, Uint8Array, Uint8Array] {
+    const q = this.quant;
+    return q ? [EXPAND[q[0]]!, EXPAND[q[1]]!, EXPAND[q[2]]!] : [IDENTITY, IDENTITY, IDENTITY];
+  }
+
   stamp({ w, h, hits }: Coverage, x: number, y: number, color: Argb) {
     const { cv, quant: q, clip: cl } = this, m = AA_SAMPLES.count;
     const span = q && !this.argb2222 && !cv.hasAlpha && !cv.owner ? this.solidSpan({ color }) : null;
     const j1 = Math.min(h, cl.yEnd - y), i0 = Math.max(0, cl.x0 - x), i1 = Math.min(w, cl.xEnd - x);
     const { px } = cv, sR = ((span ?? 0) >>> 16) & 255, sG = ((span ?? 0) >>> 8) & 255, sB = (span ?? 0) & 255;
-    const [maskR, maskG, maskB] = (q ?? [8, 8, 8]).map((bits) => (~0 << (8 - bits)) & 255) as [number, number, number];
+    const [er, eg, eb] = this.expanders();
     let drawn = 0;
     for (let j = Math.max(0, cl.y0 - y); j < j1; j++) {
       const row = j * w, dRow = (y + j) * cv.w + x;
@@ -334,8 +340,8 @@ export class Raster {
         drawn++;
         if (n === m) px[dRow + i] = span;
         else {
-          const dst = px[dRow + i]!, rest = m - n;
-          px[dRow + i] = (0xff000000 | (((sR * n + ((dst >>> 16) & maskR) * rest) >> 3) << 16) | (((sG * n + ((dst >>> 8) & maskG) * rest) >> 3) << 8) | ((sB * n + (dst & maskB) * rest) >> 3)) >>> 0;
+          const dst = px[dRow + i]!;
+          px[dRow + i] = (0xff000000 | (mixEighths(sR, er[(dst >>> 16) & 255]!, n) << 16) | (mixEighths(sG, eg[(dst >>> 8) & 255]!, n) << 8) | mixEighths(sB, eb[dst & 255]!, n)) >>> 0;
         }
       }
     }
@@ -358,8 +364,8 @@ export class Raster {
     if (cv.owner) this.mark(i, n >= m);
     let out = 0xff000000;
     for (let c = 0, shift = 16; c < 3; c++, shift -= 8) {
-      const lost = 8 - q[c]!, s = EXPAND[q[c]!]![(color >>> shift) & 255]!, d = this.argb2222 ? (dst >>> shift) & 255 : (((dst >>> shift) & 255) >>> lost) << lost;
-      out |= (this.argb2222 ? n >= m ? s : cut2222((s * Math.round((255 * n) / m) + d * (256 - Math.round((255 * n) / m))) / 255) : Math.floor((s * n + d * (m - n)) / m)) << shift;
+      const s = EXPAND[q[c]!]![(color >>> shift) & 255]!, d = (dst >>> shift) & 255;
+      out |= (this.argb2222 ? n >= m ? s : cut2222((s * Math.round((255 * n) / m) + d * (256 - Math.round((255 * n) / m))) / 255) : mixEighths(s, EXPAND[q[c]!]![d]!, n)) << shift;
     }
     cv.px[i] = out >>> 0;
   }
@@ -590,17 +596,15 @@ export class Raster {
       }
       return;
     }
+    const [er, eg, eb] = this.expanders();
     const samples = this.argb2222 ? AA_SAMPLES_2222 : AA_SAMPLES;
     const aaSolidQuant = span !== null && q !== null && !owner && !this.argb2222;
-    let sR = 0, sG = 0, sB = 0, maskR = 0, maskG = 0, maskB = 0;
+    let sR = 0, sG = 0, sB = 0;
     if (aaSolidQuant) {
       const col = this.onScreen(p.color);
       sR = EXPAND[q[0]]![(col >>> 16) & 255]!;
       sG = EXPAND[q[1]]![(col >>> 8) & 255]!;
       sB = EXPAND[q[2]]![col & 255]!;
-      maskR = (~0 << (8 - q[0]!)) & 255;
-      maskG = (~0 << (8 - q[1]!)) & 255;
-      maskB = (~0 << (8 - q[2]!)) & 255;
     }
     for (let y = y0; y < y1; y++) {
       let nActive = 0;
@@ -632,7 +636,7 @@ export class Raster {
       }
       if (lo > hi) continue;
       if (aaSolidQuant) {
-        const drawn = paintAaRow(px, y * cw, hits, lo, hi, span!, sR, sG, sB, maskR, maskG, maskB);
+        const drawn = paintAaRow(px, y * cw, hits, lo, hi, span!, sR, sG, sB, er, eg, eb);
         if (drawn) {
           this.pixels += drawn;
           cv.version++;
@@ -781,7 +785,7 @@ function paintTexturedAlphaRow(px: Uint32Array, dstStart: number, count: number,
   return drawn;
 }
 
-function paintAaRow(px: Uint32Array, rowOff: number, hits: Int8Array, lo: number, hi: number, span: number, sR: number, sG: number, sB: number, maskR: number, maskG: number, maskB: number): number {
+function paintAaRow(px: Uint32Array, rowOff: number, hits: Int8Array, lo: number, hi: number, span: number, sR: number, sG: number, sB: number, er: Uint8Array, eg: Uint8Array, eb: Uint8Array): number {
   let n = 0, drawn = 0;
   for (let x = lo; x < hi; ) {
     n += hits[x]!;
@@ -795,8 +799,7 @@ function paintAaRow(px: Uint32Array, rowOff: number, hits: Int8Array, lo: number
     } else {
       if (n > 0) {
         const dst = px[rowOff + x]!;
-        const mn = 8 - n;
-        px[rowOff + x] = (0xff000000 | (((sR * n + ((dst >>> 16) & maskR) * mn) >> 3) << 16) | (((sG * n + ((dst >>> 8) & maskG) * mn) >> 3) << 8) | ((sB * n + (dst & maskB) * mn) >> 3)) >>> 0;
+        px[rowOff + x] = (0xff000000 | (mixEighths(sR, er[(dst >>> 16) & 255]!, n) << 16) | (mixEighths(sG, eg[(dst >>> 8) & 255]!, n) << 8) | mixEighths(sB, eb[dst & 255]!, n)) >>> 0;
         drawn++;
       }
       x++;

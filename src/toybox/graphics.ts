@@ -7,7 +7,7 @@ import { costOf, type CostSizes, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FON
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
-import { type BitmapFontLike, emOfLineHeight, Font, RESOURCE_FONT, type FontSpec } from "../gfx/font.ts";
+import { type BitmapFontLike, emOfLineHeight, Font, letterSize, RESOURCE_FONT, type FontSpec } from "../gfx/font.ts";
 import { arcBand, blit, ellipse, ellipseRing, Raster, roundPenLine, roundRect, squarePenLine, thickLine, type Contour, type Paint, type Texture } from "../gfx/raster.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { toNum, VmError, type VM } from "../vm/vm.ts";
@@ -17,9 +17,10 @@ import { loadResource } from "./ui.ts";
 const COLOR_TRANSPARENT = -1;
 
 const fonts = new Map<string, Font>();
-export function vectorFontFile({ profile }: Simulator, faces: string[]): string | null {
+export function vectorFont({ profile }: Simulator, faces: string[]): { file: string; lettersFrom?: string[]; standIn?: string } | null {
   const known = faces.find((face) => Object.hasOwn(profile.faces, face));
-  return known === undefined ? null : profile.faces[known]!;
+  if (known === undefined) return null;
+  return { file: profile.faces[known]!, lettersFrom: profile.lettersFrom?.[known]?.flatMap((face) => profile.faces[face] ?? []).filter((file) => existsSync(file)), standIn: profile.faceStandIns?.[known] };
 }
 
 function needFontFile(sim: Simulator, file: string) {
@@ -36,7 +37,7 @@ export function fontFor(sim: Simulator, f: Value): Font {
   else if (f instanceof MObj && f.nat?.fontIndex !== undefined) idx = f.nat.fontIndex;
   else if (typeof f !== "number") sim.warn("font", "custom bitmap fonts are drawn with FONT_SMALL");
   spec ??= sim.profile.fonts[idx] ?? sim.profile.fonts[2]!;
-  const key = `${spec.file}@${spec.emPx}`;
+  const key = `${spec.file}@${spec.emPx} ${spec.lettersFrom ?? ""}`;
   let font = fonts.get(key);
   if (!font) {
     needFontFile(sim, spec.file);
@@ -1106,16 +1107,20 @@ export function installGraphics(vm: VM, sim: Simulator) {
         if (!(scale instanceof MFloat)) return vm.typeMismatch("Float", scale);
         const font = fontFor(sim, base);
         if (font.isBitmap) return null;
-        spec = { file: font.spec.file, emPx: font.spec.emPx * scale.v };
+        const emPx = font.spec.emPx * scale.v;
+        spec = { ...font.spec, emPx, letterPx: letterSize(emPx, sim.profile.ppi) };
       } else {
         if (faces === null) return null;
         if (size === null) return vm.typeMismatch("Number/Float/Boolean/Long/Double", size);
         const height = toNum(size);
         if (!(height >= 1)) vm.throwException("Toybox.Lang.InvalidOptionsException", "Invalid :size value provided");
-        const file = vectorFontFile(sim, Array.isArray(faces) ? faces.map((f) => vm.str(f)) : [vm.str(faces)]);
-        if (!file) return null;
+        const found = vectorFont(sim, Array.isArray(faces) ? faces.map((f) => vm.str(f)) : [vm.str(faces)]);
+        if (!found) return null;
+        const { file, lettersFrom, standIn } = found;
         needFontFile(sim, file);
-        spec = { file, emPx: emOfLineHeight(file, height) };
+        if (standIn) sim.warn("font", standIn);
+        const emPx = emOfLineHeight(file, height);
+        spec = { file, emPx, letterPx: letterSize(emPx, sim.profile.ppi), lettersFrom };
       }
       const f = vm.newObject(vm.nativeClass("Toybox.Graphics.VectorFont"));
       f.nat = { spec };
@@ -1322,44 +1327,18 @@ export function drawTextAt(sim: Simulator, st: DcState, x0: number, y0: number, 
   if (font.antiAliased && st.bitmap?.paletted) sim.vm.throwException("Toybox.Lang.Exception", "Anti-aliased font cannot be drawn to a paletted buffer");
   const lines = text.split("\n");
   const w = Math.max(...lines.map((l) => font.width(l)));
-  const gap = font.isBitmap ? 3 : 0;
-  const h = font.height * lines.length + gap * (lines.length - 1);
-  let x = x0, y = y0;
-  if (font.isBitmap) {
-    if ((just & 3) === 1) x -= Math.floor(w / 2);
-    else if ((just & 3) === 0) x -= w - 1;
-    y = just & 4 ? y0 - Math.floor(h / 2) + 1 : y0 + 1;
-  } else {
-    if ((just & 3) === 1) x -= w / 2;
-    else if ((just & 3) === 0) x -= w - 1;
-    if (just & 4) y -= h / 2;
-  }
+  const h = font.height * lines.length + LINE_GAP * (lines.length - 1);
+  const isCentred = (just & 3) === 1, isRight = (just & 3) === 0, half = font.isBitmap ? (n: number) => Math.floor(n / 2) : (n: number) => n / 2;
+  // The fenix 9 Pro fills a TrueType line's background one pixel lower than the line (firmware 8.26, FontSheet).
+  const top = (just & 4 ? y0 - half(h) : y0) + (font.isBitmap ? 1 : 0), boxDown = font.isBitmap ? 0 : 1;
   let bgPixels = 0;
-  const fillBg = (x: number, y: number, w: number, h: number) => {
+  lines.forEach((l, i) => {
+    const w = font.width(l), x = Math.round(isCentred ? x0 - half(w) : isRight ? x0 - w + 1 : x0), y = Math.round(top + i * (font.height + LINE_GAP));
     const before = st.r.pixels;
-    if (bg !== null && bg >>> 24 && w > 0) st.r.fillRect(x, y, w, h, { color: bg });
+    if (bg !== null && bg >>> 24 && w > 0) st.r.fillRect(x, y + boxDown, w, font.height, { color: bg });
     bgPixels += st.r.pixels - before;
-  };
-  if (font.isBitmap) {
-    lines.forEach((l, i) => {
-      const lw = font.width(l);
-      const lx = (just & 3) === 1 ? x0 - Math.floor(lw / 2) : (just & 3) === 0 ? x0 - lw + 1 : x0;
-      const ly = y + i * (font.height + gap);
-      fillBg(lx, ly, lw, font.height);
-      if (fg !== null) font.draw(st.r, Math.round(lx), Math.round(ly), l, fg);
-    });
-  } else {
-    fillBg(x, y, w, h);
-    if (fg !== null) {
-      if (lines.length === 1) font.draw(st.r, Math.round(x), Math.round(y), text, fg);
-      else
-        lines.forEach((l, i) => {
-          const lw = font.width(l);
-          const lx = (just & 3) === 1 ? x0 - lw / 2 : (just & 3) === 0 ? x0 - lw + 1 : x0;
-          font.draw(st.r, Math.round(lx), Math.round(y + i * font.height), l, fg);
-        });
-    }
-  }
+    if (fg !== null) font.draw(st.r, x, y, l, fg);
+  });
   const custom = font.isResource && !!sim.profile.costs["Dc.drawText.custom"];
   const digits = !custom && !!sim.profile.costs["Dc.drawText.number"] && isNumberFont(sim, font);
   const glyphPixels = st.r.pixels - px0 - bgPixels;

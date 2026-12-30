@@ -333,6 +333,8 @@ export function mjEdges(prg: string, device: string) {
 
 export const fontPicture = (device: string, page: number) => join(FONTSHEET_DIR, "watch", `${device}-page${page + 1}.png`);
 
+export const fontSizes = (device: string) => join(FONTSHEET_DIR, "watch", `${device}-sizes.txt`);
+
 export function mjFontSheet(prg: string, device: string) {
   const { pages, log } = pagesOf(prg, device);
   return { pages, cases: textCases(log), metrics: log.filter((l) => l.startsWith("FONT ")) };
@@ -378,7 +380,8 @@ export const EXPERIMENTS: Experiment[] = [
       out.push(edgesReport(watch, pages, cases, "FontSheet's pictures", "texts"));
       if (watch.size < pages.length) return out.join("\n");
       keepPictures(watch, (page) => fontPicture(device, page));
-      return [...out, "kept this watch's pictures in fixtures/fontsheet/watch: hold mj to them in test/fontsheet.test.ts"].join("\n");
+      writeFileSync(fontSizes(device), `${[...sizes.values()].join("\n")}\n`);
+      return [...out, "kept this watch's pictures and sizes in fixtures/fontsheet/watch: test/fontsheet.test.ts now holds mj to them"].join("\n");
     },
   },
   {

@@ -2,6 +2,7 @@
 // come from the device's simulator.json (points at the device ppi).
 
 import { parse as parseTtf } from "opentype.js";
+import { asDrawn } from "./bidi.ts";
 import type { Argb } from "./canvas.ts";
 import { CftFont } from "./cft.ts";
 import { type FontPrograms, type GlyphSource, Hinter } from "./hinting.ts";
@@ -10,7 +11,9 @@ import { type Contour, type Coverage, coverageOf, in16ths, type Raster } from ".
 export interface FontSpec {
   file: string;
   emPx: number;
+  letterPx?: number;
   missingIsSpace?: boolean; // a letter the font lacks takes a space's width, not the font's empty box
+  lettersFrom?: string[]; // the font files to take a letter from, in this order, when this one lacks it
   // The line metrics of the font this file stands in for.
   ascent?: number;
   descent?: number;
@@ -69,9 +72,8 @@ interface TrueTypeFont extends Pick<FontPrograms, "unitsPerEm"> {
   glyphs: { get(index: number): GlyphSource & { path: unknown } };
 }
 
-function hinterOf(font: TrueTypeFont, em: number): Hinter | null {
+function hinterOf(font: TrueTypeFont, em: number): Hinter {
   const { fpgm, prep, cvt, maxp } = font.tables;
-  if (!fpgm && !prep) return null;
   const glyph = (index: number) => {
     const g = font.glyphs.get(index);
     void g.path; // opentype.js reads a letter's points when it's asked for the path
@@ -82,6 +84,7 @@ function hinterOf(font: TrueTypeFont, em: number): Hinter | null {
 
 export const RESOURCE_FONT = "prg-font:";
 const FONT_UNITS_PER_PX = 64;
+const WHOLE_SIZES_ONLY = 8; // a flag in a TrueType font's head table
 const RADIANS = Math.PI / 180;
 
 export function emOfLineHeight(file: string, height: number): number {
@@ -89,12 +92,20 @@ export function emOfLineHeight(file: string, height: number): number {
   return (Math.trunc(height) * unitsPerEm) / (hhea.ascender - hhea.descender);
 }
 
+// The fenix 9 Pro cuts a vector font's letters, but not its lines, to 64ths of a point (firmware 8.26, FontSheet's Pridi and Armenian).
+export function letterSize(emPx: number, ppi: number): number {
+  const px = ppi / 72 / 64;
+  return Math.floor(emPx / px) * px;
+}
+
 export class Font {
   font: any = null;
   cft: BitmapFontLike | null = null;
   scale = 1;
   private hinter: Hinter | null = null;
-  private em = 1; // letters are drawn at a whole size, lines are as tall as the exact one
+  private mostBend = MOST_BEND_PX;
+  private em = 1; // the size letters are drawn at, lines are as tall as the exact one
+  private others: Font[] | null = null;
   antiAliased = false;
   ascent: number;
   descent: number;
@@ -113,11 +124,14 @@ export class Font {
       this.height = this.cft.height;
     } else {
       this.font = loadTtf(spec.file);
-      const { unitsPerEm, tables: { hhea } } = this.font;
+      const { unitsPerEm, tables: { head, hhea } } = this.font;
       const isStandIn = spec.ascent !== undefined;
-      this.em = isStandIn ? spec.emPx : Math.max(1, Math.round(spec.emPx));
+      this.em = isStandIn ? spec.emPx : head.flags & WHOLE_SIZES_ONLY ? Math.max(1, Math.round(spec.emPx)) : (spec.letterPx ?? spec.emPx);
       this.scale = this.em / unitsPerEm;
-      if (!isStandIn) this.hinter = hinterOf(this.font, this.em);
+      if (!isStandIn) {
+        this.hinter = hinterOf(this.font, this.em);
+        if (FINER_CURVES.test(spec.file)) this.mostBend = MOST_BEND_IN_FINER_CURVES * this.em;
+      }
       const px = (units: number) => Math.round((units * spec.emPx) / unitsPerEm);
       this.ascent = spec.ascent ?? px(hhea.ascender);
       this.descent = spec.descent ?? px(hhea.ascender - hhea.descender) - this.ascent;
@@ -133,14 +147,31 @@ export class Font {
     return this.cft !== null;
   }
 
+  private has(letter: string): boolean {
+    return this.font.charToGlyphIndex(letter) > 0;
+  }
+
+  private drawn(line: string): string {
+    return asDrawn(line, (letter) => this.has(letter));
+  }
+
   glyph(cp: number): Glyph {
     let g = this.glyphs.get(cp);
     if (g) return g;
-    const og = this.font.charToGlyph(String.fromCodePoint(cp));
+    const letter = String.fromCodePoint(cp);
+    if (!this.has(letter)) {
+      this.others ??= (this.spec.lettersFrom ?? []).map((file) => new Font({ file, emPx: this.spec.emPx, letterPx: this.spec.letterPx }));
+      const other = this.others.find((font) => font.has(letter))?.glyph(cp);
+      if (other) {
+        this.glyphs.set(cp, other);
+        return other;
+      }
+    }
+    const og = this.font.charToGlyph(letter);
     // The fenix 9 Pro gives every letter a whole-pixel width (9 fonts, facts.fonts).
     const adv = Math.round(Math.round((og.advanceWidth ?? 0) * this.scale * FONT_UNITS_PER_PX) / FONT_UNITS_PER_PX);
     const contours = flatten(og.getPath(0, 0, this.em).commands);
-    const straight = this.hinter ? flatten(this.hintedPath(og)) : contours;
+    const straight = this.hinter ? flatten(this.hintedPath(og), this.mostBend) : contours;
     let shape: Coverage | null = null;
     let ox = 0, oy = 0;
     if (straight.length) {
@@ -174,6 +205,7 @@ export class Font {
       return w;
     }
     if (text === "") return 0;
+    text = this.drawn(text);
     let w = Math.max(0, -this.glyph(text.codePointAt(0)!).ox);
     for (const ch of text) w += this.glyph(ch.codePointAt(0)!).adv;
     return w;
@@ -190,7 +222,7 @@ export class Font {
     for (const line of lines) {
       let pen = penX;
       const base = ly + this.ascent;
-      for (const ch of line) {
+      for (const ch of this.drawn(line)) {
         const g = this.glyph(ch.codePointAt(0)!);
         if (g.shape) r.stamp(g.shape, Math.round(pen) + g.ox, Math.round(base) + g.oy, color);
         pen += g.adv;
@@ -201,7 +233,7 @@ export class Font {
 
   // The fenix 9 Pro leaves a space for a line break in turned and curved text (firmware 8.26, MJ Turned Text).
   private turnedGlyphs(text: string): Glyph[] {
-    return Array.from(text.replaceAll("\n", " "), (c) => this.glyph(c.codePointAt(0)!));
+    return Array.from(this.drawn(text.replaceAll("\n", " ")), (c) => this.glyph(c.codePointAt(0)!));
   }
 
   private get middleAboveBaseline(): number {
@@ -305,15 +337,18 @@ export class Font {
 
 // The fenix 9 Pro halves a letter's curve until it bends by half a pixel or less (firmware 8.26, MJ Edges).
 const MOST_BEND_PX = 0.5;
-function sidesOfCurve(bendX: number, bendY: number): number {
+// These two fit only with a limit that grows with the letters, as if the watch's own files had more points than Garmin's SDK's (firmware 8.26, FontSheet).
+const FINER_CURVES = /RobotoCondensed-(Regular|Bold)\.ttf$/;
+const MOST_BEND_IN_FINER_CURVES = 0.0055; // of the letters' size
+function sidesOfCurve(bendX: number, bendY: number, mostBend: number): number {
   let sides = 1;
-  for (let bend = Math.max(Math.abs(bendX), Math.abs(bendY)); bend > MOST_BEND_PX; bend /= 4) sides *= 2;
+  for (let bend = Math.max(Math.abs(bendX), Math.abs(bendY)); bend > mostBend; bend /= 4) sides *= 2;
   return sides;
 }
 
 type Cmd = { type: string; x?: number; y?: number; x1?: number; y1?: number; x2?: number; y2?: number };
 
-export function flatten(cmds: Cmd[]): number[][] {
+export function flatten(cmds: Cmd[], mostBend = MOST_BEND_PX): number[][] {
   const out: number[][] = [];
   let cur: number[] = [];
   let px = 0, py = 0;
@@ -328,7 +363,7 @@ export function flatten(cmds: Cmd[]): number[][] {
       px = c.x!;
       py = c.y!;
     } else if (c.type === "Q") {
-      const sides = sidesOfCurve(px - 2 * c.x1! + c.x!, py - 2 * c.y1! + c.y!);
+      const sides = sidesOfCurve(px - 2 * c.x1! + c.x!, py - 2 * c.y1! + c.y!, mostBend);
       for (let i = 1; i <= sides; i++) {
         const t = i / sides, u = 1 - t;
         cur.push(u * u * px + 2 * u * t * c.x1! + t * t * c.x!, u * u * py + 2 * u * t * c.y1! + t * t * c.y!);

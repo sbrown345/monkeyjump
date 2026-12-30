@@ -1,0 +1,53 @@
+FONT XTINY h=37/37 asc=29 desc=8 w=170,292,98 dim=54x77
+FONT TINY h=47/47 asc=37 desc=10 w=220,378,125 dim=69x97
+FONT SMALL h=53/53 asc=42 desc=11 w=250,426,141 dim=78x109
+FONT MEDIUM h=61/61 asc=48 desc=13 w=290,492,161 dim=90x125
+FONT LARGE h=71/71 asc=56 desc=15 w=340,570,188 dim=104x145
+FONT NUM_MILD h=113/113 asc=82 desc=31 w=450,750,267 dim=128x229
+FONT NUM_MED h=153/153 asc=111 desc=42 w=600,1009,359 dim=172x309
+FONT NUM_HOT h=173/173 asc=126 desc=47 w=680,1137,405 dim=195x349
+FONT NUM_THAI h=210/210 asc=153 desc=57 w=830,1388,494 dim=237x423
+FONT SYS_XTINY h=37/37 asc=29 desc=8 w=170,292,98 dim=54x77
+FONT SYS_TINY h=47/47 asc=37 desc=10 w=220,378,125 dim=69x97
+FONT SYS_SMALL h=53/53 asc=42 desc=11 w=250,426,141 dim=78x109
+FONT SYS_MEDIUM h=61/61 asc=48 desc=13 w=290,492,161 dim=90x125
+FONT SYS_LARGE h=71/71 asc=56 desc=15 w=340,570,188 dim=104x145
+FONT SYS_NUM_MILD h=113/113 asc=82 desc=31 w=450,750,267 dim=128x229
+FONT SYS_NUM_MED h=153/153 asc=111 desc=42 w=600,1009,359 dim=172x309
+FONT SYS_NUM_HOT h=173/173 asc=126 desc=47 w=680,1137,405 dim=195x349
+FONT SYS_NUM_THAI h=210/210 asc=153 desc=57 w=830,1388,494 dim=237x423
+FONT GLANCE h=42/42 asc=33 desc=9 w=200,341,111 dim=62x87
+FONT GLANCE_NUM h=53/53 asc=42 desc=11 w=250,426,141 dim=78x109
+FONT AUX1 h=47/47 asc=37 desc=10 w=230,386,126 dim=70x97
+FONT AUX2 h=42/42 asc=33 desc=9 w=200,344,114 dim=63x87
+FONT RobotoRegular h=37/37 asc=29 desc=8 w=180,304,99 dim=55x77
+FONT RobotoMedium h=37/37 asc=29 desc=8 w=180,307,103 dim=55x77
+FONT RobotoItalic h=37/37 asc=29 desc=8 w=180,305,94 dim=53x77
+FONT RobotoCondensedRegular h=37/37 asc=29 desc=8 w=160,267,88 dim=49x77
+FONT RobotoCondensedBold h=37/37 asc=29 desc=8 w=160,272,93 dim=49x77
+FONT BionicMedium h=37/37 asc=27 desc=10 w=150,247,89 dim=42x77
+FONT BionicSemiBold h=37/37 asc=27 desc=10 w=150,249,89 dim=43x77
+FONT BionicBold h=37/37 asc=27 desc=10 w=150,249,88 dim=43x77
+FONT PridiRegular h=37/37 asc=26 desc=11 w=130,230,74 dim=41x77
+FONT NotoSansSCMedium h=37/37 asc=29 desc=8 w=140,250,84 dim=46x77
+FONT KosugiRegular h=37/37 asc=32 desc=5 w=190,342,133 dim=57x77
+FONT NanumGothicBold h=37/37 asc=30 desc=7 w=190,323,119 dim=55x77
+FONT NotoNaskhArabicRegular h=37/37 asc=23 desc=14 w=130,219,74 dim=41x77
+FONT NotoNaskhArabicBold h=37/37 asc=23 desc=14 w=130,210,70 dim=38x77
+FONT NotoSansHebrewRegular h=37/37 asc=29 desc=8 w=150,259,88 dim=48x77
+FONT NotoSansHebrewBold h=37/37 asc=29 desc=8 w=150,260,90 dim=48x77
+FONT NotoSansArmenianRegular h=37/37 asc=29 desc=8 w=150,258,88 dim=48x77
+FONT NotoSansArmenianBold h=37/37 asc=29 desc=8 w=150,259,90 dim=48x77
+FONT size13.98 h=13/13 asc=10 desc=3 w=60,96,32 dim=16x29
+FONT size20.04 h=20/20 asc=16 desc=4 w=100,164,52 dim=30x43
+FONT size28.43 h=28/28 asc=22 desc=6 w=120,204,69 dim=37x59
+FONT size41.94 h=41/41 asc=32 desc=9 w=200,335,109 dim=61x85
+FONT size60.58 h=60/60 asc=48 desc=12 w=260,438,148 dim=78x123
+FONT size97.86 h=97/97 asc=77 desc=20 w=470,791,258 dim=144x197
+FONT scale0.8 h=42/42 asc=34 desc=8 w=200,341,111 dim=62x87
+FONT scale1.3 h=69/69 asc=54 desc=15 w=330,560,182 dim=102x141
+FONT robotocondensedbold none
+FONT RobotoCondensed-Bold none
+FONT RobotoCondensed-Bold.ttf none
+FONT Roboto none
+FONT NoSuchFace none

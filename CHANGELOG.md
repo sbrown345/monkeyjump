@@ -2,6 +2,11 @@
 
 The big changes to `mj`, newest first. There are no version numbers: `git pull && bun install` in your clone gets the latest. The [commit history](https://github.com/sbrown345/monkeyjump/commits/main) has everything else. An entry that starts with **Update:** needs you to change something.
 
+## 2026-12-30
+
+- **Update:** text with a background colour, several lines or a coloured edge now looks as on the fenix 9 Pro (firmware 8.26). The background sits 1 px lower, lines are 3 px further apart with a background each, and `FONT_AUX1` and `FONT_AUX2` are 3 and 2 px taller. Save an app's pictures again if you compare them. [What mj matches](docs/accuracy.md)
+- **Hebrew and Arabic text reads properly.** Vector fonts now draw it right to left, with Arabic letters joined, as the fenix 9 Pro does, where mj drew separate letters from left to right. A digit or letter those fonts lack is drawn, where mj showed an empty box. `getVectorFont` also knows `BionicSemiBold`, drawn with a similar font because Garmin's files leave its own out.
+
 ## 2026-12-29
 
 - **Sign in to a real service from the browser.** When an app calls `makeOAuthRequest`, a page now links to the real sign-in, and you paste back the address it ends on. The app gets the values it asked for. In a script, `signin` prints the address to open and `signin http://localhost/?code=abc` answers it. An answer now waits until the app listens, or starts its background service, and `Toybox.Authentication` works too. [Web requests and the phone](docs/scripting.md#web-requests-and-the-phone)
