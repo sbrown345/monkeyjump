@@ -83,7 +83,8 @@ Crashes print in Garmin's format (`Error:`, `Details:`, `Stack:` with file:line)
 | `weather.FIELD` | a number for any `CurrentConditions` field, like `weather.temperature -3` | `getCurrentConditions`, the weather complications |
 | `hourly.N.FIELD`, `daily.N.FIELD` | a number for one forecast row (12 hours from the next whole hour, 5 days from today), or `hourly.FIELD` for every row | `getHourlyForecast`, `getDailyForecast`, the forecast and high/low complications |
 | `profile.FIELD` | a number for a `UserProfile.Profile` field (`weight` in g, `height` in cm, step lengths in mm) or `currentSport` | `UserProfile.getProfile`, `getCurrentSport`, the VO2 max complications |
-| `profile.sleepTime`, `profile.wakeTime` | `HH:MM` or seconds since local midnight. The defaults are `22:00` and `08:00` | `UserProfile.getProfile`, `onSleepTime`, `onWakeTime` |
+| `profile.sleepTime`, `profile.wakeTime` | Usual hours as `HH:MM` or seconds since local midnight. The defaults are `22:00` and `08:00` | `UserProfile.getProfile`, `onSleepTime`, `onWakeTime` |
+| `profile.upcomingSleepTime`, `profile.upcomingWakeTime` | Each defaults to `none`. Set a local `HH:MM` or seconds since midnight to simulate the next occurrence of that time, or `none` to clear it | `UserProfile.getProfile` since API level 6.0.0 |
 | `heartRateZones` | six numbers, like `90,110,130,150,170,185` | `UserProfile.getHeartRateZones` |
 | `history.SENSOR` | samples newest first, two minutes apart, as `150,140,120`, a `.csv` or `.txt` file of numbers, or `none`. SENSOR is `heartRate`, `stress`, `bodyBattery`, `temperature`, `elevation`, `pressure` or `oxygenSaturation` | that `SensorHistory.get…History` |
 | `activityHistory` | past activities as `SPORT METRES SECONDS START`, separated by commas: `cycling 30000 3600 2026-12-18T09:30, running 5000 1800 2026-12-20T07:00`. `-` is a value the watch doesn't know, and `none` (the default) is no history. The iterator gives them in this order, and the fenix 9 Pro starts with the oldest (firmware 8.26). An activity the app saves is added at the end | `UserProfile.getUserActivityHistory` |
@@ -91,7 +92,7 @@ Crashes print in Garmin's format (`Error:`, `Details:`, `Stack:` with file:line)
 | `complication.NAME` | any value, for a complication by type number or label without spaces (`complication.sleepScore 80`) | that complication |
 | `watchFace.styleId`, `watchFace.accentColor`, `watchFace.complicationColor`, `watchFace.complication.N` | a style id, a colour (`0xFF0000`) or a complication id, checked against the PRG's watch face table | `WatchFaceConfig.getSettings`; the watch face's delegate gets `onWatchFaceConfigEdited` |
 
-On API level 6.0.0 and later, `upcomingSleepTime` and `upcomingWakeTime` start as `null`. Earlier levels lack both fields. Setting either time gives the matching field its next daily occurrence on the watch's clock. Even `state profile.sleepTime 22:00` sets `upcomingSleepTime` and leaves `upcomingWakeTime` unchanged.
+Changing the usual hours in Garmin's simulator leaves both upcoming times `null`. Earlier API levels lack the upcoming fields. To test an app that uses them, run `state profile.upcomingSleepTime 22:30; state profile.upcomingWakeTime 07:00`. Each time repeats daily on the watch's clock without changing the usual hours or background events.
 
 A complication that a watch face subscribed to calls its change callback when a `state` step changes its value. A watch face shows a change at its next redraw: within a second while awake, within a minute after `sleep`. Follow a change with `wait 1s`, or `suspend 1s`, before a `shot`.
 

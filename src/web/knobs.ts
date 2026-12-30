@@ -33,7 +33,7 @@ const range = (min: number, max: number, unit = "", step = 1): Control => ({ kin
 const on: Control = { kind: "switch" };
 const text = (example: string): Control => ({ kind: "text", example });
 const clockOf = (s: number) => [s / 3600, (s % 3600) / 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
-const profile = (label: string, control: Control, ...fields: [string, ...string[]]): Knob => ({ group: "User profile", label, control, calls: /^UserProfile\.getProfile$/, fields });
+const profile = (label: string, control: Control, field: string): Knob => ({ group: "User profile", label, control, calls: /^UserProfile\.getProfile$/, fields: [field] });
 const HISTORY: Record<HistoryName, string> = { heartRate: "Heart rate", stress: "Stress", bodyBattery: "Body Battery", temperature: "Temperature", elevation: "Elevation", pressure: "Air pressure", oxygenSaturation: "Blood oxygen" };
 const historyCall = (name: HistoryName) => `SensorHistory.get${name[0]!.toUpperCase()}${name.slice(1)}History`;
 const histories = Object.fromEntries(HISTORY_NAMES.map((name): [string, Knob] => [`history.${name}`, { group: "History, newest first", label: HISTORY[name], control: text("150, 140, 120, or none"), calls: new RegExp(`^${historyCall(name)}$`) }]));
@@ -62,8 +62,10 @@ export const KNOBS: Record<string, Knob> = {
   "profile.restingHeartRate": profile("Resting heart rate", range(30, 100, "bpm"), "restingHeartRate"),
   "profile.averageRestingHeartRate": profile("Average resting heart rate", range(30, 100, "bpm"), "averageRestingHeartRate"),
   "profile.activityClass": profile("Activity class", range(0, 100), "activityClass"),
-  "profile.sleepTime": profile("Goes to bed", text(clockOf(PROFILE.sleepTime!)), "sleepTime", "upcomingSleepTime"),
-  "profile.wakeTime": profile("Gets up", text(clockOf(PROFILE.wakeTime!)), "wakeTime", "upcomingWakeTime"),
+  "profile.sleepTime": profile("Usual bedtime", text(clockOf(PROFILE.sleepTime!)), "sleepTime"),
+  "profile.wakeTime": profile("Usual wake time", text(clockOf(PROFILE.wakeTime!)), "wakeTime"),
+  "profile.upcomingSleepTime": profile("Next bedtime", text("23:15 or none"), "upcomingSleepTime"),
+  "profile.upcomingWakeTime": profile("Next wake time", text("06:45 or none"), "upcomingWakeTime"),
   "profile.walkingStepLength": profile("Walking step", range(300, 1500, "mm", 10), "walkingStepLength"),
   "profile.runningStepLength": profile("Running step", range(500, 2500, "mm", 10), "runningStepLength"),
   "profile.vo2maxRunning": { ...profile("VO2 max, running", range(20, 90), "vo2maxRunning"), complication: true },
@@ -144,6 +146,10 @@ export function readKnob(sim: Simulator, key: string): string {
   const [group, field = ""] = key.split(".");
   if (group === "hourly" || group === "daily") return listOf((watch[group] as Record<string, number>[]).map((row) => row[field]!));
   if (field === "sleepTime" || field === "wakeTime") return clockOf(watch.profile[field]!);
+  if (field === "upcomingSleepTime" || field === "upcomingWakeTime") {
+    const seconds = watch.scheduledTimes[field];
+    return seconds === null ? "none" : clockOf(seconds);
+  }
   if (group === "profile") return String(watch.profile[field]);
   if (group === "history") return listOf(watch.history[field as HistoryName]);
   if (key === "heartRateZones") return listOf(watch.heartRateZones);

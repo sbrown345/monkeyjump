@@ -148,7 +148,8 @@ export function installDevice(vm: VM, sim: Simulator) {
     getProfile: () => {
       made("UserProfile.getProfile");
       const { currentSport: _, sleepTime, wakeTime, ...fields } = sim.watch.profile;
-      const upcoming = (secondOfDay: number) => {
+      const upcoming = (secondOfDay: number | null) => {
+        if (secondOfDay === null) return null;
         const zone = sim.watch.timezone, now = watchNowS(sim);
         const today = Math.floor((now + zoneOffsetS(zone, now)) / 86400) * 86400 + secondOfDay;
         const [first, next] = [today, today + 86400].map((local) => local - zoneOffsetS(zone, local - zoneOffsetS(zone, local)));
@@ -158,8 +159,8 @@ export function installDevice(vm: VM, sim: Simulator) {
         ...fields,
         sleepTime: dur(sleepTime!),
         wakeTime: dur(wakeTime!),
-        upcomingSleepTime: sim.watch.scheduledTimes.sleepTime ? upcoming(sleepTime!) : null,
-        upcomingWakeTime: sim.watch.scheduledTimes.wakeTime ? upcoming(wakeTime!) : null,
+        upcomingSleepTime: upcoming(sim.watch.scheduledTimes.upcomingSleepTime),
+        upcomingWakeTime: upcoming(sim.watch.scheduledTimes.upcomingWakeTime),
       });
     },
     getHeartRateZones: (_vm, _self, a) => {

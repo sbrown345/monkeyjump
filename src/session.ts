@@ -75,7 +75,7 @@ function carriedBy({ watch, sensor, sys: { onEvent: _, ...system } }: Simulator,
 
 function carryInto(sim: Simulator, carried: CarriedOverRelaunch) {
   const { watch, system, notification, motion } = structuredClone(carried);
-  const scheduledTimes = watch.scheduledTimes ?? { sleepTime: true, wakeTime: true };
+  const scheduledTimes = watch.scheduledTimes ?? { upcomingSleepTime: watch.profile.sleepTime!, upcomingWakeTime: watch.profile.wakeTime! };
   sim.watch = { ...watch, scheduledTimes, complications: new Map(watch.complications) };
   Object.assign(sim.sys, system, { published: new Map(system.published) });
   if (motion) for (const name of ["gyro", "mag"] as const) sim.setReading(name, motion[name]);

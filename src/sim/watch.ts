@@ -42,7 +42,7 @@ export function defaultWatch() {
     hourly: HOURLY.map((r) => ({ ...r })),
     daily: DAILY.map((r) => ({ ...r })),
     profile: { ...PROFILE },
-    scheduledTimes: { sleepTime: false, wakeTime: false },
+    scheduledTimes: { upcomingSleepTime: null as number | null, upcomingWakeTime: null as number | null },
     heartRateZones: [...HEART_RATE_ZONES],
     history: defaultHistory(),
     activityHistory: [] as PastActivity[],
@@ -82,6 +82,14 @@ function number(key: string, raw: string): number {
   const n = Number(raw);
   if (raw.trim() === "" || !Number.isFinite(n)) throw new Error(`state ${key}: expected a number, got ${JSON.stringify(raw)}`);
   return n;
+}
+
+function secondsOfDay(key: string, raw: string): number {
+  const clock = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(raw);
+  if (clock) return Number(clock[1]) * 3600 + Number(clock[2]) * 60;
+  const seconds = Number(raw);
+  if (raw.trim() && Number.isInteger(seconds) && seconds >= 0 && seconds < 86400) return seconds;
+  throw new Error(`state ${key}: expected HH:MM or seconds since midnight (0-86399), got ${JSON.stringify(raw)}`);
 }
 
 function onOff(key: string, raw: string): boolean {
@@ -188,11 +196,14 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
     setField(key, i === undefined ? table : [table[i]!], m[2]!, raw);
   } else if (key.startsWith("profile.")) {
     const field = key.slice(8);
-    const isTime = field === "sleepTime" || field === "wakeTime";
-    const clock = isTime && /^(\d\d?):(\d\d)$/.exec(raw);
-    setField(key, [w.profile], field, clock ? String(Number(clock[1]) * 3600 + Number(clock[2]) * 60) : raw);
-    if (isTime) w.scheduledTimes[field] = true;
-    sim.armClockEvents();
+    if (field === "upcomingSleepTime" || field === "upcomingWakeTime") {
+      w.scheduledTimes[field] = raw === "none" ? null : secondsOfDay(key, raw);
+    } else if (field === "sleepTime" || field === "wakeTime") {
+      w.profile[field] = secondsOfDay(key, raw);
+      sim.armClockEvents();
+    } else {
+      setField(key, [w.profile], field, raw);
+    }
   } else if (key.startsWith("watchFace.")) {
     if (!sim.editWatchFace) throw new Error("state watchFace: WatchFaceConfig isn't installed");
     sim.editWatchFace(key.slice(10), raw.trim());
