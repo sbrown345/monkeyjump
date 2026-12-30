@@ -405,6 +405,7 @@
       {"call":"var h=ActivityMonitor.getHistory(); return h.size()+\" \"+(h.size()>0?sh(h[0],[:startOfDay,:steps,:stepGoal,:floorsClimbed,:floorsDescended,:floorsClimbedGoal,:calories,:distance,:activeMinutes]):\"\")","garmin":"= 7  ... N N N N N N N ..."},
       {"call":"var it=ActivityMonitor.getHeartRateHistory(5,true); return k(it.getMax())+k(it.getMin())+k(it.next())","garmin":"= NN..."},
       {"call":"sh(UserProfile.getProfile(),[:weight,:height,:gender,:birthYear,:activityClass,:restingHeartRate,:averageRestingHeartRate,:runningStepLength,:walkingStepLength,:sleepTime,:wakeTime,:vo2maxRunning,:vo2maxCycling])","garmin":"= < N N N N N N N N N ... ... N N>"},
+      {"call":"var p=UserProfile.getProfile(); return d([p.sleepTime,p.wakeTime,p.upcomingSleepTime,p.upcomingWakeTime])","garmin":"= [Duration(79200),Duration(28800),null,null]"},
       {"call":"k(UserProfile.getHeartRateZones(0))","garmin":"= <AN>"},
       {"call":"UserProfile.getHeartRateZones(0).size()","garmin":"= 6N"},
       {"call":"UserProfile.getHeartRateZones(9)","garmin":"Error: Invalid Value"},

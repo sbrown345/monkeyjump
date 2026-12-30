@@ -467,6 +467,8 @@ test("the Simulate panel offers what an app reads, and not its own fields of the
   expect(knobsFor(["System.getTimer"], new Set(["speed", "battery"]))).toEqual([]);
   expect(knobsFor(["Position.getInfo", "System.getSystemStats"], new Set(["speed", "battery"]))).toEqual(["battery", "speed"]);
   expect(knobsFor(["Complications.getComplication"], new Set())).toContain("weather.condition");
+  expect(knobsFor(["UserProfile.getProfile"], new Set(["upcomingSleepTime"]))).toEqual(["profile.sleepTime"]);
+  expect(knobsFor(["UserProfile.getProfile"], new Set(["upcomingWakeTime"]))).toEqual(["profile.wakeTime"]);
 });
 
 test("every value the panel sets reads back", () => {

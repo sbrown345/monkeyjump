@@ -422,20 +422,46 @@ describe("complications fixture", () => {
     expect(s.sim.crash).toBeNull();
   });
 
+  function upcomingTimes(s: Session) {
+    const { vm } = s.sim, module = vm.nativeModule("Toybox.UserProfile");
+    const profile = (module.members.get(vm.idOf("getProfile")) as Fn).native!(vm, module, []);
+    return ["upcomingSleepTime", "upcomingWakeTime"].map((field) => {
+      const moment = vm.getMember(profile, vm.idOf(field)) as MObj | null;
+      return moment === null ? null : new Date(moment.nat.v * 1000).toISOString();
+    });
+  }
+
+  test("each scripted profile time sets only its own upcoming moment, even at the default", () => {
+    const s = new Session(prgOf("complications")).start();
+    s.run("state time 2026-03-28T21:00; checkpoint defaults");
+    expect(upcomingTimes(s)).toEqual([null, null]);
+    s.step("state profile.sleepTime 22:00");
+    expect(upcomingTimes(s)).toEqual(["2026-03-28T22:00:00.000Z", null]);
+    s.run("restore defaults; state profile.wakeTime 28800");
+    expect(upcomingTimes(s)).toEqual([null, "2026-03-29T08:00:00.000Z"]);
+  });
+
+  test("a relaunch checkpoint keeps one scheduled time, and older checkpoints always had both", () => {
+    const s = new Session(prgOf("complications")).start();
+    s.run("state time 2026-03-28T21:00; state profile.sleepTime 22:15; relaunch");
+    const cp = structuredClone(s.checkpoint());
+    s.step("state profile.wakeTime 06:30");
+    s.restore(cp);
+    expect(upcomingTimes(s)).toEqual(["2026-03-28T22:15:00.000Z", null]);
+    delete cp.carried!.watch.scheduledTimes;
+    s.restore(cp);
+    expect(upcomingTimes(s)).toEqual(["2026-03-28T22:15:00.000Z", "2026-03-29T08:00:00.000Z"]);
+  });
+
   test("a profile's upcoming sleep and wake times are the next ones on the watch's own clock, over a clock change", () => {
-    const s = new Session(prgOf("complications"), {});
-    s.start();
-    const { vm } = s.sim, value = (step: string, field: string) => {
-      s.step(step);
-      const module = vm.nativeModule("Toybox.UserProfile"), profile = (module.members.get(vm.idOf("getProfile")) as Fn).native!(vm, module, []);
-      return new Date((vm.getMember(profile, vm.idOf(field)) as MObj).nat.v * 1000).toISOString();
-    };
+    const s = new Session(prgOf("complications")).start();
     s.step("state profile.sleepTime 22:30");
     s.step("state profile.wakeTime 07:00");
     s.step("state timezone Europe/London");
-    expect(value("state time 2026-03-28T21:00", "upcomingSleepTime")).toBe("2026-03-28T22:30:00.000Z");
-    expect(value("state time 2026-03-28T23:00", "upcomingSleepTime")).toBe("2026-03-29T21:30:00.000Z");
-    expect(value("state time 2026-03-28T23:00", "upcomingWakeTime")).toBe("2026-03-29T06:00:00.000Z");
+    s.step("state time 2026-03-28T21:00");
+    expect(upcomingTimes(s)).toEqual(["2026-03-28T22:30:00.000Z", "2026-03-29T06:00:00.000Z"]);
+    s.step("state time 2026-03-28T23:00");
+    expect(upcomingTimes(s)).toEqual(["2026-03-29T21:30:00.000Z", "2026-03-29T06:00:00.000Z"]);
   });
 
   test("--state and the state step set the watch's state, and a subscribed complication hears of a change", () => {
