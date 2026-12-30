@@ -25,6 +25,8 @@ const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]].map
 const baked = readFileSync(`${APP}/source/Baked.mc`, "utf8");
 const list = <T>(name: string) => JSON.parse(baked.match(new RegExp(`const ${name} = (\\[.*\\]) as`))![1]!) as T;
 
+const CELLS = list<number[]>("SHEET_WIDE");
+
 function shrink(from: Image, x0: number, wide: number, toWide: number, toTall: number, look: Look): Image {
   const means: (number[] | undefined)[] = [];
   for (let y = 0; y < toTall; y++) for (let x = 0; x < toWide; x++) {
@@ -115,16 +117,18 @@ function beside(cells: Image[]): Image {
   return out;
 }
 
+const listed = readFileSync(`${FROM}/kit.xml`, "utf8");
 rmSync(TO, { recursive: true, force: true });
 mkdirSync(`${TO}/kit`, { recursive: true });
 for (const file of readdirSync(`${FROM}/kit`)) {
-  if (file.endsWith("-lit.png")) continue;
+  if (file.endsWith("-lit.png") || !listed.includes(`"kit/${file}"`)) continue;
   const tone = TONES.find(([name]) => name.test(file))?.[1];
-  const image = readPng(`${FROM}/kit/${file}`), sheet = file.match(/-(\d)\d\.png$/);
+  const image = readPng(`${FROM}/kit/${file}`), sheet = file.match(/-(\d)(\d)\.png$/);
   let out: Image;
   if (sheet) {
-    const { wide, shrink: by } = SIZES[Number(sheet[1])]!, cell = image.w / SLANTS_PER_SHEET;
-    out = beside(Array.from({ length: SLANTS_PER_SHEET }, (_, n) => shrink(image, n * cell, cell, wide, Math.round(image.h * by), { ...WALLS, tone })));
+    const { wide, shrink: by } = SIZES[Number(sheet[1])]!, cell = CELLS[Number(sheet[1])]!, tall = Math.round(image.h * by);
+    const slantsTrimmed = SLANTS_PER_SHEET - image.w / cell, first = sheet[2] === "0" ? slantsTrimmed : 0;
+    out = beside(Array.from({ length: SLANTS_PER_SHEET }, (_, n) => n < first || n >= first + image.w / cell ? blank(wide, tall) : shrink(image, (n - first) * cell, cell, wide, tall, { ...WALLS, tone })));
   } else {
     const by = /^(floor|ceiling|raised|roof|sky|tread|riser)/.test(file) ? 1 / PLANE_SHRINK : SPRITE_SHRINK;
     out = shrink(image, 0, image.w, Math.round(image.w * by), Math.round(image.h * by), /^(floor|ceiling|raised|roof)/.test(file) ? { ...GROUND, tone } : { ...SOLID, tone });
@@ -132,8 +136,8 @@ for (const file of readdirSync(`${FROM}/kit`)) {
   writePng(`${TO}/kit/${file}`, out);
 }
 writePng(`${TO}/icon.png`, readPng(`${FROM}/icon.png`));
-writeFileSync(`${TO}/kit.xml`, readFileSync(`${FROM}/kit.xml`, "utf8").split("\n").filter((line) => !line.includes("_lit\"")).join("\n")
-  .replaceAll(' packingFormat="png"', "").replaceAll(/filename="((?:level|books)\d+\.json)"/g, 'filename="../resources/$1"'));
+writeFileSync(`${TO}/kit.xml`, listed.split("\n").filter((line) => !line.includes("_lit\"")).join("\n")
+  .replaceAll(' packingFormat="png"', "").replaceAll('automaticPalette="true"', 'automaticPalette="false"').replaceAll(/filename="((?:level|books)\d+\.json)"/g, 'filename="../resources/$1"'));
 
 const half = (name: string) => Number(baked.match(new RegExp(`const ${name} = (\\d+)`))![1]) / PLANE_SHRINK;
 const numbers = (values: number[]) => `[${values.join(", ")}]`;

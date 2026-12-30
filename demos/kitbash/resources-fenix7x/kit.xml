@@ -33,9 +33,6 @@
     <bitmap id="container_00" filename="kit/container-00.png" dithering="none" automaticPalette="false"/>
     <bitmap id="container_01" filename="kit/container-01.png" dithering="none" automaticPalette="false"/>
     <bitmap id="container_02" filename="kit/container-02.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="crack_00" filename="kit/crack-00.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="crack_01" filename="kit/crack-01.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="crack_02" filename="kit/crack-02.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ledge_00" filename="kit/ledge-00.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ledge_01" filename="kit/ledge-01.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ledge_02" filename="kit/ledge-02.png" dithering="none" automaticPalette="false"/>
@@ -48,9 +45,6 @@
     <bitmap id="ashlar_00" filename="kit/ashlar-00.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ashlar_01" filename="kit/ashlar-01.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ashlar_02" filename="kit/ashlar-02.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_00" filename="kit/footing-00.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_01" filename="kit/footing-01.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_02" filename="kit/footing-02.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_00" filename="kit/flight-00.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_01" filename="kit/flight-01.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_02" filename="kit/flight-02.png" dithering="none" automaticPalette="false"/>
@@ -117,9 +111,6 @@
     <bitmap id="ashlar_10" filename="kit/ashlar-10.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ashlar_11" filename="kit/ashlar-11.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ashlar_12" filename="kit/ashlar-12.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_10" filename="kit/footing-10.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_11" filename="kit/footing-11.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_12" filename="kit/footing-12.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_10" filename="kit/flight-10.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_11" filename="kit/flight-11.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_12" filename="kit/flight-12.png" dithering="none" automaticPalette="false"/>
@@ -210,9 +201,6 @@
     <bitmap id="ashlar_20" filename="kit/ashlar-20.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ashlar_21" filename="kit/ashlar-21.png" dithering="none" automaticPalette="false"/>
     <bitmap id="ashlar_22" filename="kit/ashlar-22.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_20" filename="kit/footing-20.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_21" filename="kit/footing-21.png" dithering="none" automaticPalette="false"/>
-    <bitmap id="footing_22" filename="kit/footing-22.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_20" filename="kit/flight-20.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_21" filename="kit/flight-21.png" dithering="none" automaticPalette="false"/>
     <bitmap id="flight_22" filename="kit/flight-22.png" dithering="none" automaticPalette="false"/>

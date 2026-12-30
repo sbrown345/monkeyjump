@@ -46,7 +46,8 @@ The idea of building views from shared pieces comes from [BX3D](https://www.bxfo
 - **Light from shots.** Muzzle flashes, rockets, fireballs and explosions light the bricks, pipes and rivets from the side they are on. [More below](#light-that-follows-the-relief).
 - **Finding the way.** `Field` counts the steps from every square to the player, eight squares a frame. Monsters walk downhill on it.
 - **Sound.** `art/sounds.ts` synthesises the effects.
-- **Choosing a level.** The title loads the chosen level once the presses have stopped for half a second, so going through the names stays quick. Loading takes 2.7 to 5.7 s.
+- **Choosing a level.** The title loads the chosen level once the presses have stopped for half a second, so going through the names stays quick. Loading takes 5.1 to 6.1 s in `mj`.
+- **Size.** The app takes 8.8 MB of the 64 MB that a fēnix 9 Pro has for all store apps, and took 21.3 before. `art/trim.py`, which `art/bake.py` runs last, leaves out the wall pictures that no level loads. The floors, the largest walls and the light pictures are PNGs without the bits that the watch doesn't show, so they look the same as before. The rest have 256 colours each, picked by the script, as Garmin's compiler picks ones that are too bright.
 - **Memory.** When another app covers it, the game pauses and gives its graphics memory back, then loads again.
 
 ## Light that follows the relief

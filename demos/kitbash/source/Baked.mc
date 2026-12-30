@@ -62,14 +62,14 @@ function sheets() as Array<ResourceId?> {
     Rez.Drawables.door_00, Rez.Drawables.door_01, Rez.Drawables.door_02,
     Rez.Drawables.bulwark_00, Rez.Drawables.bulwark_01, Rez.Drawables.bulwark_02,
     Rez.Drawables.container_00, Rez.Drawables.container_01, Rez.Drawables.container_02,
-    Rez.Drawables.crack_00, Rez.Drawables.crack_01, Rez.Drawables.crack_02,
+    null, null, null,
     Rez.Drawables.ledge_00, Rez.Drawables.ledge_01, Rez.Drawables.ledge_02,
     null, null, null,
     null, null, null,
     Rez.Drawables.vault_00, Rez.Drawables.vault_01, Rez.Drawables.vault_02,
     Rez.Drawables.arch_00, Rez.Drawables.arch_01, Rez.Drawables.arch_02,
     Rez.Drawables.ashlar_00, Rez.Drawables.ashlar_01, Rez.Drawables.ashlar_02,
-    Rez.Drawables.footing_00, Rez.Drawables.footing_01, Rez.Drawables.footing_02,
+    null, null, null,
     Rez.Drawables.flight_00, Rez.Drawables.flight_01, Rez.Drawables.flight_02,
     null, null, null,
     null, null, null,
@@ -101,7 +101,7 @@ function sheets() as Array<ResourceId?> {
     Rez.Drawables.vault_10, Rez.Drawables.vault_11, Rez.Drawables.vault_12,
     Rez.Drawables.arch_10, Rez.Drawables.arch_11, Rez.Drawables.arch_12,
     Rez.Drawables.ashlar_10, Rez.Drawables.ashlar_11, Rez.Drawables.ashlar_12,
-    Rez.Drawables.footing_10, Rez.Drawables.footing_11, Rez.Drawables.footing_12,
+    null, null, null,
     Rez.Drawables.flight_10, Rez.Drawables.flight_11, Rez.Drawables.flight_12,
     null, null, null,
     Rez.Drawables.vaults_10, Rez.Drawables.vaults_11, Rez.Drawables.vaults_12,
@@ -133,7 +133,7 @@ function sheets() as Array<ResourceId?> {
     Rez.Drawables.vault_20, Rez.Drawables.vault_21, Rez.Drawables.vault_22,
     Rez.Drawables.arch_20, Rez.Drawables.arch_21, Rez.Drawables.arch_22,
     Rez.Drawables.ashlar_20, Rez.Drawables.ashlar_21, Rez.Drawables.ashlar_22,
-    Rez.Drawables.footing_20, Rez.Drawables.footing_21, Rez.Drawables.footing_22,
+    null, null, null,
     Rez.Drawables.flight_20, Rez.Drawables.flight_21, Rez.Drawables.flight_22,
     null, null, null,
     Rez.Drawables.vaults_20, Rez.Drawables.vaults_21, Rez.Drawables.vaults_22,
@@ -153,7 +153,7 @@ function sheets() as Array<ResourceId?> {
 // For each part, what light from the left catches at every other slant, above the same for the right.
 (:roomy)
 function litSheets() as Array<ResourceId?> {
-    return [Rez.Drawables.panel_lit, Rez.Drawables.ribs_lit, Rez.Drawables.monitor_lit, Rez.Drawables.vent_lit, Rez.Drawables.brick_lit, Rez.Drawables.tank_lit, Rez.Drawables.rune_lit, Rez.Drawables.crate_lit, Rez.Drawables.door_lit, Rez.Drawables.bulwark_lit, Rez.Drawables.container_lit, Rez.Drawables.crack_lit, Rez.Drawables.ledge_lit, null, null, Rez.Drawables.vault_lit, Rez.Drawables.arch_lit, Rez.Drawables.ashlar_lit, Rez.Drawables.footing_lit, Rez.Drawables.flight_lit, null, null, null, Rez.Drawables.nave_lit, Rez.Drawables.lancet_lit, Rez.Drawables.balusters_lit, null, null, null, null, null, null] as Array<ResourceId?>;
+    return [Rez.Drawables.panel_lit, Rez.Drawables.ribs_lit, Rez.Drawables.monitor_lit, Rez.Drawables.vent_lit, Rez.Drawables.brick_lit, Rez.Drawables.tank_lit, Rez.Drawables.rune_lit, Rez.Drawables.crate_lit, Rez.Drawables.door_lit, Rez.Drawables.bulwark_lit, Rez.Drawables.container_lit, null, Rez.Drawables.ledge_lit, null, null, Rez.Drawables.vault_lit, Rez.Drawables.arch_lit, Rez.Drawables.ashlar_lit, null, Rez.Drawables.flight_lit, null, null, null, Rez.Drawables.nave_lit, Rez.Drawables.lancet_lit, Rez.Drawables.balusters_lit, null, null, null, null, null, null] as Array<ResourceId?>;
 }
 
 function sprites() as Array<ResourceId> {

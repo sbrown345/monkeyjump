@@ -107,9 +107,10 @@ class Kit {
                 var wide = SHEET_WIDE[size];
                 var tall = SHEET_TALL[size][part];
                 var from = i % SHEETS * SHEET_SLANTS - MOST;
+                var first = size == SMALLEST && from < -SMALL_MOST ? -SMALL_MOST : from;
                 for (var k = from; k < from + SHEET_SLANTS; k++) {
                     var steeper = size == SMALLEST && (k < -SMALL_MOST || k > SMALL_MOST);
-                    pictures[size][part].add(steeper ? null : copied(sheet, (k - from) * wide, 0, wide, tall));
+                    pictures[size][part].add(steeper ? null : copied(sheet, (k - first) * wide, 0, wide, tall));
                 }
             }
         } else {

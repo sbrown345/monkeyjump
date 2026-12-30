@@ -16,6 +16,7 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 import plan as K
+import trim
 
 APP = Path(__file__).resolve().parents[1]
 PICTURES = APP / "resources" / "kit"
@@ -1382,9 +1383,10 @@ if __name__ == "__main__":
     # Two steps' fronts, for where the top between them is too thin to see.
     save(np.concatenate([step("riser", *K.RISER)] * 2), "risers.png")
     for n in pictures + sprites + grounds + ["sky", "tread", "riser", "risers"]:
-        # The floors would be 4 of the app's 9 MB unpacked, and each is only read once a level.
-        packed = ' packingFormat="png"' if n in grounds or n == "sky" else ""
-        lines.append(f'    <bitmap id="{n.replace("-", "_")}" filename="kit/{n}.png" dithering="none" automaticPalette="false"{packed}/>')
+        # A PNG has every colour, but takes longer to load than 256 colours, so only the largest walls are one. trim.py readies both kinds.
+        exact = n in grounds or n == "sky" or n.endswith("-lit") or n[-3:-1] == "-0"
+        stored = 'automaticPalette="false" packingFormat="png"' if exact else 'automaticPalette="true"'
+        lines.append(f'    <bitmap id="{n.replace("-", "_")}" filename="kit/{n}.png" dithering="none" {stored}/>')
     lines += ['    <bitmap id="Icon" filename="icon.png"/>', "</drawables>"]
     lines += [f'<jsonData id="Level{n}" filename="level{n}.json"/>' for n in range(len(K.LEVELS))]
     lines += [f'<jsonData id="Books{n}{i}" filename="books{n}{i}.json"/>' for n in range(len(K.LEVELS)) for i in range(BOOK_FILES)] + ["</resources>"]
@@ -1482,3 +1484,4 @@ function shelves() as Array<Array<ResourceId> > {{
 """)
     icon = Image.open(PICTURES / "monitor-01.png").convert("RGB").crop((3 * K.WIDE, 0, 4 * K.WIDE, K.WIDE)).resize((60, 60))
     icon.save(APP / "resources" / "icon.png")
+    trim.main()
