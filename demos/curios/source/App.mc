@@ -173,10 +173,9 @@ class CuriosInput extends WatchUi.BehaviorDelegate {
     }
 
     function onSelect() as Boolean {
-        if (mFromKey) {
-            mFromKey = false;
-            mView.press();
-        }
+        if (!mFromKey) { return false; }
+        mFromKey = false;
+        mView.press();
         return true;
     }
 
