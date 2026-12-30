@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { holdWarning } from "./hold-shortcuts.ts";
 import { Phone, type PhoneOptions, type WebRecord } from "./phone.ts";
 import { installCommunications } from "../toybox/comm.ts";
 import { installCryptography } from "../toybox/crypto.ts";
@@ -2516,15 +2517,17 @@ export class Simulator implements SimHost {
   // bench): onKeyPressed on press; on release the behaviour (onSelect,
   // onPreviousPage...) or else onKey, then onKeyReleased. Holding UP ~600 ms
   // fires onMenu while still held, and its release is KEY_MENU with no
-  // behaviour. Holding DOWN opens the watch's own DOWN shortcut (the user's
-  // setting, e.g. music): the app sees only onKeyPressed.
+  // behaviour. A hold that opens the watch's own shortcut (DOWN, MJ Input;
+  // START, firmware 8.26) covers the app: it gets onKeyPressed and onHide, and
+  // no release, not even when it comes back.
   pressKey(key: string, holdMs = 100) {
     const at = this.clock;
-    this.keyDown(key)(at + holdMs * 1000);
+    this.keyDown(key, true)(at + holdMs * 1000);
   }
 
   // Press a button and return the function that releases it, for live input whose length isn't known yet.
-  keyDown(key: string): (atUs?: number) => void {
+  // Someone playing in a browser stays in the app: a held button only warns.
+  keyDown(key: string, holdOpensShortcut = false): (atUs?: number) => void {
     const code = KEY_CODES[key] ?? Number(key);
     if (Number.isNaN(code)) throw new Error(`unknown key ${key}`);
     if (key in KEY_CODES && !hasButton(this.profile, key)) {
@@ -2532,34 +2535,41 @@ export class Simulator implements SimHost {
     }
     const holdAt = this.clock + KEY_HOLD_US;
     this.scheduleInput(this.clock, `press ${key}`, () => {
+      if (this.suspended) return;
       const ev = this.event("Toybox.WatchUi.KeyEvent", { key: code, type: 0 });
       this.dispatch([["onKeyPressed", [ev]]]);
     });
     const menuHoldOn = this.profile.buttons.find((b) => b.id === "menu" && b.hold)?.holdOn ?? "up";
     const keyId = key === "back" ? "esc" : key === "start" ? "enter" : key;
     const holdMenu = keyId === menuHoldOn;
+    const known = this.profile.holdShortcuts, opensShortcut = holdOpensShortcut && !holdMenu && (key === "down" || known?.opens[keyId] !== undefined);
     let hold: PendingEvent | undefined;
-    if (key === "down") {
-      hold = this.schedule(holdAt, "hold down", () => {
-        this.warn("hazard", "holding DOWN opens the watch's DOWN shortcut (the user's setting, e.g. music): the app only gets onKeyPressed and loses the screen. Don't ask for a DOWN hold");
+    if (opensShortcut) {
+      hold = this.schedule(holdAt, `hold ${key}`, () => {
+        this.warn("hazard", holdWarning(keyId, known));
+        this.suspendApp();
       });
     } else if (holdMenu) {
       hold = this.scheduleInput(holdAt, "hold up", () => {
+        if (this.suspended) return;
         const top = this.views[this.views.length - 1];
         if (top?.view.nat?.menu) return;
         if (!this.dispatch([["onMenu", []]])) this.dispatch([["onKey", [this.event("Toybox.WatchUi.KeyEvent", { key: 7, type: 0 })]]]);
       });
+    } else if (key !== "menu") {
+      hold = this.schedule(holdAt, `hold ${key}`, () => this.warn("hazard", holdWarning(keyId, known)));
     }
     return (atUs = this.clock) => {
       const held = hold !== undefined && atUs >= holdAt;
       if (hold && !held) this.events = this.events.filter((e) => e !== hold);
-      if (held && key === "down") return;
-      this.releaseKey(key, code, held, atUs);
+      if (held && opensShortcut) this.schedule(atUs, `leave the ${key} shortcut`, () => this.resumeApp());
+      else this.releaseKey(key, code, held && holdMenu, atUs);
     };
   }
 
   private releaseKey(key: string, code: number, heldMenu: boolean, atUs: number) {
     this.scheduleInput(atUs, `release ${key}`, () => {
+      if (this.suspended) return;
       const top = this.views[this.views.length - 1];
       if (heldMenu && top?.view.nat?.menu) return;
       if (top?.view.nat?.menu) {

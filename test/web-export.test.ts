@@ -632,8 +632,8 @@ test("mj web refuses a flag the page can't honour", () => {
 
 test("a button released later hears what a timed press hears", () => {
   const live = new Session(prgs.basic!, {}).start().sim, timed = new Session(prgs.basic!, {}).start().sim;
-  for (const ms of [80, 900]) {
-    for (const key of ["enter", "up"]) {
+  for (const [ms, keys] of [[80, ["enter", "up"]], [900, ["up"]]] as const) {
+    for (const key of keys) {
       const release = live.keyDown(key);
       live.runFor(ms);
       release();
@@ -642,7 +642,7 @@ test("a button released later hears what a timed press hears", () => {
       timed.runFor(ms + 200);
     }
   }
-  expect(lines(live).filter((l) => l.startsWith("KEY"))).toEqual(["KEY 4", "KEY 13", "KEY 4", "KEY 7"]);
+  expect(lines(live).filter((l) => l.startsWith("KEY"))).toEqual(["KEY 4", "KEY 13", "KEY 7"]);
   expect(live.log).toEqual(timed.log);
 });
 

@@ -427,7 +427,7 @@
     "src/web/pushers.ts": 3,
     "src/web/remember.ts": 1,
     "src/web/screen-light.ts": 1,
-    "src/web/seat.ts": 7,
+    "src/web/seat.ts": 6,
     "src/web/serve.ts": 1,
     "src/web/service-buttons.ts": 1,
     "src/web/settings.ts": 3,

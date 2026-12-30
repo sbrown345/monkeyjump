@@ -4,6 +4,7 @@
 // from runs on that watch. A device without one borrows MEASURED_DEVICE's
 // costs and says so (Profile.costsFrom, Profile.gaps).
 
+import { holdShortcutsOf, type HoldShortcuts } from "./hold-shortcuts.ts";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -246,6 +247,7 @@ export interface Profile {
   partNumber: string;
   channelBits: [number, number, number]; // R, G, B bits the panel shows
   buttons: DeviceButton[];
+  holdShortcuts?: HoldShortcuts;
   timingTier: TimingTier;
   costsScale?: { source: string; logic?: number; memory?: number; io?: number };
 
@@ -657,6 +659,7 @@ function loadMeasuredProfile(deviceId: string, overrides: Partial<Profile>): Pro
     display: compiler.displayType ?? "unknown",
     channelBits: channelBits(compiler.pixelFormat, compiler.bitsPerPixel),
     buttons,
+    holdShortcuts: holdShortcutsOf(deviceId),
     timingTier,
     ...(costsScale ? { costsScale } : {}),
     ppi,

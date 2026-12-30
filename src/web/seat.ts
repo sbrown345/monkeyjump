@@ -10,7 +10,6 @@ import type { Action } from "./tape.ts";
 
 const NO_POINTER = -1;
 const CONTROLLER = -2;
-const DOWN_SHORTCUT_MS = 600;
 const JOGGING_M_PER_S = 2.8;
 const ENTER_MEANT_FOR_THE_APP_MS = 600;
 // A thumb rolls between these without lifting. Sliding onto BACK would leave the app by accident.
@@ -161,17 +160,15 @@ export class Seat {
 
   press(key: string) {
     if (this.held.has(key) || this.down || !hasButton(this.options.profile, key)) return;
-    const { sim } = this, pressedUs = sim.clock;
+    const { sim } = this;
     if (this.showsGlance) return key === "enter" ? this.options.openFromGlance(this) : undefined;
     if (sim.sleeping) this.act("wake");
     const taken = this.options.kind === "field" && this.runActivity(key);
     if (!taken) this.act("press", key);
-    // On the watch a held DOWN leaves the app for the watch's own shortcut. Here it stays, so it hears the release.
     this.light(key, true);
     this.held.set(key, () => {
       if (taken) return;
-      if (key === "down") this.act("release", key, Math.min(sim.clock, pressedUs + (DOWN_SHORTCUT_MS - 1) * 1000));
-      else this.act("release", key);
+      this.act("release", key);
     });
   }
 
