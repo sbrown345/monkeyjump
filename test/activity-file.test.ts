@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from "bun:test";
 import { Decoder, Stream } from "@garmin/fitsdk";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildAsync } from "../src/build/build.ts";
@@ -11,7 +11,7 @@ import { sharedPrg } from "./fixtures.ts";
 
 const ROOT = join(import.meta.dir, "..");
 const RECORDING = join(ROOT, "fixtures/recording");
-const tmp = mkdtempSync(join(tmpdir(), "mj-activity-"));
+const tmp = realpathSync(mkdtempSync(join(tmpdir(), "mj-activity-")));
 
 function run(prg: string, steps: string, opts: SimOptions = {}) {
   const session = new Session(prg, opts), saved: SavedActivity[] = [];
