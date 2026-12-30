@@ -2,7 +2,7 @@
 const WIDE = 18, HIGH = 14, TURN = 2 * Math.PI;
 const PARTS = ["Panel", "Ribs", "Monitor", "Vent", "Brick", "Tank", "Rune", "Crate", "Door", "Yard wall", "Container", "Cracked wall", "Ledge", "Girder", "Lintel", "Vault", "Arch", "Ashlar", "Footing", "Side of the steps", "Rail", "Far vault", "Far ashlar", "Tall wall", "Tall window", "Balusters", "Side of the hall's steps", "Three tall walls", "Three runes", "Railing", "Far tall wall", "Far window"];
 const TALLNESS = [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.64, 1.5, 2.25, 1, 1.5, 1, 1, 0.75, 2.5, 2.5, 1.5, 1, 1, 1.45, 2.5, 1.5, 2.5, 2.5, 0.64, 1.5, 2.5, 1.5, 0.64, 4, 4], RAISED = 1, WALL = 1.5;
-const SHEET_WIDE = [72, 48, 24], SHEET_SLANTS = 7, SIZES = ["L", "M", "S"];
+const SHEET_SLANTS = 7, SIZES = ["L", "M", "S"];
 const STEP = 0.14, MOST = 10, MIDDLE_FROM = 1.7, FAR_FROM = 4, WHOLE_FROM = 3.1, WATER_WHOLE_FROM = 2.4, WRONG_ROWS = 3, MOST_SLICES = 14, SMEARED_FROM = 7, NARROWEST = 0.05;
 const FADE_PIXELS = 100, MOST_FADES = 3, FALL = 0.62;
 const LIT_PIXELS = 130, FINE_LIT_PIXELS = 85, CLOSE_LIT_PIXELS = 60, CLOSE_LIGHT = 0.6, RELIEF_REACH = 3.2, LEAN_SHARE = 1.7, LEAST_LIGHT = 70, LIT_SLANTS = 11;
@@ -17,6 +17,9 @@ const TEXT = "#c9d4e8", DIM = "#8090ac", PICKED = "#fff27a";
 // The gallery of a hall comes after its floor in everything that has a number for each square.
 const CELLS = WIDE * HIGH;
 const storeyOf = ({ level, eye }) => (level.tall && eye > level.raised ? CELLS : 0);
+// The (:tight) and (:roomy) sizes of the wall pictures. The build doesn't say which it kept, so draw goes by the screen.
+const TIGHT = { wide: [36, 27, 18], packed: true }, ROOMY = { wide: [72, 48, 24], packed: false }, TIGHT_SCREEN = 280;
+let sheets = ROOMY;
 const PANEL = { x: 19.2, cell: 1.72 };
 
 function text(ctx, px, words, x, y, colour = TEXT, align = "left", size = 12) {
@@ -92,7 +95,7 @@ function cut({ focal, high, close, cellar, tall }, part, x0, z0, ax, az, from, t
   }
   const off = Math.abs(slope - (whole ? k * STEP : Math.log((1 - s0 * bend) / (1 - s1 * bend)))), reach = Math.min(high, focal * (tall ? Math.min(WALL, TALLNESS[part]) : TALLNESS[part]) / nearest);
   let many = Math.min(MOST_SLICES, Math.trunc(off * reach / ((lit ? 8 : 4) * WRONG_ROWS)) + 1);
-  const smeared = many >= SMEARED_FROM, size = fits === 0 && smeared ? 1 : fits, wide = SHEET_WIDE[size];
+  const smeared = many >= SMEARED_FROM, size = fits === 0 && smeared ? 1 : fits, wide = sheets.wide[size];
   if (lit) many = Math.min(MOST_SLICES, Math.max(many, Math.trunc(((x0 + ax * to) / zb - (x0 + ax * from) / za) * focal / pixels) + 1));
   const steepest = Math.abs(k) === MOST, falls = !cellar ? 0 : steepest ? FALL / 2 : lit ? FALL : 0;
   if (cellar && steepest) many = Math.max(many, Math.min(MOST_FADES, Math.trunc(((x0 + ax * to) / zb - (x0 + ax * from) / za) * focal / FADE_PIXELS) + 1));
@@ -386,8 +389,8 @@ function budget(ctx, px, { order, strips }, walls, y) {
 }
 
 function slantPicture(ctx, kit, part, size, k, x, y, wide, high) {
-  const picture = kit.pictures[size][part][k + MOST], column = size === 0 ? (k + MOST) % SHEET_SLANTS * SHEET_WIDE[0] : 0;
-  ctx.drawImage(picture, column, 0, SHEET_WIDE[size], picture.height, x, y, wide, high);
+  const picture = kit.pictures[size][part][k + MOST], sheetWide = sheets.wide[size], column = sheets.packed || size === 0 ? (k + MOST) % SHEET_SLANTS * sheetWide : 0;
+  ctx.drawImage(picture, column, 0, sheetWide, picture.height, x, y, wide, high);
 }
 
 function drawPart(ctx, px, kit, faces, picked) {
@@ -438,6 +441,7 @@ export default [{
   name: "Kitbash",
   size: ({ view }) => (view.walls && view.world && view.mKit ? [32.6, 16.8] : null),
   draw(ctx, { view }, px) {
+    sheets = view.walls.mHigh === TIGHT_SCREEN ? TIGHT : ROOMY;
     const now = drawnNow(view), { order, mirrored, lights } = now, faces = order.flatMap(({ face }) => (face ? [face] : [])), picked = pick(faces);
     ctx.imageSmoothingEnabled = false;
     ctx.translate(0, 0.5);
