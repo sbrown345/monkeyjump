@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, relative } from "node:path";
 import { z } from "zod";
 import { appDir, builtForFile } from "./project.ts";
@@ -26,8 +26,11 @@ export function readSourceState(dir: string, prg: string): SourceState | null {
   return { branch: !branch || branch === "(detached)" ? null : branch, commit: commit.slice(0, 8), changed: lines.some((l) => l && !l.startsWith("#")) };
 }
 
+const FILE_TIME_SLACK_MS = 2000;
 export function builtFrom(prg: string): SourceState | null {
   try {
+    // The build writes this file last, so a newer PRG came from somewhere else.
+    if (statSync(prg).mtimeMs > statSync(builtForFile(prg)).mtimeMs + FILE_TIME_SLACK_MS) return null;
     return sourceState.parse((JSON.parse(readFileSync(builtForFile(prg), "utf8")) as { source?: unknown }).source);
   } catch {
     return null;

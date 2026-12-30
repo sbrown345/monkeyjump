@@ -43,6 +43,11 @@ beforeAll(async () => {
 test.skipIf(process.platform !== "linux")("a push names the build and its commit, lists what else waits, and won't take a waiting release's place unasked", () => {
   const commit = git("rev-parse", "HEAD").slice(0, 8);
   writeFileSync(join(apps, "OTHER.PRG"), "x");
+  writeFileSync(join(apps, "GAME.PRG"), "not a PRG");
+  expect(JSON.parse(device("push", release).out).error).toContain("can't tell which app it is");
+  copyFileSync(debug, join(apps, "GAME.PRG"));
+  expect(JSON.parse(device("push", release).out).error).toContain('GAME.PRG on the watch is the DEBUG build of "Game');
+  rmSync(join(apps, "GAME.PRG"));
   const first = device("push", release);
   expect(first.err).toContain(`copying the release build of "Game" (branch menus at ${commit})\n`);
   expect(JSON.parse(first.out)).toMatchObject({ ok: true, build: "release", label: "Game", alsoWaiting: ["OTHER.PRG"] });
@@ -64,32 +69,38 @@ test("a release PRG without its debug file still gives the app's name", async ()
   const { appIdentity } = await import("../src/device/mtp.ts");
   const alone = join(tmp, "Alone.prg");
   copyFileSync(release, alone);
-  expect(appIdentity(alone).label).toBe("Game");
+  const known = appIdentity(alone);
+  expect(known.label).toBe("Game");
+  mkdirSync(`${alone}.debug.xml`);
+  expect(appIdentity(alone)).toEqual({ ...known, label: null });
 });
 
 const push = (o: Partial<Push>): Push => ({ prg: "GAME.PRG", label: "Game", bytes: 100, at: "2026-12-30T14:20:00.000Z", logBytes: 0, rotatedBytes: null, appId: "a", signer: "k", build: "release", ...o });
 
 test("a push is only refused when it would lose a release build or another app", () => {
-  const waiting = [{ prg: "GAME.PRG", bytes: 100 }], yes = () => true, no = () => false;
+  const waiting = (p: Partial<Push>) => [{ prg: "GAME.PRG", bytes: 100, push: push(p) }], yes = () => true, no = () => false;
   const app = (appId: string, build: "debug" | "release") => ({ label: "Game", appId, signer: "k", prg: "GAME.PRG", build });
-  expect(lostBy(app("a", "debug"), [push({})], waiting, no)).toContain("still waiting");
-  expect(lostBy(app("b", "release"), [push({})], waiting, no)).toContain("still waiting");
-  expect(lostBy(app("a", "release"), [push({})], waiting, yes)).toBeNull();
-  expect(lostBy(app("a", "release"), [push({ build: "debug" })], waiting, yes)).toBeNull();
+  expect(lostBy(app("a", "debug"), [], waiting({}), no)).toContain("still waiting");
+  expect(lostBy(app("b", "release"), [], waiting({}), no)).toContain("still waiting");
+  expect(lostBy(app("a", "release"), [push({})], waiting({}), yes)).toBeNull();
+  expect(lostBy(app("a", "release"), [push({ build: "debug" })], waiting({ build: "debug" }), yes)).toBeNull();
   expect(lostBy(app("a", "debug"), [push({})], [], yes)).toContain("same app id");
   expect(lostBy(app("a", "debug"), [push({})], [], no)).toBeNull();
   expect(lostBy(app("b", "debug"), [push({})], [], yes)).toBeNull();
-  expect(lostBy(app("b", "debug"), [push({ bytes: 99 })], waiting, no)).toBeNull();
+  expect(lostBy({ ...app("a", "debug"), prg: "TEST.PRG" }, [], waiting({}), no)).toContain("same app id");
+  expect(lostBy({ ...app("b", "debug"), prg: "TEST.PRG" }, [], waiting({}), no)).toBeNull();
 });
 
 test("a pulled log says which lines the last pushed build wrote, also after the watch rotated it", () => {
   const log = (text: string) => new TextEncoder().encode(text), at = "installed: the build last pushed";
   expect(logWrittenBy(push({ logBytes: 4 }), at, { log: 8, rotated: null }, log("old\nnew\n"))).toContain("Lines from 2 on");
   expect(logWrittenBy(push({ logBytes: 4, rotatedBytes: 6 }), at, { log: 8, rotated: 6 }, log("older\nold\nnew\n"))).toContain("Lines from 3 on");
+  expect(logWrittenBy(push({ logBytes: 4, rotatedBytes: 3 }), at, { log: 8, rotated: 3 }, log("bak\nold\nnew\n"))).toContain("Lines from 3 on");
+  for (const rotated of [null, undefined]) expect(logWrittenBy(push({ logBytes: 4, rotatedBytes: 6 }), at, { log: 4, rotated }, log("old\n"))).toContain("Can't tell");
   expect(logWrittenBy(push({ logBytes: 4, rotatedBytes: null }), at, { log: 4, rotated: 8 }, log("old\nnew\nnew\n"))).toContain("Lines from 2 on");
   expect(logWrittenBy(push({ logBytes: 4 }), at, { log: 4, rotated: null }, log("old\n"))).toContain("No line is from");
   expect(logWrittenBy(push({}), at, { log: 4, rotated: null }, log("new\n"))).toContain("Every line");
-  expect(logWrittenBy(push({ logBytes: 9 }), at, { log: 4, rotated: null }, log("new\n"))).toContain("cleared");
+  expect(logWrittenBy(push({ logBytes: 9 }), at, { log: 4, rotated: null }, log("new\n"))).toContain("shorter");
   expect(logWrittenBy(push({ rotatedBytes: undefined }), at, { log: 4, rotated: null }, log("new\n"))).toContain("Can't tell");
   expect(logWrittenBy(push({}), "not installed: dropped", { log: 4, rotated: null }, log("old\n"))).toContain("Not known to be from");
 });

@@ -174,7 +174,11 @@ async function runCommand(args: string[]) {
       const clash = signerClash(readPushes(), app);
       if (clash && !a.includes("--new-signer")) return { ok: false, error: clash };
       const built = buildNote(file), pushes = readPushes(), installed = watchApps();
-      const waiting = waitingPrgs(mtp("ls", "GARMIN/Apps"));
+      const folder: Listing & { error?: string } = mtp("ls", "GARMIN/Apps");
+      if (!folder.ok) return folder;
+      const waiting = waitingPrgs(folder).map((w): WaitingPrg => ({ ...w, push: pushOf(pushes, w) }));
+      const inTheWay = waiting.find((w) => w.prg === name);
+      if (inTheWay && !inTheWay.push) inTheWay.push = identifyWaiting(inTheWay);
       const lost = lostBy({ ...app, prg: name, build: built.build }, pushes, waiting, (id) => !installed || installed.some((i) => i.appId === id));
       if (lost && !a.includes("--replace")) return { ok: false, error: lost };
       const push: Push = { prg: name, label: app.label, bytes, at: new Date().toISOString(), logBytes: null, appId: app.appId, signer: app.signer, build: built.build, source: describeSource(file) ?? undefined };
@@ -187,12 +191,12 @@ async function runCommand(args: string[]) {
       const logEntry = entryIn(l, log);
       if (l.ok && !logEntry) r.logFile = mtp("touch", "GARMIN/Apps/LOGS", log);
       try {
-        const sizes = l.ok ? { logBytes: logEntry?.size ?? 0, rotatedBytes: entryIn(l, name.replace(/\.PRG$/, ".BAK"))?.size ?? null } : {};
+        const sizes = l.ok ? { logBytes: logEntry?.size ?? 0, rotatedBytes: entryIn(l, name.replace(/\.PRG$/, ".BAK"))?.size || null } : {};
         recordPush({ ...push, ...sizes });
       } catch (error) {
         r.trackingError = error instanceof Error ? error.message : String(error);
       }
-      const others = waiting.filter((w) => w.prg !== name).map((w) => ({ ...w, push: pushOf(pushes, w) }));
+      const others = waiting.filter((w) => w.prg !== name);
       return {
         pushed, ...r, ...built, label: app.label, bytes,
         ...installNotes(app, name, bytes, installed, others.map((o) => ({ prg: o.prg, bytes: o.bytes, appId: o.push?.appId ?? null }))),
@@ -241,10 +245,11 @@ async function runCommand(args: string[]) {
       // <APP>.BAK and a new .TXT starts. The .BAK holds the
       // lines just before the .TXT, so put them back in front.
       const pulled = res[`GARMIN/Apps/LOGS/${app}.TXT`] as { local?: string; size: number } | undefined;
-      let rotated: number | null = null;
+      let rotated: number | null = null, rotatedKnown = true;
       if (app && pulled?.local) {
         const bak = join(outDir, `${app}.BAK`);
         const rb = mtp("get", `GARMIN/Apps/LOGS/${app}.BAK`, bak);
+        rotatedKnown = rb.ok || String(rb.error).startsWith("missing");
         if (rb.ok && existsSync(bak) && statSync(bak).size > 0) {
           const local = join(outDir, `${app}.TXT`);
           const b = readFileSync(bak, "utf8");
@@ -253,7 +258,7 @@ async function runCommand(args: string[]) {
           res[`GARMIN/Apps/LOGS/${app}.BAK`] = { local: bak, size: rb.size, tail: `joined in front of ${app}.TXT (the watch rotates logs at ~${WATCH_LOG_FILE_KB} KB)` };
         }
         const push = readPushes().findLast((p) => p.prg === `${app}.PRG`);
-        if (push) res["written by"] = logWrittenBy(push, pushState(push, mtp("ls", "GARMIN/Apps"), watchApps()), { log: pulled.size, rotated }, readFileSync(pulled.local));
+        if (push) res["written by"] = logWrittenBy(push, pushState(push, mtp("ls", "GARMIN/Apps"), watchApps()), { log: pulled.size, rotated: rotatedKnown ? rotated : undefined }, readFileSync(pulled.local));
       }
       return res;
     }
@@ -307,7 +312,7 @@ const BIG_APP_BYTES = 8 * 2 ** 20;
 const LARGEST_OBSERVED_INSTALL_MB = 210;
 
 interface Listing { ok: boolean; entries?: { name: string; size: number }[] }
-const waitingPrgs = (dir: Listing): WaitingPrg[] => (dir.entries ?? []).flatMap((e) => (/\.PRG$/i.test(e.name) ? [{ prg: e.name.toUpperCase(), bytes: e.size }] : []));
+const waitingPrgs = (dir: Listing): { prg: string; bytes: number }[] => (dir.entries ?? []).flatMap((e) => (/\.PRG$/i.test(e.name) ? [{ prg: e.name.toUpperCase(), bytes: e.size }] : []));
 const entryIn = (dir: Listing, upperName: string) => dir.ok ? dir.entries?.find((e) => e.name.toUpperCase() === upperName) : undefined;
 
 const pushHistory = z.array(z.object({
@@ -323,15 +328,16 @@ export type Push = z.infer<typeof pushHistory>[number];
 export interface AppIdentity { label: string | null; appId: string | null; signer: string | null }
 
 export function appIdentity(file: string): AppIdentity {
+  const app: AppIdentity = { label: null, appId: null, signer: null };
   try {
-    const prg = parsePrg(readFileSync(file));
+    const prg = parsePrg(readFileSync(file)), ep = prg.entryPoints[0];
+    app.appId = ep?.uuid ?? null;
+    app.signer = signerOf(prg);
     // A release PRG doesn't name its resource tables.
     enrichPrg(prg, file, chooseDevice(file, undefined, { prg: file }).device);
-    const ep = prg.entryPoints[0];
-    return { label: ep ? stringResource(prg, ep.labelSym) : null, appId: ep?.uuid ?? null, signer: signerOf(prg) };
-  } catch {
-    return { label: null, appId: null, signer: null };
-  }
+    app.label = ep ? stringResource(prg, ep.labelSym) : null;
+  } catch {}
+  return app;
 }
 
 // The watch keeps an app's Application.Storage only for the key that signed
@@ -386,6 +392,19 @@ export function installNotes(app: AppIdentity, prg: string, bytes: number, insta
     next: `Copied, not installed yet. Unplug: the watch checks apps, installs the PRG and removes it from GARMIN/Apps (normal). Then ${look}. Next plug-in, \`mj device installed\` says whether the watch installed it.`,
     warning: size && `${size} The watch silently drops apps that do not fit. Check \`mj device installed\` after reconnecting.`,
   };
+}
+
+/** Reads a PRG that waits on the watch and isn't in this computer's record, so mj knows what a push would replace. */
+function identifyWaiting(w: WaitingPrg): Push | undefined {
+  const dir = mkdtempSync(join(tmpdir(), "mj-waiting-"));
+  try {
+    const local = join(dir, w.prg);
+    if (!mtpFor(MTP_TIMEOUT_MS + (w.bytes / 2 ** 20) * MTP_MS_PER_MB, "get", `GARMIN/Apps/${w.prg}`, local).ok) return undefined;
+    const app = appIdentity(local);
+    return app.appId ? { ...app, prg: w.prg, bytes: w.bytes, at: "", logBytes: null, build: buildNote(local).build } : undefined;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function watchApps(): WatchApp[] | null {
