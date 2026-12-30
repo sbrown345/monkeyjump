@@ -62,7 +62,7 @@ export interface Checkpoint {
 }
 
 interface CarriedOverRelaunch {
-  watch: Omit<WatchState, "complications"> & { complications: [number, string][] };
+  watch: Omit<WatchState, "complications" | "scheduledTimes"> & { complications: [number, string][]; scheduledTimes?: WatchState["scheduledTimes"] };
   system: Omit<AppSystem, "published" | "onEvent"> & { published: [number, PublishedComplication][] };
   notification?: { data: unknown };
   motion?: { gyro: Xyz; mag: Xyz };
@@ -75,7 +75,8 @@ function carriedBy({ watch, sensor, sys: { onEvent: _, ...system } }: Simulator,
 
 function carryInto(sim: Simulator, carried: CarriedOverRelaunch) {
   const { watch, system, notification, motion } = structuredClone(carried);
-  sim.watch = { ...watch, complications: new Map(watch.complications) };
+  const scheduledTimes = watch.scheduledTimes ?? { sleepTime: true, wakeTime: true };
+  sim.watch = { ...watch, scheduledTimes, complications: new Map(watch.complications) };
   Object.assign(sim.sys, system, { published: new Map(system.published) });
   if (motion) for (const name of ["gyro", "mag"] as const) sim.setReading(name, motion[name]);
   if (notification) launchFromNotification(sim, notification.data);

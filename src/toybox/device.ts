@@ -20,8 +20,8 @@ export const PROFILE: Record<string, number> = {
   restingHeartRate: 55,
   averageRestingHeartRate: 56,
   activityClass: 60,
-  sleepTime: 22 * 3600 + 30 * 60,
-  wakeTime: 7 * 3600,
+  sleepTime: 22 * 3600,
+  wakeTime: 8 * 3600,
   walkingStepLength: 760,
   runningStepLength: 1050,
   swimLength: 25,
@@ -154,7 +154,13 @@ export function installDevice(vm: VM, sim: Simulator) {
         const [first, next] = [today, today + 86400].map((local) => local - zoneOffsetS(zone, local - zoneOffsetS(zone, local)));
         return makeMoment(vm, first! > now ? first! : next!);
       };
-      return obj("Toybox.UserProfile.Profile", { ...fields, sleepTime: dur(sleepTime!), wakeTime: dur(wakeTime!), upcomingSleepTime: upcoming(sleepTime!), upcomingWakeTime: upcoming(wakeTime!) });
+      return obj("Toybox.UserProfile.Profile", {
+        ...fields,
+        sleepTime: dur(sleepTime!),
+        wakeTime: dur(wakeTime!),
+        upcomingSleepTime: sim.watch.scheduledTimes.sleepTime ? upcoming(sleepTime!) : null,
+        upcomingWakeTime: sim.watch.scheduledTimes.wakeTime ? upcoming(wakeTime!) : null,
+      });
     },
     getHeartRateZones: (_vm, _self, a) => {
       const sport = toNum(a[0] ?? 0);

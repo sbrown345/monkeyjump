@@ -2,7 +2,7 @@ import type { WatchFaceConfigTable } from "../prg/watchface-config.ts";
 import type { Simulator } from "../sim/sim.ts";
 import { activityHistoryText, setWatch, watchNowS, zoneOffsetS } from "../sim/watch.ts";
 import { COMPLICATION_TYPES, complicationKey, complicationName } from "../toybox/complications.ts";
-import { HISTORY_NAMES, type HistoryName } from "../toybox/device.ts";
+import { HISTORY_NAMES, PROFILE, type HistoryName } from "../toybox/device.ts";
 import { defaultFace } from "../toybox/watchfaceconfig.ts";
 
 export type Control =
@@ -32,7 +32,8 @@ const MOVING = /^(Position|Activity|Sensor)\./;
 const range = (min: number, max: number, unit = "", step = 1): Control => ({ kind: "range", min, max, step, unit });
 const on: Control = { kind: "switch" };
 const text = (example: string): Control => ({ kind: "text", example });
-const profile = (label: string, control: Control, field: string): Knob => ({ group: "User profile", label, control, calls: /^UserProfile\.getProfile$/, fields: [field] });
+const clockOf = (s: number) => [s / 3600, (s % 3600) / 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
+const profile = (label: string, control: Control, ...fields: [string, ...string[]]): Knob => ({ group: "User profile", label, control, calls: /^UserProfile\.getProfile$/, fields });
 const HISTORY: Record<HistoryName, string> = { heartRate: "Heart rate", stress: "Stress", bodyBattery: "Body Battery", temperature: "Temperature", elevation: "Elevation", pressure: "Air pressure", oxygenSaturation: "Blood oxygen" };
 const historyCall = (name: HistoryName) => `SensorHistory.get${name[0]!.toUpperCase()}${name.slice(1)}History`;
 const histories = Object.fromEntries(HISTORY_NAMES.map((name): [string, Knob] => [`history.${name}`, { group: "History, newest first", label: HISTORY[name], control: text("150, 140, 120, or none"), calls: new RegExp(`^${historyCall(name)}$`) }]));
@@ -61,8 +62,8 @@ export const KNOBS: Record<string, Knob> = {
   "profile.restingHeartRate": profile("Resting heart rate", range(30, 100, "bpm"), "restingHeartRate"),
   "profile.averageRestingHeartRate": profile("Average resting heart rate", range(30, 100, "bpm"), "averageRestingHeartRate"),
   "profile.activityClass": profile("Activity class", range(0, 100), "activityClass"),
-  "profile.sleepTime": profile("Goes to bed", text("22:30"), "sleepTime"),
-  "profile.wakeTime": profile("Gets up", text("07:00"), "wakeTime"),
+  "profile.sleepTime": profile("Goes to bed", text(clockOf(PROFILE.sleepTime!)), "sleepTime", "upcomingSleepTime"),
+  "profile.wakeTime": profile("Gets up", text(clockOf(PROFILE.wakeTime!)), "wakeTime", "upcomingWakeTime"),
   "profile.walkingStepLength": profile("Walking step", range(300, 1500, "mm", 10), "walkingStepLength"),
   "profile.runningStepLength": profile("Running step", range(500, 2500, "mm", 10), "runningStepLength"),
   "profile.vo2maxRunning": { ...profile("VO2 max, running", range(20, 90), "vo2maxRunning"), complication: true },
@@ -121,7 +122,6 @@ function readFace({ prg, watch }: Simulator, field: string): string {
   return String(value ?? "none");
 }
 
-const clockOf = (s: number) => [s / 3600, (s % 3600) / 60].map((n) => String(Math.floor(n)).padStart(2, "0")).join(":");
 const listOf = (values: number[]) => (values.length ? values.map((v) => Math.round(v * 10) / 10).join(", ") : "none");
 
 // Many apps have a field of their own called speed or position, so a field counts only beside a call to its module.

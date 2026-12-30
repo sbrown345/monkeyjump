@@ -42,6 +42,7 @@ export function defaultWatch() {
     hourly: HOURLY.map((r) => ({ ...r })),
     daily: DAILY.map((r) => ({ ...r })),
     profile: { ...PROFILE },
+    scheduledTimes: { sleepTime: false, wakeTime: false },
     heartRateZones: [...HEART_RATE_ZONES],
     history: defaultHistory(),
     activityHistory: [] as PastActivity[],
@@ -187,8 +188,10 @@ export function setWatch(sim: Simulator, key: string, raw: string, allowFiles = 
     setField(key, i === undefined ? table : [table[i]!], m[2]!, raw);
   } else if (key.startsWith("profile.")) {
     const field = key.slice(8);
-    const clock = /^(\d\d?):(\d\d)$/.exec(raw);
-    setField(key, [w.profile], field, clock && (field === "sleepTime" || field === "wakeTime") ? String(Number(clock[1]) * 3600 + Number(clock[2]) * 60) : raw);
+    const isTime = field === "sleepTime" || field === "wakeTime";
+    const clock = isTime && /^(\d\d?):(\d\d)$/.exec(raw);
+    setField(key, [w.profile], field, clock ? String(Number(clock[1]) * 3600 + Number(clock[2]) * 60) : raw);
+    if (isTime) w.scheduledTimes[field] = true;
     sim.armClockEvents();
   } else if (key.startsWith("watchFace.")) {
     if (!sim.editWatchFace) throw new Error("state watchFace: WatchFaceConfig isn't installed");
