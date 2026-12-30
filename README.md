@@ -100,6 +100,10 @@ Or start from something that already works: `mj new ice-bridge --from firebridge
 
 ## Push the watch to its limits
 
+**Imagine an underclocked Amiga with a very fast graphics chip.** On a fēnix 9 Pro (firmware 8.26), a loop doing `x = x + 1` in Monkey C averaged 6.3 µs per increment. A Motorola 68000 would match that at about 1.3 MHz for a [32-bit increment in a register](https://datasheets.chipdb.org/Motorola/68000/MC68000UM.9.pdf#page=133). The comparison only holds for that one operation.
+
+The fun is in what you can hand off. In about 1.7 ms, enough time for just 270 of those increments, Garmin's [native FIR filter](profiles/fenix9pro51mm.json) processed 256 samples with eight coefficients each. The same idea pays off in graphics. A single call can [fill the screen](WATCH-PERF.md#1-calls-have-a-fixed-cost) in about as much app time as drawing 12 individual pixels.
+
 Connect IQ has no 3D drawing calls and a frame is over in milliseconds, so the [demos](demos) show ways round that. Copy one, or have your agent borrow its tricks.
 
 <p align="center">
