@@ -237,7 +237,7 @@
     "src/api/apimir.ts": 8,
     "src/api/deviceapi.ts": 1,
     "src/app/update.ts": 1,
-    "src/build/build.ts": 7,
+    "src/build/build.ts": 8,
     "src/build/enums.ts": 1,
     "src/build/folder.ts": 1,
     "src/build/keys.ts": 1,

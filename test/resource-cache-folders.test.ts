@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -98,7 +98,7 @@ const four = join(import.meta.dir, "../fixtures/semantics/resources/drawables/fo
 const packedIn = (dir: string) => readdirSync(packedResources(out(dir)));
 const packedSince = (dir: string, before: string[]) => packedIn(dir).filter(n => !before.includes(n));
 
-async function buildOnto(dir: string, o: BuildOptions = {}) {
+async function buildOnto(dir: string, o: BuildOptions & { cold?: boolean } = {}) {
   process.env.MJ_RESOURCE_CACHE = cache;
   expect((await buildAsync(dir, { out: out(dir), ...o })).ok).toBe(true);
 }
@@ -115,7 +115,36 @@ test.skipIf(!sdk)("one changed picture is the only one packed again, here and in
   expect(await build(b, true)).toBe(await build(b, false));
   await build(b, true);
   expect(packedSince(b, after)).toEqual([]);
-}, 120_000);
+});
+
+test.skipIf(!sdk)("a compiler that runs out of memory gets one more try with what it packed, and only if it packed more", async () => {
+  cache = join(tmp, "no-memory");
+  const dir = app("no-memory-app"), bin = join(tmp, "small-java"), starts = join(bin, "starts"), path = process.env.PATH;
+  const runsOut = `echo 'Exception in thread "main" java.lang.OutOfMemoryError: Java heap space' >&2; exit 1`;
+  const useJava = (then: string) => put(bin, { java: `#!/bin/sh\necho start >> "${starts}"\n${then}\n` });
+  const real = `"${Bun.which("java")}" "$@"`, started = () => readFileSync(starts, "utf8").trim().split("\n").length;
+  mkdirSync(bin);
+  const said = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    process.env.PATH = `${bin}:${path}`;
+    useJava(`if [ $(wc -l < "${starts}") -gt 1 ]; then exec ${real}; fi\n${real}\n${runsOut}`);
+    chmodSync(join(bin, "java"), 0o755);
+    await buildOnto(dir, { cold: true });
+    expect(started()).toBe(2);
+    expect(said.mock.calls.flat().join()).toContain("Trying once more");
+    const packed = packedIn(dir).sort();
+    expect(seeded(join(dir, "monkey.jungle"))).toEqual(packed);
+
+    useJava(runsOut);
+    const r = await buildAsync(dir, { out: out(dir), cold: true });
+    expect(started()).toBe(3);
+    expect(r.errors[0]!.message).toContain("ran out of memory");
+    expect(packedIn(dir).sort()).toEqual(packed);
+  } finally {
+    process.env.PATH = path;
+    said.mockRestore();
+  }
+});
 
 // What a build into a new folder is given before the compiler starts.
 function seeded(jungle: string) {
@@ -137,7 +166,7 @@ test.skipIf(!sdk)("a fresh checkout with a changed picture starts from the close
   expect(packedSince(b, before).filter(n => n.startsWith("i"))).toHaveLength(1);
   expect(seeded(jungle)).toEqual(packedIn(b).sort());
   expect(Bun.SHA256.hash(readFileSync(out(b)), "hex")).toBe(await build(b, false));
-}, 120_000);
+});
 
 test.skipIf(!sdk)("debug and release builds share pictures, and excluded annotations don't stop them", async () => {
   cache = join(tmp, "kinds-cache");
@@ -150,7 +179,7 @@ test.skipIf(!sdk)("debug and release builds share pictures, and excluded annotat
   await buildOnto(dir, { release: true, optimize: "2", jungle: release });
   expect(packedIn(dir).sort()).toEqual(debug);
   expect(entries()).toHaveLength(1);
-}, 120_000);
+});
 
 test.skipIf(!sdk)("a picture saved while a build sets up never reaches another build", () => {
   cache = join(tmp, "racing");

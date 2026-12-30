@@ -3,7 +3,7 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { acquireSlot, acquireSlotSync } from "./slots.ts";
-import { claimFolder, claimFolderSync, type OutputFolder } from "./folder.ts";
+import { claimFolder, claimFolderSync, packedResources, type OutputFolder } from "./folder.ts";
 import { shareResources } from "./resources.ts";
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { builtForFile, manifestPath } from "../app/project.ts";
@@ -162,7 +162,9 @@ function result(p: Prepared, status: number | null, raw: string, t0: number, war
       (m[1] === "ERROR" ? errors : warnings).push(d);
     } else if (/^ERROR: /.test(line)) errors.push({ message: line.replace(/^ERROR: /, "") });
   }
-  if (status === 0 || errors.some((e) => e.line)) folder.packedResourcesAreWhole();
+  const noMemory = status !== 0 && ranOutOfMemory(raw);
+  if (noMemory) errors.push({ message: "Garmin's compiler ran out of memory. Close other programs, or give it more, for example JAVA_TOOL_OPTIONS=-Xmx8g mj build ." });
+  if (status === 0 || noMemory || errors.some((e) => e.line)) folder.packedResourcesAreWhole();
   if (status !== 0 && /A critical error has occurred/.test(raw)) errors.push(...newHasSites(p.dir));
   addHints(errors, p);
   const out = p.out;
@@ -193,13 +195,32 @@ function coldCommand(p: Prepared, javaHeap?: string) {
   return { monkeyc: join(sdkPath(), "bin", "monkeyc"), options: { cwd: p.dir, env } };
 }
 
-function cold(p: Prepared, javaHeap?: string): { status: number | null; raw: string } {
+interface Compiled { status: number | null; raw: string }
+
+const ranOutOfMemory = (raw: string) => raw.includes("java.lang.OutOfMemoryError");
+
+const packedCount = (p: Prepared) => {
+  const dir = packedResources(p.out);
+  return existsSync(dir) ? readdirSync(dir).length : 0;
+};
+
+/**
+ * Packing pictures takes most of the compiler's memory, and one that ran out leaves whole files behind:
+ * 33 builds stopped with heaps from 30 MB to 2 GB, some partway through the pictures, had no damaged file (SDK 9.3.0).
+ */
+function packedMoreBeforeRunningOut(p: Prepared, before: number, r: Compiled): boolean {
+  if (r.status === 0 || !ranOutOfMemory(r.raw) || packedCount(p) <= before) return false;
+  console.error("note [build] Garmin's compiler ran out of memory. Trying once more with the pictures it has packed");
+  return true;
+}
+
+function cold(p: Prepared, javaHeap?: string): Compiled {
   const { monkeyc, options } = coldCommand(p, javaHeap);
   const r = spawnSync(monkeyc, p.args, { ...options, encoding: "utf8", maxBuffer: 256 * 2 ** 20 });
   return { status: r.status, raw: `${r.stdout ?? ""}${r.stderr ?? ""}` };
 }
 
-function coldAsync(p: Prepared, javaHeap?: string): Promise<{ status: number | null; raw: string }> {
+function coldAsync(p: Prepared, javaHeap?: string): Promise<Compiled> {
   const { monkeyc, options } = coldCommand(p, javaHeap);
   return new Promise((done) => {
     const child = spawn(monkeyc, p.args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
@@ -228,7 +249,9 @@ export function buildCold(dir: string, o: BuildOptions = {}): BuildResult {
   try {
     release = acquireSlotSync();
     p = prepare(at, o);
-    const r = cold(p, o.javaHeap);
+    const before = packedCount(p);
+    let r = cold(p, o.javaHeap);
+    if (packedMoreBeforeRunningOut(p, before, r)) r = cold(p, o.javaHeap);
     return result(p, r.status, r.raw, t0, false, folder);
   } finally {
     release?.();
@@ -255,7 +278,9 @@ export async function buildAsync(dir: string, o: BuildOptions & { cold?: boolean
       const w = await monkeycWarm(sdkPath(), p.args);
       if (w) return result(p, w.status, w.out, t0, true, folder);
     }
-    const r = await coldAsync(p, o.javaHeap);
+    const before = packedCount(p);
+    let r = await coldAsync(p, o.javaHeap);
+    if (packedMoreBeforeRunningOut(p, before, r)) r = await coldAsync(p, o.javaHeap);
     return result(p, r.status, r.raw, t0, false, folder);
   } finally {
     release?.();

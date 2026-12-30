@@ -56,6 +56,7 @@
 | Explaining a bug takes longer than fixing it | [`mj serve`](docs/web.md#say-something-to-your-agent) | Point at the problem as you play, and your agent gets that exact moment |
 | A mouse doesn't feel like a watch | [`mj serve --controller`](docs/web.md#play-it-with-a-real-watch) | Your own watch is the controller |
 | I can't test every button press | [`mj verify`](docs/verify.md) | It tries thousands of ways to play, and shows the presses that crash it |
+| Every new copy of my app takes minutes to build | [`mj build`](skills/monkeyjump/perf.md#when-a-build-takes-minutes) | Pictures packed once and reused in every checkout |
 | Nobody I know has this watch | [`mj web`](docs/web.md) | One web page that plays on a phone or computer |
 
 Use one, or all of them. They work with [an app you already have](docs/using-mj.md).
@@ -67,6 +68,7 @@ Garmin's compiler builds your app. Monkeyjump (`mj`) runs the `.prg` file it pro
 - **Accurate.** Its timings come from a real fēnix 9 Pro. [Rift Runner](https://sbrown345.github.io/watch-games/rift-runner/) ran at 40 fps in Garmin's simulator and 11 on my wrist. `mj` predicted 11.6. It also copies the watch's memory limits, and its quirks where they differ from Garmin's simulator. [How accurate is it?](docs/accuracy.md#how-accurate-is-it)
 - **Fast.** On a 10-core M4, 30 seconds of [RayCrawl](demos/raycrawl) takes 4.3 seconds to run.
 - **Many at once.** There's no window, so you can run lots of simulators side by side: 24 of them play 12 minutes of RayCrawl in 32 seconds. Unit tests, [performance checks](docs/profiling.md#performance-suites) and the crash search spread over your CPU cores by themselves.
+- **Builds that share their work.** Garmin's compiler packs every picture again in each new checkout or output folder. `mj` packs a picture once, then every checkout reuses it, in debug and release builds. [Tern](https://github.com/sbrown345/tern) has thousands of pictures: with a 4 GB Java heap, the first build took 73 s and one in a new checkout 17 s, with half the memory. [How it works](skills/monkeyjump/perf.md#when-a-build-takes-minutes)
 - **Made for agents.** One command presses buttons, taps, waits, checks values and saves screenshots. The [skill](skills/monkeyjump/SKILL.md) teaches your agent to build, look, test and speed up an app.
 - **Tools for the whole job.** [Debug](docs/debugging.md) with state, stepping and timelines. [Profile](docs/profiling.md#profiling-app-code) down to the source line. Run [unit tests](docs/commands.md), [search for crashes](docs/verify.md#look-for-a-crash-in-every-input-order-mj-verify) and [compare with Garmin's simulator](docs/commands.md).
 - **Bug reports that replay.** Any player of a web page can press **Report a problem** and send you the file it [saves](docs/web.md#send-an-agent-what-you-saw-mj-replay). It records the app, its saved data and every input, so an agent can return to the same frame with the same state, look around, then try the same inputs on a fix.
