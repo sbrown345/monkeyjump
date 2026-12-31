@@ -1,6 +1,7 @@
 import type { WatchFaceConfigTable } from "../prg/watchface-config.ts";
 import { type ActivitySample, parseActivity } from "../sim/activity.ts";
 import type { Simulator } from "../sim/sim.ts";
+import { Clock } from "./clock.ts";
 import { button, h, iconButton, pickFile } from "./debug/dom.ts";
 import { readKnob, type Setting, settingOf } from "./knobs.ts";
 import type { Action, Entry } from "./tape.ts";
@@ -26,7 +27,9 @@ export class SimulatePanel {
       ...Object.entries(groups).map(([name, inside]) => h("section", {}, h("h3", { textContent: name }), ...inside.map((key) => this.row(key)))),
       takesActivity && this.activityFile(),
       ...more);
-    setInterval(() => { if (this.root.offsetParent) this.refresh(); }, REFRESH_MS);
+    const keepUp = () => { if (this.root.offsetParent) this.refresh(); };
+    new ResizeObserver(keepUp).observe(this.root);
+    setInterval(keepUp, REFRESH_MS);
   }
 
   toggle() {
@@ -86,9 +89,9 @@ export class SimulatePanel {
       return h("label", { className: "switch" }, label, add(select, (v) => { select.value = v; }));
     }
     if (control.kind === "time") {
-      const input = h("input", { type: "datetime-local", step: "1" });
-      input.addEventListener("change", () => { if (input.value) turn(input.value); });
-      return h("label", { className: "switch" }, label, add(input, (v) => { input.value = v; }));
+      const clock = new Clock(label, turn);
+      this.rows.push({ key, show: (v) => clock.show(v), busy: () => false });
+      return clock.root;
     }
     const { min, max, step = 1, unit = "" } = control, output = h("output");
     const input = h("input", { type: "range", min: String(min), max: String(max), step: String(step) });

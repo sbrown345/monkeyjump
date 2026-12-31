@@ -233,6 +233,20 @@ kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid 
 .values :is(input:not([type="checkbox"], [type="range"]), select, textarea) { min-width: 0; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--fg), transparent 75%); border-radius: 8px; background: var(--bg); color: inherit; font: inherit; font-size: 13px; color-scheme: light dark; -webkit-user-select: text; user-select: text; }
 .values textarea { width: 100%; font: 12px/1.5 ui-monospace, monospace; resize: vertical; }
 .values .wrong { color: #ff8d7a; }
+.values .clock { display: grid; justify-items: center; gap: 8px; padding: 4px 0 8px; }
+#simulate .face { width: min(220px, 100%); height: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#simulate .face:active { cursor: grabbing; }
+.face .dial { fill: var(--bg); stroke: color-mix(in srgb, var(--fg), transparent 75%); stroke-width: 1; }
+.face .tick { stroke: var(--muted); stroke-width: 1; }
+.face text { fill: currentColor; stroke: none; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+.face .hour { stroke-width: 7; }
+.face .minute { stroke-width: 4; }
+.face .second { stroke: var(--accent); stroke-width: 1; }
+.face .near { stroke: var(--accent); }
+.face .pin { fill: var(--accent); stroke: none; }
+.clock .digits { display: flex; gap: 6px; align-items: center; justify-content: center; }
+.clock .digits input { width: 96px; text-align: center; font-variant-numeric: tabular-nums; }
+.clock .digits input.wrong { border-color: #ff8d7a; }
 .values .buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .values .mock { margin: 6px 0; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--bg), transparent 45%); }
 .values summary { cursor: pointer; overflow-wrap: anywhere; font-size: 13px; }

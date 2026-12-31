@@ -249,6 +249,51 @@ describe.skipIf(!BROWSER)("a page in a real browser", () => {
     expect([await offered("plain"), await offered("debug")]).toEqual([true, false]);
   });
 
+  test.concurrent.each(["plain", "debug"] as const)("dragging a hand of the clock sets the watch's time, past 12 and past midnight, on the %s page", async (page) => {
+    const tab = await browser.tab(url(page)), HOUR_HAND = 0.3, MINUTE_HAND = 0.75;
+    const time = async () => (await tab.run<{ simulated: { time: string } }>(`mj.watch_status()`)).simulated.time.slice(0, 16);
+    if (page === "plain") await tab.click("#simulated");
+    else {
+      await tab.click("#debug");
+      await tab.run(`[...document.querySelectorAll("#mj-devtools nav button")].find((b) => b.textContent === "Sensors").click()`);
+    }
+    const shown = await tab.run<string>(`new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector('#simulate input[aria-label^="Date"]').value))))`);
+    expect(Number(shown.slice(0, 4))).toBeGreaterThan(2025);
+    const face = await tab.run<{ x: number; y: number; r: number }>(`(() => { const face = document.querySelector("#simulate .face"); face.scrollIntoView({ block: "center" }); const { left, top, width } = face.getBoundingClientRect(); return { x: left + width / 2, y: top + width / 2, r: width / 2 }; })()`);
+    const mouse = (type: string, reach: number, deg: number) => tab.call("Input.dispatchMouseEvent", { type, button: "left", buttons: 1, clickCount: 1, x: face.x + face.r * reach * Math.sin((deg * Math.PI) / 180), y: face.y - face.r * reach * Math.cos((deg * Math.PI) / 180) });
+    const drag = async (reach: number, ...degs: number[]) => {
+      await mouse("mousePressed", reach, degs[0]!);
+      for (const deg of degs.slice(1)) await mouse("mouseMoved", reach, deg);
+      await mouse("mouseReleased", reach, degs.at(-1)!);
+      return time();
+    };
+    expect(face.r).toBeGreaterThan(80);
+    await tab.run(`mj.simulate({ what: "time", value: "2031-05-06T09:00:00" })`);
+    expect(await drag(HOUR_HAND, 270, 330, 30, 90)).toBe("2031-05-06T15:00");
+    expect(await drag(MINUTE_HAND, 60)).toBe("2031-05-06T15:10");
+    expect(await drag(MINUTE_HAND, 60, 350, 300)).toBe("2031-05-06T14:50");
+    expect(await drag(HOUR_HAND, 85, 180, 270, 350, 55)).toBe("2031-05-07T01:50");
+  });
+
+  test.concurrent("the clock takes a typed time and date, and refuses one that isn't", async () => {
+    const tab = await browser.tab(url("plain")), time = async () => (await tab.run<{ simulated: { time: string } }>(`mj.watch_status()`)).simulated.time.slice(0, 16);
+    const type = async (which: "Time" | "Date", text: string) => {
+      await tab.run(`(() => { const input = document.querySelector('#simulate input[aria-label^="${which}"]'); input.focus(); input.select(); })()`);
+      await tab.type(text);
+      await tab.key("keyDown", "Enter");
+      await tab.key("keyUp", "Enter");
+      return time();
+    };
+    await tab.click("#simulated");
+    await tab.run(`mj.simulate({ what: "time", value: "2031-05-06T09:00:00" })`);
+    expect(await type("Time", "22:15")).toBe("2031-05-06T22:15");
+    expect(await type("Time", "25:15")).toBe("2031-05-06T22:15");
+    expect(await type("Date", "2030-01-02")).toBe("2030-01-02T22:15");
+    expect(await type("Date", "9999-01-02")).toBe("2030-01-02T22:15");
+    await tab.run(`document.querySelector('#simulate button[title="The day before"]').click()`);
+    expect(await time()).toBe("2030-01-01T22:15");
+  });
+
   test.concurrent("simulated values stay after a reload and a restart", async () => {
     const tab = await browser.tab(url("plain")), simulated = async () => (await tab.run<{ simulated: Record<string, string> }>(`mj.watch_status()`)).simulated;
     await tab.run(`mj.simulate({ what: "heartRate", value: "150" })`);

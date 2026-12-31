@@ -385,6 +385,7 @@
     "src/web/bundle.ts": 1,
     "src/web/capture.ts": 4,
     "src/web/checkpoints.ts": 5,
+    "src/web/clock.ts": 2,
     "src/web/companion-panel.ts": 3,
     "src/web/companion.ts": 3,
     "src/web/constants.ts": 2,
