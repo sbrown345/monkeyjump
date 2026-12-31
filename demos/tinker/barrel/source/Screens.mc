@@ -150,7 +150,7 @@ module Tinker {
     class NumberView extends WatchUi.View {
         const FAST_MS = 350;
         private var mPlayer as Player;
-        private var mTitle as String;
+        private var mTitle as [String, Graphics.FontType];
         private var mValue as Numeric;
         private var mLeast as Numeric;
         private var mMost as Numeric;
@@ -162,7 +162,7 @@ module Tinker {
         function initialize(player as Player, title as String, value as Numeric, least as Numeric, most as Numeric, step as Numeric, then as Func?) {
             View.initialize();
             mPlayer = player;
-            mTitle = title;
+            mTitle = shortened(title, System.getDeviceSettings().screenWidth * 0.56);
             mLeast = least;
             mMost = most;
             mStep = step;
@@ -190,7 +190,7 @@ module Tinker {
             dc.clear();
             if (dc has :setAntiAlias) { dc.setAntiAlias(true); }
             dc.setColor(0xa9aeb8, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.13, Graphics.FONT_TINY, mTitle, middle);
+            dc.drawText(w / 2, h * (mTitle[1] == Graphics.FONT_TINY ? 0.13 : 0.145), mTitle[1], mTitle[0], middle);
             dc.setColor(0x4d9fff, Graphics.COLOR_TRANSPARENT);
             var s = w * 0.05;
             dc.fillPolygon([[w / 2 - s, h * 0.28], [w / 2 + s, h * 0.28], [w / 2, h * 0.28 - s]]);
