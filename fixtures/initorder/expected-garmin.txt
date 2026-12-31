@@ -60,3 +60,6 @@ a constant over a parent's variable
 constant Strings of two objects
 true
 false
+an object's fields through its class
+[7, 1.500000, true, Q, null, 7]
+[true, true, true, false, true, false]

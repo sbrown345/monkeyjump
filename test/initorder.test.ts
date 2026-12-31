@@ -20,9 +20,22 @@ test.each([
   ["writeModuleConst", "RUN"],
   ["staticReadsHidden", "secret"],
   ["staticReadsParentStatic", "b"],
+  ["readFieldSecret", "secret"],
+  ["writeField", "number"],
+  ["writeFieldFromStatic", "number"],
 ])("%s stops the app with Symbol Not Found, as in Garmin's simulator", (fn, name) => {
   const s = start();
   try { s.run(`call ${fn}`); } catch {}
   expect(s.sim.crash?.kind).toBe("Symbol Not Found Error");
   expect(s.sim.crash?.detail).toMatch(new RegExp(`[:'.]${name}\\b`));
+});
+
+test.each([
+  ["readFieldText", "System Error"],
+  ["readFieldLong", "Invalid Value"],
+  ["readFieldDouble", "Invalid Value"],
+])("%s stops the app with %s, as in Garmin's simulator", (fn, kind) => {
+  const s = start();
+  try { s.run(`call ${fn}`); } catch {}
+  expect(s.sim.crash?.kind).toBe(kind);
 });

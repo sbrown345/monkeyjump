@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2026-12-31
 
+- **Setting an object's field through its class stops the app.** `Foo.x = 3`, where `x` isn't `static`, worked in mj but is Symbol Not Found in Garmin's simulator. Reading one now gives what Garmin's simulator gives, often null, and `Foo has :x` is true. [Which member a name finds](docs/accuracy.md)
 - **Two new demos, SDF Hybrids and SDF Lab.** Five signed distance field hybrids — morphing watch digits, a `16×16` lit metallic bevel, 3D-projected temple shockwaves, `ByteArray` SDF collision and 1-ray shadows, and a 30-column normal-lit sphere-tracer — alongside four foundational palette-LUT and CPU raymarching benchmarks. [SDF Hybrids](demos/sdf-hybrids/README.md) · [SDF Lab](demos/sdf-lab/README.md)
 
 ## 2026-12-30

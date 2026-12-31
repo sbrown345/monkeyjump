@@ -1,5 +1,6 @@
 import type { Canvas } from "../gfx/canvas.ts";
 import type { BitmapFormat } from "../sim/resources.ts";
+import type { VT } from "../prg/reader.ts";
 
 export class MFloat {
   constructor(public v: number) {}
@@ -55,7 +56,7 @@ export class MClass {
   staticInit: Fn | null = null;
   staticsUsed = false;
   readonly staticSelf = new MStaticSelf(this);
-  ownInstanceFields: { sym: number; make: () => Value }[] = [];
+  ownInstanceFields: { sym: number; type: VT; make: () => Value }[] = [];
   init: Fn | null = null; // <init> (field initialisers)
   native: NativeClass | null = null;
   hidden = new Map<number, MClass>();

@@ -460,7 +460,7 @@ export class VM {
         c.members.set(f.sym, this.fieldValue(f.type, f.flags, f.value, mod?.path ?? "globals"));
       } else {
         const { type, flags, value } = f;
-        c.ownInstanceFields.push({ sym: f.sym, make: () => this.fieldValue(type, flags, value, "") });
+        c.ownInstanceFields.push({ sym: f.sym, type, make: () => this.fieldValue(type, flags, value, "") });
       }
     }
     c.keyHash = this.keyMethod(c, "hashCode", parent?.keyHash);
@@ -772,6 +772,8 @@ export class VM {
         if (s !== undefined) return isFn(s) ? new MMethod(s, v.staticSelf) : (s as Value);
         const m = c.members.get(sym);
         if (m !== undefined) return isFn(m) ? new MMethod(m, v) : (m as Value);
+        const field = this.fieldOfClass(c, sym);
+        if (field) return this.readFieldOfClass(c, field);
       }
       return undefined;
     }
@@ -780,6 +782,17 @@ export class VM {
     const m = cls.lookup(sym);
     if (m === undefined) return undefined;
     return isFn(m) ? new MMethod(m, v) : (m as Value);
+  }
+
+  private fieldOfClass(c: MClass, sym: number) {
+    return c.hidden.has(sym) ? undefined : c.ownInstanceFields.find((f) => f.sym === sym);
+  }
+
+  private readFieldOfClass(c: MClass, field: MClass["ownInstanceFields"][number]): Value {
+    const what = `${c.name}.${this.symName(field.sym)} belongs to an object, so it can't be read through the class`;
+    if (field.type === VT.LONG || field.type === VT.DOUBLE) throw new VmError("Invalid Value", what);
+    if ([VT.STRING, VT.ARRAY, VT.HASH, VT.BYTEARRAY].includes(field.type)) throw new VmError("System Error", what);
+    return field.make();
   }
 
   // The watch refuses a `hidden` member to code outside its class and subclasses with this error (WD Bench read
@@ -900,6 +913,7 @@ export class VM {
     if (o instanceof MClass || o instanceof MStaticSelf) {
       const cls = o instanceof MClass ? o : o.cls;
       if (this.setStatic(cls, sym, val) || (bareAssign && this.setInModules(cls.module ?? this.globals, sym, val))) return;
+      if (!cls.native) throw new VmError("Symbol Not Found Error", `Could not find symbol '${this.symName(sym)}'`);
       cls.statics.set(sym, val);
       return;
     }
@@ -1868,6 +1882,7 @@ export class VM {
     }
     if (v instanceof MStaticSelf) return false;
     if (v instanceof MClass) {
+      for (let c: MClass | null = v; c; c = c.parent) if (this.fieldOfClass(c, sym)) return true;
       if (this.member(v, sym) !== undefined) return !(v.native && v.hidden.has(sym)) && (this.host?.apiAllowed?.(v.path, this.symName(sym)) ?? true);
       return this.host?.apiHas?.(v.path, this.symName(sym)) ?? false;
     }

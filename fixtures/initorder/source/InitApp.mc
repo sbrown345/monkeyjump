@@ -85,6 +85,21 @@ function writeModuleConst() { putRun(Constants); }
 function staticReadsHidden() { return Single.look(new Single()); }
 function staticReadsParentStatic() { return QuietChild.read(); }
 
+class Fields {
+    var number = 7; var float = 1.5f; var flag = true; var letter = 'Q'; var run = same(8); var text = "text"; var long = 4294967297l; var double = 2.5d;
+    hidden var secret = 11;
+    function initialize() {}
+    static function hasOwn() { return self has :number; }
+    static function writeOwn() { var c = same(self); c.number = 3; }
+}
+class FieldsChild extends Fields { function initialize() { Fields.initialize(); } }
+function readFieldText() { var c = Fields; step(c.text); }
+function readFieldLong() { var c = Fields; step(c.long); }
+function readFieldDouble() { var c = Fields; step(c.double); }
+function readFieldSecret() { var c = Fields; step(c.secret); }
+function writeField() { var c = Fields; c.number = 3; }
+function writeFieldFromStatic() { Fields.writeOwn(); }
+
 module Outer {
     class InitApp extends Application.AppBase {
         function initialize() { AppBase.initialize(); }
@@ -120,6 +135,9 @@ module Outer {
 
             step("a constant over a parent's variable"); var fixed = new Fixed(); putValue(fixed); step([fixed.value, fixed.mine()]);
             step("constant Strings of two objects"); step(fixed.TEXT == fixed.TEXT); step(fixed.TEXT == new Fixed().TEXT);
+            step("an object's fields through its class"); var fields = Fields, child = FieldsChild;
+            step([fields.number, fields.float, fields.flag, fields.letter, fields.run, child.number]);
+            step([fields has :number, fields has :run, fields has :text, fields has :secret, child has :number, Fields.hasOwn()]);
         }
 
         function getInitialView() { return [new WatchUi.View()]; }
