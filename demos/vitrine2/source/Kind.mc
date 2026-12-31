@@ -28,6 +28,11 @@ class Kind {
         mHeld = new Array<WatchUi.BitmapResource?>[mSheets.size()];
     }
 
+    function closeBook() as Void { tables = [] as Array<Array<Number>>; }
+
+    // Every prop has its own copy of what it shows, so these are only read again when one turns.
+    function letGoOfSheets() as Void { mHeld = new Array<WatchUi.BitmapResource?>[mSheets.size()]; }
+
     function loadMood(mood as Number) as Void {
         tables = WatchUi.loadResource(moodBook(mKind, mood)) as Array<Array<Number>>;
     }

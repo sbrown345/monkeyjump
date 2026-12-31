@@ -1,6 +1,7 @@
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
+import Toybox.System;
 import Toybox.WatchUi;
 
 // Far enough that one flat transform holds the table, so nothing slides on it.
@@ -11,6 +12,8 @@ const PREPARED_AT_ONCE = 6;
 const SWAPS_AT_ONCE = 2;
 // A prop this many steps behind changes at once, however many have before it.
 const FAR_BEHIND = 0.4;
+// A book of palettes is 41 KB. Reading it takes twice that, and up to 48 KB more.
+const ROOM_FOR_A_BOOK = 132000;
 const TABLE_SIDE = 256;
 const SHADOW_SIDE = 64;
 const SHADOW_REACH = 0.16;
@@ -257,12 +260,22 @@ class Scene {
         if (mMoods.size() > 0) {
             var k = mMoods[0];
             mMoods = mMoods.slice(1, null);
-            (mKinds[k] as Kind).loadMood(mood);
+            var kind = mKinds[k] as Kind;
+            kind.closeBook();
+            if (System.getSystemStats().freeMemory < ROOM_FOR_A_BOOK) { letGoOfSheets(); }
+            kind.loadMood(mood);
             relight();
         }
         while (mUnlit > 0) {
             mUnlit--;
             if (mStanding[mUnlit].light(plain)) { return; }
+        }
+    }
+
+    private function letGoOfSheets() as Void {
+        for (var k = 0; k < mKinds.size(); k++) {
+            var kind = mKinds[k];
+            if (kind != null) { kind.letGoOfSheets(); }
         }
     }
 
