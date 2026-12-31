@@ -2,6 +2,10 @@
 
 The big changes to `mj`, newest first. There are no version numbers: `git pull && bun install` in your clone gets the latest. The [commit history](https://github.com/sbrown345/monkeyjump/commits/main) has everything else. An entry that starts with **Update:** needs you to change something.
 
+## 2026-12-31
+
+- **Two new demos, SDF Hybrids and SDF Lab.** Five signed distance field hybrids — morphing watch digits, a `16×16` lit metallic bevel, 3D-projected temple shockwaves, `ByteArray` SDF collision and 1-ray shadows, and a 30-column normal-lit sphere-tracer — alongside four foundational palette-LUT and CPU raymarching benchmarks. [SDF Hybrids](demos/sdf-hybrids/README.md) · [SDF Lab](demos/sdf-lab/README.md)
+
 ## 2026-12-30
 
 - **Package an app for Garmin's store.** `mj export` builds and checks a private beta or the public app, and stops if the signing key or app ID is wrong. `mj export --pictures DIR` stops on a picture the store page won't take, such as a screenshot of 150 KB or more. You upload it yourself. [Garmin's store](docs/store.md)

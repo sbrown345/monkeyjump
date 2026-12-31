@@ -1,0 +1,13 @@
+{
+  "title": "SDF Lab",
+  "about": "Tech demo: three 46 fps paletted 2D signed distance field effects compared against a live 58-column CPU sphere-tracer.",
+  "controls": {
+    "start": "Next mode",
+    "down": "Next mode",
+    "up": "Previous mode",
+    "back": "Exit",
+    "touch": "Tap anywhere for next mode"
+  },
+  "background": "#071022",
+  "accent": "#70f0ff"
+}

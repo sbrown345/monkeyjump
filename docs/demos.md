@@ -110,6 +110,8 @@ Press a picture to play it in your browser.
 | [Vitrine](../demos/vitrine) | Prove that a watch can draw textured 3D models live, face by face, with correct perspective |
 | [Tinker](../demos/tinker) | Prove that a watch can run little apps you write in JavaScript in the page next to it. A hundred come with it |
 | [Afterglow](../demos/afterglow) | Prove that a black hole, a swimming jellyfish, a shape-changing knot and a tunnel of light can each run smoothly |
+| [SDF Lab](../demos/sdf-lab) | Measure three 46 fps paletted 2D signed distance field effects (including split-palette 2-shape morphing) against a live 58-column CPU sphere-tracer |
+| [SDF Hybrids](../demos/sdf-hybrids) | Show five SDF hybrids: morphing watch digits, a `16×16` lit metallic bevel, 3D-projected temple shockwaves, `ByteArray` SDF collision and 1-ray shadows, and a 30-column normal-lit sphere-tracer with a Z-clipped sprite |
 
 This is how Vitrine II draws:
 
