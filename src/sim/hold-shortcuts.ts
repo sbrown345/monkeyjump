@@ -19,3 +19,5 @@ export function holdWarning(key: string, known: HoldShortcuts | undefined): stri
     : `holding ${name} may open a shortcut of the watch, which covers the app: many Garmin watches have shortcuts on held buttons, and mj has no list for this one`;
   return `${what}. Use a short press or a touch instead`;
 }
+
+export const isHoldWarning = (text: string): boolean => /^holding \S+ (opens|may open) /.test(text);

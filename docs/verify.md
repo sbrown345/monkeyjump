@@ -19,7 +19,7 @@ crash  Unhandled Exception: InvalidValueException: The x offset should not be a 
 | `leak` | the app dropped objects it can never get back, with [the circle that keeps them](using-mj.md) | yes |
 | `frozen` | no button or tap draws a frame any more. A finished screen that ignores input looks the same | no |
 | `trapped` | neither BACK nor MENU then BACK leaves the app. A game may use BACK for something else | no |
-| `warning` | `mj` warned about something the watch does differently, or a number in the app became NaN | no |
+| `warning` | `mj` warned about something the watch does differently, or a number in the app became NaN. That a held button opens a shortcut of the watch is reported only when your own `setup` or `actions` hold one | no |
 | `simulator` | the app reached something `mj` can't do | no |
 
 **Your own rules** go in a TypeScript file such as `invariants.ts`, loaded only when you pass `--spec <file>` (it executes as TypeScript on this machine, so inspect it first on an app you didn't write). `peers: 1` runs a second watch beside the first, driven by steps that start with `2:`. [Tic-tac-toe's](../demos/tictactoe/invariants.ts) does that and checks the turns, the winner and the cursor after every step.

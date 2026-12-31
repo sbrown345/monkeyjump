@@ -85,6 +85,13 @@ test("an app that stops drawing is reported and doesn't fail the run", async () 
   expect(r.ok).toBe(true);
 });
 
+test("a held button is reported only when the script asks for one", async () => {
+  const held = (r: VerifyReport) => r.findings.filter((f) => f.title.includes("holding START")).length;
+  const random = await verify({ prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 2, secs: HUNG_SECS, depth: 0, walkLength: 60, maxWalks: 8 });
+  const asked = await run({ actions: ["hold start 1s"], depth: 1, walkLength: 0 });
+  expect([held(random), held(asked)]).toEqual([0, 1]);
+});
+
 test("the same seed gives the same report", async () => {
   const once = async () => {
     const { wallMs: _, ...r } = await verify({ prg, sim: { deviceId: DEFAULT_DEVICE }, device: DEFAULT_DEVICE, jobs: 1, secs: HUNG_SECS, depth: 2, walkLength: 15, maxWalks: 6 });

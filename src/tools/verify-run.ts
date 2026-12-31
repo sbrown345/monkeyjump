@@ -3,6 +3,7 @@ import { Session } from "../session.ts";
 import { resolvePath } from "../sim/debug.ts";
 import { readable } from "../sim/processes.ts";
 import { nanPath } from "./verify-state.ts";
+import { isHoldWarning } from "../sim/hold-shortcuts.ts";
 import { FullPool } from "../sim/pool.ts";
 import { valueToJson, type CrashInfo, type SimOptions, type Simulator } from "../sim/sim.ts";
 import { MObj } from "../vm/values.ts";
@@ -69,9 +70,11 @@ export class Run {
   readonly peak: Peak;
   readonly pool: FullPool;
   private readonly probed: string[] = [];
+  private readonly appHoldsButtons: boolean;
 
   constructor(private readonly target: Target, readonly save: number, private readonly covered?: Uint8Array, fullAt?: string) {
     this.pool = new FullPool(fullAt);
+    this.appHoldsButtons = [...target.setup, ...(target.spec.actions ?? [])].some((step) => /^(\d+:\s*)?hold\b/.test(step));
     this.session = new Session(target.prg, { ...target.opts, storage: target.saves[save]?.storage, fullPool: this.pool, logFile: false, profileCode: covered !== undefined });
     for (let i = 0; i < (target.spec.peers ?? 0); i++) this.session.addPeer(target.prg);
     this.session.start();
@@ -167,6 +170,7 @@ export class Run {
         return;
       }
       for (const w of s.sim.reportedWarnings) {
+        if (!this.appHoldsButtons && isHoldWarning(w.text)) continue;
         if (w.kind === "leak") this.warn(w.text, "leak");
         else if (REPORTED_WARNINGS.has(w.kind)) this.warn(`[${w.kind}] ${w.text}`);
       }
