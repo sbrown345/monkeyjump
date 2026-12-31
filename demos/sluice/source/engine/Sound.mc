@@ -7,6 +7,9 @@ import Toybox.WatchUi;
 // Quieter news first: of two in one frame the later one is heard.
 enum { CUE_NONE = -1, CUE_EMPTY, CUE_DOOR, CUE_SPIT, CUE_SHOT, CUE_PAIN, CUE_LOCKED, CUE_SWAP, CUE_PICKUP, CUE_KILL, CUE_HURT, CUE_ROCKETS, CUE_KEY, CUE_POWER, CUE_LAUNCH, CUE_BOOM, CUE_CLEAR, CUE_DEAD, CUE_MORE }
 
+// How long each clip lasts. The watch stops a clip that is started again while it plays, so the same one waits for its end and a little more.
+const CUE_MS = [90, 600, 280, 260, 200, 300, 240, 240, 500, 240, 420, 550, 1000, 750, 1000, 1100, 1100] as Array<Number>;
+const REPEAT_REST_MS = 50;
 const CUE_HOLD_MS = 140;
 // The watch's speaker goes cold after about 2.3 s, and the next sound then holds up a frame. A long silence keeps it warm,
 // and one that starts this soon after the last sound costs a third of a later one. Started while it still plays, it would stop.
@@ -86,6 +89,7 @@ class Sound {
     function play(cue as Number) as Void {
         var clips = mClips;
         if (clips == null || System.getTimer() < mSpeaksUntil && cue != CUE_DEAD || (cue < mLast && System.getTimer() - mAt < CUE_HOLD_MS)) { return; }
+        if (cue == mLast && System.getTimer() - mAt < REPEAT_REST_MS + (cue < CUE_MS.size() ? CUE_MS[cue] : lasts(cue))) { return; }
         mLast = cue;
         start(clip(cue), lasts(cue));
     }

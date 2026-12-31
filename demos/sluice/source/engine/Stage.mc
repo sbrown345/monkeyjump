@@ -944,6 +944,8 @@ class Stage extends WatchUi.View {
         var strips = over > 0 ? book[3 + open] & 4095 : 0;
         var ground = (flags & BOOK_LOW) != 0 ? 0 : 2;
         var foot = floors[ground].gap(eye - (ground == 2 ? RAISED : 0.0)) + 2;
+        dc.setColor(SEAM, SEAM);
+        dc.clear();
         dc.setColor(GROUND_FOG, GROUND_FOG);
         if ((flags & BOOK_SKY) != 0 && outside(dc, made)) {
         } else if ((flags & BOOK_SKY) != 0) {

@@ -12,6 +12,8 @@ const BREAK_NEAR = 1.9;
 // From the floor, all that shows of a ceiling as high as the cellar's is then in the far half.
 const HIGH_BREAK_NEAR = 1.6;
 const GROUND_FOG = 0x0C0C10;
+// Shows through where walls, floors and ceilings are cut at whole pixels and don't quite meet.
+const SEAM = 0x241C18;
 // Seen from less far above than this, a floor is thinner than a line.
 const LEAST_DROP = 0.03;
 const JOIN_PIXELS = 3;
