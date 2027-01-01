@@ -24,6 +24,9 @@ module Tinker {
         var keeper as Keeper;
         private var mPlayer as Player?;
         var mColor as Number = Graphics.COLOR_WHITE;
+        // The screen's only card so far, drawn when it is known whether anything else needs room: [title, value, note, colour].
+        private var mCard as Array?;
+        private var mShared as Boolean = false;
         private var mBoard as Array<Number>?;
         private var mOnCell as Func?;
         var mRound as Boolean = System.getDeviceSettings().screenShape == System.SCREEN_SHAPE_ROUND;
@@ -45,6 +48,8 @@ module Tinker {
         function startDrawing(to as Graphics.Dc) as Void {
             dc = to;
             widgets.startDrawing();
+            mCard = null;
+            mShared = false;
             mBoard = null;
             mOnCell = null;
             mColor = Graphics.COLOR_WHITE;
@@ -59,8 +64,31 @@ module Tinker {
         private function player() as Player { return mPlayer as Player; }
 
         function canvas(name as String) as Graphics.Dc? {
+            mShared = true;
+            if (mCard != null) { placeCard(false); }
+            return around(name);
+        }
+
+        function around(name as String) as Graphics.Dc? {
             if (dc == null) { fail(name + "() only works in draw()"); }
             return dc;
+        }
+
+        function card(parts as Array) as Void {
+            if (mCard != null) { mShared = true; placeCard(false); }
+            mCard = parts;
+            if (mShared) { placeCard(false); }
+        }
+
+        private function placeCard(alone as Boolean) as Void {
+            var parts = mCard as Array;
+            mCard = null;
+            widgets.drawCard(parts, alone);
+        }
+
+        function stopDrawing() as Void {
+            if (mCard != null) { placeCard(true); }
+            dc = null;
         }
 
         function number(v as Object?, name as String) as Numeric {
@@ -439,14 +467,14 @@ module Tinker {
             return color;
         }
         function oneColor(v as Object?) as Object? {
-            var to = canvas("color");
+            var to = around("color");
             if (to == null) { return null; }
             mColor = tint(v, "color");
             to.setColor(mColor, Graphics.COLOR_TRANSPARENT);
             return null;
         }
         function oneClear(v as Object?) as Object? {
-            var to = canvas("clear"), c = tint(v, "clear");
+            var to = around("clear"), c = tint(v, "clear");
             if (to == null) { return null; }
             to.setColor(c, c);
             to.clear();

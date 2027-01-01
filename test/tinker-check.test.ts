@@ -178,6 +178,7 @@ Always:
   test("finds a text that ends in … on the watch, wherever it is", () => {
     const PARTS: [string, (words: string) => string, string?][] = [
       ["a card's title", (w) => `card(${w}, 2027)`], ["a card's value", (w) => `card("A", ${w})`], ["a card's note", (w) => `card("A", 1, ${w})`],
+      ["the title of a card with buttons", (w) => `card(${w}, 2027); buttons(["A"], () => {})`], ["the value of a card with buttons", (w) => `card("A", ${w}); buttons(["A"], () => {})`], ["the note of a card with buttons", (w) => `card("A", 1, ${w}); buttons(["A"], () => {})`],
       ["a list's title", (w) => `rows(${w}, ["A"])`], ["a row", (w) => `rows("A", [${w}])`], ["a row with a tick", (w) => `rows("A", [{ text: ${w}, done: true }])`], ["a row's note", (w) => `rows("A", [{ text: "A", note: ${w} }])`],
       ["an item of list()", (w) => `list([${w}], 0, "A")`], ["the title of list()", (w) => `list(["A"], 0, ${w})`], ["a paragraph", (w) => `paragraph(${w}, W * 0.2, H * 0.3, W * 0.6, H * 0.3, MEDIUM)`],
       ["a button", (w) => `buttons([${w}, "B"], () => {})`], ["a question", (w) => `choices(${w}, ["A", "B"], () => {})`], ["the last of four answers", (w) => `choices("A", ["Something long", "B", "C", ${w}], () => {})`],

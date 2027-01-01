@@ -194,6 +194,8 @@ export class Vm {
     f.cells?.forEach((cell, i) => { r[fns[info + 5]! + i] = cell; });
   }
 
+  lastCallAt = 0;
+
   // A built-in function may call this again before it returns, as press() in a test does.
   run(f: Func, args: Value[], limit = ENDLESS_STEPS): Value {
     if (this.spent > this.most) throw new Stop("this takes too long to check");
@@ -276,7 +278,7 @@ export class Vm {
             break;
           }
           case "ONE": a = this.one[x]!(a); break;
-          case "MANY": a = this.many[to & 255]!(r.slice(s, s + (i >> 27))); break;
+          case "MANY": this.lastCallAt = pc - 1; a = this.many[to & 255]!(r.slice(s, s + (i >> 27))); break;
           case "CALLV": {
             if (!(a instanceof Func)) throw new Stop(`this isn't a function, so it can't be called: ${show(a)}`);
             const info = a.fn * FN_FIELDS, from = fns[info + 3]!, until = fns[info + 4]!;

@@ -112,7 +112,7 @@ export const MANY: Native[] = [
   many(".join", 1, 2, TEXT), many(".concat", 2, 2, LIST), many(".fill", 2, 2, LIST), many(".sort", 1, 1, LIST),
   many(".split", 2, 2, LIST), many(".substring", 2, 3, TEXT), many(".charAt", 2, 2, TEXT), many(".startsWith", 2, 2, BOOL), many(".padStart", 2, 3, TEXT), many(".repeat", 2, 2, TEXT), many(".replace", 3, 3, TEXT), many(".toFixed", 1, 2, TEXT), many(".localeCompare", 2, 2, INT), { ...many("Text.order", 2, 2, INT), hidden: true },
   at("widgets", many("rows", 2, 3, NULL, "rows(title, items, onPick): a whole screen with a list that scrolls and takes taps and buttons by itself. Calls onPick(index). An item is a text, or { text, note, done, color }: note is a small second line, and done (true or false) shows a tick circle")),
-  at("widgets", many("card", 2, 3, NULL, "card(title, value, note): a title in the colour, one big value and a small note. Leaves room below for buttons()")),
+  at("widgets", many("card", 2, 3, NULL, "card(title, value, note): a title in the colour, one big value and a small note. In the middle of the screen when nothing but gauge() is with it, and else near the top, with room below for buttons()")),
   at("widgets", many("buttons", 2, 2, NULL, "buttons(labels, onPress): 1 to 3 buttons in a row near the bottom. Calls onPress(index). Start presses the last one, so put the main one there")),
   at("widgets", many("choices", 3, 3, NULL, "choices(question, options, onPick): a whole screen with a question and 1 to 4 answers. Calls onPick(index)")),
   { ...many(".pushAll", 2, 2, INT), hidden: true },

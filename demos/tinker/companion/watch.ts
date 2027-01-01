@@ -40,6 +40,8 @@ interface Frame {
   pages: number;
   focusable: number;
   mustChoose: boolean;
+  card: { title: string; value: string; note: string; at: number } | null;
+  shared: boolean;
 }
 interface Layer { on: Obj | null; places: Map<string, number>; page: number; focus: number; focusable: number }
 type Dialog =
@@ -79,7 +81,7 @@ export interface State {
   rules: { name: string; holds: Func }[];
 }
 
-const emptyFrame = (): Frame => ({ texts: [], below: [], areas: [], spots: [], board: null, rows: null, pages: 0, focusable: 0, mustChoose: false });
+const emptyFrame = (): Frame => ({ texts: [], below: [], areas: [], spots: [], board: null, rows: null, pages: 0, focusable: 0, mustChoose: false, card: null, shared: false });
 const newLayer = (on: Obj | null): Layer => ({ on, places: new Map(), page: 0, focus: -1, focusable: 0 });
 
 const obj = (fields: Record<string, Value>): Obj => new Map(Object.entries(fields));
@@ -302,7 +304,7 @@ export class Watch {
       const f = this.handler("draw");
       if (f) {
         this.vm.drawing = true;
-        try { this.vm.run(f, [], DRAW_STEPS); } finally { this.vm.drawing = false; }
+        try { this.vm.run(f, [], DRAW_STEPS); this.placeCard(true); } finally { this.vm.drawing = false; }
       }
       const layer = this.top(), moved = layer.focusable !== s.frame.focusable;
       layer.focusable = s.frame.focusable;
@@ -611,9 +613,22 @@ export class Watch {
     return from >= 1 ? 0 : width * Math.sqrt(1 - from * from) * 0.94;
   }
 
+  private placeCard(alone: boolean) {
+    const { frame } = this.s, { card } = frame, { width, height } = this.screen;
+    frame.card = null;
+    if (!card) return;
+    const down = !alone ? 0 : card.note ? 0.11 : 0.18;
+    try {
+      this.heading("card()", card.title, height * (0.17 + down));
+      this.whole("the value of card()", card.value, Math.min(width * 0.86, this.wideAt(height * (0.56 + down))), height * 0.32);
+      if (card.note) this.whole("the note of card()", card.note, Math.min(width * 0.84, this.wideAt(height * (0.705 + down))), height * 0.17);
+    } catch (e) { if (e instanceof Stop) e.at = card.at; throw e; }
+  }
+
   private natives(): Record<string, NativeFn> {
     const vm = () => this.vm, spend = (steps: number) => vm().spend(Math.max(0, Math.trunc(steps)));
-    const canvas = (name: string) => { if (!vm().drawing) throw new Stop(`${name}() only works in draw()`); };
+    const around = (name: string) => { if (!vm().drawing) throw new Stop(`${name}() only works in draw()`); };
+    const canvas = (name: string) => { around(name); this.s.frame.shared = true; this.placeCard(false); };
     const nums = (v: Value[], from: number, count: number, name: string) => { for (let i = from; i < from + count; i++) numberOf(v[i], name); };
     // A drawing call that leaves nothing to press or read.
     const shape = (name: string, from = 0, count = 99): NativeFn => (v) => { canvas(name); nums(v, from, Math.min(count, v.length - from), name); return null; };
@@ -651,7 +666,7 @@ export class Watch {
       const items = list.map((item) => text(isObj(item) ? field(item, "text") : item)), notes = list.map((item) => field(item, "note")).filter((n) => n !== null).map(text);
       return push({ kind: "menu", title: text(title), items, notes, at: 0, then, ticks: name === "tick" ? list.map((item) => field(item, "done") === true) : null });
     };
-    const colorOnly = (name: string): NativeFn => ([v]) => { canvas(name); tint(v, name); return null; };
+    const colorOnly = (name: string): NativeFn => ([v]) => { around(name); tint(v, name); return null; };
     const onlyTexts = (name: string, v: Value | undefined) => { if (typeof v !== "string") throw new Stop(`${name}() takes a text, and got ${show(v ?? null)}`); return v; };
     const timer = (name: string, again: boolean): NativeFn => ([f, ms]) => {
       if (this.s.timers.length >= MOST_TIMERS) throw new Stop(`too many timers: ${MOST_TIMERS} at most`);
@@ -771,7 +786,7 @@ export class Watch {
         return null;
       },
       paragraph: (v) => { canvas("paragraph"); nums(v, 1, 4, "paragraph"); said(v[0]); this.whole("the paragraph()", text(v[0]!), plain(v[3] as number), plain(v[4] as number)); spend(text(v[0]!).length / 4); return null; },
-      rect: shape("rect"), box: shape("box"), circle: shape("circle"), ring: shape("ring"), arc: shape("arc"), line: shape("line"), gauge: shape("gauge"),
+      rect: shape("rect"), box: shape("box"), circle: shape("circle"), ring: shape("ring"), arc: shape("arc"), line: shape("line"), gauge: (v) => { around("gauge"); nums(v, 0, v.length, "gauge"); return null; },
       bars: (v) => { shape("bars", 1, 4)(v); this.inside("the bars()", cornersPast(v, 1, 0)); spend(listOf(v[0], "bars").length * 3 / 2); return null; },
       plot: (v) => { shape("plot", 1, 4)(v); this.inside("the plot()", cornersPast(v, 1, 0)); spend(listOf(v[0], "plot").length * 3 / 2); return null; },
       pixels: (v) => { shape("pixels", 1, 3)(v); const rows = listOf(v[0], "pixels").map(text), colors = v[4]; spend(rows.length * Math.max(0, ...rows.map((r) => r.length))); if (isObj(colors ?? null)) for (const c of new Set(rows.join(""))) if ((colors as Obj).get(c) != null) tint((colors as Obj).get(c), "pixels"); return null; },
@@ -833,13 +848,14 @@ export class Watch {
         return null;
       },
       card: ([title = null, value = null, note = null]) => {
-        canvas("card");
-        const { width, height } = this.screen;
+        around("card");
+        const { frame } = this.s;
         said(title);
         said(value);
-        this.heading("card()", text(title), height * 0.17);
-        this.whole("the value of card()", text(value), width * 0.86, height * 0.32);
-        if (note !== null) { said(note); this.whole("the note of card()", text(note), width * 0.84, height * 0.17); }
+        if (note !== null) said(note);
+        if (frame.card) { frame.shared = true; this.placeCard(false); }
+        frame.card = { title: text(title), value: text(value), note: note === null ? "" : text(note), at: vm().lastCallAt };
+        if (frame.shared) this.placeCard(false);
         spend(14);
         return null;
       },
@@ -879,7 +895,7 @@ export class Watch {
         spend(26 * 7);
         return null;
       },
-      pages: ([v]) => { canvas("pages"); const count = whole(v, "pages"), layer = this.top(); this.s.frame.pages = count; if (layer.page >= count) layer.page = 0; return layer.page; },
+      pages: ([v]) => { around("pages"); const count = whole(v, "pages"), layer = this.top(); this.s.frame.pages = count; if (layer.page >= count) layer.page = 0; return layer.page; },
       screen: ([v = null]) => {
         const on = v instanceof Func ? obj({ draw: v }) : v;
         if (!isObj(on) || !(on.get("draw") instanceof Func)) throw new Stop("screen() takes a function that draws, or an object such as { draw, onTap }");

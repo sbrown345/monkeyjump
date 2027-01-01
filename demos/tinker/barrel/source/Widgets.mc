@@ -207,23 +207,31 @@ module Tinker {
         }
 
         function manyCard(r as Array, at as Number, n as Number) as Object? {
-            var nat = own(), to = nat.canvas("card");
-            if (to == null) { return null; }
-            var title = nat.text(r[at]), value = nat.text(r[at + 1]), wide = to.getWidth(), tall = to.getHeight();
-            heading(to, title, tall * 0.17, Graphics.FONT_SMALL);
-            to.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            var room = wide * 0.86, font = nat.font(4, value);
-            if (to.getTextWidthInPixels(value, font) > room) { font = nat.font(3, value); }
-            if (to.getTextWidthInPixels(value, font) <= room) { to.drawText(wide / 2, tall * 0.41, font, value, MIDDLE); }
-            else { boxed(to, value, wide / 2, tall * 0.4, room, tall * 0.32, Graphics.FONT_SMALL); }
-            if (n > 2 && r[at + 2] != null) {
-                to.setColor(0xa9aeb8, Graphics.COLOR_TRANSPARENT);
-                boxed(to, nat.text(r[at + 2]), wide / 2, tall * 0.62, wide * 0.84, tall * 0.17, Graphics.FONT_TINY);
-            }
-            to.setColor(nat.mColor, Graphics.COLOR_TRANSPARENT);
+            var nat = own();
+            if (nat.around("card") == null) { return null; }
+            nat.card([nat.text(r[at]), nat.text(r[at + 1]), n > 2 && r[at + 2] != null ? nat.text(r[at + 2]) : "", nat.mColor]);
             nat.spend(14);
             return null;
         }
+
+        // With nothing else on the screen it is in the middle, and else near the top, with room below.
+        function drawCard(parts as Array, alone as Boolean) as Void {
+            var nat = own(), to = nat.dc as Graphics.Dc, title = parts[0] as String, value = parts[1] as String, note = parts[2] as String, wide = to.getWidth(), tall = to.getHeight(), down = !alone ? 0 : note.length() > 0 ? 0.11 : 0.18;
+            to.setColor(parts[3] as Number, Graphics.COLOR_TRANSPARENT);
+            heading(to, title, tall * (0.17 + down), Graphics.FONT_SMALL);
+            to.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+            var room = wide * 0.86, font = nat.font(4, value);
+            if (to.getTextWidthInPixels(value, font) > room) { font = nat.font(3, value); }
+            if (to.getTextWidthInPixels(value, font) <= room) { to.drawText(wide / 2, tall * (0.41 + down), font, value, MIDDLE); }
+            else { boxed(to, value, wide / 2, tall * (0.4 + down), least(room, wideAt(to, tall * (0.56 + down))), tall * 0.32, Graphics.FONT_SMALL); }
+            if (note.length() > 0) {
+                to.setColor(0xa9aeb8, Graphics.COLOR_TRANSPARENT);
+                boxed(to, note, wide / 2, tall * (0.62 + down), least(wide * 0.84, wideAt(to, tall * (0.705 + down))), tall * 0.17, Graphics.FONT_TINY);
+            }
+            to.setColor(nat.mColor, Graphics.COLOR_TRANSPARENT);
+        }
+
+        private function least(a as Numeric, b as Numeric) as Numeric { return a < b ? a : b; }
 
         private function boxed(to as Graphics.Dc, words as String, x as Numeric, y as Numeric, w as Numeric, h as Numeric, font as Graphics.FontDefinition) as Void {
             label(to, words, x, y, w, h, font);
@@ -283,7 +291,7 @@ module Tinker {
         }
 
         function onePages(v as Object?) as Object? {
-            var nat = own(), to = nat.canvas("pages"), count = nat.whole(v, "pages"), screen = top();
+            var nat = own(), to = nat.around("pages"), count = nat.whole(v, "pages"), screen = top();
             if (to == null) { return 0; }
             mPages = count;
             if (screen.page >= count) { screen.page = 0; }
@@ -311,7 +319,7 @@ module Tinker {
         }
 
         function manyGauge(r as Array, at as Number, n as Number) as Object? {
-            var nat = own(), to = nat.canvas("gauge");
+            var nat = own(), to = nat.around("gauge");
             if (to == null || !nat.numbers(r, at, n, "gauge")) { return null; }
             var part = (r[at] as Numeric).toFloat(), wide = to.getWidth(), tall = to.getHeight(), thick = n > 1 ? r[at + 1] as Numeric : wide * 0.03, radius = (wide < tall ? wide : tall) / 2 - thick / 2 - 3;
             to.setPenWidth(thick.toNumber() < 1 ? 1 : thick.toNumber());

@@ -335,7 +335,7 @@ module Tinker {
                 mNatives.startDrawing(dc);
                 mVm.start(f, []);
                 if (!mVm.run(mOld ? DRAW_STEPS / 2 : DRAW_STEPS)) { mVm.giveUp("draw() takes too long: work things out when something happens, and only draw them here"); }
-                mNatives.dc = null;
+                mNatives.stopDrawing();
                 if (mVm.error != null) { halt(); }
                 else if (mNatives.widgets.settle()) { WatchUi.requestUpdate(); }
             } else if (mVm.busy && error == null) {

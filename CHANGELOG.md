@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2027-01-01
 
+- **Tinker puts a card with the screen to itself in the middle.** A `card()` with nothing else but a `gauge()` or `pages()` sat near the top, above room kept for buttons it didn't have. [Tinker](demos/tinker/README.md)
 - **Tinker shows long texts whole.** Titles, rows, buttons, notes and toasts go down to smaller letters or a second line before they end in "…", where `card("Happy New Year", 2027)` lost its last letters and `list()` ran off the screen. `build.ts check` names a text that still doesn't fit. [Test an app](demos/tinker/README.md#test-an-app-before-it-goes-to-a-watch)
 
 ## 2026-12-31
