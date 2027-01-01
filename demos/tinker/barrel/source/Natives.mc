@@ -480,8 +480,7 @@ module Tinker {
             var to = canvas("paragraph");
             if (to == null || !numbers(r, at + 1, 4, "paragraph")) { return null; }
             var words = text(r[at]), w = r[at + 3] as Number, h = r[at + 4] as Number, size = font(n > 5 ? r[at + 5] : 1, words);
-            var fitted = Graphics.fitTextToArea(words, size, w.toNumber(), h.toNumber(), true);
-            if (fitted != null) { to.drawText((r[at + 1] as Number) + w / 2, (r[at + 2] as Number) + h / 2, size, fitted, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER); }
+            label(to, words, (r[at + 1] as Number) + w / 2, (r[at + 2] as Number) + h / 2, w, h, size);
             (vm as Vm).cost += words.length() >> 2;
             return null;
         }
@@ -616,13 +615,12 @@ module Tinker {
                     to.fillRoundedRectangle(wide * 0.06, y - high * 0.46, wide * 0.88, high * 0.92, high * 0.3);
                     to.setColor(readable(mColor), Graphics.COLOR_TRANSPARENT);
                 } else { to.setColor(i == chosen - 1 || i == chosen + 1 ? 0xb8bdc6 : 0x6b7078, Graphics.COLOR_TRANSPARENT); }
-                if (i != chosen - 2 || n < 3) { to.drawText(wide / 2, y, i == chosen ? Graphics.FONT_SMALL : Graphics.FONT_TINY, short(text(items[i])), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER); }
+                if (i != chosen - 2 || n < 3) { label(to, text(items[i]), wide / 2, y, wideAt(to, y + (i < chosen ? -high : high) * 0.3) * 0.88, high, i == chosen ? Graphics.FONT_SMALL : Graphics.FONT_TINY); }
                 to.setColor(mColor, Graphics.COLOR_TRANSPARENT);
             }
-            if (n > 2) { to.drawText(wide / 2, tall * 0.13, Graphics.FONT_TINY, text(r[at + 2]), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER); }
+            if (n > 2) { heading(to, text(r[at + 2]), tall * 0.13, Graphics.FONT_TINY); }
             return null;
         }
-        private function short(words as String) as String { return words.length() > 22 ? words.substring(0, 21) + "…" : words; }
 
         function manyClock(r as Array, at as Number, n as Number) as Object? { return clockText(); }
         function manyTime(r as Array, at as Number, n as Number) as Object? {

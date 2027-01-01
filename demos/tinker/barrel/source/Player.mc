@@ -29,7 +29,7 @@ module Tinker {
         private var mNextTimer as Number = 1;
         private var mClock as Timer.Timer = new Timer.Timer();
         private var mSlices as Timer.Timer = new Timer.Timer();
-        private var mToast as [String, Graphics.FontType]?;
+        private var mToast as String?;
         private var mToastEnds as Number = 0;
         private var mRunning as Boolean = false;
         private var mShown as Boolean = true;
@@ -255,7 +255,7 @@ module Tinker {
         }
 
         function toast(text as String) as Void {
-            mToast = shortened(text, System.getDeviceSettings().screenWidth * 0.58);
+            mToast = text;
             mToastEnds = System.getTimer() + TOAST_MS;
             timed(null, TOAST_MS + SHORTEST_MS, false, []);
         }
@@ -344,15 +344,14 @@ module Tinker {
             }
             if (error != null) { drawError(dc, wide, tall); return; }
             host.drawOver(dc);
-            var toast = mToast;
-            if (toast == null) { return; }
+            var words = mToast;
+            if (words == null) { return; }
             if (System.getTimer() >= mToastEnds) { mToast = null; return; }
-            var words = toast[0], font = toast[1], size = dc.getTextDimensions(words, font), foot = tall * 0.87;
-            var w = size[0] + tall / 12, h = size[1] > tall / 9 ? size[1] : tall / 9;
+            var fitted = fit(dc, words, wideAt(dc, tall * 0.88) - tall / 12, tall * 0.17, Graphics.FONT_TINY), size = dc.getTextDimensions(fitted[1], fitted[0]), w = size[0] + tall / 12, h = size[1] > tall / 9 ? size[1] : tall / 9;
             dc.setColor(0x2f343d, Graphics.COLOR_TRANSPARENT);
-            dc.fillRoundedRectangle((wide - w) / 2, foot - h, w, h, tall / 18);
+            dc.fillRoundedRectangle((wide - w) / 2, tall * 0.815 - h / 2, w, h, tall / 18);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(wide / 2, foot - h / 2, font, words, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(wide / 2, tall * 0.815, fitted[0], fitted[1], Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
 
         private function drawError(dc as Graphics.Dc, wide as Number, tall as Number) as Void {
@@ -362,19 +361,10 @@ module Tinker {
             dc.setColor(0xff5a5f, Graphics.COLOR_TRANSPARENT);
             dc.drawText(wide / 2, tall * 0.2, Graphics.FONT_SMALL, "Stopped", middle);
             dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
-            var fitted = Graphics.fitTextToArea(error as String, Graphics.FONT_TINY, (wide * 0.76).toNumber(), (tall * 0.46).toNumber(), true);
-            if (fitted != null) { dc.drawText(wide / 2, tall / 2, Graphics.FONT_TINY, fitted, middle); }
+            label(dc, error as String, wide / 2, tall / 2, wide * 0.76, tall * 0.46, Graphics.FONT_TINY);
             dc.setColor(0x8a8f98, Graphics.COLOR_TRANSPARENT);
             dc.drawText(wide / 2, tall * 0.84, Graphics.FONT_XTINY, "Back to close", middle);
         }
-    }
-
-    // One line of the tiny font, or two of the smallest, ending in "..." if that is still too narrow.
-    function shortened(words as String, wide as Numeric) as [String, Graphics.FontType] {
-        var line = Graphics.fitTextToArea(words, Graphics.FONT_TINY, wide.toNumber(), Graphics.getFontHeight(Graphics.FONT_TINY), false);
-        if (line != null) { return [line, Graphics.FONT_TINY]; }
-        line = Graphics.fitTextToArea(words, Graphics.FONT_XTINY, wide.toNumber(), 5 * Graphics.getFontHeight(Graphics.FONT_XTINY) / 2, true);
-        return [line == null ? "" : line, Graphics.FONT_XTINY];
     }
 
     // Why this barrel can't run it, or null. A newer compiler can make programs an older barrel doesn't know.

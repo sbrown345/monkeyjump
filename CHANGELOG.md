@@ -2,6 +2,10 @@
 
 The big changes to `mj`, newest first. There are no version numbers: `git pull && bun install` in your clone gets the latest. The [commit history](https://github.com/sbrown345/monkeyjump/commits/main) has everything else. An entry that starts with **Update:** needs you to change something.
 
+## 2027-01-01
+
+- **Tinker shows long texts whole.** Titles, rows, buttons, notes and toasts go down to smaller letters or a second line before they end in "…", where `card("Happy New Year", 2027)` lost its last letters and `list()` ran off the screen. `build.ts check` names a text that still doesn't fit. [Test an app](demos/tinker/README.md#test-an-app-before-it-goes-to-a-watch)
+
 ## 2026-12-31
 
 - **Setting an object's field through its class stops the app.** `Foo.x = 3`, where `x` isn't `static`, worked in mj but is Symbol Not Found in Garmin's simulator. Reading one now gives what Garmin's simulator gives, often null, and `Foo has :x` is true. [Which member a name finds](docs/accuracy.md)

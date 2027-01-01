@@ -26,13 +26,15 @@ function draw() {
       "Last rolls",
       my.log.map((r) => ({
         text: r.total,
-        note: `${r.kind}: ${r.dice.join(" ")}`,
+        note: r.dice.length > 5 ? r.kind : `${r.kind}: ${r.dice.join(" ")}`,
       })),
     );
   card(
     `${my.count}D${my.sides}`,
     last ? last.total : "?",
-    last && last.dice.length > 1 ? last.dice.join(" + ") : "",
+    last && last.dice.length > 1
+      ? last.dice.join(last.dice.length > 5 ? " " : " + ")
+      : "",
   );
   buttons(["Set", "Roll"], (i) => (i ? roll() : choose()));
 }

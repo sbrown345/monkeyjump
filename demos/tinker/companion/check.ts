@@ -1,5 +1,5 @@
 import { type Compiled, compile } from "./compile.ts";
-import { Broken, cloned, comparable, Cut, type Do, noSensors, type State, Watch } from "./watch.ts";
+import { Broken, cloned, comparable, Cut, type Do, noSensors, Short, type State, Watch } from "./watch.ts";
 import { Float, Func, isObj, show, Stop, type Value } from "./vm.ts";
 
 // Checks a script before it goes to a watch, as `mj verify` checks an app: its own tests first, then every order of
@@ -8,7 +8,7 @@ import { Float, Func, isObj, show, Stop, type Value } from "./vm.ts";
 
 export interface Told { name: string; steps: string }
 export interface TestResult extends Told { wrong?: { text: string; line: number } }
-export interface Finding { text: string; line: number; kind: "stop" | "rule" | "cut"; code: string; steps: string }
+export interface Finding { text: string; line: number; kind: "stop" | "rule" | "cut" | "short"; code: string; steps: string }
 export interface Report {
   tests: TestResult[];
   rules: string[];
@@ -230,7 +230,7 @@ class Explorer {
       const fewer = dos.toSpliced(i, 1);
       if (still({ root, dos: fewer })) dos = fewer;
     }
-    this.findings.push({ text: stop.message, line: this.lineOf(stop), kind: stop instanceof Broken ? "rule" : stop instanceof Cut ? "cut" : "stop", code: [...root.code, ...dos.map(inCode)].join(" "), steps: sentence(repeated([...root.steps, ...dos.map(inEnglish)]), ", then ") || "Open the app." });
+    this.findings.push({ text: stop.message, line: this.lineOf(stop), kind: stop instanceof Broken ? "rule" : stop instanceof Cut ? "cut" : stop instanceof Short ? "short" : "stop", code: [...root.code, ...dos.map(inCode)].join(" "), steps: sentence(repeated([...root.steps, ...dos.map(inEnglish)]), ", then ") || "Open the app." });
   }
 
   // One press further at a time, never from a state it has been in.
@@ -327,7 +327,7 @@ export const passed = ({ tests, findings }: Report) => !findings.length && tests
 export function mistakes({ tests, findings }: Report): string {
   return [
     ...tests.flatMap(({ name, wrong }) => (wrong ? [`test "${name}" fails at line ${wrong.line}: ${wrong.text}`] : [])),
-    ...findings.map(({ text, line, kind, code }) => `${{ rule: text, stop: `the app stops at line ${line}: ${text}`, cut: `line ${line}: ${text}. Move it nearer the middle, make it smaller or shorter, or use paragraph()` }[kind]}\n  to see it: ${code || "open the app"}`),
+    ...findings.map(({ text, line, kind, code }) => `${{ rule: text, stop: `the app stops at line ${line}: ${text}`, cut: `line ${line}: ${text}. Move it nearer the middle, make it smaller or shorter, or use paragraph()`, short: `line ${line}: ${text}. Say it in fewer words` }[kind]}\n  to see it: ${code || "open the app"}`),
   ].join("\n");
 }
 

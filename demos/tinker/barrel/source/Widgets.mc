@@ -150,27 +150,11 @@ module Tinker {
                 to.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
                 to.drawRoundedRectangle(x - 5, y - 5, w + 10, h + 10, round + 5);
             }
-            if (words.length() > 1 && to.getTextWidthInPixels(words, font) > w * 0.9) { font = Graphics.FONT_XTINY; }
             to.setColor(n.readable(color), Graphics.COLOR_TRANSPARENT);
-            to.drawText(x + w / 2, y + h / 2, font, fitted(to, words, font, w * 0.94), MIDDLE);
+            label(to, words, x + w / 2, y + h / 2, w * 0.94, h, font);
             to.setColor(color, Graphics.COLOR_TRANSPARENT);
             mAreas.add([x, y, x + w, y + h, f, values]);
             n.spend(8);
-        }
-
-        function fitted(to as Graphics.Dc, words as String, font as Graphics.FontType, wide as Numeric) as String {
-            var needs = to.getTextWidthInPixels(words, font);
-            if (needs <= wide || words.length() < 3) { return words; }
-            var keep = (words.length() * wide / needs).toNumber() - 1;
-            return words.substring(0, keep < 1 ? 1 : keep) + "…";
-        }
-
-        // How wide the screen is at a height, with a margin.
-        private function wideAt(to as Graphics.Dc, y as Numeric) as Numeric {
-            var wide = to.getWidth();
-            if (!own().mRound) { return wide * 0.94; }
-            var from = (y * 2.0 / to.getHeight() - 1).abs();
-            return from >= 1 ? 0 : wide * Math.sqrt(1 - from * from) * 0.94;
         }
 
         function manyRows(r as Array, at as Number, n as Number) as Object? {
@@ -208,8 +192,8 @@ module Tinker {
                     room -= size * 4;
                 }
                 var font = on && note == null ? Graphics.FONT_SMALL : Graphics.FONT_TINY, text = nat.text(words);
-                to.drawText(middle, note == null ? y : y - high * 0.17, font, fitted(to, text, font, room * 0.94), MIDDLE);
-                if (note != null) { to.drawText(middle, y + high * 0.24, Graphics.FONT_XTINY, fitted(to, nat.text(note), Graphics.FONT_XTINY, room * 0.8), MIDDLE); }
+                label(to, text, middle, note == null ? y : y - high * 0.17, room * 0.94, note == null ? high : high * 0.5, font);
+                if (note != null) { label(to, nat.text(note), middle, y + high * 0.24, room * 0.9, high * 0.4, Graphics.FONT_XTINY); }
                 mAreas.add([0, y - high / 2, wide, y + high / 2, null, i]);
                 nat.spend(16);
             }
@@ -218,7 +202,7 @@ module Tinker {
                 to.drawText(wide / 2, tall / 2, Graphics.FONT_TINY, "Nothing here", MIDDLE);
             }
             to.setColor(color, Graphics.COLOR_TRANSPARENT);
-            to.drawText(wide / 2, tall * 0.13, Graphics.FONT_TINY, fitted(to, title, Graphics.FONT_TINY, wideAt(to, tall * 0.09)), MIDDLE);
+            heading(to, title, tall * 0.13, Graphics.FONT_TINY);
             return null;
         }
 
@@ -226,7 +210,7 @@ module Tinker {
             var nat = own(), to = nat.canvas("card");
             if (to == null) { return null; }
             var title = nat.text(r[at]), value = nat.text(r[at + 1]), wide = to.getWidth(), tall = to.getHeight();
-            to.drawText(wide / 2, tall * 0.17, Graphics.FONT_SMALL, fitted(to, title, Graphics.FONT_SMALL, wideAt(to, tall * 0.12)), MIDDLE);
+            heading(to, title, tall * 0.17, Graphics.FONT_SMALL);
             to.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             var room = wide * 0.86, font = nat.font(4, value);
             if (to.getTextWidthInPixels(value, font) > room) { font = nat.font(3, value); }
@@ -234,7 +218,7 @@ module Tinker {
             else { boxed(to, value, wide / 2, tall * 0.4, room, tall * 0.32, Graphics.FONT_SMALL); }
             if (n > 2 && r[at + 2] != null) {
                 to.setColor(0xa9aeb8, Graphics.COLOR_TRANSPARENT);
-                boxed(to, nat.text(r[at + 2]), wide / 2, tall * 0.62, wide * 0.84, tall * 0.14, Graphics.FONT_TINY);
+                boxed(to, nat.text(r[at + 2]), wide / 2, tall * 0.62, wide * 0.84, tall * 0.17, Graphics.FONT_TINY);
             }
             to.setColor(nat.mColor, Graphics.COLOR_TRANSPARENT);
             nat.spend(14);
@@ -242,14 +226,7 @@ module Tinker {
         }
 
         private function boxed(to as Graphics.Dc, words as String, x as Numeric, y as Numeric, w as Numeric, h as Numeric, font as Graphics.FontDefinition) as Void {
-            var sizes = [font, Graphics.FONT_TINY, Graphics.FONT_XTINY];
-            for (var i = 0; i < 3; i++) {
-                var fits = Graphics.fitTextToArea(words, sizes[i], w.toNumber(), h.toNumber(), i == 2);
-                if (fits != null) {
-                    to.drawText(x, y, sizes[i], fits, MIDDLE);
-                    break;
-                }
-            }
+            label(to, words, x, y, w, h, font);
             own().spend(20 + (words.length() >> 2));
         }
 
@@ -270,8 +247,8 @@ module Tinker {
             var options = nat.list(r[at + 1], "choices"), then = nat.func(r[at + 2], "choices"), count = options.size(), wide = to.getWidth(), tall = to.getHeight(), color = nat.mColor;
             if (count < 1 || count > 4) { return nat.fail("choices() takes 1 to 4 options: use rows() for more"); }
             var brief = count == 4;
-            for (var i = 0; i < count; i++) { if (nat.text(options[i]).length() > 9) { brief = false; } }
-            var from = brief ? 0.5 : count == 4 ? 0.42 : count == 3 ? 0.46 : 0.54;
+            for (var i = 0; i < count; i++) { if (nat.text(options[i]).length() > 8) { brief = false; } }
+            var from = brief ? 0.5 : count == 4 ? 0.38 : count == 3 ? 0.46 : 0.54;
             to.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
             boxed(to, nat.text(r[at]), wide / 2, tall * (from + 0.08) / 2, wide * 0.72, tall * (from - 0.1), Graphics.FONT_SMALL);
             to.setColor(color, Graphics.COLOR_TRANSPARENT);

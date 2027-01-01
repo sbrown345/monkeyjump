@@ -25,3 +25,23 @@ export function textPastEdge(words: string, x: number, y: number, size: number, 
   const { w, h } = sizeOf(words, size, screen);
   return pastEdge(align === LEFT ? x : align === RIGHT ? x - w : x - w / 2, y - h / 2, w, h, screen);
 }
+
+// What barrel/source/Fit.mc does with words that are too wide even for the smallest letters.
+export const SMALLEST_LINE = 0.079;
+const LINE_GAP = 0.0065;
+export function cutShort(words: string, w: number, h: number, screen: Screen): boolean {
+  const wide = (s: string) => sizeOf(s, 0, screen).w, most = Math.max(1, Math.floor((h / screen.width + LINE_GAP) / (SMALLEST_LINE + LINE_GAP)));
+  let lines = 0;
+  for (const paragraph of words.trimEnd().split("\n")) {
+    let line = "";
+    lines++;
+    for (const word of paragraph.split(" ")) {
+      if (wide(word) > w) return true;
+      const longer = line ? `${line} ${word}` : word;
+      if (wide(longer) <= w) { line = longer; continue; }
+      line = word;
+      lines++;
+    }
+  }
+  return lines > most;
+}

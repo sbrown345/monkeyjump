@@ -175,6 +175,37 @@ Always:
     expect(mistakes(check(`let n = 1; function draw() { button("Next", 10, 10 * n, 100, 60, () => { n = 0; }); }`))).toContain('cuts off the button "Next"');
   });
 
+  test("finds a text that ends in … on the watch, wherever it is", () => {
+    const PARTS: [string, (words: string) => string, string?][] = [
+      ["a card's title", (w) => `card(${w}, 2027)`], ["a card's value", (w) => `card("A", ${w})`], ["a card's note", (w) => `card("A", 1, ${w})`],
+      ["a list's title", (w) => `rows(${w}, ["A"])`], ["a row", (w) => `rows("A", [${w}])`], ["a row with a tick", (w) => `rows("A", [{ text: ${w}, done: true }])`], ["a row's note", (w) => `rows("A", [{ text: "A", note: ${w} }])`],
+      ["an item of list()", (w) => `list([${w}], 0, "A")`], ["the title of list()", (w) => `list(["A"], 0, ${w})`], ["a paragraph", (w) => `paragraph(${w}, W * 0.2, H * 0.3, W * 0.6, H * 0.3, MEDIUM)`],
+      ["a button", (w) => `buttons([${w}, "B"], () => {})`], ["a question", (w) => `choices(${w}, ["A", "B"], () => {})`], ["the last of four answers", (w) => `choices("A", ["Something long", "B", "C", ${w}], () => {})`],
+      ["a toast", (w) => `buttons(["Go"], () => toast(${w}))`, "press enter"], ["the title of askNumber()", (w) => `buttons(["Go"], () => askNumber(${w}, 1, 0, 9, () => {}))`, "press enter"],
+    ];
+    const LONG = "Happy New Year to all of you who still wear a watch and read what is on it until the very last word of a text that goes on and on and on, far past the end of anything a round screen has room for, as some people do";
+    for (const [part, draw, press] of PARTS) {
+      const seen = new Set<boolean>();
+      for (const length of [5, 14, 30, 61, 124, LONG.length]) {
+        const source = `function draw() { ${draw(JSON.stringify(LONG.slice(0, length)))}; }`, perfTrace = new PerfTrace();
+        const session = new Session(sharedPrg("demos/tinker"), { logFile: false, phone: { routes: [] }, perfTrace }).start();
+        session.sim.onTransmit = () => {};
+        session.run("wait 500ms");
+        session.sim.sendFromPhone(JSON.stringify({ do: "install", app: compile(source).program, open: true }));
+        session.run(`wait 2s${press ? `; ${press}; wait 500ms` : ""}`);
+        const last = perfTrace.frames.at(-1)!.n, cut = perfTrace.texts.some((t) => t.frame === last && t.run === perfTrace.run && t.text.endsWith("…"));
+        seen.add(cut);
+        expect({ part, length, short: check(source, { effort: 2000 }).findings.some((f) => f.kind === "short") }).toEqual({ part, length, short: cut });
+      }
+      expect({ part, seen: seen.size }).toEqual({ part, seen: 2 });
+    }
+  });
+
+  test("a greeting of the size that was cut short fits whole", () => {
+    expect(check(`function draw() { card("Happy New Year", 2027, "1 January 2027"); }`).findings).toEqual([]);
+    expect(mistakes(check(`function draw() { buttons(["Forget about it", "No"], () => {}); }`))).toContain('a button has no room for "Forget about it", and ends it in "…". Say it in fewer words');
+  });
+
   test("knows how wide the watch's own letters are", () => {
     const { sim } = new Session(sharedPrg("demos/tinker"), { logFile: false, phone: { routes: [] } }).start(), fonts = [0, 1, 2, 4, 7];
     for (const words of ["Neck, left and right", "Won! 12 : 07", "12:34", "WAVY quiz (50%)"]) fonts.forEach((font, size) => {

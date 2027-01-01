@@ -1,4 +1,4 @@
-import { pastEdge, type Screen, textPastEdge } from "./edges.ts";
+import { cutShort, pastEdge, type Screen, SMALLEST_LINE, textPastEdge } from "./edges.ts";
 import { isSentence, type Said, spoken, Unsaid } from "./voice.ts";
 import { type EventName, MANY, type Native, ONE, TESTING } from "./api.ts";
 import type { Program } from "./compile.ts";
@@ -588,6 +588,7 @@ export class Watch {
     frame.mustChoose ||= mustChoose;
   }
   private button(label: string, x: number, y: number, w: number, h: number, then: Func | null, gets: Value[], mustChoose: boolean) {
+    this.whole("a button", label, w * 0.94, h);
     this.s.frame.texts.push(label);
     this.s.frame.areas.push({ label, x, y, right: x + w, bottom: y + h, then, gets });
     this.spot(1, then, gets, mustChoose);
@@ -595,6 +596,13 @@ export class Watch {
   }
   private inside(what: string, past: number) {
     if (this.exploring && past > this.screen.width * EDGE_ROOM) throw new Cut(what, past);
+  }
+  private whole(part: string, words: string, w: number, h: number) {
+    if (this.exploring && cutShort(words, w, h, this.screen)) throw new Short(part, words);
+  }
+  private heading(part: string, words: string, y: number) {
+    const line = this.screen.height * SMALLEST_LINE;
+    if (cutShort(words, this.wideAt(y - line * 0.4), line, this.screen)) this.whole(`the title of ${part}`, words, this.wideAt(y - line * 0.85), line * 2.1);
   }
   private wideAt(y: number): number {
     const { width, height, round } = this.screen;
@@ -762,7 +770,7 @@ export class Watch {
         this.inside(`"${words}"`, textPastEdge(words, plain(v[1] as number), plain(v[2] as number), whole(3, 2), whole(4, 1), this.screen));
         return null;
       },
-      paragraph: (v) => { canvas("paragraph"); nums(v, 1, 4, "paragraph"); said(v[0]); spend(text(v[0]!).length / 4); return null; },
+      paragraph: (v) => { canvas("paragraph"); nums(v, 1, 4, "paragraph"); said(v[0]); this.whole("the paragraph()", text(v[0]!), plain(v[3] as number), plain(v[4] as number)); spend(text(v[0]!).length / 4); return null; },
       rect: shape("rect"), box: shape("box"), circle: shape("circle"), ring: shape("ring"), arc: shape("arc"), line: shape("line"), gauge: shape("gauge"),
       bars: (v) => { shape("bars", 1, 4)(v); this.inside("the bars()", cornersPast(v, 1, 0)); spend(listOf(v[0], "bars").length * 3 / 2); return null; },
       plot: (v) => { shape("plot", 1, 4)(v); this.inside("the plot()", cornersPast(v, 1, 0)); spend(listOf(v[0], "plot").length * 3 / 2); return null; },
@@ -794,7 +802,9 @@ export class Watch {
         const items = listOf(v, "list"), chosen = whole(at, "list");
         spend(12);
         items.forEach((item, i) => (Math.abs(i - chosen) <= (i < chosen && title !== undefined ? 1 : 2) ? this.s.frame.texts : this.s.frame.below).push(text(item)));
-        if (title !== undefined) said(title);
+        const { height } = this.screen, high = Math.trunc(height / 6);
+        for (const item of items) this.whole("list()", text(item), this.wideAt(height / 2 + high * 0.3) * 0.88, high);
+        if (title !== undefined) { said(title); this.heading("list()", text(title), height * 0.13); }
         return null;
       },
       rows: ([t = null, v, f]) => {
@@ -803,6 +813,13 @@ export class Watch {
         const chosen = Math.max(0, Math.min(items.length - 1, places.get(title) ?? 0));
         places.set(title, chosen);
         const words = items.map((item) => (isObj(item) ? text(item.get("text") ?? null) : text(item)));
+        const roomOnceChosen = this.wideAt(height * 0.53 + high * 0.3) * 0.92;
+        items.forEach((item, i) => {
+          const note = isObj(item) ? item.get("note") ?? null : null, left = isObj(item) && (item.get("done") ?? null) !== null ? roomOnceChosen - high * 0.64 : roomOnceChosen;
+          this.whole("rows()", words[i]!, left * 0.94, note === null ? high : high * 0.5);
+          if (note !== null) this.whole("the note in rows()", text(note), left * 0.9, high * 0.4);
+        });
+        this.heading("rows()", title, height * 0.13);
         items.forEach((item, i) => {
           const y = height * 0.53 + (i - chosen) * high, seen = i > chosen - 2 && i <= chosen + 2 && y <= height, note = isObj(item) ? item.get("note") ?? null : null;
           (seen ? frame.texts : frame.below).push(words[i]!, ...(note === null ? [] : [text(note)]));
@@ -815,7 +832,17 @@ export class Watch {
         frame.rows = { title, items: words, then };
         return null;
       },
-      card: (v) => { canvas("card"); said(v[0]); said(v[1]); if ((v[2] ?? null) !== null) said(v[2]); spend(14); return null; },
+      card: ([title = null, value = null, note = null]) => {
+        canvas("card");
+        const { width, height } = this.screen;
+        said(title);
+        said(value);
+        this.heading("card()", text(title), height * 0.17);
+        this.whole("the value of card()", text(value), width * 0.86, height * 0.32);
+        if (note !== null) { said(note); this.whole("the note of card()", text(note), width * 0.84, height * 0.17); }
+        spend(14);
+        return null;
+      },
       buttons: ([v, f]) => {
         canvas("buttons");
         const labels = listOf(v, "buttons"), then = funcOf(f, "buttons"), count = labels.length, { width, height } = this.screen;
@@ -830,7 +857,8 @@ export class Watch {
         const options = listOf(v, "choices").map(text), then = funcOf(f, "choices"), count = options.length, { width, height } = this.screen;
         if (count < 1 || count > 4) throw new Stop("choices() takes 1 to 4 options: use rows() for more");
         said(question);
-        const brief = count === 4 && options.every((o) => o.length <= 9), from = brief ? 0.5 : count === 4 ? 0.42 : count === 3 ? 0.46 : 0.54, high = brief ? 0.165 : count === 4 ? 0.118 : 0.135;
+        const brief = count === 4 && options.every((o) => o.length <= 8), from = brief ? 0.5 : count === 4 ? 0.38 : count === 3 ? 0.46 : 0.54, high = brief ? 0.165 : count === 4 ? 0.118 : 0.135;
+        this.whole("the question of choices()", text(question), width * 0.72, height * (from - 0.1));
         options.forEach((label, i) => {
           const y = height * (from + (high + 0.02) * (brief ? Math.floor(i / 2) : i)), w = brief ? width * 0.335 : Math.min(width * 0.82, this.wideAt(y + height * high) * 0.96);
           this.button(label, brief ? width * (i % 2 === 0 ? 0.155 : 0.51) : (width - w) / 2, y, w, height * high, then, [i], true);
@@ -867,9 +895,10 @@ export class Watch {
       confirm: ([question = null, f]) => push({ kind: "confirm", title: text(question), then: funcOf(f, "confirm") }),
       askNumber: ([title = null, v, a, b, f, by]) => {
         const start = numberOf(v, "askNumber"), least = numberOf(a, "askNumber"), most = numberOf(b, "askNumber"), step = by === undefined ? 1 : numberOf(by, "askNumber");
+        this.heading("askNumber()", text(title), this.screen.height * 0.13);
         return push({ kind: "number", title: text(title), value: plain(start) < plain(least) ? least : plain(start) > plain(most) ? most : start, least, most, step, then: funcOf(f, "askNumber") });
       },
-      toast: ([v = null]) => { this.s.toast = { words: text(v), ends: this.s.ms + TOAST_MS }; this.timed("draw", TOAST_MS + SHORTEST_MS, false); return null; },
+      toast: ([v = null]) => { const { height } = this.screen; this.whole("toast()", text(v), this.wideAt(height * 0.88) - height / 12, height * 0.17); this.s.toast = { words: text(v), ends: this.s.ms + TOAST_MS }; this.timed("draw", TOAST_MS + SHORTEST_MS, false); return null; },
       "console.log": ([v = null]) => { this.s.logs.push(text(v)); if (this.s.logs.length > MOST_LOGS) this.s.logs.shift(); return null; },
       vibrate: ([v]) => { if (Array.isArray(v)) v.slice(0, 8).forEach((ms) => whole(ms, "vibrate")); else whole(v, "vibrate"); return null; },
       beep: ([v]) => { whole(v, "beep"); return null; }, tone: ([hz, ms]) => { whole(hz, "tone"); whole(ms, "tone"); return null; }, light: () => null, host: () => null,
@@ -954,6 +983,9 @@ export class Watch {
 
 export class Cut extends Stop {
   constructor(what: string, past: number) { super(`the round edge of the watch cuts off ${what} by ${Math.ceil(past)} pixels`); }
+}
+export class Short extends Stop {
+  constructor(part: string, words: string) { super(`${part} has no room for "${words}", and ends it in "…"`); }
 }
 export class Broken extends Stop {
   constructor(readonly rule: string) { super(`this rule is broken: ${rule}`); }

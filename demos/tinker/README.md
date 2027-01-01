@@ -114,7 +114,7 @@ Always:
 I also tried 37,379 presses, through 1,739 different situations, and nothing broke. There are more than I could try.
 ```
 
-It also finds a `text()`, `button()`, `bars()` or `plot()` that the round edge cuts off, on any screen those presses reach. It runs on a pretend watch, so it doesn't see things that overlap: look at the app in `mj` for that.
+It also finds a `text()`, `button()`, `bars()` or `plot()` that the round edge cuts off, and a title, row or label too long for its place, on any screen those presses reach. It runs on a pretend watch, so it doesn't see things that overlap: look at the app in `mj` for that.
 
 ## Put scripts in your own app
 

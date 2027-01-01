@@ -41,7 +41,7 @@ There is no main loop. For a clock or a countdown call refresh(ms) in draw(), an
 
 ## Ready-made parts
 
-Call these in draw(), each time it runs, but screen() and back() from a callback. They draw in the colour of color(), and take their own taps and buttons: Up and Down move through rows() and pages(), and Start presses. So an app made of them needs no onTap or onButton, and works on a watch without a touch screen.
+Call these in draw(), each time it runs, but screen() and back() from a callback. They draw in the colour of color(), and take their own taps and buttons: Up and Down move through rows() and pages(), and Start presses. So an app made of them needs no onTap or onButton, and works on a watch without a touch screen. A text too long for its place gets smaller letters or a second line, and then ends in "…", so keep titles, rows and labels short.
 
 ${from("widgets").map(line).join("\n")}
 
