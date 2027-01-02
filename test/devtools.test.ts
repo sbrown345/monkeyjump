@@ -14,6 +14,7 @@ import { liveApp } from "../src/web/debug/live-app.ts";
 import { Recorder, type Span } from "../src/web/debug/recorder.ts";
 import { pinOf, Stepper } from "../src/web/debug/stepper.ts";
 import { around, CODE, costsAgainst, levels, slowest, Track, turns, usual } from "../src/web/debug/timeline.ts";
+import { limitOf, partsOf } from "../src/web/debug/limit.ts";
 import type { Said } from "../src/web/debug/report.ts";
 import { evaluate, pathTo, reading, text } from "../src/web/debug/values.ts";
 import { packWebApp } from "../src/web/export.ts";
@@ -151,7 +152,7 @@ test("a field too small for its own row counts towards the object that holds it"
   expect(foldSmall(new Map([["view", 5], ["view.a", 100], ["view.a.b", 3], ["view.a.c", 50], ["view.d", 2]]), 10)).toEqual([{ name: "view", bytes: 7 }, { name: "view.a", bytes: 103 }, { name: "view.a.c", bytes: 50 }]);
 });
 
-const frame = (n: number, startUs: number, us: number, nativeUs: Record<string, number> = {}): FrameRec => ({ n, startUs, us, end: startUs + us, bytecodeUs: us - Object.values(nativeUs).reduce((a, b) => a + b, 0), nativeUs, ops: 0 });
+const frame = (n: number, startUs: number, us: number, nativeUs: Record<string, number> = {}): FrameRec => ({ n, startUs, us, end: startUs + us, bytecodeUs: us - Object.values(nativeUs).reduce((a, b) => a + b, 0), nativeUs, floorWaitUs: 0, ops: 0 });
 
 test("the timeline counts a callback that held a frame up as part of it, and leaves one after a rest alone", () => {
   const all = turns({ frames: [frame(1, 0, 20_000), frame(2, 90_000, 20_000)], runs: [{ label: "timer", startUs: 40_000, us: 5000 }, { label: "onKey", startUs: 60_000, us: 30_000 }, { label: "timer", startUs: 110_000, us: 1000 }] });
@@ -163,6 +164,18 @@ test("a slow frame names what it spent over the usual", () => {
   expect(normal.us).toBe(20_000);
   expect(worst!.frame!.n).toBe(7);
   expect(costsAgainst(worst!, normal)).toEqual([{ what: "Dc.drawText", us: 52_000, usualUs: 2000 }, { what: "Dc.clear", us: 1000, usualUs: 0 }, { what: "waiting for the GPU", us: 5000, usualUs: 5000 }, { what: CODE, us: 12_000, usualUs: 13_000 }]);
+});
+
+test("a frame says what it spent the most on, and when no change can make it shorter", () => {
+  const drew = (us: number, nativeUs: Record<string, number>, floorWaitUs = 0) => ({ runsUs: 0, frame: { ...frame(1, 0, us, nativeUs), floorWaitUs } });
+  expect(limitOf(drew(40_000, { "Gpu.wait": 9000, "Gpu.afterUpdate": 8000, "Dc.clear": 4000, framePresent: 3000 }))).toEqual({ by: "the GPU", us: 17_000 });
+  expect(limitOf(drew(40_000, { "Dc.drawText": 30_000, framePresent: 3000 })).by).toBe("its calls into the watch");
+  expect(limitOf({ ...drew(20_000, { framePresent: 3000 }), runsUs: 30_000 }).by).toBe("other callbacks");
+  const idle = drew(21_700, { framePresent: 9000 }, 6000);
+  expect(limitOf(idle)).toEqual({ by: "the watch's fastest", us: 6000 });
+  expect(limitOf({ ...idle, runsUs: 5000 }).by).toBe("the watch's fastest");
+  expect(limitOf({ ...idle, runsUs: 50_000 })).toEqual({ by: "other callbacks", us: 50_000 });
+  expect(partsOf(idle)).toEqual({ callbacks: 0, code: 12_700, calls: 0, gpu: 0, push: 3000, idle: 6000 });
 });
 
 test("a frame is compared with those around it, so a slow level after a quick menu isn't all stutters", () => {
@@ -318,7 +331,7 @@ test("a frame's functions keep their own draws after a call into the watch throw
   expect(frame!.to - frame!.from).toBeGreaterThan(0);
 });
 
-async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string): void; click(text: string): void; playFrame(): void; covered(): boolean; stoppedAt(): string | undefined; watching(): string; act(...action: Action): void }) => Promise<void>) {
+async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string): void; click(text: string): void; playFrame(): void; covered(): boolean; stoppedAt(): string | undefined; watching(): string; studying(): boolean; act(...action: Action): void }) => Promise<void>) {
   await withFakePage(async ({ body, document, passTime }) => {
     const { DebugPanel } = await import("../src/web/debug/debugger.ts");
     const { profile } = info, screen = Object.assign(new FakeElement("canvas"), { width: profile.width, height: profile.height }), said: Said[] = [];
@@ -358,6 +371,7 @@ async function withDevTools(work: (tools: { debug: DebugPanel; press(key: string
       },
       covered: () => find((e) => e.className === "mj-overlay")!.context.drawn > 0,
       stoppedAt: () => find((e) => e.seen && e.tagName === "small" && e.textContent.startsWith("Line "))?.textContent,
+      studying: () => seat.sim.perfTrace !== undefined,
       watching: () => find((e) => e.className === "pins")!.textContent,
     });
   });
@@ -424,4 +438,15 @@ test("counting a text's or a list's items in the console leaves the app stopped 
   expect(debug.stopped).toEqual(at);
   debug.evaluate("Util.bump(2)");
   expect(debug.stopped).toBeNull();
+}));
+
+test("Performance gives advice only while DevTools is open, and agents get it too", () => withDevTools(async ({ debug, playFrame, studying }) => {
+  debug.open("performance");
+  for (let i = 0; i < 12; i++) playFrame();
+  expect(studying()).toBe(true);
+  const { advice, slowest: [worst] } = debug.slow(1) as { advice: object[]; slowest: { mostOn: string }[] };
+  expect(advice).toBeArray();
+  expect(worst!.mostOn).toBeString();
+  debug.toggle();
+  expect(studying()).toBe(false);
 }));

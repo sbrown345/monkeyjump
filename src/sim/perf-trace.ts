@@ -1,4 +1,5 @@
 import type { Canvas } from "../gfx/canvas.ts";
+import type { GpuStall } from "./gpu.ts";
 import type { FrameRec } from "./sim.ts";
 
 export type FrameBound = "floor" | "work";
@@ -18,6 +19,7 @@ export type UpdateCause =
 export interface FrameSplit {
   workUs: number;
   presentUs: number;
+  gpuUs: number;
   floorWaitUs: number;
 }
 
@@ -83,6 +85,36 @@ export interface TextDraw {
   where: string;
 }
 
+// What one line drew on the screen in one frame. The savings are the most each change could take off.
+export interface ScreenDraws {
+  run: number;
+  frame: number;
+  atUs: number;
+  call: string;
+  where: string;
+  gpuUs: number;
+  smoothed: { count: number; savedUs: number };
+  uncopied: { count: number; savedUs: number };
+  offScreen: { count: number; savedUs: number };
+}
+
+export interface ScreenDraw {
+  call: string;
+  gpuUs: number;
+  smoothedUs: number;
+  uncopiedUs: number;
+  offScreenUs: number;
+}
+
+export interface Stall {
+  run: number;
+  frame: number;
+  atUs: number;
+  us: number;
+  why: GpuStall;
+  where: string;
+}
+
 export interface TraceView {
   frames: FrameStat[];
   callbacks: CallbackStat[];
@@ -91,6 +123,8 @@ export interface TraceView {
   drops: DroppedTicks[];
   buffers: BufferRedraw[];
   texts: TextDraw[];
+  draws: ScreenDraws[];
+  stalls: Stall[];
 }
 
 export interface TraceWindow {
@@ -99,9 +133,15 @@ export interface TraceWindow {
   fromUs?: number;
 }
 
-type PendingText = Omit<TextDraw, "run" | "frame" | "atUs">;
+type InFrame<T> = Omit<T, "run" | "frame" | "atUs">;
 
-export const hashPixels = (px: Uint32Array) => Number(Bun.hash.wyhash(px) >> 11n);
+// A web page has no Bun.
+export function hashPixels(px: Uint32Array): number {
+  if (typeof Bun !== "undefined") return Number(Bun.hash.wyhash(px) >> 11n);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < px.length; i++) hash = Math.imul(hash ^ px[i]!, 0x01000193);
+  return hash >>> 0;
+}
 
 export function causeText(c: UpdateCause | null): string {
   if (!c) return "unknown";
@@ -117,21 +157,36 @@ export class PerfTrace implements TraceView {
   readonly drops: DroppedTicks[] = [];
   readonly buffers: BufferRedraw[] = [];
   readonly texts: TextDraw[] = [];
+  readonly draws: ScreenDraws[] = [];
+  readonly stalls: Stall[] = [];
   private pending: UpdateRequest | null = null;
   private drawn = new Map<Canvas, { us: number; where: string; drew: boolean }>();
   private bufferState = new WeakMap<Canvas, { label: string; hash: number | null }>();
   private bufferCount = 0;
-  private frameTexts: PendingText[] = [];
+  private frameTexts: InFrame<TextDraw>[] = [];
+  private frameDraws = new Map<string, InFrame<ScreenDraws>>();
+  private frameStalls: InFrame<Stall>[] = [];
+
+  private lastDraw: { line: InFrame<ScreenDraws>; offScreen: boolean } | null = null;
+
+  constructor(private framesKept = Infinity) {}
+
+  // An app whose timers run without drawing ends no frames, and those are what forget() counts.
+  private keep<T>(all: T[], one: T) {
+    if (all.push(one) >= this.framesKept * 20) all.splice(0, all.length >> 1);
+  }
 
   launch(): number {
     this.pending = null;
     this.drawn.clear();
     this.frameTexts = [];
+    this.frameDraws.clear();
+    this.frameStalls = [];
     return ++this.run;
   }
 
   callback(run: number, label: string, startUs: number, durUs: number, ops: number) {
-    this.callbacks.push({ run, label, startUs, durUs, ops });
+    this.keep(this.callbacks, { run, label, startUs, durUs, ops });
   }
 
   request(run: number, atUs: number, cause: UpdateCause, alreadyPending: boolean) {
@@ -150,11 +205,11 @@ export class PerfTrace implements TraceView {
   }
 
   input(run: number, label: string, pressedUs: number, deliveredUs: number) {
-    this.inputs.push({ run, label, pressedUs, deliveredUs });
+    this.keep(this.inputs, { run, label, pressedUs, deliveredUs });
   }
 
   dropped(run: number, atUs: number, timer: string, missed: number) {
-    this.drops.push({ run, atUs, timer, missed });
+    this.keep(this.drops, { run, atUs, timer, missed });
   }
 
   bufferDraw(cv: Canvas, us: number, drew: boolean, where: () => string) {
@@ -167,8 +222,29 @@ export class PerfTrace implements TraceView {
     w.drew ||= drew;
   }
 
-  text(t: PendingText) {
+  text(t: InFrame<TextDraw>) {
     this.frameTexts.push(t);
+  }
+
+  screenDraw(pc: number, where: () => string, d: ScreenDraw) {
+    const key = `${pc} ${d.call}`;
+    let line = this.frameDraws.get(key);
+    if (!line) this.frameDraws.set(key, (line = { call: d.call, where: where(), gpuUs: 0, smoothed: { count: 0, savedUs: 0 }, uncopied: { count: 0, savedUs: 0 }, offScreen: { count: 0, savedUs: 0 } }));
+    line.gpuUs += d.gpuUs;
+    for (const [saving, us] of [[line.smoothed, d.smoothedUs], [line.uncopied, d.uncopiedUs], [line.offScreen, d.offScreenUs]] as const) {
+      if (us <= 0) continue;
+      saving.count++;
+      saving.savedUs += us;
+    }
+    this.lastDraw = { line, offScreen: d.offScreenUs > 0 };
+  }
+
+  screenDrawAlsoCost(us: number) {
+    if (this.lastDraw?.offScreen) this.lastDraw.line.offScreen.savedUs += us;
+  }
+
+  stall(us: number, why: GpuStall, where: () => string) {
+    this.frameStalls.push({ us, why, where: where() });
   }
 
   frame(run: number, rec: FrameRec, split: FrameSplit, screen: Uint32Array, request: UpdateRequest | null) {
@@ -191,6 +267,20 @@ export class PerfTrace implements TraceView {
     this.drawn.clear();
     for (const t of this.frameTexts) this.texts.push({ ...t, run, frame: rec.n, atUs: rec.startUs });
     this.frameTexts = [];
+    for (const d of this.frameDraws.values()) this.draws.push({ ...d, run, frame: rec.n, atUs: rec.startUs });
+    this.frameDraws.clear();
+    for (const s of this.frameStalls) this.stalls.push({ ...s, run, frame: rec.n, atUs: rec.startUs });
+    this.frameStalls = [];
+    if (this.frames.length >= this.framesKept * 2) this.forget();
+  }
+
+  private forget() {
+    const { startUs } = this.frames.at(-this.framesKept)!, kept = this.view({ run: this.run, fromUs: startUs });
+    for (const key of Object.keys(kept) as (keyof TraceView)[]) {
+      const all: unknown[] = this[key];
+      all.length = 0;
+      for (const one of kept[key]) all.push(one);
+    }
   }
 
   view(w: TraceWindow = {}): TraceView {
@@ -203,6 +293,8 @@ export class PerfTrace implements TraceView {
       drops: this.drops.filter((d) => keep(d.run, d.atUs)),
       buffers: this.buffers.filter((b) => keep(b.run, b.atUs)),
       texts: this.texts.filter((t) => keep(t.run, t.atUs)),
+      draws: this.draws.filter((d) => keep(d.run, d.atUs)),
+      stalls: this.stalls.filter((s) => keep(s.run, s.atUs)),
     };
   }
 }

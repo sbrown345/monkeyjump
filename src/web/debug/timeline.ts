@@ -12,7 +12,8 @@ export interface Cost { what: string; us: number; usualUs: number }
 
 const MOST_RUNS = 20_000;
 const REST_US = 1000;
-const WAITS = { "Gpu.afterUpdate": "waiting for the GPU", framePresent: "showing the frame" } as const;
+const WAITS: Record<string, string> = { "Gpu.afterUpdate": "waiting for the GPU", "Gpu.wait": "stopped for the GPU mid-draw", framePresent: "showing the frame" };
+const IDLE = "idle, at the watch's fastest";
 export const CODE = "onUpdate's own code";
 
 export class Track {
@@ -71,13 +72,12 @@ export function turns({ frames, runs }: Past): Turn[] {
   return out;
 }
 
-export const waitingUs = ({ nativeUs }: FrameRec) => Object.keys(WAITS).reduce((t, k) => t + (nativeUs[k] ?? 0), 0);
-
 export function costsOf({ runs, frame }: Turn): Map<string, number> {
   const out = new Map<string, number>(), add = (what: string, us: number) => out.set(what, (out.get(what) ?? 0) + us);
   for (const { label, us } of runs) add(label === "timer" ? "timer callback" : label, us);
   if (frame) add(CODE, frame.bytecodeUs);
-  for (const [name, us] of Object.entries(frame?.nativeUs ?? {})) add(WAITS[name as keyof typeof WAITS] ?? name, us);
+  for (const [name, us] of Object.entries(frame?.nativeUs ?? {})) add(WAITS[name] ?? name, name === "framePresent" ? us - frame!.floorWaitUs : us);
+  if (frame?.floorWaitUs) add(IDLE, frame.floorWaitUs);
   return out;
 }
 

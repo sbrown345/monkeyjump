@@ -70,6 +70,30 @@ const CASES: { kind: FindingKind; fires: string; quiet: string; check: (f: Findi
       expect(f.detail).toMatch(/\d+% of the 240000/);
     },
   },
+  {
+    kind: "gpuBound", fires: "set view.animate true; set view.picture 1; wait 1s", quiet: "set view.animate true; set view.picture 3; wait 1s",
+    check: (f) => {
+      expect(f.where).toMatch(/Findings\.mc:\d+$/);
+      expect(f.detail).toContain("longest on drawScaledBitmap at");
+      expect(f.msPerFrame).toBeGreaterThan(10);
+    },
+  },
+  {
+    kind: "gpuStalls", fires: "set view.animate true; set view.spin 10000; set view.buffer 1; wait 1s", quiet: "set view.animate true; set view.buffer 1; wait 1s",
+    check: (f) => expect(f.detail).toStartWith("changing a buffer made the app wait"),
+  },
+  {
+    kind: "smoothedBitmaps", fires: "set view.animate true; set view.picture 1; wait 1s", quiet: "set view.animate true; set view.spin 10000; set view.picture 3; wait 1s",
+    check: (f) => expect(f.msPerFrame).toBeGreaterThan(5),
+  },
+  {
+    kind: "uncopiedResources", fires: "set view.animate true; set view.spin 10000; set view.picture 2; wait 1s", quiet: "set view.animate true; set view.picture 2; wait 1s",
+    check: (f) => expect(f.msPerFrame).toBeGreaterThan(1),
+  },
+  {
+    kind: "offScreenDraws", fires: "set view.animate true; set view.spin 10000; set view.picture 4; wait 1s", quiet: "set view.animate true; set view.spin 10000; set view.picture 5; wait 1s",
+    check: (f) => expect(f.msPerFrame).toBeGreaterThan(0.3),
+  },
 ];
 
 for (const c of CASES) {
@@ -114,4 +138,27 @@ test("the perf step reports findings over every frame since launch, only for kin
   expect(out.findings.frames).toBeGreaterThan(5);
   expect(out.findings.found.map((f) => f.kind)).toEqual(["unchangedFrames", "droppedTicks"]);
   expect((run("wait 1s", {}).run("perf")[0]!.output as { findings?: unknown }).findings).toBeUndefined();
+});
+
+test("draws whose function --assume prices have nothing to save", () => {
+  const s = new Session(prg, { perfTrace: new PerfTrace(), assume: [{ fn: "FindingsView.drawPictures", us: 0 }] }).start();
+  s.run("set view.animate true; set view.picture 1; set view.spin 10000; wait 1s");
+  const found = detectFindings(s.sim.perfTrace!.view({ run: s.sim.traceRun }), s.sim.profile).map((f) => f.kind);
+  expect(found).not.toContain("smoothedBitmaps");
+  expect(found).not.toContain("gpuBound");
+});
+
+test("two calls on a line count as one frame", () => {
+  const s = run("set view.animate true; set view.picture 1; wait 1s"), view = s.sim.perfTrace!.view(), three = new Set(view.frames.slice(-3).map((f) => f.n));
+  const draws = view.draws.filter((d) => three.has(d.frame) && d.smoothed.count), smoothed = (v: typeof draws) => detectFindings({ ...view, draws: v }, s.sim.profile).filter((f) => f.kind === "smoothedBitmaps");
+  expect(smoothed([...draws, ...draws])).toEqual([]);
+  const [once] = smoothed(view.draws), [twice] = smoothed([...view.draws, ...view.draws]);
+  expect(twice!.msPerFrame!).toBeCloseTo(once!.msPerFrame! * 2, 1);
+});
+
+test("a trace that keeps some frames stays small when timers run and nothing draws", () => {
+  const trace = new PerfTrace(10);
+  for (let i = 0; i < 10_000; i++) { trace.callback(0, "tick", i, 1, 1); trace.dropped(0, i, "tick", 1); trace.input(0, "enter", i, i); }
+  for (const kept of [trace.callbacks, trace.drops, trace.inputs]) expect(kept.length).toBeLessThan(200);
+  expect(trace.callbacks.at(-1)!.startUs).toBe(9999);
 });

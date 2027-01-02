@@ -1,10 +1,12 @@
 import type { Canvas } from "../../gfx/canvas.ts";
+import { PerfTrace } from "../../sim/perf-trace.ts";
 import type { LogLine, Simulator } from "../../sim/sim.ts";
 import type { NotificationLaunch } from "../../toybox/background.ts";
 import type { AppInfo } from "../bundle.ts";
 import type { Seat } from "../seat.ts";
 import { saveReport } from "../report-dialog.ts";
 import type { Action, Deck, Entry, Moment } from "../tape.ts";
+import { adviceOn } from "./advice.ts";
 import { type AppTab, AppTabView } from "./app-tabs.ts";
 import type { BuildConstants } from "../constants.ts";
 import { colorVariables } from "../theme.ts";
@@ -16,6 +18,7 @@ import { button, h, iconButton, slime } from "./dom.ts";
 import { ElementsTab } from "./elements.ts";
 import { HistoryTab } from "./history.ts";
 import { LayersTab } from "./layers.ts";
+import { limitOf } from "./limit.ts";
 import { MemoryTab } from "./memory.ts";
 import { ApplicationTab, type Changed } from "./objects.ts";
 import { Overlay, renderingMenu } from "./overlay.ts";
@@ -35,6 +38,7 @@ import type { Tools } from "./tools.ts";
 import { missingName, pathTo, text } from "./values.ts";
 
 const HELD_FOR_MS = 700;
+const FRAMES_STUDIED = 600;
 const LIVE_TREE_EVERY_MS = 250;
 const WORTH_TELLING_US = 100;
 const NARROWEST = 360;
@@ -117,6 +121,7 @@ export class DebugPanel {
   private touchedAt = -Infinity;
   private nav: HTMLElement;
   private track = new Track();
+  private studied: { sim: Simulator; perf: PerfTrace } | null = null;
 
   constructor(private page: PageHooks) {
     const { info, deck, network } = page, { round } = info.profile, { files, lint } = info.debug!, sim = () => this.sim();
@@ -147,7 +152,7 @@ export class DebugPanel {
     this.time = new TimeTab({
       sim, past: () => this.past(), inputs: () => this.history.inputs(),
       goTo: () => (deck.sim(0) === sim() ? (frame) => this.history.toFrame(frame) : null),
-    }, tools.openSource);
+    }, { sim, perf: () => this.studied?.perf ?? null, files: Object.keys(files), openSource: tools.openSource });
     const byHand: Changed = (what, put) => { page.act(...(put ?? ["by hand", what] as const)); tools.redraw(); };
     this.memory = new MemoryTab(sim, tools.held, (canvas) => (this.layers.has(canvas) ? () => tools.openLayers(canvas) : null), byHand);
     this.layers = new LayersTab(round, { freeze: tools.freeze, held: tools.held, source: (file) => tools.files.get(file), openSource: tools.openSource, hover: (draws, name) => overlay.highlight(draws, name) });
@@ -297,10 +302,11 @@ export class DebugPanel {
     const all = turns(this.past()), normal = usual(all), inputs = this.history.inputs(), guess = guessed(this.sim().profile), round = (us: number) => Math.round(us / 100) / 10;
     return {
       ...(guess && { note: guess }), frames: all.filter((t) => t.frame).length, usualMs: round(normal.us),
+      ...(this.studied && { advice: adviceOn(this.studied.sim, this.studied.perf).map(({ kind, where, detail, fix }) => ({ kind, ...(where && { where }), detail, fix })) }),
       slowest: slowest(all, count).map((turn) => {
         const before = inputs.findLast((i) => i.atMs * 1000 <= turn.fromUs);
         return {
-          ...(turn.frame && { frame: turn.frame.n }), atMs: Math.round(turn.fromUs / 1000), ms: round(turn.us),
+          ...(turn.frame && { frame: turn.frame.n }), atMs: Math.round(turn.fromUs / 1000), ms: round(turn.us), ...(turn.frame && { mostOn: limitOf(turn).by }),
           spent: costsAgainst(turn, normal).filter((c) => c.us >= WORTH_TELLING_US).slice(0, 5).map(({ what, us, usualUs }) => `${what} ${round(us)} ms, usually ${round(usualUs)}`),
           ...(before && { inputBefore: `${before.what} at ${Math.round(before.atMs)} ms` }),
         };
@@ -441,10 +447,17 @@ export class DebugPanel {
     this.leaveStop();
     this.recorder?.detach();
     this.tools.stepper.detach();
+    this.study(this.on);
     this.recorder = watch ? new Recorder(this.sim(), this.tools.edits, () => this.everyFrame || this.tools.stepper.armed) : null;
     if (this.on) this.tools.stepper.attach(this.sim());
     this.shown = -1;
     this.held = null;
+  }
+
+  private study(on: boolean) {
+    if (this.studied) this.studied.sim.perfTrace = undefined;
+    this.studied = on ? { sim: this.sim(), perf: new PerfTrace(FRAMES_STUDIED) } : null;
+    this.studied?.sim.setTrace(undefined, this.studied.perf);
   }
 
   private bitmaps() {

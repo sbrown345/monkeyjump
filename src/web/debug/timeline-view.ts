@@ -2,10 +2,12 @@ import type { Profile } from "../../sim/profile.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import type { Told } from "../tape.ts";
 import { button, h, ms, onPanAndPinch } from "./dom.ts";
-import { around, type Cost, costsAgainst, levels, type Past, slowest, type Turn, turns, type Usual, usual, waitingUs } from "./timeline.ts";
+import { around, type Cost, costsAgainst, levels, type Past, slowest, type Turn, turns, type Usual, usual } from "./timeline.ts";
 import { COLORS } from "../theme.ts";
+import { type Limit, limitOf, limitText, partsOf } from "./limit.ts";
 
-const PARTS = [["callbacks", "Other callbacks", "#199e70"], ["code", "onUpdate's code", "#3987e5"], ["calls", "Its calls into the watch", "#d95926"], ["waiting", "Waiting for the GPU and screen", "#6b737c"]] as const;
+const PARTS = [["callbacks", "Other callbacks", "#199e70"], ["code", "onUpdate's code", "#3987e5"], ["calls", "Its calls into the watch", "#d95926"], ["gpu", "Waiting for the GPU", "#b283f5"], ["push", "Sending it to the screen", "#6b737c"], ["idle", "Idle, at the watch's fastest", "#39414a"]] as const;
+const SHORT = { callbacks: "other callbacks", code: "code", calls: "calls", gpu: "GPU", push: "screen", idle: "idle" } as const;
 const INPUTS_PX = 18;
 const NEAR_PX = 128;
 const ALL_PX = 34;
@@ -91,7 +93,7 @@ export class TimelineView {
     this.usual = usual(this.turns);
     this.levels = levels(this.turns);
     const drawn = this.turns.filter((t) => t.frame), top = slowest(this.turns, LISTED), slow = drawn.filter((t) => this.isSlow(t)).length, guess = guessed(this.hooks().sim().profile);
-    this.sum.textContent = drawn.length ? `${drawn.length.toLocaleString("en")} frames in ${seconds(this.end - drawn[0]!.fromUs)}. The usual one took ${ms(this.usual.us)}${slow ? `, and ${slow.toLocaleString("en")} took over ${SLOW} times as long as those around them` : ""}.${guess ? ` ${guess}` : ""}` : "No frames yet.";
+    this.sum.textContent = drawn.length ? `${drawn.length.toLocaleString("en")} frames in ${seconds(this.end - drawn[0]!.fromUs)}. The usual one took ${ms(this.usual.us)}${slow ? `, and ${slow.toLocaleString("en")} took over ${SLOW} times as long as those around them` : ""}.${this.limits(drawn)}${guess ? ` ${guess}` : ""}` : "No frames yet.";
     this.list.replaceChildren(...top.map((turn) => {
       const [most] = this.costs(turn), b = button("", () => this.pick(turn, true));
       b.ariaPressed = String(turn.toUs === this.picked?.toUs);
@@ -99,6 +101,13 @@ export class TimelineView {
       return b;
     }));
     this.explain();
+  }
+
+  private limits(drawn: Turn[]): string {
+    const count = new Map<Limit, number>();
+    for (const turn of drawn) { const { by } = limitOf(turn); count.set(by, (count.get(by) ?? 0) + 1); }
+    const [[by, n]] = [...count].sort((a, b) => b[1] - a[1]) as [[Limit, number]], share = `${Math.round((n / drawn.length) * 100)}% of them`;
+    return by === "the watch's fastest" ? ` ${share} were as fast as this watch draws.` : ` ${share} spent the most on ${by}.`;
   }
 
   private isSlow(turn: Turn) { return turn.us > (this.levels.get(turn) ?? Infinity) * SLOW; }
@@ -131,6 +140,7 @@ export class TimelineView {
     this.about.replaceChildren(
       h("h3", { textContent: `${nameOf(picked)} at ${seconds(picked.fromUs)}: ${ms(us)}` }),
       h("p", { textContent: frame && usualUs ? `${(us / usualUs).toFixed(1)} times the frames around it (${ms(usualUs)}).` : "No frame was drawn after it." }),
+      h("p", { textContent: frame ? limitText(picked) : "" }),
       ...(n !== undefined && goTo && !here ? [button(this.going ? "Playing it again…" : "Go back to this frame", () => void this.go(n), "Stops the app there, so you can see its draw calls and its flame chart")] : []),
       h("table", {}, h("tr", {}, ...["What it spent", "This", "Around it"].map((t) => h("th", { textContent: t }))), ...shown.map((c) => h("tr", { className: c.us > c.usualUs * SLOW && c.us - c.usualUs > 500 ? "more" : "" }, h("td", { textContent: c.what }), h("td", { textContent: ms(c.us) }), h("td", { textContent: c.usualUs ? ms(c.usualUs) : "none" })))));
   }
@@ -229,8 +239,8 @@ export class TimelineView {
     }
   }
 
-  private stack(g: CanvasRenderingContext2D, { runsUs, frame }: Turn, x: number, w: number, y: (us: number) => number) {
-    const waiting = frame ? waitingUs(frame) : 0, sizes = { callbacks: runsUs, code: frame?.bytecodeUs ?? 0, calls: frame ? Math.max(0, frame.us - frame.bytecodeUs - waiting) : 0, waiting };
+  private stack(g: CanvasRenderingContext2D, turn: Turn, x: number, w: number, y: (us: number) => number) {
+    const sizes = partsOf(turn);
     let done = 0;
     for (const [part, , colour] of PARTS) {
       if (!sizes[part]) continue;
@@ -272,7 +282,7 @@ export class TimelineView {
       this.tip.textContent = `${nameOf(turn)}: ${ms(turn.us)}, ${ms(turn.us - beside.us)} more than the frames around it. ${more.join(", ")}. Click it to see all of it.`;
       return;
     }
-    const waiting = turn.frame ? waitingUs(turn.frame) : 0, code = turn.frame?.bytecodeUs ?? 0;
-    this.tip.textContent = [`${nameOf(turn)} at ${seconds(turn.fromUs)}: ${ms(turn.us)}`, turn.runsUs && `other callbacks ${ms(turn.runsUs)}`, turn.frame && `code ${ms(code)}`, turn.frame && `calls ${ms(turn.frame.us - code - waiting)}`, turn.frame && `waiting ${ms(waiting)}`].filter(Boolean).join(", ");
+    const parts = partsOf(turn);
+    this.tip.textContent = [`${nameOf(turn)} at ${seconds(turn.fromUs)}: ${ms(turn.us)}`, ...PARTS.flatMap(([part]) => (parts[part] ? [`${SHORT[part]} ${ms(parts[part])}`] : []))].join(", ");
   }
 }

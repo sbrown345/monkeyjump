@@ -2,6 +2,7 @@ import type { Finding } from "../../lint/lint.ts";
 import { BURN_IN_LIMITS, watchBurnIn } from "../../sim/burnin.ts";
 import type { Simulator } from "../../sim/sim.ts";
 import { button, h, paintPixels } from "./dom.ts";
+import { linkPlaces } from "./places.ts";
 
 const LENGTHS = { "10": "10 minutes", "60": "1 hour", "1440": "1 day" };
 const LIT = 0xff6f7a86, LIT_LONG = 0xffff4d3d, DARK = 0xff000000;
@@ -78,15 +79,7 @@ export class ChecksTab {
         const { severity } = found[0]!;
         return h("details", { className: `rule rule-${severity}`, open: !rule.startsWith("perf-") },
           h("summary", {}, h("b", { textContent: SEVERITIES[severity] }), h("span", { textContent: rule }), h("small", { textContent: found.length > 1 ? String(found.length) : "" })),
-          ...found.map((f) => h("div", {}, f.at && h("p", {}, ...f.at.split(", ").flatMap((at, i) => [i ? ", " : "", this.place(at)])), h("p", { textContent: f.message }))));
+          ...found.map((f) => h("div", {}, f.at && h("p", {}, ...linkPlaces(f.at, this.hooks.files, (file, line) => this.hooks.openSource(file, line))), h("p", { textContent: f.message }))));
       }));
-  }
-
-  private place(at: string): Node {
-    const [, name, line] = /^(.+\.mc):(\d+)$/.exec(at) ?? [], [file, another] = this.hooks.files.filter((f) => f === name || f.endsWith(`/${name}`));
-    if (!file || another) return h("code", { textContent: at });
-    const link = h("a", { textContent: at });
-    link.addEventListener("click", () => this.hooks.openSource(file, Number(line)));
-    return link;
   }
 }

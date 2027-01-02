@@ -3,11 +3,11 @@ import { BLEND } from "../../gfx/raster.ts";
 import { lineFor } from "../../prg/reader.ts";
 import { plain } from "../../sim/debug.ts";
 import type { FrameTrace } from "../../sim/frame-trace.ts";
-import type { GpuDraw } from "../../sim/gpu.ts";
 import type { Overdraw } from "../../sim/overdraw.ts";
-import type { Simulator } from "../../sim/sim.ts";
+import type { FrameRec, Simulator } from "../../sim/sim.ts";
 import { bitmapOf, type BitmapNat, type DcState } from "../../toybox/graphics.ts";
 import { isStr, MClass, MDict, MObj, type Fn, type NativeImpl, type Value } from "../../vm/values.ts";
+import type { DrawCall, FramePlan, GpuStep } from "./what-if.ts";
 
 export interface Patch {
   x: number;
@@ -28,6 +28,7 @@ export interface Draw extends Patch {
   source: BitmapNat | null;
   cpuUs: number;
   gpuUs: number;
+  waitUs: number;
   touched: number;
   past?: Patch;
   args: Value[];
@@ -77,6 +78,7 @@ export interface Shot {
   roots: Span[];
   base: Uint32Array;
   repainted: Set<Canvas>;
+  plan: FramePlan;
 }
 
 const CAPTURE_EVERY_MS = 70;
@@ -174,7 +176,7 @@ export class Recorder {
   private shot: Shot | null = null;
   private open = new Map<Canvas, OpenPass>();
   private about: Pick<Draw, "facts" | "source" | "args" | "style"> = NOTHING;
-  private last: Draw | null = null;
+  private call: DrawCall | null = null;
   private lastAt = 0;
   private calls: Span[] = [];
   private undo: (() => void)[] = [];
@@ -186,12 +188,7 @@ export class Recorder {
       this.undo.push(() => { screen.overscan = undefined; });
     }
     sim.overdraw = { begin: (cv: Canvas) => this.begin(cv), draw: (cv: Canvas, name: string, _px: number, us: number) => this.draw(cv, name, us), finish: () => {} } as unknown as Overdraw;
-    const queue = sim.queueOnGpu;
-    sim.queueOnGpu = (draw: GpuDraw) => {
-      if (this.last) this.last.gpuUs += sim.gpuWork(draw).us;
-      queue.call(sim, draw);
-    };
-    this.undo.push(() => { sim.queueOnGpu = queue; });
+    this.listenToGpu();
     this.listen("Toybox.Graphics.Dc", (fn, self, args) => this.beforeDraw(fn, (self as MObj).nat as DcState, args));
     this.listen("Toybox.Graphics.BufferedBitmap", (fn, self) => { if (fn.name === "setPalette") this.shot?.repainted.add(bitmapOf(self).canvas); });
     const trace = this.trace();
@@ -207,6 +204,49 @@ export class Recorder {
     this.shot = null;
   }
 
+  private listenToGpu() {
+    const { sim } = this, { queueOnGpu, gpuReads, waitToChange } = sim;
+    const timed = (work: () => void) => { const atUs = sim.unheldNow(); work(); return { atUs, waitedUs: sim.unheldNow() - atUs }; };
+    sim.queueOnGpu = (draw) => {
+      if (sim.assuming) return;
+      const work = sim.gpuWork(draw), last = this.call?.draws.at(-1);
+      if (last) last.gpuUs += work.us;
+      this.step({ kind: "record", work, ...timed(() => queueOnGpu.call(sim, draw)) });
+    };
+    sim.gpuReads = (picture) => {
+      if (sim.assuming) return;
+      gpuReads.call(sim, picture);
+      this.step({ kind: "read", picture, atUs: sim.unheldNow(), waitedUs: 0 });
+    };
+    sim.waitToChange = (picture) => {
+      if (sim.assuming) return;
+      this.step({ kind: "change", picture, firstUs: sim.cost("Gpu.firstChange"), ...timed(() => waitToChange.call(sim, picture)) });
+    };
+    this.undo.push(() => Object.assign(sim, { queueOnGpu, gpuReads, waitToChange }));
+  }
+
+  // The watch draws some things outside any call of the app's.
+  private step(step: GpuStep) {
+    if (this.call) this.call.steps.push(step);
+    else this.shot?.plan.calls.push({ fromUs: step.atUs, toUs: step.atUs + step.waitedUs, draws: [], steps: [step] });
+  }
+
+  private timeCall(work: () => Value): Value {
+    if (this.sim.assuming) return work();
+    const { sim, shot } = this, fromUs = sim.unheldNow(), call: DrawCall = { fromUs, toUs: fromUs, draws: [], steps: [] };
+    this.call = call;
+    shot!.plan.calls.push(call);
+    try { return work(); } finally {
+      this.call = null;
+      call.toUs = sim.unheldNow();
+      const last = call.draws.at(-1);
+      if (last) {
+        last.waitUs = call.steps.reduce((t, s) => t + s.waitedUs, 0);
+        last.cpuUs = call.toUs - fromUs - last.waitUs - call.draws.slice(0, -1).reduce((t, d) => t + d.cpuUs, 0);
+      }
+    }
+  }
+
   private listen(path: string, before: (fn: Fn, self: Value, args: Value[]) => void) {
     const cls = this.sim.vm.native.get(path);
     if (!(cls instanceof MClass)) return;
@@ -218,11 +258,12 @@ export class Recorder {
         const edit = editable ? this.edits.get(vm.frames.at(-1)?.pc ?? -1) : undefined;
         if (edit) for (const [i, v] of edit.args) args[i] = v;
         if (this.shot) before(fn, self, args);
-        if (edit?.off) { this.skipped(fn.name, (self as MObj).nat as DcState); return null; }
-        if (edit?.colour === undefined) return native(vm, self, args);
+        if (edit?.off) { this.sim.nativeCharged = true; this.skipped(fn.name, (self as MObj).nat as DcState); return null; }
+        const run = () => (editable && this.shot ? this.timeCall(() => native(vm, self, args)) : native(vm, self, args));
+        if (edit?.colour === undefined) return run();
         const st = (self as MObj).nat as DcState, { fg, fill, stroke } = st;
         Object.assign(st, { fg: edit.colour, fill: { color: edit.colour }, stroke: { color: edit.colour } });
-        try { return native(vm, self, args); } finally { Object.assign(st, { fg, fill, stroke }); }
+        try { return run(); } finally { Object.assign(st, { fg, fill, stroke }); }
       };
       this.undo.push(() => { fn.native = native; });
     }
@@ -254,15 +295,15 @@ export class Recorder {
       nativeEnter: (ts: number) => { if (this.shot) begin("", "native", ts); },
       nativeLeave: (name: string, ts: number) => { if (this.shot) close(ts, name); },
       draw: () => { const span = this.calls.at(-1); if (span?.kind === "native") span.kind = "draw"; },
-      end: (frame: { n: number }) => {
+      end: (frame: FrameRec) => {
         const { shot } = this;
         if (!shot) return;
         shot.frame = frame.n;
         shot.to = sim.now();
+        shot.plan.workedToUs = frame.end - (frame.nativeUs.framePresent ?? 0) - (frame.nativeUs["Gpu.afterUpdate"] ?? 0);
         for (const pass of this.open.values()) pass.canvas.owner = pass.canvas.paints = undefined;
         this.open.clear();
         this.calls = [];
-        this.last = null;
         this.shot = null;
         this.latest = shot;
         this.serial++;
@@ -280,7 +321,7 @@ export class Recorder {
       cv.overscan.canvas.px.fill(0xff000000);
       this.watch(cv.overscan.canvas);
     }
-    this.shot = { frame: 0, from: this.sim.now(), to: 0, screen, buffers: [], spans: [], roots: [], base: cv.px.slice(), repainted: new Set() };
+    this.shot = { frame: 0, from: this.sim.now(), to: 0, screen, buffers: [], spans: [], roots: [], base: cv.px.slice(), repainted: new Set(), plan: { startUs: this.sim.clock, workedToUs: 0, frameStartUs: this.sim.cost("Gpu.frameStart"), costs: this.sim.profile.costs, calls: [] } };
   }
 
   private watch(cv: Canvas): OpenPass {
@@ -302,11 +343,11 @@ export class Recorder {
 
   private draw(cv: Canvas, name: string, us: number) {
     const pass = this.open.get(cv);
-    this.last = null;
     if (!pass || !this.shot) return;
     const past = cv.overscan && this.past(cv.overscan);
-    this.last = this.note(name.replace(/^Dc\./, "").replace(/\.\w+$/, ""), { cpuUs: us, ...this.changed(pass), ...(past && { past }), on: cv, off: false });
-    pass.draws.push(this.last);
+    const drawn = this.note(name.replace(/^Dc\./, "").replace(/\.\w+$/, ""), { cpuUs: us, ...this.changed(pass), ...(past && { past }), on: cv, off: false });
+    pass.draws.push(drawn);
+    this.call?.draws.push(drawn);
   }
 
   private past({ canvas, margin }: NonNullable<Canvas["overscan"]>): Patch | undefined {
@@ -355,7 +396,7 @@ export class Recorder {
       return fn ? plain(fn.owner ? `${fn.owner.name}.${fn.name}` : fn.name) : "";
     };
     const site = frames.at(-1)?.pc ?? 0, at = lineFor(this.sim.prg, site);
-    const draw: Draw = { fn: label(frames.length - 1), caller: label(frames.length - 2), site, file: at?.file ?? "", line: at?.line ?? 0, call, gpuUs: 0, ...this.about, ...what };
+    const draw: Draw = { fn: label(frames.length - 1), caller: label(frames.length - 2), site, file: at?.file ?? "", line: at?.line ?? 0, call, gpuUs: 0, waitUs: 0, ...this.about, ...what };
     this.about = NOTHING;
     this.calls.at(-1)?.draws.push(draw);
     return draw;

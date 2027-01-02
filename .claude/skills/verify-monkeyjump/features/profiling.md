@@ -4,7 +4,7 @@
 
 ## Sub-features
 
-- `findings` lists waste found over every frame: `unchangedFrames`, `droppedTicks`, `inputLatency`, `redrawnBuffers`, `repeatedText`, `watchdogHeadroom`. Use `perf` or `--trace` to see which kinds fired. The standalone `prof --json` command reports costs without findings.
+- `findings` lists waste found over every frame: `unchangedFrames`, `droppedTicks`, `inputLatency`, `redrawnBuffers`, `repeatedText`, `watchdogHeadroom`, `gpuBound`, `gpuStalls`, `smoothedBitmaps`, `uncopiedResources`, `offScreenDraws`. Use `perf` or `--trace` to see which kinds fired. The standalone `prof --json` command reports costs without findings.
 - `trace` writes a Perfetto or Chrome trace:
   - every frame, split into work, present and floor wait
   - callbacks, input, dropped ticks, and arrows from each cause to its frame
@@ -30,8 +30,8 @@
 Preconditions: build `fixtures/findings`, `fixtures/basic` and `demos/raycrawl`. `fixtures/findings` sets which waste to show through `set view.…` knobs. Its test, `test/findings.test.ts`, lists each kind with a script that triggers it and one that doesn't.
 
 - **No findings.** Run `bun src/cli.ts run fixtures/basic "wait 1s; perf"`. It prints `findings: none over 10 frames since launch`.
-- **Identical frames.** Run `bun src/cli.ts run fixtures/findings "wait 1s; perf"`. It prints `unchangedFrames 19, 21.7 ms each` at `requestUpdate at source/Findings.mc:30`.
-- **Buffers redrawn to the same pixels.** Run `bun src/cli.ts run fixtures/findings "set view.animate true; set view.buffer 1; wait 1s; perf"`. It prints `redrawnBuffers 19` at `source/Findings.mc:59`.
+- **Identical frames.** Run `bun src/cli.ts run fixtures/findings "wait 1s; perf"`. It prints `unchangedFrames 19, 21.7 ms each` at `requestUpdate at source/Findings.mc:32`.
+- **Buffers redrawn to the same pixels.** Run `bun src/cli.ts run fixtures/findings "set view.animate true; set view.buffer 1; wait 1s; perf"`. It prints `redrawnBuffers 19` at `source/Findings.mc:80`.
 - **Long frames.** Run `bun src/cli.ts run fixtures/findings "set view.spin 10000; wait 500ms; press enter; wait 500ms; perf"`. It prints `unchangedFrames 14`, `droppedTicks 8` and `inputLatency 1`.
 - **A real app.**
   - Run `bun src/cli.ts run demos/raycrawl "wait 1s; press enter; wait 1s; press down; wait 1s" --trace out/visuals/raycrawl-trace.json`.

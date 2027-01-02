@@ -39,7 +39,7 @@ import { isFn, isStr, MClass, MMethod, MModule, MObj, MSym, newBytes, newStr, St
 import { isPlainCall } from "./plain-calls.ts";
 import { type Cost, costMeasured, costOf, type CostSizes, formatButtons, hasButton, loadProfile, OP_WEIGHT_BY_NAME, type Profile } from "./profile.ts";
 import { OP_CLASS_OF } from "./op-class.ts";
-import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuWork } from "./gpu.ts";
+import { Gpu, gpuWork, presentUs, type GpuDraw, type GpuStall, type GpuWork } from "./gpu.ts";
 import { DecodedImages, type FullPool } from "./pool.ts";
 import { Resources } from "./resources.ts";
 import { propertyDefaults } from "./settings.ts";
@@ -110,6 +110,8 @@ export interface FrameRec {
   us: number; // duration including present
   bytecodeUs: number;
   nativeUs: Record<string, number>;
+  // How much of nativeUs.framePresent only waits for frameMin.
+  floorWaitUs: number;
   ops: number;
 }
 
@@ -532,6 +534,8 @@ export class Simulator implements SimHost {
     };
   }
 
+  get assuming() { return this.inAssumed !== null; }
+
   private enterAssumed(fn: AssumedFn) {
     fn.calls++;
     const bankUs = this.cbBytecodeUs();
@@ -579,7 +583,7 @@ export class Simulator implements SimHost {
   now(): number {
     return this.pacer && this.cbActive ? this.pacer.seenByApp(this.clock, this.unheldNow()) : this.unheldNow();
   }
-  private unheldNow(): number {
+  unheldNow(): number {
     return this.cbActive ? this.clock + this.cbBytecodeUs() + this.cbNative : this.clock;
   }
   nowMs(): number {
@@ -646,7 +650,12 @@ export class Simulator implements SimHost {
   queueOnGpu(draw: GpuDraw) {
     if (this.inAssumed) return;
     const waitUs = this.gpu.record(this.unheldNow(), this.gpuWork(draw));
-    if (waitUs > 0) this.charge("Gpu.wait", waitUs, true);
+    if (waitUs > 0) this.waitForGpu(waitUs, "behind");
+  }
+
+  private waitForGpu(us: number, why: GpuStall) {
+    this.charge("Gpu.wait", us, true);
+    this.perfTrace?.stall(us, why, () => this.vm.where());
   }
 
   gpuReads(picture: Canvas) {
@@ -656,7 +665,7 @@ export class Simulator implements SimHost {
   waitToChange(picture: Canvas) {
     if (this.inAssumed) return;
     const waitUs = this.gpu.waitToChange(this.unheldNow(), picture, this.cost("Gpu.firstChange"));
-    if (waitUs > 0) this.charge("Gpu.wait", waitUs, true);
+    if (waitUs > 0) this.waitForGpu(waitUs, "buffer");
   }
 
   gpuWork(draw: GpuDraw): GpuWork {
@@ -1862,10 +1871,11 @@ export class Simulator implements SimHost {
       us: this.clock - t0,
       bytecodeUs: cb.bytecodeUs,
       nativeUs,
+      floorWaitUs: present.floorWaitUs,
       ops: sumDelta(this.vm.opHist, h0),
     };
     this.frames.push(Object.freeze(rec));
-    this.perfTrace?.frame(this.traceRun, rec, { workUs, presentUs: base + gpuUs, floorWaitUs: present.floorWaitUs }, this.screen.px, request);
+    this.perfTrace?.frame(this.traceRun, rec, { workUs, presentUs: base + gpuUs, gpuUs, floorWaitUs: present.floorWaitUs }, this.screen.px, request);
     this.frameTrace?.end(rec, () => this.screenshot());
     if (this.frames.length > 5000) this.frames.splice(0, 1000);
     this.debug?.frame(rec);

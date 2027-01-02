@@ -14,7 +14,7 @@ mj's frame times are predictions built from costs measured on the watch: the fen
 
 ## The other tools
 
-- **Findings.** `mj perf` and `--trace` list waste: `unchangedFrames`, `redrawnBuffers`, `droppedTicks`, `inputLatency`, `repeatedText`, `watchdogHeadroom`. A new finding is a regression even when frame ms held, because the frame floor hides work. Fix it with the watch fact it names. Don't silence it.
+- **Findings.** `mj perf` and `--trace` list waste: `unchangedFrames`, `redrawnBuffers`, `droppedTicks`, `inputLatency`, `repeatedText`, `watchdogHeadroom`, and for the GPU and pictures `gpuBound`, `gpuStalls`, `smoothedBitmaps`, `uncopiedResources`, `offScreenDraws`. A new finding is a regression even when frame ms held, because the frame floor hides work. Fix it with the watch fact it names. Don't silence it.
 - **When something got slower:** `mj run <app> "<steps>" --trace out/x.trace.json` and open it in Perfetto (ui.perfetto.dev). The frames lane says whether work or the frame floor bound each frame, and `out/x.trace.json.frames/` holds the slowest frames as PNGs. Read the trace before guessing at a cause.
 - **Before a stretch of optimisation:** `mj perf <app> "<steps>" --assume 'Game.step=0'` makes the named logic free and keeps the drawing real. If frames still miss the target, tuning Monkey C can't reach it, so change the drawing plan first. An assumption replaces everything under the function, draws included, so name functions that don't draw, and split logic out of drawing code first if you must. An assumed run is never a prediction.
 - **Overdraw:** the script step `overdraw 5s out/heat.png` lists draw calls that left no pixel in the finished picture, by source line.

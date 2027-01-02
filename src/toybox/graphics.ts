@@ -1,7 +1,8 @@
 import type { DrawDetails } from "../sim/frame-trace.ts";
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
-import { clippedArea, type GpuDraw } from "../sim/gpu.ts";
+import { clippedArea, type GpuDraw, type GpuImage, gpuWork } from "../sim/gpu.ts";
+import type { ScreenDraw } from "../sim/perf-trace.ts";
 import { POOL_FULL, surfaceBytes } from "../sim/pool.ts";
 import { costOf, type CostSizes, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT, ONE_BIT_ALPHA } from "../sim/profile.ts";
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
@@ -428,15 +429,20 @@ export function bitmapOf(v: Value): BitmapNat {
   throw new VmError("Unexpected Type Error", "expected a bitmap");
 }
 
+function chargeDrawn({ sim, isScreen }: DcState, name: string, us: number) {
+  sim.charge(name, us);
+  if (isScreen && !sim.assuming) sim.perfTrace?.screenDrawAlsoCost(us);
+}
+
 // Any draw from a bitmap pays by the pixels of the whole source bitmap
 // (up to a cap), whatever part of it is drawn or visible; drawing a
 // BufferedBitmapReference without .get() costs ~0.8 ms more (probe).
 function chargeSource(st: DcState, v: Value, b: BitmapNat) {
   const sim = st.sim;
   if (b.kind === "buffered" && st.isScreen) sim.gpuReads(b.canvas);
-  if (b.kind === "buffered" || st.isScreen) sim.charge("Dc.bitmapSource", sim.cost("Dc.bitmapSource", { pixels: b.canvas.w * b.canvas.h }));
+  if (b.kind === "buffered" || st.isScreen) chargeDrawn(st, "Dc.bitmapSource", sim.cost("Dc.bitmapSource", { pixels: b.canvas.w * b.canvas.h }));
   if (b.kind === "buffered" && v instanceof MObj && v.nat?.ref) {
-    sim.charge("Dc.bitmapRef", sim.cost("Dc.bitmapRef"));
+    chargeDrawn(st, "Dc.bitmapRef", sim.cost("Dc.bitmapRef"));
     sim.warn("perf", `drawing a BufferedBitmapReference (${sim.vm.where()}) costs ~0.8 ms more than drawing its BufferedBitmap: call .get() once and keep the bitmap`);
   }
 }
@@ -667,6 +673,19 @@ function turnUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: n
     + (bilinear && sim.profile.costs["Dc.drawBitmap2.rowChange.bilinear"] ? sim.cost("Dc.drawBitmap2.rowChange.bilinear", { items: rowChanges }) : 0);
 }
 
+function screenDraw(sim: Simulator, call: string, price: string, gpu: GpuDraw, chargedUs: number): ScreenDraw {
+  const { image } = gpu, { costs } = sim.profile, gpuUs = gpuWork(gpu, costs).us;
+  const gpuWith = (change: Partial<GpuImage>) => (image ? gpuWork({ ...gpu, image: { ...image, ...change } }, costs).us : gpuUs);
+  const callUs = (key: string) => (costs[key] ? costOf(costs[key], { pixels: 0 }) : 0);
+  const fromResourceUs = image && price === "Dc.drawBitmap.resource" ? callUs(price) + callUs("Dc.drawBitmap.resource.inApp") - callUs(call === price ? "Dc.drawBitmap" : call) : 0;
+  return {
+    call: call.replace(/^Dc\.(\w+).*/, "$1"), gpuUs,
+    smoothedUs: image?.bilinear ? gpuUs - gpuWith({ bilinear: false }) : 0,
+    uncopiedUs: fromResourceUs && image?.pixels ? fromResourceUs + gpuUs - gpuWith({ key: "Gpu.image.buffer" }) : 0,
+    offScreenUs: image && !image.pixels ? chargedUs : 0,
+  };
+}
+
 function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: Paint | null,
   extra: Partial<Pick<DrawDetails, "vertices" | "source" | "destination" | "sourceRect" | "transform">>
     & Pick<CostSizes, "chars" | "spaces" | "missingChars" | "glyphPixels">
@@ -722,7 +741,10 @@ function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: P
     sourceRect: extra.sourceRect, transform: extra.transform,
   });
   if (!st.isScreen) sim.perfTrace?.bufferDraw(st.cv, charged, true, () => sim.vm.where());
-  else if (gpu) sim.queueOnGpu(gpu);
+  else if (gpu) {
+    if (!sim.assuming) sim.perfTrace?.screenDraw(sim.vm.frames.at(-1)?.pc ?? -1, () => sim.vm.where(), screenDraw(sim, name, extra.price ?? name, gpu, charged));
+    sim.queueOnGpu(gpu);
+  }
   return charged;
 }
 
@@ -1029,7 +1051,7 @@ export function installGraphics(vm: VM, sim: Simulator) {
       chargeSource(st, A(a, 2), b);
       const pngUs = png ? Math.max(0, sim.cost("Dc.drawBitmap2.png", { pixels: src })) : 0;
       if (st.isScreen) {
-        if (pngUs) sim.charge("Dc.drawBitmap2.png", pngUs);
+        if (pngUs) chargeDrawn(st, "Dc.drawBitmap2.png", pngUs);
       } else if (b.kind === "resource") {
         // Into a BufferedBitmap a resource costs whichever is larger: a flat
         // extra on top of the buffer overhead, or a cost that grows with the

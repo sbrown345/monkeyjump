@@ -1,7 +1,7 @@
 import type { Profile } from "./profile.ts";
-import { causeText, firstChangedFrame, type FrameStat, type TraceView } from "./perf-trace.ts";
+import { causeText, firstChangedFrame, type FrameStat, type ScreenDraws, type TraceView } from "./perf-trace.ts";
 
-export const FINDING_KINDS = ["unchangedFrames", "droppedTicks", "inputLatency", "redrawnBuffers", "repeatedText", "watchdogHeadroom"] as const;
+export const FINDING_KINDS = ["unchangedFrames", "droppedTicks", "inputLatency", "redrawnBuffers", "repeatedText", "watchdogHeadroom", "gpuBound", "gpuStalls", "smoothedBitmaps", "uncopiedResources", "offScreenDraws"] as const;
 export type FindingKind = (typeof FINDING_KINDS)[number];
 
 export interface Finding {
@@ -21,6 +21,10 @@ interface Detector {
 }
 
 const REPEATED_TEXT_MIN_FRAMES = 10;
+const WORTH_SAVING_US = 300;
+const MIN_FRAMES = 5;
+const LINES_NAMED = 3;
+const GPU_BOUND_SHARE = 1 / 3;
 export const WATCHDOG_WARN_SHARE = 0.5;
 
 const ms = (us: number) => Math.round(us / 10) / 100;
@@ -41,6 +45,18 @@ function groups<T>(xs: T[], key: (x: T) => string): [string, T[]][] {
 function percentile(xs: number[], p: number): number {
   const s = xs.slice().sort((a, b) => a - b);
   return s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0;
+}
+
+// Work under the frame floor is free, so only frames over it can get shorter.
+const overFloor = (t: TraceView) => new Set(t.frames.filter((f) => f.bound === "work").map((f) => frameKey(f.run, f.n)));
+
+function savings(t: TraceView, kind: FindingKind, of: (d: ScreenDraws) => ScreenDraws["smoothed"], detail: (count: number, call: string, frames: number) => string, fix: string): Finding[] {
+  const slow = overFloor(t), draws = t.draws.filter((d) => of(d).count && slow.has(frameKey(d.run, d.frame)));
+  return groups(draws, (d) => `${d.where} ${d.call}`).flatMap(([, ds]) => {
+    const us = ds.reduce((s, d) => s + of(d).savedUs, 0), count = ds.reduce((s, d) => s + of(d).count, 0), { where, call } = ds[0]!;
+    const frames = new Set(ds.map((d) => frameKey(d.run, d.frame))).size;
+    return frames < MIN_FRAMES || us / frames < WORTH_SAVING_US ? [] : [{ kind, count, msPerFrame: ms(us / frames), totalMs: ms(us), where, detail: detail(count, call, frames), fix }];
+  });
 }
 
 export const FINDINGS: Record<FindingKind, Detector> = {
@@ -144,6 +160,62 @@ export const FINDINGS: Record<FindingKind, Detector> = {
         fix: "The watchdog stops a callback that runs past watchdogCount bytecodes, and MJ Risk saw the watch trip below that: split this work into batches, each in its own callback (a one-shot timer per batch).",
       }];
     },
+  },
+  gpuBound: {
+    ratchet: false,
+    detect: (t) => {
+      const stalledUs = new Map<string, number>();
+      for (const s of t.stalls) stalledUs.set(frameKey(s.run, s.frame), (stalledUs.get(frameKey(s.run, s.frame)) ?? 0) + s.us);
+      const waits = (f: FrameStat) => f.gpuUs + (stalledUs.get(frameKey(f.run, f.n)) ?? 0);
+      const bound = t.frames.filter((f) => f.bound === "work" && waits(f) > frameUs(f) * GPU_BOUND_SHARE);
+      if (bound.length < MIN_FRAMES) return [];
+      const frames = new Set(bound.map((f) => frameKey(f.run, f.n))), us = bound.reduce((s, f) => s + waits(f), 0);
+      const lines = groups(t.draws.filter((d) => frames.has(frameKey(d.run, d.frame))), (d) => `${d.call} at ${d.where}`)
+        .map(([name, ds]) => ({ name, where: ds[0]!.where, us: ds.reduce((s, d) => s + d.gpuUs, 0) / bound.length })).sort((a, b) => b.us - a.us);
+      return [{
+        kind: "gpuBound", count: bound.length, msPerFrame: ms(us / bound.length), totalMs: ms(us), where: lines[0]?.where ?? null,
+        detail: `${bound.length} of ${t.frames.length} frames spent over a third of their time waiting for the GPU. It works longest on ${lines.slice(0, LINES_NAMED).map((l) => `${l.name} (${ms(l.us)} ms a frame)`).join(", ")}`,
+        fix: "The GPU pays for every pixel of a draw's box, see-through ones too. Drop or clip layers that others cover, crop empty margins, and draw turned or scaled pictures without smoothing.",
+      }];
+    },
+  },
+  gpuStalls: {
+    ratchet: false,
+    detect: (t) => {
+      const slow = overFloor(t);
+      return groups(t.stalls.filter((s) => slow.has(frameKey(s.run, s.frame))), (s) => `${s.why} ${s.where}`).flatMap(([, ss]) => {
+        const us = ss.reduce((s, x) => s + x.us, 0), frames = new Set(ss.map((s) => frameKey(s.run, s.frame))).size, { why, where } = ss[0]!;
+        if (frames < MIN_FRAMES || us / frames < WORTH_SAVING_US) return [];
+        return [{
+          kind: "gpuStalls" as const, count: ss.length, msPerFrame: ms(us / frames), totalMs: ms(us), where,
+          ...(why === "buffer" ? {
+            detail: `changing a buffer made the app wait for the GPU ${ss.length} times in ${frames} frames`,
+            fix: "A frame's first change to any buffer waits for the GPU, and so does changing one the frame has already drawn. Change buffers only in frames that need it, all before drawing to the screen, and use one buffer for each picture.",
+          } : {
+            detail: `the app waited ${ss.length} times in ${frames} frames because the GPU was two lists of draws behind`,
+            fix: "The watch lets the GPU fall only two lists behind. Draw fewer pixels before this line.",
+          }),
+        }];
+      });
+    },
+  },
+  smoothedBitmaps: {
+    ratchet: false,
+    detect: (t) => savings(t, "smoothedBitmaps", (d) => d.smoothed,
+      (count, call, frames) => `${call} smoothed ${count} scaled or turned pictures in ${frames} frames over the frame floor. The time is the most that sharp pixels could save`,
+      "Draw it with drawBitmap2 and :filterMode => Graphics.FILTER_MODE_POINT, and compare the two in motion. drawScaledBitmap always smooths, and drawBitmap2 refuses a picture with a palette."),
+  },
+  uncopiedResources: {
+    ratchet: false,
+    detect: (t) => savings(t, "uncopiedResources", (d) => d.uncopied,
+      (count, call, frames) => `${call} drew straight from resources ${count} times in ${frames} frames over the frame floor`,
+      "Copy the picture into a BufferedBitmap of its own size once, as the app loads, and draw that. It takes room in the graphics pool, and a see-through picture needs a buffer with alpha."),
+  },
+  offScreenDraws: {
+    ratchet: false,
+    detect: (t) => savings(t, "offScreenDraws", (d) => d.offScreen,
+      (count, call, frames) => `${call} drew ${count} pictures wholly outside the screen or the clip in ${frames} frames over the frame floor`,
+      "The call costs nearly as much when nothing shows. Compare the picture's place with the screen first, and skip the call."),
   },
 };
 

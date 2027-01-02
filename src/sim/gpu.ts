@@ -27,6 +27,9 @@ export interface GpuDraw {
   textureCopies?: number;
 }
 
+// Why an app waits for the GPU in onUpdate: it is two lists behind, or the app changes a buffer.
+export type GpuStall = "behind" | "buffer";
+
 export interface GpuWork {
   us: number;
   share: number;
@@ -77,6 +80,8 @@ export class Gpu {
   private reading = new Set<Canvas>();
   private bufferUnchanged = false;
 
+  constructor(private listDrawn?: (fromUs: number, toUs: number) => void) {}
+
   begin(us: number) {
     this.reading.clear();
     this.bufferUnchanged = true;
@@ -123,7 +128,9 @@ export class Gpu {
   private submit(nowUs: number, room = LISTS_IN_FLIGHT): number {
     this.finishing = this.finishing.filter((end) => end > nowUs);
     const startUs = this.finishing.length < room ? nowUs : this.finishing.shift()!;
-    this.finishing.push(Math.max(startUs, this.finishing.at(-1) ?? 0) + this.listUs);
+    const fromUs = Math.max(startUs, this.finishing.at(-1) ?? 0);
+    this.finishing.push(fromUs + this.listUs);
+    if (this.listUs > 0) this.listDrawn?.(fromUs, fromUs + this.listUs);
     this.listUs = this.listShare = 0;
     return startUs - nowUs;
   }

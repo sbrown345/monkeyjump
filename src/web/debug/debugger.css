@@ -303,6 +303,11 @@
 
 #mj-devtools .time { overflow: auto; padding: 0 16px 20px; }
 #mj-devtools .time canvas { display: block; width: 100%; border-radius: 6px; background: var(--panel); }
+#mj-devtools .advice { padding-top: 6px; }
+#mj-devtools .advice .checks { padding: 0; }
+#mj-devtools .advice .rule summary { justify-content: space-between; }
+#mj-devtools .advice .rule summary span { font: inherit; }
+#mj-devtools .advice .rule > div { margin-left: 16px; }
 #mj-devtools .time .sum { padding: 0 0 6px; }
 #mj-devtools .time { scrollbar-color: var(--line) transparent; }
 #mj-devtools .timeline { display: grid; gap: 6px; padding-top: 10px; }

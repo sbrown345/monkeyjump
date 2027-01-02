@@ -186,7 +186,7 @@ export function agentTools({ info, said, debug, others, seat, advance, begin, ha
       execute: play((input) => (input.toFrame === undefined ? debug.back(Math.max(1, Math.round(numberIn(input, "frames", 1)))) : debug.toFrame(Math.max(1, Math.round(numberIn(input, "toFrame")))))),
     },
     {
-      name: "slow_frames", description: "Finds stutters: the slowest frames since the app opened, what each spent over the usual frame, and the input before it. Timer and input callbacks that ran just before a frame count as part of it.",
+      name: "slow_frames", description: "Finds stutters: the slowest frames since the app opened, what each spent over the usual frame and the most on, and the input before it. Its advice lists waste in the latest frames, such as waits for the GPU, each with its line and a fix. Timer and input callbacks that ran just before a frame count as part of it.",
       inputSchema: schema({ count: number("How many, 5 unless given") }), annotations: { ...debugging, readOnlyHint: true },
       execute: async (input) => { begin(); return debug.slow(Math.max(1, Math.min(MOST_SLOW, Math.round(numberIn(input, "count", 5))))); },
     },

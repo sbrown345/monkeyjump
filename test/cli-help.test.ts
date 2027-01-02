@@ -101,6 +101,6 @@ test("perf keeps every finding in JSON and --full", () => {
   const args = ["perf", sharedPrg("fixtures/findings"), "set view.spin 10000; wait 500ms; press enter; wait 500ms; set view.spin 15000; set view.label true; set view.buffer 1; wait 3s"];
   const findings = JSON.parse(mj(...args, "--json").out).perf.findings.found;
   expect(findings.length).toBeGreaterThan(5);
-  expect(mj(...args).out).toContain("1 finding omitted");
+  expect(mj(...args).out).toContain("2 findings omitted");
   expect(mj(...args, "--full").out.match(/^ +fix:/gm)).toHaveLength(findings.length);
 });

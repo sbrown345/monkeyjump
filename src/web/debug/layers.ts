@@ -2,6 +2,7 @@ import type { Canvas } from "../../gfx/canvas.ts";
 import type { HeldBitmap } from "./bitmaps.ts";
 import { button, h, hue, iconButton, ms, paintPixels } from "./dom.ts";
 import { type Draw, type Pass, type Shot, stamp } from "./recorder.ts";
+import { playFrame, usWithout } from "./what-if.ts";
 
 interface Host {
   freeze(on: boolean): void;
@@ -45,6 +46,7 @@ export class LayersTab {
   private stage: HTMLElement;
   private list = h("div", { className: "list" });
   private detail = h("div", { className: "detail" });
+  private saving = h("p");
   private total = h("div", { className: "sum" });
   private targets = h("div", { className: "targets" });
   private planes: Plane[] = [];
@@ -239,7 +241,7 @@ export class LayersTab {
       p.unseen = 0;
       p.sheet = sheet;
       this.paint(p, w, hgt);
-      p.numbers.textContent = `${sheet.draws.length > 1 ? `${sheet.draws.length} draws\n` : ""}${Math.round((sum(sheet.draws, (d) => d.touched) / (w * hgt)) * 100)}% of it\n${ms(cost(sheet.draws))}`;
+      p.numbers.textContent = `${sheet.draws.length > 1 ? `${sheet.draws.length} draws\n` : ""}${Math.round((sum(sheet.draws, (d) => d.touched) / (w * hgt)) * 100)}% of it\n${ms(sum(sheet.draws, (d) => d.cpuUs))} CPU\n${ms(sum(sheet.draws, (d) => d.gpuUs))} GPU`;
       p.bar.style.width = `${(cost(sheet.draws) / dearest) * 100}%`;
     }
     for (const p of this.planes) {
@@ -289,6 +291,7 @@ export class LayersTab {
   private showDetail(fresh = false) {
     const sheet = this.planes.find((p) => p.sheet.key === this.picked)?.sheet;
     if (!sheet) return;
+    this.saving.textContent = `Without ${sheet.draws.length > 1 ? "these" : "it"}, the frame would take ${ms(usWithout(this.shot!, sheet.draws))} instead of ${ms(playFrame(this.shot!.plan).us)}.`;
     const key = [...new Set(sheet.draws.map((d) => d.line))].join() + sheet.draws[0]!.facts.join();
     if (!fresh && this.detail.dataset.showing === key) return;
     this.detail.dataset.showing = key;
@@ -306,6 +309,7 @@ export class LayersTab {
     const heading = h("h3", {}, sheet.title, first.file ? link : "");
     this.detail.replaceChildren(
       heading,
+      this.saving,
       this.code(first.file, lines) ?? "",
       h("ul", {}, ...facts.slice(0, 9).map((f) => h("li", { textContent: f }))),
       pictures.length ? h("div", { className: "pictures" }, ...pictures) : "",

@@ -7,6 +7,7 @@ import { ObjectTree } from "./objects.ts";
 import { placesIn, readAs, text } from "./values.ts";
 import type { Draw, Edit, Shot, Span } from "./recorder.ts";
 import type { Tools } from "./tools.ts";
+import { playFrame, usWithout } from "./what-if.ts";
 
 interface Node {
   key: string;
@@ -214,7 +215,7 @@ export class ElementsTab {
     const { self, pc } = n.span!, { lines } = this.tools.sim().prg, at = lines.find((l) => l.pc >= pc);
     this.object.set(self === null ? [] : placesIn(this.tools.sim(), self), this.object.opened());
     return [
-      h("section", {}, h("header", {}, h("b", { textContent: n.span!.name }), at ? this.link(at.file, at.line) : ""), this.facts([["draws", String(n.draws.length)], ["CPU, drawing", ms(n.draws.reduce((t, d) => t + d.cpuUs, 0))], ["GPU", ms(n.draws.reduce((t, d) => t + d.gpuUs, 0))], ["whole call", ms(n.span!.to - n.span!.from)]])),
+      h("section", {}, h("header", {}, h("b", { textContent: n.span!.name }), at ? this.link(at.file, at.line) : ""), this.facts([["draws", String(n.draws.length)], ["CPU, drawing", ms(n.draws.reduce((t, d) => t + d.cpuUs, 0))], ["GPU", ms(n.draws.reduce((t, d) => t + d.gpuUs, 0))], ["whole call", ms(n.span!.to - n.span!.from)], ...this.without("without its draws", n.draws)])),
       h("section", {}, h("header", {}, h("b", { textContent: "self" }), h("small", { textContent: self === null ? "" : text(this.tools.sim(), self) })), this.object.body),
     ];
   }
@@ -236,7 +237,7 @@ export class ElementsTab {
     if (source) code(source, line);
     const on = h("input", { type: "checkbox", checked: !d.off, title: "Untick to stop this line drawing (H)" });
     on.addEventListener("change", () => this.change(d, (e) => { e.off = !on.checked; }));
-    const twins = [...this.shot!.screen.draws, ...this.shot!.buffers.flatMap((b) => b.draws)].filter((x) => x.site === d.site).length;
+    const twins = [...this.shot!.screen.draws, ...this.shot!.buffers.flatMap((b) => b.draws)].filter((x) => x.site === d.site);
     const props = d.args.map((a, i): HTMLElement => {
       const typed = typeof a === "number" || isStr(a) || (typeof a === "object" && a !== null && "v" in a && typeof a.v === "number");
       const v = this.value(this.argText(d, a), typeof a === "number" ? "number" : isStr(a) ? "string" : "", typed ? (t) => { try { const now = readAs(sim, t, a); this.change(d, (e) => { e.args.set(i, now); }); } catch {} } : undefined);
@@ -254,7 +255,7 @@ export class ElementsTab {
     plainProp("blend", style.blend);
     plainProp("clip", style.clip);
     plainProp("anti-alias", style.smooth ? "on" : null);
-    const out = [h("section", {}, h("header", {}, on, h("b", { textContent: twins > 1 ? `Runs ${twins} times this frame` : "Runs once this frame" }), this.link(d.file, d.line)), line, h("div", { className: "props" }, ...props), d.facts.length ? h("ul", { className: "does" }, ...d.facts.map((f) => h("li", { textContent: f }))) : "")];
+    const out = [h("section", {}, h("header", {}, on, h("b", { textContent: twins.length > 1 ? `Runs ${twins.length} times this frame` : "Runs once this frame" }), this.link(d.file, d.line)), line, h("div", { className: "props" }, ...props), d.facts.length ? h("ul", { className: "does" }, ...d.facts.map((f) => h("li", { textContent: f }))) : "")];
     if (edit) out[0]!.append(button("Undo my changes", () => { tools.edits.delete(d.site); tools.redraw(); }));
     if (state.length) out.push(h("section", {}, h("header", {}, h("b", { textContent: "Set on the screen before this draw" })), h("div", { className: "props" }, ...state)));
     if (this.point) out.push(this.stackAt(this.point));
@@ -263,7 +264,7 @@ export class ElementsTab {
       paintPixels(picture, canvas);
       out.push(h("section", {}, h("header", {}, h("b", { textContent: this.nameOf(canvas) }), h("small", { textContent: `${canvas.w} × ${canvas.h}` })), picture, built ? button("See how it was built", () => tools.openLayers(canvas)) : ""));
     }
-    out.push(this.box(d, screen));
+    out.push(this.box(d, screen, twins));
     return out;
   }
 
@@ -279,7 +280,11 @@ export class ElementsTab {
     return h("section", {}, h("header", {}, h("b", { textContent: `Painted at ${x}, ${y}` }), h("small", { textContent: "top first" })), ...rows);
   }
 
-  private box(d: Draw, screen: Draw[]): HTMLElement {
+  private without(what: string, draws: Draw[]): [string, string][] {
+    return [[what, `${ms(playFrame(this.shot!.plan).us)} → ${ms(usWithout(this.shot!, draws))}`]];
+  }
+
+  private box(d: Draw, screen: Draw[], twins: Draw[]): HTMLElement {
     const { w, h: hgt } = d.on;
     let seen = d.touched;
     if (d.on === this.shot!.screen.canvas && !d.off) {
@@ -290,7 +295,8 @@ export class ElementsTab {
     }
     return h("section", {}, h("header", {}, h("b", { textContent: "Layout and cost" })), this.facts([
       ["place", `${d.x}, ${d.y}`], ["size", `${d.w} × ${d.h}`], ["paints", `${d.touched} pixels, ${((d.touched / (w * hgt)) * 100).toFixed(1)}%`],
-      ["still visible", d.touched ? `${Math.round((seen / d.touched) * 100)}%` : "nothing"], ["CPU", ms(d.cpuUs)], ["GPU", ms(d.gpuUs)],
+      ["still visible", d.touched ? `${Math.round((seen / d.touched) * 100)}%` : "nothing"], ["CPU", ms(d.cpuUs)], ...(d.waitUs ? [["waits for the GPU", ms(d.waitUs)] as [string, string]] : []), ["GPU", ms(d.gpuUs)],
+      ...(d.off ? [] : this.without("frame without it", [d])), ...(d.off || twins.length < 2 ? [] : this.without(`without all ${twins.length}`, twins)),
     ]), h("small", { textContent: "Times are the simulator's estimates for the watch." }));
   }
 }

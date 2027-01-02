@@ -45,7 +45,14 @@ Every frame's timing, the callbacks, the input and the marks are in the file wha
 | `inputLatency` | an input waited longer than one frame floor (`frameMin`) to be delivered; gives p50 and max from press to delivery and to the first changed frame | keep `onUpdate` under `frameMin` minus `framePresent` |
 | `redrawnBuffers` | a BufferedBitmap was drawn into and came out with the pixels it had | drawing into a buffer is the expensive path: build it once |
 | `repeatedText` | the same `drawText` (text, font, place and colours) ran unchanged for 10 or more frames in a row, counted in work-bound frames only | draw it into a buffer once and `drawBitmap` that, priced from the profile's `Dc.drawText` against `Dc.drawBitmap` and `Dc.bitmapSource` |
+| `gpuBound` | a frame over the frame floor spent more than a third of its time waiting for the GPU; names the lines it works longest on | the GPU pays for every pixel of a draw's box: drop or clip covered layers, crop empty margins |
+| `gpuStalls` | the app waited for the GPU inside `onUpdate`, because it changed a buffer or the GPU was two lists of draws behind | change buffers before drawing to the screen, and only in frames that need it |
+| `smoothedBitmaps` | scaled or turned pictures were drawn with bilinear filtering; gives the most that sharp pixels could save | `drawBitmap2` with `:filterMode => Graphics.FILTER_MODE_POINT` |
+| `uncopiedResources` | pictures were drawn to the screen straight from resources | copy each into a BufferedBitmap at load |
+| `offScreenDraws` | pictures were drawn wholly outside the screen or the clip | check the place first and skip the call |
 | `watchdogHeadroom` | a callback ran half or more of the watchdog's bytecodes, the share `mj test` flags | split the work across callbacks |
+
+`gpuBound`, `gpuStalls`, `smoothedBitmaps`, `uncopiedResources` and `offScreenDraws` look only at frames over the frame floor, because work under it is free. They need at least 5 such frames, and all but the first at least 0.3 ms a frame. Their times are the most a change could save, so don't add them up.
 
 Recording them is off unless one of these asks for it, and it never changes watch time. With it on, 120 s of RayCrawl simulated in a median 11.86 s against 11.94 s off (6 runs each, alternated).
 
