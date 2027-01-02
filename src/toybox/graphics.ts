@@ -656,14 +656,15 @@ function copyUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: n
 }
 
 // What drawBitmap2 from one buffer into another costs beyond the same draw to the screen, or undefined on a watch where only small ones were timed.
-function turnUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: number, m?: readonly number[]): number | undefined {
+function turnUs(st: DcState, b: BitmapNat, x: number, y: number, w: number, h: number, m?: readonly number[], bilinear = false): number | undefined {
   const { sim } = st;
   if (st.isScreen || b.kind !== "buffered" || !sim.profile.costs["Dc.drawBitmap2.write"]) return undefined;
   const { pixels, scale, sine } = placed(st, x, y, w, h, m);
   const step = scale ? 1 / scale : 0;
   const bytesPassed = pixels * step * Math.sqrt(Math.max(0, 1 - sine * sine)) * storedBytes(sim, b), rowChanges = pixels * Math.min(1, step * sine);
   return sim.cost("Dc.drawBitmap2.offscreen") + sim.cost("Dc.bufferTarget", { pixels: st.cv.w * st.cv.h })
-    + sim.cost("Dc.drawBitmap2.write", { bytes: pixels * storedBytes(sim, st.bitmap) }) + sim.cost("Dc.drawBitmap2.read", { bytes: bytesPassed }) + sim.cost("Dc.drawBitmap2.rowChange", { items: rowChanges });
+    + sim.cost("Dc.drawBitmap2.write", { bytes: pixels * storedBytes(sim, st.bitmap) }) + sim.cost("Dc.drawBitmap2.read", { bytes: bytesPassed }) + sim.cost("Dc.drawBitmap2.rowChange", { items: rowChanges })
+    + (bilinear && sim.profile.costs["Dc.drawBitmap2.rowChange.bilinear"] ? sim.cost("Dc.drawBitmap2.rowChange.bilinear", { items: rowChanges }) : 0);
 }
 
 function charge(sim: Simulator, st: DcState, name: string, px0: number, paint: Paint | null,
@@ -1018,7 +1019,8 @@ export function installGraphics(vm: VM, sim: Simulator) {
       if (sliced) extras.push("Dc.drawBitmap2.slice");
       const png = sliced && b.kind === "resource" && sim.res.format.get(b.canvas)?.packing === "png";
       const src = b.canvas.w * b.canvas.h;
-      const price = onScreenPrice(st, b), gpu = onGpu(st, b, dx, dy, sw, sh, m ?? undefined, bilinear), offscreenUs = turnUs(st, b, dx, dy, sw, sh, m ?? undefined);
+      const left = dx + (m ? m[0]! * sx + m[1]! * sy : sx), top = dy + (m ? m[3]! * sx + m[4]! * sy : sy);
+      const price = onScreenPrice(st, b), gpu = onGpu(st, b, left, top, sw, sh, m ?? undefined, bilinear), offscreenUs = turnUs(st, b, left, top, sw, sh, m ?? undefined, bilinear);
       charge(sim, st, "Dc.drawBitmap2", px0, null, sim.frameTrace?.active ? {
         extras, price, gpu, offscreenUs, source: { width: b.canvas.w, height: b.canvas.h, kind: b.kind },
         destination: { x: dx, y: dy }, sourceRect: { x: sx, y: sy, width: sw, height: sh },

@@ -6554,6 +6554,17 @@
       "source": "watch",
       "note": "fenix9pro51mm probe 2026-12-21"
     },
+    "WatchUi.loadResource.depth": {
+      "us": 0,
+      "perByte": 0.00008,
+      "source": "watch",
+      "note": "added for a bitmap or jsonData, per byte of the PRG's resources before it. One 39 MB app, You Hid It Well (firmware 8.26): 0.04 per KB in one install and 0.13 in the next, a profile build, over 24 and 300 loads (2027-01-02). This is the middle"
+    },
+    "WatchUi.loadResource.first": {
+      "us": 2400,
+      "source": "watch",
+      "note": "added for a bitmap that wasn't among the last 6 loaded, from 250 KB into the PRG's resources on; nearer the start it took 0.7 ms or less. 300 loads in one app, You Hid It Well (2027-01-02, firmware 8.26)"
+    },
     "WatchUi.requestUpdate": {
       "us": 7.56,
       "source": "watch",
@@ -6814,6 +6825,12 @@
       "perItem": 0.1281,
       "source": "watch",
       "note": "each time the next pixel comes from another row of the source; see Dc.drawBitmap2.write (MJ Palettes 2026-12-28, firmware 8.26)"
+    },
+    "Dc.drawBitmap2.rowChange.bilinear": {
+      "us": 0,
+      "perItem": 0.111,
+      "source": "watch",
+      "note": "added with FILTER_MODE_BILINEAR, from buffer into buffer. Fitted to what the floor of one app, You Hid It Well, took beyond the other costs in 4 kinds of frame, 161 in all: 0.09 to 0.13 each (2027-01-02, firmware 8.26). Only turned pictures, none upright"
     },
     "Gpu.firstChange": {
       "us": 1500,

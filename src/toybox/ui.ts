@@ -1035,6 +1035,14 @@ function fillRez(vm: VM, sim: Simulator, rez: Value, prefix: string): null {
   return null;
 }
 
+const LOADS_REMEMBERED = 6, NEAR_BYTES = 250_000;
+
+function chargeReach(sim: Simulator, id: number, type: number) {
+  const { costs } = sim.profile, depth = sim.res.depth(id), again = sim.res.loadedLately(id, LOADS_REMEMBERED);
+  if (costs["WatchUi.loadResource.depth"]) sim.charge("WatchUi.loadResource", sim.cost("WatchUi.loadResource.depth", { bytes: depth }));
+  if (type === RES_TYPE.BITMAP && !again && depth >= NEAR_BYTES && costs["WatchUi.loadResource.first"]) sim.charge("WatchUi.loadResource", sim.cost("WatchUi.loadResource.first"));
+}
+
 export function loadResource(vm: VM, sim: Simulator, resource: Value): Value {
   if (typeof resource === "number") throw new VmError("Unexpected ResourceId Type", `${resource} isn't a resource`);
   if (!(resource instanceof MResourceId)) vm.typeMismatch("ResourceId", resource);
@@ -1043,6 +1051,7 @@ export function loadResource(vm: VM, sim: Simulator, resource: Value): Value {
   chargeItems(vm, t === RES_TYPE.STRING ? "WatchUi.loadResource.string" : "WatchUi.loadResource", 0, "WatchUi.loadResource");
   if (t < 0) throw new VmError("Unexpected ResourceId Type", `${id} isn't a resource`);
   if (t === RES_TYPE.STRING) return sim.res.string(id);
+  if (t === RES_TYPE.BITMAP || t === RES_TYPE.JSON) chargeReach(sim, id, t);
   if (t === RES_TYPE.BITMAP) {
     const c = sim.res.bitmap(id);
     if (!c) return null;

@@ -323,7 +323,7 @@
     "src/sim/processes.ts": 18,
     "src/sim/profile.ts": 31,
     "src/sim/record.ts": 1,
-    "src/sim/resources.ts": 18,
+    "src/sim/resources.ts": 19,
     "src/sim/saved-state.ts": 9,
     "src/sim/settings.ts": 1,
     "src/sim/sign-in.ts": 2,

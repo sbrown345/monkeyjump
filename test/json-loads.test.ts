@@ -33,6 +33,24 @@ test("a jsonData load is charged by its size, on top of the load itself", () => 
     sim.profNative.clear();
     loadResource(sim.vm, sim, new MResourceId(id, "table"));
     const charged = [...sim.profNative.values()].reduce((sum, { us }) => sum + us, 0);
-    expect(charged).toBeCloseTo(load.us + json.us + json.perByte! * sim.res.jsonBytes(id), 3);
+    expect(charged).toBeCloseTo(load.us + json.us + json.perByte! * sim.res.jsonBytes(id) + sim.cost("WatchUi.loadResource.depth", { bytes: sim.res.depth(id) }), 3);
   }
+});
+
+test("a picture deep in a big app costs more to load, and most the first time", () => {
+  const { sim } = new Session(sharedPrg("fixtures/basic"));
+  const pictures = [...sim.res.bySymbol.keys()].filter((id) => sim.res.type(id) === RES_TYPE.BITMAP);
+  const usOf = (id: number) => {
+    const before = sim.profNative.get("WatchUi.loadResource")?.us ?? 0;
+    loadResource(sim.vm, sim, new MResourceId(id, "picture"));
+    return sim.profNative.get("WatchUi.loadResource")!.us - before;
+  };
+  const near = usOf(pictures[0]!);
+  expect(usOf(pictures[0]!)).toBeCloseTo(near, 3);
+  const deep = 40_000_000, { depth } = sim.res;
+  sim.res.depth = (id) => depth.call(sim.res, id) + deep;
+  const again = usOf(pictures[0]!);
+  expect(again - near).toBeCloseTo(sim.cost("WatchUi.loadResource.depth", { bytes: deep }), 3);
+  for (let other = 0; other < 6; other++) sim.res.loadedLately(-1 - other, 6);
+  expect(usOf(pictures[0]!) - again).toBeCloseTo(sim.cost("WatchUi.loadResource.first"), 3);
 });

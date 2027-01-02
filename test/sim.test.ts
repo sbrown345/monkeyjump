@@ -1681,6 +1681,26 @@ describe("textures, palettes and the Dc's settings", () => {
     expect(keys).toEqual(["Gpu.image.buffer", "Gpu.image.paletted"]);
   });
 
+  test("a slice is priced where it lands, and a filter adds to a turned copy's row changes", () => {
+    const { dc } = screenDc(), map = buffer(400, 400), turnedMap = dcOf(buffer(200, 200));
+    const quarterTurn = sim.vm.newObject(sim.vm.nativeClass("Toybox.Graphics.AffineTransform"));
+    sim.invoke(quarterTurn, "initialize", []);
+    sim.invoke(quarterTurn, "setMatrix", [[0, -1, 400, 1, 0, -200]]);
+    const slice = { bitmapX: 200, bitmapY: 200, bitmapWidth: 200, bitmapHeight: 200 };
+    const pixels: number[] = [], { queueOnGpu } = sim;
+    sim.queueOnGpu = (draw) => void pixels.push(draw.image!.pixels);
+    for (const [at, options] of [[-200, slice], [0, { ...slice, transform: quarterTurn }], [300, slice]] as const) sim.invoke(dc, "drawBitmap2", [at, at, map, asDict(options)]);
+    sim.queueOnGpu = queueOnGpu;
+    const screen = dc.nat.cv.w * dc.nat.cv.h;
+    expect(pixels).toEqual([screen, screen, 0]);
+    const usOf = (filterMode: number) => {
+      const before = sim.profNative.get("Dc.drawBitmap2")!.us;
+      sim.invoke(turnedMap, "drawBitmap2", [0, 0, map, asDict({ ...slice, transform: quarterTurn, filterMode })]);
+      return sim.profNative.get("Dc.drawBitmap2")!.us - before;
+    };
+    expect(usOf(1) - usOf(0)).toBeGreaterThanOrEqual(sim.cost("Dc.drawBitmap2.rowChange.bilinear", { items: 40_000 }) - 1);
+  });
+
   test("a picture the buffer's palette can't take throws, and the warning says how to change it", () => {
     const into = dcOf(buffer(8, 8, [0, red]));
     expect(() => sim.invoke(into, "drawBitmap", [0, 0, stripes()])).toThrow();

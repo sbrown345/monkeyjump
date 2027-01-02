@@ -172,6 +172,17 @@ export class Resources {
     return e && this.buf ? (this.buf[e.offset] ?? -1) : -1;
   }
 
+  depth(id: number): number { return this.bySymbol.get(id)?.offset ?? 0; }
+
+  private lately: number[] = [];
+
+  /** Whether this was among the last `many` loads, and remembers it as the latest. */
+  loadedLately(id: number, many: number): boolean {
+    const was = this.lately.includes(id);
+    this.lately = [id, ...this.lately.filter((other) => other !== id)].slice(0, many);
+    return was;
+  }
+
   private fontCache = new Map<number, Font | null>();
 
   font(sym: number): Font | null {

@@ -4,6 +4,7 @@ The big changes to `mj`, newest first. There are no version numbers: `git pull &
 
 ## 2027-01-02
 
+- **Update:** `mj perf` now prices three things closer to the fenix 9 Pro (firmware 8.26): turning a buffer into another with `FILTER_MODE_BILINEAR`, drawing a slice that doesn't start at the picture's corner, and loading pictures and JSON in a big app. A game that turns a floor map looked 16% faster in mj than on the watch, and is now within 3%. A game that draws many slices on the screen can come out slower than before: Tern went from 4% too slow in mj to 7%, for a reason not yet found. Write your perf baselines again. [Turning a buffer](WATCH-PERF.md#drawing-into-buffers)
 - **Update:** PNG-packed pictures, buffers with `ALPHA_BLENDING_PARTIAL` and `BLEND_MODE_MULTIPLY` now have the fenix 9 Pro's colours (firmware 8.26). An opaque `packingFormat="png"` picture and such a buffer keep 5 bits a channel, and multiply works on those, so some colours are a step darker. Save an app's pictures again if you compare them. [Blend modes](WATCH-PERF.md#blend-modes-apply-to-bitmap-draws-in-premultiplied-colour-look-page-21)
 
 ## 2027-01-01
