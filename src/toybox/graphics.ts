@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { clippedArea, type GpuDraw } from "../sim/gpu.ts";
 import { POOL_FULL, surfaceBytes } from "../sim/pool.ts";
-import { costOf, type CostSizes, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT } from "../sim/profile.ts";
+import { costOf, type CostSizes, DECODE_COST, GET_FONTS, isArgb2222, MISSING_FONT, ONE_BIT_ALPHA } from "../sim/profile.ts";
 import type { BitmapFormat, FontMetrics } from "../sim/resources.ts";
 
 import { Canvas, UNMARKED, type Argb } from "../gfx/canvas.ts";
@@ -188,6 +188,7 @@ export interface BitmapNat {
   indices?: Uint8Array;
   indicesVersion?: number;
   bpp?: number; // stored bit depth
+  channelBits?: [number, number, number]; // R, G, B bits it keeps, when fewer than 8
   drawnBytes?: number;
   lockedBytes?: number; // of a resource's bitmap that get() gave: it stays decoded while the app holds it
   misread?: boolean; // the watch misreads this buffer's 4-bit pixels (Profile.facts.fourBitBuffers)
@@ -573,7 +574,7 @@ export class DcState {
     public bitmap?: BitmapNat,
   ) {
     this.r = new Raster(cv);
-    if (isScreen) this.r.quant = sim.profile.channelBits;
+    this.r.quant = (isScreen ? sim.profile.channelBits : bitmap?.channelBits) ?? null;
     this.r.argb2222 = isArgb2222(sim.profile);
   }
   get colourSetInThisCallback(): boolean {
@@ -1396,6 +1397,7 @@ function newBuffered(vm: VM, sim: Simulator, opts: Value): MObj {
   else if (typeof depth === "number" && depth > 0 && alpha !== 0) bits = depth;
   const bytes = surfaceBytes(w, h, bits, bufferPaletteBytes(bits, colors));
   nat.bpp = bits;
+  if (alpha === 1 && !colors && bits === 16) nat.channelBits = ONE_BIT_ALPHA;
   reserve(vm, sim, bmp, bytes);
   sim.charge("Graphics.createBufferedBitmap", sim.cost("Graphics.createBufferedBitmap", { bytes }));
   return bmp;

@@ -285,6 +285,9 @@ export interface Profile {
   boost?: Boost;
 }
 
+/** R, G and B of a 16-bit colour whose last bit is its alpha. */
+export const ONE_BIT_ALPHA: [number, number, number] = [5, 5, 5];
+
 export const isArgb2222 = (profile: Pick<Profile, "channelBits">) => profile.channelBits.every((bits) => bits === 2);
 
 export function ciqHome(): string {

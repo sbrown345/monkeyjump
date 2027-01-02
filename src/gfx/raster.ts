@@ -277,6 +277,12 @@ export class Raster {
     if (this.blend === BLEND.MULTIPLY) {
       oa = sa * da;
       const k = cv.hasAlpha ? 1 / 255 : sa / 255;
+      if (q && q[0] > 2) {
+        const [er, eg, eb] = this.expanders(), faint = cv.hasAlpha ? 1 : sa;
+        const times = (cut: Uint8Array, a: number, b: number) => cut[Math.floor((cut[a]! * cut[b]! * faint) / 255)]!;
+        cv.px[i] = (((cv.hasAlpha ? Math.round(oa * 255) : 255) << 24) | (times(er, sr, dr) << 16) | (times(eg, sg, dg) << 8) | times(eb, sb, db)) >>> 0;
+        return;
+      }
       r = sr * dr * k;
       g = sg * dg * k;
       b = sb * db * k;

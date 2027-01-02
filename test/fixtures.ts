@@ -31,6 +31,7 @@ const SHARED = {
   "fixtures/hazards": "Hazard",
   "fixtures/initorder": "Outer.Init",
   "fixtures/leaks": "Leak",
+  "fixtures/fivebits": "FiveBits",
   "fixtures/motion": "Motion",
   "fixtures/packing": "Packing",
   "fixtures/pageinput": "PageInput",

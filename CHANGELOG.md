@@ -2,6 +2,10 @@
 
 The big changes to `mj`, newest first. There are no version numbers: `git pull && bun install` in your clone gets the latest. The [commit history](https://github.com/sbrown345/monkeyjump/commits/main) has everything else. An entry that starts with **Update:** needs you to change something.
 
+## 2027-01-02
+
+- **Update:** PNG-packed pictures, buffers with `ALPHA_BLENDING_PARTIAL` and `BLEND_MODE_MULTIPLY` now have the fenix 9 Pro's colours (firmware 8.26). An opaque `packingFormat="png"` picture and such a buffer keep 5 bits a channel, and multiply works on those, so some colours are a step darker. Save an app's pictures again if you compare them. [Blend modes](WATCH-PERF.md#blend-modes-apply-to-bitmap-draws-in-premultiplied-colour-look-page-21)
+
 ## 2027-01-01
 
 - **Tinker puts a card with the screen to itself in the middle.** A `card()` with nothing else but a `gauge()` or `pages()` sat near the top, above room kept for buttons it didn't have. [Tinker](demos/tinker/README.md)

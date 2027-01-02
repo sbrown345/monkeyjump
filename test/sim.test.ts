@@ -1537,9 +1537,9 @@ describe("anti-aliased polygons", () => {
   test("source and multiply bitmaps on the screen leave premultiplied colour, and a buffer's white stays full white", () => {
     const s = new Session(prgOf("aa")).start();
     s.run("wait 200ms");
-    const shot = s.sim.screen;
-    expect(shot.get(170, 390)).toBe(0xff800000);
-    expect(shot.get(220, 390)).toBe(0xff800000);
+    const shot = s.sim.screen.quantised(s.sim.profile.channelBits);
+    expect(shot.get(170, 390)).toBe(0xff840000);
+    expect(shot.get(220, 390)).toBe(0xff840000);
     expect(shot.get(270, 390)).toBe(0xffffffff);
   });
 });

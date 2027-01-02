@@ -1,0 +1,4 @@
+<drawables>
+    <bitmap id="LauncherIcon" filename="icon.png"/>
+    <bitmap id="Ramp" filename="ramp.png" packingFormat="png" automaticPalette="false" dithering="none"/>
+</drawables>

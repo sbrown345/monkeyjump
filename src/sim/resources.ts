@@ -4,6 +4,7 @@
 import { constants as zlibConstants, inflateSync } from "node:zlib";
 import { decode as decodeJPEG } from "jpeg-js";
 import { Canvas, decodePNG } from "../gfx/canvas.ts";
+import { ONE_BIT_ALPHA } from "./profile.ts";
 import { Font, type BitmapFontLike, type BitmapGlyph, RESOURCE_FONT } from "../gfx/font.ts";
 import { utf8KeepBom, type Prg } from "../prg/reader.ts";
 import type { Simulator } from "./sim.ts";
@@ -423,7 +424,8 @@ export class Resources {
 
   private png(bytes: Uint8Array): Canvas | null {
     try {
-      return decodePNG(bytes);
+      const c = decodePNG(bytes);
+      return this.sim.profile.bpp === 16 && !c.hasAlpha ? withoutSixthGreenBit(c) : c;
     } catch (err) {
       this.sim.warn("resource", `PNG bitmap decode failed: ${errorText(err)}`);
       return null;
@@ -606,6 +608,13 @@ const PNG_SIGNATURE = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 
 
 const widen5 = (c: number) => (c << 3) | (c >> 2);
 const widen6 = (c: number) => (c << 2) | (c >> 4);
+// An opaque packingFormat="png" bitmap on the fenix 9 Pro (firmware 8.26): 5 bits a channel, and green's sixth is 0 on the screen.
+function withoutSixthGreenBit(c: Canvas): Canvas {
+  const cut = c.quantised(ONE_BIT_ALPHA);
+  for (let i = 0; i < cut.px.length; i++) cut.px[i] = (cut.px[i]! & 0xfffff8ff) >>> 0;
+  return cut;
+}
+
 const rgb565 = (v: number) => (widen5((v >> 11) & 31) << 16) | (widen6((v >> 5) & 63) << 8) | widen5(v & 31);
 const rgb222 = (v: number) => ((((v >> 4) & 3) * 85) << 16) | ((((v >> 2) & 3) * 85) << 8) | ((v & 3) * 85);
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
